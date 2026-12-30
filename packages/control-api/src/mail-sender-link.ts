@@ -1,27 +1,13 @@
 import { hasExactKeys, isNonBlankString, isRecord } from "@kiji-kinetics/std";
 
-/**
- * The supplier that one sender address of one mailbox is linked to.
- *
- * A link makes the address a verified supplier contact of the mailbox. Mail
- * admission binds each new message from the address to that contact, so the
- * link applies to mail that arrives after it.
- */
 export type MailSenderLink = Readonly<{
-  /** The supplier that new mail from the address is bound to, or null. */
   supplier: Readonly<{
     supplierId: string;
-    /** Null when the supplier record cannot be read now. */
     name: string | null;
   }> | null;
-  /**
-   * The revision of the link that the Inbox keeps for this address, 0 when
-   * there is none. A change names it as its expected revision.
-   */
   revision: number;
 }>;
 
-/** `POST …/agent-mailboxes/{account}/sender-links`. */
 export type MailSenderLinkRequest = Readonly<{
   address: string;
   supplierId: string;

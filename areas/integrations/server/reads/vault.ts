@@ -21,7 +21,6 @@ import { Type } from "typebox";
 const ITEMS = 100;
 const STORE = oneOf(["pantry", "onepassword"]);
 
-/** What the Vault holds: the name, the kind and the state of each item. */
 export const vaultItemsRead = defineRead({
   id: "vault_items.read",
   title: { en: "Vault items", ja: "Vaultの項目" },
@@ -51,7 +50,6 @@ export const vaultItemsRead = defineRead({
         store: STORE,
         createdAt: ISO_TIME,
         changedAt: ISO_TIME,
-        /** Null for a contact card, which has no password. */
         passwordChangedAt: orNull(ISO_TIME),
       }),
       ITEMS,
@@ -94,7 +92,6 @@ export const vaultItemsRead = defineRead({
   },
 });
 
-/** Who changed what in the Vault. */
 export const vaultEventsRead = defineRead({
   id: "vault_events.read",
   title: { en: "Vault changes", ja: "Vaultの変更" },
@@ -142,7 +139,6 @@ export const vaultEventsRead = defineRead({
       }),
     ]);
     if (input.itemId !== null && events.length === 0) {
-      // An item that came from 1Password itself has no event.
       const { store, items } = await listVaultStoreItems({ env, scope });
       if (!items.some(({ itemId }) => itemId === input.itemId))
         return {

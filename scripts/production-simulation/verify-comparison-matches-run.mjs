@@ -1,24 +1,3 @@
-// Refactor 16 step 5: the robot comparison and a production run give the
-// same result for one transfer.
-//
-//   node scripts/production-simulation/verify-comparison-matches-run.mjs NEW_OUTPUT_DIRECTORY
-//     [--runtime BUNDLE_DIRECTORY]
-//
-// One Wasm runtime serves both, as one Portal engine worker does:
-//  1. The production engine of the current source runs the one-cell
-//     scenario of Plan 70 J1/J2. The journey records every segment of the
-//     cell's first operation, a table-to-rack transfer of the FR10.
-//  2. The robot comparison's program runs the same transfer: FR10, table to
-//     rack, nominal, 1 kg at the tray center.
-//  3. Both must give the same outcome, events and samples. A run cuts its
-//     recording at other steps than the comparison, so the samples are
-//     compared by step; every step that both recorded must be equal. The
-//     outcome holds the margins against the robot's rated limits (Refactor
-//     16 step 7), so the comparison shows the margins of the run's transfer.
-//  4. For contrast, the one-shot transfer (the comparison before this step)
-//     starts from the fixture's prepared pose. Its result differs, and the
-//     report gives by how much.
-// The report goes to OUTPUT/report.json.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -64,7 +43,6 @@ const module = await runtimeModule(runtime);
 const text = E.wasmTextTransport(module, codec);
 const plain = E.parsedTransport(text);
 
-// 1. The production run, with each operation's segments by attempt.
 const operations = new Map();
 const recording = {
   async send(command) {
@@ -99,7 +77,6 @@ assert.ok(
   "The segments belong to the first transfer",
 );
 
-// 2. The comparison and 4. the one-shot transfer, as host programs.
 function program(command) {
   const reply = JSON.parse(
     E.exchangeNow(module, codec, JSON.stringify({ op: "program", command })),
@@ -124,7 +101,6 @@ const comparison = runProgram("comparison", {
 const { request } = program({ op: "prepare", preparation: {} });
 const oneShot = runProgram("one-shot", { kind: "run", request });
 
-// 3. Equal outcome, events and samples by step.
 function byStep(samples) {
   const steps = new Map();
   for (const sample of samples) steps.set(sample.step, JSON.stringify(sample));

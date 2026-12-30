@@ -1,14 +1,8 @@
-// Plan 78: generated once from the ts-rs bindings of the Rust contracts.
-// TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import { OpenObject, SafeInteger } from "@kiji-kinetics/contract-schema";
 import { resourceIdSchema } from "./identifiers.ts";
 import { commerceTimestampSchema } from "./provenance.ts";
 
-/**
- * Which rail a destination is addressed for. A destination is rail-specific:
- * a Japanese bank account and a Wise recipient are not interchangeable.
- */
 const supplierDestinationRailSchema = Type.Union([
   OpenObject({ kind: Type.Literal("gmo_aozora_domestic") }),
   OpenObject({
@@ -21,9 +15,6 @@ export type SupplierDestinationRail = Static<
   typeof supplierDestinationRailSchema
 >;
 
-/**
- * Where a destination revision stands. Only `active` can receive money.
- */
 const supplierDestinationStateSchema = Type.Union([
   OpenObject({ kind: Type.Literal("draft"), proposedBy: resourceIdSchema }),
   OpenObject({
@@ -46,9 +37,6 @@ export type SupplierDestinationState = Static<
   typeof supplierDestinationStateSchema
 >;
 
-/**
- * One immutable revision of a supplier destination.
- */
 const supplierDestinationRevisionSchema = OpenObject({
   revisionId: resourceIdSchema,
   destinationId: resourceIdSchema,

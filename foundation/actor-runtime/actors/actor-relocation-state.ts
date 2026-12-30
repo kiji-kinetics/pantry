@@ -49,7 +49,6 @@ export type InactiveActorErasureRequest = {
   readonly expectedFenceToken: ActorFenceToken;
 };
 
-/** Preserve the local activation tombstone so stale requests remain fenced after erasure. */
 export async function eraseInactiveActorState(
   env: Pick<Env, "DB">,
   storage: DurableObjectStorage,

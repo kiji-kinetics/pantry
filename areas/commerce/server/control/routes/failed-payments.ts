@@ -6,17 +6,11 @@ import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/auth
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { isPaymentWindow } from "../../payments-read";
 
-/**
- * The shop's failed payments of a window, with the retries that followed them.
- * Commerce holds the attempts and joins them; this route adds only who may
- * read. Staff who work the order queue may read it, and a viewer may not.
- */
 export type FailedPaymentsControlRoute = Readonly<{
   kind: "failedPayments";
   organisationIdRaw: string;
 }>;
 
-/** The window that the query names, or null when it is not a valid one. */
 export function readPaymentWindow(
   query: URLSearchParams,
 ): Readonly<{ from: number; to: number }> | null {

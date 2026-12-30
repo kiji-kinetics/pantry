@@ -19,13 +19,7 @@ type JapanIndicatorSeedItem = Readonly<{
   typicalPackUnit: CostUnit;
 }>;
 
-/**
- * Curated canonical basket of core Japanese bakery, pâtisserie, café and
- * packaging items (Plan 140 Phase 1). Scraper observations map into these
- * stable slugs; prices start null until live observations arrive.
- */
 const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
-  // --- Flour & grains ---
   {
     indicatorId: "jp.flour.bread_strong",
     category: "flour_grain",
@@ -118,7 +112,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
     typicalPackUnit: "kilogram",
   },
 
-  // --- Dairy & eggs ---
   {
     indicatorId: "jp.dairy.butter_unsalted_hokkaido",
     category: "dairy_egg",
@@ -263,7 +256,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
     typicalPackUnit: "kilogram",
   },
 
-  // --- Café bar ---
   {
     indicatorId: "jp.cafe.oat_milk_barista",
     category: "cafe_bar",
@@ -382,7 +374,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
     typicalPackUnit: "kilogram",
   },
 
-  // --- Sugars & sweeteners ---
   {
     indicatorId: "jp.sugar.granulated",
     category: "sugar_sweetener",
@@ -449,7 +440,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
     typicalPackUnit: "kilogram",
   },
 
-  // --- Chocolate & cocoa ---
   {
     indicatorId: "jp.choco.couverture_dark",
     category: "chocolate_cocoa",
@@ -503,7 +493,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
     typicalPackUnit: "kilogram",
   },
 
-  // --- Nuts, fruits, spices & pastry basics ---
   {
     indicatorId: "jp.nuts.hazelnut_roasted",
     category: "nuts_fruit_spice",
@@ -635,7 +624,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
     typicalPackUnit: "kilogram",
   },
 
-  // --- Savoury & pie staples ---
   {
     indicatorId: "jp.savoury.bacon_block",
     category: "savoury_filling",
@@ -689,7 +677,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
     typicalPackUnit: "liter",
   },
 
-  // --- Packaging & consumables ---
   {
     indicatorId: "jp.pkg.hot_cup_8oz_12oz",
     category: "packaging",
@@ -811,10 +798,6 @@ const JAPAN_INDICATOR_SEED_BASKET: readonly JapanIndicatorSeedItem[] = [
 
 let seededDatabase: WeakSet<object> = new WeakSet();
 
-/**
- * Ensures the curated Japan reference basket exists in Global D1 (`DB`).
- * Uses `INSERT OR IGNORE` so existing price rollups are never overwritten.
- */
 export async function ensureJapanMarketIndicatorsSeeded(
   globalDatabase: GlobalDatabase,
   nowMs: number,

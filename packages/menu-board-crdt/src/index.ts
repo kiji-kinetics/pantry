@@ -123,30 +123,16 @@ export type MenuBoardPresenceSelection =
   | Readonly<{ kind: "frame"; frameId: string }>
   | MenuBoardMovingSelection;
 
-/**
- * A drag in progress (Plan 40B phase 5, slice 5), so that other people see
- * the elements move before the drag writes the board. A move gives the
- * offset of every element from its place in the draft; a resize gives the
- * new rect of its one element. It is presence, not a board edit: it lasts
- * until the drag ends.
- */
 export type MenuBoardMovingSelection = Readonly<{
   kind: "moving";
   elementIds: readonly string[];
   offset: Readonly<{ x: number; y: number }> | null;
-  /**
-   * The top left corner of the moving elements when the drag began. Once
-   * the drag's edit arrives, the elements are no longer there, so a viewer
-   * stops adding the offset.
-   */
   from: Readonly<{ x: number; y: number }> | null;
   rect: MenuBoardRect | null;
 }>;
 
-/** A drag shows at most this many elements in motion to other people. */
 export const MENU_BOARD_MOVING_LIMIT = 12;
 
-/** The document's own failures, beside the failures of an encoding. */
 const FAILURES = [
   "invalid_document_shape",
   "collection_limit",
@@ -159,22 +145,18 @@ export type MenuBoardCrdtResult<T> = SharedDocResult<
   MenuBoardCrdtError["code"]
 >;
 
-/** One element's new placement in a batch. */
 export type MenuBoardElementPlacement = Readonly<{
   elementId: string;
   placement: MenuBoardPlacement;
 }>;
 
-/** Plan 103: one translation of one element's text prop. */
 export type MenuBoardTranslationWrite = Readonly<{
   elementId: string;
   prop: string;
   language: MenuLanguage;
-  /** An empty text deletes the translation. */
   text: string;
 }>;
 
-/** The props that one edit changes: any subset of one kind's props. */
 export type MenuBoardPropChanges = Readonly<Record<string, string>>;
 
 const ENCODING_LIMITS = {
@@ -187,7 +169,6 @@ export const menuBoardDocument = defineSharedDoc({
   schema: MENU_BOARD_SCHEMA,
   limits: ENCODING_LIMITS,
   failures: FAILURES,
-  // `style` is of Plan 40B phase 5.
   roots: { board: "map", elements: "map", style: "map" },
   shapeFailure: "invalid_document_shape",
   validate: validateDocument,
@@ -201,14 +182,6 @@ export type MenuBoardStateVector = SharedDocEncoding<"state_vector", Schema>;
 
 export const parseMenuBoardState = menuBoardDocument.parseState;
 
-/**
- * One board as a Yjs document. The `board` map holds the title and the
- * layout. Each element is a nested map in `elements`, with one key for each
- * prop, so that two people who change two props both keep their change. An
- * element's placement is one atomic value, so that two moves of the same
- * element converge to one of them. Every edit and every received update is
- * applied to a copy first, and the copy must pass the shape check.
- */
 export class MenuBoardDoc extends menuBoardDocument.Doc {
   static create(
     title: string,
@@ -247,8 +220,6 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
       if (placementFitsLayout(layout, element.placement)) placed.push(element);
       else unplaced.push(element);
     }
-    // Plan 40B phase 5, slice 8: an element whose stack is gone, or is not
-    // on the canvas, has no place. A stack does not sit in a stack.
     const stacks = new Set(
       placed
         .filter(
@@ -290,10 +261,6 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     return this.mutate(setBoardValue.bind(null, "layout", layout));
   }
 
-  /**
-   * Sets or clears style tokens in one update (Plan 40B phase 5). A null
-   * value clears a token, so the board takes the default again.
-   */
   setStyle(
     changes: MenuBoardStyleChanges,
   ): MenuBoardCrdtResult<MenuBoardUpdate> {
@@ -304,7 +271,6 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     return this.mutate(addBoardElement.bind(null, element));
   }
 
-  /** Sets some props of one element; the others keep their value. */
   updateElement(
     elementId: string,
     changes: MenuBoardPropChanges,
@@ -323,23 +289,12 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     return this.mutate(removeBoardElement.bind(null, elementId));
   }
 
-  /**
-   * Moves several elements in one update, for a drag of a selection, an
-   * align or a distribute (Plan 40B phase 5). Each element keeps its own
-   * atomic placement.
-   */
   placeElements(
     placements: readonly MenuBoardElementPlacement[],
   ): MenuBoardCrdtResult<MenuBoardUpdate> {
     return this.mutate(placeBoardElements.bind(null, placements));
   }
 
-  /**
-   * Changes the layout and places the elements for it in one update: a
-   * board that moves to the free canvas, to another screen shape, or back
-   * to a fixed layout. An element that is not named keeps its placement and
-   * shows as unplaced if the new layout has no place for it.
-   */
   arrangeLayout(
     layout: MenuBoardLayout,
     placements: readonly MenuBoardElementPlacement[],
@@ -351,10 +306,6 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     });
   }
 
-  /**
-   * Adds an auto-layout stack and places elements in it, in one update
-   * (Plan 40B phase 5, slice 8).
-   */
   stackElements(
     stack: MenuBoardElement,
     placements: readonly MenuBoardElementPlacement[],
@@ -365,7 +316,6 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     });
   }
 
-  /** Places a stack's elements on the canvas and removes it, in one update. */
   unstackElements(
     stackId: string,
     placements: readonly MenuBoardElementPlacement[],
@@ -376,21 +326,10 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     });
   }
 
-  /**
-   * Makes the board equal to `target` in one update (Plan 40B phase 5,
-   * slice 7): a restore of a saved version. Each title, token, prop and
-   * placement that differs is set; each element that the target lacks is
-   * removed, and each that it has is added back. Values that already match
-   * are not written, so a concurrent edit of another value survives.
-   */
   restoreTo(target: MenuBoardSnapshot): MenuBoardCrdtResult<MenuBoardUpdate> {
     return this.mutate(replaceBoard.bind(null, target));
   }
 
-  /**
-   * Writes translations of text props in one update (Plan 103). It never
-   * changes a source text.
-   */
   translate(
     writes: readonly MenuBoardTranslationWrite[],
     by: MenuTranslationAuthor,
@@ -398,7 +337,6 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
     return this.mutate(writeBoardTranslations.bind(null, writes, by));
   }
 
-  /** A person checked a translation: it counts as current and as theirs. */
   confirmTranslation(
     elementId: string,
     prop: string,
@@ -419,7 +357,6 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
   }
 }
 
-/** The element map whose kind has `prop` as a text prop, or null. */
 function translatableProp(
   doc: Y.Doc,
   elementId: string,
@@ -487,11 +424,9 @@ function setBoardStyle(
   return success(null);
 }
 
-/** The style tokens; a document from before phase 5 has none. */
 function readStyle(doc: Y.Doc): MenuBoardStyle {
   const map = doc.getMap("style");
   const style: Record<string, unknown> = {};
-  // Tokens in one fixed order, whatever order the map holds them in.
   for (const token of MENU_BOARD_STYLE_TOKENS) {
     const value = map.get(token);
     if (value !== undefined && isMenuBoardStyleValue(token, value))
@@ -539,7 +474,6 @@ function updateBoardElement(
   const optional = MENU_BOARD_OPTIONAL_PROPS[kind];
   for (const [key, raw] of Object.entries(changes)) {
     if (optional.includes(key)) {
-      // An empty value leaves the prop out again.
       if (raw === "") {
         if (element.has(key)) element.delete(key);
       } else if (!isMenuBoardOptionalValue(key, raw))
@@ -643,7 +577,6 @@ function removeBoardElement(
   return success(null);
 }
 
-/** The check of the content. The shared document checks the roots first. */
 function validateDocument(doc: Y.Doc): MenuBoardCrdtResult<null> {
   for (const [token, value] of doc.getMap("style"))
     if (!isMenuBoardStyleToken(token) || !isMenuBoardStyleValue(token, value))
@@ -677,7 +610,6 @@ function readElement(
   const optional = MENU_BOARD_OPTIONAL_PROPS[kind].filter((key) =>
     element.has(key),
   );
-  // Plan 103: a translation key of a text prop is not a prop of its own.
   let translationKeys = 0;
   for (const [key, value] of element) {
     const parsed = parseTranslationKey(key);
@@ -726,17 +658,11 @@ function readElement(
   } as MenuBoardElement;
 }
 
-/**
- * A placement is one string, so that a move replaces it as one value: a
- * frame and its ordering key ("column_1@3"), or the canvas with the stacking
- * order, the rect and the constraints ("canvas@3@40,60,500,320@left:top").
- */
 function parsePlacement(value: unknown): MenuBoardPlacement | null {
   if (typeof value !== "string" || value.length > 200) return null;
   const parts = value.split("@");
   const frameId = parts[0];
   if (frameId === "stack") {
-    // "stack@<stack ID>@<order>@<width>,<height>"
     const order = integer(parts[2]);
     const size = (parts[3] ?? "").split(",").map(integer);
     return parts.length === 4 &&

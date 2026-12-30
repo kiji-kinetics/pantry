@@ -18,27 +18,15 @@ const DOCK_TEXT = defineMessages({
 });
 
 const WIDTH_KEY = "pantry:inbox-console-dock-width";
-/** The dock's least width before a measure. */
 const MIN_WIDTH = 112;
-/** The pane's least room for the conversation before a measure. */
 const PANE_RESERVE = 200;
-/** The title keeps its one-line width, up to this many pixels. */
 const TITLE_ROOM = 256;
-/** The conversation's ellipsis and the space around it. */
 const PANE_TOOLS_ROOM = 48;
 const OVERFLOW_ROOM = 32;
 const KEY_STEP = 16;
 
-/**
- * The console's tools at the top right of the conversation pane, on the row
- * of the conversation's own tools. The handle between the two groups moves:
- * the group with less room keeps what fits and puts the rest behind an
- * ellipsis. The pane's bars read the dock's width from
- * `--mail-console-dock`.
- */
 export function MailConsoleDock(
   props: Readonly<{
-    /** A conversation is open, so its tools share the row. */
     shared: boolean;
   }>,
 ): React.ReactNode {
@@ -47,7 +35,6 @@ export function MailConsoleDock(
   const dock = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState<number | null>(storedWidth);
   React.useEffect(publishDockWidth.bind(null, dock), [items !== null]);
-  // The open conversation changes the room that its title needs.
   React.useLayoutEffect(publishLimits.bind(null, dock));
   if (items === null) return null;
   return (
@@ -102,15 +89,9 @@ function storeWidth(width: number | null): void {
   try {
     if (width === null) window.localStorage.removeItem(WIDTH_KEY);
     else window.localStorage.setItem(WIDTH_KEY, String(Math.round(width)));
-  } catch {
-    // The width stays for this visit only.
-  }
+  } catch {}
 }
 
-/**
- * The least width: the handle, the ellipsis, the voice button and Ask. Those
- * two never move, so the dock never becomes narrower than this.
- */
 function minWidth(dock: HTMLElement | null): number {
   const tools = dock?.querySelector<HTMLElement>(".mail-console-tools");
   if (dock == null || tools == null) return MIN_WIDTH;
@@ -128,10 +109,6 @@ function minWidth(dock: HTMLElement | null): number {
   );
 }
 
-/**
- * The largest width: the open conversation keeps its title on one line, up
- * to TITLE_ROOM, and room for its ellipsis.
- */
 function maxWidth(dock: HTMLElement | null): number {
   const pane = dock?.parentElement;
   if (dock == null || pane == null) return MIN_WIDTH;
@@ -154,7 +131,6 @@ function visibleBar(pane: HTMLElement): HTMLElement | null {
 
 let measureCanvas: HTMLCanvasElement | null = null;
 
-/** The one-line width of the title or the channel, whichever is wider. */
 function titleRoom(bar: HTMLElement): number {
   measureCanvas ??= document.createElement("canvas");
   const context = measureCanvas.getContext("2d");
@@ -177,10 +153,6 @@ function clampWidth(dock: HTMLElement | null, width: number): number {
   return Math.min(maxWidth(dock), Math.max(minWidth(dock), width));
 }
 
-/**
- * A stored width also gives way to the title and to the account. The title
- * keeps its one-line room, so the conversation's tools give way first.
- */
 function publishLimits(dock: React.RefObject<HTMLDivElement | null>): void {
   const element = dock.current;
   if (element === null) return;
@@ -201,7 +173,6 @@ function publishLimits(dock: React.RefObject<HTMLDivElement | null>): void {
   );
 }
 
-/** The pane's bars keep clear of the dock. */
 function publishDockWidth(
   dock: React.RefObject<HTMLDivElement | null>,
 ): (() => void) | undefined {
@@ -262,7 +233,6 @@ type Drag = {
   width: number | null;
 };
 
-/** The dock stands at the right, so a move to the left widens it. */
 function dragTo(
   dock: HTMLElement,
   drag: Drag,

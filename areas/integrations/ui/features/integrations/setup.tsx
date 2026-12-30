@@ -66,11 +66,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * Connection health is not page furniture: a healthy strip says nothing, and
- * a broken provider announces itself once: the console carries the detail
- * and a toast carries the glance.
- */
 export function connectionAttentionMessage(
   accounts: readonly IntegrationAccount[],
 ): string | null {
@@ -98,7 +93,6 @@ function formatConnectionList(names: readonly string[]): string {
 }
 
 export function IntegrationSetup(props: {
-  /** Null when the dialog's own title already names the step. */
   readonly title: string | null;
   readonly children: React.ReactNode;
 }): React.ReactNode {
@@ -110,7 +104,6 @@ export function IntegrationSetup(props: {
   );
 }
 
-/** The organisation's open support reference, when it belongs to one of these providers. */
 export function providerAttemptDiagnostics(
   diagnostics: SupportDiagnostics | null,
   providers: readonly string[],

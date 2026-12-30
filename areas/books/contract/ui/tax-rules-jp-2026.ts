@@ -1,22 +1,3 @@
-// The rule table of Japan for the first tax year of Plan 113: a business
-// year that starts from 1 April 2026 to 31 March 2027, and the calendar
-// years 2026 and 2027 of a sole proprietor. Each row was read at its source
-// on 13 December 2026: the law at e-Gov, or the page of the National Tax
-// Agency or of the Tokyo tax office.
-//
-// - A limit that the law states as "under" (未満) is the first amount that
-//   is outside; a limit stated as "at most" (以下) is the last amount that is
-//   inside. The note of the row says which.
-// - A row whose source gives no start date starts on 1 April 2026: the table
-//   makes no statement about an earlier year.
-// - The scope is a small company of the plan: capital of ¥100M or less, one
-//   place of business in the 23 wards of Tokyo, no group, no income outside
-//   Japan. The rows of a sole proprietor are the short set of phase 9.
-// - Before the next tax year, a person reads each row that ends on 31 March
-//   2027 again: the special rate and the entertainment limit end there.
-// - The dates of the invoice rules are the ones of the ledger contract
-//   (`JP_INVOICE_STATES`), which the engine credits a purchase with: the rows
-//   here add the source.
 import {
   JP_INVOICE_STATES,
   type LedgerBooksForm,
@@ -26,19 +7,11 @@ import { BOOKS_SMALL_AMOUNT_LIMIT } from "./books-view.ts";
 import { TAX_RULE_NO_END, type TaxChoice, type TaxRule } from "./tax-rules.ts";
 
 const READ_ON = "2026-12-13";
-/**
- * The first day of a row with no date of its own: each such rule has held
- * since this day at least, so a return of 2020 or later finds it. A rule
- * that began later, such as the defence special corporate tax, names its
- * own first day.
- */
 const TABLE_START = "2020-01-01";
-/** The defence special corporate tax: business years from 1 April 2026. */
 const DEFENCE_TAX_START = "2026-04-01";
 
 type Source = TaxRule["sources"][number];
 
-/** The second read of the corporate and the Tokyo rows (the review of Plan 113). */
 const SECOND_READ_ON = "2026-12-14";
 
 function law(cite: string, lawId: string, readOn = READ_ON): Source {
@@ -79,7 +52,6 @@ const TOKYO_SOLE_PAGE = page(
   "東京都主税局 個人事業税",
   "https://www.tax.metro.tokyo.lg.jp/kazei/work/kojin_ji",
 );
-/** The rows of the return of depreciable assets were read on 14 December 2026. */
 const ASSET_RETURN_READ_ON = "2026-12-14";
 const TOKYO_ASSET_GUIDE: Source = {
   cite: "東京都主税局 令和9年度 固定資産税（償却資産）申告の手引き",
@@ -99,7 +71,6 @@ const BLUE_DEDUCTION_CHART = page(
   "https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026011-122.pdf",
 );
 
-/** The first day of the invoice system (適格請求書等保存方式). */
 const INVOICE_SYSTEM_START = "2023-10-01";
 
 function dayAfter(date: string): string {
@@ -108,7 +79,6 @@ function dayAfter(date: string): string {
   return next.toISOString().slice(0, 10);
 }
 
-/** The credit steps of an invoice state of the contract, each with its first day. */
 function invoiceSteps(code: string) {
   const steps =
     JP_INVOICE_STATES.find((state) => state.code === code)?.creditSteps ?? [];
@@ -507,7 +477,6 @@ const entertainmentAndPay: readonly TaxRule[] = [
   }),
 ];
 
-/** The small-asset rule: 第67条の5 for a company, 第28条の2 for a sole proprietor. */
 const SMALL_ASSET_SOURCES = [
   law("租税特別措置法 第67条の5", SPECIAL_MEASURES_ACT),
   answer("5408", "hojin"),
@@ -668,11 +637,6 @@ const assets: readonly TaxRule[] = [
   }),
 ];
 
-/**
- * The special rule of a small invoice issuer (平成28年改正法 附則第51条の2
- * and 第51条の3), read on 14 December 2026: the questions and answers of the
- * tax office, and the guide of 付表6 in the forms of the consumption tax.
- */
 const SMALL_ISSUER_READ_ON = "2026-12-14";
 function smallIssuerSource(cite: string, path: string): Source {
   return {
@@ -1390,7 +1354,6 @@ const localTax: readonly TaxRule[] = [
     unit: "yen",
     forms: BOTH,
     dateOf: "event",
-    // The business tax of a sole proprietor reads it from the return of 2020.
     validFrom: "2020-01-01",
     sources: [
       {
@@ -1654,10 +1617,6 @@ const withholdingAndPenalties: readonly TaxRule[] = [
   }),
 ];
 
-/**
- * The rows of Japan for a business year that starts from 1 April 2026 to 31
- * March 2027.
- */
 export const JP_TAX_RULES_2026: readonly TaxRule[] = [
   ...corporateTax,
   ...entertainmentAndPay,
@@ -1680,10 +1639,6 @@ function option(
   return { code, nameEn, nameJa, note, ruleKeys: [...ruleKeys] };
 }
 
-/**
- * The choices of the law for a small shop, each with the option of the
- * lowest tax first in the usual case.
- */
 export const JP_TAX_CHOICES_2026: readonly TaxChoice[] = [
   {
     key: "assets.write_off",

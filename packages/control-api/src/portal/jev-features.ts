@@ -1,22 +1,16 @@
 import { isRecord } from "@kiji-kinetics/std";
 
-/** Settings › AI features › Jev (Plan 88 section 2). */
 export type JevFeature =
   "mail_classification" | "related_cases" | "screen_relevance";
 
 export type JevRelatedCasesMode = "shadow" | "metadata_only" | "party_context";
 
-/**
- * What each feature sends to TypeSafe. Settings › Jev, the onboarding step
- * and the agent's change card say it in these words.
- */
 export const JEV_FEATURE_SENDS: Readonly<Record<JevFeature, string>> = {
   mail_classification: "The subject, sender and text of each new email",
   related_cases: "Parts of the email and the Case summaries",
   screen_relevance: "The page title and the visible labels",
 };
 
-/** "… go to TypeSafe.", the sentence form of `JEV_FEATURE_SENDS`. */
 export function jevFeatureSendsSentence(feature: JevFeature): string {
   return `${JEV_FEATURE_SENDS[feature]} go to TypeSafe.`;
 }
@@ -24,14 +18,11 @@ export function jevFeatureSendsSentence(feature: JevFeature): string {
 type JevMailbox = Readonly<{
   integrationAccountId: string;
   displayName: string;
-  /** Jev sorts the new mail of this mailbox. */
   covered: boolean;
 }>;
 
 export type JevFeaturesView = Readonly<{
-  /** Who pays for the calls: Pantry's key, or the Organisation's own key. */
   funding: "pantry_platform" | "organisation_byo";
-  /** False when the key of that authority is missing. Jev calls then fail. */
   keyAvailable: boolean;
   mailClassification: Readonly<{
     enabled: boolean;
@@ -43,32 +34,19 @@ export type JevFeaturesView = Readonly<{
     sourceCount: number;
   }>;
   screenRelevance: Readonly<{ enabled: boolean }>;
-  /**
-   * The free Jev use of the UTC month on Pantry's key (Plan 88 section 3), or
-   * null when the Organisation's own key pays.
-   */
   allowance: JevAllowance | null;
-  /** Paid use above the free use (Plan 88 section 4). Only the owner changes it. */
   paidUse: JevPaidUse;
 }>;
 
 type JevPaidUse = Readonly<{
   enabled: boolean;
   spendingLimitMinor: number;
-  /** The charge of the month so far, in US cents. */
   spentMinor: number;
-  /** Paid use is on and at its limit: Jev stops until the next month. */
   limitReached: boolean;
-  /** The highest monthly limit of the Organisation's plan, in US cents. */
   highestSpendingLimitMinor: number;
-  /**
-   * Whether paid use is open: this deployment bills through Stripe (Plan 95
-   * step 6). When false, a person cannot turn paid use on.
-   */
   priced: boolean;
 }>;
 
-/** Turns paid use on or off, with the monthly spending limit in US cents. */
 export type JevPaidUseCommand = Readonly<{
   enabled: boolean;
   spendingLimitMinor: number;
@@ -91,9 +69,7 @@ export function parseJevPaidUseCommand(raw: unknown): JevPaidUseCommand | null {
 export type JevAllowance = Readonly<{
   usedMicrousd: number;
   limitMicrousd: number;
-  /** The first millisecond of the next UTC month. */
   resetsAt: number;
-  /** No Jev call fits in what is left; Jev features pause until `resetsAt`. */
   reached: boolean;
 }>;
 

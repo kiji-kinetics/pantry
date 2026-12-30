@@ -1,8 +1,3 @@
-// The comparison of a shop's Google profile with what Pantry has (Plan 105):
-// the name, the hours of each weekday, the special days to come and the link
-// of the QR order page. Pantry's hours are the shop's opening hours (Plan
-// 102). Both sides become one week of opening periods first, so that the
-// seven days of the shop and the periods on Google compare day by day.
 import {
   MENU_HOUR_DAYS,
   type GoogleProfileDayHours,
@@ -21,7 +16,6 @@ function emptyWeek(): MutableWeek {
   return { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
 }
 
-/** The periods of each day in order, with periods that touch joined. */
 function tidyWeek(week: MutableWeek): GoogleProfileWeekHours {
   const tidy = emptyWeek();
   for (const day of MENU_HOUR_DAYS) {
@@ -42,10 +36,6 @@ function tidyWeek(week: MutableWeek): GoogleProfileWeekHours {
   return tidy;
 }
 
-/**
- * The regular hours of a Google profile as one week. A period that ends on
- * the next day is two periods: the evening, and the morning after it.
- */
 export function weekOfGooglePeriods(
   periods: readonly GoogleBusinessPeriod[],
 ): GoogleProfileWeekHours {
@@ -76,12 +66,10 @@ function sameDay(
   );
 }
 
-/** One form for a name: no case, no width variant, single spaces. */
 function nameKey(name: string): string {
   return name.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
 }
 
-/** One form for a web address: no fragment and no final slash. */
 function addressKey(address: string): string {
   try {
     const url = new URL(address);
@@ -102,22 +90,14 @@ function sameSpecialDay(
         first.closes === second.closes;
 }
 
-/** What Pantry has for the facts that the comparison reads. */
 export type PantryShopFacts = Readonly<{
   name: string;
-  /** Null: the shop has no saved hours, so no hours compare. */
   hours: GoogleProfileWeekHours | null;
-  /** The special days of the shop from today on. */
   specialDays: readonly GoogleProfileSpecialDay[];
-  /** Today on the shop's clock: an older special day does not compare. */
   today: string;
   orderPageUrl: string | null;
 }>;
 
-/**
- * Each difference between the profile and Pantry, in the order of the page:
- * the name, the days of the week, the special days, then the order link.
- */
 export function googleProfileDifferences(
   pantry: PantryShopFacts,
   google: GoogleProfileSnapshot,

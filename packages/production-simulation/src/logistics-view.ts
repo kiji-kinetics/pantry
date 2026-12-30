@@ -8,7 +8,6 @@ import { taskId, type WorkflowId } from "./identity.ts";
 import type { WorkflowDefinition } from "./scenario.ts";
 import { referencedTask } from "./dependencies.ts";
 
-/** Plain protocol data. All times use the host view's microsecond clock. */
 export type TaskView = Readonly<{
   id: string;
   subject: TaskSubject;
@@ -41,7 +40,6 @@ export type TaskView = Readonly<{
     | Readonly<{ kind: "cancelled"; cause: string; cancelledAt: number }>
   >;
 
-/** A task can wait in several queues. Counts across queues are not additive. */
 export type QueueView = Readonly<{
   kind: "resource" | "storage" | "cell";
   id: string;
@@ -75,7 +73,6 @@ export type LogisticsView = StrictUnion<
   | Readonly<{
       kind: "available";
       version: 2;
-      /** Null when the retained engine cannot expose the dependency graph. */
       dependencies: readonly TaskDependencyView[] | null;
       tasks: readonly TaskView[];
       queues: readonly QueueView[];
@@ -449,7 +446,6 @@ function readCarrierStore(raw: unknown): CarrierStoreView {
   };
 }
 
-/** Normalize older retained host replies only at this request boundary. */
 export function readLogisticsView(raw: unknown): LogisticsView {
   if (raw === undefined) return { kind: "unavailable" };
   const r = object(raw);

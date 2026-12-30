@@ -17,7 +17,6 @@ import {
 } from "./draft.ts";
 import type { BakeryWorkflowDocument } from "./index.ts";
 
-/** The changes that one proposal can make. A larger change is several proposals. */
 const MAX_WORKFLOW_CHANGES = 32;
 
 export type WorkflowChange =
@@ -76,10 +75,6 @@ function outcome(value: unknown): value is "accept" | "reject" | null {
   return value === null || value === "accept" || value === "reject";
 }
 
-/**
- * Reads the changes that a model sent. A model fills every field of its schema, with
- * null for those that a kind does not use, so this reads the fields of each kind.
- */
 export function parseWorkflowChanges(raw: unknown): WorkflowChange[] | null {
   if (
     !Array.isArray(raw) ||
@@ -159,7 +154,6 @@ type AppliedChanges =
   | Readonly<{ kind: "ready"; snapshot: DraftSnapshot }>
   | Readonly<{ kind: "refused"; problems: readonly DraftProblem[] }>;
 
-/** The applied revision with these changes. It stores nothing and judges only the shape. */
 export function applyWorkflowChanges(
   document: BakeryWorkflowDocument,
   changes: readonly WorkflowChange[],
@@ -308,7 +302,6 @@ function nodeId(node: DraftNode): string {
   return draftNodeId(node.workflow, node.key);
 }
 
-/** The steps that a difference touches, with both ends of each changed arrow. */
 function touchedSteps(base: DraftSnapshot, other: DraftSnapshot): Set<string> {
   const diff = workflowDiff(base, other);
   const touched = new Set<string>([...diff.added, ...diff.changed]);
@@ -325,10 +318,6 @@ function touchedSteps(base: DraftSnapshot, other: DraftSnapshot): Set<string> {
   return touched;
 }
 
-/**
- * Steps that a proposal changes and that a person also changed in the shared draft.
- * The person's work wins: the proposal does not apply over it.
- */
 export function proposalOverlap(
   base: DraftSnapshot,
   proposed: DraftSnapshot,
@@ -341,10 +330,6 @@ export function proposalOverlap(
   return overlap;
 }
 
-/**
- * What the shared draft takes from an approved proposal. Everything else in the
- * draft stays, so a person's unapplied work on other steps survives.
- */
 export function proposalDraftMerge(
   base: DraftSnapshot,
   proposed: DraftSnapshot,
@@ -358,8 +343,6 @@ export function proposalDraftMerge(
     const position = proposed.positions[id];
     if (position !== undefined) positions[id] = position;
   }
-  // The person approved the layout that the review showed, so the steps that it
-  // moved to make room move too. Otherwise an added step can cover another one.
   const moves: Record<string, DraftChangeSet["moves"][string]> = {};
   for (const [id, to] of Object.entries(proposed.positions)) {
     const from = base.positions[id];
@@ -394,7 +377,6 @@ export type ProposalChangeSummary = Readonly<{
   arrows: number;
 }>;
 
-/** A proposal's change in words that come from the diff, never from a model. */
 export function proposalChangeSummary(
   base: DraftSnapshot,
   proposed: DraftSnapshot,

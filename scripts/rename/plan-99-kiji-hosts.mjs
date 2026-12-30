@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-// Plan 99: the public hosts move from purin.io to kiji.sh, and the GitHub
-// links follow the organisation rename to kiji-kinetics.
-//
-//   node scripts/rename/plan-99-kiji-hosts.mjs           # dry run: report only
-//   node scripts/rename/plan-99-kiji-hosts.mjs --write   # change the tree
-//
-// Run it from the repository root, again after each rebase on dev. A second
-// run changes nothing. The npm scope @purin-labs, the Worker and resource
-// names and the Purin brand text do not change (Plan 99, "Out of scope").
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 
@@ -23,19 +14,15 @@ const RULES = [
   [/github\.com([/:])purin-labs\//g, "github.com$1kiji-kinetics/"],
 ];
 
-/** Records keep the names of their time; under docs/, only these follow the code. */
 const LIVING_DOCUMENTS =
   /^docs\/(?:architecture|deployment|integrations|reference|runbooks|specs|recipes)\//;
 
 const EXCLUDED_PATHS = [
   /^scripts\/rename\//,
-  // Applied D1 patches are records.
   /^workers\/platform\/scripts\/.*-d1-patch\.sql$/,
-  // Plan 100 wrote these two for the new hosts, with the old hosts in the old column.
   /^docs\/specs\/engineering\/(?:01-decision-log|03-names)\.md$/,
 ];
 
-/** A line that tells what happened on the old host is a record. */
 const RECORD_LINES = [
   [/new-organisation-first-chat\.test\.ts$/, /used 71,114 tokens/],
   [/template-payment-follow-journey\.test\.ts$/, /25 November 2026/],

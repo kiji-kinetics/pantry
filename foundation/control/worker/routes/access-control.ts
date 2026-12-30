@@ -46,7 +46,6 @@ import {
 } from "@kiji-kinetics/authority/data/access-control-options";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
 
-// Each label of an option has its Japanese in `ACCESS_TEXTS` (Plan 101).
 const accessText = ACCESS_TEXTS.text;
 
 const OPTIONS_PAGE_LIMIT = 50;

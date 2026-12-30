@@ -143,7 +143,6 @@ export async function handleChatSharingRoute(
     route.conversationIdRaw,
     command,
   );
-  // Sharing or moving a conversation changes who sees it.
   if (result.kind === "accepted")
     signalChat(placement.value, { kind: "organisation" });
   return controlJson(result, result.kind === "accepted" ? 200 : 409);

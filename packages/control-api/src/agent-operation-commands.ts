@@ -1,10 +1,6 @@
 import type { AgentSkillRef } from "./agents.ts";
 import type { ScheduleSpec } from "./schedule.ts";
 
-// The agent operation commands. The scope of `publish_responsibility_scope`
-// names commerce entity types, so the commerce control API gives its type
-// (`AgentOperationCommand` of `@kiji-kinetics/commerce-control-api/portal/agent-operations`).
-
 export type Skill = {
   readonly skillId: string;
   readonly title: string;
@@ -124,22 +120,10 @@ type AgentOperationBaseCommand =
       readonly proposalId: string;
     }
   | {
-      /**
-       * Adopts a published definition revision for one installation.
-       *
-       * Publication records what an agent may run; activation decides what it
-       * does run. New Cases pin the activated revision; Cases already assigned
-       * keep the revision they recorded.
-       */
       readonly kind: "activate_agent_definition_revision";
       readonly installationId: string;
       readonly expectedDefinitionRevision: number;
       readonly definitionRevision: number;
-      /**
-       * The ordered skill set the operator is activating. It must equal the
-       * chosen revision's set exactly, so the confirmation names what will run
-       * rather than trusting whatever the definition holds at execution.
-       */
       readonly skillRefs: readonly AgentSkillRef[];
     }
   | {

@@ -1,7 +1,3 @@
-// A buyer opens the shop after staff save descriptions as written. Product
-// descriptions are free text: a drafted one can end with a space or a new
-// line, and a product can have none. The buyer catalog must still parse, and
-// it shows each description as staff saved it.
 import { expect, it } from "vitest";
 
 import {

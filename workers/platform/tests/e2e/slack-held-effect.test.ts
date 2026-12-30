@@ -49,19 +49,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A tool effect that the exit check stops asks a person (Plan 27C).
- *
- * In a thread, the agent has read a member's direct message and tries to draft
- * a Slack message from it. The step stops, the agent learns why, and the thread
- * gets a notice with no word of the draft. Only that member sees the request.
- * Allow continues the request in a new turn: the draft goes through once, and
- * a second draft in that turn asks again. In a second thread the member denies
- * the step. No new turn runs, and the agent's next turn in the thread knows.
- * In a third thread nobody decides, so the request expires.
- *
- * The journey adds the turn's read to the Session, as a tool read does.
- */
 it("asks a person about a blocked tool effect", slackHeldEffect, 240_000);
 
 const OWNER = {
@@ -98,7 +85,6 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
     fixture.ownerSession,
     CAPABILITY_KEYS.integrationDiscoveryRead,
   );
-  // A channel turn acts for the channel and for the person, so both hold them.
   const subjects = [
     { kind: "organisation_role", role: "operator" },
     {
@@ -194,7 +180,6 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
       return openRouterText(text, `answer_${id}`);
     };
 
-  // 1. The turn read the direct message, and its draft stops.
   const raised =
     (step: Step): Step =>
     async (body) => {
@@ -217,7 +202,6 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
   expect(firstCard?.blocks).toContain("Review in Portal");
   const effectRequest = heldRequestId(firstCard);
 
-  // 2. Only the person in the audience sees the request.
   const listed = await pendingOf(member);
   expect(listed.find((held) => held.requestId === effectRequest)).toMatchObject(
     {
@@ -235,7 +219,6 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
     status: "pending",
   });
 
-  // 3. Allow continues in a new turn. One pass lets one draft through.
   const noticesBefore = shown().length;
   steps.push(
     (body) =>
@@ -267,7 +250,6 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
   expect(toolOutputs.at(-1)).toContain(STOPPED);
   expect((await decide(member, effectRequest, "allow")).status).toBe(200);
 
-  // 4. Deny runs no turn, and the next turn of the thread knows.
   const second = proposeSteps("second");
   steps.push(
     second[0] as Step,
@@ -295,7 +277,6 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
     "Sous Chef did not do the step that waited for approval",
   );
 
-  // 5. Nobody decides, so the request expires.
   const third = proposeSteps("third");
   steps.push(
     third[0] as Step,
@@ -320,10 +301,8 @@ async function slackHeldEffect({ task }: TestContext): Promise<void> {
   expect(await heldStatus(expiredRequest)).toBe("expired");
   expect(expiredCard?.text).toContain("Nobody approved the step");
   expect(expiredCard?.blocks).not.toContain("Review in Portal");
-  // The agent had nothing to add to the first card, so no note stays under it.
   expect(shown()).not.toContain(CARD_ONLY_REPLY);
 
-  // Slack was told to fetch no link of what Pantry posted in this thread.
   expect(slack.messages.length).toBeGreaterThan(0);
   expect(slack.postsWithLinkPreview()).toBe(0);
 

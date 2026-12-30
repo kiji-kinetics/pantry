@@ -1,9 +1,3 @@
-// The transition matrix of the state machine conformance journeys (Plan 77
-// step 1). A journey names the machines that it covers and the cells that it
-// does not reach, as `machine state event` patterns (`*` matches any state or
-// event) with the reason. Every cell that the journey does not probe must
-// match one pattern, and every pattern must match a cell that it does not
-// probe.
 import type { CommerceMutationResultV1 } from "@kiji-kinetics/commerce-client";
 import {
   COMMERCE_MACHINES,
@@ -38,11 +32,6 @@ export class TransitionMatrix {
     );
   }
 
-  /**
-   * Checks one answer: an allowed move is never `invalid_transition`; a
-   * forbidden move is, from the machine named by `answer` (the cell's own by
-   * default).
-   */
   check(
     machine: CommerceMachineName,
     state: string,
@@ -79,10 +68,6 @@ export class TransitionMatrix {
     );
   }
 
-  /**
-   * Checks a forbidden move on a buyer route that does not show the state: a
-   * buyer learns only that a code does not apply.
-   */
   hidden(
     machine: CommerceMachineName,
     state: string,

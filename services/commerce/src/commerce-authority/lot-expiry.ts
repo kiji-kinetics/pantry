@@ -1,13 +1,3 @@
-// The `lot_expiry` pass of the merchant's alarm (Refactor 15, refactor 7,
-// decision 3). A lot whose expiry passed leaves on hand as waste, through the
-// same reconcile command that staff send, so the feed, the stock counts and
-// the Costs page see one waste movement. The reconcile moves the lot to
-// `expired` (the lot machine's `expire`, then `write_off`).
-//
-// On hand never goes below the stock that open allocations hold. So the pass
-// writes off only the free part of a position; what a paid order still holds
-// waits until the order releases it (a cancellation) or fresh stock arrives,
-// and the pass after that request writes it off.
 import type {
   ReconcileCommerceInventoryV1,
   CommerceMutationResultV1,
@@ -22,7 +12,6 @@ import {
 import { isAccountedPosition, scaledAmount } from "./inventory-planning.ts";
 import type { MerchantRow } from "./ledger.ts";
 
-/** At most this many write-offs in one pass; the next pass goes on. */
 const PASS_LIMIT = 100;
 
 type LotExpiryOptions = Readonly<{
@@ -36,10 +25,6 @@ type LotExpiryOptions = Readonly<{
 
 type LapsedLotRow = Readonly<{ merchantId: string; lotId: string }>;
 
-/**
- * Writes off the expired lots that still count on hand. Returns when the
- * next lot expires, or now when the pass stopped at its limit.
- */
 export function expireLapsedLots(options: LotExpiryOptions): string | null {
   const now = options.now();
   let written = 0;
@@ -89,9 +74,6 @@ export function expireLapsedLots(options: LotExpiryOptions): string | null {
   return nextLotExpiry(options.database, now);
 }
 
-// Lots past their expiry that still count on hand, the oldest first: an
-// available lot that no pass reached yet, and an expired lot whose rest an
-// order held.
 function lapsedLots(
   database: CommerceDatabase,
   now: string,
@@ -118,10 +100,6 @@ function nextLotExpiry(database: CommerceDatabase, now: string): string | null {
   );
 }
 
-/**
- * The part of the lot that no allocation holds, in the lot's own scale, or
- * undefined when the position's whole free stock is zero.
- */
 function freeWriteOff(
   remaining: CommerceQuantityV1,
   balance: Readonly<{

@@ -7,12 +7,6 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { minorOf } from "../prices/charge";
 import type { AiWallet } from "./wallet-store";
 
-/**
- * Tells the operations channel in Slack that little or nothing is left for
- * Kiji AI. False: Slack did not answer, so the next use tries again. A shop
- * with no channel sees the balance on the Today page and in Settings ›
- * Billing, so there is nothing to try again.
- */
 export async function tellAiBalance(
   env: Env,
   scope: OrganisationExecutionScope,

@@ -27,35 +27,23 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { CatalogSection } from "./recipe-views";
 import "./workflow-catalog.css";
 
-/** What a workflow is for: a drink, a bake, a robot move, or a shift. */
 type CatalogKind = "drink" | "bake" | "robot" | "shift";
 
-/** The kinds in the order of the catalog. */
 const KINDS: readonly CatalogKind[] = ["drink", "bake", "robot", "shift"];
 
 type CatalogEntry = Readonly<{
   kind: CatalogKind;
-  /** The picture of the row. A screen reader does not hear it. */
   icon: LucideIcon;
-  /**
-   * Words of the shop product that the workflow makes, best first. The row
-   * shows the photo of the first product whose name holds one, or the icon.
-   */
   product?: readonly string[];
 }>;
 
-/** The text of a row. */
 type EntryText = Readonly<{
   name: string;
-  /** One line under the name: what the workflow does. */
   does: string;
-  /** The main equipment. The search reads it; the row does not show it. */
   kit?: string;
-  /** The tag of a shift row, which tells a loop, a shift and the saved runs apart. */
   tag?: string;
 }>;
 
-/** A row of the catalog: a view that it opens, or the Financier morning shift. */
 export type CatalogEntryId = CatalogSection | "financier-morning";
 
 const MESSAGES = defineMessages({
@@ -292,16 +280,10 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The name of a workflow of the catalog, in a language. */
 export function catalogName(id: CatalogEntryId, language: Language): string {
   return MESSAGES[language].entries[id].name;
 }
 
-/**
- * Each workflow of the catalog: its name, which the production workspace also
- * shows in its top bar, its picture and what it does. The view that a row
- * opens shows the rest of the equipment.
- */
 const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   "pour-over": {
     kind: "drink",
@@ -392,7 +374,6 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
   },
 };
 
-/** The recipe tasks of the catalog, in the order of the list. */
 const RECIPE_TASKS = [
   "pour-over",
   "espresso",
@@ -406,11 +387,6 @@ const RECIPE_TASKS = [
   "nectarine-pastry",
 ] as const satisfies readonly CatalogSection[];
 
-/**
- * The top bar title of the production workspace: the name of the view that
- * its Workflow panel shows, or of the production when the panel shows the
- * batches or the catalog.
- */
 export function workspaceTitle(
   section: CatalogSection | null,
   rehearsal: boolean,
@@ -428,19 +404,12 @@ export function workspaceTitle(
   return catalogName(section, language);
 }
 
-/** One row of the catalog: the workflow, a fact that the caller knows, and what the row opens. */
 export type CatalogRow = Readonly<{
   id: CatalogEntryId;
-  /** A fact from the loaded run, in place of what the workflow does. */
   fact?: string;
   open(): void;
 }>;
 
-/**
- * The rows of the Recipes list, in its order. The floor plan and the
- * production workspace show the same list: each says what a row opens, and a
- * page adds the facts that it knows.
- */
 export function catalogRows(
   open: (id: CatalogEntryId) => void,
   options: Readonly<{
@@ -467,19 +436,9 @@ export function catalogRows(
   });
 }
 
-/**
- * The Workflow catalog: a search field and a filter for each kind of workflow
- * with its count, which stay in view, then a group for each kind shown: its
- * name, then its rows. A row has a picture, the name and what the workflow
- * does, and a shift row has a tag. The row of the workflow on screen has the
- * "Showing" mark. The search reads the name, what the workflow does and its
- * main equipment. The Workflow panel of the floor plan and the production
- * workspace share it.
- */
 export function WorkflowCatalog(
   props: Readonly<{
     rows: readonly CatalogRow[];
-    /** The workflow that the page shows now. */
     current?: CatalogEntryId;
   }>,
 ): React.ReactNode {
@@ -558,7 +517,6 @@ function rowsOfKind(
   return rows.filter((row) => CATALOG[row.id].kind === kind);
 }
 
-/** The rows whose name, purpose or equipment holds each word of the search. */
 function matchingRows(
   rows: readonly CatalogRow[],
   query: string,
@@ -583,7 +541,6 @@ function CatalogFilter(
     select: () => void;
   }>,
 ): React.ReactNode {
-  // A screen reader hears "Drinks 6 workflows", not "Drinks 6".
   const messages = useMessages(MESSAGES);
   return (
     <button type="button" aria-pressed={props.pressed} onClick={props.select}>
@@ -614,8 +571,6 @@ function CatalogRows(
               aria-current={row.id === props.current ? "true" : undefined}
               onClick={row.open}
             >
-              {/* The name comes first for a screen reader and for a journey
-                  that finds the row by the start of its name. */}
               <span className="workflow-catalog-name">
                 <strong>{text.name}</strong>
                 <span>{row.fact ?? text.does}</span>
@@ -636,10 +591,6 @@ function CatalogRows(
   );
 }
 
-/**
- * The head of a workflow's page: its picture, its name and one line. The line
- * is the main equipment, or what the workflow does when it names none.
- */
 export function CatalogHead(
   props: Readonly<{ id: CatalogEntryId }>,
 ): React.ReactNode {
@@ -657,11 +608,6 @@ export function CatalogHead(
   );
 }
 
-/**
- * The picture of a workflow: the photo of the shop product that the workflow
- * makes, or the icon of the workflow when the shop has no such photo or the
- * photo does not load.
- */
 function CatalogPicture(
   props: Readonly<{ entry: CatalogEntry }>,
 ): React.ReactNode {

@@ -22,18 +22,6 @@ import {
   userMessageContaining,
 } from "./slack-journey-support";
 
-/**
- * A reply in a Slack thread steers the running turn instead of waiting for
- * the next one (Plan 71).
- *
- * A person asks for a supplier check. While the turn's first model request
- * runs, the same person replies in the thread. The Connector offers the
- * reply to the running turn, which admits it, and the reply leaves the queue.
- * The model's next request holds the reply after the tool result, and the
- * thread gets one answer that follows it. The reply settles as completed
- * once the turn ends, no second turn runs, and the thread shows no thinking
- * status for a reply that gets no answer of its own.
- */
 it(
   "steers the running Slack turn with a reply from the same person",
   slackSteeringJourney,
@@ -75,7 +63,6 @@ async function slackSteeringJourney(test: TestContext): Promise<void> {
   await model.firstStarted.promise;
   const connector = await connectorOf(fixture.connectorId);
 
-  // The reply leaves the queue, and the running turn admits it.
   await sendSlack(REPLY_EVENT, "1787500000.000002", REPLY_TEXT);
   await replyQueued();
   expect(await runInDurableObject(connector, readSteeredReplies)).toEqual([
@@ -96,8 +83,6 @@ async function slackSteeringJourney(test: TestContext): Promise<void> {
     .poll(lastThreadStatus.bind(null, slack.statuses), { timeout: 15_000 })
     .toBe("");
 
-  // One turn: the reply after the tool result in the second request, and
-  // one answer in the thread.
   expect(model.requests).toHaveLength(2);
   const second = messageList(model.requests[1]);
   const toolResult = second.findIndex(isToolMessage);
@@ -112,7 +97,6 @@ async function slackSteeringJourney(test: TestContext): Promise<void> {
   ]);
   expect(await runInDurableObject(connector, readSteeredReplies)).toEqual([]);
 
-  // Slack sends the reply again: it is a duplicate, and nothing runs.
   await sendSlack(REPLY_EVENT, "1787500000.000002", REPLY_TEXT);
   expect(model.requests).toHaveLength(2);
 
@@ -135,7 +119,6 @@ async function replyToModel(
   model.requests.push(body);
   switch (model.requests.length) {
     case 1:
-      // The turn is busy while this request waits.
       model.firstStarted.resolve();
       await model.releaseFirst.promise;
       expect(offeredToolNames(body)).toContain("tool_search");

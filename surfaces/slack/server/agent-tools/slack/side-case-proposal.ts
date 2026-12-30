@@ -30,12 +30,6 @@ import type {
   HarnessSideCaseProposalResult,
 } from "@kiji-kinetics/agent-tools/catalog/types";
 
-/**
- * The agent's proposal in a Slack thread. The thread's Connector keeps this
- * turn's command, so a start can copy it for the new thread, and posts the
- * proposal with its Start button in this thread. The post shows this turn's
- * output in the channel, so the turn's binding must reach that channel.
- */
 export async function proposeSlackSideCaseForHarness(
   input: {
     readonly env: Env;

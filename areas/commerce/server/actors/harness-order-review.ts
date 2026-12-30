@@ -1,7 +1,3 @@
-// Sous Chef's Orders proposals of Plan 98 Slice 3: the resolution of a
-// payment that placed no order, and the record of a refund that staff made in
-// KOMOJU. Each one plans the change as the Orders page does, from current
-// Commerce reads, and waits for an owner or admin approval with a step-up.
 import {
   admittedSessionOperation,
   requireSessionExecution,
@@ -29,7 +25,6 @@ import {
 } from "../unplaced-capture-action";
 import { recordBuiltinCommerceProposal } from "./harness-commerce-proposal";
 
-/** The entity type under which the review read records a capture it showed. */
 export const UNPLACED_CAPTURE_ENTITY = "unplaced_capture";
 
 export type ProviderRefundProposalRequest = Readonly<{
@@ -40,7 +35,6 @@ export type ProviderRefundProposalRequest = Readonly<{
   reason: string;
 }>;
 
-/** Proposes the resolution of a capture that the session read in the review list. */
 export async function proposeCaptureResolutionForHarness(
   input: SessionToolContext,
   request: UnplacedCaptureResolutionRequest,
@@ -72,7 +66,6 @@ export async function proposeCaptureResolutionForHarness(
   });
 }
 
-/** Proposes the record of a KOMOJU refund of an order that the session read. */
 export async function proposeProviderRefundForHarness(
   input: SessionToolContext,
   request: ProviderRefundProposalRequest,
@@ -127,7 +120,6 @@ function observed(
   });
 }
 
-/** The Kiji Checkout merchant of the session, reached as the session. */
 async function openMerchant(
   input: SessionToolContext,
   label: string,

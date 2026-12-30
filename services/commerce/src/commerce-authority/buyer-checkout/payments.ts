@@ -168,7 +168,6 @@ export function buyerPaymentIdentityDigest(
   );
 }
 
-/** An attempt under the payment's key that binds another checkout quote. */
 export function buyerPaymentAttemptConflicts(
   attempt: CheckoutPaymentAttempt | undefined,
   checkoutId: string,

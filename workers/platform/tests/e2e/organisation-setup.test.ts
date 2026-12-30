@@ -21,51 +21,30 @@ declare module "vitest" {
   }
 }
 
-// Plan 95 step 2, journey J4. A signed-in person makes an organisation in
-// Pantry and becomes its owner, with no outside account. The operation id of
-// the Portal makes a retry return the same organisation, and one person owns
-// at most five active organisations.
 it(
   "makes an organisation for a signed-in person, returns the same one for a repeat, refuses a sixth, and refuses a person without a verified Google email",
   setupJourney,
   120_000,
 );
 
-// Plan 91 phase 4. A person on the deployment's list of test organisation
-// owners makes a test organisation, which lives in the development
-// environment, so that it takes provider test accounts. Every other person
-// is refused one.
 it(
   "makes a test organisation in the development environment for a listed owner, and refuses an owner who is not on the list",
   testOrganisationJourney,
   120_000,
 );
 
-// One name rule for an Organisation. The owner makes one with the longest
-// name that Pantry takes and renames it to another name of that length and
-// to the shortest one. A name that is one character too short or too long is
-// refused, at creation and at a rename, as a problem with the name.
 it(
   "takes the same organisation names at creation and at a rename, and refuses a name that is too short or too long at both",
   nameRuleJourney,
   120_000,
 );
 
-// A mutation receipt lives one day. Within the day, a repeat of a rename
-// under the same Idempotency-Key answers from the receipt, and another name
-// under that key is a conflict. After the day, the scheduled run deletes the
-// receipt, so the key starts a new rename.
 it(
   "replays a rename under its key for one day, and takes the key as new after the scheduled run deletes the receipt",
   receiptLifetimeJourney,
   120_000,
 );
 
-// A sign-up places the new organisation in the deployed cell nearest to the
-// person, as a Slack install does. The two cells of this suite are WNAM and
-// APAC. A person in Tokyo gets the APAC cell, with the organisation's rows in
-// the APAC database, and a repeat from Tokyo answers with the same one. A
-// request that carries no location gets the first cell of the profile.
 it(
   "places a new organisation in the deployed cell nearest to the person who makes it",
   placementJourney,
@@ -85,7 +64,6 @@ async function setupJourney(context: TestContext): Promise<void> {
   expect(first.status, JSON.stringify(first)).toBe(200);
   expect(first.organisationId).not.toBeNull();
   const firstId = first.organisationId;
-  // The person owns the new organisation and can read it.
   expect(await ownedOrganisations(owner.session)).toEqual([firstId]);
   const read = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${String(firstId)}`,
@@ -93,10 +71,8 @@ async function setupJourney(context: TestContext): Promise<void> {
   );
   expect(read.status).toBe(200);
 
-  // A repeat of the same operation makes no second organisation.
   const repeat = await create(owner.session, "setup_operation_1", "Rhubarb");
   expect(repeat).toEqual({ status: 200, organisationId: firstId, code: null });
-  // Denied: the same operation id with another name.
   const changed = await create(owner.session, "setup_operation_1", "Other");
   expect(changed).toMatchObject({
     status: 409,
@@ -104,20 +80,17 @@ async function setupJourney(context: TestContext): Promise<void> {
   });
   expect(await ownedOrganisations(owner.session)).toHaveLength(1);
 
-  // The person makes four more organisations.
   const more: Created[] = [];
   for (const index of [2, 3, 4, 5])
     more.push(
       await create(owner.session, `setup_operation_${index}`, `Shop ${index}`),
     );
   expect(more.map((created) => created.status)).toEqual([200, 200, 200, 200]);
-  // Denied: a sixth active organisation.
   const sixth = await create(owner.session, "setup_operation_6", "Shop 6");
   expect(sixth).toMatchObject({
     status: 409,
     code: "organisation_limit_reached",
   });
-  // A repeat of the fifth still answers with the fifth organisation.
   const fifthAgain = await create(owner.session, "setup_operation_5", "Shop 5");
   expect(fifthAgain).toEqual({
     status: 200,
@@ -127,7 +100,6 @@ async function setupJourney(context: TestContext): Promise<void> {
   const owned = await ownedOrganisations(owner.session);
   expect(owned).toHaveLength(5);
 
-  // Denied: a signed-in person whose identity is not a verified Google one.
   const now = Date.now();
   const outsider = await upsertUser({
     db: env.DB,
@@ -203,8 +175,6 @@ async function placementJourney(context: TestContext): Promise<void> {
       .placementCellId,
   };
   expect(cells).toEqual({ tokyo: "regional-apac", elsewhere: "regional-wnam" });
-  // The Tokyo organisation's rows are in the APAC database, and its owner
-  // reads it.
   const rows = async (database: D1Database | undefined) =>
     database
       ?.prepare(
@@ -221,7 +191,6 @@ async function placementJourney(context: TestContext): Promise<void> {
   );
   expect(read.status).toBe(200);
 
-  // A repeat from Tokyo answers with the same organisation.
   const repeat = await create(
     tokyo.session,
     "placement_operation_tokyo",
@@ -242,7 +211,6 @@ async function nameRuleJourney(context: TestContext): Promise<void> {
     120, 120,
   ]);
 
-  // Denied at creation: one character, and 121 characters.
   const tooShort = await create(owner.session, "name_operation_short", "Q");
   const tooLong = await create(
     owner.session,
@@ -259,7 +227,6 @@ async function nameRuleJourney(context: TestContext): Promise<void> {
   expect(made.status, JSON.stringify(made)).toBe(200);
   const organisationId = String(made.organisationId);
 
-  // A rename takes each name that creation takes.
   const renamedLongest = await rename(
     owner.session,
     organisationId,
@@ -272,7 +239,6 @@ async function nameRuleJourney(context: TestContext): Promise<void> {
   const renamedShortest = await rename(owner.session, organisationId, "Ox");
   expect(renamedShortest).toEqual({ status: 200, code: null });
 
-  // Denied at a rename: the same two names that creation refused.
   const renamedTooShort = await rename(owner.session, organisationId, "Q");
   const renamedTooLong = await rename(
     owner.session,
@@ -302,7 +268,6 @@ async function receiptLifetimeJourney(context: TestContext): Promise<void> {
   expect(made.status, JSON.stringify(made)).toBe(200);
   const organisationId = String(made.organisationId);
   const key = `rename-${crypto.randomUUID()}`;
-  // A retry sends the request again as it was: the same key and version.
   const { configurationVersion } = await organisationProjection(
     owner.session,
     organisationId,
@@ -323,7 +288,6 @@ async function receiptLifetimeJourney(context: TestContext): Promise<void> {
     retry,
   );
   expect(replayed).toEqual({ status: 200, code: null });
-  // Denied within the day: another name under the same key.
   const conflict = await rename(
     owner.session,
     organisationId,
@@ -337,8 +301,6 @@ async function receiptLifetimeJourney(context: TestContext): Promise<void> {
   const receiptsBefore = await renameReceipts(organisationId, key);
   expect(receiptsBefore).toBe(1);
 
-  // A day and a quarter of an hour later, the scheduled run has deleted the
-  // receipt: the key starts a new rename.
   await runScheduledOnboardingReconciliation(
     env,
     Date.now() + 24 * 60 * 60 * 1_000 + 15 * 60 * 1_000,
@@ -363,7 +325,6 @@ async function receiptLifetimeJourney(context: TestContext): Promise<void> {
   };
 }
 
-/** The receipts of the rename route under one key, in every database. */
 async function renameReceipts(
   organisationId: string,
   key: string,
@@ -388,8 +349,6 @@ function parseRequiredOrganisationId(raw: string): OrganisationId {
 }
 
 async function testOrganisationJourney(context: TestContext): Promise<void> {
-  // The list is `Test-Owner@pantry.test, second@pantry.test`: the check
-  // ignores case and spaces.
   const now = Date.now();
   const listed = await upsertUser({
     db: env.DB,
@@ -410,7 +369,6 @@ async function testOrganisationJourney(context: TestContext): Promise<void> {
   });
   const other = await commerceClient(`test-other-${crypto.randomUUID()}`);
 
-  // Denied: a verified owner who is not on the list.
   const refused = await create(
     other.session,
     "test_operation_other",
@@ -423,7 +381,6 @@ async function testOrganisationJourney(context: TestContext): Promise<void> {
   });
   expect(await ownedOrganisations(other.session)).toEqual([]);
 
-  // Denied: a purpose that Pantry does not know.
   const unknownPurpose = await create(
     listedSession,
     "test_operation_unknown",
@@ -447,7 +404,6 @@ async function testOrganisationJourney(context: TestContext): Promise<void> {
     String(made.organisationId),
   );
   expect(environment).toBe("development");
-  // A repeat answers with the same test organisation.
   const repeat = await create(
     listedSession,
     "test_operation_listed",
@@ -455,7 +411,6 @@ async function testOrganisationJourney(context: TestContext): Promise<void> {
     "test",
   );
   expect(repeat).toEqual(made);
-  // Denied: the same operation id as an ordinary organisation.
   const asBusiness = await create(
     listedSession,
     "test_operation_listed",
@@ -479,7 +434,6 @@ async function testOrganisationJourney(context: TestContext): Promise<void> {
   };
 }
 
-/** The environment that the Portal reads for the organisation. */
 async function organisationEnvironment(
   session: IssuedControlSession,
   organisationId: string,
@@ -503,7 +457,6 @@ async function organisationEnvironment(
   return new Set(found).size === 1 ? found[0] : found;
 }
 
-/** The projection of the organisation, as the Portal reads it. */
 async function organisationProjection(
   session: IssuedControlSession,
   organisationId: string,
@@ -534,7 +487,6 @@ async function organisationName(
   return (await organisationProjection(session, organisationId)).name;
 }
 
-/** The rename of the Organisations page, with the version that it read. */
 async function rename(
   session: IssuedControlSession,
   organisationId: string,
@@ -577,7 +529,6 @@ async function create(
           ? { operationId, name }
           : { operationId, name, purpose },
       ),
-      // Cloudflare gives the Worker the location of the person's browser.
       ...(location === undefined ? {} : { cf: location }),
     },
   );
@@ -594,7 +545,6 @@ async function create(
   };
 }
 
-/** The organisations that the person owns, as the Portal lists them. */
 async function ownedOrganisations(
   session: IssuedControlSession,
 ): Promise<readonly string[]> {

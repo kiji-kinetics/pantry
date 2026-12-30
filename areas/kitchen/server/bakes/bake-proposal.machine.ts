@@ -1,14 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One proposed bake run of one product (Plan 24 S1). A product has at most one
- * active proposal (open or approved); a fall of its stock while one is active
- * makes one proposal that waits. A person with the operator role or a higher
- * one approves or rejects an open proposal, in the Portal or in Slack. One
- * approval covers the run, its load and its unload (decision D1). The run of
- * an approved proposal ends it (Plan 24 S4), and the end of an active
- * proposal opens the one that waits.
- */
 export const BAKE_PROPOSAL_MACHINE = {
   name: "bake_proposal",
   owner: "areas/kitchen/server/bakes/records.ts",
@@ -48,7 +39,6 @@ export const BAKE_PROPOSAL_MACHINE = {
   },
   transitions: [
     {
-      // The active proposal of the product ended.
       event: "open",
       from: ["waiting"],
       to: "open",

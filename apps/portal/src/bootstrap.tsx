@@ -16,16 +16,12 @@ async function reloadAfterRelease(error: unknown): Promise<void> {
 }
 
 async function renderApplication(pathname: string): Promise<void> {
-  // The demo answers each request in the tab (src/demo/README.md). It starts
-  // before the first read of the page.
   const demo = demoEntry(pathname);
   if (demo.kind === "go") {
     window.location.replace(demo.to);
     return;
   }
   if (demo.kind === "on") (await import("./demo/install")).startDemo();
-  // The Square Point of Sale app returns here; the page goes straight back
-  // to the Register that opened the app, with the app's answer.
   if (pathname === "/portal/square-pos-return") {
     const { squarePosReturnAddress } =
       await import("@kiji-kinetics/area-cafe-contract/ui/features/register/square-pos-handoff");
@@ -41,8 +37,6 @@ async function renderApplication(pathname: string): Promise<void> {
   ) {
     const { showRequestedPhysicsEvidence, WorkflowDemoApp } =
       await import("@kiji-kinetics/surface-portal/ui/workflow-demo");
-    // In development the demo's chat answers from the chat preview data, as
-    // at /workflow-preview.html; a production build drops this import.
     if (import.meta.env.DEV)
       (await import("./dev/chat-preview-data")).installChatPreviewFetch();
     showRequestedPhysicsEvidence(window.location.search);
@@ -63,7 +57,6 @@ async function renderApplication(pathname: string): Promise<void> {
     portalRoot.render(<IdentityApp />);
     return;
   }
-  // The page's reads start now and run beside the load of the Portal's code.
   startPortalReads(pathname);
   const { ControlPortalRouter } =
     await import("@kiji-kinetics/surface-portal/ui/portal");

@@ -294,7 +294,6 @@ function ApplianceWebGLViewport({
     [],
   );
 
-  // Core WebGL setup & model loading per (viewMode, selected.id in lab mode)
   const activeLoadKey =
     viewMode === "lineup"
       ? `lineup-all-${APPLIANCE_CATALOG.length}`
@@ -535,12 +534,10 @@ function ApplianceWebGLViewport({
             );
           })
           .catch(() => {
-            // Keep remaining lineup appliances visible on individual load failure.
           });
       }
     }
 
-    // Raycast click & double-click selection in 1:1 Scale Lineup mode
     const raycaster = new THREE.Raycaster();
     const pointerDownPos = new THREE.Vector2();
 
@@ -682,7 +679,6 @@ function ApplianceWebGLViewport({
     };
   }, [activeLoadKey, viewMode, applyCameraPreset, onMeasuredBounds]);
 
-  // Sync visual toggles, lineup selection ring, and camera preset clicks
   React.useEffect(() => {
     const handles = sceneHandlesRef.current;
     if (handles === null) return;
@@ -877,7 +873,6 @@ function AppliancesPreviewApp(): React.ReactElement {
     syncUrlState(selected.id, viewMode);
   }, [selected.id, viewMode]);
 
-  // Lightbox keyboard navigation
   React.useEffect(() => {
     if (lightbox === null) return undefined;
     const onKeyDown = (ev: KeyboardEvent): void => {

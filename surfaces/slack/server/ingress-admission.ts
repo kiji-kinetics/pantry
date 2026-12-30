@@ -55,20 +55,13 @@ export type SlackIngressCredential =
   | { readonly kind: "ready"; readonly token: string }
   | { readonly kind: "unavailable"; readonly reason: string };
 
-/**
- * The bot credential for replies to this ingress. Admission never depends on
- * it, so it resolves beside admission and only its consumers await it. It never
- * rejects, and it is released only after its placement fence is rechecked.
- */
 export type PendingSlackIngressCredential = Promise<SlackIngressCredential>;
 
-/** An admission decided in the Worker, with the credential its replies use. */
 export type SlackCaseIngress = {
   readonly admission: SlackCaseIngressAdmission;
   readonly slackCredential: PendingSlackIngressCredential | null;
 };
 
-/** The directory facts an admission is decided against. */
 export type SlackCaseIngressRoute = Pick<
   ResolvedSlackThreadRoute,
   | "installationId"
@@ -216,11 +209,6 @@ export async function resolveSlackCaseIngressRoute(input: {
   }
 }
 
-/**
- * Admission decided in the Worker. It serves the answers the Worker gives
- * itself and every message whose Connector is not yet serving the published
- * placement.
- */
 export async function authorizeResolvedSlackCaseIngress(input: {
   readonly env: OrganisationPlacementBindings;
   readonly keys: CredentialVaultBindings;
@@ -271,19 +259,11 @@ function undecided(code: string): SlackCaseIngress {
   return { admission: { kind: "retry", code }, slackCredential: null };
 }
 
-/** A read of one message's ingress records, started before its scope was known. */
 type SlackCaseIngressRead = {
   readonly database: D1Database;
   readonly row: Promise<SlackCaseIngressRow | null>;
 };
 
-/**
- * Start reading one message's ingress records from a regional database. An
- * Actor calls this beside its recovery admission, against the database its
- * activation pins. The read decides nothing by itself: the decision uses it
- * only under a scope on the same database, and only when the fence its
- * statement read is that scope's fence.
- */
 export function startSlackCaseIngressRead(
   database: OrganisationDatabase,
   event: SlackMessageEvent,
@@ -298,15 +278,8 @@ export function startSlackCaseIngressRead(
   return { database, row };
 }
 
-/** A call refused before it consults the read makes the read's failure moot. */
 function ignoreUnusedIngressRead(): void {}
 
-/**
- * Decide one Slack message against the organisation's own records. The caller
- * supplies the execution scope it resolved. The statement that reads the
- * records reads the regional fence too, so a decision never outlives a
- * placement frozen before the records were read.
- */
 export async function authorizeSlackCaseIngressAtScope(input: {
   readonly scope: OrganisationExecutionScope;
   readonly event: SlackMessageEvent;
@@ -324,10 +297,6 @@ export async function authorizeSlackCaseIngressAtScope(input: {
       ));
   if (row === null) return { kind: "retry", code: "install_missing" };
   const parsed = parseSlackCaseIngressRow(row, input.event, input.route);
-  // The statement that read the records also read the regional fence: its
-  // placement row is the active one. The decision stands only when that row
-  // is the placement and fence this scope was admitted under, so it never
-  // outlives a placement frozen before the records were read.
   if (
     row.placementEpoch !== input.scope.placement.placementEpoch ||
     row.placementCellId !== input.scope.placement.placementCellId ||
@@ -382,11 +351,6 @@ export async function authorizeSlackCaseIngressAtScope(input: {
   return current;
 }
 
-/**
- * The verified Slack event, as the account platform checks its author. A
- * check made after admission names the same event, so it asks about the
- * same person.
- */
 export function slackEventAccountAuthority(
   event: SlackMessageEvent,
   integrationAccountId: IntegrationAccountId,
@@ -541,8 +505,6 @@ function parseSlackCaseIngressRow(
   }
   const principalId = parseStrictPersonId(row.personId);
   if (principalId === null) return retryCorrupt();
-  // A known role that may not command, such as viewer, is a refusal. Only a
-  // role that the schema does not know is a corrupt record.
   if (row.commandPermitted === 0 && parseControlRole(row.membershipRole).ok)
     return { kind: "rejected", reason: "command_not_permitted" };
   const membershipRole = parseSlackCommandRole(row.membershipRole);
@@ -639,11 +601,6 @@ function connectorRouteIsValidOrAbsent(
   );
 }
 
-/**
- * Resolve the bot credential for a message decided inside its Connector. The
- * Worker holds no execution scope there, so it resolves one at the published
- * placement first.
- */
 export async function resolveSlackIngressCredentialAtPlacement(input: {
   readonly env: OrganisationPlacementBindings;
   readonly keys: CredentialVaultBindings;
@@ -702,8 +659,6 @@ async function resolveSlackIngressCredential(input: {
     if (!resolved.ok) return unavailableCredential(resolved.error.code);
     if (resolved.value.kind !== "bearer")
       return unavailableCredential("credential_kind_invalid");
-    // The secret was read beside admission. Its own fence follows the read, so
-    // a placement frozen in between cannot release it.
     if (!(await input.scope.isActive()))
       return unavailableCredential("organisation_placement_conflict");
     return { kind: "ready", token: resolved.value.value };

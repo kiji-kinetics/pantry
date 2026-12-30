@@ -1,6 +1,3 @@
-// Shared scheduler → Wasm loading/retrieval/racking → saved run → Three.js playback.
-// The plan is the UR5e chain that authored-continuation saved before loading;
-// the row opens the page with ?evidence=/@fs/<authored-continuation>.
 const rackEvidence = globalThis.bakeryEvidence;
 
 async function verifyUr5eRackBrowser(page) {

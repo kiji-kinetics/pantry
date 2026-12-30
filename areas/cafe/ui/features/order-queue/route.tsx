@@ -26,11 +26,6 @@ import { readSoldOutItems, writeSoldOut } from "./requests";
 import { moveRefusal, useOrderQueue, type OrderQueue } from "./use-order-queue";
 import "./order-queue.css";
 
-/**
- * The staff order queue (Plan 40B phase 3, Plan 97): the shop's open pickups
- * as tickets, the oldest first. With `?view=kitchen` the same tickets take the
- * whole screen of a tablet, for the persons who make the orders.
- */
 export function OrderQueueRoute(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
@@ -63,11 +58,6 @@ export function OrderQueueRoute(
   );
 }
 
-/**
- * The orders to make and the ready orders as tickets, so that the person who
- * hands an order over sees its items. A late ticket has the same mark as on
- * the full screen, from the same choice.
- */
 function OpenOrders(
   props: Readonly<{
     queue: OrderQueue;
@@ -182,10 +172,6 @@ function OpenOrders(
   );
 }
 
-/**
- * Items that staff can mark as sold out, for a drink with no stock count. An
- * item whose counted stock ran out says so. The mark ends at the shop's next midnight, on this device's clock zone.
- */
 function SoldOutToday(
   props: Readonly<{
     organisationId: string;
@@ -255,10 +241,6 @@ function SoldOutToday(
   );
 }
 
-/**
- * One order: where it came from, if it is started, and its moves. An order to
- * make has Ready, and a ready order has Hand over.
- */
 function PageTicket(
   props: Readonly<{
     entry: OrderQueueEntry;

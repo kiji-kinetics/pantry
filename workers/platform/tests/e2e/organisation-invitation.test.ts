@@ -26,11 +26,6 @@ declare module "vitest" {
 const MODEL = "moonshotai/kimi-k3";
 const BASE = `/v1/control/organisations/${ORGANISATION_ID}/invitations`;
 
-// Plan 95 step 2, journey J5. Pantry keeps its own invitations. The link
-// works only for the invited Google email, only once for one person, and not
-// after it expires or after a revoke. A second invitation of an email keeps
-// the first link, and only a revoke makes a new one. Each issue, revoke and
-// accept keeps a receipt with no link token and one audit row.
 it(
   "admits only the invited email, makes one membership for a repeated accept, keeps the first link of a double invite, names who revoked, and refuses an expired or revoked invitation and a viewer",
   invitationJourney,
@@ -52,7 +47,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
   const invited = await commerceClient(`invite-a-${crypto.randomUUID()}`);
   const stranger = await commerceClient(`invite-b-${crypto.randomUUID()}`);
 
-  // The owner invites a@ as an admin, and the list shows it as pending.
   const issued = await invite(ownerSession, invited.identity.email, "admin");
   expect(issued.status, JSON.stringify(issued.body)).toBe(201);
   const link = invitationLink(issued);
@@ -60,13 +54,11 @@ async function invitationJourney(context: TestContext): Promise<void> {
   expect(pending.status).toBe(200);
   expect(JSON.stringify(pending.body)).toContain(link.invitationId);
 
-  // Denied: b@ opens the link of a@.
   const wrongPerson = await accept(stranger.session, link);
   expect(wrongPerson).toMatchObject({
     status: 403,
     code: "organisation_invitation_email_mismatch",
   });
-  // Denied: a@ with a token that is not the link's token.
   const wrongToken = await accept(invited.session, {
     ...link,
     token: "a".repeat(43),
@@ -76,7 +68,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
     code: "organisation_invitation_not_found",
   });
 
-  // a@ accepts, and a second accept changes nothing.
   const accepted = await accept(invited.session, link);
   expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
   expect(accepted.body).toMatchObject({ member: { role: "admin" } });
@@ -89,11 +80,9 @@ async function invitationJourney(context: TestContext): Promise<void> {
     .bind(ORGANISATION_ID, invited.identity.userId)
     .first<{ count: number }>();
   expect(grants?.count).toBe(1);
-  // Denied: b@ cannot take the link after a@ accepted it.
   const taken = await accept(stranger.session, link);
   expect(taken.status).not.toBe(200);
 
-  // The new admin runs a Portal chat turn.
   const conversationId = newConversationId();
   const saved = await saveConversation(
     await requireOrganisationExecutionScope(env, ORGANISATION_ID),
@@ -122,8 +111,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
     .toBe("ready");
   expect(model.calls()).toBe(1);
 
-  // Denied: an invitation that expired. The seed is an invitation that the
-  // owner sent eight days ago.
   const late = await commerceClient(`invite-late-${crypto.randomUUID()}`);
   const expired = await seedExpiredInvitation(
     late.identity.email,
@@ -134,8 +121,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
     code: "organisation_invitation_expired",
   });
 
-  // A double invite keeps the first link: the second issue and a replay of
-  // the first answer the same invitation, and neither shows a link again.
   const twice = await commerceClient(`invite-d-${crypto.randomUUID()}`);
   const firstKey = `invite-first-${crypto.randomUUID()}`;
   const first = await invite(ownerSession, twice.identity.email, "operator", firstKey);
@@ -160,8 +145,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
   expect(twiceAccepted.status, JSON.stringify(twiceAccepted.body)).toBe(200);
   expect(twiceAccepted.body).toMatchObject({ member: { role: "operator" } });
 
-  // The new admin revokes an invitation, and the answer names the admin. A
-  // replay of the revoke answers the same.
   const revokedPerson = await commerceClient(`invite-c-${crypto.randomUUID()}`);
   const toRevoke = invitationLink(
     await invite(ownerSession, revokedPerson.identity.email, "viewer"),
@@ -194,7 +177,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
     code: "organisation_invitation_closed",
   });
 
-  // After the revoke, a new invitation of the email makes a new link.
   const renewed = invitationLink(
     await invite(ownerSession, revokedPerson.identity.email, "viewer"),
   );
@@ -202,7 +184,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
   const viewerJoined = await accept(revokedPerson.session, renewed);
   expect(viewerJoined.body).toMatchObject({ member: { role: "viewer" } });
 
-  // Denied: the viewer can neither invite nor revoke, and nothing changes.
   const pendingBeforeViewer = await send(ownerSession, BASE, null);
   const viewerInvite = await invite(
     revokedPerson.session,
@@ -218,8 +199,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
   expect(viewerRevoke.status).toBe(404);
   expect(await send(ownerSession, BASE, null)).toEqual(pendingBeforeViewer);
 
-  // Each issue, revoke and accept wrote one audit row, and no receipt holds
-  // a link token.
   const audit = await fixtureDatabase()
     .prepare(
       `SELECT operation, actor_user_id AS actor, target_id AS target
@@ -265,7 +244,6 @@ async function invitationJourney(context: TestContext): Promise<void> {
     for (const receipt of receipts.results)
       expect(receipt.body).not.toContain(token);
 
-  // Nobody whom a refused link names became a member.
   const members = await fixtureDatabase()
     .prepare(
       "SELECT user_id AS userId FROM service_role_grant WHERE organisation_id = ? AND status = 'active'",
@@ -352,7 +330,6 @@ async function seedExpiredInvitation(
   return { invitationId, token };
 }
 
-/** A GET when `body` is null, else a POST with its own idempotency key. */
 async function send(
   session: IssuedControlSession,
   path: string,

@@ -12,22 +12,6 @@ import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { BillingRoute } from "@kiji-kinetics/area-billing/ui/features/billing/route";
 import { JevFeaturesRoute } from "@kiji-kinetics/area-integrations/ui/features/jev-features/route";
 
-// Settings › Jev and Settings › Billing with a stand-in Platform.
-// `?case=` picks the data:
-// - `pantry` (the default): Pantry's key, the owner.
-// - `own`: the Organisation's own key. `missing`: a missing key.
-// - `viewer`: a member who is not an admin.
-// - `near`: 85 % of the free use, paid use off, the owner.
-// - `used`: the free use used, paid use off, the owner.
-// - `used-viewer`: the free use used, paid use off, a viewer.
-// - `paid`: paid use on, $1.20 of $5.00, the owner.
-// - `unpriced`: paid use is not open yet (`priced: false`).
-// - `past-due`: paid use on and a failed payment, the owner.
-// - `admin`: an admin who is not the owner.
-// On the Billing page Kiji AI is free, but `paid` has a balance, `near` and
-// `past-due` have little left and `used` has nothing left.
-// `?page=billing` opens Settings › Billing; `?theme=dark` sets the dark
-// appearance.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Jev preview is development-only.");
@@ -39,7 +23,6 @@ const viewer = previewCase === "viewer" || previewCase === "used-viewer";
 const admin = !viewer;
 const owner = !viewer && previewCase !== "admin";
 const used = previewCase === "used" || previewCase === "used-viewer";
-// controlMutation reads the session's CSRF cookie before it sends.
 document.cookie = "pantry_csrf=preview";
 
 function usedMicrousd(): number {
@@ -95,7 +78,6 @@ let view: JevFeaturesView = {
   },
 };
 
-/** Settings › Billing reads its own view of the same numbers. */
 function billingView(): BillingView {
   return {
     plan: {
@@ -131,10 +113,6 @@ function billingView(): BillingView {
   };
 }
 
-/**
- * `paid` has a plan in yen, `past-due` a plan that is not paid, `near` and
- * `used` can choose, and the other cases can buy nothing.
- */
 function salesView(): BillingView["sales"] {
   const paid = previewCase === "paid" || previewCase === "past-due";
   if (
@@ -181,7 +159,6 @@ function offer(
   };
 }
 
-/** Without an entry here, Kiji AI is free for the shop. */
 const AI_BALANCES: Readonly<Record<string, AiBalance>> = {
   paid: balanceOf("ready", 320),
   "past-due": balanceOf("low", 80),
@@ -217,7 +194,6 @@ function balanceOf(state: AiBalance["state"], leftMinor: number): AiBalance {
   };
 }
 
-/** `?case=used` has no answer in the month. Another member sees their own. */
 function aiUseView(): AiUseView {
   const answers = used ? 0 : admin ? 4 : 1;
   const amountMinor = answers * 45;
@@ -290,7 +266,6 @@ window.fetch = async (input, init) => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     if (init?.method !== "POST")
       return Response.json({ ok: true, value: billingView() });
-    // The stand-in opens no Stripe page: it answers as a Stripe fault does.
     return Response.json(
       { ok: false, error: "billing_provider_unavailable" },
       { status: 503 },
@@ -302,7 +277,6 @@ window.fetch = async (input, init) => {
   await new Promise((resolve) => setTimeout(resolve, 400));
   if (init?.method !== "POST") return Response.json({ ok: true, value: view });
   if (paidUse) {
-    // The control role check hides the owner route from other members.
     if (!owner)
       return Response.json({ ok: false, error: "not_found" }, { status: 404 });
     const body = JSON.parse(String(init.body)) as {
@@ -336,7 +310,6 @@ window.fetch = async (input, init) => {
       ...view,
       mailClassification: {
         enabled: body.enabled,
-        // Turning the switch on covers every mailbox that is connected now.
         mailboxes: view.mailClassification.mailboxes.map((mailbox) => ({
           ...mailbox,
           covered: body.enabled ? true : mailbox.covered,
@@ -361,7 +334,6 @@ window.fetch = async (input, init) => {
 
 function Page(props: {
   readonly title: string;
-  /** Billing shows its title alone, as in the Portal. */
   readonly description?: string;
   readonly children: React.ReactNode;
 }): React.ReactNode {

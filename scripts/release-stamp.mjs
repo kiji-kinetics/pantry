@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-// The release stamp: each production version of a Worker names the commit that
-// it runs. Wrangler stores the stamp as the tag and the message of the version,
-// and `node scripts/production-versions.mjs` reads it back from production.
-//
-// The stamp is true only for a build of that commit and nothing else, so the
-// guard here refuses an upload from a tree with a change that is not committed
-// and from a commit that is on no branch of `origin`. `PANTRY_RELEASE_ALLOW`
-// lets a named exception through, and the stamp then records the exception.
-//
-// The guard also reads the passed run of the workflow Pantry on the commit. A
-// commit with no such run gets a warning and the mark `ci:none` in its stamp.
-// It is not refused: the person who releases judges the CI result (a red job
-// Lints does not hold a release).
-//
-//   node scripts/release-stamp.mjs     prints the stamp of the checkout; the
-//                                      exit code is 1 when an upload is refused
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -22,35 +6,22 @@ import { wranglerEnvironment } from "./worker-environment.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
-/** A comma list of the exceptions that an upload may have. */
 const RELEASE_ALLOW_VARIABLE = "PANTRY_RELEASE_ALLOW";
 
-/**
- * Each exception, by the name that `PANTRY_RELEASE_ALLOW` takes. The mark is
- * the word that the version message carries for it.
- */
 const EXCEPTIONS = {
   dirty: { mark: "dirty" },
   unpushed: { mark: "unpushed" },
 };
 
-/** The mark of a stamp whose commit has no passed CI run. */
 const NO_CI_MARK = "ci:none";
 
 const CI_WORKFLOW = "pantry.yml";
 const SHORT_COMMIT_LENGTH = 12;
 
-/**
- * Reads the source of a release from git and from GitHub: the commit, each
- * path that differs from it, each branch of `origin` that holds it, and its
- * passed run of the workflow Pantry.
- */
 function readReleaseSource({ cwd = root, env = process.env } = {}) {
   const commit = git(cwd, ["rev-parse", "HEAD"]);
   return {
     commit,
-    // An untracked file that git does not ignore can enter a build, so it
-    // counts. A build output is ignored, so it does not.
     dirtyPaths: lines(git(cwd, ["status", "--porcelain"])).map(statusPath),
     originBranches: lines(
       git(cwd, [
@@ -65,11 +36,6 @@ function readReleaseSource({ cwd = root, env = process.env } = {}) {
   };
 }
 
-/**
- * The passed run of the workflow Pantry on exactly this commit. The runbook
- * asks for one before each release. The person still chooses the tier and the
- * base of the run: this read does not judge them.
- */
 function readCiRun(commit, { cwd, env }) {
   const args = [
     "run",
@@ -82,7 +48,6 @@ function readCiRun(commit, { cwd, env }) {
     "databaseId,conclusion,status,displayTitle",
   ];
   let result = spawnSync("gh", args, { cwd, env, encoding: "utf8" });
-  // A Cloudflare sign-in in its own XDG_CONFIG_HOME hides the GitHub sign-in.
   if (result.status !== 0 && env.XDG_CONFIG_HOME && !env.GH_CONFIG_DIR) {
     const { XDG_CONFIG_HOME: _hidden, ...plain } = env;
     result = spawnSync("gh", args, { cwd, env: plain, encoding: "utf8" });
@@ -107,7 +72,6 @@ function readCiRun(commit, { cwd, env }) {
   };
 }
 
-/** Each reason why this source may not be uploaded, with its exception name. */
 function releaseSourceProblems(source) {
   const problems = [];
   const short = shortCommit(source.commit);
@@ -124,7 +88,6 @@ function releaseSourceProblems(source) {
   return problems;
 }
 
-/** One line on the CI state of the source. It never refuses an upload. */
 function ciLine(source) {
   const short = shortCommit(source.commit);
   const { ci } = source;
@@ -137,14 +100,6 @@ function ciLine(source) {
   return `WARNING: ${fact}; the stamp records ${NO_CI_MARK}`;
 }
 
-/**
- * The tag and the message of a version. The API reference of Cloudflare
- * allows 100 bytes for a tag and cuts a message at 1,000 bytes. The longest
- * tag has 18 characters and the longest message 77.
- *
- *   tag      3e0eab262e50                      (with -dirty for a changed tree)
- *   message  commit <40 characters> ci:<run>   (then dirty, unpushed)
- */
 function releaseStamp(source) {
   const dirty = source.dirtyPaths.length > 0;
   const marks = [
@@ -158,11 +113,6 @@ function releaseStamp(source) {
   };
 }
 
-/**
- * Reads a stamp back from the annotations of a version. Null for a version
- * that has none: an upload from before the stamp, or one that did not go
- * through `uploadProductionWorker`.
- */
 export function parseReleaseStamp(annotations) {
   const match = /^commit ([0-9a-f]{40})((?: \S+)*)$/u.exec(
     annotations?.["workers/message"] ?? "",
@@ -178,7 +128,6 @@ export function parseReleaseStamp(annotations) {
   };
 }
 
-/** The exceptions that `PANTRY_RELEASE_ALLOW` names. */
 function allowedReleaseExceptions(env = process.env) {
   const names = (env[RELEASE_ALLOW_VARIABLE] ?? "")
     .split(",")
@@ -192,11 +141,6 @@ function allowedReleaseExceptions(env = process.env) {
   return new Set(names);
 }
 
-/**
- * Prints the stamp of the checkout and returns it with the problems that no
- * exception covers. An upload calls it with `refuse`, and it then throws on
- * such a problem. A dry run only prints it, because a dry run uploads nothing.
- */
 export function checkReleaseSource({
   label,
   refuse,
@@ -230,12 +174,6 @@ function refusalText(label, refused) {
   return `${label}: the release guard refuses this upload: ${refused.map((problem) => problem.text).join("; ")}. Correct the source, or set ${RELEASE_ALLOW_VARIABLE}=${names.join(",")}: the version then records the exception.`;
 }
 
-/**
- * Runs `wrangler deploy` for a production Worker and returns its exit code.
- * Each production upload goes through here, so each version carries the stamp
- * and no upload passes the guard. `args` are the Wrangler arguments from
- * `deploy` on; with `--dry-run` nothing is uploaded and nothing is refused.
- */
 export function uploadProductionWorker({ label, directory, args }) {
   const reserved = args.filter((arg) => /^--(tag|message)(=|$)/u.test(arg));
   if (reserved.length > 0)
@@ -279,7 +217,6 @@ function git(cwd, args) {
   return result.stdout.trimEnd();
 }
 
-/** The path of one line of `git status --porcelain`. */
 function statusPath(line) {
   return line.slice(3);
 }

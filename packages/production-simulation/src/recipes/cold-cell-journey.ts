@@ -19,14 +19,6 @@ import {
   type TickDuration,
 } from "../time.ts";
 
-/**
- * The Plan 70 single-cell journey: orders that each put one tray through one
- * cold cell. A baker carries a tray from the store to the cell's table, the
- * arm transfers it to the rack, and the baker carries it out. The cell holds
- * one tray, so each order waits for the tray before it to leave.
- */
-
-/** Every value the journey declares. Handling times are assumptions. */
 type ColdCellJourneyValues = Readonly<{
   horizonSeconds: number;
   orders: number;
@@ -36,22 +28,14 @@ type ColdCellJourneyValues = Readonly<{
     modelHash: string;
     controllerSourceHash: string;
     timestepSeconds: number;
-    /** The settled hold the cell may take while idle, or none. */
     holdModel: string | null;
   }>;
-  /**
-   * The skills of the arm. Each skill is a workflow of its own with the same
-   * orders: a tray for each skill goes through the cell. Without it the arm
-   * runs the rack transfer.
-   */
   skills?: readonly string[];
-  /** The baker's carry from the tray store to the cell's table. */
   load: Readonly<{
     pickupSeconds: number;
     placementSeconds: number;
     durationSeconds: number;
   }>;
-  /** The baker's carry from the cell's rack to the outbound shelf. */
   unload: Readonly<{
     pickupSeconds: number;
     placementSeconds: number;
@@ -59,7 +43,6 @@ type ColdCellJourneyValues = Readonly<{
   }>;
 }>;
 
-/** The declared values with the revision and content digest they were read at. */
 type ColdCellJourneySnapshot = Readonly<{
   source: Readonly<{ revision: number; digest: string }>;
   values: ColdCellJourneyValues;
@@ -129,7 +112,6 @@ function compile({ source, values }: ColdCellJourneySnapshot) {
       : parseId("hold-model", values.cell.holdModel);
   if (holdModel !== null && !holdModel.ok)
     problems.push({ where: "cell.holdModel", error: holdModel.error });
-  // Each order's tray carries one counted load.
   const one = normalizeQuantity({ amount: 1, scale: 0, unit: "each" });
   for (const [where, parsed] of [
     ["tray load", one],
@@ -297,7 +279,6 @@ function compile({ source, values }: ColdCellJourneySnapshot) {
             operation: {
               cell: cell.value,
               skill: flow.skill,
-              // The cell's pinned model is the whole request of this skill.
               parameters: modelHash.value,
             },
           },

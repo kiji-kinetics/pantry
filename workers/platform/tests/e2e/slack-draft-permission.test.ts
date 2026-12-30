@@ -36,28 +36,6 @@ import {
   postMention,
 } from "./slack-journey-support";
 
-/**
- * An agent asks for the product reads that a description draft edit needs.
- *
- * An operator asks Pantry in a Slack channel to change a passage of a product
- * description. The draft tools are turned off, and nobody can read product
- * records. The agent asks for the draft read and edit; Pantry adds the product
- * read to the same request. A channel turn answers the whole channel, so the
- * channel needs its own read grant; the edit writes the product into a draft
- * that the operator role reads, so the role needs one too. The owner allows
- * all four items in one prompt and connects the thread to the draft. The
- * continued turn reads the draft and sends the change in one call of the
- * operation (FND-12). The thread gets one card with no text of the draft,
- * and the operator who asked allows it in the Portal. The server then
- * replaces the passage, and the agent tells the thread the end.
- *
- * The owner then takes the channel's product read away; the role keeps its
- * read. In a second thread the agent reads the draft, and no grant admits the
- * read in the channel: Pantry asks for the channel's product read by itself,
- * and the agent says that it asked instead of reporting that data is
- * unavailable. After the allow, the request continues and reads the edited
- * draft.
- */
 it(
   "asks for the product read that a Slack draft edit needs and continues after an owner allows it",
   draftPermissionJourney,
@@ -66,13 +44,10 @@ it(
 
 const PRODUCT_ID = "product_permission_e2e";
 const COMMERCE_MERCHANT_ID = "merchant_bakery_c3_draft_permission";
-// The form a person may copy from elsewhere; the draft tools take the plain id.
 const PREFIXED_PRODUCT_ID = `commerce:${COMMERCE_MERCHANT_ID}:${PRODUCT_ID}`;
 const INITIAL_DESCRIPTION = "Freshly baked croissant.";
 const EDITED_DESCRIPTION = "Croissant baked at dawn with cultured butter.";
 const SECOND_ROOT_TS = "1787500300.000001";
-// The thread is connected to the draft, so the person does not name the
-// product.
 const EDIT_QUESTION = `change the croissant description to "${EDITED_DESCRIPTION}"`;
 const READ_QUESTION = `read me the croissant description (${PRODUCT_ID})`;
 const ANSWERS = {
@@ -87,11 +62,8 @@ const ALLOWED_NOTICE =
 
 type Recorded = {
   readonly requests: Record<string, unknown>[];
-  /** Tool searches for a hidden draft tool; they do not count as steps. */
   searches: number;
-  /** What the model was told for a product id with the merchant prefix. */
   unknownProduct?: string;
-  /** The product id that the read of the connected draft returned. */
   connectedProduct?: string;
 };
 
@@ -117,7 +89,6 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
     slack.handler,
   );
 
-  // 1. The agent asks for the draft tools; Pantry adds the product read.
   await postMention("Ev_DRAFT_PERMISSION_EDIT", ROOT_TS, EDIT_QUESTION);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   expect(recorded.requests.length - recorded.searches).toBe(2);
@@ -159,7 +130,6 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
     ],
   });
 
-  // 2. An allow before Access changes names every missing item.
   const early = await decide(ORGANISATION_ID, owner, editRequestId, "allow");
   expect(early.status).toBe(409);
   expect(await early.json()).toEqual({
@@ -172,7 +142,6 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
     entityTypeReads: ["product"],
   });
 
-  // 3. The owner connects the thread and allows as the Portal prompt does.
   await connectThread(owner, ROOT_TS);
   const allowed = await allowAsPortal(ORGANISATION_ID, owner, editRequestId);
   expect(allowed.status, await allowed.clone().text()).toBe(200);
@@ -188,11 +157,6 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
     ],
   });
 
-  // 4. The continued turn names a product id the shop does not know and is
-  //    told how to correct it. It reads the connected draft without an id,
-  //    and sends the change for the product that the read names. The thread
-  //    gets one card with no text of the draft, and the draft keeps its
-  //    text.
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(4);
   expect(recorded.requests.length - recorded.searches).toBe(6);
   expect(recorded.unknownProduct).toContain(
@@ -213,8 +177,6 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
   });
   expect(JSON.stringify(await readDraft())).not.toContain(EDITED_DESCRIPTION);
 
-  // 5. The operator who asked allows the card in the Portal. The server
-  //    replaces the passage, and the agent tells the thread the end.
   const decided = await answerOnlyCard(
     { organisationId: ORGANISATION_ID },
     { session: await sessionOf(SLACK_ACTOR_USER_ID) },
@@ -242,7 +204,6 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
   expect(recorded.requests.length - recorded.searches).toBe(7);
   expect(textsOf(slack.messages)[4]).toBe(ANSWERS.edited);
 
-  // 6. Without the channel's product read, a draft read asks for it.
   await revokeProductRead(ORGANISATION_ID, owner, "conversation");
   await postMention("Ev_DRAFT_PERMISSION_READ", SECOND_ROOT_TS, READ_QUESTION);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(7);
@@ -268,7 +229,6 @@ async function draftPermissionJourney(test: TestContext): Promise<void> {
     ],
   });
 
-  // 7. After the allow, the request continues and reads the edited draft.
   const readAllowed = await allowAsPortal(
     ORGANISATION_ID,
     owner,
@@ -312,8 +272,6 @@ async function replyToModel(
   if (!isRecord(body)) throw new Error("Invalid model request");
   recorded.requests.push(body);
   const offered = offeredToolNames(body);
-  // A large catalogue hides the draft tools behind tool_search; the model
-  // searches before it reads, as a real model does.
   const step = recorded.requests.length - recorded.searches;
   if (
     (((step === 3 || step === 8 || step === 10) &&
@@ -349,7 +307,6 @@ async function replyToModel(
       expect(requireLastToolOutput(body)).toContain("permission_requested");
       return openRouterText(ANSWERS.askedEdit, "draft_permission_asked");
     case 3: {
-      // The continued turn has the draft tools and the person's question.
       const text = JSON.stringify(body.messages);
       expect(text).toContain(SLACK_PERMISSION_RESUME_TEXT);
       expect(text).toContain(EDITED_DESCRIPTION);
@@ -384,13 +341,11 @@ async function replyToModel(
       );
     }
     case 6: {
-      // The card waits, and the answer holds no text of the draft.
       const output = requireLastToolOutput(body);
       expect(output).toContain("operation_staged");
       expect(output).not.toContain(EDITED_DESCRIPTION);
       return openRouterText(ANSWERS.staged, "draft_permission_staged");
     }
-    // The turn after the allow of the card: the agent tells the end.
     case 7:
       return openRouterText(ANSWERS.edited, "draft_permission_edited");
     case 8:
@@ -400,7 +355,6 @@ async function replyToModel(
         "call_denied_read",
       );
     case 9: {
-      // The denied read asked for the grant; it does not report missing data.
       const output = requireLastToolOutput(body);
       expect(output).toContain("Kiji Pantry posted a card");
       expect(output).not.toContain("Commerce read denied");
@@ -424,7 +378,6 @@ async function replyToModel(
   }
 }
 
-/** An active Organisation. The Slack fixture leaves its onboarding open. */
 async function activateOrganisation(): Promise<void> {
   await fixtureDatabase()
     .prepare(
@@ -434,7 +387,6 @@ async function activateOrganisation(): Promise<void> {
     .run();
 }
 
-/** The owner's Slack authoring link, as the product page sends it. */
 async function connectThread(
   owner: IssuedControlSession,
   threadTs: string,
@@ -452,7 +404,6 @@ async function connectThread(
   expect(response.status, await response.clone().text()).toBe(200);
 }
 
-/** The draft as the agent tools and the Portal editor read it. */
 async function readDraft() {
   const organisation = await requireActiveOrganisationActor({
     env,

@@ -27,19 +27,11 @@ import type {
   MailEvaluationResult,
 } from "../../mail-inbox/evaluation";
 
-/** One command on the shared draft of a mail reply. */
 type MailReplyDraftCommandResult<T> = Result<
   T,
   OrganisationCommandFailure | MailReplyDraftError
 >;
 
-/**
- * The RPC methods of the Organisation Actor that the Inbox calls: the shared
- * drafts of a mail reply and of an email, and the classification of one
- * message. `OrganisationDO`, the class of the Worker, implements this
- * interface, and the Inbox names it, not the class. The class gives the
- * comment of each method.
- */
 export interface OrganisationInboxRpc {
   readEmailDraft(
     input: Readonly<{ organisationId: OrganisationId }>,
@@ -110,5 +102,4 @@ export interface OrganisationInboxRpc {
   >;
 }
 
-/** The Organisation Actor as the Inbox sees it: its placement and its RPC. */
 export type InboxOrganisationActor = PlacedActorRpc & OrganisationInboxRpc;

@@ -32,14 +32,6 @@ const MERCHANT = "merchant_low_stock_slack";
 const SUBSCRIPTION = "oat-milk-low-stock";
 const NOTE = "LOW_STOCK_NOTE: order oat milk for tomorrow.";
 
-/**
- * COM-01 and Refactor 19 step 4. The café asks Sous Chef to post in its Slack
- * channel when an item runs low. Staff count the oat milk below its reorder
- * point in the Portal. Pantry reads the count from the shop's event feed in
- * Commerce, with the item and the stock policy as Commerce has them, and the
- * cue reaches the channel. A second count that stays below the point posts
- * nothing more: the stock must recover first.
- */
 it(
   "posts in Slack when a count in Commerce takes the oat milk below its reorder point, and once only",
   { timeout: 240_000 },
@@ -74,13 +66,11 @@ async function lowStockSlackJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. Staff count 7,000 ml of oat milk; its reorder point is 7,800 ml.
   await shop.countOatMilk(7_000);
   expect(await drainCommerceFeed(ORGANISATION_ID)).toMatchObject({
     kind: "drained",
     rejected: 0,
   });
-  // The Case's two Sessions each post one note in the channel.
   await expect
     .poll(slack.visibleMessageCount, { timeout: 60_000, interval: 500 })
     .toBe(2);
@@ -88,8 +78,6 @@ async function lowStockSlackJourney({ task }: TestContext): Promise<void> {
     (message) => message.channel === CHANNEL_ID && message.text?.includes(NOTE),
   );
   expect(notes).toHaveLength(2);
-  // The cue names the item, the stock after the count and the reorder point
-  // as Commerce has them.
   const cue = JSON.stringify(model[0]);
   for (const line of [
     "Inventory item: Oat milk",
@@ -99,8 +87,6 @@ async function lowStockSlackJourney({ task }: TestContext): Promise<void> {
     expect(cue).toContain(line);
   const posted = slack.visibleMessageCount();
 
-  // 2. A second count that stays below the point posts nothing more. The
-  //    cue queue takes one second to deliver a message; three seconds pass.
   await shop.countOatMilk(6_000);
   expect(await drainCommerceFeed(ORGANISATION_ID)).toMatchObject({
     kind: "drained",
@@ -126,10 +112,6 @@ async function lowStockSlackJourney({ task }: TestContext): Promise<void> {
   );
 }
 
-/**
- * The café's rule: a low-stock cue opens a Case in its Slack channel, and the
- * rule's workflow may read that Case.
- */
 async function subscribeToLowStock(): Promise<void> {
   const channel = parseChannelId(CHANNEL_ID);
   const thread = parseThreadKey(`slack:${WORKSPACE_ID}:${CHANNEL_ID}:channel`);
@@ -170,7 +152,6 @@ async function subscribeToLowStock(): Promise<void> {
   });
 }
 
-/** The model answers each Session of the Case with one note. */
 async function answerModel(
   requests: Record<string, unknown>[],
   { request }: Parameters<HttpResponseResolver>[0],

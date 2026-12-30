@@ -7,7 +7,6 @@ import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineJevTool } from "./services";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 
-/** Settings › Jev for the Portal chat agent (Plan 88 section 6). */
 export const jevFeaturesRead = defineJevTool({
   name: "jev_features_read",
   description:
@@ -55,7 +54,6 @@ export const jevFeaturesManage = defineJevTool({
   }),
   decodeOnly: true,
   decode: parseJevFeatureArgs,
-  // The proposal stages a card; the person's approval changes the switch.
   effect: "proposal",
   rerun: { kind: "none" },
   selection: {
@@ -70,7 +68,6 @@ export const jevFeaturesManage = defineJevTool({
       : (request) => proposeJevFeature(request),
 });
 
-/** The model sends `mode` always; null and absent mean "keep the mode". */
 function parseJevFeatureArgs(input: unknown): JevFeatureCommand {
   if (input === null || typeof input !== "object" || Array.isArray(input))
     throw new TypeError("jev_features_manage arguments are invalid");

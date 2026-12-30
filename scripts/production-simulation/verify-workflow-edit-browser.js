@@ -1,19 +1,3 @@
-/**
- * Plan 84 Journeys J2 and J4, browser part. The engine and the admission checks
- * produce every outcome here: nothing below fakes a run.
- *
- * J2, the financier batter station: a person adds a step and connects it, and the
- * comparison shows a later finish with the new task on its timeline. The applied run
- * does not change. A removed supplier, a cycle and a removed worker each refuse the
- * run, name the step, and undo clears them.
- *
- * J4, latte: a changed duration stretches its stage, an added step holds the scene,
- * and a removed step shows the original-recipe message. The clock, the stage cards
- * and a seek stay in agreement.
- *
- * pnpm bakery:browser --journey scripts/production-simulation/verify-workflow-edit-browser.js \
- *   --url http://127.0.0.1:3184/factory-acceptance.html --output <directory> --timeout 900000
- */
 async function verifyWorkflowEditBrowser(page) {
   const fixture = new URL(page.url()).href;
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -95,7 +79,6 @@ async function verifyWorkflowEditBrowser(page) {
     );
   }
 
-  // J2: add a step and compare.
   const batter = await open(
     /^Financier batter/,
     "Financier batter Cobot recipe",
@@ -119,7 +102,6 @@ async function verifyWorkflowEditBrowser(page) {
   if (!(await added.textContent()).includes("Soften the butter"))
     fail("the name did not reach the step", await added.textContent());
   await closeDrawer();
-  // The next step now needs the new one, through the keyboard path of the drawer.
   await select("brown-butter");
   await drawer().getByRole("checkbox", { name: "Soften the butter" }).check();
   await closeDrawer();
@@ -162,7 +144,6 @@ async function verifyWorkflowEditBrowser(page) {
   await page.screenshot({ path: "workflow-edit-j2-compared.png" });
   report.j2 = { appliedEnd, draftEnd, appliedTasks, draftTasks };
 
-  // J2: the refusals. Each one names the step, stops the run, and undo clears it.
   await select("return-pan");
   await drawer().getByRole("button", { name: "Remove step" }).click();
   const missing = await problems().catch(() => null);
@@ -221,7 +202,6 @@ async function verifyWorkflowEditBrowser(page) {
   await worker.isVisible();
   await closeDrawer();
 
-  // J2: a drag changes only the place of a step.
   await step("weigh-butter").scrollIntoViewIfNeeded();
   const frame = step("weigh-butter").locator("xpath=..");
   const before = await frame.boundingBox();
@@ -236,7 +216,6 @@ async function verifyWorkflowEditBrowser(page) {
   if ((await step("weigh-butter").getAttribute("data-change")) !== null)
     fail("a move counts as a change", "weigh-butter");
 
-  // J4: a changed duration stretches its stage.
   const latte = await open(
     /^Caffe latte/,
     "Caffe latte recipe",
@@ -291,7 +270,6 @@ async function verifyWorkflowEditBrowser(page) {
       .textContent()) !== "completed"
   )
     fail("the stretched run did not complete", stretchedEnd);
-  // A seek lands in the stage that holds its time.
   await latte.locator('.recipe-workflow li[data-stage="pour"] button').click();
   await latte
     .locator('.recipe-workflow li[data-stage="pour"][data-state="current"]')
@@ -300,7 +278,6 @@ async function verifyWorkflowEditBrowser(page) {
   if (Math.abs(sought - 51) > 0.2) fail("the seek missed the stage", sought);
   report.j4 = { original: original[4].window, stretchedEnd, sought };
 
-  // J4: an added step holds the scene with its label.
   await select("pour-latte");
   await tool("Add wait").click();
   await page.waitForSelector('[data-graph-node="new-wait"]');
@@ -326,7 +303,6 @@ async function verifyWorkflowEditBrowser(page) {
   if (heldEnd <= stretchedEnd) fail("the hold added no time", heldEnd);
   report.j4.hold = { holdText, holdAt, heldEnd };
 
-  // J4: a removed stage cannot play correctly, and the view says so.
   await surface(latte, "Workflow");
   await select("return-pitcher");
   await drawer().getByRole("button", { name: "Remove step" }).click();

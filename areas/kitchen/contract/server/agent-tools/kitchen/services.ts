@@ -40,7 +40,6 @@ import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 
-/** The hand bake that the agent stages, for the drafts of another area. */
 export type { HandBakeDraft } from "@kiji-kinetics/kitchen-control-api";
 
 export type HarnessBakerySurfaceToolRequest =
@@ -172,10 +171,8 @@ export type SupplierToolRead = Readonly<{
     minimumOrderQuantity: string | null;
     minimumOrderUnit: string | null;
     purchasingNotes: string | null;
-    /** The qualified-invoice registration number, "T" and 13 digits. */
     invoiceRegistrationNumber: string | null;
   }>[];
-  /** More suppliers than this read returns. */
   more: boolean;
 }>;
 
@@ -200,34 +197,24 @@ type RecipeWorkflowProposeTool = (
   operationId: string,
 ) => Promise<unknown>;
 
-/** A recipe workflow request that was refused, in words that the agent can act on. */
 export class RecipeWorkflowRequestError extends ToolRequestError {}
 
-/**
- * Plan 40D: one location's shared production plan. The requests come from
- * Commerce; the planned quantities are the shared draft that people edit
- * too. A person accepts the plan.
- */
 export type HarnessProductionPlanRead = Readonly<{
   readonly locationId: string;
 }>;
 
 export type HarnessProductionPlan = Readonly<{
   readonly locationId: string;
-  /** The location's requests that wait for acceptance. */
   readonly requests: readonly Readonly<{
     readonly requestId: string;
     readonly inventoryItemId: string;
-    /** The item's name, as the same read returns it; null when it is absent. */
     readonly itemName: string | null;
     readonly recipeId: string;
     readonly requestedQuantity: string;
     readonly unit: string;
     readonly neededBy: string;
-    /** The plan's draft quantity, or null when the plan keeps the request's. */
     readonly plannedQuantity: string | null;
   }>[];
-  /** True when the location has more waiting requests than this read shows. */
   readonly truncated: boolean;
 }>;
 
@@ -235,25 +222,17 @@ type ProductionPlanReadTool = (
   request: HarnessProductionPlanRead,
 ) => Promise<HarnessProductionPlan>;
 
-/**
- * A view command of a Portal page (Plan 87 phase 4). It runs in the person's
- * browser as their own click does and saves nothing. The result is what the
- * page shows after the command.
- */
 export type PageViewExecute = (
   command: PageViewCommand,
   callId: string,
 ) => Promise<unknown>;
 
-/** Plan 24 S1: a bake that the agent proposes; a person decides it. */
 export type BakeProposeRequest = Readonly<{
   inventoryItemId: string;
-  /** The pieces to bake; null bakes the shortfall below the level. */
   pieces: number | null;
 }>;
 
 type BakeReadTool = () => Promise<unknown>;
-/** Plan 106: the sell-outs of the last days of the café, with lost pieces and waste. */
 export type SellOutReadRequest = Readonly<{
   days: SellOutWindowDays;
   timeZone: string;
@@ -261,18 +240,14 @@ export type SellOutReadRequest = Readonly<{
 type SellOutReadTool = (request: SellOutReadRequest) => Promise<unknown>;
 type BakeProposeTool = (request: BakeProposeRequest) => Promise<unknown>;
 
-/** Plan 24 S4: one proposal's bake run, for its read. */
 export type BakeRunRequest = Readonly<{ proposalId: string }>;
 type BakeRunReadTool = (request: BakeRunRequest) => Promise<unknown>;
 
-/** A bake request that was refused, in words that the agent can act on. */
 export class BakeRequestError extends ToolRequestError {}
 
-/** Built-in Kitchen recipe presets available for headless schedule runs. */
 export type KitchenSchedulePreset =
   "financier" | "pie" | "ginger-milk-tea" | "latte" | "bakery-shift";
 
-/** Refactor 16 Step 10: a headless schedule run request (no open browser). */
 export type KitchenScheduleRunRequest = Readonly<{
   workflowId: string | null;
   preset: KitchenSchedulePreset | null;
@@ -286,10 +261,8 @@ type KitchenScheduleRunTool = (
   request: KitchenScheduleRunRequest,
 ) => Promise<unknown>;
 
-/** A headless schedule run request refused in words the agent can act on. */
 export class KitchenScheduleRequestError extends ToolRequestError {}
 
-/** Plan 107 phase 1B: the product-workflow read and the analytics replay requests. */
 export type KitchenProductWorkflowsReadRequest = Readonly<{
   locationId: string | null;
 }>;
@@ -306,11 +279,6 @@ export type KitchenScenarioSweepToolRequest = Readonly<{
   variants: readonly Readonly<Record<string, unknown>>[];
 }>;
 
-/**
- * Plan 107 Phase 4: one request of `kitchen_physics_verify`. A submit names a
- * schedule target, as `kitchen_schedule_run` does; a status and a cancel name
- * a job.
- */
 export type KitchenPhysicsVerifyRequest =
   | Readonly<{ action: "submit"; target: KitchenSimulationJobTarget }>
   | Readonly<{ action: "status"; jobId: string }>
@@ -320,7 +288,6 @@ type KitchenPhysicsVerifyTool = (
   request: KitchenPhysicsVerifyRequest,
 ) => Promise<PreparedEffect>;
 
-/** A server physics request refused in words the agent can act on. */
 export class KitchenPhysicsRequestError extends ToolRequestError {}
 
 type KitchenProductWorkflowsReadTool = (
@@ -339,16 +306,13 @@ type KitchenScenarioSweepTool = (
   request: KitchenScenarioSweepToolRequest,
 ) => Promise<unknown>;
 
-/** A Kitchen scenario or product-workflow request refused in words the agent can act on. */
 export class KitchenScenarioRequestError extends ToolRequestError {}
 
-/** What a turn gives to the Kitchen tools. */
 export type KitchenToolServices = {
   readonly readSavedBakeryRun: (
     query: SavedBakeryRunQuery,
   ) => Promise<SavedBakeryRunResult>;
   readonly executeBakerySurface: HarnessBakerySurfaceExecute;
-  /** Runs the view commands of Costs & margins and of the Pastry Bench. */
   readonly executePageViewCommand?: PageViewExecute;
   readonly searchMarketIndicators?: MarketIndicatorsSearchTool;
   readonly readSuppliers: SupplierReadTool;
@@ -372,10 +336,6 @@ export type KitchenToolServices = {
 export const defineKitchenTool =
   defineToolFamily<KitchenToolServices>()("kitchen");
 
-/**
- * The turn context of a Kitchen tool handler: the authority of the turn and
- * the commerce reads. The Worker gives the commerce reads.
- */
 export interface KitchenToolContext extends SessionToolContext {
   readonly commerce: CommerceToolReads;
   readonly browserContext: BakeryBrowserContext;

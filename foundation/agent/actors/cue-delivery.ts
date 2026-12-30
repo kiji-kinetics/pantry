@@ -64,10 +64,6 @@ const CUE_DELIVERY_COLUMNS = [
   "delivered_at",
 ] as const;
 
-/**
- * Version 1 is the table that the Organisation created before Refactor 15,
- * with a `scheduled` state that no code wrote. Version 2 removes it.
- */
 const CUE_DELIVERY_SCHEMA_PLAN: SchemaMigrationPlan = {
   key: "cue_delivery",
   currentVersion: 2,
@@ -153,8 +149,6 @@ function rebuildCueDeliveryWithoutScheduled(sql: SqlStorage): void {
        )
      )`,
   );
-  // No code wrote `scheduled`. A row in it would be a damaged one; it ends as
-  // a failed delivery rather than an adapter.
   sql.exec(
     `INSERT INTO cue_delivery_next (
        organisation_id, cue_id, dedup_key, subscription_id, source, native_id,
@@ -379,11 +373,6 @@ function cueSuppressionReason(
   return (hourly?.count ?? 0) >= input.maxPerHour ? "max_per_hour" : null;
 }
 
-/**
- * Ends each claim whose lease ended at least `CUE_CLAIM_ABANDONED_AFTER_MS`
- * ago as a failed delivery. The Organisation's alarm runs it; nothing else
- * would end a claim whose message went to the dead-letter queue.
- */
 export function expireAbandonedCueClaims(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -400,7 +389,6 @@ export function expireAbandonedCueClaims(
   ).rowsWritten;
 }
 
-/** When the next claim becomes abandoned, or null with no claim. */
 export function nextAbandonedCueClaimAt(sql: SqlStorage): number | null {
   const row = sql
     .exec<{ dueAt: number | null }>(
@@ -444,10 +432,6 @@ function validClaimInput(input: CueClaimInput): boolean {
   );
 }
 
-/**
- * Ends a cue claim that an Organisation cutover waits for after its lease
- * has expired: the cue is delivered as failed.
- */
 export function settleExpiredOrganisationCutoverCue(
   sql: SqlStorage,
   organisationId: OrganisationId,

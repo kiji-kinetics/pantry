@@ -5,22 +5,14 @@ import { DAY, HOUR, iso, MINUTE } from "../clock";
 import type { DemoShop } from "../shop";
 import { numbers } from "./random";
 
-/*
- * The history of each stock row: its lots, its movements and its
- * reservations. The bakes, the orders and the open orders of the shop decide
- * most of it, so a sale at the Register shows as a movement of its product
- * and of each ingredient. The numbers of a delivery come from the seed.
- */
 type Movement = StockRow["movements"][number];
 type Reservation = StockRow["reservations"][number];
 
-/** The stock read gives the ten newest movements of a row. */
 const MOVEMENTS_SHOWN = 10;
 
 const UNIT_LABEL = { gram: "g", milliliter: "ml", each: "each" } as const;
 type Unit = keyof typeof UNIT_LABEL;
 
-/** A quantity with its unit, as the stock read of the server writes it. */
 export function quantity(value: number, unit: Unit): string {
   return `${value.toLocaleString("en-US")} ${UNIT_LABEL[unit]}`;
 }
@@ -35,38 +27,32 @@ function newestFirst(movements: readonly Movement[]): readonly Movement[] {
     .slice(0, MOVEMENTS_SHOWN);
 }
 
-/** `B1202-2`: the second bake of 2 December. */
 function bakeCode(at: number, index: number): string {
   const date = new Date(at);
   const day = `${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
   return `B${day}-${String(index)}`;
 }
 
-/** The last bake of a day comes out at 16:00. */
 const YESTERDAY_BAKE = 8 * HOUR;
 
-/** A pie or a pastry sells for one more day, a financier for three. */
 function shelfDays(item: DemoItem): number {
   return item.slug.startsWith("financier") || item.slug.startsWith("hotcake")
     ? 3
     : 1;
 }
 
-/** The end of the last day on which a bake of `at` may sell. */
 function sellBy(shop: DemoShop, item: DemoItem, at: number): string {
   const day = Math.floor((at - shop.dayStart) / DAY);
   return iso(shop.dayStart + (day + 1 + shelfDays(item)) * DAY - MINUTE);
 }
 
 export type ProductHistory = Readonly<{
-  /** The pieces that an open order or an unpaid checkout holds. */
   reserved: number;
   lots: readonly StockLot[];
   movements: readonly Movement[];
   reservations: readonly Reservation[];
 }>;
 
-/** What holds pieces of a product: an open order or an unpaid checkout. */
 type Hold = Readonly<{
   id: string;
   orderId: string | null;
@@ -87,7 +73,6 @@ function holdsOf(shop: DemoShop, item: DemoItem): readonly Hold[] {
           pieces: line.quantity,
         });
   }
-  // A buyer who pays at a convenience store holds the pieces until then.
   for (const checkout of shop.unpaid)
     if (checkout.item === item)
       holds.push({
@@ -99,10 +84,6 @@ function holdsOf(shop: DemoShop, item: DemoItem): readonly Hold[] {
   return holds;
 }
 
-/**
- * The lots of a product hold what is left of each bake. The shop sells the
- * oldest bake first, so the newest bakes hold the pieces on the counter.
- */
 function productLots(
   shop: DemoShop,
   item: DemoItem,
@@ -129,7 +110,6 @@ function productLots(
       status: remaining === 0 ? "depleted" : "available",
     });
   });
-  // The rest is the last bake of yesterday afternoon.
   const yesterday = shop.dayStart - YESTERDAY_BAKE;
   if (left > 0 || bakes.length === 0)
     lots.push({
@@ -150,7 +130,6 @@ function productLots(
   return lots;
 }
 
-/** The pieces of yesterday that the shop wrote off this morning. */
 function wastedPieces(shop: DemoShop, item: DemoItem): number {
   if (shelfDays(item) > 1) return 0;
   const random = numbers("waste", item.slug, shop.dayStart / HOUR);
@@ -180,7 +159,6 @@ export function productHistory(shop: DemoShop, item: DemoItem): ProductHistory {
         occurredAt: iso(bake.recordedAt),
       });
     }
-  // What the bakes of today do not explain came out of the oven yesterday.
   const carried = Math.max(0, onHand - bakedToday);
   if (carried > 0 || bakesToday === 0)
     movements.push({
@@ -219,7 +197,6 @@ export function productHistory(shop: DemoShop, item: DemoItem): ProductHistory {
   };
 }
 
-/** The amount of a supply that one piece or one drink of `item` uses. */
 function usePerPiece(item: DemoItem, inventoryItemId: string): number {
   const { supply } = item.item;
   const batch = supply.kind === "stocked" ? supply.batchYield : 1;
@@ -230,14 +207,11 @@ function usePerPiece(item: DemoItem, inventoryItemId: string): number {
   return amount;
 }
 
-/** What happened to a delivery, for the supplies that show more lot states. */
 const LOT_EVENTS: Readonly<Record<string, "quarantined" | "expired">> = {
-  // A delivery that waits for a quality check does not count as available.
   inventory_orchard_fruit: "quarantined",
   inventory_heavy_cream: "expired",
 };
 
-/** The supplies that a person counted at midday, and what the count found. */
 const COUNTED: Readonly<Record<string, number>> = {
   inventory_sugar: -180,
   inventory_matcha_powder: -15,
@@ -255,7 +229,6 @@ function supplyLots(entry: DemoSupply, now: number): StockLot[] {
   const random = numbers("lots", id);
   const code = (index: number): string =>
     `L-${supply.merchantCode.split("-")[0] ?? "LOT"}-${String(index)}`;
-  /** A delivery of `daysBefore` days before the newest one expires sooner. */
   const expires = (daysBefore: number): string | null =>
     entry.expiresInDays === null
       ? null
@@ -271,7 +244,6 @@ function supplyLots(entry: DemoSupply, now: number): StockLot[] {
     });
     return lots;
   }
-  // The older delivery is nearly used up, and it expires first.
   const olderShare = random.chance(0.6) ? 0.15 + random.next() * 0.25 : 0;
   const older = Math.round((entry.available * olderShare) / 10) * 10;
   if (older > 0)
@@ -319,7 +291,6 @@ export function supplyHistory(
   const amount = (value: number): string =>
     quantity(Math.max(1, Math.round(value)), supply.unit);
   const movements: Movement[] = [
-    // The delivery of this morning and the one before it.
     ...[shop.dayStart + 6.5 * HOUR, shop.dayStart - 2 * DAY + 6.5 * HOUR].map(
       (at, index): Movement => ({
         id: `movement_receipt_${id}_${String(index)}`,
@@ -333,7 +304,6 @@ export function supplyHistory(
   for (const item of ITEMS) {
     const each = usePerPiece(item, id);
     if (each === 0) continue;
-    // A bake uses its ingredients when it is made.
     for (const bake of shop.handRecords)
       if (
         bake.inventoryItemId === item.inventoryItemId &&
@@ -346,7 +316,6 @@ export function supplyHistory(
           reason: "production",
           occurredAt: iso(bake.recordedAt - 40 * MINUTE),
         });
-    // A drink uses its ingredients when the bar makes it.
     if (item.stocked) continue;
     for (const sale of shop.salesToday())
       for (const line of sale.lines)

@@ -1,8 +1,3 @@
-// One refund split over an order's payments (Plan 77 step 2). Named tenders
-// take the amounts given, in that order. With none named, card and manual
-// payments come first, then gift cards and store credit, each up to what it
-// can still refund. The allocation of lines, tax, duty and shipping is cut in
-// the same order, so the parts add up to the refund.
 import type {
   RefundCommerceOrderTendersV1,
   CommerceMutationErrorV1,
@@ -41,7 +36,6 @@ const TENDER_ORDER: Readonly<Record<TenderPosition["kind"], number>> = {
   stored_value: 2,
 };
 
-/** The refund attempt of the part that refunds `paymentId`. */
 function tenderRefundAttemptId(refundId: string, paymentId: string): string {
   return `${refundId}_${sha256(paymentId).slice(0, 16)}`;
 }
@@ -54,8 +48,6 @@ export function planTenderRefund(
   command: RefundCommerceOrderTendersV1,
 ): TenderRefundPlan {
   const { currency } = command.amount;
-  // What each payment could refund before this command's own parts, so that
-  // the same command plans the same parts again after some of them ran.
   const own = new Map<string, number>();
   for (const { attempt } of listRefundAttemptsForOrder(
     database,
@@ -142,8 +134,6 @@ export function planTenderRefund(
   };
 }
 
-// Cuts the allocation into consecutive pieces of the given amounts: lines,
-// then tax, duty and shipping, each entry used up before the next.
 function splitAllocation(
   allocation: RefundAllocation,
   amounts: readonly number[],

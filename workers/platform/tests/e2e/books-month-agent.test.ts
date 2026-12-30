@@ -1,16 +1,3 @@
-// Plan 200, the gate of wave 4: a month of the books goes from its first bill
-// to the closed month with the agent alone and one person who decides
-// (FND-12, BKS-01). The owner asks Sous Chef in words for each step: a bill
-// of the dairy, its payment from the bank, the rent as a fixed entry, the
-// post of the fixed entries and of the payouts, the close of the first month
-// of the books, and the close of the month that ended. Each step waits on one
-// card of the owner, and nothing posts before the answer. A close is a card
-// of level 3, and an operator cannot answer it. While the month before is
-// open, and while a row waits, the close gets no card but the check that
-// fails. The closed month has a trial balance that agrees, takes no new
-// entry, and a second close changes nothing. An operator and a viewer close
-// nothing. The model answers from a script and only chooses the tool call:
-// product code reads the books, makes the cards, posts and closes.
 import { expect, it } from "vitest";
 import { parseBooksMonthCloseView } from "@kiji-kinetics/area-books-contract/ui/month-close";
 
@@ -49,7 +36,6 @@ it(
     );
     await openReadShop(owner);
     await openBooks(fixture);
-    // The books start with the month before last; last month has ended.
     const { ended, year: firstMonth } = booksMonths();
 
     const close = (value: string, safeCount: number) => ({
@@ -140,10 +126,6 @@ it(
       },
     });
 
-    /**
-     * The owner asks for one step. One card waits; the owner answers it, the
-     * server runs the step, and the agent learns the end.
-     */
     const cards: Record<string, unknown> = {};
     const step = async (
       word: string,
@@ -157,7 +139,6 @@ it(
       expect(others).toEqual([]);
       expect(card).toMatchObject({ operation, level });
       cards[word] = { title: card.title, level: card.level, facts: card.facts };
-      // A person with a lower role cannot answer, and nothing changes.
       expect(
         (await decideOperation(fixture, operator, card, "allow")).status,
       ).toBe(404);
@@ -166,7 +147,6 @@ it(
       await agentKnowsTheEnd(owner, chat);
       return (allowed.body as { outcome: Record<string, unknown> }).outcome;
     };
-    /** The owner asks for a step that the books refuse today: no card. */
     const refusedStep = async (word: string): Promise<string> => {
       await scriptedChat(fixture, owner, word);
       const answer = lastScriptedOutput(journey, word);
@@ -175,15 +155,10 @@ it(
       return answer;
     };
 
-    // 1. The bill of the dairy and the payment of each open bill of the
-    //    dairy: 8,640 of the month before and 5,400 of this bill, with a
-    //    transfer fee.
     const entriesBefore = (await month(fixture, owner, ended)).entries.length;
     await step("POSTBILL", "books_bill.post", 2);
     await step("PAYDAIRY", "books_bill.pay", 2);
 
-    // 2. The rent is a fixed entry from the month that ended. It posts
-    //    nothing by itself: the post of the month posts it one time.
     const rent = await step("ADDRENT", "books_fixed_entry.add", 2);
     expect(rent).toMatchObject({ firstMonth: ended, endMonth: null });
     expect(await step("POSTRENT", "month_fixed_entries.post", 2)).toEqual({
@@ -191,20 +166,16 @@ it(
       posted: 1,
       inBooks: 0,
     });
-    // The shop has no payout in the month: the post answers its counts.
     expect(await step("PAYOUTS", "books_payouts.post", 2)).toMatchObject({
       month: ended,
       posted: 0,
     });
 
-    // 3. The month before is open: the close of the month that ended gets
-    //    no card, and the agent learns the check that fails.
     expect(await refusedStep("CLOSEEARLY")).toContain(
       `Close ${firstMonth} first.`,
     );
     expect(await stateOf(fixture, owner, ended)).toBe("open");
 
-    // 4. The close of the first month of the books is a card of level 3.
     expect(await step("CLOSEFIRST", "books_month.close", 3)).toMatchObject({
       month: firstMonth,
       closed: true,
@@ -212,8 +183,6 @@ it(
     });
     expect(await stateOf(fixture, owner, firstMonth)).toBe("closed");
 
-    // 5. A receipt of the month still waits for a person: no card again.
-    //    The owner sets the row aside on the Books page.
     expect(await refusedStep("CLOSEWAITS")).toContain("row(s) wait");
     const [waiting] = (await month(fixture, owner, ended)).drafts;
     if (waiting === undefined) throw new Error("No row waits");
@@ -227,8 +196,6 @@ it(
     );
     expect(setAside.status, JSON.stringify(setAside.body)).toBe(200);
 
-    // 6. The close of the month that ended. The card shows the count and
-    //    the balance of the safe; the owner's answer closes the month.
     const view = await closeView(fixture, owner, ended);
     expect(view.checks.filter((check) => check.state === "fail")).toEqual([]);
     expect(await step("CLOSEENDED", "books_month.close", 3)).toMatchObject({
@@ -239,8 +206,6 @@ it(
     });
     expect(await stateOf(fixture, owner, ended)).toBe("closed");
 
-    // 7. The closed month: its trial balance agrees, the entries of the
-    //    agent's steps name the owner, and it takes no new entry.
     const closedMonth = await month(fixture, owner, ended);
     expect(closedMonth.trialBalance.debitTotal).toBe(
       closedMonth.trialBalance.creditTotal,
@@ -278,8 +243,6 @@ it(
       body: { error: "period_closed" },
     });
 
-    // 8. A second close changes nothing: the agent gets no card, and two
-    //    sends of one request of the page answer the same closed month.
     expect(await refusedStep("CLOSEAGAIN")).toContain(
       "The month is closed already.",
     );
@@ -307,7 +270,6 @@ it(
       closedMonth.entries.length,
     );
 
-    // 9. A person with a lower role closes nothing, and nobody gets a card.
     for (const person of [operator, viewer])
       expect(
         await operate(fixture, person, "books_month.close", close(ended, 0)),
@@ -338,7 +300,6 @@ it(
   },
 );
 
-/** The state of a month, as the Books page shows it. */
 async function stateOf(
   fixture: MemoryFixture,
   person: Member,
@@ -351,7 +312,6 @@ async function stateOf(
   return periods.find((each) => each.month === value)?.state ?? "none";
 }
 
-/** The checks of a month close, as the Close sheet reads them. */
 async function closeView(
   fixture: MemoryFixture,
   person: Member,

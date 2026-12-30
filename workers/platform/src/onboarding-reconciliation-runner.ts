@@ -18,11 +18,6 @@ import { reconcileProviderManifestObservations } from "@kiji-kinetics/area-integ
 import { sweepVaultAlerts } from "@kiji-kinetics/authority/credential-vault/alerts";
 import { reconcileOrganisationEmailWatches } from "@kiji-kinetics/area-inbox/server/mail-inbox/watch-reconciliation";
 
-/**
- * The steps of the scheduled run for each Organisation, in their order. The
- * organisation area runs them after it publishes the shared rows of the
- * Organisation.
- */
 const ORGANISATION_RECONCILIATION_STEPS: readonly OrganisationReconciliationStep[] =
   [
     publishOnboardingPolicy,
@@ -43,8 +38,6 @@ const ORGANISATION_RECONCILIATION_STEPS: readonly OrganisationReconciliationStep
         fetcher: runtimeFetch,
       });
     },
-    // After the health check, so a Slack account that works again takes
-    // the decisions that waited for it in the same run.
     async function releaseHeldPermissionDecisions({ env, scope, now }) {
       await reconcileHeldPermissionDecisions({ env, scope, now });
     },

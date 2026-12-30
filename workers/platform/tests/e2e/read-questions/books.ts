@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of the Books, not the words of the read. */
 export const BOOKS_QUESTIONS = {
   "books_month_checks.read": {
     en: [

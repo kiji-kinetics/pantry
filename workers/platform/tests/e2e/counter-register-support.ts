@@ -43,12 +43,6 @@ import {
 } from "./hibernatable-socket-support";
 import { organisationDatabase } from "./organisation-database";
 
-/**
- * A café with a published menu and a cash counter, for the Register journeys
- * (Plan 90): an owner, an operator and a viewer, and the commerce fixture's
- * pâtisserie with a cookie and a milk tea with a milk choice.
- */
-
 export const MENU_ID = "menu_cafe_main";
 export const COOKIE_ENTRY = "menu_entry_taro_cookie";
 export const DRINK_ENTRY = "menu_entry_taro_milk_tea";
@@ -57,7 +51,6 @@ export const OAT_MILK_MOD = "modifier_option_oat_milk";
 export const REGISTER_BROWSER = "browser-register-operator";
 export const REGISTER_SESSION = "register-session-1";
 
-/** Café › Register as the operator's browser sends it with a message. */
 export function registerObservation(basket: string): SurfaceObservationV2 {
   return {
     kind: "surface-observation",
@@ -147,10 +140,6 @@ export async function setupRegisterShop(tag: string) {
   };
 }
 
-/**
- * The commerce engine of a café in an Organisation: the fixture's
- * pâtisserie, the published café menu and a cash counter.
- */
 export async function openRegisterCounter(
   tag: string,
   organisationId: string,
@@ -260,11 +249,6 @@ export async function openRegisterCounter(
   return { merchantId, locationId };
 }
 
-/**
- * Publishes a policy of a counter that sells the published café menu and
- * takes cash, with consumption tax included: the first, at 10%, unless the
- * journey gives the tax and the revision that it replaces.
- */
 export async function publishCashCounter(
   admin: CommerceAdminClient,
   counter: Readonly<{
@@ -324,10 +308,6 @@ export async function publishCashCounter(
   );
 }
 
-/**
- * One paid cash sale of menu entries, rung up and settled with the Portal's
- * own Register calls: the exact total in cash. The sale waits for pickup.
- */
 export async function sellForCash(
   session: IssuedControlSession,
   organisationId: string,
@@ -360,7 +340,6 @@ export async function sellForCash(
   return paid;
 }
 
-/** One key of the Register in a sale, as `counter_sale.open` takes it. */
 export function menuLine(
   menuEntryId: string,
   modifierOptionIds: readonly string[],
@@ -375,7 +354,6 @@ export function menuLine(
   };
 }
 
-/** A new id of a counter sale, as the Register makes one for each sale. */
 export function newCheckoutId(): string {
   return `checkout_counter_${crypto.randomUUID()}`;
 }
@@ -388,10 +366,6 @@ type CounterStep =
   | "counter_sale.manual_cash_refund"
   | "counter_receipt.print";
 
-/**
- * One step of a counter sale that is an operation (FND-12), as a page sends
- * it. The same key is the same press a second time.
- */
 export function counterStep(
   session: IssuedControlSession,
   organisationId: string,
@@ -408,7 +382,6 @@ export function counterStep(
   );
 }
 
-/** Rings up one sale of Register keys. */
 export function openSale(
   session: IssuedControlSession,
   organisationId: string,
@@ -426,7 +399,6 @@ export function openSale(
   });
 }
 
-/** Takes cash for the total that `sale` shows. */
 export function takeCash(
   session: IssuedControlSession,
   organisationId: string,
@@ -440,7 +412,6 @@ export function takeCash(
   });
 }
 
-/** The sale in the answer of a step. */
 export function saleOf(body: unknown): CounterSale {
   if (!isRecord(body) || !isRecord(body.outcome))
     throw new Error(`The step gave no sale: ${JSON.stringify(body)}`);
@@ -464,14 +435,9 @@ async function required<T>(
   return result.value;
 }
 
-/** Square's sandbox device that approves each payment. */
 export const SQUARE_SANDBOX_APPROVING_DEVICE =
   "9fa747a2-25ff-48ee-b078-04381f7c828f";
 
-/**
- * The café's Square sandbox account with one location that takes yen, as a
- * connection and a refresh of its resources leave them.
- */
 export async function connectSquareSandbox(
   organisationId: OrganisationId,
   userId: UserId,
@@ -527,16 +493,10 @@ export async function connectSquareSandbox(
   return { integrationAccountId, providerLocationId };
 }
 
-/**
- * The Register's own calls, as the Portal sends them: the request key that the
- * Register makes for each press, the session's cookie and CSRF token, and no
- * configuration version. A refused call throws with the Platform's answer.
- */
 export function portalCounterTransports(
   session: IssuedControlSession,
 ): Readonly<{
   mutate: CounterSaleMutationTransport;
-  /** A step of a sale that is an operation (FND-12), as the Register sends it. */
   operate: CounterSaleOperationTransport;
   read: CounterSaleReadTransport;
 }> {

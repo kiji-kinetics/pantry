@@ -25,8 +25,6 @@ const CASE_PARTS: CaseParts = {
   commerce: caseCommercePart,
   inbox: caseInboxPart,
   portalChat: {
-    // The chat application loads on the first resume, as it did before the
-    // part, so the Worker start does not load the chat run.
     async resumeExecution(env, scope, execution, caseActor) {
       const { resumeConversationExecution } = await import(
         "@kiji-kinetics/surface-portal/server/chat/application"
@@ -37,13 +35,6 @@ const CASE_PARTS: CaseParts = {
   approvalFollowUp: { start: startApprovalFollowUp },
 };
 
-/**
- * The Case Durable Object class of the Worker. It keeps the deployed class
- * name and the RPC method names. The Case actor holds the logic and names no
- * product area and no surface. This class gives it the parts of the areas,
- * and it registers the modules of the areas: each RPC method of a module
- * calls one function of that module.
- */
 export class CaseDO extends CaseActor implements CaseInboxRpc {
   protected areaParts(): CaseParts {
     return CASE_PARTS;
@@ -52,8 +43,6 @@ export class CaseDO extends CaseActor implements CaseInboxRpc {
   protected actorMachines() {
     return ACTOR_MACHINES;
   }
-
-  // The email reply proposals and the mail work (`actors/case-inbox/`).
 
   async acceptEmailProposal(raw: unknown) {
     return acceptCaseEmailProposal(this.ctx.storage, raw);
@@ -71,19 +60,12 @@ export class CaseDO extends CaseActor implements CaseInboxRpc {
     return readCaseMailWork(this.ctx.storage, input);
   }
 
-  // The execution records of Brain (`actors/case-execution-records.ts`).
-
-  /**
-   * The execution records of this Case with their stored labels, for the
-   * execution projection. The caller decides what its reader may see.
-   */
   async readExecutionRecords(): Promise<CaseExecutionCaseRecords | null> {
     return this.discarded
       ? null
       : readCaseExecutionRecords(this.ctx.storage.sql);
   }
 
-  /** The stored content of one record. The caller has authorized the read. */
   async readExecutionContent(
     target: CaseExecutionContentTarget,
   ): Promise<readonly CaseExecutionStoredContent[] | null> {

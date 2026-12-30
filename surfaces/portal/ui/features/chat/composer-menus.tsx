@@ -68,7 +68,6 @@ const MENU_MESSAGES = defineMessages({
 
 type MenuMessages = (typeof MENU_MESSAGES)["en"];
 
-/** The composer's access menu: the workspace rules apply to this chat. */
 export function WorkspaceAccessMenu(props: {
   readonly accessPath: string;
 }): React.ReactNode {
@@ -87,14 +86,8 @@ export function WorkspaceAccessMenu(props: {
   );
 }
 
-/**
- * The composer's context menu: how full the model's context window was after
- * the latest answer, and the usage that limits the chat. The ring on the
- * button fills with the context window.
- */
 export function ContextWindowMenu(props: {
   readonly chat: Chat | null;
-  /** The window of the chat's model; null when the model names none. */
   readonly contextWindowTokens: number | null;
   readonly chatGptAllowance: CodexAllowance | null;
 }): React.ReactNode {
@@ -205,7 +198,6 @@ function ContextWindow(
   );
 }
 
-/** The ChatGPT plan's windows: what is left of each, and when it resets. */
 function PlanAllowance(
   props: Readonly<{ text: MenuMessages; allowance: CodexAllowance }>,
 ): React.ReactNode {
@@ -244,7 +236,6 @@ function PlanAllowance(
 }
 
 type PlanWindow = Readonly<{
-  /** The share left, from 0 to 1. */
   left: number;
   resetsAt: number | null;
   minutes: number | null;
@@ -275,7 +266,6 @@ function shareLeft(usedPercent: number): number {
 
 const MINUTES_IN_WEEK = 7 * 24 * 60;
 
-/** "5-hour limit", "Weekly limit"; the first or the second limit by place. */
 function windowLabel(
   text: MenuMessages,
   minutes: number | null,
@@ -296,7 +286,6 @@ function turnUsages(chat: Chat | null): readonly ChatTurnUsage[] {
   return usages;
 }
 
-/** The newest turn that measured the context; older turns did not. */
 function latestMeasure(usages: readonly ChatTurnUsage[]): MeasuredUsage | null {
   for (let index = usages.length - 1; index >= 0; index -= 1) {
     const usage = usages[index];
@@ -313,7 +302,6 @@ function addTotalTokens(total: number, usage: ChatTurnUsage): number {
   return total + usage.totalTokens;
 }
 
-/** 159.8K, 1.2M: a token count short enough for a narrow menu. */
 function compact(count: number): string {
   return count.toLocaleString(portalLocale(), {
     notation: "compact",

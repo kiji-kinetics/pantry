@@ -63,6 +63,7 @@ import {
   offerPriceAllowanceAlreadyApplied,
   parseOfferPriceAllowanceCommand,
   type OfferPriceAllowanceCommand,
+  type OfferPriceAllowanceError,
 } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
 import type { PublishedResourceBoundaryError } from "@kiji-kinetics/area-commerce-contract/server/types";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -78,7 +79,7 @@ import type {
   ConfirmOperatorDraftInput,
   DeviceDraftCommand,
   OperatorConfigurationDraft,
-  OperatorConfigurationDraftState,
+  OperatorConfigurationDraftIn,
   OperatorDraftCommand,
   OperatorDraftError,
   OperatorDraftReceipt,
@@ -94,21 +95,23 @@ export type {
   OperatorDraftCommand,
 } from "@kiji-kinetics/area-organisation-contract/server/operator-drafts";
 
+const DRAFT_COLUMNS = `draft_id AS draftId,
+  organisation_id AS organisationId, case_id AS caseId,
+  actor_user_id AS actorUserId, actor_person_id AS actorPersonId,
+  command_json AS command, command_digest AS commandDigest,
+  mutation_id AS mutationId, state, created_at AS createdAt,
+  expires_at AS expiresAt, decided_at AS decidedAt,
+  receipt_code AS receiptCode`;
+
+type ConfirmedDraft = OperatorConfigurationDraftIn<"confirmed">;
+
+const BOOKS_UNAVAILABLE = "books_unavailable";
+
 type WorkflowApprover = Readonly<{
   userId: UserId;
   controlSessionId: ControlSessionId;
 }>;
 
-/**
- * The commands a confirmation can carry out — every command the Portal can
- * submit.
- *
- * Two used to be excluded. `dispatch_manual_run` needed a Case opened, and
- * `publish_responsibility_scope` needed published-resource evidence that only
- * the control route fetched. Both now go through the shared runner both
- * surfaces use, so excluding them would be a Slack-only restriction with
- * nothing behind it.
- */
 const CONFIRMABLE_COMMANDS: ReadonlySet<AgentOperationInput["kind"]> = new Set([
   "create_area",
   "create_skill",
@@ -136,33 +139,19 @@ export type CreateOperatorDraftInput = Readonly<{
   caseId: string;
   actorUserId: string;
   actorPersonId: string;
-  /** The raw command body a Portal form or a Slack intent produced. */
   rawCommand: unknown;
   mutationId: string;
   now: number;
   expiresAt: number;
 }>;
 
-/**
- * Records one operator-requested configuration change for confirmation.
- *
- * The command is parsed by the same boundary the Portal uses, so a Slack
- * request cannot express anything a Portal form could not. Creating a new
- * draft in a Case cancels the pending one, so an operator who rephrases their
- * request cannot leave an older reading of it confirmable.
- */
 export async function createOperatorConfigurationDraft(
   input: CreateOperatorDraftInput,
 ): Promise<
   | {
       readonly ok: true;
-      readonly value: OperatorConfigurationDraft;
-      /**
-       * The draft that waited in the Case and that this draft cancelled, or
-       * `null`. The caller tells its agent, which else believes that two
-       * drafts wait.
-       */
-      readonly replaced: OperatorConfigurationDraft | null;
+      readonly value: OperatorConfigurationDraftIn<"pending">;
+      readonly replaced: OperatorConfigurationDraftIn<"pending"> | null;
     }
   | Extract<
       Result<never, OperatorDraftError | AgentOperationsError>,
@@ -196,16 +185,13 @@ export async function createOperatorConfigurationDraft(
     };
   }
   const commandDigest = await digestCanonical(parsed.value);
-  // Staging the same change again is not a new request. Returning the draft
-  // already awaiting confirmation keeps its preview code valid; cancelling it
-  // and inserting a twin under the same id failed the insert and left the
-  // operator with nothing to confirm at all.
-  const pending = await readPendingOperatorDraft({
+  const waiting = await readPendingOperatorDraft({
     db: input.scope.database,
     organisationId: input.scope.organisationId,
     caseId: input.caseId,
     now: input.now,
   });
+  const pending = waiting?.state === "pending" ? waiting : null;
   if (
     pending !== null &&
     pending.commandDigest === commandDigest &&
@@ -214,7 +200,7 @@ export async function createOperatorConfigurationDraft(
     await input.authorizeCommit();
     return { ok: true, value: pending, replaced: null };
   }
-  const draft: OperatorConfigurationDraft = {
+  const draft: OperatorConfigurationDraftIn<"pending"> = {
     draftId: input.draftId,
     organisationId: input.scope.organisationId,
     caseId: input.caseId,
@@ -235,13 +221,16 @@ export async function createOperatorConfigurationDraft(
       input.scope.database
         .prepare(
           `UPDATE operator_configuration_draft
-            SET state = 'cancelled', decided_at = ?
+            SET state = CASE WHEN expires_at <= ? THEN 'expired'
+                  ELSE 'cancelled' END,
+                decided_at = ?
           WHERE organisation_id = ? AND case_id = ? AND state = 'pending'
             AND EXISTS (SELECT 1 FROM organisation_placement WHERE organisation_id = ?
               AND placement_epoch = ? AND placement_cell_id = ?
               AND fence_token = ? AND status = 'active')`,
         )
         .bind(
+          input.now,
           input.now,
           input.scope.organisationId,
           input.caseId,
@@ -290,7 +279,6 @@ export async function createOperatorConfigurationDraft(
   return { ok: true, value: draft, replaced: pending };
 }
 
-/** The draft awaiting confirmation in one Case, if it is still usable. */
 export async function readPendingOperatorDraft(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -298,35 +286,29 @@ export async function readPendingOperatorDraft(
     caseId: string;
     now: number;
   }>,
-): Promise<OperatorConfigurationDraft | null> {
+): Promise<OperatorConfigurationDraftIn<"pending" | "expired"> | null> {
   const row = await input.db
     .prepare(
-      `SELECT draft_id AS draftId, organisation_id AS organisationId, case_id AS caseId,
-            actor_user_id AS actorUserId,
-            actor_person_id AS actorPersonId, command_json AS command,
-            command_digest AS commandDigest, mutation_id AS mutationId, state,
-            created_at AS createdAt, expires_at AS expiresAt,
-            decided_at AS decidedAt, receipt_code AS receiptCode
+      `SELECT ${DRAFT_COLUMNS}
        FROM operator_configuration_draft
       WHERE organisation_id = ? AND case_id = ? AND state = 'pending'
       ORDER BY created_at DESC LIMIT 1`,
     )
     .bind(input.organisationId, input.caseId)
     .first<Record<string, unknown>>();
-  if (row === null) {
-    return null;
-  }
-  const draft = parseDraftRow(row);
-  if (draft === null) {
-    return null;
-  }
-  return draft.expiresAt <= input.now ? { ...draft, state: "expired" } : draft;
+  const draft = row === null ? null : parseDraftRow(row);
+  return draft?.state === "pending" ? expiredWhenLate(draft, input.now) : null;
 }
 
-/**
- * The cards of one person that still wait for the answer of that person, in
- * each chat, newest first. A Case has at most one draft that waits.
- */
+function expiredWhenLate(
+  draft: OperatorConfigurationDraftIn<"pending">,
+  now: number,
+): OperatorConfigurationDraftIn<"pending" | "expired"> {
+  return draft.expiresAt <= now
+    ? { ...draft, state: "expired", decidedAt: draft.expiresAt }
+    : draft;
+}
+
 export async function listPendingOperatorDraftsOf(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -338,12 +320,7 @@ export async function listPendingOperatorDraftsOf(
 ): Promise<readonly OperatorConfigurationDraft[]> {
   const rows = await input.db
     .prepare(
-      `SELECT draft_id AS draftId, organisation_id AS organisationId, case_id AS caseId,
-            actor_user_id AS actorUserId,
-            actor_person_id AS actorPersonId, command_json AS command,
-            command_digest AS commandDigest, mutation_id AS mutationId, state,
-            created_at AS createdAt, expires_at AS expiresAt,
-            decided_at AS decidedAt, receipt_code AS receiptCode
+      `SELECT ${DRAFT_COLUMNS}
        FROM operator_configuration_draft
       WHERE organisation_id = ? AND state = 'pending'
         AND actor_user_id = ? AND expires_at > ?
@@ -354,38 +331,28 @@ export async function listPendingOperatorDraftsOf(
   return (rows.results ?? []).flatMap((row) => parseDraftRow(row) ?? []);
 }
 
-/**
- * The most recently decided draft in one Case.
- *
- * An operator whose reply was lost and who repeats it should be told the
- * change was already made, not met with silence, so the settled record has to
- * be findable after it stops being pending.
- */
 export async function readLatestDecidedOperatorDraft(
   input: Readonly<{
     db: OrganisationDatabase;
     organisationId: OrganisationId;
     caseId: string;
   }>,
-): Promise<OperatorConfigurationDraft | null> {
+): Promise<OperatorConfigurationDraftIn<"confirmed" | "settled"> | null> {
   const row = await input.db
     .prepare(
-      `SELECT draft_id AS draftId, organisation_id AS organisationId, case_id AS caseId,
-            actor_user_id AS actorUserId,
-            actor_person_id AS actorPersonId, command_json AS command,
-            command_digest AS commandDigest, mutation_id AS mutationId, state,
-            created_at AS createdAt, expires_at AS expiresAt,
-            decided_at AS decidedAt, receipt_code AS receiptCode
+      `SELECT ${DRAFT_COLUMNS}
        FROM operator_configuration_draft
       WHERE organisation_id = ? AND case_id = ? AND state IN ('settled', 'confirmed')
       ORDER BY decided_at DESC, created_at DESC LIMIT 1`,
     )
     .bind(input.organisationId, input.caseId)
     .first<Record<string, unknown>>();
-  return row === null ? null : parseDraftRow(row);
+  const draft = row === null ? null : parseDraftRow(row);
+  return draft?.state === "confirmed" || draft?.state === "settled"
+    ? draft
+    : null;
 }
 
-/** The drafts of one Case in the order they were staged, for its chat cards. */
 export async function listOperatorDraftsForCase(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -396,12 +363,7 @@ export async function listOperatorDraftsForCase(
 ): Promise<readonly OperatorConfigurationDraft[]> {
   const rows = await input.db
     .prepare(
-      `SELECT draft_id AS draftId, organisation_id AS organisationId, case_id AS caseId,
-            actor_user_id AS actorUserId,
-            actor_person_id AS actorPersonId, command_json AS command,
-            command_digest AS commandDigest, mutation_id AS mutationId, state,
-            created_at AS createdAt, expires_at AS expiresAt,
-            decided_at AS decidedAt, receipt_code AS receiptCode
+      `SELECT ${DRAFT_COLUMNS}
        FROM operator_configuration_draft
       WHERE organisation_id = ? AND case_id = ?
       ORDER BY created_at ASC LIMIT 50`,
@@ -411,16 +373,12 @@ export async function listOperatorDraftsForCase(
   return (rows.results ?? []).flatMap((row) => {
     const draft = parseDraftRow(row);
     if (draft === null) return [];
-    return draft.state === "pending" && draft.expiresAt <= input.now
-      ? [{ ...draft, state: "expired" as const }]
-      : [draft];
+    return [
+      draft.state === "pending" ? expiredWhenLate(draft, input.now) : draft,
+    ];
   });
 }
 
-/**
- * Claims pending drafts, resumes confirmed drafts, and reads settled outcomes.
- * Retries reuse the draft's mutation identity to reconcile an interrupted effect.
- */
 export async function confirmOperatorConfigurationDraft(
   input: ConfirmOperatorDraftInput,
 ): Promise<
@@ -440,8 +398,6 @@ export async function confirmOperatorConfigurationDraft(
   if (previewCode(stored.commandDigest) !== input.previewCode.toUpperCase()) {
     return { ok: false, error: { code: "operator_draft_digest_mismatch" } };
   }
-  // A settled draft returns what it recorded rather than refusing. A lost
-  // response is then a read, which is what the operator's retry deserves.
   if (stored.state === "settled") {
     return stored.receiptCode === "accepted"
       ? {
@@ -454,9 +410,6 @@ export async function confirmOperatorConfigurationDraft(
       : { ok: false, error: recordedFailure(stored.receiptCode) };
   }
   if (stored.state === "confirmed") {
-    // Claimed but never settled: an interruption between the claim and the
-    // apply. Re-drive it under the same mutation identity rather than leaving
-    // the operator with a change they confirmed and that never happened.
     return applyClaimedDraft(
       input.env,
       input.organisationId,
@@ -490,23 +443,12 @@ export async function confirmOperatorConfigurationDraft(
     .bind(input.now, input.draftId, input.organisationId)
     .run();
   if (claimed.meta.changes === 0) {
-    const current = await readOperatorDraft(
-      input.db,
-      input.organisationId,
-      input.draftId,
-    );
-    return {
-      ok: false,
-      error: {
-        code: "operator_draft_not_pending",
-        state: current?.state ?? "cancelled",
-      },
-    };
+    return notPending(input);
   }
   return applyClaimedDraft(
     input.env,
     input.organisationId,
-    stored,
+    { ...stored, state: "confirmed", decidedAt: input.now },
     input.actorRole,
     input.now,
     approverOf(input),
@@ -522,18 +464,10 @@ function approverOf(input: ConfirmOperatorDraftInput): WorkflowApprover | null {
       };
 }
 
-/**
- * Applies a draft that has been claimed, and records what happened.
- *
- * Reached both by a first confirmation and by a retry that found the draft
- * claimed but unsettled. The mutation identity is the draft's own, so a
- * re-drive after an interruption is the same mutation rather than a second
- * one.
- */
 async function applyClaimedDraft(
   env: Env,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   actorRole: ControlRole,
   now: number,
   approver: WorkflowApprover | null,
@@ -556,9 +490,6 @@ async function applyClaimedDraft(
     idempotencyKey: stored.mutationId,
     requestHash: stored.commandDigest,
   } as const;
-  // Check for a completed effect before resuming execution.
-  // D1 changes batch the receipt with the effect;
-  // Case dispatch and Commerce changes persist it after successful execution.
   const replay = await readControlMutationReplay({ db, scope, boundary });
   if (replay.kind === "conflict") {
     return { ok: false, error: { code: "operator_draft_digest_mismatch" } };
@@ -630,6 +561,8 @@ async function applyClaimedDraft(
       stored,
       stored.command,
     );
+    if (!books.applied.ok && books.applied.error === BOOKS_UNAVAILABLE)
+      return { ok: false, error: { code: BOOKS_UNAVAILABLE } };
     return settleClaimedChange(
       execution.value,
       organisationId,
@@ -683,8 +616,6 @@ async function applyClaimedDraft(
       boundary,
     );
   }
-  // The same runner the Portal route uses, so a command confirmed in Slack is
-  // carried out exactly as the Portal would carry it out.
   const applied = await runAgentOperation({
     env,
     scope: execution.value,
@@ -717,8 +648,6 @@ async function applyClaimedDraft(
   });
   if (!applied.ok) {
     const failure = draftFailure(applied.error);
-    // A refusal wrote nothing, so nothing needs to be undone. Recording the
-    // refusal on the draft is a separate, safely repeatable write.
     await settleStatement(db, organisationId, stored, failure.code)
       .run()
       .catch(() => undefined);
@@ -730,7 +659,6 @@ async function applyClaimedDraft(
       draft: {
         ...stored,
         state: "settled",
-        decidedAt: now,
         receiptCode: "accepted",
       },
       snapshot: applied.value,
@@ -738,101 +666,83 @@ async function applyClaimedDraft(
   };
 }
 
-/**
- * Applies one confirmed allowance change.
- *
- * The effect lands in Commerce, not D1, so it cannot ride in the same batch
- * as the receipt the way a configuration write does. Instead a retry asks
- * Commerce what the allowance is now: the policy carries its own revision
- * and value, so "did my write land" is answerable exactly. Without that the
- * retry would bind a revision its own first attempt advanced and report a
- * stale conflict for a change that succeeded.
- */
 async function applyClaimedAllowance(
   env: Env,
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   command: OfferPriceAllowanceCommand,
   now: number,
   scope: ControlMutationReceiptScope,
-  boundary: Readonly<{
-    kind: "unversioned";
-    idempotencyKey: string;
-    requestHash: string;
-  }>,
+  boundary: DraftReceiptBoundary,
 ): Promise<
   Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
 > {
-  const db = execution.database;
-  const settled = (await offerPriceAllowanceAlreadyApplied(
+  const applied = await offerPriceAllowanceAlreadyApplied(
     env,
     organisationId,
     command,
-  ))
-    ? { ok: true as const, value: null as unknown }
-    : await applyOfferPriceAllowance(env, organisationId, command, now);
+  );
+  const settled =
+    applied.ok && !applied.value
+      ? await applyOfferPriceAllowance(env, organisationId, command, now)
+      : applied;
   if (!settled.ok) {
-    const code =
-      settled.error.code === "offer_price_allowance_stale" ||
-      settled.error.code === "offer_price_allowance_price_moved"
-        ? ("agent_operation_conflict" as const)
-        : ("agent_operation_invalid" as const);
-    const failure: AgentOperationsError = { code, field: "allowance" };
-    await settleStatement(db, organisationId, stored, failure.code)
-      .run()
-      .catch(() => undefined);
-    return { ok: false, error: failure };
-  }
-  await db.batch([
-    prepareControlMutationReceipt(db, {
+    const refusal = allowanceRefusal(settled.error.code);
+    if (refusal === null)
+      return { ok: false, error: { code: "commerce_unavailable" } };
+    return settleClaimedChange(
+      execution,
+      organisationId,
+      stored,
+      { ok: false, error: refusal },
+      now,
       scope,
       boundary,
-      identity: newControlMutationIdentity({
-        portalSubjectHash: await hashPortalSubject(
-          "slack",
-          stored.actorPersonId,
-        ),
-        causationId: stored.draftId,
-        now,
-      }),
-      responseStatus: 200,
-      responseBody: { receiptCode: "accepted" },
-    }),
-    settleStatement(db, organisationId, stored, "accepted"),
-  ]);
-  return {
-    ok: true,
-    value: {
-      draft: {
-        ...stored,
-        state: "settled",
-        decidedAt: now,
-        receiptCode: "accepted",
-      },
-      snapshot: await readAgentOperations(db, organisationId),
-    },
-  };
+    );
+  }
+  return settleClaimedChange(
+    execution,
+    organisationId,
+    stored,
+    { ok: true, value: true },
+    now,
+    scope,
+    boundary,
+  );
+}
+
+function allowanceRefusal(
+  code: OfferPriceAllowanceError["code"],
+): AgentOperationsError | OperatorDraftError | null {
+  switch (code) {
+    case "offer_price_allowance_stale":
+    case "offer_price_allowance_price_moved":
+      return { code: "agent_operation_conflict", field: "allowance" };
+    case "offer_price_allowance_invalid":
+      return { code: "agent_operation_invalid", field: "allowance" };
+    case "offer_price_allowance_not_connected":
+      return { code: "commerce_not_connected" };
+    case "offer_price_allowance_unavailable":
+      return null;
+    default:
+      return assertNever(code);
+  }
 }
 
 async function applyClaimedWorkflowChange(
   env: Env,
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   change: WorkflowChangeCommand,
   now: number,
   scope: ControlMutationReceiptScope,
-  boundary: Readonly<{
-    kind: "unversioned";
-    idempotencyKey: string;
-    requestHash: string;
-  }>,
+  boundary: DraftReceiptBoundary,
   approver: WorkflowApprover | null,
 ): Promise<
   Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
 > {
-  const db = execution.database;
   if (approver === null)
     return { ok: false, error: { code: "workflow_approver_required" } };
   const applied = await workflowChanges
@@ -849,7 +759,6 @@ async function applyClaimedWorkflowChange(
     case "applied":
       break;
     case "draft_unavailable":
-      // The draft stays claimed, so the next confirmation finishes it.
       return {
         ok: false,
         error: { code: "agent_operation_persistence_failed" },
@@ -866,62 +775,42 @@ async function applyClaimedWorkflowChange(
                 code: "agent_operation_conflict",
                 field: "workflow",
               } as const);
-      await settleStatement(db, organisationId, stored, failure.code)
-        .run()
-        .catch(() => undefined);
-      return { ok: false, error: failure };
+      return settleClaimedChange(
+        execution,
+        organisationId,
+        stored,
+        { ok: false, error: failure },
+        now,
+        scope,
+        boundary,
+      );
     }
     default:
       return assertNever(applied, "Unexpected workflow approval");
   }
-  await db.batch([
-    prepareControlMutationReceipt(db, {
-      scope,
-      boundary,
-      identity: newControlMutationIdentity({
-        portalSubjectHash: await hashPortalSubject(
-          "slack",
-          stored.actorPersonId,
-        ),
-        causationId: stored.draftId,
-        now,
-      }),
-      responseStatus: 200,
-      responseBody: { receiptCode: "accepted" },
-    }),
-    settleStatement(db, organisationId, stored, "accepted"),
-  ]);
-  return {
-    ok: true,
-    value: {
-      draft: {
-        ...stored,
-        state: "settled",
-        decidedAt: now,
-        receiptCode: "accepted",
-      },
-      snapshot: await readAgentOperations(db, organisationId),
-    },
-  };
+  return settleClaimedChange(
+    execution,
+    organisationId,
+    stored,
+    { ok: true, value: true },
+    now,
+    scope,
+    boundary,
+  );
 }
 
 async function applyClaimedDeviceCommand(
   env: Env,
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   command: DeviceDraftCommand,
   now: number,
   scope: ControlMutationReceiptScope,
-  boundary: Readonly<{
-    kind: "unversioned";
-    idempotencyKey: string;
-    requestHash: string;
-  }>,
+  boundary: DraftReceiptBoundary,
 ): Promise<
   Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
 > {
-  const db = execution.database;
   const applied = await deviceCommands.use().runDeviceCommand({
     env,
     scope: execution,
@@ -936,45 +825,20 @@ async function applyClaimedDeviceCommand(
     idempotencyKey: stored.mutationId,
     now,
   });
-  if (!applied.ok) {
-    const failure: AgentOperationsError = {
-      code: "agent_operation_conflict",
-      field: "device",
-    };
-    await settleStatement(db, organisationId, stored, failure.code)
-      .run()
-      .catch(() => undefined);
-    return { ok: false, error: failure };
-  }
-  await db.batch([
-    prepareControlMutationReceipt(db, {
-      scope,
-      boundary,
-      identity: newControlMutationIdentity({
-        portalSubjectHash: await hashPortalSubject(
-          "slack",
-          stored.actorPersonId,
-        ),
-        causationId: stored.draftId,
-        now,
-      }),
-      responseStatus: 200,
-      responseBody: { receiptCode: "accepted" },
-    }),
-    settleStatement(db, organisationId, stored, "accepted"),
-  ]);
-  return {
-    ok: true,
-    value: {
-      draft: {
-        ...stored,
-        state: "settled",
-        decidedAt: now,
-        receiptCode: "accepted",
-      },
-      snapshot: await readAgentOperations(db, organisationId),
-    },
-  };
+  return settleClaimedChange(
+    execution,
+    organisationId,
+    stored,
+    applied.ok
+      ? { ok: true, value: true }
+      : {
+          ok: false,
+          error: { code: "agent_operation_conflict", field: "device" },
+        },
+    now,
+    scope,
+    boundary,
+  );
 }
 
 type DraftReceiptBoundary = Readonly<{
@@ -983,16 +847,11 @@ type DraftReceiptBoundary = Readonly<{
   requestHash: string;
 }>;
 
-/**
- * Applies one confirmed Jev switch change (Plan 88). The person who confirms
- * must be an owner or admin now, as on Settings › Jev, and the change runs as
- * that person. A switch that cannot turn on settles with the page's reason.
- */
 async function applyClaimedJevFeature(
   env: Env,
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   command: JevDraftCommand,
   actorRole: ControlRole,
   now: number,
@@ -1022,12 +881,6 @@ async function applyClaimedJevFeature(
   );
 }
 
-/**
- * The RPC method of the Organisation Actor that applies a confirmed bake
- * card: a bake that a person made by hand. Kitchen owns it; this module reads
- * only if the change was made and why not. `OrganisationDO`, the class of the
- * Worker, implements it.
- */
 export interface OrganisationBakesRpc {
   runBakeCommand(
     input: Readonly<{
@@ -1058,19 +911,11 @@ function bakesOf(env: Env, organisationId: OrganisationId, now: number) {
   });
 }
 
-/**
- * Records one confirmed hand bake (Plan 24) through the Organisation Actor,
- * the same command that the Bakes page sends. The command checks the role that
- * the person has now. The draft's mutation gives the record its id, so a
- * confirmation again names the same bake and the stock rises one time. While
- * nobody knows if the stock rose, the draft stays claimed, and the next
- * confirmation finishes it.
- */
 async function applyClaimedHandBake(
   env: Env,
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   bake: HandBakeDraft,
   actorRole: ControlRole,
   now: number,
@@ -1106,20 +951,11 @@ async function applyClaimedHandBake(
   );
 }
 
-/**
- * Closes the shop's day that the chat agent proposed (Plan 110 phase 2)
- * through the close of the Close the day sheet. The person who asked
- * confirms; an operator may, as on the sheet, and the engine records them.
- * The draft's mutation gives the engine's key, so a confirmation again
- * answers the same close. A sale or a refund since the card refuses it
- * (`shop_day_changed`), and nothing closes. While nobody knows if the day
- * closed, the draft stays claimed, and the next confirmation finishes it.
- */
 async function applyClaimedShopDayClose(
   env: Env,
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   close: ShopDayCloseDraft,
   actorRole: ControlRole,
   now: number,
@@ -1161,11 +997,6 @@ async function applyClaimedShopDayClose(
   );
 }
 
-/**
- * The cards of the books that change them through one call of the port
- * `booksEntries` (Plan 110, Plan 113). The reversal of an entry has its own
- * refusal, so it is not one of them.
- */
 const BOOKS_CARD_FAMILIES = [
   "books_receipt_limit",
   "books_office_rule",
@@ -1186,17 +1017,11 @@ function isBooksCard(
   return BOOKS_CARD_FAMILIES.some((family) => family === command.family);
 }
 
-/**
- * Applies the change of a card of the books as the Books page does it for
- * the person who asked. `field` is the part of the draft that a refusal
- * names. A card that adds a record is its key (`card:<draft id>`): a repeat
- * of the confirmation answers the same record.
- */
 async function applyBooksCard(
   env: Env,
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   command: BooksCardCommand,
 ): Promise<Readonly<{ field: string; applied: Result<true, string> }>> {
   const books = booksEntries.use();
@@ -1216,7 +1041,11 @@ async function applyBooksCard(
       const { revision: _revision, ...request } = command.change;
       return {
         field: "change",
-        applied: await books.adoptOfficeRule({ ...person, request }),
+        applied: await books.adoptOfficeRule({
+          ...person,
+          request,
+          confirmedAt: stored.decidedAt,
+        }),
       };
     }
     case "books_payouts_post":
@@ -1257,8 +1086,6 @@ async function applyBooksCard(
         }),
       };
     case "books_year_close": {
-      // The figures of the card are the proof: books that changed since
-      // the card refuse the close, and the card settles with no change.
       const { year, lastMonth: _lastMonth, ...request } = command.close;
       return {
         field: "close",
@@ -1268,17 +1095,11 @@ async function applyBooksCard(
   }
 }
 
-/**
- * Reverses one ledger entry that the chat agent proposed and, with a
- * correction, posts the corrected entry (Plan 110). An admin or the owner
- * confirms, as on the Books page; the entries name the person who asked as
- * their actor.
- */
 async function applyClaimedLedgerReversal(
   env: Env,
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   reversal: LedgerEntryReverseDraft,
   now: number,
   scope: ControlMutationReceiptScope,
@@ -1293,13 +1114,13 @@ async function applyClaimedLedgerReversal(
     userId: stored.actorUserId,
     entryId: reversal.entryId,
     memo: reversal.reason,
-    // The card is the key: a repeat of the confirmation answers the same
-    // entries, and another reversal in the meantime is named.
     requestKey: `card:${stored.draftId}`,
     ...(reversal.correction === undefined
       ? {}
       : { correction: reversal.correction }),
   });
+  if (!reversed.ok && reversed.error === BOOKS_UNAVAILABLE)
+    return { ok: false, error: { code: BOOKS_UNAVAILABLE } };
   return settleClaimedChange(
     execution,
     organisationId,
@@ -1320,11 +1141,10 @@ async function applyClaimedLedgerReversal(
   );
 }
 
-/** Records the receipt and the settlement of a change that a draft applied. */
 async function settleClaimedChange(
   execution: OrganisationExecutionScope,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   applied: Result<true, OperatorDraftError | AgentOperationsError>,
   now: number,
   scope: ControlMutationReceiptScope,
@@ -1362,7 +1182,6 @@ async function settleClaimedChange(
       draft: {
         ...stored,
         state: "settled",
-        decidedAt: now,
         receiptCode: "accepted",
       },
       snapshot: await readAgentOperations(db, organisationId),
@@ -1370,16 +1189,10 @@ async function settleClaimedChange(
   };
 }
 
-/**
- * Answers a repeat confirmation from the receipt the first one wrote.
- *
- * The effect is known to have landed, so the only thing left to do is bring
- * the draft's own record in line and report the same outcome again.
- */
 async function settleFromReceipt(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   now: number,
   responseBody: unknown,
 ): Promise<
@@ -1401,7 +1214,6 @@ async function settleFromReceipt(
       draft: {
         ...stored,
         state: "settled",
-        decidedAt: now,
         receiptCode: "accepted",
       },
       snapshot: await readAgentOperations(db, organisationId),
@@ -1412,7 +1224,7 @@ async function settleFromReceipt(
 function settleStatement(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
   receiptCode: string,
 ): D1PreparedStatement {
   return db
@@ -1423,16 +1235,9 @@ function settleStatement(
     .bind(receiptCode, stored.draftId, organisationId);
 }
 
-/**
- * Names this confirmation in the same receipt table the Portal writes to.
- *
- * Keying on the acting identity and the command kind rather than the surface
- * means a change confirmed in Slack and the same change submitted in the
- * Portal cannot both apply.
- */
 function draftMutationScope(
   organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
+  stored: ConfirmedDraft,
 ): ControlMutationReceiptScope {
   return {
     userId: stored.actorUserId as ControlMutationReceiptScope["userId"],
@@ -1468,14 +1273,6 @@ function draftMutationScope(
   };
 }
 
-/**
- * Maps a runner refusal onto something a draft can record.
- *
- * Resolving published-resource evidence can fail in ways the configuration
- * vocabulary has no word for. A scope that is not published is a bad request
- * and the operator can fix it; the rest are conditions that may clear, so they
- * are recorded as a failure to persist rather than as a rejected change.
- */
 function draftFailure(
   error: AgentOperationsError | PublishedResourceBoundaryError,
 ): AgentOperationsError {
@@ -1494,14 +1291,11 @@ function draftFailure(
   }
 }
 
-/** The failure a settled draft recorded, replayed for a repeat confirmation. */
 function recordedFailure(
-  receiptCode: string | null,
+  receiptCode: string,
 ): AgentOperationsError | OperatorDraftError {
-  if (receiptCode !== null && isHandBakeRefusal(receiptCode))
-    return { code: receiptCode };
-  if (receiptCode !== null && isShopDayCloseRefusal(receiptCode))
-    return { code: receiptCode };
+  if (isHandBakeRefusal(receiptCode)) return { code: receiptCode };
+  if (isShopDayCloseRefusal(receiptCode)) return { code: receiptCode };
   switch (receiptCode) {
     case "workflow_revision_conflict":
     case "workflow_human_intervention":
@@ -1521,7 +1315,6 @@ function recordedFailure(
   }
 }
 
-/** Withdraws a pending draft without applying it. */
 export async function cancelOperatorConfigurationDraft(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -1551,10 +1344,28 @@ export async function cancelOperatorConfigurationDraft(
     .run();
   return cancelled.meta.changes === 1
     ? { ok: true, value: true }
-    : {
-        ok: false,
-        error: { code: "operator_draft_not_pending", state: stored.state },
-      };
+    : notPending(input);
+}
+
+async function notPending(
+  input: Readonly<{
+    db: OrganisationDatabase;
+    organisationId: OrganisationId;
+    draftId: string;
+  }>,
+): Promise<Result<never, OperatorDraftError>> {
+  const current = await readOperatorDraft(
+    input.db,
+    input.organisationId,
+    input.draftId,
+  );
+  return {
+    ok: false,
+    error: {
+      code: "operator_draft_not_pending",
+      state: current?.state ?? "cancelled",
+    },
+  };
 }
 
 export async function readOperatorDraft(
@@ -1564,12 +1375,7 @@ export async function readOperatorDraft(
 ): Promise<OperatorConfigurationDraft | null> {
   const row = await db
     .prepare(
-      `SELECT draft_id AS draftId, organisation_id AS organisationId, case_id AS caseId,
-            actor_user_id AS actorUserId,
-            actor_person_id AS actorPersonId, command_json AS command,
-            command_digest AS commandDigest, mutation_id AS mutationId, state,
-            created_at AS createdAt, expires_at AS expiresAt,
-            decided_at AS decidedAt, receipt_code AS receiptCode
+      `SELECT ${DRAFT_COLUMNS}
        FROM operator_configuration_draft
       WHERE organisation_id = ? AND draft_id = ?`,
     )
@@ -1590,14 +1396,13 @@ function parseDraftRow(
     typeof row.actorPersonId !== "string" ||
     typeof row.commandDigest !== "string" ||
     typeof row.mutationId !== "string" ||
-    !isDraftState(row.state) ||
     typeof row.createdAt !== "number" ||
     typeof row.expiresAt !== "number" ||
     command === null
   ) {
     return null;
   }
-  return {
+  const facts = {
     draftId: row.draftId,
     organisationId: row.organisationId as OrganisationId,
     caseId: row.caseId,
@@ -1606,12 +1411,25 @@ function parseDraftRow(
     command,
     commandDigest: row.commandDigest,
     mutationId: row.mutationId,
-    state: row.state,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
-    decidedAt: typeof row.decidedAt === "number" ? row.decidedAt : null,
-    receiptCode: typeof row.receiptCode === "string" ? row.receiptCode : null,
   };
+  const { state, decidedAt, receiptCode } = row;
+  if (state === "pending")
+    return { ...facts, state, decidedAt: null, receiptCode: null };
+  if (typeof decidedAt !== "number") return null;
+  switch (state) {
+    case "confirmed":
+    case "cancelled":
+    case "expired":
+      return { ...facts, state, decidedAt, receiptCode: null };
+    case "settled":
+      return typeof receiptCode === "string"
+        ? { ...facts, state, decidedAt, receiptCode }
+        : null;
+    default:
+      return null;
+  }
 }
 
 function parseStoredCommand(value: unknown): OperatorDraftCommand | null {
@@ -1643,13 +1461,6 @@ function parseDeviceDraftCommand(raw: unknown): DeviceDraftCommand | null {
     : null;
 }
 
-/**
- * Reads either family from a request body or a stored row.
- *
- * A body naming an allowance kind is read as one; anything else goes to the
- * agent configuration parser, so the Portal's own command shapes reach a draft
- * unchanged and no caller has to label what it is submitting.
- */
 function parseDraftCommand(
   raw: unknown,
 ): Result<OperatorDraftCommand, OperatorDraftError | AgentOperationsError> {
@@ -1808,16 +1619,4 @@ function parseDraftCommand(
         value: { family: "agent_operation", operation: operation.value },
       }
     : operation;
-}
-
-function isDraftState(
-  value: unknown,
-): value is OperatorConfigurationDraftState {
-  return (
-    value === "pending" ||
-    value === "confirmed" ||
-    value === "settled" ||
-    value === "cancelled" ||
-    value === "expired"
-  );
 }

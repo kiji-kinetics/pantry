@@ -11,15 +11,12 @@ import { Type } from "typebox";
 
 type MenuDraftReadTool = () => Promise<MenuDraftRead>;
 
-/** Plan 108 phase 3: the shop's active stock items. */
 type MenuStockItemsReadTool = () => Promise<readonly MenuStockItem[]>;
 
-/** Plan 40B phase 4: the shop's boards and the live prices of their items. */
 type MenuBoardReadTool = (
   request: Readonly<{ boardId: string | null }>,
 ) => Promise<unknown>;
 
-/** Which board an agent looks at, in which languages of a screen. */
 export type MenuBoardScreenshotRequest = Readonly<{
   boardId: string;
   languages: readonly MenuLanguage[];
@@ -29,7 +26,6 @@ type MenuBoardScreenshotTool = (
   request: MenuBoardScreenshotRequest,
 ) => Promise<PicturedValue>;
 
-/** What a turn gives to the shared menu and menu board tools. */
 export type MenuToolServices = {
   readonly readMenuDraft: MenuDraftReadTool;
   readonly readMenuStockItems: MenuStockItemsReadTool;
@@ -51,7 +47,6 @@ export const menuDraftRead = defineMenuTool({
     "Use a fresh read after human edits or a conversation fork.",
   input: jsonSchema({
     type: "object",
-    // stockItems came after the first callers, so it stays optional.
     properties: {
       stockItems: { type: ["boolean", "null"] },
     },
@@ -138,7 +133,6 @@ export const menuBoardScreenshot = defineMenuTool({
     kind: "capability",
     capability: CAPABILITY_KEYS.commerceMenuDraftRead,
   },
-  // A script cannot look at a picture.
   modelOnly: true,
   unavailable: "menu board screenshot is unavailable",
   handler: ({ screenshotMenuBoard }) =>
@@ -147,7 +141,6 @@ export const menuBoardScreenshot = defineMenuTool({
       : (request) => screenshotMenuBoard(request),
 });
 
-/** A script of before Plan 108 phase 3 gives no stockItems. */
 function parseMenuDraftReadArgs(
   args: readonly unknown[],
 ): Readonly<{ stockItems: boolean }> {

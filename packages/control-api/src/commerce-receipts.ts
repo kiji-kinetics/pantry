@@ -5,12 +5,6 @@ import {
   positiveIntegerOrNull,
 } from "@kiji-kinetics/std";
 
-/**
- * The receipt of a commerce provider effect, as the action ledger, the actor
- * relocation and the Case store it. It names no commerce package, so the
- * foundation can read it until the commerce area gives a port (Refactor 17,
- * steps A1.7 and A1.8).
- */
 type CommerceFlowDecisionReceipt = {
   readonly flowBindingDigest: string;
   readonly decisionDigest: string;
@@ -31,18 +25,12 @@ type CommerceProviderReceiptFields = CommerceFlowDecisionReceipt & {
   readonly observedAt: string;
 };
 
-/**
- * The engine record that the receipt of an order action names: the refund
- * attempt that the action started, or the order itself for a cancellation
- * that returns no money (a counter sale that is refunded already).
- */
 type CommerceProviderResource = Readonly<{
   readonly kind: "refund_attempt" | "commerce_order";
   readonly id: string;
   readonly revision: number;
 }>;
 
-/** The records that only the built-in engine keeps. */
 const ENGINE_RECORD_KINDS = [
   "product",
   "cafe_menu",
@@ -70,11 +58,6 @@ export type CommerceEngineProviderReceipt =
 
 export type CommerceProviderReceipt = CommerceEngineProviderReceipt;
 
-/**
- * Reads a stored receipt of a governed commerce action: the action ledger
- * keeps it as the provider result, and a relocation admin and the Portal read
- * it back. Null when the value is not a receipt.
- */
 export function readCommerceProviderReceipt(
   raw: unknown,
 ): CommerceProviderReceipt | null {

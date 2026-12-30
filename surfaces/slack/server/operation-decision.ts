@@ -18,7 +18,6 @@ import { resolveClickThread, type SlackClick } from "./click-thread";
 import { resolveSlackLinkedMember } from "./data/identity-link-reads";
 import { tellClicker } from "./interaction-reply";
 
-/** A press on Allow or Refuse of an operation's card (FND-12). */
 export type OperationDecisionClick = SlackClick &
   Readonly<{ card: OperationCardId; answer: "allow" | "refuse" }>;
 
@@ -29,11 +28,6 @@ const UNLINKED =
 const NOT_YOURS = "This card is for another person. Nothing changed.";
 const NOT_WAITING = "This card does not wait for an answer now.";
 
-/**
- * The answer of a member to an operation that waits. A verified Slack link
- * names the member, and the answer passes the same checks as in the Portal.
- * The card shows the end. A refusal goes only to the person who pressed.
- */
 export async function decideOperationFromSlack(
   env: Env,
   click: OperationDecisionClick,
@@ -50,7 +44,6 @@ export async function decideOperationFromSlack(
   if (refusal !== null) await tellClicker(click.responseUrl, refusal);
 }
 
-/** Null when the card shows the end; otherwise what the person reads. */
 async function decide(
   env: Env,
   click: OperationDecisionClick,
@@ -97,7 +90,6 @@ function refusalText(
   answer: AllowAnswer,
 ): string | null {
   switch (answer.kind) {
-    // The card shows these ends.
     case "done":
     case "unknown":
       return null;
@@ -113,10 +105,6 @@ function refusalText(
       return NOT_WAITING;
     case "not_checked":
     case "unavailable":
-    case "invalid":
-    case "forbidden":
-    case "conflict":
-    case "staged":
       return FAILED;
     default:
       return assertNever(answer);

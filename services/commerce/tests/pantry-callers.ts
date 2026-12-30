@@ -1,6 +1,3 @@
-// Who calls the café's admin routes beside the operator: Pantry's installation
-// and another installed app with every scope. The journeys of Pantry's own
-// records check what each one may write.
 import {
   COMMERCE_API_SCOPES,
   CommerceAdminClient,
@@ -18,7 +15,6 @@ type Attempts = readonly (readonly [
 
 const REFUSED = "refused with 403: Only Pantry may make this change";
 
-/** Pantry's app installation and the callers that are not Pantry. */
 export async function startCallers(backend: Backend) {
   const { admin } = backend;
   const client = (token: string) =>
@@ -35,7 +31,6 @@ export async function startCallers(backend: Backend) {
   };
 }
 
-/** What each caller's attempts answer, by the caller and the attempt. */
 export async function eachCaller(
   callers: Callers,
   attempts: (caller: CommerceAdminClient) => Attempts,
@@ -57,7 +52,6 @@ function answer(result: CommerceClientResult<unknown>): string {
     : result.error.kind;
 }
 
-/** The answers of `eachCaller` when every attempt of every caller is refused. */
 export function allRefused(
   callers: Callers,
   attempts: readonly string[],

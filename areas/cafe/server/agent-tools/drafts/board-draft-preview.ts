@@ -20,25 +20,7 @@ import { harnessCapabilitiesFromCapabilityKeys } from "@kiji-kinetics/agent-tool
 import { requireLiveMenuDraftAuthority } from "./handlers";
 import { draftBoardId, draftChange } from "./board-draft-edit";
 
-/**
- * Plan 40B phase 7, slices 3 and 4: a board edit shows on the board while
- * the model writes its arguments. A new text shows as a box at the rect
- * that the model wrote, and then its text letter by letter; a text change
- * shows its text so far on the element; a move shows the box where the
- * element goes. All of it comes from the model's real tool arguments.
- *
- * Before the first frame of a call, the Session runs the checks of the
- * edit: the live menu draft authority, the edit capability, an editor of
- * the board, and the flow exit of a shared draft with the turn's current
- * binding, in its check form that asks nobody. If a check fails, no frame
- * reaches the room, and the edit later fails or asks on its own checks. A
- * frame is presence: the room never stores it, and the edit stays one
- * atomic change whose accepted value replaces the draft text.
- */
-
-/** At most 10 frames a second for each call. */
 const FRAME_INTERVAL_MS = 100;
-/** A tool call waits at most this long for its frames before it runs. */
 const SETTLE_LIMIT_MS = 1_500;
 
 type DraftCall = {
@@ -96,7 +78,6 @@ export function createMenuBoardDraftPreview(
             startedAt,
           ),
         });
-        // A refused frame stops the preview: the edit has its own checks.
         if (!result.ok) call.authority = null;
       } catch (error) {
         call.authority = null;
@@ -134,7 +115,6 @@ export function createMenuBoardDraftPreview(
       const boardId = draftBoardId(input.arguments, input.complete);
       if (change === null || boardId === null) return;
       const { draft } = change;
-      // Each change of the list has its own preview on the canvas.
       const key = `${input.callId}:${String(change.index)}`;
       let call = calls.get(key);
       if (call === undefined) {
@@ -190,7 +170,6 @@ export function createMenuBoardDraftPreview(
   };
 }
 
-/** The checks of a board edit, in the form that asks nobody. */
 async function previewAuthority(
   context: SessionToolContext,
   boardId: string,
@@ -246,7 +225,6 @@ async function previewAuthority(
       userId: member.userId,
     };
   } catch (error) {
-    // A failed check shows nothing; the edit reports its own failure.
     traceLog("menu_board.draft_preview_refused", {
       requestId: newRequestId(),
       session_id: String(lease.session.sessionId),

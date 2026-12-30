@@ -1,10 +1,6 @@
 import type { PriceSensitivity } from "@kiji-kinetics/kitchen-control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the price test of Costs & margins (Plan 109). Product names
- * are data. Money comes from the formatters of `@kiji-kinetics/ui/formatting`.
- */
 export const COSTS_PRICE_TEST_MESSAGES = defineMessages({
   en: {
     label: "Price test",

@@ -1,12 +1,3 @@
-// A Portal chat waits for a decision on its agent's approval card. In a
-// Portal chat the agent proposes a refund, and the chat's Case waits for an
-// owner. A new message while the card waits is refused in words that the
-// person can act on, and no model request leaves. The card then expires
-// before anybody decides it: the owner can no longer decline it, and a retry
-// of the refused message runs. The agent then makes a new card, which waits
-// for the owner. Production saw the missing half on 2026-11-05: after
-// an unanswered price card expired, every message in that chat failed with
-// "The selected AI could not finish this response".
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -51,7 +42,6 @@ async function approvalWaitJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // Turn 1: the agent proposes a refund. The chat ends; the card waits.
   expect(
     (
       await sendChatMessage(
@@ -68,8 +58,6 @@ async function approvalWaitJourney({ task }: TestContext): Promise<void> {
   expect(await ledgerActionState(firstNonce)).toBe("proposed");
   const firstTurnCalls = requests.length;
 
-  // Turn 2 while the card waits: refused in words the person can act on,
-  // and no model request leaves.
   expect(
     (
       await sendChatMessage(
@@ -84,7 +72,6 @@ async function approvalWaitJourney({ task }: TestContext): Promise<void> {
   expect(refused).toMatchObject({ kind: "failed", error: WAITING_MESSAGE });
   expect(requests).toHaveLength(firstTurnCalls);
 
-  // Nobody decides the card before it expires. Then nobody can decline it.
   await expireAction(firstNonce);
   const decline = await postControl(
     session,
@@ -97,8 +84,6 @@ async function approvalWaitJourney({ task }: TestContext): Promise<void> {
   expect(declineBody).toContain("action_expired");
   expect(await ledgerActionState(firstNonce)).toBe("expired");
 
-  // The person retries the refused message, as Portal offers: the turn runs
-  // again, and the agent makes a new card.
   const retried = await retryChatMessage(
     session,
     CONVERSATION_ID,
@@ -145,8 +130,6 @@ async function respond(
   const body: unknown = await request.json();
   if (!isRecord(body)) throw new Error("Invalid model request");
   requests.push(body);
-  // Each card turn makes the same five calls; the second turn's calls start
-  // after the first turn's.
   const first = requests.length <= REFUND_STEPS;
   return refundStep(
     (requests.length - 1) % REFUND_STEPS,

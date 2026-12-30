@@ -52,10 +52,6 @@ const STEP_NAMES = defineMessages({
 
 type StepKey = keyof (typeof STEP_NAMES)["en"] | "tableToRack" | "rackCycle";
 
-// A rehearsal on the production scheduler, as the workspace, chat commands
-// and the browser runner all see it: the step it awaits, the tray a layout
-// edit may move, and the review of one native result before acceptance.
-
 type PendingSimulation = Readonly<{
   operation: ExecutableProductionOperation;
   task: BrowserPhysicsTask;
@@ -70,7 +66,6 @@ export function readyProduction(
   return { kind: "ready", plan, run: simulateProduction(plan, layout) };
 }
 
-// The step the scheduler awaits, when the browser can run it.
 export function pendingSimulation(
   plan: ProductionWorkcells,
   run: Run,
@@ -111,8 +106,6 @@ function simulationMode(input: WorkcellInput): BakerySimulationMode {
   }
 }
 
-// The tray a rack translation moves: the selected tray when its first step is
-// a nominal table-to-rack transfer, otherwise the first such tray.
 export function layoutTray(
   plan: ProductionWorkcells,
   batchId: string | null,
@@ -121,7 +114,6 @@ export function layoutTray(
   return roots.find(inBatch.bind(null, batchId)) ?? roots[0] ?? null;
 }
 
-// The tray in view: the selected tray, or the selected operation's tray.
 export function selectedTray(session: ProductionSession): string | null {
   if (session.selection.kind === "batch") return session.selection.id;
   if (session.data.kind !== "ready" || session.operationId === null)
@@ -133,7 +125,6 @@ export function selectedTray(session: ProductionSession): string | null {
   );
 }
 
-// Accepting a result that carries a handoff also binds the step it feeds.
 export async function acceptProductionCandidate(
   plan: ProductionWorkcells,
   candidate: RecordingCandidate,
@@ -159,7 +150,6 @@ export async function acceptProductionCandidate(
   return accepted;
 }
 
-// The session a rehearsal plan opens with; keepView leaves selection and time.
 export function rehearsalSessionPatch(
   session: ProductionSession,
   plan: ProductionWorkcells,
@@ -187,7 +177,6 @@ export function rehearsalSessionPatch(
   };
 }
 
-// Rehearsal cards sit in rows by tray and columns by step.
 function rehearsalPositions(
   plan: ProductionWorkcells,
   current: ProductionPresentation,
@@ -242,14 +231,12 @@ function namedStep(
     : STEP_NAMES[language][key];
 }
 
-/** The English name of a tray step, which the agent reads. */
 function stepName(
   operation: ProductionWorkcell | PlannedProductionWorkcell,
 ): string {
   return namedStep(operation, "en");
 }
 
-/** The name of a tray step in the Portal's language, for a person. */
 export function stepDisplayName(
   operation: ProductionWorkcell | PlannedProductionWorkcell,
 ): string {

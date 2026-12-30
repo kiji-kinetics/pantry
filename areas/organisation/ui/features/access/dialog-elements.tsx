@@ -21,7 +21,6 @@ export function findOption(
   return null;
 }
 
-/** The Select item value and label of an access option. */
 export function optionItem(
   option: AccessControlOption,
 ): Readonly<{ value: string; label: string }> {
@@ -40,7 +39,6 @@ export function renderOption(option: AccessControlOption): React.ReactNode {
   );
 }
 
-/** An option's name and detail, which the server words, in the language. */
 function optionText(option: AccessControlOption): string {
   const language = portalLanguage();
   return `${serverLabel(option.label, language)} · ${serverLabel(option.detail, language)}`;

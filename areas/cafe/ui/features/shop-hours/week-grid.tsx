@@ -34,15 +34,6 @@ import {
 import { SHOP_HOURS_MESSAGES } from "./shop-hours-messages";
 import { shopHoursOn } from "./week-draft";
 
-/**
- * The week of the Hours & roster page (Plan 102): the people down and the
- * days across. The first row is the shop hours of each day, with a dashed
- * mark for each time when the shop is open and nobody works. A cell of a
- * person shows the shifts of the day; an empty cell adds the usual shift of
- * the person with one click.
- */
-
-/** The people with a row: the active people, and a past person with a shift. */
 export function rosterRows(
   roster: ShownRoster,
   dates: readonly string[],
@@ -57,7 +48,6 @@ export function rosterRows(
   );
 }
 
-/** The name and the role of a person; a click opens the editor of the person. */
 export function PersonName(
   props: Readonly<{ page: PageEdit; person: StaffPerson }>,
 ): React.ReactNode {
@@ -284,7 +274,6 @@ function PersonRow(
   );
 }
 
-/** The last row of the week: a link, then the name and the role of a new person. */
 function AddPersonRow(props: Readonly<{ page: PageEdit }>): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
   const [adding, setAdding] = React.useState(false);

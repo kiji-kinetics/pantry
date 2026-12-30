@@ -1,7 +1,3 @@
-/**
- * The carrier's own page of a parcel, by the code of the delivery service. A
- * service of another carrier has no link: the page shows the number only.
- */
 const CARRIERS: readonly Readonly<{
   services: RegExp;
   url: (trackingNumber: string) => string;

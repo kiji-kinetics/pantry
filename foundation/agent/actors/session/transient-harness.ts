@@ -52,12 +52,6 @@ import type {
   TransientModelTurnError,
 } from "./types";
 
-/**
- * One transient harness turn of a session, bound to the Case input that its
- * caller gives: the Inbox's email and assistant turns, and a one-time read of
- * a record, such as a receipt of the books. Its final message is the body,
- * within the caller's bound. A record image goes to the model after the text.
- */
 export async function runTransientHarness(
   execution: SessionExecutionAdmission,
   transient: TransientSessionExecution,
@@ -82,7 +76,6 @@ export async function runTransientHarness(
   const adapter = selectEmbeddedHarnessAdapterForModelRoute(
     contract.modelRoute,
   );
-  // A pinned model that left its list makes no provider request.
   if (!adapter.ok)
     return {
       ok: false,
@@ -100,7 +93,6 @@ export async function runTransientHarness(
       work: input.work,
     },
   });
-  // No model route lease means no provider request was made.
   if (!lease.ok)
     return {
       ok: false,
@@ -225,12 +217,6 @@ export async function runTransientHarness(
   }
 }
 
-/**
- * A read-only transient turn: no tools, in a Session that sleeps under the
- * model route that the caller pinned. The Inbox assistant and the receipt read
- * of the Books run here. The caller checks its own authority first, gives the
- * same check again as `reauthorize` for each model call, and parses the body.
- */
 export async function runTransientRead(
   host: SessionTransientHost,
   transient: TransientSessionExecution,
@@ -238,7 +224,6 @@ export async function runTransientRead(
     Readonly<{
       modelRouteDigest: string;
       work: AiWork;
-      /** What the turn reads, for the digest of its empty tool catalogue. */
       readKind: string;
     }>,
   reauthorize: () => Promise<Result<null, Readonly<{ code: string }>>>,
@@ -304,10 +289,6 @@ type CanonicalSessionLifecycle = Extract<
   { ok: true }
 >["value"]["lifecycle"];
 
-/**
- * The start of a transient turn: the Session's execution is active, and its
- * canonical record is read. The caller checks the lifecycle that it needs.
- */
 export async function admitTransientSession(
   host: SessionTransientHost,
   organisationId: OrganisationId,

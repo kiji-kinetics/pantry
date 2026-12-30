@@ -1,6 +1,3 @@
-// Plan 76A step 1: staff edit the catalog while buyers shop at the café.
-// Set CATALOG_EDITING_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte on every run of the same commit.
 import type {
   CommerceAdminClient,
   CommerceMutationResultV1,
@@ -44,7 +41,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
     const { admin, buyer } = backend;
     const staff = new Staff(admin);
 
-    // A tea with two options (size and leaf) and four variants, all on sale.
     await staff.createTea();
     const listed = await catalogFor(buyer);
     expect(teaListings(listed).map((listing) => listing.variantId)).toEqual([
@@ -54,13 +50,11 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       "variant_tea_small_sencha",
     ]);
 
-    // Before any edit: Dana buys a large sencha.
     const dana = await Buyer.start(buyer, "dana");
     const danaOrder = await dana.buyLines([
       catalogLine("variant_tea_large_sencha"),
     ]);
 
-    // Quotes taken before the edits.
     const amir = await Buyer.start(buyer, "amir");
     await amir.fillCart([catalogLine("variant_tea_large_hojicha")]);
     const bea = await Buyer.start(buyer, "bea");
@@ -70,7 +64,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       catalogLine("variant_tea_small_hojicha"),
     ]);
 
-    // Staff edit the catalog.
     const rename = await staff.updateProduct(1, {
       title: "Kyoto loose leaf tea",
       handle: "kyoto-loose-leaf-tea",
@@ -85,7 +78,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
     expect(
       await staff.updateProduct(1, { title: "Stale rename" }),
     ).toMatchObject(rejectedWith({ code: "stale_resource_revision" }));
-    // The same command under the same key replays its receipt.
     const repeat = await staff.updateProduct(
       2,
       { tags: ["tea", "gift", "kyoto"] },
@@ -141,15 +133,12 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       outcome: "applied",
       receipt: { commandKind: "update_variant" },
     });
-    // Cho's variant is renamed between Cho's quote and Cho's payment.
     expect(
       await staff.updateVariant("variant_tea_small_hojicha", 1, {
         title: "Small roasted hojicha",
       }),
     ).toMatchObject({ outcome: "applied" });
 
-    // Buyers see the edited catalog: new title, handle and compare-at price;
-    // the fifth variant is on sale and the archived one is gone.
     const edited = teaListings(await catalogFor(buyer));
     expect(edited.map((listing) => listing.variantId)).toEqual([
       "variant_tea_gift_sencha",
@@ -180,7 +169,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       variantRevision: 2,
     });
 
-    // Amir's cart holds the archived variant: checkout names that line.
     const amirRefusal = await amir.tryCheckout();
     expect(amirRefusal).toMatchObject({
       code: "resource_relationship_invalid",
@@ -188,8 +176,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
     await amir.fillCart([catalogLine("variant_tea_gift_sencha")]);
     const amirOrder = await amir.buyCart();
 
-    // Bea's quote predates her offer's price change: payment is refused until
-    // she refreshes, and then she pays the new price.
     expect(await bea.tryPay(beaQuote)).toMatchObject({
       code: "checkout_refresh_required",
     });
@@ -197,11 +183,8 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       catalogLine("variant_tea_small_sencha"),
     ]);
 
-    // Cho's offer did not change, so the quote stands, and the order keeps the
-    // title of the quote although the variant was renamed in between.
     const choOrder = await cho.pay(choQuote);
 
-    // A menu entry stays on sale after its offer's price changes.
     expect(latteEntry(await catalogFor(buyer))?.availability).toBe("available");
     const menuOffer = await staff.offer("offer_sesame_latte_cafe");
     expect(
@@ -224,7 +207,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       },
     ]);
 
-    // Archiving the product removes every variant from the storefront.
     expect(
       await staff.updateProduct(3, { status: "archived" }, "archive"),
     ).toMatchObject({ outcome: "applied" });
@@ -234,7 +216,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       await fay.tryCart([catalogLine("variant_tea_gift_sencha")]),
     ).toMatchObject({ code: "resource_relationship_invalid" });
 
-    // Orders keep what each buyer agreed to.
     const orders = await staff.orderLines();
     const lines = {
       dana: orders.get(danaOrder),
@@ -265,8 +246,6 @@ async function editCatalogWhileBuyersShop(): Promise<void> {
       ],
     });
 
-    // The product sales report still attributes every tea sale to the tea,
-    // although the variants changed revision.
     const report = await required(
       admin.readProductSales(merchantId, {
         start: "2026-08-14T00:00:00.000Z",

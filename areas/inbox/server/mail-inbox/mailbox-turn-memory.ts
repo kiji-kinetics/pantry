@@ -20,14 +20,6 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 import type { TurnDestination } from "@kiji-kinetics/agent/context/assembly/index";
 
-/**
- * The Memory reader for one mailbox turn.
- *
- * The turn concerns the skills its pinned agent loaded and, when the admitted
- * message is bound to a current verified supplier contact, that supplier. The
- * subject lookup is part of the read: if it fails, the read is unavailable,
- * and it runs inside the read's deadline.
- */
 export function createMailboxTurnMemoryReader(
   input: Readonly<{
     env: Env;
@@ -35,7 +27,6 @@ export function createMailboxTurnMemoryReader(
     organisationId: OrganisationId;
     integrationAccountId: IntegrationAccountId;
     caseId: CaseId;
-    /** The newest admitted message, whose sender the reply answers. */
     messageId: string;
     skillIds: readonly string[];
     destinationMayReceive: TurnDestination;
@@ -53,8 +44,6 @@ async function readMailboxTurnMemory(
     (skillId) => ({ kind: "skill", skillId }),
   );
   const supplier = await readMailboxSupplierScope(input);
-  // The supplier could not be established either way, so nothing is known
-  // about what Memory applies to this turn.
   if (supplier.kind === "unreadable") return { kind: "unavailable" };
   if (supplier.kind === "supplier") applicability.push(supplier.scope);
   return memoryService
@@ -74,7 +63,6 @@ type VerifiedSupplier =
   | Readonly<{
       kind: "supplier";
       scope: MemoryApplicability;
-      /** The verification that establishes the sender, at its revision. */
       verification: Readonly<{ verificationId: string; revision: number }>;
     }>
   | Readonly<{
@@ -83,11 +71,6 @@ type VerifiedSupplier =
       verification?: never;
     }>;
 
-/**
- * The supplier an admitted message comes from, as a Memory subject. It is the
- * message's verified sender. A supplier whose record cannot be named as an
- * entity leaves the supplier unknown.
- */
 export async function readMailboxSupplierScope(
   input: Pick<
     Parameters<typeof createMailboxTurnMemoryReader>[0],

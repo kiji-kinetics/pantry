@@ -1,4 +1,3 @@
-// Extend the existing browser asset descriptor with verified, retained appliance builds.
 import {
   readdirSync,
   readFileSync,
@@ -19,7 +18,6 @@ function hash(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 export async function retainApplianceBuilds(root, current) {
-  // The espresso machines of the appliance table, each with its visual.
   const machines = applianceTable(root)
     .rows.filter((row) => row.family === "espresso")
     .map((row) => row.name);
@@ -62,8 +60,6 @@ export async function retainApplianceBuilds(root, current) {
       if (bytes.length !== file.byteLength || hash(bytes) !== file.sha256)
         throw new Error("Retained runtime file differs");
     }
-    // Descriptor schema 2 keeps models in packs (Refactor 16, step 11);
-    // runtimeModule mounts the packs and every retained build is schema 2 (step 8B).
     const module = await runtimeModule(directory);
     const manifest = JSON.parse(
       module.FS.readFile(
@@ -94,7 +90,6 @@ export async function retainApplianceBuilds(root, current) {
         throw new Error("Retained visual differs");
       builds.push({
         appliance: machine,
-        // A continuation is an envelope since Refactor 16 step 6D.
         modelHash: (result.continuation.payload ?? result.continuation)
           .model_hash,
         execution: result.execution,

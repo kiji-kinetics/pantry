@@ -42,7 +42,6 @@ export function emailLimitsFromPolicy(
   };
 }
 
-/** The Connector Actor as the Inbox sees it: its placement and its channels. */
 export type InboxConnectorActor = PlacedActorRpc &
   ConnectorEmailRpc &
   ConnectorWhatsAppRpc;
@@ -55,7 +54,6 @@ export type AgentMailboxConnectorHandle = {
   };
 };
 
-/** Resolves the active Connector of one mailbox or one WhatsApp number. */
 async function activeConnector(
   env: Env,
   organisationId: OrganisationId,
@@ -108,10 +106,6 @@ export function whatsappConnector(
   );
 }
 
-/**
- * The active Connector of one mailbox or one WhatsApp number, for a read: it
- * reserves none. Null when there is none, so when no agent ever worked there.
- */
 export async function findInboxConnector(
   env: Pick<Env, "CONNECTOR">,
   scope: OrganisationExecutionScope,
@@ -135,12 +129,6 @@ export async function findInboxConnector(
       };
 }
 
-/**
- * Wakes the waiting reply turns of each mailbox whose agent is on, after an
- * owner or admin accepted the terms of the mail model, and changes the card
- * of each wait. A mailbox that cannot be reached runs its turns at their
- * retry times.
- */
 export async function wakeMailboxesAfterModelAcceptance(
   env: Env,
   scope: OrganisationExecutionScope,

@@ -1,9 +1,5 @@
 import type { ScheduleSpec, ScheduleWeekday } from "@kiji-kinetics/control-api";
 
-// When a schedule's windows open, as the dispatcher keys them: an hourly
-// schedule at its minute of each UTC hour, a daily or weekly one at its time
-// of day on the dates of its own time zone.
-
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -18,7 +14,6 @@ const WEEKDAYS: readonly ScheduleWeekday[] = [
   "sat",
 ];
 
-/** The instants in [from, to) at which the schedule's windows open. */
 export function scheduleWindows(
   spec: ScheduleSpec,
   from: number,
@@ -32,8 +27,6 @@ export function scheduleWindows(
   }
   const [hour, minute] = spec.timeOfDay.split(":").map(Number);
   if (hour === undefined || minute === undefined) return windows;
-  // Each date of the zone that the range touches, with a day on each side
-  // for zones far from UTC.
   const start = zonedParts(from - DAY, spec.timezone);
   if (start === null) return windows;
   for (let offset = 0; offset < Math.ceil((to - from) / DAY) + 3; offset += 1) {
@@ -90,7 +83,6 @@ function zonedParts(at: number, timeZone: string): Parts | null {
   }
 }
 
-/** The instant at which the zone's clock shows this date and time. */
 function zonedInstant(
   year: number,
   month: number,
@@ -101,7 +93,6 @@ function zonedInstant(
 ): number | null {
   const wall = Date.UTC(year, month - 1, day, hour, minute);
   let at = wall;
-  // Two steps settle the zone's offset, also next to a daylight-saving change.
   for (let step = 0; step < 2; step += 1) {
     const parts = zonedParts(at, timeZone);
     if (parts === null) return null;

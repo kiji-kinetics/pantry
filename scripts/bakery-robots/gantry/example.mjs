@@ -1,5 +1,3 @@
-// Hypothetical level kitchen. Copy this file for a new location.
-// Coordinates are in metres relative to the rail frame, not the building.
 export const cell = {
   rail: { left: -1.5, right: 1.15, height: 2.19, z: -0.55, park: 0.8 },
   targets: {

@@ -36,7 +36,6 @@ export type OrganisationPlacementBindings = Pick<
 function organisationActorsOf(
   env: OrganisationPlacementBindings,
 ): Env["ORGANISATION"] | null {
-  // The runtime passes the whole environment; a narrow test binding may not.
   return "ORGANISATION" in env
     ? (env as Pick<Env, "ORGANISATION">).ORGANISATION
     : null;
@@ -57,11 +56,6 @@ export type OrganisationExecutionScopeError =
       readonly organisationId: OrganisationId;
     };
 
-/**
- * One read that is joined to the placement row, which the statement names
- * `placement`. `join` is the table and its condition; `columns` are read from
- * it and are null when it matches nothing. `binds` are the values of `join`.
- */
 export type FencedRead = Readonly<{
   columns: string;
   join: string;
@@ -90,10 +84,6 @@ export class OrganisationExecutionScope {
     return this.#database;
   }
 
-  /**
-   * This scope for one read of one request. See `organisationAccessOfOneRead`: the
-   * read asks the account each question one time. A write keeps this scope.
-   */
   ofOneRead(): OrganisationExecutionScope {
     return new OrganisationExecutionScope(
       this.#database,
@@ -105,10 +95,6 @@ export class OrganisationExecutionScope {
     );
   }
 
-  /**
-   * The Organisation Actors' binding, so that a write under this scope can
-   * signal open chat pages. Null where the environment has no such binding.
-   */
   get organisationActors(): Env["ORGANISATION"] | null {
     return this.#organisationActors;
   }
@@ -153,16 +139,6 @@ export class OrganisationExecutionScope {
     return { ok: true, value: scope };
   }
 
-  /**
-   * Resolve the scope and make one read under it in one step. The read and
-   * the regional fence are one statement, so the row comes from the state of
-   * the database in which the published placement is active. A placement
-   * that is not active there gives a conflict and no row.
-   *
-   * `read` may wait for work that began before this call; that work and the
-   * placement read then share one wait. A null read withdraws the request,
-   * and the result carries no scope.
-   */
   static async resolveWithRead<Row>(
     env: OrganisationPlacementBindings,
     organisationId: OrganisationId,
@@ -273,7 +249,6 @@ export class OrganisationExecutionScope {
     };
   }
 
-  /** Include in the same D1 batch as effects so a frozen placement rolls back the batch. */
   prepareMutationFence(): D1PreparedStatement {
     return this.#database
       .prepare(
@@ -291,9 +266,6 @@ export class OrganisationExecutionScope {
   }
 
   async isActive(): Promise<boolean> {
-    // Routing observes global publication when the scope is resolved. Execution
-    // uses the regional fence, which freezes before source export and resumes
-    // the target only after publication. Global session authority stays live.
     return this.matchesActivePlacement(this.#database);
   }
 
@@ -316,7 +288,6 @@ export class OrganisationExecutionScope {
   }
 }
 
-/** Select resources only; callers must separately establish execution authority. */
 export function selectOrganisationPlacementDatabase(
   env: OrganisationPlacementBindings,
   organisationId: OrganisationId,
@@ -345,7 +316,6 @@ export function selectOrganisationPlacementDatabase(
   };
 }
 
-/** Enumerate stores for ingress that has a provider identity but no organisation identity. */
 export function configuredOrganisationDatabases(
   env: OrganisationPlacementBindings,
 ): readonly OrganisationDatabase[] {
@@ -363,7 +333,6 @@ export function configuredOrganisationDatabases(
   return [...databases];
 }
 
-/** Recheck captured placement for every provider request, including retries. */
 export async function fetchWithOrganisationPlacement(
   scope: OrganisationExecutionScope,
   fetcher: typeof fetch,
@@ -380,7 +349,6 @@ export async function fetchWithOrganisationPlacement(
   return response;
 }
 
-/** Check admission before dispatch; callers must persist issued provider receipts before release. */
 export async function dispatchWithOrganisationPlacement(
   scope: OrganisationExecutionScope,
   fetcher: typeof fetch,
@@ -392,10 +360,6 @@ export async function dispatchWithOrganisationPlacement(
   return fetcher(request, init);
 }
 
-/**
- * The SQL condition that the placement of a scope is still the active one.
- * Its values are the bindings of `organisationPlacementPredicate`.
- */
 export const ACTIVE_PLACEMENT_SQL = `EXISTS (SELECT 1 FROM organisation_placement WHERE organisation_id = ?
       AND placement_epoch = ? AND placement_cell_id = ? AND fence_token = ?
       AND status = 'active')`;

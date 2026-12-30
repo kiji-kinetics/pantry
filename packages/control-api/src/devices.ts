@@ -18,25 +18,16 @@ import {
 import { strict } from "./device-shapes.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The Devices page (Plan 85): one list of the devices in the shop. Each kind
- * keeps its own records. Menu screens, shop Macs and payment terminals keep
- * their own management pages; gateways and the devices behind them are managed
- * here.
- */
-
 export * from "./device-gateway.ts";
 
 const timestamp = NonNegativeInteger;
 const text = textLimit(Type.String({ minLength: 1, maxLength: 255 }));
 
-/** The stations that a device can stand at. These ids already exist. */
 export const DEVICE_STATIONS = [
   { stationId: "station_bakery", label: "Bakery" },
   { stationId: "station_bar", label: "Bar" },
 ] as const;
 
-/** The operation (FND-12) of each command of the Devices page. */
 export const DEVICE_COMMAND_OPERATIONS = {
   confirm: "device.confirm",
   rename: "device.rename",
@@ -67,7 +58,6 @@ const deviceConnectionSchema = Type.Union([
     { state: Type.Literal("offline"), lastHeardAt: timestamp },
     strict,
   ),
-  /** Pantry cannot hear this device's gateway, so it knows nothing new. */
   Type.Object(
     {
       state: Type.Literal("unknown"),
@@ -77,7 +67,6 @@ const deviceConnectionSchema = Type.Union([
   ),
   Type.Object({ state: Type.Literal("closed") }, strict),
   Type.Object({ state: Type.Literal("never_connected") }, strict),
-  /** Square holds this device's state, and Pantry receives no heartbeat. */
   Type.Object({ state: Type.Literal("managed_by_provider") }, strict),
 ]);
 export type DeviceConnection = Static<typeof deviceConnectionSchema>;
@@ -92,10 +81,8 @@ const deviceBlockedReasonSchema = Type.Union([
   Type.Literal("result_unknown"),
 ]);
 
-/** The one answer to "can this device take the next task?". */
 const deviceReadinessSchema = Type.Union([
   Type.Object({ kind: Type.Literal("ready") }, strict),
-  /** This device takes no kitchen tasks, for example a camera. */
   Type.Object({ kind: Type.Literal("not_applicable") }, strict),
   Type.Object(
     {
@@ -158,9 +145,7 @@ const deviceViewSchema = Type.Union([
       ]),
       serviceVersion: Type.Union([Type.Null(), text]),
       modelState: Type.Union([Type.Null(), voiceMacModelStateSchema]),
-      /** The speech engine that the Mac reported (Plan 82C). */
       engine: Type.Union([Type.Null(), voiceEngineIdSchema]),
-      /** Only an admin or an owner reads where the Mac is on the network. */
       network: Type.Union([
         Type.Null(),
         Type.Object(
@@ -228,20 +213,13 @@ const deviceViewSchema = Type.Union([
       ]),
       restrictReason: Type.Union([Type.Null(), text]),
       health: deviceHealthSchema,
-      /** A closed code. A viewer never reads the device's own fault text. */
       faultCode: Type.Union([Type.Null(), text]),
       faultText: Type.Union([Type.Null(), text]),
       paused: Type.Boolean(),
-      /** The gateway answered the current pause with `done`. */
       pauseConfirmed: Type.Boolean(),
       work: deviceWorkSchema,
       readiness: deviceReadinessSchema,
-      /**
-       * The limits of a device that only reports, such as a sensor. Null when
-       * Pantry has none on record, and for a viewer.
-       */
       limits: Type.Union([Type.Null(), sensorLimitsSchema]),
-      /** The device's gateway reported that it uses these limits. */
       limitsInForce: Type.Boolean(),
     },
     strict,
@@ -256,7 +234,6 @@ const deviceListSchema = Type.Object(
   {
     ok: Type.Literal(true),
     devices: Type.Array(deviceViewSchema),
-    /** A kind that the read could not reach, so the list can be incomplete. */
     unavailableKinds: Type.Array(
       Type.Union([
         Type.Literal("menu_screen"),
@@ -267,7 +244,6 @@ const deviceListSchema = Type.Object(
       ]),
     ),
     locations: Type.Array(text),
-    /** Camera snapshots, which are off until an admin turns them on. */
     snapshotsEnabled: Type.Boolean(),
   },
   strict,
@@ -313,17 +289,12 @@ export type DeviceActivity = Static<typeof deviceActivitySchema>;
 const deviceHistorySchema = Type.Object(
   {
     ok: Type.Literal(true),
-    /** The period of the spans, as two times in milliseconds. */
     from: timestamp,
     to: timestamp,
     devices: Type.Array(
       Type.Object(
         {
           deviceId: text,
-          /**
-           * In the order of time, with no gap and no overlap. They start at
-           * the period's start, or at the device's record when it is newer.
-           */
           spans: Type.Array(
             Type.Object(
               {
@@ -339,12 +310,6 @@ const deviceHistorySchema = Type.Object(
               strict,
             ),
           ),
-          /**
-           * One measure of the last hour, oldest first; null with no sample.
-           * It is the measure with the most samples; among equals, the one
-           * that the gateway sends first. A unit `open` is a door: 1 open, 0
-           * closed.
-           */
           reading: Type.Union([
             Type.Null(),
             Type.Object(
@@ -367,7 +332,6 @@ const deviceHistorySchema = Type.Object(
 );
 export type DeviceHistory = Static<typeof deviceHistorySchema>;
 export type DeviceHistoryEntry = DeviceHistory["devices"][number];
-/** What a device did in one span of the last 24 hours. */
 export type DeviceHistoryState = DeviceHistoryEntry["spans"][number]["state"];
 
 const deviceGatewayStartSchema = Type.Object(
@@ -382,7 +346,6 @@ const deviceGatewayStartSchema = Type.Object(
 );
 export type DeviceGatewayStart = Static<typeof deviceGatewayStartSchema>;
 
-/** The shop hours of an offline alert are the shop hours (`shop-hours.ts`). */
 const deviceAlertSettingSchema = Type.Object(
   {
     offlineDelayMinutes: Type.Integer({ minimum: 1, maximum: 120 }),

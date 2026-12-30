@@ -49,12 +49,6 @@ function assignment(
   return parsed.value;
 }
 
-/**
- * Seed the rows a certification and a collection are required to reference. The
- * foreign keys are part of what is under test: a certification packet cannot
- * exist without the integration account it certifies, and a terminal cannot be
- * held by an attempt that was never dispatched.
- */
 function seedOrganisation(): void {
   database
     .prepare(

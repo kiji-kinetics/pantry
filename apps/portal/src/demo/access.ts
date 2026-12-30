@@ -15,11 +15,6 @@ import { demoText } from "./language";
 import { DEMO_BAKER, DEMO_PERSON } from "./shop";
 import { ACCOUNTS, ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
-/*
- * The Access page of the demo shop: what the agents can do, who gave each
- * permission, and who can read each source. The texts of the capabilities
- * are those of the capability catalogue.
- */
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -166,7 +161,6 @@ const TEXT = demoText(
   }),
 );
 
-/** The name that the shop gave each connected service. */
 function accountName(provider: (typeof ACCOUNTS)[number]["provider"]): string {
   return (
     ACCOUNTS.find((account) => account.provider === provider)?.displayName ??
@@ -328,7 +322,6 @@ const CAPABILITIES = {
     "approval_required_disabled",
     "approval_required",
   ),
-  // The shop connected no file store, so this one shows as not available.
   files: capability(
     "file.read",
     TEXT.capabilities.files.label,
@@ -344,10 +337,6 @@ const CAPABILITIES = {
 
 type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
 
-/**
- * The reference of a subject, a source or a target. The page accepts only
- * the form of the server: the kind and 32 hex characters.
- */
 function reference(
   kind: "subject" | "source" | "target",
   index: number,

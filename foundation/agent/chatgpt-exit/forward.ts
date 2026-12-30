@@ -1,27 +1,7 @@
-/**
- * The forwarding step of the ChatGPT exit (Plan 75).
- *
- * chatgpt.com refuses requests that leave Cloudflare from a Worker: it
- * answers them with an HTML block page (403). It accepts the same requests
- * from a Cloudflare container. So the Platform sends each chatgpt.com
- * request of the ChatGPT subscription route to the ChatGPT exit Worker, and
- * that Worker hands it to one container, which runs this function.
- *
- * The file runs in two places: the container runs it with Node's own type
- * stripping, and the E2E runtime runs it in place of the container. So it
- * uses only web APIs and only erasable TypeScript syntax.
- *
- * The function never logs a header, a body or a token, and it does not
- * retry.
- */
-
-/** The request header that names the provider URL to forward to. */
 const CHATGPT_EXIT_UPSTREAM_HEADER = "x-pantry-upstream-url";
 
-/** The response header that names the data centre of the exit. */
 const CHATGPT_EXIT_COLO_HEADER = "x-pantry-exit-colo";
 
-/** Request headers that belong to one connection and are never forwarded. */
 const CONNECTION_HEADERS: ReadonlySet<string> = new Set([
   "connection",
   "content-length",
@@ -33,10 +13,6 @@ const CONNECTION_HEADERS: ReadonlySet<string> = new Set([
   "upgrade",
 ]);
 
-/**
- * The ChatGPT exit Worker's step: the request for the container, with the
- * provider URL in a header. Null for a host other than chatgpt.com.
- */
 export function containerRequest(request: Request): Request | null {
   const url = new URL(request.url);
   if (url.hostname !== "chatgpt.com") return null;
@@ -51,7 +27,6 @@ export function containerRequest(request: Request): Request | null {
 
 type ChatGptExitContext = {
   readonly fetch: typeof fetch;
-  /** The data-centre code of the exit, or null when it is not known. */
   readonly colo: string | null;
 };
 
@@ -67,8 +42,6 @@ export async function forwardChatGptRequest(
   const headers = new Headers();
   for (const [name, value] of request.headers)
     if (isForwardedHeader(name)) headers.set(name, value);
-  // Request bodies are small JSON documents; a whole body avoids the
-  // different stream rules of Node and the Workers runtime.
   const body =
     request.method === "GET" || request.method === "HEAD"
       ? undefined
@@ -80,7 +53,6 @@ export async function forwardChatGptRequest(
     redirect: "manual",
   });
   const responseHeaders = new Headers(upstream.headers);
-  // The runtime's fetch has already decoded a compressed body.
   responseHeaders.delete("content-encoding");
   responseHeaders.delete("content-length");
   responseHeaders.set(CHATGPT_EXIT_COLO_HEADER, context.colo ?? "unknown");
@@ -91,7 +63,6 @@ export async function forwardChatGptRequest(
   });
 }
 
-/** The answer of the exit when it does not forward a request. */
 export function exitRefusal(
   status: number,
   error: string,
@@ -106,7 +77,6 @@ export function exitRefusal(
   });
 }
 
-/** An https URL on chatgpt.com's backend, and nothing else. */
 function chatGptUpstreamUrl(raw: string | null): string | null {
   if (raw === null) return null;
   let url: URL;

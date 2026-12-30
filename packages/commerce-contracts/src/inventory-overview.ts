@@ -8,7 +8,6 @@ type ProductPhoto = Readonly<{
   url: string;
   altText: string;
 }>;
-/** A product's photos in the shop's order; revision 0 before the first. */
 export type ProductPhotos = Readonly<{
   revision: number;
   items: readonly ProductPhoto[];
@@ -86,7 +85,6 @@ export type InventoryData = Readonly<{
   rows: readonly StockRow[];
   untrackedProducts: readonly (ProductLink &
     Readonly<{ name: string; madeToOrder: boolean }>)[];
-  /** Off sale, and off the rows and the untracked list. */
   archivedProducts: readonly ArchivedProduct[];
 }>;
 export type ArchivedProduct = Readonly<{

@@ -18,7 +18,6 @@ it(
   artifactJourney,
 );
 
-/** The rest of each key under a prefix: where the objects of a save are. */
 async function keysUnder(prefix: string): Promise<string[]> {
   const page = await env.ARCHIVE.list({ prefix });
   return page.objects.map((object) => object.key.slice(prefix.length)).sort();
@@ -94,7 +93,6 @@ async function artifactJourney(): Promise<void> {
   expect((await controlRequest(reviewer, firstStage, null)).status).toBe(404);
   expect((await controlRequest(owner, path, body)).status).toBe(409);
   expect((await controlRequest(owner, `${path}/${id}`, null)).status).toBe(404);
-  // A replacement uploader recovers the exact preparation after losing its reply.
   const resumed = await controlRequest(owner, stage, body);
   const remaining = await resumed.json();
   if (!isRecord(remaining) || !Array.isArray(remaining.missing))
@@ -123,8 +121,6 @@ async function artifactJourney(): Promise<void> {
     )
     .bind(organisation, owner.identity.userId)
     .run();
-  // Refactor 18, step 19: a second save that the owner abandons after it
-  // stages every artifact. Nothing publishes it.
   const abandonedSnapshot = parseRunSnapshot({
     name: "Abandoned cell at 30 seconds",
     document: { kind: "saved", document: failed.document, artifacts: [] },
@@ -156,10 +152,7 @@ async function artifactJourney(): Promise<void> {
   );
   const published = await controlRequest(owner, path, body);
   expect(published.status, await published.clone().text()).toBe(201);
-  // Exact retry finds the immutable publication after its response is lost.
   expect((await controlRequest(owner, path, body)).status).toBe(200);
-  // Publication copied the artifacts to the run and removed the staging. The
-  // abandoned save keeps its staging until the bucket's lifecycle rule.
   const digests = failed.artifacts.map((artifact) => artifact.digest).sort();
   const objects = {
     published: {
@@ -210,7 +203,6 @@ async function artifactJourney(): Promise<void> {
       published: false,
     },
   });
-  // The staging of a published run is gone, so the save no longer takes artifacts.
   expect((await controlRequest(owner, stage, null)).status).toBe(404);
   const saved = await controlRequest(reviewer, `${path}/${id}`, null);
   expect(await saved.text()).toBe(snapshot.content);
@@ -227,7 +219,6 @@ async function artifactJourney(): Promise<void> {
     expect(await sha256Hex(received.content)).toBe(artifact.digest);
     expect(received.content).toBe(artifact.content);
   }
-  // A warm parsed-document cache must follow the current referring object.
   const publishedKey = bakeryRunSnapshotPrefix(organisation) + id;
   const publishedObject = await env.ARCHIVE.get(publishedKey);
   if (publishedObject === null) throw new Error("Published document missing");
@@ -287,8 +278,6 @@ async function artifactJourney(): Promise<void> {
   if (!isRecord(catalogue) || !Array.isArray(catalogue.snapshots))
     throw new Error("Missing catalogue");
   expect(catalogue.snapshots.length).toBe(1);
-  // A run published before step 19 has no copies: its artifacts stay in the
-  // staging of the person who saved it, and the owner still reads them there.
   const copyPrefix = bakeryRunPublishedArtifactPrefix(organisation, id);
   const stagingPrefix = bakeryRunStagedArtifactPrefix(
     organisation,

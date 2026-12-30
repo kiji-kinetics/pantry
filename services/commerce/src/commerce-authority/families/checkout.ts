@@ -2,9 +2,6 @@ import { type CommerceMutationResultV1 } from "@kiji-kinetics/commerce-client";
 import type { PlaceCommerceStoredValueCheckoutV1 } from "../checkout-payment-planning.ts";
 import { CheckoutProfileFamily } from "./checkout-profiles.ts";
 
-/**
- * Merchant checkout commands: in-person and pickup checkouts and their payment lifecycle.
- */
 export abstract class CheckoutFamily extends CheckoutProfileFamily {
   placeStoredValueCheckout(
     command: PlaceCommerceStoredValueCheckoutV1,
@@ -38,7 +35,6 @@ export abstract class CheckoutFamily extends CheckoutProfileFamily {
     return this.checkoutCommands.recordCounterCashPayment(rawCommand);
   }
 
-  /** Releases the stock of lapsed checkouts; returns when the next lapses. */
   expireLapsedCheckouts(): string | null {
     return this.checkoutCommands.expireLapsedCheckouts();
   }

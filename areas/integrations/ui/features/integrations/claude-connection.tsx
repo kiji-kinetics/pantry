@@ -115,7 +115,6 @@ const MESSAGES = defineMessages({
 
 type ClaudeMessages = (typeof MESSAGES)["en"];
 
-/** The Claude text for the results of requests, which run outside a render. */
 function claudeMessages(): ClaudeMessages {
   return MESSAGES[portalLanguage()];
 }
@@ -129,24 +128,15 @@ type State = ClaudeConnectionState;
 
 type SetState = React.Dispatch<React.SetStateAction<State>>;
 
-/** The Claude sign-in window that this page opened, until the code arrives. */
 type SignInWindow = React.RefObject<Window | null>;
 
-/** The request in flight, so that only its control says so. */
 type Busy = "start" | "connect" | "disconnect" | null;
 
-/**
- * What the last request left for the operator to know.
- * `invalid_code`: the pasted text is not the complete code; the sign-in
- * stays open. `ended`: the sign-in can no longer finish, because it expired
- * or because Claude did not confirm the code, which uses it up.
- */
 type Notice =
   | Readonly<{ kind: "invalid_code" }>
   | Readonly<{ kind: "ended"; reason: "expired" | "not_confirmed" }>
   | Readonly<{ kind: "failed"; message: string }>;
 
-/** The one stage of the sign-in that the panel shows. */
 type Stage =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "unreadable"; message: string }>
@@ -175,16 +165,10 @@ export function useClaudeConnection(
   return [state, setState];
 }
 
-/**
- * The Claude account as one sequence: sign in to Claude in a window, paste
- * the code that Claude shows, then connected. Each stage shows only its own
- * controls.
- */
 export function ClaudeConnectionPanel(
   props: Readonly<{
     organisationId: string;
     canManage: boolean;
-    /** The saved source is Claude, so new conversations use this account. */
     inUse: boolean;
     state: State;
     setState: SetState;
@@ -198,7 +182,6 @@ export function ClaudeConnectionPanel(
   const waiting =
     props.state.kind === "ready" &&
     props.state.view.authorization.kind === "authorizing";
-  // Ten seconds are enough: the page counts whole minutes.
   const now = useNow(10_000, waiting);
   const stage = signInStage(props.state, notice, now);
   const controls: Controls = {
@@ -282,10 +265,6 @@ function signInStage(state: State, notice: Notice | null, now: number): Stage {
   }
 }
 
-/**
- * Two segments, sign in and paste the code, in the style of the Portal's
- * other stepped dialogs. A connected account needs no steps.
- */
 function SignInSteps(
   props: Readonly<{
     stage: Stage;
@@ -472,11 +451,6 @@ function renderPaste(
   );
 }
 
-/**
- * Claude shows the authorization code on its own page, which the Portal
- * cannot read, so the operator copies it from the sign-in window and pastes
- * it here.
- */
 function ClaudeCodeForm(
   props: Readonly<{
     authorization: ClaudeAuthorization;
@@ -605,7 +579,6 @@ function renderConnected(context: StageContext): React.ReactNode {
   );
 }
 
-/** "Expires in 9 minutes.", rounded up, so the count never reads late. */
 function expiryText(
   messages: ClaudeMessages,
   expiresAt: number,
@@ -628,10 +601,6 @@ function clearInvalidCode(notice: Notice | null): Notice | null {
   return notice?.kind === "invalid_code" ? null : notice;
 }
 
-/**
- * Opens the sign-in again in the same window. If the browser blocks the
- * window, the link opens Claude in a new tab instead.
- */
 function openSignInWindow(
   authorizationUrl: string,
   controls: Controls,
@@ -644,11 +613,6 @@ function openSignInWindow(
   controls.setWindowBlocked(false);
 }
 
-/**
- * The operator copies the code in the sign-in window. When the Portal comes
- * back to the front, the empty code field takes the focus, so a paste fills
- * it.
- */
 function focusCodeOnReturn(
   codeInput: React.RefObject<HTMLInputElement | null>,
 ): () => void {
@@ -674,7 +638,6 @@ function connectionPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/inference/claude`;
 }
 
-/** The control error code that the platform returned, if any. */
 function controlErrorCode(error: unknown): unknown {
   return error instanceof ControlApiError && isRecord(error.details)
     ? error.details.error
@@ -721,11 +684,6 @@ async function readConnection(
   }
 }
 
-/**
- * Runs from the start click. The sign-in window opens before the first
- * await, or the browser blocks it as a popup that the user did not ask for.
- * While a sign-in is open, Pantry returns that same sign-in.
- */
 async function startAuthorization(controls: Controls): Promise<void> {
   closeSignInWindow(controls.signInWindow);
   const opened = openAuthorizationPopup();
@@ -807,7 +765,6 @@ function completionNotice(code: unknown): Notice {
   }
 }
 
-/** Pantry ends the sign-in when it expired or when Claude refused the code. */
 function endsAttempt(code: unknown): boolean {
   return (
     code === "claude_authorization_expired" ||

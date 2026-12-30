@@ -31,12 +31,6 @@ import { sideCaseSlack } from "./slack-side-case-support";
 
 type Session = Readonly<{ session: IssuedControlSession }>;
 
-/**
- * The real shop gateway with `sensors.json` and its broker in the relay
- * folder `home`, enrolled for the Organisation and connected: it answers
- * after Pantry's welcome. With `network`, it is `shop-gateway run` on a line
- * that `network/cut` and `network/restore` take away and bring back.
- */
 export async function startSensorGateway(
   organisationId: string,
   owner: Session,
@@ -56,7 +50,6 @@ export async function startSensorGateway(
   return { credential, ...(await joinSensorGateway(credential, home)) };
 }
 
-/** Gives the gateway's connection a socket of Pantry, until the welcome. */
 export async function joinSensorGateway(credential: string, home: string) {
   const gateway = await connectGateway(credential);
   const pump = new GatewayRelayPump(gateway, home);
@@ -68,10 +61,6 @@ export async function joinSensorGateway(credential: string, home: string) {
   return { gateway, pump };
 }
 
-/**
- * The owner confirms each waiting sensor, after a check of its model and
- * serial. Returns each device id by name.
- */
 export async function confirmSensors(
   organisationId: string,
   owner: Session,
@@ -100,10 +89,6 @@ export async function confirmSensors(
   return confirmed;
 }
 
-/**
- * What a person sees of the confirmed sensors: a device's row, and its latest
- * value of each measure ("21.5 °C").
- */
 export function sensorReads(
   organisationId: string,
   staff: Session,
@@ -135,15 +120,8 @@ export function sensorReads(
   };
 }
 
-/** The wait before a warning's card, as `areas/devices/server/alerts.ts` holds it. */
 const WARNING_WAIT_MS = 5 * 60_000;
 
-/**
- * The shop's operations Slack channel, for the cards of its sensors. The fake
- * Slack only records and answers. `cards` is what the channel shows now: each
- * card in the order of its post, with its newest text. An update changes its
- * card and posts no second one.
- */
 export async function sensorSlack(
   organisationId: OrganisationId,
   owner: Readonly<{ identity: Readonly<{ userId: string }> }>,
@@ -160,14 +138,8 @@ export async function sensorSlack(
             slack.calls.findLast((call) => call.ts === post.ts)?.text ??
             post.text,
         ),
-    /** Every call to Slack: a post is a new card, an update changes one. */
     calls: () =>
       slack.calls.map(({ method, ts, text }) => ({ method, ts, text })),
-    /**
-     * The wait of a warning passes for the warnings that are open now: each
-     * began five minutes earlier. Then the fleet Actor's alarm runs, as it
-     * does at the end of the wait.
-     */
     passWarningWait: async (): Promise<void> => {
       await organisationDatabase(organisationId)
         .prepare(

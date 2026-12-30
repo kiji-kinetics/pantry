@@ -24,19 +24,11 @@ import {
 import { RECORD_ID } from "./stock-parts";
 import { bakeWords as words, moneyText, piecesText } from "./texts";
 
-/**
- * The Close the day sheet (Plan 106, Plan 110 phase 2, KIT-05), as operations
- * (FND-12): the close of the shop's day with its cash count, and the discard
- * of the pieces that are left on the counter.
- */
-
 const MINOR = Type.Integer({ minimum: 0, maximum: 1_000_000_000_000 });
 
 const closeInput = Type.Object(
   {
-    /** The date of the open day that the person saw. */
     businessDate: Type.String({ pattern: "^\\d{4}-\\d\\d-\\d\\d$" }),
-    /** The expected cash that the person saw, before the cash paid out. */
     expectedBeforePaidOutMinor: Type.Integer({
       minimum: -1_000_000_000_000,
       maximum: 1_000_000_000_000,
@@ -44,7 +36,6 @@ const closeInput = Type.Object(
     countedCashMinor: MINOR,
     cashPaidOutMinor: MINOR,
     nextFloatMinor: MINOR,
-    /** The float that the drawer started with: only on the first close. */
     openingFloatMinor: Type.Union([MINOR, Type.Null()]),
   },
   { additionalProperties: false },
@@ -58,7 +49,6 @@ const closeOutcome = Type.Object(
     closeId: Type.String({ pattern: RECORD_ID }),
     expectedCashMinor: Type.Integer(),
     countedCashMinor: Type.Integer(),
-    /** Below zero: the drawer is short. */
     differenceMinor: Type.Integer(),
     currency: Type.String({ pattern: "^[A-Z]{3}$" }),
   },
@@ -74,12 +64,10 @@ function day409(sentence: Parameters<typeof words>[0], agent: string) {
   return { status: 409, words: words(sentence), agent } as const;
 }
 
-/** The engine's record of the person who acts. */
 function callerOf({ actor }: Pick<OperationCardContext<Env>, "actor">): string {
   return actor.kind === "person" ? actor.member.userId : actor.workflowId;
 }
 
-/** The fetch of the engine, which a turn that lost its lease cannot use. */
 function commerceFetch({
   env,
   guard,
@@ -92,10 +80,6 @@ type OpenDay = Extract<
   { ok: true }
 >["value"] & { state: "open" };
 
-/**
- * The open day that the close names, or its refusal of today. Null: Commerce
- * gave no answer.
- */
 async function openDayOf(
   context: OperationCardContext<Env>,
   input: CloseInput,
@@ -129,7 +113,6 @@ async function openDayOf(
   return day;
 }
 
-/** The count of the person, as `expectedCountMinor` and the sheet take it. */
 function countOf(input: CloseInput) {
   const { businessDate: _date, openingFloatMinor, ...count } = input;
   return openingFloatMinor === null ? count : { ...count, openingFloatMinor };
@@ -254,17 +237,14 @@ export const shopDayClose = defineOperation({
   subject: ({ businessDate }) => ({ type: "shop_day", id: businessDate }),
   authority: {
     capability: CAPABILITY_KEYS.shopDayClose,
-    // An operator or a higher role closes the day on the sheet.
     role: "operator",
     readRole: "operator",
   },
-  // The input holds a date and amounts, and no text of a person.
   content: {
     scope: "shop:day",
     reaches: "organisation",
     readers: "asker",
   },
-  // The books post a closed day, and no step opens it again.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -280,8 +260,6 @@ export const shopDayClose = defineOperation({
     context: OperationContext<Env>,
     input,
   ): Promise<OperationRun<Static<typeof closeOutcome>, CloseRefusal>> => {
-    // A closed day goes to the engine: it answers a repeat of this close
-    // with its key, or `day_already_closed`.
     const day = await openDayOf(context, input);
     if (day === null) return { kind: "unavailable" };
     if ("kind" in day && day.code !== "day_already_closed") return day;
@@ -297,7 +275,6 @@ export const shopDayClose = defineOperation({
       input.businessDate,
     );
     if (!closed.ok) {
-      // Nobody knows if the day closed: the same call again finishes it.
       if (closed.error.code === "commerce_unavailable")
         throw new Error("Commerce did not confirm the close of the day");
       return refused(closed.error.code);
@@ -320,7 +297,6 @@ export const shopDayClose = defineOperation({
 const discardInput = Type.Object(
   {
     inventoryItemId: Type.String({ pattern: RECORD_ID }),
-    /** The pieces on the counter that the person saw. */
     pieces: Type.Integer({ minimum: 1, maximum: 10_000 }),
   },
   { additionalProperties: false },
@@ -337,10 +313,6 @@ type DiscardRefusal = "close_day_changed" | "bake_stock_refused";
 
 type CounterProduct = Readonly<{ inventoryItemId: string; name: string }>;
 
-/**
- * The product with exactly these pieces on the counter, or the refusal. Null:
- * the Bakes page gave no answer.
- */
 async function leftoverOf(
   { env, scope }: OperationCardContext<Env>,
   input: DiscardInput,
@@ -404,13 +376,11 @@ export const counterLeftoversDiscard = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The input holds an id and a number.
   content: {
     scope: "kitchen:bakes",
     reaches: "organisation",
     readers: "asker",
   },
-  // Waste leaves the stock, and no step puts it back as it was.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -453,7 +423,6 @@ export const counterLeftoversDiscard = defineOperation({
     const product = await leftoverOf(context, input);
     if (product === null) return { kind: "unavailable" };
     if ("kind" in product) {
-      // A second run of the call that discarded them finds them gone.
       const made = await counterChangeMade(context.env, context.scope, key);
       if (made === null) return { kind: "unavailable" };
       return made
@@ -461,7 +430,6 @@ export const counterLeftoversDiscard = defineOperation({
         : product;
     }
     const discarded = await changeCounterStock(context.env, context.scope, {
-      // The counted item has one position in the shop.
       product: {
         inventoryItemId: product.inventoryItemId,
         productName: product.name,
@@ -477,7 +445,6 @@ export const counterLeftoversDiscard = defineOperation({
       return { kind: "done", outcome: { discardedPieces: input.pieces } };
     if (discarded.error.code === "bake_stock_refused")
       return refused("bake_stock_refused");
-    // Nobody knows if the stock changed: the same call again finishes it.
     throw new Error("Commerce did not confirm the discard");
   },
 });

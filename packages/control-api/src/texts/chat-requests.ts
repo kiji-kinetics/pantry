@@ -1,17 +1,6 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The sentences that a chat route answers with: the `message` of a refused
- * chat request, and why a chat cannot start. The server sends the English
- * sentence (`CHAT_REQUEST_TEXTS.text`), and the chat shows the sentence of
- * its person's language (`CHAT_REQUEST_TEXTS.in`).
- *
- * The list is apart from `CHAT_TEXTS`: a value here can be a capability
- * label such as "Read a connected mailbox", which a note template there
- * ("Read {url}") would take for a note.
- */
 export const CHAT_REQUEST_TEXTS = defineServerTexts({
-  // Why a chat cannot start.
   "Activate the workspace in Integrations before starting its AI.":
     "AI を始める前に、「連携」でワークスペースを有効にしてください。",
   "Connect the workspace's selected AI provider in Integrations before chatting.":
@@ -27,7 +16,6 @@ export const CHAT_REQUEST_TEXTS = defineServerTexts({
   "Choose a reasoning effort supported by the selected AI model.":
     "選んだ AI モデルが対応する推論の深さを選んでください。",
 
-  // A message that the chat refuses.
   "Use the Connect card to enter your API key securely. Remove the key from this message.":
     "APIキーは「接続」カードで安全に入力してください。このメッセージからキーを削除してください。",
   "Attach up to {files} files, with each file up to {fileSize} MiB and the message total up to {totalSize} MiB.":
@@ -57,7 +45,6 @@ export const CHAT_REQUEST_TEXTS = defineServerTexts({
   "Could not create a durable chat turn.":
     "チャットのターンを作成できませんでした。",
 
-  // The state of the chat.
   "This chat no longer exists.": "このチャットはもう存在しません。",
   "This chat has reached its storage limit. Start a new chat to continue.":
     "このチャットは保存容量の上限に達しました。続けるには新しいチャットを始めてください。",
@@ -98,7 +85,6 @@ export const CHAT_REQUEST_TEXTS = defineServerTexts({
   "This chat changed. Refresh the list and try again.":
     "このチャットが変わりました。一覧を更新して、もう一度お試しください。",
 
-  // A stop or a permission.
   "This cancellation ID was already used.":
     "この停止の ID はすでに使われています。",
   "That response is no longer running.": "その回答はもう実行されていません。",

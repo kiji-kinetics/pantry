@@ -138,8 +138,6 @@ function productionSteps(
   return result;
 }
 
-// One tray chain holds the cell from staging through clearance: its skills
-// continue the same MuJoCo state, so no other tray may enter between them.
 function chainSteps(
   root: ProductionWorkcell,
   operations: readonly ProductionWorkcell[],
@@ -193,7 +191,6 @@ function nativeTaskId(operation: ProductionWorkcell): NativeBakeryTask["id"] {
   return `batch:${operation.batchId}:native:${operation.id.slice(prefix.length)}`;
 }
 
-// A continuation's recording contains its predecessor's evidence as a prefix.
 function rehearsalBatches(
   plan: ProductionWorkcells,
 ): readonly BatchProcedure[] {
@@ -282,11 +279,9 @@ export function resolveFinancierRun(
   return financierRun(settings, variant, [], layout);
 }
 
-/** Shared scenario fields already passed the production authoring boundary. */
 export function resolveSavedOvenFinancierRun(
   definition: VariantBy<ProductionScenario, "route", "oven-rack">,
 ): FinancierRunInput {
-  // A saved oven route records no floor layout, so it uses the built-in one.
   return financierRun(
     definition.settings,
     definition.variant,
@@ -295,7 +290,6 @@ export function resolveSavedOvenFinancierRun(
   );
 }
 
-/** Normalize saved or authored rules before either scheduler consumes them. */
 export function resolveAuthoredFinancierRun(
   settings: Settings,
   variant: ScheduleVariant,
@@ -463,7 +457,6 @@ export function* simulateSteps(
       }
       if (task.attended) {
         const worker = allocatedWorker(workers, task.executor);
-        // A failed handling task keeps its baker until recovery.
         worker.state =
           task.kind === "handoff" && task.outcome === "failed"
             ? "busy"
@@ -1171,8 +1164,6 @@ function notWorker(id: HumanId | null, worker: Worker): boolean {
   return worker.resource.id !== id;
 }
 
-// Staging takes the baker and the chain's cell resources; clearance needs only
-// the baker. A native step needs each resource its request binds.
 function stepResources(step: Step): readonly OutageResource[] {
   switch (step.kind) {
     case "handoff":
@@ -1196,7 +1187,6 @@ function resourceId(resource: WorkcellResource): WorkcellResourceId {
   return resource.id;
 }
 
-// Names a prerequisite; one on a failed tray will not finish without recovery.
 function dependencyName(work: readonly Work[], id: string): string {
   const batch = id.split(":")[1];
   const item = work.find(hasBatchId.bind(null, batch));
@@ -1214,8 +1204,6 @@ function failedWork(item: Work): boolean {
   );
 }
 
-// A chain owns its whole resource set until clearance or explicit recovery.
-// Keeping ownership in the reservation history avoids a separate global cell lock.
 function reservationForChain(
   reservations: readonly NativeReservation[],
   root: string,
@@ -1334,7 +1322,6 @@ function beforeEnd(end: number, time: number): boolean {
   return time <= end;
 }
 
-// Robot-only rehearsal trays never bake; only a batch with baking ahead waits.
 function beforeOven(item: Work): boolean {
   return (
     item.state.kind !== "complete" &&

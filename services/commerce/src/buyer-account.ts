@@ -35,18 +35,11 @@ export type BuyerAccountGateway = Readonly<{
       protectedCustomerReference: string;
       protectedCustomerSessionReference: string;
       savedAddressReference: string;
-      /** The buyer session the address validation belongs to. */
       buyerSessionDigest: string;
     }>,
   ) => Promise<BuyerAccountResult<BuyerSavedAddress>>;
 }>;
 
-/**
- * A saved customer address as a shipping address, for the destinations
- * Commerce ships to: Japan needs a prefecture, Singapore has one locality,
- * Australia and the United States need the state, and an EU address has no
- * region.
- */
 export function savedAddressForShipping(
   saved: CommerceCustomerAddressV1,
 ): CommerceBuyerShippingAddressV1 | undefined {

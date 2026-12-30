@@ -1,22 +1,9 @@
-/**
- * The step-up sign-in of an approval in a small window (the owner,
- * 2026-11-07: "Can it be a popup? not a page change"). Google returns the
- * window to `approval-signed-in.html`, which reports on this origin and
- * closes. The session and approval cookies that the callback sets reach
- * this page too, so the approval goes on here.
- */
 type ApprovalSignIn = "signed_in" | "closed" | "blocked";
 
 const CHANNEL = "pantry-approval-sign-in";
 const RETURN_PAGE = "/approval-signed-in.html";
-/** A sign-in that takes longer than this ends as closed. */
 const MAX_WAIT_MS = 10 * 60 * 1000;
 
-/**
- * An approval that waits for a sign-in on the page (a browser that blocks
- * the window) is stored for the page that comes back. An older stored
- * approval is ignored, so a later page load does not approve or apply it.
- */
 export const PENDING_APPROVAL_MAX_AGE_MS = MAX_WAIT_MS;
 
 export function signInForApproval(
@@ -64,8 +51,6 @@ export function signInForApproval(
         if (signedIn(event.data)) finish("signed_in");
       };
     window.addEventListener("message", onMessage);
-    // A window that Google cut from this page still closes; then the
-    // approval is tried, and the Worker says whether the sign-in counted.
     const poll = window.setInterval(() => {
       if (popup.closed) finish("closed");
     }, 500);

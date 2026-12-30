@@ -13,15 +13,6 @@ import {
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The policy a counter sells under.
- *
- * This is the merchant-configurable half of a card-present sale: what may be
- * rung up, at what tax, in what currency, and how long a quote stands. It is
- * deliberately separate from a checkout profile — a counter has no storefront
- * to activate against, and requiring one would make an in-person sale depend on
- * an online configuration it makes no use of.
- */
 export type CounterPolicyControlRoute =
   | Readonly<{ kind: "counterPolicies"; organisationIdRaw: string }>
   | Readonly<{
@@ -114,13 +105,6 @@ async function handleCounterPolicy(
     : commerceErrorResponse(configuration.error);
 }
 
-/**
- * Publish a counter's policy.
- *
- * `expectedRevision` is the caller's evidence that they have seen what is
- * currently in force. Commerce assigns the new revision, so this cannot
- * publish underneath a sale that has already pinned one.
- */
 async function publishCounterPolicy(
   request: Request,
   env: Env,
@@ -159,8 +143,6 @@ async function publishCounterPolicy(
     merchantId: context.merchantId,
     expectedRevision: publication.expectedRevision,
     publishedAt: new Date(now).toISOString(),
-    // The operator who published is recorded on the policy itself, so a change
-    // to what a counter charges is attributable without a separate audit read.
     publishedBy: identity.userId,
     configuration: {
       ...publication.configuration,
@@ -211,9 +193,6 @@ function parsePublication(body: JsonRecord): Readonly<{
 }
 
 function commerceErrorResponse(error: CommerceClientError): Response {
-  // A rejected publication is a conflict the operator can act on — a stale
-  // revision, or a policy that does not describe a sellable counter — not a
-  // Pantry fault, so it is not reported as one.
   if (error.kind === "rejected") {
     return controlJson(
       { ok: false, error: "counter_policy_rejected", detail: error.error },

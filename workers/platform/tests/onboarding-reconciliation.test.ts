@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import {
   singleDatabase,
@@ -225,7 +224,6 @@ describe("onboarding reconciliation", () => {
       .bind(attempt.value.attempt.attemptId)
       .first<{ readonly lifecycle: unknown }>();
     expect(canonical?.lifecycle).toBe("expired");
-    // Only the subject that repaired something leaves a run record.
     const runs = await db
       .prepare(
         `SELECT subject_kind AS subject, lifecycle, repair_count AS repairCount
@@ -925,8 +923,6 @@ describe("onboarding reconciliation", () => {
     expect(archive.keys()).toEqual([]);
   });
 
-  // The deployed topology: the erasure ledger and the Actor registry are in the
-  // Organisation's regional database, the relocation journal in the global one.
   it("purges an archived organisation on the split topology, keeps a journal's export and revokes the Slack installation that no other Organisation uses", async () => {
     const topology = createSplitTopology();
     const regional = topology.regional.db;
@@ -989,9 +985,6 @@ describe("onboarding reconciliation", () => {
       entry.physicalObjectName,
       new TestSessionActor({ references: [erased, held] }),
     );
-    // This Organisation installed a Slack workspace. No other Organisation
-    // has an active connection there, so the purge revokes the installation
-    // and erases its token with the Vault (Refactor 15).
     const sharedHandle = "vault:split-purge:slack:installation";
     await topology.env.DB.prepare(
       `INSERT INTO slack_installation (
@@ -1439,14 +1432,11 @@ type ReconciliationFixture = Omit<
   Parameters<typeof reconcileOrganisationOnboarding>[0],
   "organisationNamespace" | "env"
 > & {
-  // The bindings of a split topology. Without them one combined database is
-  // both the global directory and the Organisation's own database.
   readonly env?: OrganisationPlacementBindings;
 };
 
 function reconcileOnboardingFixture(input: ReconciliationFixture) {
   const env = input.env ?? {
-    // One combined database: the directory and the Organisation's database.
     DB: singleDatabase(input.db),
     PANTRY_ORGANISATION_PLACEMENT_PROFILE: TEST_ORGANISATION_PLACEMENT_PROFILE,
   };
@@ -1491,7 +1481,6 @@ class ArchiveOrganisationFixture {
 
   async reconcileArchiveCleanup(request: OrganisationArchiveCleanupRequest) {
     const value = await reconcileAdmittedOrganisationArchiveCleanup({
-      // No voice zone in this fixture.
       env: {} as never,
       parts: ARCHIVE_CLEANUP_PARTS,
       db: this.input.db,
@@ -1516,11 +1505,6 @@ function testSessionNamespace(): DurableObjectNamespace<SessionDO> {
   return {} as DurableObjectNamespace<SessionDO>;
 }
 
-/**
- * Organisation erasure reaches Connector Actors to empty WhatsApp storage before the
- * D1 rows go. These fixtures never reach that path, so an unbound namespace is
- * enough to satisfy the signature.
- */
 function testConnectorNamespace(): DurableObjectNamespace<ConnectorDO> {
   return {} as DurableObjectNamespace<ConnectorDO>;
 }

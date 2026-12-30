@@ -1,8 +1,5 @@
-// Reads of one integration account that the control routes make.
-
 type Database = Pick<D1Database, "prepare">;
 
-/** Why the account left the active state, or null. */
 export async function readIntegrationAccountReasonCode(
   db: Database,
   organisationId: string,

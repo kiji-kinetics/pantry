@@ -94,8 +94,6 @@ describe("supplier payout store", function payoutStoreSuite() {
 
   it("refuses a second payout for one request identity", async function idempotent() {
     await create();
-    // A retried proposal must find its own payout, never mint a second one
-    // against the same payable.
     expect(await create({ payoutId: "supplier_payout_2" })).toEqual({
       ok: false,
       error: "idempotency_conflict",
@@ -133,8 +131,6 @@ describe("supplier payout store", function payoutStoreSuite() {
       }),
     ).toEqual({ ok: true, revision: 2 });
 
-    // A second writer that read revision 1 loses. Both winning would advance
-    // one payout twice.
     expect(
       await advanceSupplierPayout({
         db,
@@ -155,8 +151,6 @@ describe("supplier payout store", function payoutStoreSuite() {
 
   it("refuses a payout past approval that carries no approval digest", async function digestRequired() {
     await create();
-    // The schema, not the caller, is what makes this impossible: nothing
-    // downstream could tell whether the economics moved.
     await expect(
       advanceSupplierPayout({
         db,
@@ -243,8 +237,6 @@ describe("supplier payout store", function payoutStoreSuite() {
       }),
       now: 50,
     });
-    // Settled is resolved and must not appear; the longest-unresolved comes
-    // first, because that is the supplier most likely already asking.
     expect(
       (await listUnresolvedSupplierPayouts(db, ORGANISATION)).map(
         (row) => row.payoutId,

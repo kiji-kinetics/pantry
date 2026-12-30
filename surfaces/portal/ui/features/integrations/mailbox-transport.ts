@@ -148,8 +148,6 @@ function mailboxInstallationOptions(
         installation.installationId,
     });
   }
-  // An agent with no active installation cannot take a mailbox yet. The list
-  // still names it, so that the person does not think it is missing.
   for (const definition of operations.definitions) {
     if (
       definition.lifecycle !== "active" ||

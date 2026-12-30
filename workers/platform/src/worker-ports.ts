@@ -1,6 +1,3 @@
-// The Worker registers each port of a lower module here, once, when its
-// entry module loads (Refactor 17). A port reads its implementation at the
-// call, so each part names its function when it runs.
 import { listVerifiedContactEndpoints } from "@kiji-kinetics/area-inbox/server/data/contact-verification";
 import { platformModelUse } from "@kiji-kinetics/agent/models/platform-model-use";
 import { billedModelUse } from "@kiji-kinetics/area-billing/server/meter/platform-model-use";
@@ -562,7 +559,6 @@ bakeProposalRecords.register({
   markBakeProposalAnnounced: (...input) => markBakeProposalAnnounced(...input),
 });
 
-// The Portal chat reads the Kitchen effect records of its user.
 bakerySurfaceReads.register({
   listPendingEffects: (input) => listPendingBakerySurfaceEffects(input),
   listTimelineEvents: (input) => listBakerySurfaceTimelineEvents(input),
@@ -573,42 +569,26 @@ deviceCommands.register({
   runDeviceCommand: (...input) => runDeviceCommand(...input),
 });
 
-// The device alerts, the bake plan and the Google profile read the hours of
-// the shop (Plan 102).
 shopHours.register({
   readAt: (...input) => readShopHoursAt(...input),
 });
 
-// A confirmed reversal or correction of a ledger entry that the chat agent
-// proposed posts its entries as the Books page does, and a confirmed setting
-// changes as on the Books page (Plan 110). Each tells the open Books pages
-// (Plan 111).
 const booksPortScope = (input: BooksPortScope) => ({
   ...input,
   changed: (month: string | null) =>
     booksChanged(input.env, input.organisationId, month),
 });
 
-// The waste list of the month pack (Plan 110 phase 4): Kitchen owns the
-// stock movements and their costs.
 booksWasteList.register(readKitchenWasteList);
-// The stock of a month end (Plan 110 phase 3): Kitchen replays the stock
-// movements and knows the last purchase cost of each item.
 booksStockValue.register(readKitchenStockValue);
 
-// The lots that a supplier's bill pays for (Plan 110 phase 3): Kitchen owns
-// the lots and their invoice costs.
 booksBillLots.register({
   openLots: readBillLots,
   writeCosts: writeBillLotCosts,
 });
 
-// A price that Commerce saves (the Products page, an approved price change):
-// the open Costs pages of Kitchen read their costs again.
 costsPagesChanged.register(costsSheetChanged);
 
-// The suppliers of a bill (Plan 110 phase 3): the Supplier Directory with each
-// T-number. A shop with no merchant or no purchasing has no supplier.
 booksSuppliers.register({
   list: async (input) => {
     const listed = await readSupplierInvoiceIdentities(input);
@@ -632,19 +612,12 @@ booksSuppliers.register({
   },
 });
 
-// A closed day of the shop (Plan 110 phase 2): the event queue gives the
-// close id to Books, and Books reads the close that the engine keeps, and
-// the closes before it for a day that can be the first in the books.
 booksDayCloseIntake.register({ postClosedDay: receiveClosedDay });
 booksShopDayClose.register(readShopDayClose);
 booksShopDayCloses.register(readShopDayCloses);
 
-// The shop days of a month for its close (Plan 110 phase 7): the closes of
-// the month and the dates with sales that no close has.
 booksShopDays.register(readMonthShopDays);
 
-// The payouts of a month with the sums of their entries (Plan 110 phase 3):
-// the engine reads each entry once, and Books posts each payout.
 booksBankPayouts.register(readBankPayoutEntries);
 
 booksEntries.register({
@@ -691,10 +664,17 @@ booksEntries.register({
       ? { ok: true, value: true }
       : { ok: false, error: set.error.code };
   },
-  adoptOfficeRule: async ({ env, db, organisationId, userId, request }) => {
+  adoptOfficeRule: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    request,
+    confirmedAt,
+  }) => {
     const adopted = await adoptOfficeRule(
       booksPortScope({ env, db, organisationId }),
-      { userId, request, now: Date.now() },
+      { userId, request, confirmedAt },
     );
     return adopted.ok
       ? { ok: true, value: true }
@@ -762,8 +742,6 @@ booksEntries.register({
   },
 });
 
-// A supplier's bill from the Inbox (Plan 110 phase 3): the mailbox agent
-// stages it in the books as a row that waits for a person.
 booksInboxBills.register({
   stage: async ({ db, organisationId, ...input }) => {
     const staged = await stageInboxBill(
@@ -777,8 +755,6 @@ booksInboxBills.register({
   },
 });
 
-// A confirmed card of the chat agent closes the shop's day as the Close the
-// day sheet does (Plan 110 phase 2).
 shopDayClose.register({
   closeFromCard: async ({
     env,
@@ -800,8 +776,6 @@ shopDayClose.register({
   },
 });
 
-// A bake (Plan 24) reads the Devices records and posts its Slack cards. The
-// counter stock comes from the engine (bakes/counter-stock.ts).
 bakeParts.register({
   devices: {
     listGateways: (...input) => listGateways(...input),
@@ -836,15 +810,10 @@ shopMacDevices.register({
   readShopMacDevices: (...input) => readShopMacDevices(...input),
 });
 
-// The lifecycle batches of tenancy get the parts of the table owners.
 provideOrganisationLifecycleParts(ORGANISATION_LIFECYCLE_PARTS);
 
-// The page states that a chat message can carry (Plan 87): only the Kitchen
-// page has one now.
 chatSurfaces.register(KITCHEN_CHAT_SURFACES);
 
-// The reads of the table owners that a lower module makes (Refactor 17):
-// each owner gives the same SQL, so no request makes one more D1 query.
 inboxSubjectReads.register(INBOX_SUBJECT_READS);
 workflowSubjectReads.register(WORKFLOW_SUBJECT_READS);
 conversationSubjectReads.register(CONVERSATION_SUBJECT_READS);
@@ -854,8 +823,6 @@ integrationCredentialReads.register(INTEGRATION_CREDENTIAL_READS);
 organisationConnectionReads.register(ORGANISATION_CONNECTION_READS);
 agentInstallationPinReads.register(AGENT_INSTALLATION_PIN_READS);
 slackIdentityLinks.register(SLACK_IDENTITY_LINKS);
-// A message from Sous Chef to members outside a Case, such as the question
-// of Books for a missing receipt (Plan 110 phase 7).
 memberMessages.register(sendSlackMemberMessage);
 chatForkHistoryReads.register(CHAT_FORK_HISTORY_READS);
 organisationSlackChannels.register(ORGANISATION_SLACK_CHANNELS);
@@ -865,14 +832,9 @@ placementMoveConditions.register({
   ...RELOCATION_JOURNAL_CONDITIONS,
 });
 
-// Paid Jev use above the free use (Plan 95 step 6): the ledger of the
-// foundation asks the Jev features of the integrations area.
 typeSafePaidUse.register(admitJevPaidUse);
-// Each run on the key of Kiji stores its use in the Organisation Actor (BIL-01).
 platformModelUse.register(billedModelUse);
-// The archive of a shop first ends its plan at Stripe (BIL-01).
 planStop.register({ stopPlan });
-// Billing gives Jev the payment state and shows its use (ORG-02).
 jevBilling.register({
   syncPayment: syncJevPayment,
   readUse: readJevUseOfMonth,

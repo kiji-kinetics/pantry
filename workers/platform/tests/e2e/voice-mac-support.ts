@@ -1,6 +1,3 @@
-// A shop Mac in a journey (Plan 82): the Platform's DNS settings for Mac names,
-// the Mac's own routes and its enrollment. The DNS API stand-in only answers; a
-// journey that checks the records keeps its own recording stand-in.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
@@ -8,7 +5,6 @@ import { isRecord } from "@kiji-kinetics/std";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { network } from "./network";
 
-/** It returns the step that removes the settings again, for `afterEach`. */
 export function installAnsweringVoiceDns(
   zoneId: string,
   zoneName: string,
@@ -38,7 +34,6 @@ export function installAnsweringVoiceDns(
   };
 }
 
-/** A call of the Mac to its own routes, with its credential when it has one. */
 export function voiceMacRequest(
   credential: string | null,
   route: string,
@@ -61,7 +56,6 @@ function readVoiceMacCredential(body: unknown): string {
   return body.credential;
 }
 
-/** The Mac uses the one-time code of the enrollment that a manager started. */
 export async function enrollVoiceMac(
   organisationId: string,
   macId: string,

@@ -23,14 +23,12 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** A capability that a permission request asks to turn on. */
 export type RequestedCapability = Readonly<{
   capabilityId: string;
   capabilityVersion: number;
   label: string;
 }>;
 
-/** A grant that a permission request asks to add. */
 type RequestedGrant = Readonly<{
   subjectRef: AccessSubjectRef;
   target: AccessGrantTargetSelection;
@@ -38,12 +36,6 @@ type RequestedGrant = Readonly<{
 
 type AccessMutations = Pick<AccessRouteTransport, "read" | "mutate">;
 
-/**
- * Turns on each requested capability that is not on yet, through the same
- * Access mutation as the Access page. Each change bumps the Access revision,
- * so the view is read again before the next one. Returns an error message in
- * `language`, or null when every capability is on.
- */
 export async function enableCapabilities(
   access: AccessMutations,
   organisationId: string,
@@ -72,10 +64,6 @@ export async function enableCapabilities(
   return null;
 }
 
-/**
- * Adds each requested grant through the Access grant mutation. Returns an
- * error message in `language`, or null when every grant is added.
- */
 export async function createGrants(
   access: AccessMutations,
   organisationId: string,
@@ -96,7 +84,6 @@ export async function createGrants(
   return null;
 }
 
-/** Whether the reader may turn on every capability that is still off. */
 export function mayEnableEvery(
   view: AccessControlView,
   items: readonly RequestedCapability[],
@@ -116,7 +103,6 @@ function mayEnable(
   );
 }
 
-/** The message of an Access error; the server's own words stay as they are. */
 export function accessErrorMessage(
   error: AccessError,
   language: Language,

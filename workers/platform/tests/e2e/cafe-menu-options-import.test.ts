@@ -1,12 +1,3 @@
-// Plan 108 phase 2, the import (D4): the live options of a café come into
-// its menu draft one time. The owner writes the café menu and publishes it
-// with no option; opening the draft again writes nothing. The shop then
-// gives its milk tea the seeded milk choice through the Commerce API. When
-// the owner opens the draft, one update brings the milk group with the stock
-// effect of its oat milk, linked to the milk tea; a later open writes nothing
-// more. The next publication from
-// the draft keeps the group at the same revision, and a guest sees it on the
-// milk tea.
 import { expect, it } from "vitest";
 import { MenuDraftDoc } from "@kiji-kinetics/menu-draft-crdt";
 import {
@@ -74,7 +65,6 @@ it(
       return product.id;
     };
 
-    // 1. The owner writes the café menu: a milk tea and a cookie.
     await withDraft(session, async (socket, draft) => {
       for (const [order, item] of [
         { id: TEA, title: "Taro Milk Tea" },
@@ -95,8 +85,6 @@ it(
     const written = await readMenuDraftAs(BASE, session);
     expect(written.draft.optionGroups).toBeUndefined();
 
-    // 2. The owner publishes it. The live menu has no option, so the next
-    //    open of the draft writes nothing.
     const first = await publishMenuDraftAs(BASE, session, written.revision);
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     await withDraft(session, async () => undefined);
@@ -104,8 +92,6 @@ it(
       written.revision,
     );
 
-    // 3. The shop gives the milk tea its milk choice through the Commerce
-    //    API, as a shop did before options were in the Portal.
     const stock = await admin.readStockSnapshot(MERCHANT);
     const storefront = await admin.readStorefront(MERCHANT, CAFE_STOREFRONT_ID);
     if (
@@ -148,8 +134,6 @@ it(
       "applied",
     );
 
-    // 4. The owner opens the draft. One update brings the milk group, and
-    //    the open page has it at once.
     const shown = await withDraft(session, async (_socket, draft) =>
       draft.read(),
     );
@@ -168,7 +152,6 @@ it(
             name: "Oat milk",
             price: 100,
             order: 0,
-            // Phase 3: the stock effect of the pinned revision comes too.
             stock: [
               {
                 kind: "reduce",
@@ -191,14 +174,11 @@ it(
     expect(links).toEqual({ [COOKIE]: [], [TEA]: [MILK] });
     expect(shown.optionGroups).toEqual(imported.draft.optionGroups);
 
-    // 5. The draft is the source now: another open writes nothing.
     await withDraft(session, async () => undefined);
     expect((await readMenuDraftAs(BASE, session)).revision).toBe(
       imported.revision,
     );
 
-    // 6. The next publication keeps the milk choice at the same revision:
-    //    no group write and no price change. A guest sees it on the tea.
     const second = await publishMenuDraftAs(BASE, session, imported.revision);
     expect(second.status, JSON.stringify(second.body)).toBe(200);
     expect(second.body).toMatchObject({
@@ -245,7 +225,6 @@ it(
   120_000,
 );
 
-/** The owner's Menu items sheet: an open draft socket and its replica. */
 async function withDraft<T>(
   session: IssuedControlSession,
   use: (socket: WebSocket, draft: MenuDraftDoc) => Promise<T>,

@@ -1,13 +1,3 @@
-/**
- * Browser verification for the Workflow view of the dedicated recipe simulations.
- * Each recipe runs from its form to its outcome. The journey proves that the
- * Workflow cards follow the simulation clock, that a card moves the simulation
- * and the 3D station, and that the 3D scene returns with a real size. One
- * warm demould proves the failed and not-reached cards.
- *
- * pnpm bakery:browser --journey scripts/production-simulation/verify-recipe-workflow-browser.js \
- *   --url http://127.0.0.1:3114/factory-acceptance.html --output <directory> --timeout 600000
- */
 async function verifyRecipeWorkflowBrowser(page) {
   const recipes = [
     {
@@ -54,7 +44,6 @@ async function verifyRecipeWorkflowBrowser(page) {
     await page.goto(fixture);
     await page.getByRole("button", { name: "Recipes", exact: true }).click();
     const form = page.getByRole("form", { name: recipe.form, exact: true });
-    // The menu opens on the active production page, one level below the catalog.
     await page
       .getByRole("button", { name: "← Back", exact: true })
       .first()
@@ -121,7 +110,6 @@ async function verifyRecipeWorkflowBrowser(page) {
     )
       fail(recipe, "a stage that has not run accepts a seek", prepared);
 
-    // Record each card change from inside the page, so no change is missed.
     await page.evaluate(() => {
       window.__recipeWorkflowLog = [];
       const sample = () => {
@@ -142,9 +130,6 @@ async function verifyRecipeWorkflowBrowser(page) {
       .getByRole("button", { name: "Start production", exact: true })
       .click();
 
-    // Seek back to the second card once the third card runs. On a CI runner
-    // one frame takes seconds, and a poll can miss the third card; the page
-    // log records it.
     await page.waitForFunction(
       (third) =>
         window.__recipeWorkflowLog.some((change) => change.id === third),
@@ -207,7 +192,6 @@ async function verifyRecipeWorkflowBrowser(page) {
     await page.screenshot({ path: `recipe-workflow-${recipe.id}-factory.png` });
     await surface(workspace, "Workflow");
 
-    // Run to the outcome from the Workflow view.
     await workspace
       .getByRole("button", {
         name: /^(Resume production run|Start production)$/,
@@ -232,8 +216,6 @@ async function verifyRecipeWorkflowBrowser(page) {
           .map((button) => button.textContent),
       );
     if (clipped.length > 0) fail(recipe, "a label overflows its card", clipped);
-    // The bars float over the canvas, and the canvas can scroll every step clear
-    // of them: at the top no top bar covers a step, at the bottom no bottom bar.
     const covered = await workspace.evaluate(async (root) => {
       const scroll = root.querySelector(".recipe-graph-scroll");
       const bars = (selectors) =>
@@ -286,10 +268,8 @@ async function verifyRecipeWorkflowBrowser(page) {
     });
   }
 
-  // A warm demould stops the run: its card fails and later cards are not reached.
   const pack = recipes.find((recipe) => recipe.id === "financier-pack");
   const faulted = await prepare(pack, async (form) => {
-    // The Process check Select holds the warm-demould item.
     await chooseOption(page, form.getByLabel("Process check"), {
       value: "warm-demould",
     });
@@ -313,7 +293,6 @@ async function verifyRecipeWorkflowBrowser(page) {
   await page.screenshot({ path: "recipe-workflow-pack-failed.png" });
   report.push({ recipe: "financier-pack warm-demould", states });
 
-  // The longest labels wrap inside their cards, also at phone width.
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await faulted
     .locator(".recipe-workflow li button")

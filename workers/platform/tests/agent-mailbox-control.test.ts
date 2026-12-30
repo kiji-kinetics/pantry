@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
@@ -39,11 +38,6 @@ function agentMailboxControlSuite(): void {
   );
 }
 
-/**
- * Two mailboxes in one organisation are two separate configurations. A support
- * address and a billing address will not share an agent or a set of limits,
- * and pausing or disabling one must not silently stop the other.
- */
 async function multiMailboxTest(): Promise<void> {
   const fixture = await createFixture("multi");
   const second = await connectSecondMailbox(fixture, "billing");
@@ -81,7 +75,6 @@ async function multiMailboxTest(): Promise<void> {
   );
   expect(billingPolicy.status).toBe(200);
 
-  // Each mailbox reports its own agent and its own limits.
   const support = await readMailbox(fixture, fixture.integrationAccountId);
   const billing = await readMailbox(fixture, second);
   expect(support.binding.installation_id).toBe("install_support");
@@ -89,7 +82,6 @@ async function multiMailboxTest(): Promise<void> {
   expect(support.policy).toMatchObject({ kind: "enabled", maxActiveCases: 3 });
   expect(billing.policy).toMatchObject({ kind: "enabled", maxActiveCases: 9 });
 
-  // Each activates its own Connector, so limits never leak between them.
   const activations = fixture.connector.calls.filter(
     (call) => call.method === "activateEmailProcessing",
   );
@@ -99,7 +91,6 @@ async function multiMailboxTest(): Promise<void> {
       .size,
   ).toBe(2);
 
-  // A policy that turns one off leaves the other running.
   const disabled = await postAccountMailbox(
     fixture,
     second,
@@ -204,8 +195,6 @@ async function revokeGuardTest(): Promise<void> {
   });
   fixture.connector.calls.length = 0;
 
-  // Revocation is destructive, so it carries the same configuration-version
-  // precondition as every other destructive account mutation.
   const unversioned = await postMailbox(
     fixture,
     "revoke",
@@ -220,7 +209,6 @@ async function revokeGuardTest(): Promise<void> {
   );
   expect(stale.status).toBe(409);
 
-  // Nothing may be torn down until revocation is authorized.
   expect(
     fixture.connector.calls.some(
       (call) => call.method === "revokeEmailMailbox",

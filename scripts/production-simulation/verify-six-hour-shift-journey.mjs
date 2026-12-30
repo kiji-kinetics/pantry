@@ -413,8 +413,6 @@ assert.equal(disconnected.kind, "unavailable");
 save("trace.json", graph);
 save("trace-queries.json", { path, missing, disconnected });
 
-// Missing measurements must remain unavailable. These assertions exercise
-// the same report path as the Portal, using a real run with evidence withheld.
 const withheld = reportBakeryShift(
   scenario,
   {
@@ -441,7 +439,6 @@ assert.ok(
 assert.equal(compareShiftCohort([]).kind, "unavailable");
 save("withheld-evidence-report.json", withheld);
 
-// Modes remain stable when operators change demand or wave counts.
 const morning = value(
   await compileBakeryShift(
     morningShiftRecipeInput({ demandPreset: "steady" }),
@@ -505,8 +502,6 @@ for (const variant of variants) {
         delayedFirst &&
         delayedFirst.atSeconds > baselineFirst.atSeconds,
     );
-    // One fixed customer arrives between the observed baseline and delayed
-    // completion times. Both reports use this identical demand input.
     const probeOrder = {
       id: "delay-sensitive-customer",
       atSeconds: baselineFirst.atSeconds,
@@ -592,7 +587,6 @@ assert.equal(expiredCompile.ok, false);
 assert.equal(expiredCompile.error.code, "invalid_bakery_shift");
 await afternoonHost.handle({ kind: "dispose" });
 
-// Cross-shift retail stock carryover from Shift 1 into Shift 2:
 const carriedRetailStock = carryoverRetailStock(inventory);
 assert.deepEqual(carriedRetailStock, {
   "hazelnut-financier": 5,
@@ -620,9 +614,6 @@ save("cross-shift-carryover.json", {
   nextShiftInventory,
 });
 
-// Stock-driven replenishment dispatch:
-// 1. With zero opening stock, wave 1 at 5,100 s sees 0 < 4 units on the shelf
-//    and dispatches the replenishment wave.
 const stockedInput = sixHourShiftRecipeInput({ reorderThresholdUnits: 4 });
 const stockedScenario = value(await compileBakeryShift(stockedInput, cell));
 const dispatchHost = await open(stockedScenario, "stock-driven-dispatch");
@@ -662,10 +653,6 @@ assert.deepEqual(dispatchDecision.flavoursBelowThreshold, [
 ]);
 await dispatchHost.handle({ kind: "dispose" });
 
-// 2. With 8 carried-over units per financier flavour (32 opening units),
-//    after the early orders (3 units per flavour), 5 >= 4 units remain on
-//    the shelf at 5,099 s, so the controller closes the financier arrival
-//    sources via `close-arrivals` and suppresses wave 1.
 const ampleOpeningStock = {
   "hazelnut-financier": 8,
   "coffee-financier": 8,
@@ -705,7 +692,6 @@ save("stock-driven-replenishment.json", {
 });
 await suppressedHost.handle({ kind: "dispose" });
 
-// Measured 6-hour shift intake and comparison verification:
 const blankTemplate = blankMeasuredSixHourShiftTemplate();
 save("blank-six-hour-template.json", blankTemplate);
 const blankParsed = parseMeasuredSixHourShift(JSON.stringify(blankTemplate));
@@ -830,8 +816,6 @@ const recovery = await executeRecipeApplianceTasks(
     scheduledTasks: shiftScheduledTasks,
   },
 );
-// The shift's mixer, oven, mould wash and pie bench each fault once and resume.
-// The sesame blender does not run: the morning opens with concentrate on hand.
 assert.deepEqual(recovery.faultRestores.map((fault) => fault.taskId).sort(), [
   "hazelnut-preparation-batches#0/mix",
   "load-hazelnut-a#0/bake",

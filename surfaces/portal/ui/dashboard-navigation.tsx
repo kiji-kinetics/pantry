@@ -10,12 +10,10 @@ import {
 } from "@kiji-kinetics/ui/console-sidebar";
 
 type DashboardNavigationProps = {
-  /** Null when the page draws the console tools in its own top row. */
   readonly topbar: {
     readonly brand: React.ReactNode;
     readonly actions: React.ReactNode;
     readonly sidebarControl: ConsoleSidebarControl;
-    /** What waits inside the closed drawer, said on its toggle. */
     readonly attention?: string;
   } | null;
   readonly sidebar: {
@@ -31,10 +29,6 @@ type DashboardNavigationProps = {
   };
 };
 
-/**
- * Shared dashboard chrome: the top bar with the voice button and Ask, and the
- * workspace sidebar with the search, the pages and the account.
- */
 export function DashboardNavigation({
   topbar,
   sidebar,

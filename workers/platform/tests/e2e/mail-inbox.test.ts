@@ -4241,6 +4241,18 @@ async function acceptPurchasingCorrection(
       ),
     ),
   ).toMatchObject({ kind: "send_indeterminate" });
+  const rejected = await reviewSend(
+    organisationId,
+    session,
+    proposalId,
+    "reject",
+    {},
+  );
+  expect([rejected.status, await rejected.json()]).toEqual([
+    409,
+    { ok: false, error: "email_reply_send_started" },
+  ]);
+  expect(delivery.deletes).toBe(0);
   // Refactor 15: the uncertain send outlives the reply's expiry. A review
   // read then finds the draft expired, but a reply that Gmail may have sent
   // stays an uncertain send in the queue and on the Case: it does not expire.

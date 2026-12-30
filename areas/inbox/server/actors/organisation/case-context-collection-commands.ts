@@ -43,30 +43,16 @@ import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organ
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { organisationPlacementConflict } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 
-/**
- * Policy activation, credentials, TypeSafe and Case context discovery for the Organisation.
- */
-
-/** What the Organisation actor gives to the Case context collection commands. */
 export type OrganisationCollectionHost = Readonly<{
   env: Env;
   storage: DurableObjectStorage;
-  /** The transaction of the actor's SQLite. A command asks for it when it writes. */
   transaction(): SchemaTransaction;
-  /** Checks the Organisation record of this actor. */
   validateOrganisation(
     organisationId: OrganisationId,
   ): Result<null, OrganisationStateError>;
-  /** Sets the alarm of the Organisation again after a command changed its work. */
   rearm(): Promise<unknown>;
 }>;
 
-/**
- * The RPC methods of the Case context collection on the Organisation actor.
- * A collection holds the mail of one verified contact, so the Inbox owns its
- * commands. The class of the Worker implements this interface: each method
- * calls one function of this module inside a command of the Organisation.
- */
 export interface OrganisationCaseContextCollectionRpc {
   prepareCaseContextCollectionEvidence(
     input: Readonly<{

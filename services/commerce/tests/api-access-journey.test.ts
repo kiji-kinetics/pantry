@@ -1,12 +1,3 @@
-// Plan 76 phase 2: the operator installs apps on one merchant. A partner app
-// sets up a product through the scopes it holds and is refused on a second
-// merchant, on an operator route and on payment records; a read-only app
-// cannot write; an uninstalled app stops working; the app's token is the one
-// its operator derives again. After the operator token is rotated, the app's
-// old token stops and the token derived from the new operator token works
-// with no new install. Refactor 19 step 8 removed the API keys.
-// Set API_ACCESS_ARTIFACT_DIR to keep the run's evidence; the file repeats
-// byte for byte for the same commit.
 import {
   CommerceAdminClient,
   commerceAppInstallationToken,
@@ -34,7 +25,6 @@ const ROTATED_TOKEN = "catalog_editing_rotated_service_token";
 
 type Backend = Awaited<ReturnType<typeof startBackend>>;
 
-/** One raw admin call, as an outside client sends it. */
 async function call(
   backend: Backend,
   token: string,
@@ -92,15 +82,12 @@ it("keeps each app installation to its own merchant and scopes", async () => {
         body,
       );
 
-    // The external reference of an installation must be this merchant's
-    // organisation.
     const wrongReference = await install("partner", {
       scopes: ["orders:read"],
       externalReference: SECOND_ORGANISATION,
     });
     expect(wrongReference.status).toBe(409);
 
-    // The operator installs a partner app and a read-only reporting app.
     const partner = await install("partner", {
       label: "Storefront partner",
       scopes: [
@@ -119,14 +106,12 @@ it("keeps each app installation to its own merchant and scopes", async () => {
     expect([partner.status, reporting.status]).toEqual([200, 200]);
     const partnerToken = String(partner.body.token);
     const reportingToken = String(reporting.body.token);
-    // The token is the one its operator derives.
     const derived = await commerceAppInstallationToken(SERVICE_TOKEN, {
       appId: "partner",
       merchantId,
       externalReference: organisationId,
     });
     expect(partnerToken).toBe(derived);
-    // Scopes come back in one canonical order.
     expect(partner.body.scopes).toEqual([
       "catalog:read",
       "catalog:write",
@@ -134,8 +119,6 @@ it("keeps each app installation to its own merchant and scopes", async () => {
       "orders:read",
     ]);
 
-    // The partner sets up a product through its own scopes: the commands
-    // apply and commit receipts like any staff command.
     const desk = new StaffDesk(admin(backend, partnerToken), "partner");
     await desk.createTea();
     const tea = (
@@ -145,8 +128,6 @@ it("keeps each app installation to its own merchant and scopes", async () => {
     );
     expect(tea?.title).toBe("Loose leaf tea");
 
-    // The same token opens nothing on the second merchant, and the token of
-    // an app that the second merchant has not installed opens nothing there.
     const crossMerchant = await call(
       backend,
       partnerToken,
@@ -167,7 +148,6 @@ it("keeps each app installation to its own merchant and scopes", async () => {
     expect(crossMerchant.body.code).toBe("app_not_installed");
     expect(notInstalled.body.code).toBe("app_not_installed");
 
-    // A read-only app reads what it may and cannot write.
     const reportingClient = admin(backend, reportingToken);
     const collections = await reportingClient.listCollections(merchantId);
     const write = await new StaffDesk(reportingClient, "reporting")
@@ -187,7 +167,6 @@ it("keeps each app installation to its own merchant and scopes", async () => {
     expect(write).toContain("does not allow this route");
     expect(reportingWrite.status).toBe(403);
 
-    // Operator routes and unchecked payment records stay closed to apps.
     const appInstall = await call(
       backend,
       partnerToken,
@@ -213,7 +192,6 @@ it("keeps each app installation to its own merchant and scopes", async () => {
       403, 403, 403,
     ]);
 
-    // A token with one changed character is refused.
     const last = partnerToken.at(-1) === "A" ? "B" : "A";
     const tampered = await call(
       backend,
@@ -223,7 +201,6 @@ it("keeps each app installation to its own merchant and scopes", async () => {
     );
     expect(tampered.status).toBe(401);
 
-    // An uninstall stops the token at once.
     const uninstalled = await call(
       backend,
       SERVICE_TOKEN,
@@ -239,11 +216,6 @@ it("keeps each app installation to its own merchant and scopes", async () => {
     expect([uninstalled.status, afterUninstall.status]).toEqual([200, 401]);
     expect(afterUninstall.body.code).toBe("unauthorized");
 
-    // The operator token is rotated: Commerce restarts with a new one over
-    // the same records. The old operator token and the app's old token stop
-    // at once; the token that the app's operator derives from the new
-    // operator token works with no new install. The uninstalled app stays
-    // refused.
     await install("ledger", {
       label: "Ledger",
       scopes: ["orders:read"],

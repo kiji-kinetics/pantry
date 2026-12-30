@@ -1,8 +1,3 @@
-/**
- * Opens an answer that the exit check stopped (Plan 27C), from the link that a
- * Slack thread holds or from the pending list. The person reads the answer and
- * decides. Allow sends that one answer, and Deny drops it.
- */
 import React from "react";
 import {
   parseHeldOutputView,
@@ -112,7 +107,6 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
     view.answer === null
       ? {
           id: "effect",
-          // The server words the capability's name (`CAPABILITY_TEXTS`).
           label:
             view.effect === null
               ? words.oneStep
@@ -199,7 +193,6 @@ function closeOnly(closeLabel: string, message: string, onClose: () => void) {
   };
 }
 
-/** The exact step, as Pantry wrote it from the tool's values. */
 function actionText(action: HeldEffectAction): string {
   const values = action.details
     .map((detail) => `${detail.name}: ${detail.value}`)
@@ -215,7 +208,6 @@ function whyText(words: Words, view: HeldOutputView): string {
 function statusText(words: Words, view: HeldOutputView): string {
   switch (view.status) {
     case "allowed":
-      // A Portal chat's turn has ended; the agent does the step when asked.
       if (view.conversationId === null) return words.status.allowedContinues;
       return view.covers === "request"
         ? words.status.allowedRequest

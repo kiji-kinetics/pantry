@@ -1,13 +1,3 @@
-// Plan 98, the origin of the payment frame and of the buyer routes, on the
-// Worker's own code. A buyer request from a page of Kiji and from no page at
-// all is answered; one from any other page is refused, also when the frame
-// names the page. The checkout origin serves the frame's document with its
-// policy, the frame's script, the theme of KOMOJU's fields and the buyer
-// routes, and nothing else. Refactor 19 step 8 removed the sites that a
-// storefront listed: only the pages of Kiji may embed the frame.
-//
-// Set CHECKOUT_ORIGIN_ARTIFACT_DIR to keep the evidence; it repeats byte for
-// byte.
 import { expect, it } from "vitest";
 
 import {
@@ -47,7 +37,6 @@ it(
       evidence.ancestors = await ancestors();
       expect(evidence.ancestors).toBe(`frame-ancestors ${KIJI_PAGE}`);
 
-      // Buyer requests.
       const checkout = await buyerCheckout(cafe, "hana");
       const ask = async (
         origin: string,
@@ -111,7 +100,6 @@ it(
         const response = await ask(origin, headers);
         answers[name] = response.status;
         expect([name, response.status]).toEqual([name, status]);
-        // Only a page of Kiji may read the answer in a browser.
         expect(response.headers.get("access-control-allow-origin")).toBe(
           "origin" in headers && headers.origin === KIJI_PAGE
             ? headers.origin
@@ -119,7 +107,6 @@ it(
         );
       }
       evidence.buyerRequests = answers;
-      // A session and a catalog, which the Worker can answer by itself.
       const session = (origin: string) =>
         cafe.worker(
           new Request(`${BASE_URL}${BUYER}/sessions`, {
@@ -136,7 +123,6 @@ it(
       expect(
         (await ask(BASE_URL, { origin: STRANGER }, `${BUYER}/catalog`)).status,
       ).toBe(403);
-      // The browser asks first.
       const preflight = (origin: string, path: string) =>
         cafe.worker(
           new Request(`${BASE_URL}${path}`, {
@@ -157,7 +143,6 @@ it(
         ).status,
       ).not.toBe(204);
 
-      // The checkout origin.
       const frame = await document();
       expect(frame.status).toBe(200);
       const policy = frame.headers.get("content-security-policy") ?? "";
@@ -218,7 +203,6 @@ it(
 
       expect((await readPayment(cafe, checkout)).state).toBe("open");
 
-      // A closed shop keeps the frame on the pages of Kiji only.
       expect((await admin(cafe.backend, "POST", "closure")).status).toBe(200);
       expect(await ancestors()).toBe(`frame-ancestors ${KIJI_PAGE}`);
       writeEvidence(

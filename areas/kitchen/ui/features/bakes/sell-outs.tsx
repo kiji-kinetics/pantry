@@ -25,21 +25,14 @@ import { readSellOuts } from "./requests";
 
 type SellOutText = BakesText["sellOuts"];
 
-/** The days of the page's window; the agent reads up to 56. */
 const DAYS = 7;
 
-/**
- * Plan 106: the Last 7 days view of the Bakes page. One line gives what the
- * sell-outs of the last 7 days cost and what the waste cost; the table gives
- * each product. An operator or a higher role closes the day in a drawer.
- */
 export function SellOutsView(
   props: Readonly<{
     organisationId: string;
     board: BakeBoard;
     mayCloseDay: boolean;
     reloadBoard: () => void;
-    /** The Hours & roster page, for a shop that has no hours yet. */
     hoursHref: string | null;
   }>,
 ): React.ReactNode {
@@ -192,7 +185,6 @@ function columnsOf(
   ];
 }
 
-/** "Sat 10:00–11:30, Sun 14:00, to close", in the shop's time zone. */
 function sellOutText(
   product: SellOutBoardProduct,
   text: SellOutText,

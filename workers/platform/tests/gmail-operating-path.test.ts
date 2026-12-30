@@ -48,13 +48,6 @@ function ingressSuite(): void {
   );
 }
 
-/**
- * An organisation may connect more than one Gmail account, and a hint names only the
- * mailbox it belongs to. Routing has to reach that mailbox's own Connector:
- * delivering a support mailbox's mail to the billing mailbox's agent would be
- * a cross-mailbox disclosure inside one organisation, and each mailbox carries its
- * own binding and policy.
- */
 async function multiMailboxTest(): Promise<void> {
   const fixture = await createFixture("multi");
   const second = await connectAdditionalMailbox(
@@ -85,8 +78,6 @@ async function multiMailboxTest(): Promise<void> {
   });
   expect(second).not.toBe(fixture.integrationAccountId);
 
-  // Each mailbox reaches its own Connector, keyed by its own account id, so
-  // one mailbox's cursor and limits can never be advanced by another's mail.
   await fixture.drainQueue();
   const accepted = fixture.connector.calls.filter(
     (call) => call.method === "acceptEmailChange",
@@ -147,13 +138,6 @@ async function connectAdditionalMailbox(
   return connected.account.integrationAccountId;
 }
 
-/**
- * A Pub/Sub push is a hint, not data: it names a mailbox and a history point.
- * This exercises the real boundary — signature, audience, service account,
- * routing, durable enqueue, and Connector admission — because every later
- * guarantee assumes a hint can only arrive from Google and can only reach the
- * mailbox it names.
- */
 async function deliveryTest(): Promise<void> {
   const fixture = await createFixture("delivery");
   const pushed = await fixture.push({
@@ -170,7 +154,6 @@ async function deliveryTest(): Promise<void> {
     integrationAccountId: fixture.integrationAccountId,
     historyId: "9100",
   });
-  // The hint carries identifiers only — never a subject, sender, or body.
   expect(JSON.stringify(fixture.queued[0])).not.toContain(ADDRESS);
 
   await fixture.drainQueue();
@@ -200,8 +183,6 @@ async function droppableTest(): Promise<void> {
   expect(malformed.status).toBe(200);
   await expect(malformed.json()).resolves.toEqual({ kind: "ignored" });
 
-  // A hint Pantry cannot route is acknowledged, never retried: Pub/Sub would
-  // redeliver it forever and the mailbox cursor already covers the gap.
   expect(fixture.queued).toHaveLength(0);
 }
 
@@ -226,7 +207,6 @@ async function rejectionTest(): Promise<void> {
   );
   expect(wrongAudience.status).toBe(401);
 
-  // An unconfigured deployment is a 503, not a 401: the push is not the fault.
   const unconfigured = await fixture.push(
     { emailAddress: ADDRESS, historyId: "13" },
     {},

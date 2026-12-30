@@ -20,14 +20,6 @@ import type { SessionPageEffects } from "@kiji-kinetics/agent/actors/session/too
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { installedBakerySurfaceCommands } from "./surface";
 
-/**
- * The surface commands that a Portal turn offers (Plan 87, D16): the Pantry
- * Kitchen commands and the Costs & margins view commands, to an owner or an
- * admin, whose browser may read the commands. An operator gets the Register
- * commands. Each role that may send a Portal chat message gets the
- * navigation of the Portal frame and the read of the page on the screen. A
- * command checks the page when it runs.
- */
 function authorizedBakerySurfaceCommands(
   authority: HarnessTurnLease["requestAuthority"],
 ): readonly string[] {
@@ -67,7 +59,6 @@ async function normalizeBakerySurfaceContext(
   return { ok: true, value: parsed.value };
 }
 
-/** The effects on a person's page, as Kitchen gives them to the Session. */
 export const KITCHEN_PAGE_EFFECTS: SessionPageEffects = {
   authorizedCommands: authorizedBakerySurfaceCommands,
   normalizeState: normalizeBakerySurfaceContext,

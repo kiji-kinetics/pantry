@@ -1,5 +1,3 @@
-// The routes of the collections built-in plugin (Plan 77 step 3). The core's
-// route table takes them from this plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -68,16 +66,11 @@ export const COLLECTIONS_ROUTES: readonly RouteDefinition<CollectionsRoute>[] =
     ),
   ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const COLLECTIONS_BUYER_ROUTE_KINDS = [
   "list_buyer_collections",
   "read_buyer_collection",
 ] as const satisfies readonly CollectionsRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const COLLECTIONS_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<

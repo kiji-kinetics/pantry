@@ -1,20 +1,14 @@
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 
-/**
- * How the composer submits a message: `send` starts a turn, `queue` waits for
- * the running turn as `next`, and `steer` goes into the running turn.
- */
 type SubmissionLane = "send" | "queue" | "steer";
 
-/** One composer message on its way to the server, from the Enter to the answer. */
 type Submission = Readonly<{
   lane: SubmissionLane;
   text: string;
   attempt: number;
 }>;
 
-/** The submissions in flight, for each conversation. A lane holds one at a time. */
 type Submissions = ReadonlyMap<ConversationId, readonly Submission[]>;
 
 type SubmissionEvent =
@@ -33,15 +27,8 @@ type SubmissionEvent =
 
 type SubmissionStep =
   | Readonly<{ kind: "moved"; submissions: Submissions }>
-  /** The same lane of this conversation still runs: the event changes nothing. */
   | Readonly<{ kind: "refused"; reason: "lane_busy" }>;
 
-/**
- * The composer's submission machine. Its state is keyed by conversation, so
- * a send that is still in flight in one chat never blocks or swallows a send
- * in another chat. A second Enter in one lane before the first one has its
- * answer is refused, so it makes no second input id and no second copy.
- */
 function submissionStep(
   submissions: Submissions,
   event: SubmissionEvent,
@@ -69,18 +56,15 @@ function submissionStep(
   }
 }
 
-/** The proof that a submission began; `settle` takes it back. */
 type SubmissionTicket = Readonly<{
   conversationId: ConversationId;
   attempt: number;
 }>;
 
-/** The chat page's submissions. It moves only through `submissionStep`. */
 export class ComposerSubmissions {
   #submissions: Submissions = new Map();
   #attempts = 0;
 
-  /** Null while the same lane of this conversation still runs. */
   begin(
     conversationId: ConversationId,
     lane: SubmissionLane,
@@ -108,18 +92,12 @@ export class ComposerSubmissions {
     if (step.kind === "moved") this.#submissions = step.submissions;
   }
 
-  /** A new turn is on its way in this conversation. */
   sending(conversationId: ConversationId | null): boolean {
     return this.#lanes(conversationId).some(
       (submission) => submission.lane === "send",
     );
   }
 
-  /**
-   * A message of this conversation is on its way. Until its answer arrives, a
-   * read of the conversation can still hold the submitted text as the saved
-   * draft, so the composer keeps its own text.
-   */
   holdsDraft(conversationId: ConversationId | null): boolean {
     return this.#lanes(conversationId).length > 0;
   }
@@ -131,11 +109,6 @@ export class ComposerSubmissions {
   }
 }
 
-/**
- * True when `incoming` is an older snapshot of the conversation on screen. A
- * read that started before a send can answer after it; the page keeps the
- * newer revision.
- */
 export function isOlderSnapshot(
   shown: Chat | null | undefined,
   incoming: Chat | null,
@@ -148,7 +121,6 @@ export function isOlderSnapshot(
   );
 }
 
-/** Ends one send's outgoing message, and leaves a later send's message. */
 export function withoutOutgoing(
   conversationId: ConversationId,
   state: Readonly<{
@@ -162,7 +134,6 @@ export function withoutOutgoing(
 
 type QueuedInput = Readonly<{ id: string; text: string }>;
 
-/** A failed queued message goes back to the composer, unless the person typed again. */
 export function restoreQueuedDraft(
   submittedText: string,
   message: string | null,
@@ -174,7 +145,6 @@ export function restoreQueuedDraft(
   };
 }
 
-/** An accepted message leaves the composer, unless the person typed again. */
 export function clearSubmittedDraft(
   text: string,
   state: Readonly<{ draft: string }>,

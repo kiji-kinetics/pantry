@@ -36,9 +36,7 @@ type DraftExtension = {
   syncResponse: unknown;
   updateAccepted: unknown;
   updateBroadcast: unknown;
-  // The presence frame of a draft carries no agents.
   presence: unknown;
-  // A person applied a revision. The page reads it through its checked route.
   signal: "revision_changed";
 };
 

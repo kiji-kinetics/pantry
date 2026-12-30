@@ -116,14 +116,6 @@ type SlackCaseProcessingResult =
     }
   | { readonly kind: "rejected"; readonly reason: string };
 
-/**
- * Posts the outcome of a configuration reply straight back to the channel.
- *
- * A settled configuration change is its own complete answer, so it does not
- * open an agent turn. The delivery identity is derived from the message that
- * carried the confirmation, so a retried queue message reuses it and Slack
- * sees one post rather than two.
- */
 async function deliverConfigurationOutcome(
   input: Readonly<{
     connector: OngoingCaseWalkingConnector;
@@ -146,13 +138,6 @@ async function deliverConfigurationOutcome(
 const ATTEMPTS_EXHAUSTED_TEXT =
   "Sous Chef couldn’t complete this request after several attempts. Please try again. If it fails again, start a new conversation.";
 
-/**
- * Tell a thread that its message used every attempt and gets no answer.
- *
- * The notice is fixed platform text and opens no agent turn. Its delivery
- * identity is derived from the message, so a repeated claim reuses it and
- * Slack sees one post. `completed` means the thread holds the notice.
- */
 export function deliverSlackAttemptsExhaustedNotice(
   body: SlackCaseCommand,
   connectorIdentity: ConnectorIdentity,
@@ -168,12 +153,6 @@ export function deliverSlackAttemptsExhaustedNotice(
   });
 }
 
-/**
- * Tell a thread about a permission request or its decision. The text is fixed
- * platform text with catalogue labels and a Portal link; it holds no model
- * output. The delivery identity names the request and the step, so a repeated
- * call posts once.
- */
 export function deliverSlackPermissionNotice(
   body: SlackCaseCommand,
   connectorIdentity: ConnectorIdentity,
@@ -191,7 +170,6 @@ export function deliverSlackPermissionNotice(
   });
 }
 
-/** Post platform text to the thread of a message, one time for its identity. */
 async function deliverPlatformText(
   input: Readonly<{
     connector: Pick<OngoingCaseWalkingConnector, "deliver">;
@@ -233,7 +211,6 @@ async function deliverPlatformText(
   }
 }
 
-/** The identity of the ingress that one Slack message becomes. */
 export function slackCaseIngressId(body: SlackCaseCommand): string {
   return `ingress_slack_${body.event.eventId}`;
 }
@@ -252,12 +229,6 @@ function slackCaseBinding(body: SlackCaseCommand): CaseBinding {
   };
 }
 
-/**
- * Whether the membership behind this message may change configuration.
- *
- * An unparseable role is not a permission: it fails closed.
- */
-/** The parsed role, or the least role when it cannot be parsed. */
 function slackOperatorRole(role: string): ControlRole {
   const parsed = parseControlRole(role);
   return parsed.ok ? parsed.value : "viewer";
@@ -268,7 +239,6 @@ function slackOperatorMayConfigure(role: string): boolean {
   return parsed.ok && roleMayConfigure(parsed.value);
 }
 
-/** Where the operator can see the same setup in the Portal. */
 function portalAgentsUrl(env: Env, organisationId: string): string {
   return `${requirePublicOrigin(env.PANTRY_PUBLIC_ORIGIN)}/portal/pantry/${encodeURIComponent(organisationId)}/agents`;
 }
@@ -302,7 +272,6 @@ async function processAcceptedSlackCaseMessage(
   ) {
     return { kind: "rejected", reason: "slack_case_target_mismatch" };
   }
-  // The Connector admitted this scope against the directory for this item.
   if (
     scope.organisationId !== body.organisationId ||
     !samePlacement(scope.placement, body.target.placement)
@@ -310,12 +279,6 @@ async function processAcceptedSlackCaseMessage(
     return { kind: "rejected", reason: "organisation_placement_conflict" };
   }
   const preparationStartedAt = Date.now();
-  // These steps read the organisation's records and need only the scope, so
-  // they share one wait. Each keeps its own result and its own place in the
-  // order of refusals below. The authority's reads start beside the policy
-  // load, and the compile then compares the loaded version with the current
-  // one. The Case lookup creates nothing. A thread's first message has no
-  // Case to find, so it skips the lookup.
   const repliesToCase = body.event.messageTs !== body.event.threadTs;
   const policyLoad = loadOrganisationPolicyOrDefaultDeny({
     bindings: { db: scope.database, kv: env.POLICY_KV },
@@ -372,9 +335,6 @@ async function processAcceptedSlackCaseMessage(
   if (!workspace.value.ok) {
     return retry(body.receivedAt, workspace.value.error.code);
   }
-  // One canonical message owns every part. Its views replace the four text
-  // fields the Actor path used to derive separately, so the prompt, purpose,
-  // context query, and accepted digest cannot disagree.
   const canonical = buildSlackUserMessage(body.event, attachments.value);
   if (!canonical.ok) {
     return {
@@ -397,8 +357,6 @@ async function processAcceptedSlackCaseMessage(
     receivedAt: body.receivedAt,
   };
   const binding = slackCaseBinding(body);
-  // The first work of a side Case is the agent's brief, not a person's words,
-  // so it is never read as a goal, a configuration answer or a setup request.
   const agentBrief = isSlackSideCaseWork(String(body.event.eventId));
   const goalMessage =
     !agentBrief && isSlackGoalMessage(slackAuthoredText(body.event.authored));
@@ -406,20 +364,6 @@ async function processAcceptedSlackCaseMessage(
     body,
     authority.authorityPartition.digest,
   );
-  // A Case that is not active yet is reserved under the scope the Connector
-  // admitted for this item. The reservation is guarded by the regional fence,
-  // and each new Actor checks the directory itself before it activates.
-  //
-  // A message that will open an agent turn needs a Session too. Its Case and
-  // Session are then created together, so the two new Durable Objects start
-  // at the same time, and their activation is published before the Case is
-  // asked to admit the message. The Session is only an empty Actor until the
-  // Case admits the message: it is initialised after that, and a refused
-  // message is retried with the same Session. A goal message and a message
-  // with no model route open no agent turn and create the Case alone.
-  //
-  // A new pair takes the Connector's warm slots where it has them: a Case and
-  // a Session object that are in memory already (Plan 55F).
   const caseResolutionStartedAt = Date.now();
   let caseActor: CaseActorStub;
   let createdPair: CreatedCaseActors | null = null;
@@ -449,11 +393,6 @@ async function processAcceptedSlackCaseMessage(
   const caseResolutionMs =
     activeCase.elapsedMs +
     (activeCase.value === null ? Date.now() - caseResolutionStartedAt : 0);
-  // Filing the Case under its Project and the Session lookup wait beside
-  // admission. The lookup creates nothing, and it runs only for a Case that
-  // was already active. A goal message opens no Session turn and looks
-  // nothing up. A Session that the lookup finds is called at once, so a
-  // Session that left memory starts while its Case admits the message.
   const [admitted, placed, activeSession] = await Promise.all([
     timed(
       admitOngoingCaseTurn({
@@ -486,7 +425,6 @@ async function processAcceptedSlackCaseMessage(
             namespace: env.SESSION,
             sessionId: partitionTarget.sessionId,
           }).then((found) => {
-            // Nothing waits for this call, and it never rejects.
             if (found !== null)
               void startSessionBeforeItsTurn({
                 env,
@@ -562,17 +500,8 @@ async function processAcceptedSlackCaseMessage(
   if (partitionTarget === null) {
     return { kind: "rejected", reason: "slack_case_identity_invalid" };
   }
-  // The Case is admitted. A new thread already has its Session. An active
-  // Case whose Session is not active yet has it created and published now,
-  // which starts a new Durable Object. The turn's last reads do not depend on
-  // it, so they share its wait: whether the message settles a change awaiting
-  // confirmation, the turn's context, and the agent profile. A message
-  // admitted before the identity was carried has none, so it cannot settle a
-  // change.
   const lastReadsStartedAt = Date.now();
   const authoredText = slackAuthoredText(body.event.authored);
-  // The language that the linked Pantry person chose (Plan 101, D8): one
-  // read of the directory beside the others. English is the default.
   const answerLanguageRead =
     body.userId === null
       ? Promise.resolve(DEFAULT_LANGUAGE)
@@ -584,8 +513,7 @@ async function processAcceptedSlackCaseMessage(
         : activeCase.value !== null &&
             activeSession !== null &&
             activeSession.value !== null
-          ? // Both Actors are already active, so there is nothing to publish.
-            Promise.resolve<CreatedCaseActors>({
+          ? Promise.resolve<CreatedCaseActors>({
               kind: "ready",
               caseActor,
               caseRoute: activeCase.value.route,
@@ -612,9 +540,6 @@ async function processAcceptedSlackCaseMessage(
             operator: {
               userId: body.userId,
               personId: body.principalId,
-              // Ingress admits operators, but changing configuration takes admin —
-              // the same question the Portal's configuration route asks, asked of
-              // the same rank table so the two surfaces cannot drift apart.
               commandPermitted: slackOperatorMayConfigure(
                 body.requestAuthority.role,
               ),
@@ -637,7 +562,6 @@ async function processAcceptedSlackCaseMessage(
         query: views.contextQuery,
         now: body.receivedAt,
         tailReader: caseActor,
-        // No verified subject is in scope, so no Memory scope can match.
         memoryReader: turnMemoryReaderWithoutSubjects(),
       }),
     ),
@@ -657,8 +581,6 @@ async function processAcceptedSlackCaseMessage(
     ),
   ]);
   const answerLanguage = await answerLanguageRead;
-  // A settled change or a setup handoff answers the message. It opens no
-  // agent turn, so its context and profile are dropped and nothing is pinned.
   if (configuration.value.kind !== "not_a_configuration_reply") {
     const delivered = await deliverConfigurationOutcome({
       connector,
@@ -678,7 +600,6 @@ async function processAcceptedSlackCaseMessage(
   if (!context.value.ok) {
     return retry(body.receivedAt, context.value.error.code);
   }
-  // The message opens an agent turn, so a first agent selection is pinned now.
   const pinStartedAt = Date.now();
   const profileResolution = await pinCaseTurnAgentProfile(scope, profile.value);
   traceLog("slack.case_turn_prepared", {
@@ -689,9 +610,6 @@ async function processAcceptedSlackCaseMessage(
     session_id: partitionTarget.sessionId,
     turn_id: `turn_${ingress.ingressId}`,
     elapsed_ms: Date.now() - body.receivedAt,
-    // The record reads overlap each other, and the actor lookups overlap
-    // admission. Each figure is that step's own duration, so they do not add
-    // up to the elapsed time.
     workspace_load_ms: workspace.elapsedMs,
     authority_prepare_ms: turnAuthority.elapsedMs,
     case_admission_ms: admitted.elapsedMs,
@@ -699,13 +617,10 @@ async function processAcceptedSlackCaseMessage(
     actor_resolution_ms: actorResolutionMs,
     context_assembly_ms: context.elapsedMs,
     overlapped_wait_ms: recordsReadAt - preparationStartedAt,
-    // Set when this turn created an Actor. An activation is the call as this
-    // Connector saw it, so a new Actor's figure includes its start.
     actor_reservation_ms: actors.creation?.reservationMs ?? null,
     case_activation_ms: actors.creation?.caseActivationMs ?? null,
     session_activation_ms: actors.creation?.sessionActivationMs ?? null,
     actor_publication_ms: actors.creation?.publicationMs ?? null,
-    // Whether the new Actors ran on the Connector's warm slots.
     actor_slots: actors.creation?.actorSlots ?? null,
   });
   traceLog("slack.case_agent_setup_timing", {
@@ -742,11 +657,6 @@ async function processAcceptedSlackCaseMessage(
     default:
       return assertNever(profileResolution);
   }
-  // The three Actors of this conversation stay in memory for a reply that
-  // follows soon, and the Connector's warm slots for its next new thread. A
-  // slot that the Connector no longer keeps is emptied after the residency
-  // Actor drops it. The call runs beside the turn, so the turn waits for
-  // nothing more. It never rejects.
   const slots = connector.warmActorSlots.refresh();
   const residency = keepConversationResident({
     env,
@@ -817,8 +727,6 @@ async function processAcceptedSlackCaseMessage(
           reason: `${result.error.source}:${result.error.code}`,
         };
       case "operational": {
-        // A withheld answer is final: part of it is in the thread with its
-        // notice, and the rest may never go there.
         if (result.error.code === WITHHELD_DELIVERY)
           return { kind: "rejected", reason: WITHHELD_DELIVERY };
         if (stoppedByPlatformBalance(result.error.code))
@@ -887,10 +795,6 @@ async function processAcceptedSlackCaseMessage(
   }
 }
 
-/**
- * Tells the thread why the request stopped and where an owner can change
- * that. The stream posts no generic failure text for such a stop.
- */
 async function deliverStopNotice(
   input: Readonly<{
     connector: OngoingCaseWalkingConnector;
@@ -984,14 +888,6 @@ async function deliverEmailReviewNotice(
   }
 }
 
-/**
- * Run one accepted Slack message. The Connector passes the execution scope it
- * admitted against the directory for this item, and no other.
- */
-/**
- * Run one claimed Slack message. `attempt` is the number of this claim of
- * the message, from 1.
- */
 export async function processScheduledSlackCaseMessage(
   env: Env,
   body: SlackCaseCommand,
@@ -1009,10 +905,6 @@ export async function processScheduledSlackCaseMessage(
       connector,
       scope,
     );
-  // Deferred work keeps its requester's authority from when it was queued.
-  // An Access change since then advances the configuration version, which
-  // supersedes that authority, so it is read again for the same person. A
-  // requester who has left gets no turn.
   let authority: Awaited<ReturnType<typeof refreshSlackRequestAuthority>>;
   try {
     authority = await refreshSlackRequestAuthority(
@@ -1103,7 +995,6 @@ async function ingestCaseAttachments(
 
   switch (batch.state) {
     case "committed":
-      // Batch-atomic: the agent sees every file or none of them.
       return { kind: "ready", value: batch.attachments };
     case "retryable_failure":
       return retry(body.receivedAt, `slack_attachment_${batch.failure.code}`);
@@ -1114,13 +1005,6 @@ async function ingestCaseAttachments(
   }
 }
 
-/**
- * Tell the thread why the files of a message were refused, and settle the
- * message as rejected: no agent turn starts on part of its input. The notice
- * is fixed platform text with the rule, its limit and the file name that the
- * sender gave. Its delivery identity names the message, so a repeated claim
- * posts once. A delivery that Slack defers tries again with the next claim.
- */
 async function tellAttachmentsRefused(
   body: SlackCaseCommand,
   rejection: AttachmentRejection,
@@ -1140,7 +1024,6 @@ async function tellAttachmentsRefused(
     : told;
 }
 
-/** The notice that a person reads when the files of a message are refused. */
 function attachmentRefusalText(
   body: SlackCaseCommand,
   rejection: AttachmentRejection,
@@ -1178,11 +1061,6 @@ function mebibytes(bytes: number): string {
   return `${Math.floor(bytes / (1024 * 1024))} MiB`;
 }
 
-/**
- * The reason that the Connector records for a refused batch. The applied
- * limit travels with it, so the record says what the rule was, not just that
- * a rule was broken.
- */
 function describeAttachmentRejection(rejection: AttachmentRejection): string {
   switch (rejection.code) {
     case "file_count_exceeded":
@@ -1225,14 +1103,12 @@ function partitionSlackTarget(
   };
 }
 
-/** The Case and Session a turn runs on, with the cost of creating them. */
 type CreatedCaseActors = {
   readonly kind: "ready";
   readonly caseActor: CaseActorStub;
   readonly caseRoute: SessionActorRoute;
   readonly session: SessionActorStub;
   readonly sessionRoute: SessionActorRoute;
-  /** Null when both Actors were found active and nothing was created. */
   readonly creation:
     | (ActorPairResolutionTiming & {
         readonly publicationMs: number;
@@ -1241,16 +1117,6 @@ type CreatedCaseActors = {
     | null;
 };
 
-/**
- * Create the Case and its Session where either is missing, and publish the
- * activation. The publication keeps its own directory check.
- *
- * A new Actor takes a warm slot of the Connector when it has one. An Actor
- * whose registry row exists keeps its own name, and its slot goes back to the
- * store. A slot goes back only when the reservation shows that no row took
- * it: after a failure the Connector does not know, so it uses the slot no
- * more.
- */
 async function createCaseActors(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -1289,7 +1155,6 @@ async function createCaseActors(
   };
 }
 
-/** The slots that the pair's registry rows name. */
 function usedWarmSlots(
   slots: { readonly case: WarmActorSlot; readonly session: WarmActorSlot },
   routes: {
@@ -1307,11 +1172,6 @@ function usedWarmSlots(
   return used;
 }
 
-/**
- * Reserve and activate the Case and its Session under the scope the Connector
- * admitted for this item. Each new Actor checks the directory itself before
- * it activates, and the caller publishes the activations afterwards.
- */
 async function resolveCaseActors(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -1362,7 +1222,6 @@ async function resolveCaseActors(
     : retry(now, actors.error.code);
 }
 
-/** A step's result with the time that step alone took. */
 async function timed<T>(
   step: Promise<T>,
 ): Promise<{ readonly value: T; readonly elapsedMs: number }> {

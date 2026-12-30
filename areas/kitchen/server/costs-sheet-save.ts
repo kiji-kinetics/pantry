@@ -1,16 +1,3 @@
-/**
- * The save of the whole sheet of the Costs & margins page. The single saves
- * (one pack price, one lot cost, the plan) are operations
- * (`operations/costs.ts`).
- *
- * A sheet save checks every refusal before its first write. Then it writes the
- * offer prices, the pack terms and the recipe quantities (Plan 109) to
- * Commerce, one record at a time, and the lot costs and the plan in one D1
- * batch. Commerce writes are not undone when
- * a later step fails: the save settles the draft cells of each record that
- * saved and names those records in its refusal, so the page shows what saved
- * and a retry sends only the rest.
- */
 import {
   commerceCommandInput,
   type CommerceAdminClient,
@@ -55,10 +42,6 @@ import {
   saveRecipeWrites,
 } from "./costs-recipe-save";
 
-/**
- * Removes the draft cells of saved records from the shared sheet. It reports
- * its own failure: a save that applied stays saved.
- */
 export type CostsSheetSettlement = (
   cellKeys: readonly string[],
   clearPriceCells: boolean,
@@ -87,7 +70,6 @@ export type CostsSaveRefusal =
       detail: string;
     }>;
 
-/** A refused sheet save, with the records that saved before the refusal. */
 type CostsSheetSaveError = CostsSaveRefusal &
   Readonly<{ saved: CostsSheetSaved }>;
 
@@ -101,7 +83,6 @@ type CommerceContext = Readonly<{
   idempotencyKey: string;
   nowMs: number;
   settle: CostsSheetSettlement;
-  /** Tells the open Recipes pages of the recipes with a new revision. */
   recipesChanged(recipeIds: readonly string[]): Promise<void>;
 }>;
 
@@ -223,11 +204,6 @@ type RowSaves = Readonly<{
   cellKeys: readonly string[];
 }>;
 
-/**
- * Every refusal of a sheet save that a read can find: the offers, the stock
- * items of the pack terms, the lots, the plan products, and the lot and plan
- * revisions. It writes nothing.
- */
 async function checkCostsSheet(
   input: CommerceContext & Readonly<{ sheet: CostsSheetWrite }>,
 ): Promise<
@@ -320,11 +296,6 @@ async function checkCostsSheet(
   };
 }
 
-/**
- * Applies the lot and plan rows in one batch. The guards come first, so a row
- * that another save changed after the check fails the batch and no row of the
- * batch applies.
- */
 async function writeRowSaves(
   input: Pick<CommerceContext, "db" | "organisationId">,
   saves: readonly PreparedRowSave<unknown>[],
@@ -435,7 +406,6 @@ function supplyRefusal(
   switch (saved.code) {
     case "supply_cost_changed":
       return { code: "stale_resource_revision" };
-    // The sheet names the records that saved; a retry sends the rest.
     case "commerce_unconfirmed":
       return { code: "commerce_unavailable" };
     case "supply_cost_invalid":

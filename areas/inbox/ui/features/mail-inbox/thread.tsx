@@ -26,14 +26,9 @@ const THREAD_TEXT = defineMessages({
 
 type ThreadText = (typeof THREAD_TEXT)["en"];
 
-/**
- * The fixed text that the mailbox sends when a reply waits for review. The
- * platform owns it in `email-case-processing.ts`.
- */
 const MAIL_ACKNOWLEDGEMENT =
   "Thanks for your email. We've received your message and will get back to you shortly.";
 
-/** What the conversation knows about the reply draft that waits in its thread. */
 export type MailThreadDraft =
   | Readonly<{ kind: "none"; body?: never }>
   | Readonly<{ kind: "unread"; body?: never }>
@@ -41,16 +36,10 @@ export type MailThreadDraft =
 
 type Props = Readonly<{
   messages: readonly MailInboxThreadMessage[];
-  /** The addresses that the mailbox sends from. */
   addresses: readonly string[];
   draft: MailThreadDraft;
 }>;
 
-/**
- * The messages of one thread, as a conversation. The automatic acknowledgement
- * is one line that opens. The Gmail draft of the reply is not a message: the
- * reply box shows it.
- */
 export function MailThreadMessages(props: Props): React.ReactNode {
   const text = useMessages(THREAD_TEXT);
   return visibleThreadMessages(props).map(
@@ -58,12 +47,6 @@ export function MailThreadMessages(props: Props): React.ReactNode {
   );
 }
 
-/**
- * A thread read carries no Gmail labels. The draft is the last message whose
- * text is the draft's text: the platform reads both from the same Gmail
- * message. Until the page knows that text, a last message from the mailbox
- * stays back, so that the draft does not show as mail first.
- */
 function visibleThreadMessages(
   props: Props,
 ): readonly MailInboxThreadMessage[] {
@@ -91,7 +74,6 @@ function visibleThreadMessages(
   }
 }
 
-/** A draft that Gmail has not sent can lack a sender. */
 function mayBeDraft(
   message: MailInboxThreadMessage,
   addresses: readonly string[],
@@ -112,10 +94,6 @@ function isFromMailbox(
   return false;
 }
 
-/**
- * The address that the conversation answers: the sender of its newest message
- * that is not from the mailbox. Null when that message names no address.
- */
 export function conversationSender(
   messages: readonly MailInboxThreadMessage[],
   addresses: readonly string[],
@@ -134,13 +112,11 @@ export function conversationSender(
   return null;
 }
 
-/** The address of a `From` header, with or without a display name. */
 function senderAddress(from: string): string {
   const bracketed = /<([^<>]+)>\s*$/u.exec(from);
   return (bracketed?.[1] ?? from).trim().toLowerCase();
 }
 
-/** The acknowledgement has one fixed text, so the text alone identifies it. */
 function isAcknowledgement(message: MailInboxThreadMessage): boolean {
   return oneLine(message.body) === MAIL_ACKNOWLEDGEMENT;
 }
@@ -167,7 +143,6 @@ function renderThreadMessage(
         {renderTime(message)}
       </p>
     );
-  // A later reply's history repeats the messages above it in this thread.
   const historyInThread = index > 0;
   if (isFromMailbox(message, addresses))
     return (
@@ -198,7 +173,6 @@ function renderThreadMessage(
   );
 }
 
-/** A `From` header as Gmail shows it: the name, then the address. */
 export function senderParts(
   from: string,
 ): Readonly<{ name: string; address: string | null }> {
@@ -246,19 +220,9 @@ function renderBody(
   );
 }
 
-/**
- * A web address in mail text, bare or as Gmail writes a link in plain text:
- * `Terms of Service<https://…>`.
- */
 const WEB_ADDRESS = /<?(https?:\/\/[^\s<>"]+)>?/gu;
-/** Punctuation that ends a sentence, not the address. */
 const ADDRESS_TAIL = /[.,;:!?)\]]+$/u;
 
-/**
- * The text with each web address as a short link: its host, with the whole
- * address as the link's title. A long tracking address no longer fills the
- * message.
- */
 function linkedText(text: string): React.ReactNode {
   const parts: React.ReactNode[] = [];
   let at = 0;
@@ -298,22 +262,14 @@ function linkedText(text: string): React.ReactNode {
   return parts;
 }
 
-/** Outlook's rule above the earlier mail, or its "Original Message" line. */
 const HISTORY_RULE = /^\s*_{8,}\s*$/u;
 const ORIGINAL_MESSAGE = /^\s*-{2,}\s*Original Message\s*-{2,}\s*$/iu;
 const HEADER_FROM = /^\s*\*?From:\*?\s/iu;
 const HEADER_NEXT = /^\s*\*?(?:Sent|Date|To):\*?\s/iu;
-/** Gmail and Apple Mail: "On …, Name <address> wrote:", maybe on two lines. */
 const ATTRIBUTION_START = /^\s*On\s/u;
 const ATTRIBUTION_END = /\bwrote:\s*$/u;
-/** Gmail in other languages ends its line with the address and a colon. */
 const ADDRESS_ATTRIBUTION = /<[^\s<>@]+@[^\s<>]+>\s*[:：]\s*$/u;
 
-/**
- * A reply carries the earlier mail below it. The thread already shows that
- * mail, so a later reply leaves the history out. With no text before the
- * history, all of the text is the message.
- */
 function splitQuotedHistory(
   body: string,
 ): Readonly<{ own: string; quoted: string | null }> {
@@ -322,7 +278,6 @@ function splitQuotedHistory(
     if (!startsHistory(lines, index)) continue;
     const own = lines.slice(0, index).join("\n").trimEnd();
     if (own.trim() === "") break;
-    // The fold draws its own edge, so Outlook's rule goes.
     const start = HISTORY_RULE.test(lines[index] ?? "") ? index + 1 : index;
     return { own, quoted: lines.slice(start).join("\n").trim() };
   }
@@ -341,7 +296,6 @@ function startsHistory(lines: readonly string[], index: number): boolean {
   if (HEADER_FROM.test(line)) return HEADER_NEXT.test(next);
   if (ATTRIBUTION_START.test(line))
     return ATTRIBUTION_END.test(line) || ATTRIBUTION_END.test(next);
-  // A block of "> " lines that ends the mail.
   return line.startsWith(">") && lines.slice(index).every(isQuoteOrBlank);
 }
 
@@ -360,7 +314,6 @@ export function formatMailDate(timestamp: number): string {
   }).format(timestamp);
 }
 
-/** As Gmail: the time for today, the day for this year, else the date. */
 export function formatListDate(timestamp: number): string {
   const date = new Date(timestamp);
   const now = new Date();

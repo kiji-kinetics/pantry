@@ -36,10 +36,6 @@ import type {
 
 export type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 
-/**
- * A stored proposal, for the person who asked for it. For another person, and
- * for another recipe, it does not exist: null.
- */
 export async function readOwnWorkflowProposal(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -60,11 +56,6 @@ type PreparedWorkflowProposal =
   | Readonly<{ kind: "ready"; command: WorkflowChangeCommand }>
   | Readonly<{ kind: "refused"; message: string }>;
 
-/**
- * The checks of a proposal, and its exact content in the store. A refusal stores
- * nothing. The result must pass the engine's admission, and a step that a person
- * changed in the shared draft stays theirs.
- */
 export async function prepareWorkflowProposal(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -169,10 +160,6 @@ function problemText(
     .join(" ");
 }
 
-/**
- * Applies an approved proposal. A retry after a lost process reaches the first check
- * again: the revision is already there, and only the draft and the signal repeat.
- */
 export async function applyApprovedWorkflowChange(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -251,7 +238,6 @@ export async function applyApprovedWorkflowChange(
   return { kind: "applied", receipt };
 }
 
-/** Reads a proposed change from a request body or a stored draft row. */
 export function parseWorkflowChangeCommand(
   raw: unknown,
 ): WorkflowChangeCommand | null {

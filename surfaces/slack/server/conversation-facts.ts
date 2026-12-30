@@ -21,17 +21,11 @@ import type { SlackConversationFact } from "@kiji-kinetics/authority/slack/surfa
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
-/** What Slack says about one conversation, read at most once in this time. */
 const FACT_MAX_AGE_MS = 5 * 60 * 1000;
 const MEMBER_PAGE_LIMIT = 200;
 const MEMBER_PAGES = 5;
 
 
-/**
- * Reads the facts of a connected conversation, from Slack when the stored
- * ones are old. If Slack does not answer, the old facts stay in use. Null
- * means that Pantry has never had an answer, so nothing is known.
- */
 export async function readSlackConversationFact(
   env: Env,
   database: OrganisationDatabase,
@@ -91,14 +85,6 @@ export async function readSlackConversationFact(
   return fresh;
 }
 
-/**
- * Whether a delivery of this label to this conversation reaches people of
- * another company, when that matters. Content that names the destination goes
- * back to it, and private content from elsewhere stops at the exit, so only
- * internal content from elsewhere needs the answer. An ordinary turn in a
- * channel makes no read here. A conversation with no known answer counts as
- * outside, so a Slack failure cannot send internal content out.
- */
 export async function slackConversationReachesOutside(
   env: Env,
   authority: RequestAuthority,

@@ -20,11 +20,6 @@ export function playbackAvailable(state: SimulatorState): boolean {
   return simulatorPlaybackSnapshot(state).end > 0;
 }
 
-/**
- * The state at the live playback time. While a run plays, React state holds
- * only a coarse time, so a playback action and a capture of the surface start
- * from the time that the person sees.
- */
 export function withLiveTime(
   state: SimulatorState,
   time: number,
@@ -116,7 +111,6 @@ export function applyPlaybackAction(
   }
 }
 
-// The page chooses the events of the open view; the package finds the next.
 function nextPlaybackEvent(state: SimulatorState): number {
   const snapshot = simulatorPlaybackSnapshot(state);
   if (state.workspace.kind === "production") {

@@ -44,13 +44,6 @@ export type CommerceActionFollowUp =
   | Readonly<{ kind: "pending"; retryAt: number; code?: never }>
   | Readonly<{ kind: "unavailable"; code: string; retryAt?: never }>;
 
-/**
- * What the Slack notice of a decided commerce action came to, as the Portal
- * shows it: `none` when no notice is due or Pantry knows of none, `waiting`
- * when Slack did not answer, `refused` with Slack's reason. A change that a
- * person proposed in the Portal keeps this state; another change reports it
- * only in the answer of its run.
- */
 export type CommerceActionSlackNotice =
   | Readonly<{ state: "none" }>
   | Readonly<{ state: "sent" }>
@@ -70,10 +63,6 @@ export type SupplierCreation = Readonly<{
   minimumOrderUnit: string | null;
   purchasingNotes: string | null;
   inventoryItemIds: readonly string[];
-  /**
-   * The qualified-invoice registration number in its plain form, "T" and 13
-   * digits (`normalizeInvoiceRegistrationNumber`), or null.
-   */
   invoiceRegistrationNumber: string | null;
 }>;
 

@@ -105,7 +105,6 @@ function decision(at: number) {
   return { reviewerPersonId: REVIEWER, commandId: `seed_${at}`, decidedAt: at };
 }
 
-/** A message of a person in a Portal chat, which a taught memory cites. */
 const INSTRUCTION = {
   kind: "operator_instruction",
   caseId: "case_preview_reorder_flour",
@@ -232,7 +231,6 @@ function refuse(code: string): never {
   });
 }
 
-/** A small stand-in for the Memory store, enough to exercise the page. */
 function apply(command: MemoryCommand): unknown {
   const memory = memories.find((item) => item.memoryId === command.memoryId);
   if (memory === undefined) return refuse("memory_unavailable");
@@ -482,7 +480,6 @@ let evals: readonly EvalView[] =
 
 const CANDIDATE_MEMORY = { memoryId: "memory_preview_delivery", revision: 2 };
 
-/** The tasks a finished preview run reports: the proposal fixes one scenario. */
 function settledTasks(run: EvalRunView): readonly EvalTaskResult[] {
   const tasks: EvalTaskResult[] = [];
   for (const entry of CUTOFF_SCENARIOS)
@@ -625,7 +622,6 @@ let evalRuns: readonly EvalRunView[] =
         ),
       ];
 
-/** A run in progress finishes on the second read after it started. */
 const runReads = new Map<string, number>();
 
 function readRuns(evalId: string): readonly EvalRunView[] {
@@ -652,7 +648,6 @@ function applyEval(command: EvalCommand): unknown {
             ...target,
             headRevision: revision,
             revisions: [
-              // A person's edit replaces an open candidate.
               ...target.revisions.map((current): EvalRevisionView => {
                 if (current.kind !== "candidate") return current;
                 const { kind: _kind, ...rest } = current;
@@ -730,7 +725,6 @@ function applyEval(command: EvalCommand): unknown {
   };
 }
 
-/** What the Tests page sends with a run operation (FND-12). */
 type RunInput = Readonly<{
   testId: string;
   runId?: string;
@@ -794,9 +788,6 @@ function applyRun(
   return { testId: input.testId, runId: run.runId, caseId: run.caseId };
 }
 
-// With `?organisation=<id>` the page uses the control routes of the Worker
-// The playbooks and agents of the sample Organisation. The Brain page lists
-// them and changes neither.
 const OPERATIONS: AgentOperationsSnapshot = {
   ...EMPTY_AGENT_OPERATIONS_SNAPSHOT,
   definitions: [
@@ -856,8 +847,6 @@ const OPERATIONS: AgentOperationsSnapshot = {
   ],
 };
 
-// behind this server, under the browser's own session. A browser journey
-// drives it that way. Without it the page runs on the sample store above.
 const liveOrganisationId = params.get("organisation");
 const transport: BrainTransport =
   liveOrganisationId !== null
@@ -960,19 +949,11 @@ const transport: BrainTransport =
           applyRun(operation, input as RunInput),
       };
 
-/**
- * The Brain page inside the Portal's own frame, so that the preview shows the
- * count on the Brain entry of the navigation as the Portal shows it.
- */
 const CHAT_PATH = "/portal/preview/cafe/chat";
 const PREVIEW_PAGE = `${window.location.pathname}${window.location.search}`;
 
-// The sample page opens the sample chat of the chat preview, which answers
-// from the page itself. A live organisation keeps its real requests, and its
-// fixture has no chat to open.
 if (liveOrganisationId === null) installChatPreviewFetch();
 
-/** Where the chat returns to: the page that opened it, as the Portal does. */
 function chatReturnPath(state: unknown): string {
   return typeof state === "object" &&
     state !== null &&
@@ -1056,9 +1037,6 @@ function PreviewApp(): React.ReactNode {
         description="Review what the agents have learned and decide what they may use."
       />
       <BrainRoute
-        // Activity is the second tab of the Agents page, not of Knowledge. The
-        // Portal shows each section as its own page, so a change of section
-        // mounts the route again with the address of the new page.
         key={section}
         section={section}
         skills={<p>The Skills view opens here.</p>}

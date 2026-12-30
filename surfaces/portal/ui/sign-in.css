@@ -1,5 +1,3 @@
-/* The sign-in page: the sign-in column and the story column with the
-   theme texture. One column below 760px. */
 #signin-title[tabindex="-1"]:focus,
 #signin-title[tabindex="-1"]:focus-visible {
   outline: none;

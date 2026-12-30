@@ -512,6 +512,9 @@ returns `no-store` JSON.
 4. A send that Gmail does not confirm stays `send_indeterminate`. A later approve only
    looks for the Message-ID.
 
+Reject refuses a reply that Pantry sent or tried to send (`email_reply_send_started`,
+409). The Case then keeps its state.
+
 **The shared reply draft.** The draft opens from the current Gmail version. An owner or
 admin edits; another member with the mailbox grant reads. **Save draft**
 (`saveMailReplyDraft`) makes version `currentVersion + 1` through the Connector. When
@@ -642,10 +645,10 @@ exact Case and body, and the customer gets nothing before the Allow.
 
 ## Sources
 
-- [Plan 83](../../../history/plan-83-one-inbox.md). Where it differs from the code, this spec
+- Plan 83. Where it differs from the code, this spec
   follows the code. Its evidence in the archive:
   [the evidence report](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-83/report.md).
-  Background: [Plan 89](../../../history/plan-89-outside-written-content.md) and
+  Background: Plan 89 and
   [FND-07](../../foundation/07-information-flow.md). Plans 29, 32 and 40D are in
   [the archive](https://github.com/seams-tech/pantry-history/tree/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs).
 - E2E journeys in `workers/platform/tests/e2e/`: `inbox-whatsapp.test.ts`,

@@ -1,12 +1,3 @@
-// Pantry, installed on the café as an app, reads the event feed with its own
-// consumer `pantry` beside another installed app, which reads it with the
-// consumer `books`. Only Pantry's installation and the operator token move
-// Pantry's cursor and settle a delivery: the other app, with every scope, is
-// refused and changes nothing. The other app moves its own cursor, also before
-// Pantry first moves its own, and Pantry still reads every event once, from
-// the first. Pantry rejects a delivery that can never apply, and the operator
-// settles another one. Set PANTRY_FEED_ARTIFACT_DIR to keep the run's
-// evidence; the file repeats byte for byte for the same commit.
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -49,20 +40,14 @@ async function pantryFeed(): Promise<void> {
     const first = await readAll(admin, start);
     expect(first.length).toBeGreaterThan(0);
 
-    // 1. Nobody else moves Pantry's cursor or settles a delivery, before
-    // Pantry has moved its cursor for the first time.
     const before = await attemptAll(others, first);
     expect(before).toEqual(allRefused(others, ATTEMPTS));
 
-    // 2. The other app reads everything with its own consumer. Pantry still
-    // starts at the first event.
     const head = last(first).cursor;
     expect(await move(others.otherApp, BOOKS, head)).toBe(head);
     expect(await cursorOf(pantry, PANTRY)).toBe(start);
     expect(await cursorOf(others.otherApp, BOOKS)).toBe(head);
 
-    // 3. Pantry reads the same events, rejects one that can never apply, and
-    // moves its cursor to the last one.
     const rejected = await required(
       pantry.acknowledgeDelivery(
         settlement(first[0], { reason: "unknown_product" }),
@@ -72,14 +57,11 @@ async function pantryFeed(): Promise<void> {
     const applied = await readAll(pantry, start);
     expect(applied).toEqual(first);
     expect(await move(pantry, PANTRY, head)).toBe(head);
-    // Both readers passed these events, so they count as acknowledged.
     const passed = await required(
       pantry.acknowledgeDelivery(settlement(last(first))),
     );
     expect(passed.outcome).toBe("already_acknowledged");
 
-    // 4. More orders come. Nobody else moves the cursor past them or settles
-    // them, and Pantry reads them once.
     await order("kai");
     await order("noa");
     const second = await readAll(admin, head);
@@ -101,7 +83,6 @@ async function pantryFeed(): Promise<void> {
     );
     expect(await move(pantry, PANTRY, end)).toBe(end);
 
-    // 5. The operator may move Pantry's cursor, and each reader may read it.
     await order("lea");
     const third = last(await readAll(admin, end)).cursor;
     expect(await move(admin, PANTRY, third)).toBe(third);
@@ -126,7 +107,6 @@ async function pantryFeed(): Promise<void> {
 
 type FeedEvent = Readonly<{ eventId: string; kind: string; cursor: string }>;
 
-/** What the others answer to a write of Pantry's cursor and of a delivery. */
 function attemptAll(
   callers: Readonly<Record<string, CommerceAdminClient>>,
   events: readonly FeedEvent[],
@@ -184,7 +164,6 @@ async function move(
   ).cursor;
 }
 
-/** Every event after `after`, as a reader sees it. */
 async function readAll(
   reader: CommerceAdminClient,
   after: string,

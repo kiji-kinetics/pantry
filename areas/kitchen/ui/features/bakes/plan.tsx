@@ -46,7 +46,6 @@ import {
 
 type PlanText = BakesText["plan"];
 
-/** What a person does with one suggestion: Accept, Keep or Change price. */
 type PlanWrite = "accept" | "keep" | "price";
 
 type PlanWriteInput = Readonly<{
@@ -55,34 +54,16 @@ type PlanWriteInput = Readonly<{
   plan: Pick<BakePlan, "weekday" | "timeZone">;
 }>;
 
-/** The state of the writes of one row, for its buttons and its drawer. */
 type PlanRowWrites = Readonly<{
   busy: boolean;
-  /** The price proposal of the row went out; its card waits for approval. */
-  /** The end of the price step of this row. Null: no step yet. */
   sent: "changed" | "asked" | null;
   problem: string | null;
-  /**
-   * The permission that refused the last write, for example the right to
-   * propose a Commerce action (D12); an owner or admin allows it in place.
-   */
   permission: PermissionRequired | null;
   act: (write: PlanWrite) => void;
-  /** Runs the refused write again, after the permission is allowed. */
   retry: () => void;
   dismiss: () => void;
 }>;
 
-/**
- * Plan 106 phase 2: the Tomorrow view of the Bakes page. One list for the sale
- * day of the plan (tomorrow), one row for each product with a level: the
- * last same weekdays as one short line, the level, and the suggested level
- * or price. An admin or the owner accepts or keeps each suggestion; Accept
- * all sends one request for each row on the screen. The lines above the list
- * give the money of the last 4 weeks and the deadlines; the lines below give
- * the oven and what accepted steps earned. A row opens its reasons in a
- * drawer.
- */
 export function PlanView(
   props: Readonly<{
     organisationId: string;
@@ -116,8 +97,6 @@ export function PlanView(
       : plan.rows.filter((row) => row.suggestion?.kind === "level");
   const acceptAll = async (): Promise<void> => {
     if (plan === null) return;
-    // One request for each row, one after the other: a row that gives oven
-    // time to another one changes two levels.
     for (const row of levelSteps)
       await writes.run(row.inventoryItemId, { row, write: "accept", plan });
   };
@@ -198,13 +177,9 @@ export function PlanView(
   );
 }
 
-/** The writes of the Tomorrow view, one at a time for each row. */
 function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
   const language = useLanguage();
-  // The idempotency key of each price action, so that a retry of a step
-  // opens the same Commerce action again and not a second one.
   const priceKeys = React.useRef(new Map<string, string>());
-  // The last write of each row, which a retry after a permission runs again.
   const lastWrites = React.useRef(new Map<string, PlanWrite>());
   const [sent, setSent] = React.useState<
     ReadonlyMap<string, "changed" | "asked">
@@ -297,7 +272,6 @@ function usePlanWrites(organisationId: string, settled: () => Promise<void>) {
   return { run: mutation.run, busy: mutation.busy, of };
 }
 
-/** One price step: a new offer revision or a new price is a new step. */
 function priceStepKey(
   inventoryItemId: string,
   action: BakePlanPriceAction,
@@ -379,7 +353,6 @@ function PlanList(
   );
 }
 
-/** "Decide by 16:00 today: Pear pastry." for each deadline still ahead. */
 function deadlineLine(plan: BakePlan, text: PlanText): string | null {
   const groups = new Map<
     string,
@@ -390,7 +363,6 @@ function deadlineLine(plan: BakePlan, text: PlanText): string | null {
     if (decideBy === null || decideBy.passed) continue;
     const key = `${decideBy.date} ${decideBy.time}`;
     const group = groups.get(key) ?? {
-      // The plan is for tomorrow, so a deadline before its date is today.
       today: decideBy.date < plan.date,
       time: decideBy.time,
       names: [],
@@ -408,7 +380,6 @@ function deadlineLine(plan: BakePlan, text: PlanText): string | null {
   );
 }
 
-/** The load of each oven, and the products that have no oven time (D10). */
 function ovenLine(
   plan: BakePlan,
   text: PlanText,
@@ -436,7 +407,6 @@ function ovenLine(
   };
 }
 
-/** The small line below the change: its first date, the oven, a Keep. */
 function changeNote(
   row: BakePlanRow,
   plan: BakePlan,
@@ -459,7 +429,6 @@ function changeNote(
   return notes.length === 0 ? null : notes.join(" · ");
 }
 
-/** The tone of a state line: amber for a sell-out or leftovers, green on target. */
 function stateTone(state: BakePlanRow["state"]): string | undefined {
   switch (state.kind) {
     case "sold_out":
@@ -524,7 +493,6 @@ function PlanRowItem(
   );
 }
 
-/** Accept (or Change price) and Keep, in a row and in its drawer. */
 function PlanRowActions(
   props: Readonly<{
     row: BakePlanRow;

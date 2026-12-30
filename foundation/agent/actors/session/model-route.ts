@@ -32,12 +32,6 @@ import { resolveOrganisationModelCredentialForRoute } from "@kiji-kinetics/autho
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 
-/**
- * The lease reads the placement fence once, here. Its key resolver reads the
- * key and nothing else, so every holder must wrap the lease with
- * `admittedSessionModelRoute`, which checks admission after each key read and
- * before the key is released.
- */
 export async function createEmbeddedHarnessModelRouteLease(input: {
   readonly env: Env;
   readonly scope: OrganisationExecutionScope;
@@ -149,7 +143,6 @@ export async function createEmbeddedHarnessModelRouteLease(input: {
       revision: input.modelRoute.connectionRevision,
       generation: input.modelRoute.authProfileGeneration,
     };
-    // A pin that no longer matches keeps the Codex API; its token read fails.
     const api =
       (await readOrganisationChatGptSignIn(input.scope, pin)) ===
       "chatgpt_agent"
@@ -192,13 +185,7 @@ type ChatGptSubscriptionObserver = {
   readonly scope: OrganisationExecutionScope;
   readonly pin: { readonly revision: number; readonly generation: number };
   readonly api: ChatGptSubscriptionApi;
-  /**
-   * Plan 74B: OpenAI documents no allowance header for "Sign in with
-   * ChatGPT". The first answer of each lease names its `x-` headers, so the
-   * live gate shows if one exists. Names only, never values.
-   */
   headersTraced: boolean;
-  /** Allowance writes follow each other and never delay the model stream. */
   readonly writes: { tail: Promise<void> };
 };
 
@@ -214,7 +201,6 @@ function observeChatGptSubscriptionResponse(
       content_type: response.headers["content-type"] ?? null,
       cf_mitigated: response.headers["cf-mitigated"] ?? null,
       cf_ray: response.headers["cf-ray"] ?? null,
-      // Plan 73: the data centre of the model exit Worker that sent it.
       exit_colo: response.headers[MODEL_EXIT_COLO_HEADER] ?? null,
       api: observer.api,
     });
@@ -254,7 +240,6 @@ function traceChatGptAllowanceFailure(
   });
 }
 
-/** The lease of an Organisation's own key, for each provider. */
 const API_KEY_LEASE_KIND = {
   openai: "organisation_openai_api_key",
   anthropic: "organisation_anthropic_api_key",
@@ -266,10 +251,6 @@ const API_KEY_LEASE_KIND = {
   >
 >;
 
-/**
- * Asks billing if the Organisation may use the key of Kiji. Without an answer
- * the run does not start, as with any other authority that does not answer.
- */
 async function admitPlatformUse(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -354,12 +335,6 @@ async function resolveEmbeddedSessionModelApiKey(
   throw new Error("embedded_harness_model_authority_unavailable");
 }
 
-/**
- * Binds an attachment read into the session's cumulative information flow.
- *
- * The attachment's own digest is the content digest, so the observation names
- * the exact bytes that were read rather than a summary of them.
- */
 export function admittedMessageLinkEgress(
   execution: SessionExecutionAdmission,
   lease: HarnessTurnLease,

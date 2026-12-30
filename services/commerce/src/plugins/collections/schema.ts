@@ -1,7 +1,3 @@
-// The tables of the collections built-in plugin (Plan 77 step 6). The core
-// schema builds them in its fixed order; only this plugin's code names them.
-// Collections: a storefront list of products, with stored, ordered members.
-// Collections: a storefront list of products, with stored, ordered members.
 export const COLLECTION_SCHEMA = `
 CREATE TABLE IF NOT EXISTS collection (
   merchant_id TEXT NOT NULL,

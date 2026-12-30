@@ -1,9 +1,3 @@
-// The shop gateway builds: the computers that they run on, the gateway source that they come
-// from, and the record that ties the two together. build.sh writes the record next to the
-// builds, pack.mjs copies it into the Portal's assets, and a production upload refuses builds
-// whose record names other source than the release. So no deploy ships an old gateway.
-// Usage: node services/shop-gateway/builds.mjs source
-//        node services/shop-gateway/builds.mjs record <builds folder> <source digest at the start>
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +10,6 @@ export const GATEWAY_TARGETS = [
   "x86_64-unknown-linux-musl",
 ];
 
-/** The record of the builds, next to them in `dist` and in the Portal's assets. */
 export const RECORD_FILE = "source.json";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -27,12 +20,6 @@ export function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/**
- * The digest of each input of `cargo build -p shop-gateway`: the workspace manifest and the
- * toolchain, the gateway crate and each crate that it names by path, and the Cargo.lock
- * entries of the crates that it depends on. A change elsewhere in the workspace keeps it, so
- * a Portal release does not rebuild a gateway that did not change.
- */
 export function gatewaySourceDigest() {
   const hash = createHash("sha256");
   const files = [
@@ -48,10 +35,8 @@ export function gatewaySourceDigest() {
   return hash.digest("hex");
 }
 
-/** The gateway crate and each crate that a manifest names by path. */
 function crateFolders(start) {
   const folders = [start];
-  // The loop also visits each folder that it adds.
   for (const folder of folders) {
     const manifest = readFileSync(join(root, folder, "Cargo.toml"), "utf8");
     for (const [, path] of manifest.matchAll(
@@ -64,7 +49,6 @@ function crateFolders(start) {
   return folders;
 }
 
-/** The files of the folders that git tracks or would track, sorted. */
 function sourceFiles(folders) {
   const listed = execFileSync(
     "git",
@@ -87,7 +71,6 @@ function sourceFiles(folders) {
   return [...files].sort();
 }
 
-/** The Cargo.lock entries of the gateway and of each crate that it depends on, sorted. */
 function lockedPackages(lock) {
   const packages = lock
     .split(/^\[\[package\]\]$/mu)
@@ -104,7 +87,6 @@ function lockedPackages(lock) {
     });
   const needed = new Set();
   const visit = (reference) => {
-    // A reference is "name", or "name version" when the lock has two versions.
     const [name, version] = reference.split(" ");
     const matches = packages.filter(
       (item) =>
@@ -123,7 +105,6 @@ function lockedPackages(lock) {
   return [...needed].map((item) => item.entry).sort();
 }
 
-/** Writes the record of the builds in `directory`: their source and the digest of each. */
 export function writeBuildRecord(directory, source) {
   const builds = Object.fromEntries(
     GATEWAY_TARGETS.map((target) => [
@@ -137,10 +118,6 @@ export function writeBuildRecord(directory, source) {
   );
 }
 
-/**
- * Reads a record, or gives null when the text is not one. The live Portal answers a file
- * that it does not have with its own page.
- */
 export function parseBuildRecord(text) {
   let value;
   try {
@@ -162,10 +139,6 @@ export function parseBuildRecord(text) {
   };
 }
 
-/**
- * Why the builds in `directory` are not the builds of `source`, or null when they are: the
- * record names this source, and each build has the digest that the record gives.
- */
 export function buildRecordProblem(directory, source) {
   const file = join(directory, RECORD_FILE);
   const record = existsSync(file)

@@ -1,8 +1,3 @@
-// The return of a sole proprietor (Plan 113 phase 9). The calculation is in
-// the contract (`sole-return.ts`); this module reads what it starts from: the
-// balances at the end of the year, each entry posted in the year, the assets
-// with their write-off and the facts that a person typed. It is a
-// calculation on read and stores nothing.
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import {
   soleReturn,
@@ -15,7 +10,6 @@ import { failure, type BooksResult, type BooksScope } from "./ledger-scope";
 import { readYearAssets } from "./year-assets";
 import { bindBooksYear, readYearEntries } from "./year-books";
 
-/** The source of the entry that the setup of the books posts. */
 const OPENING_SOURCE = "opening";
 const TRANSFERS = "transfers_to_other_accounts";
 const OWNER_DRAWINGS = "owner_drawings";
@@ -31,10 +25,6 @@ function add(totals: Totals, code: string, amount: number): void {
   totals[code] = (totals[code] ?? 0) + amount;
 }
 
-/**
- * 家事消費等 of one entry: the part of its 他勘定振替高 (a credit) that its
- * 事業主貸 (a debit) takes, with the sign of a reversal.
- */
 function householdUseOf(entry: LedgerEntry): number {
   const signed = (code: string) =>
     entry.lines.reduce(
@@ -51,7 +41,6 @@ function householdUseOf(entry: LedgerEntry): number {
     : 0;
 }
 
-/** The sums of a year from its posted entries; each amount is debit positive. */
 function yearFlows(entries: readonly LedgerEntry[]) {
   const flows: Totals = {};
   const sales = new Map<number, number>();
@@ -96,7 +85,6 @@ function unsupported(year: string): BooksReturnView {
   };
 }
 
-/** The return of a sole proprietor for one calendar year; it writes nothing. */
 export async function readSoleReturn(
   scope: BooksScope,
   year: string,
@@ -105,8 +93,6 @@ export async function readSoleReturn(
   if (!bound.ok) return bound;
   const { ledger, booksId, state, year: business } = bound.value;
   const { books, accounts } = state;
-  // A company files the corporate return; the income tax of a sole
-  // proprietor is for a calendar year, so its books start the year in January.
   if (books.form !== "sole_proprietor" || books.businessYearStartMonth !== 1)
     return { ok: true, value: unsupported(year) };
   const [balance, entries, assets, stored] = await Promise.all([
@@ -119,8 +105,6 @@ export async function readSoleReturn(
   if (!entries.ok) return entries;
   if (!assets.ok) return assets;
   const sums = yearFlows(entries.value);
-  // The balances at the end, debit positive; the start is the end less the
-  // entries of the year after the opening entry.
   const closing: Totals = {};
   const opening: Totals = {};
   for (const account of accounts) {

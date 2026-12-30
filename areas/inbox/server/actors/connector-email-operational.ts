@@ -349,7 +349,6 @@ export async function editOperationalEmailProposal(
     readonly proposalId: string;
     readonly subject: string;
     readonly body: string;
-    /** The version that the person started from (Refactor 15, refactor 8). */
     readonly expectedVersion?: number | undefined;
     readonly now: number;
   }>,
@@ -370,7 +369,6 @@ export async function editOperationalEmailProposal(
       error: { code: "operational_email_proposal_immutable" },
     };
   }
-  // An edit that started from an older version would replace a newer one.
   if (
     input.expectedVersion !== undefined &&
     input.expectedVersion !== current.version
@@ -907,7 +905,6 @@ async function submitOperationalEmail(
 ): Promise<Response> {
   if (!(await isActorExecutionActive(input.sql, input.scope)))
     throw new Error("connector_placement_conflict");
-  // Purge before issuance so a lost provider response cannot retain readable content.
   input.sql.exec(
     `INSERT INTO connector_email_operational_dispatch (proposal_id, version, rfc_message_id)
      VALUES (?, ?, ?) ON CONFLICT (proposal_id, version) DO UPDATE SET rfc_message_id = excluded.rfc_message_id`,

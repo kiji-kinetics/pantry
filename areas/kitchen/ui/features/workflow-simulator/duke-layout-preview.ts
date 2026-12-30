@@ -162,11 +162,6 @@ function fixedBoxes() {
   return boxes;
 }
 
-/**
- * The equipment choice of the bar: a previous and a next button round the name.
- * It is not a dropdown, because each Portal dropdown is the shared `Select`,
- * and this bar is plain DOM over the canvas.
- */
 class EquipmentPicker {
   readonly element = document.createElement("div");
   readonly buttons = [

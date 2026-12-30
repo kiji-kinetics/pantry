@@ -1,6 +1,5 @@
 import React from "react";
 
-/** One button of a decision. `className` is the class of the page that shows it. */
 export type DecisionButton = Readonly<{
   label: React.ReactNode;
   className?: string;
@@ -8,48 +7,25 @@ export type DecisionButton = Readonly<{
   disabled?: boolean;
 }>;
 
-/**
- * A refusal that asks one more time. The person selects the refusal, and the
- * buttons then show `label` (refuse) and `keepLabel` (go back).
- */
 export type DecisionRefusalConfirm = Readonly<{
   label: React.ReactNode;
   className?: string;
   keepLabel: React.ReactNode;
   keepClassName?: string;
-  /** The name of the group while it asks; the default is `groupLabel`. */
   groupLabel?: string;
-  /** Goes back to the first buttons when the refusal ends. */
   resetWhenDone?: boolean;
 }>;
 
 export type DecisionButtonsProps = Readonly<{
-  /** The answer that allows. Null when this place has no allow button. */
   allow: DecisionButton | null;
-  /** The answer that refuses. Null when the decision has no refusal here. */
   refuse:
     (DecisionButton & Readonly<{ confirm?: DecisionRefusalConfirm }>) | null;
-  /** A control between the two answers, for example Edit. */
   between?: React.ReactNode;
-  /** Every button is disabled while an answer is in progress. */
   disabled: boolean;
-  /**
-   * The class of the group element. Without it the buttons have no element
-   * of their own: they join the row of the page.
-   */
   className?: string;
-  /** The name of the group. With a name, the element has the group role. */
   groupLabel?: string;
 }>;
 
-/**
- * The buttons of one decision that waits for a person: allow, then refuse
- * (Refactor 17, step A2.1). Each place that shows a decision uses this
- * component with its own classes. One kind of decision has one set of
- * labels in every place, and the area that owns the decision owns its
- * labels. The component knows no area and no label. It owns the second
- * question of a refusal.
- */
 export function DecisionButtons(props: DecisionButtonsProps): React.ReactNode {
   const [confirming, setConfirming] = React.useState(false);
   const confirm = props.refuse?.confirm;

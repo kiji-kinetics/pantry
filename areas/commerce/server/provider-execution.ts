@@ -81,7 +81,6 @@ type ApprovedCommerceActionEntry = VariantBy<
   "executing" | "indeterminate"
 >;
 
-/** One approved action on an engine record, with what its call needs. */
 type ApprovedEngineInput = Readonly<{
   env: Env;
   scope: OrganisationExecutionScope;
@@ -142,8 +141,6 @@ export async function validateCommerceActionAuthorityBeforeExecution(
   return validateEngineActionAuthority(input.scope, input.action);
 }
 
-// An engine action has no projection. The commerce system that the proposal
-// named must still be Pantry Commerce, on the same account and revision.
 async function validateEngineActionAuthority(
   scope: OrganisationExecutionScope,
   action: LedgerCanonicalAction,
@@ -251,9 +248,6 @@ export async function reconcileCommerceProviderAction(
   const path = parseCommerceActionPath(input.action.action);
   if (!path.ok) return path;
   if (isEngineAction(path.value)) {
-    // The merchant revision moves after a commit, so the receipt under the
-    // action's key, or the record itself, decides. With none, the action may
-    // run again.
     const outcome = await runApprovedEngineAction(
       { ...input, fetcher: input.fetcher },
       path.value,
@@ -345,11 +339,6 @@ type CommerceTrackingAttachmentResult =
   | Readonly<{ kind: "absent" }>
   | Readonly<{ kind: "indeterminate" }>;
 
-/**
- * Publishes the menu that the approval signed. Commerce checks the menu
- * revision and each offer and plan revision at commit, so a menu that the
- * shop changed since the proposal is refused there.
- */
 async function publishApprovedCafeMenu(
   input: Readonly<{
     env: Env;
@@ -388,14 +377,12 @@ async function publishApprovedCafeMenu(
   const client = createCommerceClient(input.env, input.fetcher, {
     kind: "organisation",
     organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
     actor: String(input.action.approval.principal.personId),
   });
   if (client === null) return { ok: true, value: { kind: "indeterminate" } };
   const merchantId = merchantBinding.value.merchantId;
   const stock = await client.readStockSnapshot(merchantId);
   if (!stock.ok) return { ok: true, value: { kind: "indeterminate" } };
-  // Plan 108: the signed option groups first, then the menu that pins them.
   const published = await executeCafeMenuPublication(client, {
     merchantId,
     stock: stock.value,
@@ -427,11 +414,6 @@ async function publishApprovedCafeMenu(
   };
 }
 
-/**
- * Sets the price, and the "was" price of a deal, that the approval signed
- * (Plan 40B phase 4). Commerce checks the offer revision at commit, so a
- * price that changed since the proposal is refused there and stays.
- */
 async function changeApprovedMenuPrice(
   input: Readonly<{
     env: Env;
@@ -470,7 +452,6 @@ async function changeApprovedMenuPrice(
   const client = createCommerceClient(input.env, input.fetcher, {
     kind: "organisation",
     organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
     actor: String(input.action.approval.principal.personId),
   });
   if (client === null) return { ok: true, value: { kind: "indeterminate" } };
@@ -544,11 +525,6 @@ async function reconcileApprovedMenuPrice(
   };
 }
 
-/**
- * Refunds exactly what the approval signed. The merchant and payment revisions
- * are current ones; the order revision is the proposal's, so an order that
- * changed since the proposal is refused.
- */
 async function refundApprovedOrder(
   input: Readonly<{
     env: Env;
@@ -587,7 +563,6 @@ async function refundApprovedOrder(
   const client = createCommerceClient(input.env, input.fetcher, {
     kind: "organisation",
     organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
     actor: String(input.action.approval.principal.personId),
   });
   if (client === null) return { ok: true, value: { kind: "indeterminate" } };
@@ -640,10 +615,6 @@ async function refundApprovedOrder(
   };
 }
 
-/**
- * Runs or reconciles the stock change that the approval signed, under the
- * member who approved it, and refreshes the Portal's stock records after it.
- */
 async function runApprovedStockOperation(
   input: Readonly<{
     env: Env;
@@ -729,19 +700,12 @@ async function refreshStockRecords(
       contentType: "json",
     });
   } catch {
-    // Scheduled recovery drains the native outbox independently of this call.
     traceWarn("stock_action.projection_refresh_pending", {
       requestId: message.requestId,
     });
   }
 }
 
-/**
- * What an approved call of the Commerce engine checks first: the authority
- * that the proposal named, the merchant binding and the flow of its
- * information. Then the client of the member who approved it. Null when the
- * binding or the client is missing, so that the outcome stays unknown.
- */
 async function openApprovedEngineCall(input: ApprovedEngineInput): Promise<
   Result<
     Readonly<{
@@ -773,7 +737,6 @@ async function openApprovedEngineCall(input: ApprovedEngineInput): Promise<
   const client = createCommerceClient(input.env, input.fetcher, {
     kind: "organisation",
     organisationId: String(input.action.action.organisationId),
-    // The member who approved the action (Plan 80 step 3).
     actor: String(input.action.approval.principal.personId),
   });
   return {
@@ -789,10 +752,6 @@ async function openApprovedEngineCall(input: ApprovedEngineInput): Promise<
   };
 }
 
-/**
- * Runs one approved call of the engine under the member who approved it, and
- * gives its receipt.
- */
 async function runApprovedEngineCall(
   input: ApprovedEngineInput,
   projectionKind: EngineReceiptProjectionKind,
@@ -823,10 +782,6 @@ async function runApprovedEngineCall(
   };
 }
 
-/**
- * Runs the action on an engine record that the approval signed, or reads
- * whether it ran.
- */
 function runApprovedEngineAction(
   input: ApprovedEngineInput,
   path: Extract<CommerceActionPath, Readonly<{ kind: EngineActionKind }>>,
@@ -882,7 +837,6 @@ function runApprovedEngineAction(
   }
 }
 
-/** One of the five governed actions, under the member who approved it. */
 async function runApprovedGovernedAction(
   input: ApprovedEngineInput,
   path: Parameters<typeof runGovernedEngineAction>[1],
@@ -902,7 +856,6 @@ async function runApprovedGovernedAction(
     },
     path,
   );
-  // The open Costs pages show the price.
   if (
     path.kind === "adjust_offer_price" &&
     result.ok &&

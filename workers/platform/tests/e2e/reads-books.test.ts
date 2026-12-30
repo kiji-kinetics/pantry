@@ -1,8 +1,3 @@
-// What an agent reads of the books (FND-12). A shop has bills of a mill and
-// of a dairy, a receipt that waits, and a month that ended. An administrator
-// asks what the shop owes, why the month does not close, what a receipt
-// says, and what the tax office gets. Each answer is the answer of the page,
-// nothing posts, and the staff of the shop read none of it.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { readBooksYearFiles } from "@kiji-kinetics/area-books/server/year-files";
@@ -43,7 +38,6 @@ it(
     await openReadShop(owner);
 
     const { ended, year } = booksMonths();
-    // Before the setup there are no books, and the read says so.
     const agent = new ReadAgent();
     agent.listen();
     const none = await agent.ask(fixture, admin, {
@@ -55,7 +49,6 @@ it(
     const { ingredient, documentId } = await openBooks(fixture);
     const before = await booksState(fixture, admin, [year, ended]);
 
-    // 1. What the shop owes, with the deliveries that wait for a bill.
     const owed = await agent.ask(fixture, admin, {
       question: "仕入先にまだ払っていないお金はいくらありますか？",
       tool: "bill_suppliers_read",
@@ -91,7 +84,6 @@ it(
       total: { amount: 51_840, bills: 2, oldestOn: `${ended}-05` },
     });
 
-    // 2. Why the month does not close: the checks of the Close sheet.
     const checks = await agent.ask(fixture, admin, {
       question: "Can I close last month, or is something still missing?",
       tool: "books_month_checks_read",
@@ -132,8 +124,6 @@ it(
       expect.objectContaining({ check: "earlier", month: year }),
     );
 
-    // 3. The receipt: its paper is still the original, and no picture and no
-    //    link to one is in the answer.
     const receipt = await agent.ask(fixture, admin, {
       question: "この領収書は紙の原本を捨ててもいいですか？",
       tool: "books_document_read",
@@ -157,8 +147,6 @@ it(
     });
     expect(receipt.text).not.toMatch(/https?:|base64|\/file/u);
 
-    // 4. The files for the tax office are the files of the page. A sum over
-    //    too many entries is refused, not cut.
     const files = await agent.ask(fixture, admin, {
       question: "税務署に出すe-Taxのファイルはどれがありますか？",
       tool: "books_year_files_read",
@@ -195,8 +183,6 @@ it(
       ),
     ).toMatchObject({ ok: false, error: { code: "books_read_too_large" } });
 
-    // 5. The facts for the returns: defaults that nobody saved, then the
-    //    facts that the owner types on the page.
     const defaults = await readOnPage(admin, "books_year_facts.read", { year });
     expect(defaults.body).toMatchObject({
       view: {
@@ -226,7 +212,6 @@ it(
       soleProprietor: null,
     });
 
-    // 6. The archive is for the owner.
     const archive = await agent.ask(fixture, owner, {
       question: "店を閉めたら、帳簿は何か月分保存されていますか？",
       tool: "books_archive_read",
@@ -244,8 +229,6 @@ it(
       403,
     );
 
-    // 7. The staff and a viewer read none of the books, and a record that the
-    //    books do not have is missing.
     const inputs = {
       "books_month_checks.read": { month: ended },
       "bill_suppliers.read": {},
@@ -269,7 +252,6 @@ it(
     ] as const)
       expect((await readOnPage(admin, id, input)).status, id).toBe(404);
 
-    // The questions posted nothing, and the receipt still waits.
     expect(await booksState(fixture, admin, [year, ended])).toEqual(before);
 
     const written = await env.JOURNEY_ARTIFACTS.fetch(
@@ -292,7 +274,6 @@ it(
   },
 );
 
-/** The entries and the rows that wait in some months, as the page has them. */
 async function booksState(
   shop: Pick<Member, "organisationId">,
   person: Member,

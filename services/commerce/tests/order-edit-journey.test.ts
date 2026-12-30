@@ -1,8 +1,3 @@
-// Plan 76A steps 2.0 and 2B: staff edit pickup orders before they are ready.
-// A higher total opens a balance checkout that the buyer pays from the order
-// link; a lower total is refunded; a cancelled edited order refunds both
-// payments. Set ORDER_EDIT_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte for the same commit.
 import type {
   EditCommerceOrderV1,
   CommerceAdminClient,
@@ -45,8 +40,6 @@ async function editPickupOrders(): Promise<void> {
     const staff = new EditStaff(admin);
     await staff.createTea();
 
-    // Mio orders two small sencha tins and one small hojicha tin: 3,960 yen
-    // with 10% tax.
     const mio = await Buyer.start(buyer, "mio");
     const mioOrder = await mio.buyLines([
       { ...catalogLine(SMALL_SENCHA), quantity: 2 },
@@ -56,7 +49,6 @@ async function editPickupOrders(): Promise<void> {
     if (mioPlacement === undefined) throw new Error("Mio's order has no link");
     expect(await staff.total(mioOrder)).toEqual(jpy(3_960));
     expect(await staff.stock()).toEqual({ onHand: 40, available: 37 });
-    // The buyer owes nothing yet, so there is no balance to pay.
     expect(
       rejectionOf(
         await buyer.openOrderBalance(
@@ -68,7 +60,6 @@ async function editPickupOrders(): Promise<void> {
       ),
     ).toMatchObject({ field: "orderBalance.none" });
 
-    // Staff swap the hojicha tin for a large sencha tin: 4,620 yen.
     const hojicha = await staff.lineId(mioOrder, "TEA-S-HOJICHA");
     const swap = {
       lineChanges: [{ orderLineId: hojicha, quantity: 0 }],
@@ -78,7 +69,6 @@ async function editPickupOrders(): Promise<void> {
       outcome: "applied",
       receipt: { commandKind: "edit_order", resource: { revision: 2 } },
     });
-    // A second edit made from the same order revision is refused.
     expect(
       await staff.editOrder("mio_stale", mioOrder, 1, {
         lineChanges: [],
@@ -100,12 +90,10 @@ async function editPickupOrders(): Promise<void> {
       outstanding: jpy(660),
       refundDue: jpy(0),
     });
-    // The order cannot be made ready while it owes 660 yen.
     expect(await staff.markReady(mioOrder)).toMatchObject(
       rejectedWith({ field: "pickupFulfillment.balance" }),
     );
 
-    // Mio opens the order link and pays the balance.
     const balance = await required(
       buyer.openOrderBalance(
         merchantId,
@@ -118,7 +106,6 @@ async function editPickupOrders(): Promise<void> {
     expect(balance.checkout.quote.lines).toEqual([
       expect.objectContaining({ kind: "order_balance", orderId: mioOrder }),
     ]);
-    // Opening the link again reaches the same checkout.
     const reopened = await required(
       buyer.openOrderBalance(
         merchantId,
@@ -140,7 +127,6 @@ async function editPickupOrders(): Promise<void> {
       "payment",
     ]);
 
-    // Staff make the order ready; after that, an edit is refused.
     expect(await staff.markReady(mioOrder)).toMatchObject({
       outcome: "applied",
     });
@@ -157,14 +143,11 @@ async function editPickupOrders(): Promise<void> {
         event: "edit",
       }),
     );
-    // Collection commits the stock of the edited lines only: three tins.
     expect(await staff.completePickup(mioOrder)).toMatchObject({
       outcome: "applied",
     });
     expect(await staff.stock()).toEqual({ onHand: 37, available: 37 });
 
-    // Kai orders three small sencha tins, then keeps only one: the edit
-    // lowers the total by 2,640 yen, which staff refund to the card.
     const kai = await Buyer.start(buyer, "kai");
     const kaiOrder = await kai.buyLines([
       { ...catalogLine(SMALL_SENCHA), quantity: 3 },
@@ -182,7 +165,6 @@ async function editPickupOrders(): Promise<void> {
       outstanding: jpy(0),
       refundDue: jpy(2_640),
     });
-    // The refund names the units the edit took away.
     expect(
       await staff.refund(kaiOrder, kaiSencha, 2_400, 240, "Two tins removed"),
     ).toMatchObject({ outcome: "applied" });
@@ -191,7 +173,6 @@ async function editPickupOrders(): Promise<void> {
       refundDue: jpy(0),
     });
 
-    // Noa orders one tin and staff add a large tin; Noa pays the balance.
     const noa = await Buyer.start(buyer, "noa");
     const noaOrder = await noa.buyLines([catalogLine(SMALL_SENCHA)]);
     const noaPlacement = noa.lastPlacement;
@@ -212,7 +193,6 @@ async function editPickupOrders(): Promise<void> {
       noaBalance.checkout,
     );
     expect(await staff.stock()).toEqual({ onHand: 37, available: 34 });
-    // Noa cancels: both payments are refunded and both tins go back.
     expect(await staff.cancel(noaOrder)).toMatchObject({
       outcome: "applied",
       receipt: { commandKind: "cancel_order" },
@@ -321,7 +301,6 @@ class EditStaff extends StaffDesk {
     );
   }
 
-  /** The order's first payment: the one its checkout took. */
   async firstPayment(orderId: string) {
     const later = new Set(
       (await this.changes(orderId)).changes.flatMap((change) =>

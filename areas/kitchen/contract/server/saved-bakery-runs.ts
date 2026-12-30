@@ -2,9 +2,6 @@ import type { AgentScenarioSaveManifest } from "@kiji-kinetics/bakery-model/bake
 import type { RunSnapshotSummary } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
-// The saved Bakery runs and scenarios, as the Kitchen tool services and the
-// Kitchen surface result name them. A part of the Kitchen contract.
-
 export type SavedBakeryRunQuery = StrictUnion<
   | Readonly<{ kind: "list"; cursor: string | null }>
   | Readonly<{ kind: "read"; id: string }>

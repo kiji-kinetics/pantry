@@ -53,9 +53,7 @@ type Props = Readonly<{
   organisationId: string;
   proposalId: string;
   disabled: boolean;
-  /** The draft closed: the reply was sent, rejected, replaced or reloaded. */
   onClosed: () => void;
-  /** The shared text changed, by this person or another. */
   onBody?: (body: string) => void;
 }>;
 type State = Readonly<{ view: ReplyDraftView }>;
@@ -69,17 +67,11 @@ const INITIAL_VIEW: ReplyDraftView = {
   readOnly: true,
 };
 
-/**
- * Plan 40D: the shared draft of one Inbox reply. Changes sync while it is
- * open, and an agent that edits the draft shows its named cursor. Saving
- * makes the text the next Gmail version; the bar holds that action.
- */
 export class ReplyDraftEditor extends React.Component<Props, State> {
   state: State = { view: INITIAL_VIEW };
   private textarea = React.createRef<HTMLTextAreaElement>();
   private client: ReplyDraftClient | null = null;
   private closedReported = false;
-  /** Words to select when the shared text holds them. */
   private pendingSelection: string | null = null;
 
   componentDidMount(): void {
@@ -99,7 +91,6 @@ export class ReplyDraftEditor extends React.Component<Props, State> {
     this.client = null;
   }
 
-  /** True while an edit of this person has not reached the shared draft. */
   hasUnsyncedEdits(): boolean {
     return this.client?.hasUnsyncedEdits() ?? false;
   }
@@ -108,10 +99,6 @@ export class ReplyDraftEditor extends React.Component<Props, State> {
     this.textarea.current?.focus();
   }
 
-  /**
-   * Selects the words in the text, so that the person can change them. Words
-   * that the text does not hold yet are selected when it does.
-   */
   selectText(words: string): void {
     this.pendingSelection = words;
     this.applySelection();

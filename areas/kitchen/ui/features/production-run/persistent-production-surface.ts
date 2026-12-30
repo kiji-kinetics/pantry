@@ -48,7 +48,6 @@ type ExecutionOwner = Readonly<{
       }>
     >
   >;
-  /** The page refuses the control at once, or it starts the control. */
   apply(control: BakeryProductionControl): ControlStart;
 }>;
 type Owner = Readonly<{ organisationId: string; changed(): void }> &
@@ -57,20 +56,14 @@ type Owner = Readonly<{ organisationId: string; changed(): void }> &
     | Readonly<{ kind: "snapshot"; snapshot: BakeryProductionSnapshotSurface }>
   >;
 
-/**
- * A control that the page or the engine refused. `message` is for the agent;
- * `notice` is the same refusal in the language of the person.
- */
 export type ControlRefused = Readonly<{
   kind: "refused";
   message: string;
   notice: string;
 }>;
-/** The result of a control after the engine answers. */
 export type ControlOutcome = StrictUnion<
   Readonly<{ kind: "applied" }> | ControlRefused
 >;
-/** The page refuses a control at once, or it starts the control. */
 export type ControlStart = StrictUnion<
   ControlRefused | Readonly<{ kind: "started"; done: Promise<ControlOutcome> }>
 >;
@@ -80,7 +73,6 @@ type Pending = Readonly<{
   conversationId: string;
   source: "effect" | "local";
 }>;
-/** A control that the chat or the page proposes, before a person confirms it. */
 type Proposal = StrictUnion<
   | Readonly<{ kind: "none" | "closed" }>
   | Readonly<{ kind: "preparing"; effectId: string }>
@@ -88,11 +80,8 @@ type Proposal = StrictUnion<
 >;
 type ProposalEvent = StrictUnion<
   | Readonly<{ kind: "prepare" | "cancel"; effectId: string }>
-  /** `effectId` is the effect that prepared it; a local proposal has none. */
   | Readonly<{ kind: "propose"; effectId: string | null; pending: Pending }>
-  /** A person discards it, or the page applies it. */
   | Readonly<{ kind: "discard" | "applied" | "close" }>
-  /** It expired, or the run changed so that it can never apply. */
   | Readonly<{ kind: "expire" | "outdated"; digest: string }>
 >;
 const NO_PROPOSAL: Proposal = { kind: "none" };
@@ -131,12 +120,10 @@ function nextProposal(proposal: Proposal, event: ProposalEvent): Proposal {
 }
 
 const EXPIRED = "The proposal expired before a person confirmed it.";
-/** The longest delay of `setTimeout`; a proposal expires in minutes. */
 const MAX_TIMER_MS = 2_147_483_647;
 const OUTDATED =
   "The execution changed after the proposal. Prepare a new proposal.";
 
-/** This registration lives exactly as long as its owning execution worker. */
 export class PersistentProductionSurface implements MountedBakerySurface {
   readonly organisationId: string;
   readonly owner: Owner;
@@ -144,7 +131,6 @@ export class PersistentProductionSurface implements MountedBakerySurface {
   private readonly unregister: () => void;
   private proposal: Proposal = NO_PROPOSAL;
   private expiry: ReturnType<typeof setTimeout> | null = null;
-  /** The last refusal of a confirmed control, or of an expired proposal. */
   private refusal: BakeryControlRefusal | null = null;
 
   constructor(owner: Owner) {
@@ -164,11 +150,9 @@ export class PersistentProductionSurface implements MountedBakerySurface {
   private get closed(): boolean {
     return this.proposal.kind === "closed";
   }
-  /** A read after an await: the proposal may have changed. */
   private proposalKind(): Proposal["kind"] {
     return this.proposal.kind;
   }
-  /** Each change of the proposal goes through `nextProposal`. */
   private move(event: ProposalEvent): boolean {
     const next = nextProposal(this.proposal, event);
     if (next === this.proposal) return false;
@@ -194,7 +178,6 @@ export class PersistentProductionSurface implements MountedBakerySurface {
     if (this.move({ kind: "expire", digest }))
       this.publish({ digest, message: EXPIRED });
   }
-  /** The person and the agent see the change of the proposal. */
   private publish(refusal: BakeryControlRefusal | null): void {
     this.refusal = refusal;
     this.owner.changed();
@@ -400,11 +383,6 @@ export class PersistentProductionSurface implements MountedBakerySurface {
   discard(): void {
     if (this.move({ kind: "discard" })) this.publish(null);
   }
-  /**
-   * A person confirms the proposal. The proposal goes away only when the
-   * page starts the control, or when it expired or can never apply. Each
-   * refusal is a message for the person and for the agent.
-   */
   async confirm(): Promise<ControlOutcome> {
     const pending = this.proposal;
     if (this.owner.kind !== "execution" || pending.kind !== "pending")
@@ -453,7 +431,6 @@ export class PersistentProductionSurface implements MountedBakerySurface {
     this.move({ kind: "applied" });
     this.publish(null);
     const outcome = await start.done;
-    // Another proposal may be pending now; its own refusal stays empty.
     if (outcome.kind === "refused" && this.proposalKind() === "none")
       this.publish({ digest, message: outcome.message });
     return outcome;

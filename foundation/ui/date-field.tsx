@@ -7,12 +7,6 @@ import { portalLocale } from "./language-state";
 import { Popover } from "./popover";
 import "./date-field.css";
 
-/*
- * The Portal date field: a button that shows a date in words and opens a
- * calendar of one month, in place of the date picker of the system. The
- * value is a calendar date as `YYYY-MM-DD`, with no time and no time zone.
- */
-
 const MESSAGES = defineMessages({
   en: {
     previousMonth: "Month before",
@@ -48,7 +42,6 @@ function dateOf(value: string): Date {
   return day === null ? new Date() : new Date(day.year, day.month, day.day, 12);
 }
 
-/** The date in words, such as "Dec 11, 2026". */
 function mediumDate(value: string): string {
   return dateOf(value).toLocaleDateString(portalLocale(), {
     year: "numeric",
@@ -57,7 +50,6 @@ function mediumDate(value: string): string {
   });
 }
 
-/** The same day of another month, or the last day when the month is short. */
 function shiftMonth(value: string, by: number): string {
   const from = dateOf(value);
   const last = new Date(
@@ -81,7 +73,6 @@ function shiftDay(value: string, by: number): string {
   return isoOf(from);
 }
 
-/** The six weeks that show the month of a day, from a Sunday. */
 function weeksOf(value: string): string[] {
   const shown = dateOf(value);
   const first = new Date(shown.getFullYear(), shown.getMonth(), 1, 12);
@@ -106,20 +97,15 @@ const DAY_KEYS: Readonly<Record<string, number>> = {
 
 export function DateField(
   props: Readonly<{
-    /** The date as `YYYY-MM-DD`; nothing chosen is the empty text. */
     value: string;
     onChange: (value: string) => void;
-    /** The name of the field for a screen reader. */
     label: string;
     disabled?: boolean;
-    /** The first and the last date that a person can choose. */
     min?: string;
     max?: string;
     placeholder?: string;
-    /** The words of the date on the button; a date with its year by default. */
     format?: (value: string) => string;
     className?: string;
-    /** More props of the button, such as the cell of a sheet and its keys. */
     trigger?: Omit<
       React.ComponentProps<typeof Popover.Trigger>,
       "className" | "disabled" | "children"
@@ -131,7 +117,6 @@ export function DateField(
   const [open, setOpen] = React.useState(false);
   const today = isoOf(new Date());
   const chosen = dayOf(props.value) === null ? "" : props.value;
-  /** The day that the keys are on; its month is the month in view. */
   const [active, setActive] = React.useState(chosen === "" ? today : chosen);
   const activeDay = React.useRef<HTMLButtonElement | null>(null);
   const moved = React.useRef(false);

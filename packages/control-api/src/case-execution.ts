@@ -7,12 +7,6 @@ import {
 } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * A read-only projection of what the runtime recorded while it worked on one
- * Case. Each node stands for one recorded record. Each edge stands for one
- * recorded reference between two records, and `basis` names that reference.
- * Time gives an order only: no edge is drawn from it.
- */
 export type CaseExecutionNodeKind =
   | "trigger"
   | "assignment"
@@ -25,15 +19,10 @@ export type CaseExecutionNodeKind =
   | "delivery";
 
 type NodeIdentity<Kind extends CaseExecutionNodeKind> = Readonly<{
-  /** Stable for the record it stands for. It names no stored identifier. */
   nodeId: string;
   kind: Kind;
 }>;
 
-/**
- * A record this reader may not see. Its kind and its recorded edges stay, so
- * the shape of the work is honest. Nothing else of it is disclosed.
- */
 type WithheldCaseExecutionNode = NodeIdentity<CaseExecutionNodeKind> &
   Readonly<{ access: "withheld" }>;
 
@@ -45,7 +34,6 @@ export type CaseExecutionAssignmentState =
   | "failed"
   | "budget_exhausted";
 
-/** How a proposal stands. Mail replies keep the states of their review. */
 export type CaseExecutionProposalState =
   | "accepted"
   | "rebase_required"
@@ -56,18 +44,9 @@ export type CaseExecutionProposalState =
   | "closed"
   | "unresolved";
 
-/**
- * An approval wait is not inference work. `waiting` means that a person has
- * not decided yet. `expired` means that the action expired before a person
- * decided it, and the wait ended.
- */
 export type CaseExecutionApprovalState =
   "waiting" | "approved" | "rejected" | "expired";
 
-/**
- * How a governed effect stands. `indeterminate` means that the provider's
- * answer is unknown: it stays so until reconciliation establishes the result.
- */
 export type CaseExecutionEffectState =
   | "proposed"
   | "approval_requested"
@@ -86,23 +65,6 @@ export type CaseExecutionToolAuthority =
   | "code_execution"
   | "workspace_revision";
 
-/**
- * What became of accepted Memory for one turn, as its Session recorded it
- * before the model was asked. It holds a kind, a reason and a count. It
- * holds no Memory text and no Memory identifier.
- *
- * - `unrecorded`: the read found no Memory outcome for the turn. The turn
- *   assembled no context, or its context was accepted before Memory
- *   admission. This is not a finding that no Memory applies.
- * - `none`: the read of Memory completed. It found no Memory that applies to
- *   the turn and that the turn may be given.
- * - `admitted`: the turn was given `revisions` Memory revisions.
- * - `limited`: the turn was given `revisions` Memory revisions, and a size
- *   limit left out one or more: the item or token limit of the context, or
- *   the byte limit of the prompt.
- * - `unavailable`: the read of Memory did not complete, in time or at all.
- *   This says nothing about whether any Memory applies.
- */
 export type CaseExecutionTurnMemory =
   | Readonly<{ kind: "unrecorded"; reason?: never; revisions?: never }>
   | Readonly<{ kind: "none"; reason?: never; revisions?: never }>
@@ -125,11 +87,6 @@ export type OpenCaseExecutionNode = Readonly<{ access: "open" }> &
           triggerId: string;
           source: "connector" | "cue" | "api";
           acceptedAt: number;
-          /**
-           * What the trigger is about, from its own source: an email's
-           * subject, or the first line of a person's message. It shows only
-           * where the trigger is open.
-           */
           title: string | null;
         }>)
     | (NodeIdentity<"assignment"> &
@@ -138,47 +95,27 @@ export type OpenCaseExecutionNode = Readonly<{ access: "open" }> &
           sessionId: string;
           role: AgentRole;
           state: CaseExecutionAssignmentState;
-          /** The Case revision the assignment was built on. */
           caseRevision: number;
           startedAt: number | null;
           settledAt: number | null;
-          /** A recorded failure code. Null unless the assignment failed. */
           failureCode: string | null;
         }>)
     | (NodeIdentity<"turn"> &
         Readonly<{
           sessionId: string;
           turnId: string;
-          /**
-           * `unrecorded` is a turn that keeps no turn record: a mail turn or
-           * an Eval turn. Its Session records the context it gave the turn,
-           * and no state, start, attempt or tool operation.
-           */
           state: "running" | "complete" | "failed" | "unrecorded";
-          /** Null when the state is `unrecorded`, and only then. */
           startedAt: number | null;
           failureCode: string | null;
-          /**
-           * The Memory result of this turn. A turn with no turn record can
-           * run again in its Session: this is then the result of its latest
-           * run.
-           */
           memory: CaseExecutionTurnMemory;
         }>)
     | (NodeIdentity<"attempt"> &
         Readonly<{
           sessionId: string;
           turnId: string;
-          /** The runtime generation the Session recorded for this attempt. */
           generation: number;
           state: "running" | "interrupted" | "ended";
           startedAt: number;
-          /**
-           * When a recovery fenced this attempt. Null unless the attempt was
-           * interrupted. The Session records no time for the end of an
-           * attempt that completed: the time on a completion is set when the
-           * turn is accepted.
-           */
           interruptedAt: number | null;
         }>)
     | (NodeIdentity<"tool_operation"> &
@@ -187,24 +124,12 @@ export type OpenCaseExecutionNode = Readonly<{ access: "open" }> &
           turnId: string;
           callId: string;
           tool: string;
-          /** `started` means that no result is recorded for the call. */
           state: "started" | "succeeded" | "failed";
           startedAt: number;
           settledAt: number | null;
           authority: CaseExecutionToolAuthority | null;
           receiptId: string | null;
-          /**
-           * The attempt that accepted the call: the runtime generation of
-           * its attempt node. Null for a call that was accepted before the
-           * Session recorded the attempt of each history entry.
-           */
           generation: number | null;
-          /**
-           * The attempt that accepted the result. It differs from
-           * `generation` when the call's attempt was interrupted before its
-           * result was accepted. Null with no result, and for a result that
-           * was accepted before the Session recorded attempts.
-           */
           settledGeneration: number | null;
         }>)
     | (NodeIdentity<"proposal"> &
@@ -213,7 +138,6 @@ export type OpenCaseExecutionNode = Readonly<{ access: "open" }> &
           proposalKind: "observation" | "commerce_action" | "mail_reply";
           state: CaseExecutionProposalState;
           recordedAt: number | null;
-          /** What a commerce proposal asks for. Null for other kinds. */
           title: string | null;
         }>)
     | (NodeIdentity<"approval"> &
@@ -252,19 +176,6 @@ export type OpenCaseExecutionNode = Readonly<{ access: "open" }> &
 export type CaseExecutionNode =
   WithheldCaseExecutionNode | OpenCaseExecutionNode;
 
-/**
- * The recorded reference an edge stands for.
- *
- * - `context_entry`: the assignment's context names a Case entry that the
- *   source node produced.
- * - `assignment`: the record names the assignment it belongs to. For a turn
- *   this is the Session's accepted input, or the context record of a turn
- *   that keeps no turn record.
- * - `turn`: the record names the turn it belongs to.
- * - `tool_call`: the proposal's acceptance names the tool call that made it.
- * - `proposal`: the record names the proposal it decides or delivers.
- * - `action`: the record names the governed action by its nonce.
- */
 export type CaseExecutionEdgeBasis =
   "context_entry" | "assignment" | "turn" | "tool_call" | "proposal" | "action";
 
@@ -274,56 +185,29 @@ export type CaseExecutionEdge = Readonly<{
   basis: CaseExecutionEdgeBasis;
 }>;
 
-/**
- * A causal link that the records do not hold, or a part of the Case that
- * could not be read. The reader must not assume the missing link.
- */
 export type CaseExecutionLimitation =
-  /**
-   * A tool operation accepted before the Session recorded attempts names
-   * none. No record says which attempt of its turn ran it.
-   */
   | "tool_attempt_unrecorded"
-  /** A governed effect keeps its latest state only, not each execution try. */
   | "effect_attempts_unrecorded"
-  /** A delivery keeps its latest state only, not each send try. */
   | "delivery_attempts_unrecorded"
-  /** A mail reply proposal does not name the turn or tool call that made it. */
   | "mail_proposal_origin_unrecorded"
-  /** A proposal accepted before this field existed names no tool call. */
   | "proposal_tool_call_unrecorded"
-  /** A Session's records could not be read, so its turns are absent. */
   | "session_unavailable"
-  /** A governed action's record could not be read, so its effect is absent. */
   | "effect_unavailable"
-  /** The Case holds more records than one projection carries. */
   | "truncated"
-  /** A stored record does not fit this contract. Its node shows its kind only. */
   | "record_invalid";
 
 export type CaseExecutionPage = Readonly<{
   caseId: string;
-  /**
-   * Identifies the records this page was projected from. A later page with
-   * another value belongs to another projection: read again from the start.
-   */
   basis: string;
   nodes: readonly CaseExecutionNode[];
-  /**
-   * Each edge is returned once, on the page that carries the later of its
-   * two nodes. Its other node is on this page or on an earlier one.
-   */
   edges: readonly CaseExecutionEdge[];
   limitations: readonly CaseExecutionLimitation[];
-  /** Null on the last page. */
   nextCursor: string | null;
 }>;
 
-/** One bounded piece of content behind a node, for a reader who may see it. */
 export type CaseExecutionContent = Readonly<{
   role: "input" | "arguments" | "result" | "entry" | "message" | "action";
   text: string;
-  /** True when the stored text was longer than this read returns. */
   truncated: boolean;
 }>;
 
@@ -331,20 +215,13 @@ export type CaseExecutionNodeDetail = Readonly<{
   caseId: string;
   node: OpenCaseExecutionNode;
   content: readonly CaseExecutionContent[];
-  /** The Case entries an assignment was given, by the node that made each. */
   context: readonly Readonly<{ entryId: string; producer: string | null }>[];
 }>;
 
-/** A Case this reader may know of, for the list that links to its execution. */
 export type CaseExecutionCaseRef = Readonly<{
   caseId: string;
   origin: string;
   filedAt: number;
-  /**
-   * What the Case is called for this reader: the title of its chat, or the
-   * title of a side Case whose proposing turn the reader may see. Null for
-   * each other Case, which the list names by its origin.
-   */
   title: string | null;
 }>;
 
@@ -654,7 +531,6 @@ function parseOpenNode(
           raw.state !== "failed" &&
           raw.state !== "unrecorded") ||
         !timeOrNull(raw.startedAt) ||
-        // A turn with no turn record has no start and no failure.
         (raw.startedAt === null) !== (raw.state === "unrecorded") ||
         !identifierOrNull(raw.failureCode) ||
         (raw.state === "unrecorded" && raw.failureCode !== null)
@@ -841,7 +717,6 @@ function parseOpenNode(
       )
         return null;
       const receipt = parseDeliveryReceipt(raw.receipt);
-      // A delivered output has its receipt, and a pending one has none.
       return receipt === undefined ||
         (raw.state === "delivered") !== (receipt !== null)
         ? null
@@ -861,11 +736,6 @@ function parseOpenNode(
   }
 }
 
-/**
- * The Memory result of one turn. Null means that the value is not one: a
- * kind with a key of another kind, a reason of another kind, or a count that
- * its kind cannot have.
- */
 function parseTurnMemory(raw: unknown): CaseExecutionTurnMemory | null {
   if (!isRecord(raw)) return null;
   switch (raw.kind) {
@@ -873,13 +743,11 @@ function parseTurnMemory(raw: unknown): CaseExecutionTurnMemory | null {
     case "none":
       return hasExactKeys(raw, ["kind"]) ? { kind: raw.kind } : null;
     case "admitted":
-      // An admitted outcome holds one revision or more.
       return hasExactKeys(raw, ["kind", "revisions"]) &&
         isPositiveInteger(raw.revisions)
         ? { kind: "admitted", revisions: raw.revisions }
         : null;
     case "limited":
-      // The prompt's byte limit can leave out every revision.
       return hasExactKeys(raw, ["kind", "reason", "revisions"]) &&
         (raw.reason === "items" ||
           raw.reason === "tokens" ||
@@ -900,7 +768,6 @@ function parseTurnMemory(raw: unknown): CaseExecutionTurnMemory | null {
 type EffectNode = Variant<OpenCaseExecutionNode, "effect">;
 type DeliveryNode = Variant<OpenCaseExecutionNode, "delivery">;
 
-/** Undefined means that the stored value is not a receipt and not null. */
 function parseEffectReceipt(raw: unknown): EffectNode["receipt"] | undefined {
   if (raw === null) return null;
   return isRecord(raw) &&
@@ -951,7 +818,6 @@ function timeOrNull(value: unknown): value is number | null {
   return value === null || isNonNegativeInteger(value);
 }
 
-/** The longest title a record shows. */
 const MAX_NODE_TITLE = 200;
 
 function titleOrNull(value: unknown): value is string | null {

@@ -9,9 +9,6 @@ import { FinancierPackWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/
 import { LatteWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/latte/latte-physics-view";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 
-// One recipe view with its default recipe and no workspace, as in the local
-// fixture: `?recipe=<name>`. The Refactor 10 playback journey runs each view
-// here. No production build names this page.
 const root = document.getElementById("root");
 if (root === null) throw new Error("The page has no root.");
 function ignore(): void {}

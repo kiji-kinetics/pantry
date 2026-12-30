@@ -49,8 +49,6 @@ export async function fetchCaseContextDiscoveryEvaluation(
   if (!(await isOrganisationExecutionActive(input.sql, input.scope)))
     throw new Error("organisation_placement_conflict");
   dispatch.state = { kind: "issued" };
-  // The runtime's fetch throws "Illegal invocation" when it is called as a
-  // property of another object, so the call does not go through `input`.
   const fetcher = input.fetcher;
   return fetcher(request, init);
 }
@@ -64,7 +62,6 @@ export function releaseUnissuedCaseContextDiscoveryEvaluation(
     dispatch: Variant<CaseContextDiscoveryEvaluationDispatch, "unissued">;
   }>,
 ): void {
-  // The caller owns this reservation and its guarded transport never issued it.
   input.sql.exec(
     `DELETE FROM typesafe_evaluation WHERE organisation_id = ?
        AND purpose = 'case_context_discovery_relationship' AND evaluation_id = ?
@@ -335,7 +332,6 @@ function settleTransaction(
   return { ok: true, value: settlement.receipt };
 }
 
-/** Withdrawal advances the fence even if the operator later republishes identical config. */
 function disableCaseContextDiscoveryPolicy(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -358,11 +354,6 @@ function disableCaseContextDiscoveryPolicy(
   );
 }
 
-/**
- * Moves an enabled policy to a new TypeSafe authority when the Organisation
- * connects or removes its own key. The new revision fences the evaluations in
- * flight; the switch stays on (Plan 88 section 1).
- */
 export function repinCaseContextDiscoveryPolicy(
   sql: SqlStorage,
   organisationId: OrganisationId,

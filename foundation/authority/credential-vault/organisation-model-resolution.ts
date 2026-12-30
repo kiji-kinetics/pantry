@@ -22,15 +22,11 @@ import {
   type Guard,
 } from "./secret-revocation";
 
-/** The model providers whose API key an Organisation stores (spec FND-08). */
 export type ModelKeyProvider = "openai" | "anthropic" | "google";
 
 type ModelKeyProviderRow = {
-  /** The one host that the key may reach. */
   readonly host: string;
-  /** How the egress puts the key on a request, stored in `credential_ref`. */
   readonly injectAs: Readonly<Record<string, string>>;
-  /** A prefix that each key of the provider has, or null. */
   readonly prefix: string | null;
 };
 
@@ -117,7 +113,6 @@ export function parseModelApiKey<P extends ModelKeyProvider>(
   return { ok: true, value: value as ModelApiKey<P> };
 }
 
-/** Stores a new key and revokes the one it replaces, in one batch. */
 export async function storeOrganisationModelCredential<
   P extends ModelKeyProvider,
 >(input: {
@@ -204,16 +199,9 @@ export async function storeOrganisationModelCredential<
     : credentialError(input.provider, "binding_failed");
 }
 
-/**
- * The statements that remove each stored model key apart from the key of
- * `keep`: for each one, the revocation of its secret and of its reference,
- * while the guard holds. The list is empty when no such key is stored, so a
- * caller with nothing to remove writes no row.
- */
 export async function prepareOtherModelCredentialsRevocation(input: {
   readonly db: OrganisationDatabaseSession;
   readonly organisationId: OrganisationId;
-  /** The provider of the selected key source, or null for another source. */
   readonly keep: ModelKeyProvider | null;
   readonly now: number;
   readonly guard: Guard;
@@ -267,7 +255,6 @@ export async function resolveCurrentOrganisationModelCredential<
   });
 }
 
-/** The key of a pinned route, only while it is still the current key. */
 export async function resolveOrganisationModelCredentialForRoute<
   P extends ModelKeyProvider,
 >(input: {

@@ -26,59 +26,29 @@ export type CodeModeExchangeDenial = {
 export type CodeModeRemoteCall = Extract<WorkerToHostMessage, { type: "call" }>;
 type CodeModeRemoteResult = Extract<HostToWorkerMessage, { type: "result" }>;
 
-/**
- * How the VM of one attempt ended, as the sandbox reported it. Pi turns every
- * ending but a clean one into the same error text, so the session Actor
- * classifies the outcome from this value and from the recorded denial.
- */
 export type CodeModeRemoteTerminal =
-  /** The script returned, or threw. */
   | { readonly kind: "done"; readonly ok: boolean }
-  /** The VM failed outside the script, for example a wasm trap. */
   | { readonly kind: "crash" }
-  /** The sandbox ended the VM: its interrupt budget, its memory, or a fault. */
   | { readonly kind: "failure"; readonly error: CodemodeError["kind"] }
-  /** The call to the sandbox Worker failed. */
   | { readonly kind: "transport" };
 
-/**
- * The live authority that decides what crosses between the session Actor and
- * the VM of one Code Mode attempt. Each check reads current state: a recorded
- * result is never current authorization. `null` admits; a denial stops the VM.
- */
 export type CodeModeExchangeGate = {
-  /** Before the VM starts: lease, deadline, catalog, and the initial store. */
   admitStart(
     request: CodemodeRemoteRequest,
   ): Promise<CodeModeExchangeDenial | null>;
-  /** Before a call of the script reaches Pi, recorded or new. */
   admitCall(call: CodeModeRemoteCall): Promise<CodeModeExchangeDenial | null>;
-  /** Before a result reaches the VM, recorded or new, including an error. */
   admitResult(
     call: CodeModeRemoteCall,
     result: CodeModeRemoteResult,
   ): Promise<CodeModeExchangeDenial | null>;
-  /** The first denial of the attempt, recorded once. */
   denied(denial: CodeModeExchangeDenial): void;
-  /** How the VM ended, recorded once when the sandbox reports it. */
   ended(terminal: CodeModeRemoteTerminal): void;
 };
 
 export type CodeModeExchangeLimits = {
-  /** Distinct calls of host globals, such as tool discovery. */
   readonly maxGlobalCalls: number;
-  /** UTF-8 bytes of the JSON arguments of one call. */
   readonly maxArgumentBytes: number;
-  /**
-   * Calls that may reach Pi. Pi's journal gains one entry for each result that
-   * it delivers, so this is the bound on journal entries.
-   */
   readonly maxJournalEntries: number;
-  /**
-   * Bytes that the journal may hold. A tool result is stored with its nested
-   * call, and the journal holds only its position. The arguments and the
-   * outcome of a global are stored in the journal itself.
-   */
   readonly maxJournalBytes: number;
 };
 
@@ -89,14 +59,12 @@ export const CODE_MODE_EXCHANGE_LIMITS: CodeModeExchangeLimits = {
   maxJournalBytes: 1024 * 1024,
 };
 
-/** An upper estimate of one journal entry without a global's content. */
 const JOURNAL_ENTRY_BYTES = 96;
 
 type GovernedCodeModeRemoteInput = {
   readonly remote: () => CodemodeRemote;
   readonly gate: CodeModeExchangeGate;
   readonly limits?: CodeModeExchangeLimits;
-  /** Absolute deadline of the logical execution, in milliseconds. */
   readonly deadlineAt: number;
   readonly now: () => number;
 };
@@ -114,13 +82,6 @@ type Attempt = {
 
 const STOP: CodemodeRemoteReply = { type: "stop" };
 
-/**
- * Places the gate between Pi's host and the sandbox Worker. Pi keeps the
- * journal, the replay, and the tool scheduling. This adapter owns none of them:
- * it forwards every message unchanged, and answers `stop` in place of a message
- * that the gate, a limit, or the deadline does not admit. It never substitutes
- * a value, so a script cannot continue with an altered meaning.
- */
 export function governCodeModeRemote(
   input: GovernedCodeModeRemoteInput,
 ): () => CodemodeRemote {
@@ -240,8 +201,6 @@ function boundCall(
         reason: "The script exceeded its allowance of discovery calls",
       };
   }
-  // A replay issues the recorded calls again under the same call IDs, so a
-  // later attempt counts the journal that it finds without reading it.
   if (!attempt.calls.has(call.id)) {
     attempt.calls.add(call.id);
     attempt.journalBytes +=
@@ -254,11 +213,6 @@ function boundCall(
   return null;
 }
 
-/**
- * Pi has recorded the outcome of a global before it answers the exchange, so
- * this check stops the script after the entry that crossed the limit. The
- * journal can exceed its byte limit by one outcome, and by no more.
- */
 function boundResult(
   attempt: Attempt,
   call: CodeModeRemoteCall,

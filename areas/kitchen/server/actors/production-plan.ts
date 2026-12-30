@@ -45,11 +45,6 @@ import {
   type CollaborationSocketRoom,
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 
-/**
- * Plan 40D: the shared production plan of each location. The plan holds draft
- * quantities only; the production requests stay in Commerce, and "Accept
- * plan" applies the quantities through the validated request commands.
- */
 type PlanRoom = CollaborationRoom<
   ProductionPlanUpdate,
   ProductionPlanStateVector,
@@ -67,28 +62,19 @@ type PlanResult<T> = Result<T, Readonly<{ code: PlanFailureCode }>>;
 
 type ProductionPlanRead = Readonly<{
   locationId: string;
-  /** 0 before anyone opened or edited the plan. */
   revision: number;
   lines: readonly Readonly<{ requestId: string; quantity: string }>[];
 }>;
-/** One line of a change: the request and its new draft quantity. */
 type ProductionPlanLine = Readonly<{ requestId: string; quantity: string }>;
 
-/**
- * The changes of a plan by an operation (FND-12): the draft quantities of a
- * list of requests, which the room sets as one change, or the undo of one
- * such change.
- */
 export type ProductionPlanChange = Readonly<{
   locationId: string;
   change:
     | Readonly<{ kind: "edit"; lines: readonly ProductionPlanLine[] }>
     | Readonly<{ kind: "undo"; editId: string }>;
-  /** The key of the call: the same call names the same record. */
   key: string;
   userId: UserId;
   through: "page" | "voice" | "agent";
-  /** The agent of the turn, as the room names it. Null: no turn runs. */
   agent: CollaborationAgent | null;
 }>;
 
@@ -98,12 +84,9 @@ type ProductionPlanChangeError = Readonly<{
   code: ProductionPlanCrdtError["code"] | PlanFailureCode | "edit_missing";
 }>;
 
-/** As long as an operation may take in the room. */
 const OPERATION_EDIT_MS = 30_000;
 
-/** A location's plans stay a small set; an unknown location id cannot fill storage. */
 const PLAN_LOCATION_LIMIT = 64;
-// A plan with no open socket is rewritten without its history past these sizes.
 const COMPACT_STATE_BYTES = 32 * 1024;
 const COMPACT_VECTOR_BYTES = 4 * 1024;
 
@@ -124,7 +107,6 @@ export class ProductionPlanRooms {
     ctx.storage.transactionSync(createPlanSchema.bind(null, ctx.storage.sql));
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   socketRoom(
     organisationId: OrganisationId,
     key: string,
@@ -152,10 +134,6 @@ export class ProductionPlanRooms {
     );
   }
 
-  /**
-   * Removes the lines of requests that left `requested`, such as accepted
-   * ones. Open pages receive the change.
-   */
   clear(
     scope: OrganisationExecutionScope,
     organisationId: OrganisationId,
@@ -180,7 +158,6 @@ export class ProductionPlanRooms {
     );
   }
 
-  /** The plan's draft quantities, for an agent read. */
   read(locationId: string): PlanResult<ProductionPlanRead> {
     const stored = readStoredPlanIfAny(this.#storage.sql, locationId);
     if (!stored.ok) return stored;
@@ -200,12 +177,6 @@ export class ProductionPlanRooms {
     }
   }
 
-  /**
-   * A change by an operation (FND-12): the room sets each quantity of the
-   * list, or none. Open pages show it at once, with the agent on the last
-   * line of the list. Each change that writes has a record, which its undo
-   * reads. A list that finds its quantities in the plan writes nothing.
-   */
   async change(
     organisationId: OrganisationId,
     input: ProductionPlanChange,
@@ -224,7 +195,6 @@ export class ProductionPlanRooms {
     >
   > {
     const { change, locationId } = input;
-    // An undo makes no plan: a location with none has no change to take back.
     if (change.kind === "edit") {
       const created = this.#storage.transactionSync(
         initializePlan.bind(
@@ -330,7 +300,6 @@ class PlanBacking implements CollaborationRoomBacking<
     const sql = this.#ctx.storage.sql;
     if (!(await isOrganisationExecutionActive(sql, scope)))
       return { ok: false, error: { code: "access_revoked" } };
-    // The room serializes opens and edits, so no other socket joins meanwhile.
     const idle = !openRoomSockets(this.#ctx, "production_plan").some(
       socketOfLocation.bind(null, this.#locationId),
     );
@@ -472,11 +441,6 @@ function initializePlan(
     : { ok: true, value: null };
 }
 
-/**
- * Each editing session adds a replica to the document's history. When no
- * page has the plan open and the history grew, the room writes the same
- * lines into a new document of the next generation.
- */
 function compactPlan(
   sql: SqlStorage,
   locationId: string,
@@ -509,7 +473,6 @@ function compactPlan(
         Date.now(),
         locationId,
       );
-      // An undo reads the history of its change, and that history is gone.
       forgetDraftEdits(sql, planDocument(locationId));
       return { ok: true, value: null };
     } finally {
@@ -549,15 +512,10 @@ function clearPlanLines(
   }
 }
 
-/** The plan of a location, as the records of its changes name it. */
 function planDocument(locationId: string) {
   return { kind: "production_plan", key: locationId } as const;
 }
 
-/**
- * One change of an operation, inside the room: the quantities of a list as
- * one update, or the undo of the change that a record names.
- */
 function applyPlanChange(
   sql: SqlStorage,
   input: Readonly<{
@@ -603,7 +561,6 @@ function applyPlanChange(
   }
 }
 
-/** The lines of a list as one update. Null: the plan has each quantity. */
 function setPlanLines(
   document: ProductionPlanDoc,
   lines: readonly ProductionPlanLine[],

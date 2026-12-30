@@ -1,6 +1,3 @@
-// A failed transfer, explicit recovery, and two destroyed browser workers.
-// Run through scripts/bakery-robots/browser-acceptance.mjs against
-// production-run-preview.html. The download retains saves and artifact bytes.
 const recoveryEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan-70-recovery";
 
@@ -66,8 +63,6 @@ async function recoveryReference() {
         scenario: await api.scenarioFor(definition, "recovery"),
       },
     };
-    // Dispatch these together. The client must serialize asynchronous host
-    // commands, so the read observes the completed drive after begin.
     const initial = await Promise.all([
       worker.request(begin),
       worker.request({ kind: "drive", turns: 8, until: 600_000_000 }),
@@ -122,7 +117,6 @@ async function recoveryReference() {
       view: final.view,
       run: final.run,
     };
-    // Requests after termination must fail, including requests already queued.
     const pending = worker.request({ kind: "state" });
     const queued = worker.request({ kind: "state" });
     worker.terminate();
@@ -211,12 +205,10 @@ async function verifyRecoveryJourneyBrowser(page) {
     Number(blocked.time) === 30_000_000,
     "The failed world did not advance to the baker's return.",
   );
-  // The trace shows task names, not ids; the row keeps its id as data.
   const failedOrder = blocked.recoveryTask.split("/")[0];
   const failedTrace = page
     .locator(`.operations-trace [data-task-id^=${JSON.stringify(failedOrder)}]`)
     .filter({ hasText: "Recovery required" });
-  // The row of a failed task opens by itself: a click on it closes it.
   await failedTrace
     .getByRole("button", { name: "Review recovery", exact: true })
     .click();

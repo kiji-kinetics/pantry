@@ -1,19 +1,3 @@
-// Plan 102 phase 2: the staff roster of the café. An operator adds two
-// people and their shifts on the Hours & roster page, and the week read names
-// the one time when the shop is open and nobody works. The Portal chat agent
-// reads the same gap. A longer shift removes the gap, a save of the same
-// roster writes nothing, and a save from an old read is refused, so a page
-// cannot overwrite a change made after its read. A split shift leaves a gap
-// between its two parts, and two parts that overlap are refused. A viewer
-// reads no roster and saves none. The agent gives a person a split shift with
-// a line in the activity under the owner's own role, and a viewer's chat message never
-// reaches the agent. An archived person loses each shift from today on, so
-// those hours become gaps, and a restore puts the person back. The agent
-// adds a person and asks to archive one: each change of the people waits on
-// one card of the owner who asked, with the name on the card. An allow adds
-// the person one time, and a refusal keeps the person and the shifts. The
-// model answers from a script and only chooses the tool call: product code
-// reads the roster, finds the gaps and writes the shift.
 import { expect, it } from "vitest";
 import {
   addShopDays,
@@ -54,7 +38,6 @@ import {
 
 const TIME_ZONE = "Asia/Tokyo";
 const today = shopLocalTime(TIME_ZONE, Date.now()).date;
-// Next week, so that each date of the journey is to come.
 const weekStart = shopWeekStart(addShopDays(today, 7));
 const thursday = addShopDays(weekStart, 3);
 const friday = addShopDays(weekStart, 4);
@@ -95,7 +78,6 @@ const SCRIPTS: ScriptedTools = {
     },
     ask: ["cafe.roster.save"],
   },
-  // A new person has no id yet: Pantry makes it.
   ADDPERSON: {
     tool: "roster_people_set",
     args: {
@@ -137,7 +119,6 @@ it(
     );
     const journey = installScriptedModel(SCRIPTS);
 
-    // 1. The shop is open on Thursday and Friday, from 10:00 to 18:00.
     const hours = await saveShopHours(fixture, operator, {
       hours: {
         timeZone: TIME_ZONE,
@@ -148,8 +129,6 @@ it(
     });
     expect(hours.status, JSON.stringify(hours.body)).toBe(200);
 
-    // 2. The operator adds two people and three shifts. Friday has one hour
-    //    with nobody: Mei leaves at 14:00 and Sota starts at 15:00.
     const added = await save(fixture, operator, {
       people: [
         {
@@ -180,7 +159,6 @@ it(
       { date: friday, startsAtMinute: 14 * 60, endsAtMinute: 15 * 60 },
     ]);
 
-    // 3. The agent reads the same gap, and the hours of each person.
     await scriptedChat(fixture, owner, "READROSTER");
     const agentRead = toolValue<AgentRoster>(
       lastScriptedOutput(journey, "READROSTER"),
@@ -203,7 +181,6 @@ it(
       ["Sota", 3],
     ]);
 
-    // 4. A longer shift for Sota removes the gap.
     const longer = {
       people: [],
       shifts: [
@@ -222,15 +199,12 @@ it(
     const covered = await read(fixture, operator);
     expect(covered.gaps).toEqual([]);
 
-    // 5. The same save again writes nothing.
     expect(await save(fixture, operator, longer)).toEqual({
       status: 200,
       body: { ok: true, changed: false },
     });
     expect(await read(fixture, operator)).toEqual(covered);
 
-    // 6. A save from the read before the longer shift is refused: the page
-    //    never overwrites a change that it did not read.
     const stale = await save(fixture, operator, {
       people: [],
       shifts: [
@@ -248,9 +222,6 @@ it(
     });
     expect(await read(fixture, operator)).toEqual(covered);
 
-    // 6b. A split shift: Mei works from 10:00 to 12:00 and from 13:00 to
-    //     14:00 on Friday, so nobody works from 12:00 to 13:00. Two parts that
-    //     overlap are refused, and so is a third part.
     const split = await save(fixture, operator, {
       people: [],
       shifts: [
@@ -293,7 +264,6 @@ it(
       expect(refused.status, JSON.stringify(refused.body)).toBe(422);
     }
     expect(await read(fixture, operator)).toEqual(withSplit);
-    // The second part grows back to the first: one row changes, and the gap goes.
     const joined = await save(fixture, operator, {
       people: [],
       shifts: [
@@ -308,7 +278,6 @@ it(
     expect(joined).toEqual({ status: 200, body: { ok: true, changed: true } });
     expect(await read(fixture, operator)).toEqual(covered);
 
-    // 7. A viewer reads no roster and saves none.
     const viewerRead = await send(
       `${controlBase(fixture.organisationId)}/roster?week=${friday}`,
       viewer.session,
@@ -323,9 +292,6 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // The roster has one way in. A page that is still open from before the
-    // operations sends its save to the roster itself, and the shop keeps
-    // its roster.
     const oldPage = await send(
       `${controlBase(fixture.organisationId)}/roster`,
       operator.session,
@@ -338,8 +304,6 @@ it(
     });
     expect(await read(fixture, operator)).toEqual(covered);
 
-    // 8. The agent gives Sota a split shift on Thursday, with its line in the
-    //    activity, and the page reads both parts.
     await scriptedChat(fixture, owner, "SETSHIFT");
     const setShift = lastScriptedOutput(journey, "SETSHIFT");
     expect(setShift).toMatch(/act_[0-9a-f]{32}/u);
@@ -356,8 +320,6 @@ it(
     expect(afterAgent.shifts).toHaveLength(5);
     expect(afterAgent.gaps).toEqual([]);
 
-    // 9. A viewer's chat message does not reach the agent, and no shift
-    //    changes.
     const viewerChat = await post(viewer, fixture.paths.chat, {
       kind: "message",
       conversationId: newConversationId(),
@@ -372,9 +334,6 @@ it(
     expect(journey.outputs.VIEWERSET).toBeUndefined();
     expect(await read(fixture, operator)).toEqual(afterAgent);
 
-    // 10. The operator archives Mei. The save names no shift, as when her
-    //     shifts are in a week that the page did not show; she still loses
-    //     each shift from today on, and the hours that she worked are gaps.
     const archived = await save(fixture, operator, {
       people: [
         {
@@ -390,7 +349,6 @@ it(
       body: { ok: true, changed: true },
     });
     const withoutMei = await read(fixture, operator);
-    // The active people come first; the past staff stay for a restore.
     expect(
       withoutMei.people.map((person) => [person.name, person.archived]),
     ).toEqual([
@@ -408,8 +366,6 @@ it(
       { date: friday, startsAtMinute: 10 * 60, endsAtMinute: 14 * 60 },
     ]);
 
-    // 11. A shift for the archived Mei is refused. The operator restores her:
-    //     she is on the roster again, with no shift, and takes a new one.
     const meiShift = {
       people: [],
       shifts: [
@@ -445,10 +401,6 @@ it(
       { date: friday, startsAtMinute: 10 * 60, endsAtMinute: 14 * 60 },
     ]);
 
-    // 12. The owner asks the agent for a new barista. The people of the
-    //     roster change on one card of the person who asked: the card has
-    //     the name, the agent's answer has none, and the roster stays until
-    //     she allows it. The operator did not ask, so no card waits there.
     const addChat = await scriptedChat(fixture, owner, "ADDPERSON");
     const staged = toolValue(lastScriptedOutput(journey, "ADDPERSON"));
     expect(staged).toMatchObject({
@@ -490,7 +442,6 @@ it(
     expect(allowed.body).toMatchObject({
       outcome: { personIds: [aoi[0]?.personId] },
     });
-    // A second answer to the card finds nothing that waits: one Aoi.
     if (addCard === undefined) throw new Error("No card waited");
     const allowedAgain = await decideOperation(
       fixture,
@@ -501,8 +452,6 @@ it(
     expect(allowedAgain.status).not.toBe(200);
     expect(await read(fixture, operator)).toEqual(withAoi);
 
-    // 13. The agent asks to archive Sota. The card says that his later
-    //     shifts go. The owner refuses, and Sota keeps his shifts.
     const archiveChat = await scriptedChat(fixture, owner, "ARCHIVESOTA");
     const [archiveCard] = await waitingOperations(fixture, owner);
     expect(archiveCard).toMatchObject({
@@ -532,7 +481,6 @@ it(
     await agentKnowsTheEnd(owner, archiveChat);
     expect(await read(fixture, operator)).toEqual(withAoi);
 
-    // 14. A viewer adds no person.
     const viewerPerson = await save(fixture, viewer, {
       people: [
         {
@@ -598,10 +546,6 @@ async function read(
   return view;
 }
 
-/**
- * A save of the page: the people first, and then the shifts, one operation
- * for each. The answer says if one of them changed the roster.
- */
 async function save(
   fixture: MemoryFixture,
   person: Member,

@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { COMMERCE_API_SCOPES } from "@kiji-kinetics/commerce-client";
 import {
@@ -128,12 +127,10 @@ describe("Kiji Checkout demo profile route", () => {
       merchantId: MERCHANT_ID,
       profile: "pantry_ecommerce",
     });
-    // Pantry installs itself on the new merchant for its organisation.
     expect(await commerceCommand(commerceFetch, 1)).toMatchObject({
       scopes: [...COMMERCE_API_SCOPES],
       externalReference: ORGANISATION_ID,
     });
-    // No payment authority goes to Commerce: it runs the payments itself.
     expect(commerceFetch).toHaveBeenCalledTimes(2);
 
     mutationMocks.readControlMutationReplay.mockResolvedValueOnce({

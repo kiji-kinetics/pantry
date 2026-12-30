@@ -49,12 +49,9 @@ type AccountInvitationRoute =
 
 type InvitationAcceptance = Mutation<"accept", OrganisationInvitation, void>;
 
-/** What a refused accept tells the person, and the way forward. */
 type InvitationProblem = Readonly<{
   message: string;
-  /** A second press can work: the refusal was not about the invitation. */
   retry: boolean;
-  /** The label of a sign-in link that comes back to this page, or null. */
   signIn: string | null;
 }>;
 
@@ -81,7 +78,6 @@ export function readAccountInvitationRoute(
     return { kind: "invalid" };
   }
   try {
-    // The token stays in this tab, so a sign-in that comes back here keeps it.
     const key = accountInvitationTokenKey(organisationId, invitationId);
     const token = fragmentToken ?? storage.getItem(key);
     if (!validInvitationValue(token)) return { kind: "invalid" };
@@ -225,10 +221,6 @@ async function acceptInvitation(
   window.history.replaceState(null, "", "/portal");
 }
 
-/**
- * The message of each refusal comes from the control errors. A refusal about
- * the invitation itself ends the page: a second press cannot change it.
- */
 function invitationProblem(
   messages: InvitationMessages,
   error: unknown,

@@ -1,9 +1,3 @@
-// The purchase request machine (Refactor 15, refactor 7). The `status` of a
-// `replenishment_queue` entry moves only through PURCHASE_REQUEST_MACHINE,
-// and the states that receipts and time own are derived from them: a list
-// patch, the reconciler and a receipt read the same evidence, so no patch
-// marks a request received with no stock, and a receipt that names a
-// request that receipts already cover is refused before the reconciler runs.
 import type {
   CommerceEntityPlaneError,
   ListEntryAttributeValue,
@@ -14,10 +8,8 @@ import { parseAttributeDefinitionId } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../../database.ts";
 
-/** Quantities on the queue are decimals with this scale. */
 const PURCHASE_QUANTITY_SCALE = 6;
 
-/** What the request binds: its item, place, unit and quantity. */
 type PurchaseRequestTerms = Readonly<{
   inventoryItemId: string;
   locationId: string;
@@ -26,7 +18,6 @@ type PurchaseRequestTerms = Readonly<{
 }>;
 
 type PurchaseRequestEvidence = Readonly<{
-  /** Receipts that name the request, at PURCHASE_QUANTITY_SCALE. */
   received: number;
   required: number;
   deliveryPassed: boolean;
@@ -40,7 +31,6 @@ type StoredFieldRow = Readonly<{
   timestamp: string | null;
 }>;
 
-/** The event that moves a request to `status`; none moves it back to review. */
 function purchaseRequestEvent(
   status: PurchaseRequestStatus,
 ): "request" | "expect" | "run_late" | "receive_part" | "receive" | undefined {
@@ -60,7 +50,6 @@ function purchaseRequestEvent(
   }
 }
 
-/** True when the machine and the evidence allow the move to `next`. */
 export function purchaseRequestMoveAllowed(
   current: PurchaseRequestStatus,
   next: PurchaseRequestStatus,
@@ -88,7 +77,6 @@ export function purchaseRequestMoveAllowed(
   }
 }
 
-/** The accepted receipts that name the request, at PURCHASE_QUANTITY_SCALE. */
 export function receivedForRequest(
   database: CommerceDatabase,
   merchantId: string,
@@ -124,7 +112,6 @@ export function receivedForRequest(
   return total;
 }
 
-/** Scales a stock quantity to PURCHASE_QUANTITY_SCALE. */
 function purchaseQuantity(amount: number, scale: number): number {
   if (
     !Number.isSafeInteger(amount) ||
@@ -144,7 +131,6 @@ function purchaseQuantity(amount: number, scale: number): number {
   return value;
 }
 
-/** The stored status and terms of one revision of a queue entry. */
 export function readPurchaseRequest(
   database: CommerceDatabase,
   merchantId: string,
@@ -181,11 +167,6 @@ export function readPurchaseRequest(
   return { status, terms: { inventoryItemId, locationId, unit, required } };
 }
 
-/**
- * Refuses a list patch that moves a purchase request's status where the
- * machine or the evidence does not allow. A patch that keeps the status
- * passes.
- */
 export function checkPurchaseRequestPatch(
   database: CommerceDatabase,
   merchantId: string,

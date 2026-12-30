@@ -1,37 +1,3 @@
-// A closed day of the shop in the books (Plan 110 phase 2). The commerce
-// engine keeps the close: the window, the summary of the day and the cash
-// count. The feed drain puts the close id on the event queue, and this posts
-// the day as one entry, with the close id as its source: a second delivery
-// writes nothing. Books never refuses a delivery. A day that it cannot post
-// by itself becomes a row that waits, with the checks that failed. A call
-// that the ledger engine or the commerce engine does not answer is retried.
-//
-// The entry of one day (section 2 of the plan):
-//   sales       現金 (レジ), 売掛金 of each provider and of bank transfers,
-//               前受金 for a gift card or store credit / 売上高 of each
-//               channel and rate, with the tax of each receipt (積上げ);
-//               shipping at 10%; an export sale and its shipping as 輸出免税;
-//               duty and the foreign tax of an export to 預り金
-//   refunds     売上高 at the return category of the rate, with the tax of
-//               the refunded lines / the tender
-//   disputes    未収入金 / 売掛金 of the provider when one opens, the other
-//               way when the shop wins it; a lost one credits 未収入金 and
-//               waits for the person to choose the account of the loss
-//   no order    売掛金 of the provider / 預り金 for a capture with no order,
-//               the other way when it is refunded; one placed by hand debits
-//               預り金 and waits for the person to place its money
-//   cash count  現金過不足 against 現金 (レジ)
-//   paid out    仮払金 / 現金 (レジ), until a receipt or "No receipt" posts it
-//   to the safe 現金 (金庫) / 現金 (レジ): the counted cash less the next float
-//
-// The entry moves 現金 (レジ) from the float that the day started with to
-// the next float. So the first day in the books needs the books to hold its
-// opening float in 現金 (レジ), from the opening entry. When they do not,
-// the day waits with a line of the difference, whose other account the
-// person chooses: where the float came from, or where the money went. A day
-// is the first only when the shop has no close before it since the first
-// month of the books: a day that the shop closed before the books existed
-// starts the books, and the month close posts it.
 import type {
   CommerceShopDayCloseV1,
   CommerceShopDayRatePercent,
@@ -68,17 +34,10 @@ import {
 import { providerSubAccount, type SubAccount } from "./providers";
 import { setUpState, type SetUpState } from "./receipts";
 
-/** The source of the entry of a closed day; its id is the close id. */
 export const DAY_CLOSE_SOURCE = "pantry.day_close";
 
-/** The rule of Books that posts a closed day with no person. */
 const DAY_CLOSE_ACTOR: LedgerActor = { kind: "app", id: "books.day_close" };
 
-/**
- * The close of one day as the commerce engine keeps it, or null when the
- * engine has none with this id. Commerce owns the engine's client; the
- * Worker wires its read to this port, so Books imports no Commerce file.
- */
 export type BooksShopDayClosePort = (
   input: CommerceReadScope & Readonly<{ closeId: string }>,
 ) => Promise<Result<CommerceShopDayCloseV1 | null, "commerce_unavailable">>;
@@ -87,11 +46,6 @@ export const booksShopDayClose = definePort<BooksShopDayClosePort>(
   "books_shop_day_close",
 );
 
-/**
- * The closes of the shop whose local date is from `from` to `to`, the
- * newest first, or null when the shop has no merchant. Books reads them
- * only for a day that can be the first in its books.
- */
 export type BooksShopDayClosesPort = (
   input: CommerceReadScope & Readonly<{ from: string; to: string }>,
 ) => Promise<
@@ -108,26 +62,10 @@ type CommerceReadScope = Readonly<{
   organisationId: OrganisationId;
 }>;
 
-/** The scope of a day: the books, and the Worker env of a Commerce read. */
 type DayScope = BooksScope & Readonly<{ env: Env }>;
 
-/** What the books did with one closed day. */
-type DayCloseOutcome =
-  /** The entry of the day is in the books, now or before. */
-  | "posted"
-  /** The day waits for a person: a row with the checks that failed. */
-  | "waiting"
-  /**
-   * The shop has no books, the engine has no such close, or the day is
-   * before the first month of the books: the opening balances hold it.
-   */
-  | "skipped";
+type DayCloseOutcome = "posted" | "waiting" | "skipped";
 
-/**
- * The intake of a day that the shop closed, as the event queue gives it:
- * the books of the Organisation post the day that the engine keeps, and the
- * open Books pages hear of it (Plan 111).
- */
 export const receiveClosedDay: BooksDayCloseIntake["postClosedDay"] = async ({
   env,
   message,
@@ -153,13 +91,6 @@ export const receiveClosedDay: BooksDayCloseIntake["postClosedDay"] = async ({
     : { kind: "retry", code: posted.error };
 };
 
-/**
- * The lines that a closed day posts by itself, or null when it would wait
- * for a person. The month close reads them before it posts a day that has
- * no entry. They leave out the first-day check: a first day whose float is
- * not in the books also fails the check of 現金 (レジ) of the close, which
- * then posts nothing.
- */
 export function closedDayLines(
   close: CommerceShopDayCloseV1,
   books: SetUpState,
@@ -168,10 +99,6 @@ export function closedDayLines(
   return day.checks.size === 0 ? postableLines(day.lines) : null;
 }
 
-/**
- * Posts a closed day that has no entry, such as a day that the queue gave
- * up on, as its delivery does: the month close calls it.
- */
 export function postMissingDay(
   scope: DayScope,
   close: CommerceShopDayCloseV1,
@@ -181,7 +108,6 @@ export function postMissingDay(
   );
 }
 
-/** Posts one closed day. A failure is a call to retry. */
 async function postClosedDay(
   scope: DayScope,
   readClose: () => Promise<
@@ -203,8 +129,6 @@ async function postClosedDay(
   if (!read.ok) return { ok: false, error: read.error };
   const close = read.value;
   if (close === null) return { ok: true, value: "skipped" };
-  // The engine refuses a day before the books, also as a row: a retry would
-  // never post it.
   if (close.businessDate < `${state.value.books.firstMonth}-01`)
     return { ok: true, value: "skipped" };
   const place = await placeInTheBooks(scope, {
@@ -214,8 +138,6 @@ async function postClosedDay(
     close,
   });
   if (!place.ok) return place;
-  // A late delivery of a day that is in the books, by itself or through
-  // its row: the first-day read below would now see the day itself.
   if (place.value === "posted") return { ok: true, value: "posted" };
   const day = closedDayEntry(close, state.value, place.value);
   for (const { accountCode, sub } of day.subAccounts) {
@@ -239,12 +161,9 @@ async function postClosedDay(
       lines: postable,
     });
     if (posted.ok) return { ok: true, value: "posted" };
-    // A person confirmed the row of this day already.
     if (posted.code === "source_conflict") return { ok: true, value: "posted" };
     const refused = failure(posted);
     if (refused === UNAVAILABLE) return { ok: false, error: refused.code };
-    // The day has a row (waiting, confirmed or dismissed): the row decides,
-    // and the draft below answers it.
     if (posted.code !== "draft_exists")
       checks.push(posted.code === "period_closed" ? "month_closed" : "posting");
   }
@@ -267,14 +186,11 @@ async function postClosedDay(
           },
     ),
   });
-  // A delivery after a person decided the row answers what they did.
   if (created.ok)
     return { ok: true, value: DRAFT_OUTCOMES[created.value.state] };
   if (created.code === "draft_exists") return { ok: true, value: "waiting" };
   if (failure(created) === UNAVAILABLE)
     return { ok: false, error: UNAVAILABLE.code };
-  // The engine refused the lines: the row waits with none for the person
-  // to fill in, so the day is never lost.
   const bare = await ledger.createDraft(booksId, {
     ...draft,
     reason: booksReason("day_close", [...checks, "posting"]),
@@ -285,15 +201,6 @@ async function postClosedDay(
   return { ok: false, error: failure(bare).code };
 }
 
-/**
- * Where the day is in the books: `posted` when its entry is there; for the
- * first day in the books, the balance of 現金 (レジ) at the end of the day
- * before; null for a later day: it starts from the next float of the day
- * before. A day is later when the books hold another closed day (posted,
- * or a row that waits), or when the shop closed a day before it since the
- * first month of the books, which the books do not hold yet. A read that
- * the ledger engine refuses skips the first-day check.
- */
 async function placeInTheBooks(
   scope: DayScope,
   input: Readonly<{
@@ -352,8 +259,6 @@ async function placeInTheBooks(
     "drawer",
   );
   if (!drawer.ok) return fail(drawer);
-  // The opening entry is dated the first day of the books, which can be the
-  // day of the close: the balance takes each line up to the day's end.
   const before = drawer.value.rows.filter(
     (each) => each.bookDate <= close.businessDate,
   );
@@ -369,7 +274,6 @@ const DRAFT_OUTCOMES = {
   dismissed: "skipped",
 } as const satisfies Readonly<Record<LedgerDraft["state"], DayCloseOutcome>>;
 
-/** A line of the day; an account of null is for the person to choose. */
 type DayLine = Readonly<{
   accountCode: string | null;
   subAccountCode?: string;
@@ -380,13 +284,8 @@ type DayLine = Readonly<{
   memo: string;
 }>;
 
-/** Where the money of a line is: an account and its sub-account. */
 type Place = Pick<DayLine, "accountCode" | "subAccountCode">;
 
-/**
- * The lines of a closed day, the checks that keep it from posting by
- * itself, and the sub-accounts that its lines need.
- */
 function closedDayEntry(
   close: CommerceShopDayCloseV1,
   books: SetUpState,
@@ -443,14 +342,11 @@ function closedDayEntry(
   };
   const channelSub = (channel: string): string =>
     sub("sales", CHANNELS[channel as keyof typeof CHANNELS]);
-  // The 売掛金 of a provider, or a line for the person when it is not known.
   const receivable = (provider: string | null): Place => {
     if (provider !== null) return tenderLine({ tender: "provider", provider });
     checks.add("payment_kind");
     return { accountCode: null };
   };
-  // A move of money: a debit of one place and a credit of the other. A
-  // signed amount below zero moves the other way.
   const move = (to: Place, from: Place, signed: number, memo: string) => {
     line({
       ...(signed < 0 ? from : to),
@@ -499,7 +395,6 @@ function closedDayEntry(
     });
   }
   for (const charge of summary.charges) {
-    // The shipping of an export is part of the export sale (輸出免税).
     const known =
       charge.kind === "shipping" && charge.export
         ? EXPORT_SHIPPING
@@ -514,9 +409,6 @@ function closedDayEntry(
             ...(known.accountCode === "sales"
               ? { subAccountCode: sub("sales", CHANNELS.shipping) }
               : {}),
-            // Shipping keeps the tax that the engine gives it. A tax quote
-            // can give the shipping's tax to the lines; the shipping then
-            // has none of its own, so the day's tax is still the receipts'.
             ...(known.taxCategory === "sales_10"
               ? { taxAmount: charge.tax.amountMinor }
               : {}),
@@ -535,14 +427,12 @@ function closedDayEntry(
     otherCurrency(dispute.amount);
     const amount = dispute.amount.amountMinor;
     switch (dispute.change) {
-      // The provider holds the money until the card network decides.
       case "opened":
         move(held, receivable(dispute.provider), amount, "チャージバック");
         break;
       case "won":
         move(receivable(dispute.provider), held, amount, "チャージバック 勝ち");
         break;
-      // The accountant chooses the account of the loss.
       case "lost":
         checks.add("dispute_lost");
         move({ accountCode: null }, held, amount, "チャージバック 負け");
@@ -553,7 +443,6 @@ function closedDayEntry(
     otherCurrency(capture.amount);
     const amount = capture.amount.amountMinor;
     switch (capture.change) {
-      // The provider took money that no order holds: the shop owes it.
       case "opened":
         move(receivable(capture.provider), deposits, amount, "注文のない入金");
         break;
@@ -565,7 +454,6 @@ function closedDayEntry(
           "注文のない入金の返金",
         );
         break;
-      // Its order was made by hand: the person places the money.
       case "placed_by_hand":
         checks.add("capture_placed");
         move(
@@ -591,7 +479,6 @@ function closedDayEntry(
             accountCode: "sales",
             subAccountCode: channelSub(refund.channel),
             taxCategory: category,
-            // The refund takes back the tax of its receipt (積上げ).
             taxAmount: refund.tax.amountMinor,
           }),
       side: "debit",
@@ -617,12 +504,8 @@ function closedDayEntry(
     close.cashPaidOut.amountMinor,
     "レジからの支払い",
   );
-  // The counted cash less the next float goes to the safe; a float above
-  // the count comes from the safe.
   const toSafe = close.countedCash.amountMinor - close.nextFloat.amountMinor;
   move(safe, drawer, toSafe, toSafe < 0 ? "金庫からレジへ" : "レジから金庫へ");
-  // The first day in the books: the drawer of the books must hold the float
-  // that the drawer started with.
   const gap =
     drawerBefore === null ? 0 : close.openingFloat.amountMinor - drawerBefore;
   if (gap !== 0) {
@@ -638,7 +521,6 @@ function closedDayEntry(
   return { lines, checks, subAccounts: [...subAccounts.values()] };
 }
 
-/** The checks of the exceptions that the engine leaves out of the sums. */
 const EXCEPTION_CHECKS: Readonly<
   Record<
     CommerceShopDayCloseV1["summary"]["exceptions"][number]["code"],
@@ -654,7 +536,6 @@ const EXCEPTION_CHECKS: Readonly<
   currency_mismatch: "currency",
 };
 
-/** The sales category of a rate; null for a rate that Books does not post. */
 const SALES_CATEGORIES: Readonly<
   Record<CommerceShopDayRatePercent, string | null>
 > = { 0: null, 8: "sales_8_reduced", 10: "sales_10" };
@@ -663,12 +544,6 @@ const RETURN_CATEGORIES: Readonly<
   Record<CommerceShopDayRatePercent, string | null>
 > = { 0: null, 8: "sales_return_8_reduced", 10: "sales_return_10" };
 
-/**
- * The charges of an order that Books posts: shipping is a sale at 10%, and
- * duty that the shop collected and the foreign tax of an export are
- * deposits (預り金). A service fee, a tip and a rounding wait for a person,
- * who chooses the account.
- */
 const CHARGES: Readonly<
   Record<
     CommerceShopDayCloseV1["summary"]["charges"][number]["kind"],
@@ -686,7 +561,6 @@ const CHARGES: Readonly<
   rounding: null,
 };
 
-/** The shipping of an export: 売上高 (送料) at 輸出免税. */
 const EXPORT_SHIPPING = { accountCode: "sales", taxCategory: "sales_export" };
 
 const CHARGE_MEMOS = {
@@ -712,7 +586,6 @@ const CHANNEL_MEMOS = {
   agent: "エージェント",
 } as const;
 
-/** The sub-account of 売上高 for each channel; the chart has the first three. */
 const CHANNELS = {
   counter: {
     code: "counter",

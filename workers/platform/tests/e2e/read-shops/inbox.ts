@@ -37,10 +37,8 @@ export const SUPPLIER = {
 
 export const base = `/v1/control/organisations/${ORGANISATION_ID}`;
 
-/** The mailbox of the shop with its agent, and two mails that it answered. */
 export async function openMailbox(
   owner: Member,
-  /** A shop that is `connected` has its merchant already. */
   commerce: "connect" | "connected" = "connect",
 ) {
   const gmail = new FakeGmailMailbox({
@@ -91,7 +89,6 @@ export async function openMailbox(
   return { account };
 }
 
-/** An email to a supplier that waits, as the Connector records its draft. */
 export async function writtenEmail(
   integrationAccountId: Awaited<ReturnType<typeof connectGmailMailbox>>,
 ): Promise<string> {

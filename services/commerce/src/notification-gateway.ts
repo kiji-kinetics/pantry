@@ -1,6 +1,3 @@
-// Sends buyer email (Plan 76A step 3). Commerce writes each notification to
-// its outbox in the command's transaction and sends it after the commit, so a
-// failed email never undoes an order.
 export type NotificationMessage = Readonly<{
   notificationId: string;
   to: string;
@@ -16,7 +13,6 @@ export interface NotificationGateway {
   send(message: NotificationMessage): Promise<NotificationSendResult>;
 }
 
-/** The Worker binding of Cloudflare Email Service. */
 export type CloudflareEmailBinding = Readonly<{
   send: (
     message: Readonly<{

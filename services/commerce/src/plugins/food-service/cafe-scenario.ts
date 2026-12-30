@@ -1,6 +1,3 @@
-// The café demo of a pâtisserie (Plan 76 phase 5): ingredients, stations,
-// modifier groups, recipes, stock policies and the pickup storefront, from
-// an empty merchant or from the earlier canonical café states.
 import {
   type ProvisionCommerceDemoV1,
   type CommerceResourcesV1,

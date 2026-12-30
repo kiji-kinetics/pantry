@@ -2,11 +2,6 @@ import type { ChatEffort } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "../../language-state";
 
-/**
- * The reasoning tiers carry the model providers' own names (`low`, `medium`,
- * `high`, `xhigh`, `max`), so a person who knows a tier from Claude, ChatGPT
- * or Gemini finds the same one here.
- */
 const MESSAGES = defineMessages({
   en: {
     label: {
@@ -40,17 +35,10 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The names of the reasoning tiers in Portal chat and for Slack answers. */
 export function effortLabel(effort: ChatEffort): string {
   return MESSAGES[portalLanguage()].label[effort];
 }
 
-/**
- * The hint under each tier. A new Portal chat starts on Medium when the
- * model offers it, so its hint says that. Slack answers start on "Standard",
- * the level of the source, so the Slack hint for Medium does not claim the
- * default.
- */
 export function effortDescription(
   effort: ChatEffort,
   surface: "chat" | "slack",

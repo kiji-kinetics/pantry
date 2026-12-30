@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { CapabilityDefinition } from "@kiji-kinetics/contracts";
 import { describe, expect, it } from "vitest";
@@ -41,13 +40,6 @@ function hidesCaseContextCollections(): void {
   );
 }
 
-/**
- * Commands Commerce implements and no provider does.
- *
- * These have no entry in PROVIDER_ADAPTERS because there is no provider to
- * carry them: Commerce is the executor. Listing them here keeps the
- * ownership check exhaustive rather than loosening it.
- */
 const COMMERCE_NATIVE_CAPABILITIES: readonly string[] = [
   CAPABILITY_KEYS.commerceCatalogPublish,
   CAPABILITY_KEYS.commerceEntityPatch,
@@ -63,9 +55,6 @@ const COMMERCE_NATIVE_CAPABILITIES: readonly string[] = [
   CAPABILITY_KEYS.commerceRelationshipReplace,
   CAPABILITY_KEYS.commerceOfferAdjustPrice,
   CAPABILITY_KEYS.commerceCatalogUpdateDescription,
-  // Supplier payables, payouts and destinations are Pantry's own records. No
-  // provider carries them, and the two provider-side transfer submissions are
-  // deliberately absent until an adapter exists to execute them.
   CAPABILITY_KEYS.commerceSupplierPayoutRead,
   CAPABILITY_KEYS.commerceSupplierPayoutPropose,
   CAPABILITY_KEYS.commerceSupplierPayoutSubmit,
@@ -79,10 +68,7 @@ function coversExecutableDefinitions(): void {
     CONTEXT_CASE_READ_CAPABILITY,
     CASE_CONTEXT_COLLECTION_METADATA_READ_CAPABILITY,
     ...COMMERCE_NATIVE_CAPABILITIES,
-    // The voice routes check this one; no agent tool runs it.
     CAPABILITY_KEYS.voiceTranscription,
-    // The Billing page checks this one, for an admin who buys credits. No
-    // agent tool runs it (BIL-01).
     CAPABILITY_KEYS.billingAccountManage,
   ]);
   for (const capabilityId of COMMERCE_NATIVE_CAPABILITIES) {
@@ -126,8 +112,6 @@ function bindsProviderDependencies(): void {
         break;
       }
       case "commerce_system": {
-        // The built-in engine implements it; no provider adapter
-        // advertises it.
         expect([...definition.providerDependency.systems]).toEqual([
           "builtin_commerce",
         ]);

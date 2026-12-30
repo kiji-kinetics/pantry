@@ -17,11 +17,8 @@ import { isRead, ok, type DemoArea } from "./answers";
 import { DAY, HOUR, MINUTE } from "./clock";
 import { demoText } from "./language";
 
-/* The tests of agent behaviour in the demo shop, and the runs of them. */
-
 const MAILBOX = "account_demo_gmail";
 
-/** The verified contacts of the mailbox. A scenario names one as its sender. */
 const CONTACTS = [
   {
     verificationId: "verification_demo_hinata",
@@ -71,7 +68,6 @@ const TEXT = demoText(
   }),
 );
 
-/** The mail of each scenario, by the scenario's ID. */
 const SCENARIOS = defineMessages({
   en: {
     late_butter: {
@@ -163,7 +159,6 @@ function deliveryScenarios(): readonly [Scenario, Scenario] {
   ];
 }
 
-/** One eval in use, and one that the agent proposed this morning. */
 function evals(): readonly EvalView[] {
   const now = Date.now();
   const content = (
@@ -220,12 +215,10 @@ function evals(): readonly EvalView[] {
 
 type MemoryRevisionRef = Variant<EvalConfiguration, "candidate">["memory"];
 
-/** The memories that an agent had in a run of the delivery test. */
 const BUTTER_MEMORY: MemoryRevisionRef = {
   memoryId: "memory_butter",
   revision: 1,
 };
-/** The proposed memory that the newest run compares with the memory in use. */
 const CREAM_MEMORY: MemoryRevisionRef = {
   memoryId: "memory_cream",
   revision: 1,
@@ -235,10 +228,8 @@ type Observed =
   | Readonly<{
       outcome: EvalReplyOutcome;
       reply: string | null;
-      /** The criteria that the agent did not meet. None: the task passed. */
       unmet?: readonly string[];
     }>
-  /** The turn stopped with this error before it gave a result. */
   | Readonly<{ code: string }>;
 
 const APPROVAL_WITH_DAY: Observed = {
@@ -247,7 +238,6 @@ const APPROVAL_WITH_DAY: Observed = {
 };
 const NO_REPLY: Observed = { outcome: "no_reply", reply: null };
 
-/** The tokens of a task: the same in both languages, from the English mail. */
 function tokensOf(from: Scenario): number {
   const english = Object.entries(SCENARIOS.en).find(
     ([id]) => `scenario_${id}` === from.scenarioId,
@@ -315,10 +305,6 @@ function task(
   };
 }
 
-/**
- * One settled run of the delivery test. `observed` gives what the agent did
- * in each scenario, for each configuration on each route, in that order.
- */
 function run(
   id: string,
   hoursAgo: number,
@@ -354,11 +340,6 @@ function run(
   };
 }
 
-/**
- * The runs of the delivery test, the newest first: a comparison in which the
- * proposed memory passes, a run on two models, and a first run that a
- * provider error stopped.
- */
 export function deliveryRuns(): readonly EvalRunResult[] {
   return [
     run(
@@ -412,7 +393,6 @@ export const evalsArea: DemoArea = (request) => {
   const [, evalId, records] =
     /^\/evals\/([^/]+)\/(runs|contacts)$/u.exec(path) ?? [];
   if (records === "contacts") return ok({ contacts: CONTACTS });
-  // Only a test that a person accepted can run.
   return records === "runs"
     ? ok({ runs: evalId === DELIVERY_CHANGE ? deliveryRuns() : [] })
     : null;

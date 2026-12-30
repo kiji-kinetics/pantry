@@ -4,11 +4,6 @@ import type {
   OrganisationDatabaseSession,
 } from "@kiji-kinetics/kernel/database-handles";
 
-/**
- * The cleanup of a removed account at its provider (Plan 80). The account
- * removal adds this row in its batch, and the provider cleanup runner works
- * it off.
- */
 export function prepareProviderAccountCleanup(
   session: Pick<OrganisationDatabaseSession, "prepare">,
   row: Readonly<{
@@ -53,11 +48,6 @@ export function prepareProviderAccountCleanup(
     );
 }
 
-/**
- * The number of provider cleanups of an Organisation that are not finished:
- * pending, running or waiting for a retry. Zero when the count is not a
- * number.
- */
 export async function countOpenProviderAccountCleanups(
   db: Pick<OrganisationDatabase, "prepare">,
   organisationId: string,

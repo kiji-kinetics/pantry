@@ -113,7 +113,6 @@ export async function merchantCommandRoute(
 
 type MerchantCommandKind = Parameters<typeof merchantCommandRoute>[2]["kind"];
 
-/** Runs one merchant command of the route's kind. */
 async function runMerchantCommand(
   authority: HttpRouteContext["authority"],
   kind: MerchantCommandKind,

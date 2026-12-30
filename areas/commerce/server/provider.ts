@@ -59,15 +59,9 @@ type VerifiedCommerceDeliveryResult =
         | "commerce_delivery_mixed_observation_categories";
     }>;
 
-/**
- * Why an order cannot be cancelled, in a state that a person can act on:
- * it was handed over, it is cancelled already, or a refund of it is not
- * complete (a part refund, or a refund that waits for the provider).
- */
 export type CommerceCancellationRefusal =
   "handed_over" | "cancelled" | "refund_incomplete" | "prepared";
 
-/** The control API's code of a refusal, which the Portal turns into text. */
 export function commerceCancellationRefusalCode(
   reason: CommerceCancellationRefusal,
 ):
@@ -103,12 +97,6 @@ type CommerceCancellationAuthorityResult = Result<
   CommerceCancellationAuthorityError
 >;
 
-/**
- * Checks one engine feed delivery before Pantry reads it: its merchant, its
- * signature and one category of observations. An aggregate delivery gives
- * its engine records as they are; an entity plane delivery gives its typed
- * admission.
- */
 export async function verifyCommerceEngineDelivery(
   input: Readonly<{
     delivery: CommerceDeliveryV1 | CommerceReceivedDeliveryV1;
@@ -300,7 +288,6 @@ type CancellationRecords = Readonly<{
   payments: readonly CommercePaymentV1[];
 }>;
 
-/** An online order: no refund yet, and one captured payment of its total. */
 async function onlineCancellationAuthority(
   input: CancellationAuthorityInput,
   records: CancellationRecords,
@@ -373,12 +360,6 @@ async function onlineCancellationAuthority(
   };
 }
 
-/**
- * A counter sale (Plan 90 Phase 6): one payment of the sale's total. A paid
- * sale gets all of its money back, in the way of its tender. A sale that is
- * refunded in full gets none: the cancellation only closes its pickup. A
- * sale between the two is refused until its refund is complete.
- */
 async function counterSaleCancellationAuthority(
   input: CancellationAuthorityInput,
   records: CancellationRecords,
@@ -425,8 +406,6 @@ async function counterSaleCancellationAuthority(
     return cancellationAuthorityIncomplete(paymentError);
   const made = await preparationEnded(input, order.id);
   if (made !== null) return made;
-  // The tender decides the way back: the cash of a cash sale, the provider,
-  // or cash for a capture that the provider cannot refund.
   const sale = await input.client.readCounterSale(input.merchantId, checkoutId);
   if (!sale.ok) return commerceUnavailable(sale.error);
   const capture = sale.value.paymentAttempt?.lifecycle;
@@ -450,12 +429,6 @@ async function counterSaleCancellationAuthority(
   };
 }
 
-/**
- * The refusal of a paid order whose made-to-order item staff already made:
- * the engine refuses its cancellation at the run, because the stock was
- * used, so the proposal stops here and asks for no approval. Null when no
- * ticket of the order is completed. A shipping order has no queue entry.
- */
 async function preparationEnded(
   input: CancellationAuthorityInput,
   orderId: string,
@@ -470,7 +443,6 @@ async function preparationEnded(
     : null;
 }
 
-/** Why a captured payment is not the whole, timely payment of the order. */
 function capturedPaymentError(
   order: CommerceOrderV1,
   payment: CommercePaymentV1,
@@ -490,10 +462,6 @@ function capturedPaymentError(
     : undefined;
 }
 
-/**
- * A fulfillment that is not handed over: requested, or a pickup that is
- * ready and waits for its customer.
- */
 type CancellationFulfillment = Variant<
   CommerceFulfillmentV1,
   "pickup" | "shipping"
@@ -643,7 +611,6 @@ function supportedCancellationTotals(order: CommerceOrderV1): boolean {
     order.totals.shipping.amountMinor,
   );
   if (dutyAndShipping === null) return false;
-  // Included tax is a part of the line totals, not an amount on top.
   const lineAndTax =
     order.totals.taxIncluded === true
       ? lineTotal
@@ -697,7 +664,6 @@ function cancellationAuthorityIncomplete<T>(
   };
 }
 
-/** Whether the refund of one approved action committed under its key. */
 export function reconcileCommerceOrderRefund(
   input: Readonly<{
     client: CommerceAdminClient;
@@ -714,7 +680,6 @@ export function reconcileCommerceOrderRefund(
   });
 }
 
-/** Whether the publication of one approved menu committed under its key. */
 export function reconcileCommerceCafeMenuPublication(
   input: Readonly<{
     client: CommerceAdminClient;
@@ -731,7 +696,6 @@ export function reconcileCommerceCafeMenuPublication(
   });
 }
 
-/** Whether one approved offer update (a menu price) committed under its key. */
 export function reconcileCommerceOfferUpdate(
   input: Readonly<{
     client: CommerceAdminClient;

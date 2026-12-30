@@ -49,17 +49,6 @@ import {
   submitSimulationJob,
 } from "./jobs";
 
-/**
- * The commands of the server MuJoCo jobs (Plan 107, Phase 4): what the
- * control routes and the agent tool call. A job takes the target of
- * `kitchen_schedule_run`, so its summaries have the keys that a schedule
- * run reads.
- */
-
-/**
- * The RPC methods of the class SimulationJobActor (the Worker) that Kitchen
- * calls through the stub. The class gives the comment of each method.
- */
 export interface SimulationJobRpc extends Rpc.DurableObjectBranded {
   start(
     input: Readonly<{ organisationId: string; jobId: string }>,
@@ -108,8 +97,6 @@ export type SimulationJobError = Readonly<{
   message: string;
 }>;
 
-// Each refusal has its Japanese in `KITCHEN_SCENARIO_TEXTS` (Plan 101): the
-// Simulator shows why a job did not start. The mark changes no text.
 const kitchenScenarioText = KITCHEN_SCENARIO_TEXTS.text;
 
 function refused<T>(
@@ -133,16 +120,12 @@ type CommandInput = Readonly<{
 type CompiledTarget = Readonly<{
   id: string;
   title: string;
-  /** What the first chunk of the job starts. */
   start: SimulationJobInput["start"];
-  /** The digest of the job's input. */
   digest: string;
-  /** The run time at which the job ends, and its expected end. */
   untilMicroseconds: number;
   expectedMicroseconds: number;
 }>;
 
-/** A schedule as the input of a job, with the cells that the server knows. */
 async function scheduleTarget(
   env: Pick<Env, "ARCHIVE">,
   scope: OrganisationExecutionScope,
@@ -165,7 +148,6 @@ async function scheduleTarget(
         { cell: cells.error },
       ),
     );
-  // The recorded run gives the expected end of the job for its progress.
   const recorded = await runRecordedSchedule(scenario, {
     summaryStore: r2PhysicsSummaryStore(env, scope.organisationId),
   });
@@ -199,7 +181,6 @@ async function scheduleTarget(
   };
 }
 
-/** The run time that one carry of a reach check takes, about. */
 const REACH_CARRY_MICROSECONDS = 50_000_000;
 
 async function compileTarget(
@@ -223,7 +204,6 @@ async function compileTarget(
     });
   }
   if (target.kind === "layout") {
-    // The reach check of a saved floor layout (Plan 107, Phase 5, D22).
     const stored = await readFloorLayout(
       env,
       scope.database,
@@ -275,10 +255,6 @@ async function compileTarget(
   });
 }
 
-/**
- * Starts a server job for a schedule target. It reserves the wall seconds,
- * stores the input of the job and starts the job's Actor.
- */
 export async function submitKitchenSimulationJob(
   input: CommandInput &
     Readonly<{ actor: string; target: KitchenSimulationJobTarget }>,
@@ -361,10 +337,6 @@ export async function submitKitchenSimulationJob(
   };
 }
 
-/**
- * One job with the meter of the month. A read expires the job when its lease
- * ended, so a lost job shows its end and frees its place.
- */
 export async function readKitchenSimulationJob(
   input: Pick<CommandInput, "scope" | "now"> & Readonly<{ jobId: string }>,
 ): Promise<Result<SimulationJobAnswer, SimulationJobError>> {
@@ -416,7 +388,6 @@ export async function listKitchenSimulationJobs(
   };
 }
 
-/** Cancels a job that waits or runs; its Actor destroys the container. */
 export async function cancelKitchenSimulationJob(
   input: CommandInput & Readonly<{ jobId: string }>,
 ): Promise<Result<SimulationJobAnswer, SimulationJobError>> {
@@ -451,7 +422,6 @@ export async function cancelKitchenSimulationJob(
 
 type StoredRecording = Readonly<{
   document: Record<string, unknown>;
-  /** The static scene of each robot cell: definition, setup, robot visual. */
   scenes: readonly unknown[];
   artifacts: readonly Readonly<{
     digest: string;
@@ -470,7 +440,6 @@ function artifactRole(
     : null;
 }
 
-/** The stored run of a job: its last save and the artifacts that it names. */
 export async function readKitchenSimulationRecording(
   input: Pick<CommandInput, "env" | "scope"> & Readonly<{ jobId: string }>,
 ): Promise<Result<StoredRecording, SimulationJobError>> {
@@ -521,7 +490,6 @@ export async function readKitchenSimulationRecording(
   };
 }
 
-/** One artifact of a job's stored run, or null. */
 export async function readKitchenSimulationArtifact(
   input: Pick<CommandInput, "env" | "scope"> &
     Readonly<{ jobId: string; digest: string }>,
@@ -535,12 +503,6 @@ export async function readKitchenSimulationArtifact(
   return env.ARCHIVE.get(simulationArtifactKey(scope, jobId, digest));
 }
 
-/**
- * Saves the stored run of a finished job as a saved run of the Organisation
- * (`bakery-runs/<orgId>/`), through the publish path of the saved runs: the
- * run is prepared, each artifact is staged by its digest, and the run is
- * published. A second save of the same run and name finds the saved run.
- */
 export async function saveKitchenSimulationRun(
   input: Pick<CommandInput, "env" | "scope"> &
     Readonly<{ actor: string; jobId: string; name: unknown }>,

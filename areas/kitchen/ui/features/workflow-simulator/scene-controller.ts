@@ -13,10 +13,6 @@ type ScenePort = Readonly<{
   dispose(): void;
 }>;
 
-/**
- * `details` is a shell panel that hosts the floor plan's details.
- * `unavailable` ends a scene whose WebGL context the browser took.
- */
 type SceneFactory = (
   host: HTMLDivElement,
   frame: SceneFrame,
@@ -28,14 +24,8 @@ type SceneFactory = (
 
 type SceneFactoryLoader = () => Promise<SceneFactory>;
 
-/** Hears each change of the life of the mounted scene. */
 type SceneStatusListener = (life: SceneLife) => void;
 
-/**
- * Owns the bakery scene of a page and its life (Refactor 18, step 9). The
- * page keeps no copy of its own: the listener hears each change, the
- * dispose included, and `status` reads it.
- */
 export class SceneController {
   private readonly loadFactory: SceneFactoryLoader;
   private scene: ScenePort | null = null;
@@ -52,7 +42,6 @@ export class SceneController {
     return this.life;
   }
 
-  /** Builds a new scene; a scene that was mounted before is freed. */
   mount(
     host: HTMLDivElement,
     frame: SceneFrame,
@@ -71,10 +60,6 @@ export class SceneController {
       .catch(this.failed.bind(this, generation));
   }
 
-  /**
-   * The live playback time and a React update can send the same frame at a
-   * run event; the scene draws it one time.
-   */
   update(frame: SceneFrame): void {
     if (this.scene !== null && sameFrame(this.last, frame)) return;
     this.last = frame;
@@ -105,17 +90,12 @@ export class SceneController {
   }
 
   private move(event: "load" | "loaded" | "fail" | "dispose"): void {
-    // A mount starts the life of a new scene.
     const next = event === "load" ? "loading" : stepSceneLife(this.life, event);
     if (next === this.life) return;
     this.life = next;
     this.listener?.(next);
   }
 
-  /**
-   * Builds the scene from the latest frame. An update that arrived while the
-   * scene module loaded is in `last`, not in the frame of the mount.
-   */
   private attach(
     generation: number,
     host: HTMLDivElement,

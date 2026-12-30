@@ -895,10 +895,6 @@ export function writeVariantShippingSpecification(
     );
 }
 
-/**
- * A shipping specification belongs to one variant revision. A variant edit
- * carries it to the new revision, so the edit keeps the variant on sale.
- */
 export function carryVariantShippingSpecification(
   database: CommerceDatabase,
   merchantId: string,

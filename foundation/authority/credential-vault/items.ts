@@ -21,13 +21,6 @@ import {
 } from "./service";
 import { prepareVaultSecretRevocation } from "./secret-revocation";
 
-/**
- * Vault items (Plan 79). The visible record lives in `vault_item`; a login's
- * username and password are one `website_login` secret in `vault_secret`,
- * with a new handle for each generation. Removing an item deletes its record
- * and revokes its secret.
- */
-
 export type VaultItemError =
   | { readonly code: "vault_item_not_found" }
   | { readonly code: "vault_item_revision_conflict" }
@@ -231,7 +224,6 @@ async function replaceSignIn(
           current.revision,
           ...placement.bindings,
         ),
-      // The old generation stops working only once the new one is the item's.
       db
         .prepare(
           `UPDATE vault_secret SET revoked_at = ?
@@ -297,7 +289,6 @@ async function removeItem(
   const db = input.scope.database;
   const results = await db
     .batch([
-      // Revoke first: the next statement deletes the row that names it.
       db
         .prepare(
           `UPDATE vault_secret SET revoked_at = ?
@@ -376,10 +367,6 @@ async function readVaultItem(
   };
 }
 
-/**
- * A Pantry item as the create command of another store. A move to 1Password
- * reads the sign-in once, here, and removes the Pantry item after the copy.
- */
 export async function vaultItemForMove(
   scope: OrganisationExecutionScope,
   keys: CredentialVaultBindings,
@@ -427,7 +414,6 @@ export async function vaultItemForMove(
   };
 }
 
-/** The IDs of the Pantry items, oldest first, for a move. */
 export async function pantryVaultItemIds(
   scope: OrganisationExecutionScope,
 ): Promise<readonly string[]> {
@@ -465,7 +451,6 @@ async function itemOutcome(
     : item;
 }
 
-/** A guarded write that changed nothing: the item went or moved on. */
 async function changedMeanwhile(
   input: Readonly<{ scope: OrganisationExecutionScope; itemId: string }>,
 ): Promise<Result<never, VaultItemError>> {
@@ -486,7 +471,6 @@ async function countVaultItems(
   return row?.count ?? 0;
 }
 
-/** A secret that no item names must not stay usable. */
 async function revokeHandles(
   input: VaultItemInput,
   handles: readonly VaultHandle[],

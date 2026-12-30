@@ -31,27 +31,10 @@ import {
 import type { SupplierPayoutQuery } from "./supplier-payout-command";
 import type { SlackCommandRole } from "./ingress-admission";
 
-/**
- * Answering a supplier-payout question in Slack.
- *
- * Reads only. A Slack channel has people in it who are not necessarily the
- * people who may see what a merchant pays its suppliers, so the figures reach
- * the thread only when a payout read grant names that audience: a channel
- * needs a grant to the channel, as every other commerce read in a channel
- * does. The organisation must also have enabled payout reads.
- */
 type SupplierPayoutReply =
   | Readonly<{ kind: "answer"; text: string }>
-  /** No grant, policy or audience admits the figures; say so rather than answering. */
   | Readonly<{ kind: "not_permitted" }>;
 
-/**
- * Roles that may see what a merchant pays its suppliers.
- *
- * A viewer of a Slack channel is not necessarily someone entitled to the
- * merchant's outgoing payments, so membership is required on top of the
- * grants and the organisation's capability policy. All of them, not either.
- */
 const PAYOUT_READ_ROLES: readonly SlackCommandRole[] = [
   "owner",
   "admin",
@@ -64,20 +47,14 @@ export async function replyToSupplierPayoutQuery(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
-    /** The requester's organisation membership, from the ingress admission. */
     membershipRole: SlackCommandRole;
-    /** The authority of the conversation that asked, where the reply goes. */
     requestAuthority: Variant<
       RequestAuthority,
       "direct_conversation" | "shared_conversation"
     >;
-    /** The verified Slack event that asked. */
     userAuthority: OrganisationUserAuthority;
-    /** The channel that the reply is posted to. */
     channelId: string;
-    /** The thread's Case Session, which the reply's flow is bound to. */
     sessionId: SessionId;
-    /** Names the reply's flow binding. */
     replyId: string;
     query: SupplierPayoutQuery;
     now: number;
@@ -91,8 +68,6 @@ export async function replyToSupplierPayoutQuery(
     organisationId,
   );
   if (!policy.ok) return NOT_PERMITTED;
-  // The authority is checked live again, because the figures leave Pantry
-  // here. It also selects the grants that apply to this conversation.
   const authority = await compileTurnAuthority({
     db,
     accountAccess: input.scope.accountAccess,
@@ -140,7 +115,6 @@ export async function replyToSupplierPayoutQuery(
   return decision.ok ? { kind: "answer", text } : NOT_PERMITTED;
 }
 
-/** The flow of one answer: the payout read that it shows, and nothing else. */
 async function payoutReplyBinding(
   input: Readonly<{
     authority: CompiledTurnAuthority;
@@ -181,7 +155,6 @@ async function payoutReplyBinding(
     : null;
 }
 
-/** The newest revision that the answer shows; an empty answer is revision one. */
 function newestRevision(payouts: readonly SupplierPayoutRow[]): number {
   let newest = 1;
   for (const payout of payouts)

@@ -6,13 +6,6 @@ import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { readGoogleProfilePage } from "../../google-profile/page";
 import type { GoogleProfileToolRead } from "./services";
 
-/**
- * `google_profile_read` (Plan 105): the Google Maps section of the Menu Designer
- * page, for the person of the turn. It asks what the page asks: a staff
- * member, and the read of the shop's products. The profile holds text that
- * a person outside the Organisation can change on Google, so the observation
- * carries the outside-written label (Plan 89).
- */
 export async function readGoogleProfileForEmbeddedHarness(
   commerce: CommerceToolReads,
   context: SessionToolContext,

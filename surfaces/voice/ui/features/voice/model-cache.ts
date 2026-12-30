@@ -1,12 +1,5 @@
-/** The wake phrase and speech detection files, kept only while voice control is on. */
 const CACHE_NAME = "pantry-voice-v1";
 
-/**
- * A voice file, from the cache when the cache holds the real file. The Portal
- * answers a missing file with its own page and status 200. A page is never a
- * voice file, so it is not kept, and a page that a device kept earlier is
- * fetched again.
- */
 export async function cachedBytes(url: string): Promise<ArrayBuffer> {
   const cache = await caches.open(CACHE_NAME);
   const stored = await cache.match(url);
@@ -23,10 +16,6 @@ function isPortalPage(response: Response): boolean {
   return response.headers.get("content-type")?.startsWith("text/html") === true;
 }
 
-/**
- * Drops each kept file that the Portal no longer loads, for example the model
- * of an earlier wake phrase or an earlier runtime build.
- */
 export async function keepOnlyVoiceFiles(
   urls: readonly string[],
 ): Promise<void> {

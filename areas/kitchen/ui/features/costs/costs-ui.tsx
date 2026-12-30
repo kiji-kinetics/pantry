@@ -76,7 +76,6 @@ function buildSparklinePath(
 }
 
 function formatCompactMonthly(amountMinor: number, currency: string): string {
-  // Japanese counts large amounts in 万, as `Intl` does for `ja-JP`.
   if (portalLanguage() === "ja")
     return formatMoneyMinorCompact(Math.round(amountMinor), currency);
   const abs = Math.abs(amountMinor);

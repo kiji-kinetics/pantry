@@ -14,7 +14,6 @@ import { productPhotos } from "../product-photo-changes";
 const PHOTOS = 50;
 const VARIANTS = 100;
 
-/** The photos of one product, as its page in Products shows them. */
 export const productPhotosRead = defineRead({
   id: "product_photos.read",
   title: { en: "Photos of a product", ja: "商品の写真" },

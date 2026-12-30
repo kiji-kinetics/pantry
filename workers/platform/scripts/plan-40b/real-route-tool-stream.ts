@@ -1,30 +1,3 @@
-/**
- * Plan 40B phase 7: how does a real model route stream the arguments of a
- * `menu_board_edit` call?
- *
- * The script sends one board request to a real provider with pi-ai, the
- * provider code that the Session uses, the production tool schema and the
- * production thinking level of the route. It feeds every model event into
- * the real `PiToolArgumentStream` and records when each part arrives, when
- * the whole rect is known and how the text grows. It writes no secret: the
- * key is read here and goes only to the provider.
- *
- * Build and run (from workers/platform):
- *   npx esbuild scripts/plan-40b/real-route-tool-stream.ts --bundle \
- *     --platform=node --format=esm --outfile=<scratch>/stream.mjs \
- *     --external:cloudflare:* --log-level=error
- *   node <scratch>/stream.mjs --route openrouter --model qwen/qwen3.7-flash \
- *     --env <repo>/.env.local --runs 3 --out <file.json>
- *
- * Routes: `openrouter` (platform + openai-compatible, OPENROUTER_API_KEY),
- * `openai` (organisation_byo + openai, OPENAI_API_KEY) and `openai-codex`
- * (organisation_subscription + openai, a ChatGPT sign-in access token from
- * the Codex CLI file `~/.codex/auth.json`) and `anthropic` (organisation_byo
- * + anthropic, ANTHROPIC_API_KEY). Each frame also records `previewRect`, the
- * rect that the production preview code (`draftEdit`) would draw. The run calls the provider from
- * this machine, not through the exit Workers; they pass the response body
- * through as a stream.
- */
 import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { parseEnv } from "node:util";
@@ -80,7 +53,6 @@ async function routeKey(route: Route, envFile: string): Promise<string> {
   return key;
 }
 
-/** The same model values as `pi-model-transport.ts` for each route. */
 function routeModel(route: Route, modelId: string) {
   switch (route) {
     case "openrouter": {

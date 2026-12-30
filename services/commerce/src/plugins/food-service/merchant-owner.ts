@@ -1,9 +1,5 @@
 import type { CommerceDatabase } from "../../database.ts";
 
-/**
- * The merchant's external reference, which food-service provenance names as
- * its `organisationId` (Plan 80 step 2: commands no longer carry it).
- */
 export function merchantOwner(
   database: CommerceDatabase,
   merchantId: string,

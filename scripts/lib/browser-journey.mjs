@@ -1,31 +1,5 @@
-// Page helpers of the Playwright browser journeys. Each one takes the page or
-// a locator and uses the Portal control as a person does, or waits for a
-// state that a person sees.
-//
-// A run-code journey cannot import a module. browser-acceptance.mjs puts the
-// source of these functions in front of each bakery journey (see
-// `pageHelperSource`), so the journey calls them as its own helpers. A Node
-// script imports them, and a bundled journey bundles them. Keep each function
-// self-contained: it has no imports and calls no other helper.
-
-// The time limit of a Playwright action, a screenshot and a wait that gives
-// none (Playwright's default is 30 s). browser-acceptance.mjs gives it to the
-// page of each journey. A click waits for two stable frames and a screenshot
-// for one; under SwiftShader on a 4-vCPU CI runner one frame of a Kitchen
-// scene took 6 to 25 s (CI run 45043765222: a click 30.9 s, a screenshot
-// 30.0 s, and a screenshot that failed at 30 s). A journey does not lower it:
-// the steps that pass in 15 s on a Mac took 100 to 600 s on a runner (CI runs
-// of 2026-12-07). `run-journeys.mjs --check` refuses a lower default.
 export const JOURNEY_WAIT_MS = 120000;
 
-// The Portal Select (foundation/ui/select.tsx) is a button with role
-// combobox that opens a listbox popup. Choose by { value }, { label } or
-// { index }. { values } sets the items of a multiple Select, then Escape
-// closes its popup.
-//
-// A choice of few options can show as cards (foundation/ui/choice-cards.tsx):
-// a radiogroup of native radios. The same { value }, { label } or { index }
-// picks a card, and its label is the full name of the option.
 export async function chooseOption(page, trigger, choice) {
   if ((await trigger.getAttribute("role")) === "radiogroup") {
     if ("values" in choice) {
@@ -72,8 +46,6 @@ export async function chooseOption(page, trigger, choice) {
   await popup.waitFor({ state: "hidden" });
 }
 
-// The items of a Portal Select, read from its open popup, which Escape then
-// closes. Choice cards give the same items from their radios.
 async function selectItems(page, trigger) {
   if ((await trigger.getAttribute("role")) === "radiogroup") {
     return trigger
@@ -112,9 +84,6 @@ async function selectItems(page, trigger) {
   return items;
 }
 
-// The form value of a Portal Select. Base UI keeps it in a hidden input that
-// it renders after the Select's parts. Choice cards give the value of the
-// chosen radio.
 function selectValue(trigger) {
   return trigger.evaluate(function hiddenSelectValue(button) {
     if (button.getAttribute("role") === "radiogroup") {
@@ -138,13 +107,6 @@ function selectValue(trigger) {
   });
 }
 
-// Waits until `predicate(arg)` is true in a page with a production run. The
-// wait has no time limit of its own: it fails when the run's "Simulation
-// seconds" and "Execution status" stay the same for `stallMs`. A slower
-// runner only makes the wait longer; the journey's run.timeoutMs bounds it.
-// CI run 45043765222 drew one frame in about 25 s and ran 1.26 times slower
-// than the two runs before it, so fixed run waits of 120 s and 720 s failed
-// on runs that completed a few seconds later.
 async function waitForRunState(
   page,
   predicate,
@@ -176,7 +138,6 @@ async function waitForRunState(
   }
 }
 
-// In the page: the production run has completed.
 function runCompleted() {
   return (
     document.querySelector('[aria-label="Execution status"]')?.textContent ===
@@ -184,7 +145,6 @@ function runCompleted() {
   );
 }
 
-/** The source of the page helpers, for a journey that cannot import them. */
 export function pageHelperSource() {
   return [chooseOption, selectItems, selectValue, waitForRunState, runCompleted]
     .map(String)

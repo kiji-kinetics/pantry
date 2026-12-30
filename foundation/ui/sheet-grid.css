@@ -1,8 +1,3 @@
-/* SheetGrid: the shared table drawn as a spreadsheet. A cell fills its
-   column, its control has no edge of its own, and the focus is a ring on the
-   cell. The colours are the Portal tokens of the person's theme; a page that
-   draws the sheet on a different ground sets --sheet-bg on the grid. */
-
 :where(.sheet-grid, .sheet-bar) {
   --sheet-bg: var(--paper);
   --sheet-subtle: color-mix(in oklch, var(--paper), var(--surface) 55%);
@@ -22,14 +17,12 @@
   --sheet-focus: #2563eb;
 }
 
-/* In the dark theme the sheet sits flat on the ground. */
 [data-portal-theme="dark"] :where(.sheet-grid, .sheet-bar) {
   --sheet-bg: var(--ground);
   --sheet-subtle: var(--surface);
   --sheet-border-strong: var(--hairline);
 }
 
-/* The control of a cell shows no focus of its own: the cell draws it. */
 .sheet-grid.crm-table
   :is(input, button:where(.pantry-select-trigger)):is(:focus, :focus-visible) {
   outline: none;
@@ -92,9 +85,6 @@
   gap: 4px;
 }
 
-/* A sort mark shows only on a sorted column, or under the pointer or the
-   focus. At rest it is out of the layout: a mark of no width still added its
-   13px to the scroll width of a grid whose last column is a number. */
 .sheet-grid thead th[aria-sort="none"] .crm-sort .crm-icon-stack {
   display: none;
 }
@@ -109,7 +99,6 @@
   color: var(--sheet-ink);
 }
 
-/* Right-align numeric headers and footer totals */
 .sheet-grid thead th[data-numeric="true"] .crm-column-heading,
 .sheet-grid thead th[data-numeric="true"] .crm-sort {
   justify-content: flex-end;
@@ -124,7 +113,6 @@
   background: color-mix(in srgb, var(--sheet-focus) 5%, var(--sheet-bg));
 }
 
-/* Full-cell Excel grid cells and peer tags */
 .sheet-grid tbody td[data-cell-key],
 .sheet-grid tbody td:has(.sheet-cell) {
   padding: 0;
@@ -179,7 +167,6 @@
   font-size: 11.5px;
 }
 
-/* A cell of the sheet */
 .sheet-cell {
   position: relative;
   display: flex;
@@ -252,7 +239,6 @@
   z-index: 6;
 }
 
-/* A select that fills its cell, with no box of its own. */
 .sheet-cell-select {
   width: 100%;
   border: 0;
@@ -264,7 +250,6 @@
   cursor: pointer;
 }
 
-/* A field that fills its cell: the cell draws the edge and the focus. */
 .sheet-cell-field {
   inline-size: 100%;
   min-inline-size: 0;
@@ -288,7 +273,6 @@
   color: var(--sheet-ink-faint);
 }
 
-/* The bar above a grid: the selected cell, its value and its actions. */
 .sheet-bar {
   display: flex;
   flex-direction: column;
@@ -446,15 +430,12 @@
   border-color: var(--sheet-border-strong);
 }
 
-/* The small buttons of a sheet take neither the height nor the ring of a
-   Portal button. */
 .sheet-bar-button,
 .sheet-history-button {
   min-height: 0;
   box-shadow: none;
 }
 
-/* Undo and redo, beside the other actions of the page. */
 .sheet-history {
   display: inline-flex;
   align-items: center;

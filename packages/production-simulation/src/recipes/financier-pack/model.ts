@@ -11,7 +11,6 @@ import {
   stageSpan,
 } from "../recipe-playback";
 
-/** The stages of the playback (Refactor 18, step 16B). */
 const FINANCIER_PACK_STAGES = recipeStages([
   ["cool-demould", 14],
   ["crumb-check", 12],
@@ -121,10 +120,6 @@ export type FinancierPackSample = Readonly<{
 
 type Vec3 = readonly [number, number, number];
 
-/**
- * Shared Z-up patisserie packing bench geometry calibrated to the Ohaus Ranger 3000
- * weighing pan, Matsunaga 8P mould, wire cooling grid, and FAIRINO FR10 cobot.
- */
 export const FINANCIER_PACK_GEOMETRY = {
   robotBaseZUp: [-0.04, 0.5, 0.0] as Vec3,
   gridCenterXY: [-0.46, -0.14] as readonly [number, number],
@@ -140,7 +135,6 @@ export const FINANCIER_PACK_GEOMETRY = {
   ingotGripCenterZOffset: 0.008,
 } as const;
 
-/** Exact Z-up resting position of visual cooling-grid financier slot `idx` (0..7). */
 function gridSlotZUp(idx: number): Vec3 {
   const row = Math.floor(idx / 2);
   const col = idx % 2;
@@ -153,7 +147,6 @@ function gridSlotZUp(idx: number): Vec3 {
   ];
 }
 
-/** Exact Z-up destination of visual gift-box financier slot `idx` (0..7). */
 function boxSlotZUp(idx: number): Vec3 {
   const row = Math.floor(idx / 4);
   const col = idx % 4;
@@ -198,10 +191,6 @@ export function financierPackTimelineStages(): readonly FinancierPackTimelineSta
   ];
 }
 
-/**
- * Deterministic thermodynamic, mass-balance, and kinematic simulation engine
- * for Tier 2 · Financier Cooling, Demoulding & Gift-Box Packing.
- */
 export class FinancierPackSimulationEngine {
   private stepCount = 0;
   private readonly playback = new RecipePlayback<FinancierPackSample>(
@@ -296,9 +285,7 @@ export class FinancierPackSimulationEngine {
 
     const at = stageAt(FINANCIER_PACK_STAGES, t);
     if (t <= 0.0001) {
-      // Initial review state at t = 0
     } else if (at.id === "cool-demould") {
-      // STAGE 1: 2–3 Min In-Mould Cooling, Invert Demould onto Wire Grid & Release Mould to Manual Wash (0..14 s)
       phase = "cool-demould";
       const uStage = at.progress;
       coreTempC =
@@ -314,7 +301,6 @@ export class FinancierPackSimulationEngine {
       ];
 
       if (t < 3.6) {
-        // Approach Matsunaga 8P rear flange cleanly
         const u = smoothstep(t / 3.6);
         toolZUp = arcVec3(homeParkZUp, restGripTcp, t / 3.6, 0.08);
         wristPitchRad = lerp(0.55, 0.24, u);
@@ -322,7 +308,6 @@ export class FinancierPackSimulationEngine {
         holding = u > 0.85 ? "mould" : "none";
         stage = `2–3 min in-mould cooling on wire grid (core ${coreTempC.toFixed(1)} °C) · FR10 gripping Matsunaga 8P flange`;
       } else if (t < 9.4) {
-        // Lift mould to clearance height, smoothly roll 180 deg (-pi) to demould financiers, hold clear
         const u = (t - 3.6) / 5.8;
         holding = "mould";
         fingerOpeningM = 0.006;
@@ -353,7 +338,6 @@ export class FinancierPackSimulationEngine {
           stage = `FR10 inverting silicone-coated Matsunaga 8P mould (${Math.round((Math.abs(mouldRollRad) * 180) / Math.PI)}°) · releasing ${demouldedPieces} golden financiers (${(demouldedPieces * pieceMassG).toFixed(1)} g)`;
         }
       } else {
-        // Unroll empty mould back upright and set cleanly into manual-care wash tray
         const u = (t - 9.4) / 4.6;
         mouldDemoulded = true;
         if (u < 0.42) {
@@ -396,7 +380,6 @@ export class FinancierPackSimulationEngine {
         stage = `Demould complete · staging ${mouldsReleasedToWash} × Matsunaga 8P mould in manual-care wash basin for reuse`;
       }
     } else if (at.id === "crumb-check") {
-      // STAGE 2: 10-Minute Crumb Check & Ohaus Ranger 3000 Piece Verification (14..26 s)
       phase = "crumb-check";
       mouldDemoulded = true;
       mouldInWashTray = true;
@@ -436,7 +419,6 @@ export class FinancierPackSimulationEngine {
         }
         stage = `10-min wire-grid cooling complete (core ${coreTempC.toFixed(1)} °C) · crumb sample skipped (${demouldedPieces} pcs ready)`;
       } else if (cT < 2.0) {
-        // Move from wash tray retract to pick 1 financier on cooling wire grid
         const s = cT / 2.0;
         toolZUp = arcVec3(washRetractTcp, ingotTcp(crumbSlotPos), s, 0.12);
         wristPitchRad = lerp(0.24, 1.48, smoothstep(s));
@@ -445,7 +427,6 @@ export class FinancierPackSimulationEngine {
         stage =
           "FR10 approaching wire cooling grid to pick 23.5 g verification financier";
       } else if (cT < 5.0) {
-        // Carry 23.5 g financier smoothly to Ohaus Ranger 3000 scale pan
         const s = (cT - 2.0) / 3.0;
         holding = "crumb-piece";
         fingerOpeningM = 0.011;
@@ -456,7 +437,6 @@ export class FinancierPackSimulationEngine {
         stage =
           "FR10 transferring 1 financier from cooling grid to Ohaus Ranger 3000 for 23.5 g piece-mass verification";
       } else if (cT < 7.2) {
-        // Release slightly and weigh 23.5 g piece on Ohaus scale
         const s = (cT - 5.0) / 2.2;
         const hoverLift = Math.sin(smoothstep(s) * Math.PI) * 0.055;
         gridPiecesRemaining = demouldedPieces - 1;
@@ -477,7 +457,6 @@ export class FinancierPackSimulationEngine {
         stage =
           "Ohaus Ranger 3000 verified 23.5 g baked financier (25.0 g fill − 1.5 g steam loss = 6.0% bake loss)";
       } else if (cT < 9.6) {
-        // Move verified piece to front-center porcelain crumb inspection plate
         const s = (cT - 7.2) / 2.4;
         gridPiecesRemaining = demouldedPieces - 1;
         sampled = true;
@@ -490,7 +469,6 @@ export class FinancierPackSimulationEngine {
         stage =
           "Moving 23.5 g verification piece to inspection plate for 10-minute internal crumb check";
       } else {
-        // Halve sample cleanly on plate and lift clear toward first cooling grid slot
         const s = (cT - 9.6) / 2.4;
         gridPiecesRemaining = demouldedPieces - 1;
         sampled = true;
@@ -524,7 +502,6 @@ export class FinancierPackSimulationEngine {
         stage = `10-minute crumb check accepted · moist honeycombed hazelnut-butter interior at ${coreTempC.toFixed(1)} °C (${targetPackedPieces} pcs released for packing)`;
       }
     } else if (at.id === "pack-giftbox") {
-      // STAGE 3: Patisserie Gift-Box Array & Net Weigh on Ohaus Scale (26..44 s)
       phase = "pack-giftbox";
       mouldDemoulded = true;
       mouldInWashTray = true;
@@ -550,11 +527,6 @@ export class FinancierPackSimulationEngine {
       const destPos = boxSlotZUp(slotIdx);
       const nextSrcPos = gridSlotZUp(Math.min(visualSlots - 1, slotIdx + 1));
 
-      // Smooth 4-subphase pick-carry-place-return per slot (ZERO teleports!)
-      // 0.00..0.14: descend onto grid piece & close fingers
-      // 0.14..0.64: lift & arc piece into gift-box slot
-      // 0.64..0.76: release fingers & lift above box
-      // 0.76..1.00: return empty gripper smoothly to hover over next grid slot (or lid on final slot)
       const placedInSlot = withinSlot >= 0.64;
       const completedSlots = slotIdx + (placedInSlot ? 1 : 0);
       const completedFrac = clamp(completedSlots / visualSlots, 0, 1);
@@ -617,7 +589,6 @@ export class FinancierPackSimulationEngine {
 
       stage = `FR10 arraying financier ${packedCount} / ${targetPackedPieces} into fluted gold ballotin on Ohaus scale (${packedNetG.toFixed(1)} g / ${targetPackedNetG.toFixed(1)} g)`;
     } else {
-      // STAGE 4: Lid Closure, Gold Satin Ribbon Band & Final Release Check (44..56 s)
       const endT = clamp(at.elapsedS, 0, at.seconds);
       mouldDemoulded = true;
       mouldInWashTray = true;
@@ -657,7 +628,6 @@ export class FinancierPackSimulationEngine {
         toolZUp = lidRestHover;
         wristPitchRad = 1.48;
       } else if (endT < 5.0) {
-        // Descend onto lid on bench, lift cleanly, and seat ivory patisserie lid onto ballotin
         phase = "seal-release";
         const u = endT / 5.0;
         wristPitchRad = 1.48;
@@ -678,7 +648,6 @@ export class FinancierPackSimulationEngine {
         }
         stage = `Seating embossed patisserie gift-box lid over ${targetPackedPieces} golden financiers (${packedNetG.toFixed(1)} g net)`;
       } else if (endT < 9.5) {
-        // Wrap gold satin ribbon band & bow atop seated lid
         phase = "seal-release";
         lidClosedProgress = 1.0;
         lidPosZUp = G.lidSeatedZUp;
@@ -695,7 +664,6 @@ export class FinancierPackSimulationEngine {
         stage =
           "Fastening gold satin patisserie ribbon & lot seal around closed ballotin";
       } else {
-        // Park Cobot arm cleanly and issue packaging release receipt
         const u = (endT - 9.5) / 2.5;
         lidClosedProgress = 1.0;
         lidPosZUp = G.lidSeatedZUp;

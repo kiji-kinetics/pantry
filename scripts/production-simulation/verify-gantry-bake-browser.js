@@ -1,7 +1,3 @@
-// Ceiling gantry bake browser journey (Plan 24):
-// runs the 1-tray bake cycle (Option A1), verifies the closed-door interlock
-// (Option A2), and completes a full 4-tray, all-rail oven shift verifying all
-// 8 settled receipts (Oven Rails #1–#4 and Cooling Rack Slots #5–#8).
 async function verifyGantryBakeBrowser(page) {
   await page.route("**/src/dev/workflow-preview.tsx", previewStyles);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -12,7 +8,6 @@ async function verifyGantryBakeBrowser(page) {
     name: "Ceiling gantry bake",
     exact: true,
   });
-  // The production schedule must include the oven dwell and both transfers.
   await chooseGantrySetup(page, author, {
     mount: "option-a1",
     mode: "scheduled-bake",
@@ -84,7 +79,6 @@ async function verifyGantryBakeBrowser(page) {
     throw new Error(`Expected Option A2 mount during fault: ${fault.mount}`);
   await page.screenshot({ path: "gantry-closed-door-fault.png" });
 
-  // Verify the full 4-tray, all-rail Plan 24 oven shift (8 settled receipts).
   await chooseGantrySetup(page, author, {
     mount: "option-a1",
     trayCount: "4",

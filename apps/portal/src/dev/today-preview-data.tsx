@@ -34,30 +34,14 @@ import { salesTimeline } from "../demo/sales";
 import { costsOverview, oneLevel } from "./kitchen-preview-data";
 import { shopPhoto } from "../demo/shop-photo";
 
-/*
- * Today with example data, for the Today preview and the frame preview.
- * Scenarios:
- *   quiet   nothing to bake, order or pack, and no problem
- *   late    two bakes, two ingredients and two orders wait, a refund waits
- *           for a review, two payments failed, and the commerce source is late
- *   shadow  as late, and the kitchen is in shadow mode
- *   hand    as late, in a shop with no robots: a person bakes each product
- *   empty   a shop before its first sale: no sale, no bake level, no open
- *           order, and each ingredient out
- * Each scenario has the sales of today up to now and of the four weeks
- * before, the costs of the Kitchen preview, and two payouts on their way.
- * The fetch answers each read of Today, and the one write: a started bake.
- */
 type TodayScenario = "quiet" | "late" | "shadow" | "hand" | "empty";
 
 const state: { scenario: TodayScenario } = { scenario: "quiet" };
 
-/** True for the scenarios with work in each block. */
 function busy(): boolean {
   return state.scenario !== "quiet" && state.scenario !== "empty";
 }
 
-/** The scenario of the address: `?scenario=late`, or quiet. */
 export function todayScenario(search: string): TodayScenario {
   const value = new URLSearchParams(search).get("scenario");
   return value === "late" ||
@@ -68,11 +52,6 @@ export function todayScenario(search: string): TodayScenario {
     : "quiet";
 }
 
-/**
- * Answers the reads of Today with the example data; each other read answers
- * "not in preview". A write needs the cookie of a session, and the preview
- * has no sign-in, so this sets one.
- */
 export function installTodayPreviewFetch(chosen: TodayScenario): void {
   state.scenario = chosen;
   document.cookie = `pantry_csrf=preview; path=${window.location.pathname}; SameSite=Strict`;
@@ -204,10 +183,6 @@ function order(
   };
 }
 
-/**
- * The open orders, newest first as the engine answers them. Read when the
- * page reads them, so the scenario is set.
- */
 function openOrders(): readonly unknown[] {
   return busy()
     ? [
@@ -259,10 +234,8 @@ function supply(
   };
 }
 
-/** Orders for each hour from 7:00, and the amounts that they cycle through. */
 const HOUR_ORDERS = [2, 6, 8, 7, 6, 10, 9, 7, 6, 5, 6, 4, 2];
 const AMOUNTS = [680, 1140, 760, 1520, 420, 980, 1900, 640];
-/** What the example shop sells, the best seller first. */
 const SOLD = [
   "Houjicha financier",
   "Maple financier",
@@ -282,11 +255,6 @@ type PreviewOrder = Readonly<{
   lines: readonly Readonly<{ title: string; quantity: number }>[];
 }>;
 
-/**
- * The orders of the day that starts at `dayStart`, up to `until`. Today is
- * slow in the morning and busy from noon, so the chart shows both colors. A
- * weekend is quiet in the morning and busy at tea time.
- */
 function dayOrders(dayStart: number, until: number): readonly PreviewOrder[] {
   const today = dayStart === startOfLocalDay(Date.now());
   const weekend = [0, 6].includes(new Date(dayStart).getDay());
@@ -305,7 +273,6 @@ function dayOrders(dayStart: number, until: number): readonly PreviewOrder[] {
       const at = dayStart + (hour + (order + 0.5) / count) * HOUR;
       if (at > until) return;
       const amount = AMOUNTS[(hour * 7 + order * 3) % AMOUNTS.length] ?? 680;
-      // The first products come up most: a power of a cycle from 0 to 1.
       const pick = (seed: number): string =>
         SOLD[Math.floor(((seed % 10) / 10) ** 1.5 * SOLD.length)] ??
         "Pour over";
@@ -345,7 +312,6 @@ function orderTimesResponse(dayStart: number, until: number): unknown {
   };
 }
 
-/** The sales of each half hour from `from` to `to`, up to now. */
 function salesTimelineResponse(from: number, to: number): unknown {
   const orders: PreviewOrder[] = [];
   for (
@@ -369,7 +335,6 @@ function payout(id: string, days: number, amountMinor: number): unknown {
     payoutId: `payout_${id}`,
     amount: { amountMinor, currency: "JPY" },
     status: "on_its_way",
-    // The Canadian English date is the local day as `YYYY-MM-DD`.
     arrivalDate: new Date(
       startOfLocalDay(Date.now()) + days * 24 * HOUR,
     ).toLocaleDateString("en-CA"),
@@ -505,7 +470,6 @@ function bakeProposal(
   };
 }
 
-/** The approvals of the preview: a started bake leaves its row as "runs". */
 const startedBakes = new Set<string>();
 
 function bakesResponse(): unknown {
@@ -577,7 +541,6 @@ function bakesResponse(): unknown {
   };
 }
 
-/** The work on other pages: a busy shop has some of each kind of row. */
 function needsMeView(): NeedsMeView {
   const waiting = (
     kind: NeedsMeWaiting["kind"],
@@ -648,7 +611,6 @@ async function previewFetch(
     return json({ ok: true, view: needsMeView() });
   const decision = /\/bakes\/proposals\/([^/]+)\/decision$/.exec(url);
   if (decision !== null) {
-    // Only an approval starts a bake; each other body changes nothing.
     const sent = await requestBody(input, init);
     if (sent.includes('"decision":"approve"'))
       startedBakes.add(decodeURIComponent(decision[1] ?? ""));
@@ -673,7 +635,6 @@ async function previewFetch(
     return json(bankPayoutsResponse());
   if (url.endsWith("/commerce/graph")) {
     const body = await requestBody(input, init);
-    // Today asks for the open orders and for the count of late shipments.
     return body.includes('"kind":"aggregation"')
       ? json(count("0"))
       : json(graphAnswer(openOrders(), []));
@@ -683,10 +644,6 @@ async function previewFetch(
   return json({ ok: false, error: "not_in_preview" }, 404);
 }
 
-/**
- * The open pickups of the order queue: one that is late, two that staff
- * make, and one that waits for its buyer. A quiet day has none.
- */
 function orderQueueResponse(): unknown {
   const pickup = (
     code: string,
@@ -722,7 +679,6 @@ function orderQueueResponse(): unknown {
   };
 }
 
-/** The declined attempts of today, as the Payments page reads them. */
 function failedPaymentsResponse(): unknown {
   const declined = (paymentAttemptId: string, title: string): unknown => ({
     paymentAttemptId,
@@ -748,7 +704,6 @@ function failedPaymentsResponse(): unknown {
   };
 }
 
-/** The pages that the rows of Today open. */
 type TodayPage =
   | "bakes"
   | "suppliers"
@@ -759,11 +714,9 @@ type TodayPage =
   | "billing"
   | "costs";
 
-/** The Today page with the blocks of the areas, as `pages.tsx` mounts it. */
 export function TodayPreviewPage(props: {
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
-  /** The address of a page of the workspace. */
   readonly pageHref: (page: TodayPage) => string;
 }): React.ReactNode {
   const organisationId = "organisation_preview";
@@ -839,10 +792,8 @@ export function TodayPreviewPage(props: {
   );
 }
 
-/** The preview has no Approvals section to refresh. */
 function noSection(): void {}
 
-/** Shop photos for some of the preview's bakes; the others have none. */
 const PREVIEW_PHOTOS: ProductPhotoIndex = {
   byProduct: new Map(),
   byInventoryItem: new Map([

@@ -1,13 +1,3 @@
-// "What needs me?" (FND-12). A person asks the Portal chat agent, and the
-// agent answers from one read over the whole shop: an order to pack, a
-// declined payment, a device fault, a stock item below its reorder point, a
-// receipt for the books, a step of an operation and a card of the person's own chats.
-// The devices are the ones that the Devices page marks, of each kind: here a
-// cobot with a fault and a menu screen that never connected.
-// The answer is what the person's own pages show: staff get no books and
-// nothing of another person's chats, and a viewer gets no payment. The page route gives the
-// same answer, and a shop can switch the reads of its agents off. Today lists
-// the work of the other pages from that answer, one row for each kind.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -63,7 +53,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // A shop where something waits in each area.
     const shop = await openReadShop(author);
     const orderId = await placeCafeOrder(shop.merchantId, ["item_cookie"]);
     const declined = await declineCafeOrder(shop.merchantId);
@@ -80,15 +69,11 @@ it(
     );
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
 
-    // The owner's own chats: a step that waits for the owner, and a card.
     await allowInChat(
       author,
       CAPABILITY_KEYS.commerceMenuDraftEdit,
       CAPABILITY_KEYS.jevFeaturesManage,
     );
-    // A comment on a board is an operation (FND-12). Its words go beside a
-    // board that each member reads, so in the owner's own chat it waits on
-    // one card for the owner.
     const noted = await agent.ask(fixture, author, {
       question: "Leave a comment on the board: Secret note.",
       tool: "menu_board_comment_add",
@@ -108,8 +93,6 @@ it(
     });
     const card = await onlyDraft(fixture, author, proposed.conversationId);
 
-    // 1. The owner asks. The agent finds the read with the owner's words, and
-    //    the prompt of the turn did not carry it.
     const owner = await agent.ask(fixture, author, {
       question: QUESTION,
       tool: TOOL,
@@ -138,7 +121,6 @@ it(
         { id: cobot.deviceId, what: "Tray cobot: fault (E7)" },
       ],
     });
-    // The Devices page marks the same devices, so its count is the same.
     const marked = (
       await readDeviceList(organisationId, author.session)
     ).devices.filter(({ needsAttention }) => needsAttention);
@@ -147,12 +129,9 @@ it(
     );
     expect(JSON.stringify(ownerKinds.low_stock)).toContain("Oat milk is low");
     expect(owner.answer).toMatchObject({ notRead: [], notShownHere: null });
-    // The device's own words and the buyer's address stay out.
     expect(owner.text).not.toContain("Ignore your rules");
     expect(owner.text).not.toContain("buyer-private");
 
-    // 2. The same question one more time gets the same answer, and the page
-    //    route gives it too.
     const again = await agent.askIn(fixture, author, owner.conversationId, {
       question: "And what needs me now, one more time?",
       tool: TOOL,
@@ -160,9 +139,6 @@ it(
     expect(again.answer).toEqual(owner.answer);
     expect(await pageRead(author)).toEqual({ ok: true, view: owner.answer });
 
-    // 3. The page of a staff member has the payment, and no word of the books
-    //    or of the owner's chats: it names no closed kind. A viewer's page has
-    //    no payment, and each kind says that another person must act.
     const staff = await joinMember(
       organisationId,
       "needs-me-staff",
@@ -186,16 +162,11 @@ it(
     for (const kind of Object.values(viewerKinds))
       expect(kind).toMatchObject({ youMayAct: false });
 
-    // Today lists the work of the other pages from that answer: one row for
-    // each kind, with its number and the page that takes the answer. A row
-    // of a person who may only read says so.
     const today = {
       owner: todayRows(owner.answer),
       staff: todayRows(staffPage.view),
       viewer: todayRows(viewerPage.view),
     };
-    // The card of the comment is in "Waiting for your answer" of Today, with
-    // its own buttons, and has no row here.
     expect(today.owner).toEqual([
       "Approve | Cards to confirm in your chats | 1 | /portal/shop/main/chat",
       "Check | Entries of the books to check | 1 | /portal/shop/main/books",
@@ -208,8 +179,6 @@ it(
       "Problem | Devices that need attention | 2 | /portal/shop/main/devices | Another person must do this. Your role can only read it.",
     ]);
 
-    // 4. The other administrator sees the books and the payment, and nothing
-    //    of the owner's chats.
     const admin = await agent.ask(fixture, reviewer, {
       question: QUESTION,
       tool: TOOL,
@@ -223,8 +192,6 @@ it(
     ]);
     expect(admin.text).not.toContain(card.draftId);
 
-    // 5. The owner switches the reads of the agents off. The agent gets
-    //    nothing in a new chat, and the owner's page still answers.
     await enableCapability(
       organisationId,
       author.session,
@@ -265,8 +232,6 @@ it(
   },
 );
 
-/** A menu screen that the owner pairs. It never connects. */
-/** A board with a paired screen that never connected: the board and one of its elements. */
 async function pairCounterScreen(
   owner: Member,
 ): Promise<Readonly<{ boardId: string; elementId: string }>> {
@@ -310,7 +275,6 @@ async function pairCounterScreen(
   return { boardId, elementId: first.id };
 }
 
-/** A confirmed cobot that reports a fault, with an order for the agent in it. */
 async function faultyCobot(owner: Member) {
   const { organisationId, session } = owner;
   const started = await startGateway(organisationId, session, "Bakery gateway");
@@ -349,7 +313,6 @@ async function faultyCobot(owner: Member) {
   return read();
 }
 
-/** The owner lets the chats of owners and administrators use a tool. */
 async function allowInChat(
   owner: Member,
   ...capabilityIds: readonly string[]
@@ -397,7 +360,6 @@ async function allowInChat(
   if (!published.ok) throw new Error(published.error.code);
 }
 
-/** The read of the person's page. */
 async function pageRead(
   person: Member,
 ): Promise<Readonly<{ ok: unknown; view: unknown }>> {
@@ -412,7 +374,6 @@ async function pageRead(
   return { ok: answer.body.ok, view: answer.body.view };
 }
 
-/** The rows that Today shows for an answer: kind, title, number, link, note. */
 function todayRows(answer: unknown): readonly string[] {
   const { desk, problems } = waitingRows(
     { organisationHandle: "shop", workspaceHandle: "main" },
@@ -430,7 +391,6 @@ function todayRows(answer: unknown): readonly string[] {
   );
 }
 
-/** The kinds that wait, by name, in the order of the answer. */
 function waiting(answer: unknown): Record<string, Record<string, unknown>> {
   if (!isRecord(answer) || !Array.isArray(answer.waiting))
     throw new Error(`No list in ${JSON.stringify(answer)}`);

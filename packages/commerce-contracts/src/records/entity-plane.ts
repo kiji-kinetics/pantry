@@ -1,5 +1,3 @@
-// Plan 78: generated once from the ts-rs bindings of the Rust contracts.
-// TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import {
   attributeDefinitionRevisionSchema,
@@ -192,11 +190,6 @@ const commerceListEntryCommandTargetSchema = OpenObject({
   expectedRevision: commerceListEntryRevisionSchema,
 });
 
-/**
- * The mutation intents that can be proposed by a Case. This union deliberately
- * contains only entity-plane mutations that carry an exact resource reference
- * and the revision the command is based on.
- */
 const commerceEntityPlaneProposalSchema = Type.Union([
   StrictObject({
     kind: Type.Literal("patch_custom_entity"),
@@ -297,7 +290,6 @@ export type SystemRelationshipDefinitionKind = Static<
   typeof systemRelationshipDefinitionKindSchema
 >;
 
-// Exact schemas that the Step 1 modules already define.
 export type AttributeDefinitionKind = Static<
   typeof attributeDefinitionKindSchema
 >;
@@ -316,12 +308,6 @@ export type SystemRelationshipDefinitionRef = Static<
   typeof systemRelationshipDefinitionRefSchema
 >;
 
-/**
- * The client reader of a custom relationship reference
- * (`parseCustomCommerceRelationshipRef`): no unknown key, normalized text and
- * positive revisions. The origin comes from the definition; the reader does not
- * read the reference's own `origin`.
- */
 const wireCustomRelationshipDefinitionRefSchema = StrictObject({
   origin: Type.Literal("custom"),
   definitionId: normalizedTextSchema,
@@ -371,7 +357,6 @@ function sameRelationshipRef(
   return reference;
 }
 
-// Parsers of the records above (Plan 78 step 2).
 export const parseWireCustomCommerceRelationshipRef = recordParser(
   wireCustomCommerceRelationshipRefSchema,
 );

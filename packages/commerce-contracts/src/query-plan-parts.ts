@@ -294,7 +294,6 @@ export function parseCommerceNormalizedPredicate(
       return assertNever(predicate);
   }
 }
-/** The query boundary has already checked filter depth and node budgets. */
 export function normalizeCommercePredicate(
   filter: CommerceFilter,
 ): CommerceNormalizedPredicate {

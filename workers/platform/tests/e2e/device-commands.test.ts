@@ -31,12 +31,6 @@ import {
 } from "./device-fleet-support";
 import { activateOrganisation } from "./organisation-fixture";
 
-/**
- * Refactor 15, refactor 6: the pauses that Pantry sends to a shop gateway.
- * The simulated gateway speaks the real protocol and only answers. A pause is
- * confirmed only by the gateway's `done` answer to that pause, and a pause
- * sent while the gateway is away reaches it when it connects again.
- */
 it(
   "a refused snapshot of a paused camera leaves the pause unconfirmed, and the pause's own answer confirms it",
   { timeout: 180_000 },
@@ -157,14 +151,12 @@ async function refusedSnapshotJourney(): Promise<void> {
   const camera = await confirmDevice(organisationId, owner, "Bench camera");
   expect((await setCameraSnapshots(base, owner, true)).status).toBe(200);
 
-  // 1. A person pauses the camera. The gateway has not answered yet.
   let before = gateway.received.length;
   const paused = await deviceCommand(base, owner, camera.deviceId, "pause");
   expect(paused.status, JSON.stringify(paused.body)).toBe(200);
   const pause = await nextMessage(gateway, before, "pause");
   expect(pause.sourceKey).toBe("camera-1");
 
-  // 2. The person asks for an image, and the gateway refuses that request.
   before = gateway.received.length;
   const asked = await takeSnapshot(base, owner, camera.deviceId);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
@@ -178,12 +170,10 @@ async function refusedSnapshotJourney(): Promise<void> {
     .poll(() => activityKinds(organisationId, owner, camera.deviceId))
     .toContain("gateway_refused");
 
-  // 3. The refused image does not confirm the pause.
   expect(await deviceView(organisationId, owner, "Bench camera")).toMatchObject(
     { paused: true, pauseConfirmed: false },
   );
 
-  // 4. The gateway's own answer to the pause confirms it.
   gateway.send({ type: "ack", requestId: pause.requestId, outcome: "done" });
   await expect
     .poll(
@@ -204,7 +194,6 @@ async function offlinePauseJourney(): Promise<void> {
   await helloAndWait(first, devices);
   const cobot = await confirmDevice(organisationId, owner, "Tray cobot");
 
-  // 1. The gateway goes away. Pantry sees no open socket.
   await first.close();
   await expect
     .poll(
@@ -216,8 +205,6 @@ async function offlinePauseJourney(): Promise<void> {
     )
     .not.toBe("connected");
 
-  // 2. A person pauses the cobot while the gateway is away. The pause waits
-  //    for the gateway.
   const paused = await deviceCommand(base, owner, cobot.deviceId, "pause");
   expect(paused.status, JSON.stringify(paused.body)).toBe(200);
   expect(await deviceView(organisationId, owner, "Tray cobot")).toMatchObject({
@@ -225,8 +212,6 @@ async function offlinePauseJourney(): Promise<void> {
     pauseConfirmed: false,
   });
 
-  // 3. The gateway connects again. Its hello brings the pause, and its answer
-  //    confirms it.
   const second = await connectGateway(credential);
   await helloAndWait(second, devices);
   const pause = await nextMessage(second, 0, "pause");
@@ -239,7 +224,6 @@ async function offlinePauseJourney(): Promise<void> {
     )
     .toBe(true);
 
-  // 4. A later hello does not send the answered pause again.
   await helloAndWait(second, devices);
   expect(
     second.received.filter((message) => message.type === "pause"),

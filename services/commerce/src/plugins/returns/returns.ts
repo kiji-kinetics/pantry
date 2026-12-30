@@ -39,7 +39,6 @@ export type ReturnCommitRequest = Readonly<{
   command: CommerceReturnCommandV1;
   merchant: MerchantRow;
   record: CommerceReturnV1;
-  /** Stock receipts for restocked units, one for each stock position. */
   restocks: readonly InventoryMovementPlan[];
 }>;
 
@@ -52,7 +51,6 @@ type ReturnCommandAuthorityOptions =
         merchantId: string,
       ) => CommerceMerchantSnapshotV1 | undefined;
       commit: (request: ReturnCommitRequest) => CommerceMutationResultV1;
-      /** The plugin's settings for the merchant, with the defaults filled in. */
       readSettings: (merchantId: string) => CommercePluginSettingsV1;
     }>;
 
@@ -134,7 +132,6 @@ export class ReturnCommandAuthority {
         command.expectedReturnRevision,
       );
       if ("code" in current) return current;
-      // One authorized line authorizes the return; none rejects it.
       const event = command.decisions.some(
         (item) => item.decision === "authorized",
       )
@@ -312,8 +309,6 @@ export class ReturnCommandAuthority {
     return this.#options.commit({ command, merchant, ...planned });
   }
 
-  // One stock receipt for each position: the order line's inventory items,
-  // times the returned units, at the receiving location.
   #restocks(
     command: Extract<
       CommerceReturnCommandV1,
@@ -353,7 +348,6 @@ export class ReturnCommandAuthority {
           kind: "inventory_item",
           id: inventoryItemId,
         };
-      // A returned unit has no lot of its own to go back to.
       if (item.tracking.kind !== "aggregate")
         return invalid("return.restock.lotTracked");
       const position = resources.inventoryPositions.find(
@@ -380,7 +374,6 @@ export class ReturnCommandAuthority {
         lot: { kind: "not_tracked" },
         receivedAt: command.requestedAt,
       };
-      // A return restocks with no purchase request.
       const planned = planInventoryReceipt(
         this.#options.database,
         receipt,
@@ -393,7 +386,6 @@ export class ReturnCommandAuthority {
     return plans;
   }
 
-  // Units already in a return that was not rejected, for each order line.
   #returnedQuantities(
     merchantId: string,
     orderId: string,
@@ -516,7 +508,6 @@ function requestLineError(
       kind: "order_line",
       id: line.orderLineId,
     };
-  // Food made to order is not returnable.
   if (orderLine.source.kind !== "catalog")
     return invalid("return.lines.returnable");
   const fulfilled = orderLine.fulfilledQuantity.amount;
@@ -529,7 +520,6 @@ function invalid(field: string): CommerceMutationErrorV1 {
   return { code: "resource_relationship_invalid", field };
 }
 
-/** A restock from a return never names a purchase request. */
 const restockNamesNoPurchase: ReceiptPurchaseCheck = (_database, command) =>
   command.purchase.kind === "unlinked"
     ? undefined

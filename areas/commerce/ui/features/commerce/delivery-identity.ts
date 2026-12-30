@@ -1,11 +1,6 @@
 import { isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import { neededByDateInput } from "./needed-by";
 
-/**
- * A delivery that this tab sent and that has no answer yet: its number, the
- * key of its request and the change that the request held. The engine
- * records one line of one delivery number one time.
- */
 export type SentDelivery = Readonly<{
   number: string;
   key: string;
@@ -18,16 +13,11 @@ export type DeliveryScope = Readonly<{
   positionId: string;
 }>;
 
-/** The number that Pantry gives a delivery: its day and six random signs. */
 export function newDeliveryNumber(now: Date): string {
   const day = neededByDateInput(now).replaceAll("-", "");
   return `${day}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 }
 
-/**
- * The delivery that this tab sent and that has no answer yet. A form that
- * opens again sends the same number, so the engine records it one time.
- */
 export function unansweredDelivery(scope: DeliveryScope): SentDelivery | null {
   const stored = sessionStorage.getItem(storageKey(scope));
   if (stored === null) return null;

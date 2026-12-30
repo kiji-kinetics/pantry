@@ -1,10 +1,7 @@
-// The parts that the journeys of the agent's action record share (FND-09):
-// the readers of the lines that the model got.
 import { isRecord } from "@kiji-kinetics/std";
 
 export type ActionView = Readonly<Record<string, unknown>>;
 
-/** The arguments of `activity_read` with no filter. */
 export const NO_FILTER = {
   scope: null,
   status: null,
@@ -17,10 +14,8 @@ export const NO_FILTER = {
   limit: null,
 };
 
-/** The first words of the action record in the prompt of a chat step. */
 export const RECORD_HEADING = "Your own earlier actions in this chat";
 
-/** The lines of the activity in the read that the model got. */
 export function linesIn(output: string): readonly ActionView[] {
   const found = findList(parseOrText(output), "lines");
   if (found === null) throw new Error(`No lines in ${output.slice(0, 400)}`);
@@ -49,10 +44,6 @@ function parseOrText(text: string): unknown {
   }
 }
 
-/**
- * The lines of the action record in a model request. The prompt is text
- * inside the JSON of the request, so its quotes are escaped.
- */
 export function recordLines(request: string): readonly ActionView[] {
   const plain = request.replaceAll("\\", "");
   const start = plain.indexOf("[{", plain.indexOf(RECORD_HEADING));

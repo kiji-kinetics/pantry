@@ -1,10 +1,3 @@
-/**
- * The purge catalogue of the Worker (Refactor 17): the purge entries of each
- * table owner, joined in the order of `order`. The lifecycle port gives it
- * to tenancy (`organisation-lifecycle-parts.ts`), and `pnpm
- * lint:purge-catalogue` reads it. It holds the entries of the Worker's own
- * tables too.
- */
 import { ACTOR_RUNTIME_PURGE_ENTRIES } from "@kiji-kinetics/actor-runtime/data/purge-entries";
 import { AGENT_PURGE_ENTRIES } from "@kiji-kinetics/agent/data/purge-entries";
 import { BILLING_PURGE_ENTRIES } from "@kiji-kinetics/area-billing/server/purge-entries";
@@ -29,7 +22,6 @@ import {
   type PurgeCatalogueEntry,
 } from "@kiji-kinetics/tenancy/data/purge-catalogue";
 
-/** The entries of the tables of the Worker. */
 const WORKER_PURGE_ENTRIES = [
   {
     order: 900,

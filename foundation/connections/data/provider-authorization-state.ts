@@ -1,8 +1,5 @@
-// The state that a provider's OAuth callback brings back.
-
 type Database = Pick<D1Database, "prepare">;
 
-/** The organisation and return path of the stored state, or null. */
 export function readProviderAuthorizationState(
   db: Database,
   stateHash: string,

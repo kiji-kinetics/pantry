@@ -1,8 +1,3 @@
-// Plan 78 step 2: the product sales report that
-// packages/commerce-client reads in src/product-sales.ts. The
-// schema follows its hand-written reader: the reader keeps the fields it
-// knows, and a reported population names each order line once, inside the
-// window, at one revision of each order.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -18,7 +13,6 @@ import {
 const text = normalizedTextSchema;
 const currency = Type.String({ pattern: "^[A-Z]{3}$" });
 
-/** `instant`: an ISO string exactly as `Date.toISOString` writes it. */
 const instantSchema = Type.Refine(text, isInstant, instantError);
 
 function isInstant(value: string): boolean {
@@ -95,7 +89,6 @@ type ReportedFields = Readonly<{
   orderCount: number;
 }>;
 
-/** The cross checks of the reader's evidence and population. */
 function isConsistentReport(value: unknown): boolean {
   const report = value as ReportedFields;
   const groupKeys = new Set<string>();
@@ -170,7 +163,6 @@ const productSalesReportSchema = Type.Union([
 ]);
 export type ProductSalesReport = Static<typeof productSalesReportSchema>;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseProductSalesReport = wireRecordParser(
   productSalesReportSchema,
 );

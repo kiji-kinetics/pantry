@@ -1,18 +1,11 @@
-// How the E2E suite is split over the shards of CI. Vitest splits by a hash of
-// the file name: on 28 November 2026 one of four shards got 19 minutes of tests
-// and one got 7. This sequencer gives each file to the shard with the least
-// work so far, the longest files first. Each shard computes the same split.
 import type { TestSpecification } from "vitest/node";
 import { BaseSequencer } from "vitest/node";
 
 import journeyIndex from "./e2e-journeys.json" with { type: "json" };
 
-/** The seconds of each long file, and the groups that scripts/ci-scope.mjs reads. */
 const LONG_FILE_SECONDS: Readonly<Record<string, number | string>> =
   journeyIndex.seconds;
-/** The mean of the other files of that run. */
 const OTHER_FILE_SECONDS = 4;
-/** The start of one file: its workerd and the modules of the Worker. */
 const FILE_START_SECONDS = 5;
 
 type WeighedFile = {
@@ -40,11 +33,6 @@ export class ShardByTime extends BaseSequencer {
 
 const ALL_JOURNEYS = "tests/e2e/**/*.test.ts";
 
-/**
- * The files of one CI lane (scripts/ci-scope.mjs), from PANTRY_E2E_LANE:
- * "robots" runs only the journeys that start MuJoCo (the list robots of the
- * journey index), "edge" every other journey, and no lane every journey.
- */
 export function laneFiles(lane: string | undefined): {
   include: string[];
   exclude: string[];

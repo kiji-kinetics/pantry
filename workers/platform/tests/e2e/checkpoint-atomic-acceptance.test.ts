@@ -32,8 +32,6 @@ async function checkpointAcceptance(context: TestContext): Promise<void> {
     rollbackVerified: false,
     alarmDeferred: false,
   };
-  // The fault is armed while the second turn's model request runs, before
-  // the Session commits that turn's checkpoint.
   turns.push(armCheckpointFailure.bind(null, evidence));
   expect((await chat(session, 2)).status).toBe(200);
   await expect
@@ -78,7 +76,6 @@ function injectTransitionFailure(
   actor: object,
   state: DurableObjectState,
 ): void {
-  // The harness turns module of the Session accepts the checkpoint.
   const turns = sessionModule(actor, "harnessTurns");
   const original = Reflect.get(turns, "commitCanonicalHarnessCheckpoint");
   if (typeof original !== "function")
@@ -126,7 +123,6 @@ async function acceptAfterRejection(
     .one();
   expect(lifecycle.lifecycle_kind).toBe("checkpointing");
   evidence.alarmDeferred = true;
-  // The saved record is authoritative when the caller's response is stale.
   const staleResponse = JSON.parse(JSON.stringify(accepted));
   staleResponse.value.checkpoint.cursor.lastSequence = 0;
   return staleResponse;

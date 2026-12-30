@@ -1,12 +1,3 @@
-// Plan 98 Slice 2: a merchant connects its own KOMOJU account, with a fake
-// KOMOJU that only answers and records calls (`fake-komoju.ts`). The admin
-// route refuses swapped keys, a live key with a test key, and a method that
-// KOMOJU does not run. No answer holds the secret key or the webhook secret.
-// The answer has the webhook URL that the merchant enters in KOMOJU's
-// dashboard, and Pantry's reader of the payment accounts reads it.
-//
-// Set KOMOJU_CONNECT_ARTIFACT_DIR to keep the evidence; it repeats byte for
-// byte.
 import { expect, it } from "vitest";
 
 import { FakeKomoju } from "./fake-komoju.ts";
@@ -116,8 +107,6 @@ it(
       };
       expect(connected).toEqual({ status: 200, body: account });
 
-      // The list holds the account; Pantry's typed reader of the accounts
-      // reads it too.
       const listed = await admin(backend, "GET", "payment-accounts");
       answers.push(JSON.stringify(listed.body));
       expect(listed).toEqual({ status: 200, body: { accounts: [account] } });
@@ -126,7 +115,6 @@ it(
       );
       expect(read.accounts).toEqual([account]);
 
-      // No answer holds a secret, and nothing was sent to KOMOJU.
       for (const answer of answers) {
         expect(answer).not.toContain(SECRET);
         expect(answer).not.toContain(WEBHOOK_SECRET);

@@ -41,8 +41,6 @@ export function toPiPrompt(
         break;
       }
       case "attachment_manifest":
-        // A file Pi cannot see natively is described instead, so the agent
-        // knows it exists and knows its contents were not read.
         manifests.push(item.manifest);
         break;
       case "attachment_text":

@@ -7,15 +7,6 @@ import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-
 import { resolveClickThread, type SlackClick } from "./click-thread";
 import { tellClicker } from "./interaction-reply";
 
-/**
- * A Slack click on Approve or Reject of a bake proposal's card (Plan 24 S1),
- * or on Pause of its bake run's card in the same thread (S6). The thread
- * names the Organisation and the proposal's Case. The clicker needs a
- * verified Slack link to a member; the Organisation Actor runs the same
- * command as the Bakes page, so a viewer stays refused and a rejection keeps
- * its reason. The command updates the cards; a refusal or a repeated click
- * gets a message that only the clicker sees. No click moves a cobot.
- */
 export type BakeDecisionClick = SlackClick &
   Readonly<{
     proposalId: string;
@@ -53,7 +44,6 @@ export async function decideBakeProposalFromSlack(
     });
 }
 
-/** Null when the card shows the decision; otherwise the clicker's message. */
 async function decide(
   env: Env,
   click: BakeDecisionClick,
@@ -107,7 +97,6 @@ async function decide(
       typeof decided.error.message === "string"
       ? decided.error.message
       : FAILED;
-  // The run's card shows the pause.
   if (action.kind === "pause") return null;
   if (decided.value.kind !== "unchanged") return null;
   const proposal = decided.value.proposal;

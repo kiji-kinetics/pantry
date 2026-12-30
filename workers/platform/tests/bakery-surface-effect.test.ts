@@ -427,7 +427,6 @@ describe("Kitchen surface effect lifecycle", function surfaceEffectSuite() {
       draftDigest: before,
       edit: { kind: "set_baker", batchId: "A", tray: 1, baker: 2 },
     });
-    // The draft must change, show the edit and keep the run's epoch.
     expect(
       await settle(
         editing,
@@ -466,7 +465,6 @@ describe("Kitchen surface effect lifecycle", function surfaceEffectSuite() {
       draftDigest: before,
       planFingerprint: "plan_preview",
     });
-    // The previewed run starts on the next epoch.
     expect(
       await settle(
         applying,
@@ -743,7 +741,6 @@ function lifecycleFixture(suffix = "recovery") {
       'surface@example.com', 'Surface operator', 1, 1, 1
     );
   `);
-  // The fake holds both schemas, as every unit test database does.
   const db = new FailingD1Database(database) as FailingD1Database &
     SingleDatabase;
   const lease = surfaceLease(organisation.value, suffix);

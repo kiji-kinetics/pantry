@@ -1,9 +1,3 @@
-/**
- * ?scenario=drafts: one Slack draft, one operational email draft and one
- * Gmail reply with cited sources in the selected conversation, with stand-in
- * routes for their cards. Send, Edit and Discard change this page's copy
- * only, until a reload.
- */
 import type { SlackDraftView } from "@kiji-kinetics/control-api/portal/slack-drafts";
 import { sleep } from "@kiji-kinetics/std";
 
@@ -87,8 +81,6 @@ let replyBody = [
   "",
   "Noix de Beurre",
 ].join("\n");
-// Sample sources. Each names the words of the reply that it supports; the
-// spans are found again in the current text, as the server does after an edit.
 const replySources = [
   {
     number: 1,

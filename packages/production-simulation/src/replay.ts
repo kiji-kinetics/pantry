@@ -18,21 +18,6 @@ import type { CompiledScenario, TaskDefinition } from "./scenario.ts";
 import type { RunState, RunStatus } from "./state.ts";
 import { TICK_MICROSECONDS, type LogicalTime } from "./time.ts";
 
-/**
- * A saved run continued on another engine build (Refactor 16, step 8).
- *
- * A saved run is its inputs: the scenario, the cells of that scenario and
- * the commands that the engine admitted. A host of the same build restores
- * the saved checkpoints. A host of another build starts the scenario again,
- * applies each command where the saved run applied it, and stops where the
- * saved run stopped. The run then goes on. Its results can differ from the
- * saved recording, and {@link replayDifference} says where.
- */
-
-/**
- * What a controller's `define` command takes, read back from a stored
- * definition: the contract of the bakery model.
- */
 export function cellConfiguration(
   raw: unknown,
 ): Result<CellConfiguration, string> {
@@ -40,14 +25,6 @@ export function cellConfiguration(
   return configuration.ok ? ok(configuration.value) : err(configuration.error);
 }
 
-/**
- * The saved definition, bound to the build of `present`. A definition holds
- * the inputs of a cell (its run name, its fixture, its robot, its station, a
- * load, a clamp force) and the pins of the build that made it: `execution`
- * and each hash of a model. The inputs stay as the save has them, so that
- * the same inputs give the same checkpoints. The pins, and a field that
- * only the present build has, come from the present definition.
- */
 export function reboundDefinition(saved: unknown, present: unknown): unknown {
   if (!isRecord(saved) || !isRecord(present)) return null;
   const rebound: Record<string, unknown> = { ...present, ...saved };
@@ -56,7 +33,6 @@ export function reboundDefinition(saved: unknown, present: unknown): unknown {
   return rebound;
 }
 
-/** Whether a present definition is the saved cell: its fixture and robot. */
 export function sameCell(saved: unknown, present: unknown): boolean {
   return (
     isRecord(saved) &&
@@ -67,7 +43,6 @@ export function sameCell(saved: unknown, present: unknown): boolean {
   );
 }
 
-/** The model and the controller source that a present cell pins. */
 export type CellBinding = Readonly<{
   modelHash: Sha256Hex;
   controllerSourceHash: Sha256Hex;
@@ -81,7 +56,6 @@ function reboundTask(
   if (task.executor.kind !== "native") return task;
   const operation = task.executor.operation;
   const binding = present.get(operation.cell);
-  // An operation of a cell pins that cell's model as its parameters.
   if (
     binding === undefined ||
     operation.parameters !== saved.get(operation.cell)
@@ -96,10 +70,6 @@ function reboundTask(
   };
 }
 
-/**
- * The saved scenario with each cell bound to the present build. Nothing else
- * changes: the tasks, the times and the resources are the saved inputs.
- */
 export function rebindScenario(
   scenario: CompiledScenario,
   present: ReadonlyMap<CellId, CellBinding>,
@@ -121,17 +91,11 @@ export function rebindScenario(
   return { ...scenario, cells, workflows };
 }
 
-/** A task transition that a person reads on the timeline. */
 type Transition = "task-started" | "task-completed" | "task-failed";
 
-/**
- * Where the replayed run first leaves the saved recording. A protocol
- * projection: plain text and microseconds, as a caller of any build reads.
- */
 type ReplayDifference = Readonly<{
   task: string;
   transition: Transition;
-  /** Null when that run has no such transition. */
   saved: number | null;
   replayed: number | null;
 }>;
@@ -153,7 +117,6 @@ function transitions(
       event.kind === "task-failed"
     ) {
       const key = `${event.kind} ${event.task}`;
-      // A task that a recovery starts again keeps its first transition.
       if (!found.has(key))
         found.set(key, {
           task: event.task,
@@ -164,10 +127,6 @@ function transitions(
   return found;
 }
 
-/**
- * The earliest task transition that the two runs do not share, or null when
- * each task started, completed and failed at the same times in both.
- */
 function replayDifference(
   saved: readonly AcceptedEvent[],
   replayed: readonly AcceptedEvent[],
@@ -203,35 +162,22 @@ function replayDifference(
   return first;
 }
 
-/**
- * One admitted command of the saved run. `at` is the run time at which the
- * saved run took it. A decision on a task (an inspection or a recovery)
- * answers a condition of the run, so it waits for that condition.
- */
 type ReplayStep = Readonly<{
   command: ControlCommand;
   at: LogicalTime;
   wait: "time" | "condition";
-  /** The saved run took the command before it processed time zero. */
   beforeStart: boolean;
-  /**
-   * A pause that a later execution continued from. A host that restores a
-   * paused save goes on with no resume command, so the replay releases this
-   * pause in the same way.
-   */
   continued: boolean;
 }>;
 
 export type ReplayPlan = Readonly<{
   parent: Readonly<{ snapshot: SnapshotId; execution: ExecutionId }>;
-  /** The digest of the saved scenario, which an inspection names. */
   definition: Sha256Hex;
   steps: readonly ReplayStep[];
   end: Readonly<{ time: LogicalTime; status: RunStatus["kind"] }>;
   events: readonly AcceptedEvent[];
 }>;
 
-/** The inputs of a saved run, in the order in which the engine admitted them. */
 export function replayPlan(saved: RunState, snapshot: SnapshotId): ReplayPlan {
   const steps: ReplayStep[] = [];
   const accepted = [];
@@ -239,7 +185,6 @@ export function replayPlan(saved: RunState, snapshot: SnapshotId): ReplayPlan {
     if (entry.receipt.status === "accepted") accepted.push(entry);
   for (const [index, { command, receipt }] of accepted.entries()) {
     if (receipt.status !== "accepted") continue;
-    // The execution that took the next command, or that made the save.
     const later =
       accepted[index + 1]?.command.executionId ?? saved.identity.executionId;
     const immediate =
@@ -247,8 +192,6 @@ export function replayPlan(saved: RunState, snapshot: SnapshotId): ReplayPlan {
       command.kind === "resume" ||
       command.kind === "recover" ||
       command.kind === "inspect";
-    // Every other command takes effect one tick after the time of its
-    // admission, so its admission was one tick earlier.
     const at =
       immediate || receipt.effectiveAt < TICK_MICROSECONDS
         ? receipt.effectiveAt
@@ -279,16 +222,9 @@ type ReplayRefusal = Readonly<{
   reason: CommandRejection;
 }>;
 
-/**
- * Where a replay stands. `approach` drives to the time of the step,
- * `submit` gives the command to the engine, `retry` moves the run one
- * need of physics on before the same command goes again, and `release`
- * ends a pause that a later execution of the saved run continued from.
- */
 export type ReplayCursor = Readonly<{
   index: number;
   phase: "approach" | "submit" | "retry" | "release";
-  /** Refused submissions of the present step, and the last reason. */
   attempts: number;
   rejection: CommandRejection | null;
   refused: readonly ReplayRefusal[];
@@ -302,7 +238,6 @@ export const REPLAY_START: ReplayCursor = {
   refused: [],
 };
 
-/** A pause settles within this many needs of physics, as in the Portal. */
 const PAUSE_ATTEMPTS = 64;
 
 export type ReplayAction =
@@ -311,17 +246,12 @@ export type ReplayAction =
   | Readonly<{ kind: "release" }>
   | Readonly<{ kind: "done" }>;
 
-/**
- * The run after a continuation from a pause: it advances again, with no
- * command and no event, as a restored save does (`continueRun`).
- */
 export function releasePause(run: RunState): RunState {
   return run.status.kind === "paused"
     ? { ...run, status: { kind: "advancing" } }
     : run;
 }
 
-/** The cursor after the host released the pause of the present step. */
 export function afterReplayRelease(cursor: ReplayCursor): ReplayCursor {
   return {
     index: cursor.index + 1,
@@ -341,7 +271,6 @@ function canAdvance(run: RunState): boolean {
   );
 }
 
-/** The saved command, addressed to the replayed execution. */
 function addressed(
   plan: ReplayPlan,
   command: ControlCommand,
@@ -353,14 +282,11 @@ function addressed(
     hostSession: run.identity.hostSession,
     expectedControlRevision: run.position.controlRevision,
   };
-  // An inspection names the scenario that it decided on. The replayed
-  // scenario is that scenario with its cells bound to the present build.
   if (command.kind === "inspect" && command.definition === plan.definition)
     return { ...command, ...target, definition: run.definition.digest };
   return { ...command, ...target };
 }
 
-/** The time that a waiting step may not pass: the next step with a time. */
 function waitLimit(plan: ReplayPlan, index: number, run: RunState): number {
   for (let next = index + 1; next < plan.steps.length; next += 1) {
     const step = plan.steps[next];
@@ -377,7 +303,6 @@ function furthestBoundary(run: RunState): LogicalTime {
   return until as LogicalTime;
 }
 
-/** What the host does next. It changes nothing; the host reports back. */
 export function nextReplayAction(
   plan: ReplayPlan,
   cursor: ReplayCursor,
@@ -385,15 +310,11 @@ export function nextReplayAction(
 ): ReplayAction {
   const step = plan.steps[cursor.index];
   if (step === undefined) {
-    // Each command is applied. A saved run that stopped by itself (complete,
-    // blocked, at an inspection or at a limit) is driven until it stops.
     if (plan.end.status === "paused" || !canAdvance(run))
       return { kind: "done" };
     return { kind: "drive", until: run.position.horizon, turns: "budget" };
   }
   if (cursor.phase === "release") return { kind: "release" };
-  // Only a command that the saved run took before time zero goes to a run
-  // that has not processed time zero.
   const unstarted = run.status.kind === "ready" && !step.beforeStart;
   if (
     cursor.phase === "approach" &&
@@ -439,24 +360,17 @@ function skipped(
   };
 }
 
-/**
- * The cursor after the host drove the run for {@link nextReplayAction}.
- * `moved` says that the run changed. A run that a retry cannot move never
- * reaches the condition of its command, so the replay leaves that command.
- */
 export function afterReplayDrive(
   plan: ReplayPlan,
   cursor: ReplayCursor,
   drive: Readonly<{ yielded: boolean; moved: boolean }>,
 ): ReplayCursor {
-  // A drive that the host took back has not reached its time yet.
   if (cursor.phase === "approach" && drive.yielded) return cursor;
   if (cursor.phase === "retry" && !drive.moved && cursor.rejection !== null)
     return skipped(plan, cursor, cursor.rejection);
   return { ...cursor, phase: "submit" };
 }
 
-/** The cursor after the engine decided the command of the present step. */
 export function afterReplaySubmit(
   plan: ReplayPlan,
   cursor: ReplayCursor,
@@ -483,29 +397,21 @@ export function afterReplaySubmit(
   return skipped(plan, cursor, rejection);
 }
 
-/**
- * What a caller reads about a replay while it runs and when it ends. A
- * protocol projection, like the host view.
- */
 export type ReplayReport = Readonly<{
-  /** The snapshot whose inputs this execution plays again. */
   snapshot: string;
   commands: number;
   applied: number;
-  /** The time and the status at which the saved run stopped. */
   saved: Readonly<{ time: number; status: string }>;
 }> &
   (
     | Readonly<{ state: "replaying"; refused?: never; difference?: never }>
     | Readonly<{
         state: "replayed";
-        /** Saved commands that the present engine did not admit. */
         refused: readonly Readonly<{
           commandId: string;
           kind: string;
           reason: string;
         }>[];
-        /** Null when each task has the times of the saved recording. */
         difference: ReplayDifference | null;
       }>
   );
@@ -534,11 +440,6 @@ function readDifference(raw: unknown): ReplayDifference {
   };
 }
 
-/**
- * Decodes the replay report of a host reply at the worker boundary. A reply
- * of an execution that plays no save again has none. An invalid report
- * throws `InvalidDocument`.
- */
 export function readReplayReport(raw: unknown): ReplayReport | null {
   if (raw === undefined) return null;
   d.requireValue(isRecord(raw));

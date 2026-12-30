@@ -8,7 +8,6 @@ const BLACK_SESAME_WORKFLOWS = {
   exact: ["sesame-batch", "sesame-drink"],
 } as const;
 
-/** Declarative MuJoCo appliance task rows for black sesame milk (Plan 61B). */
 export const BLACK_SESAME_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   ...(
     [

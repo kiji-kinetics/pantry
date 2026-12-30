@@ -1,11 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The words that several recipe stations share (Plan 101): the drinks, the
- * financier stages and the pastry bench. A text of one recipe stays in a
- * catalogue at the top of its file. Equipment models stay as names. The
- * station's own words ("Stage", "Camera view") are in RECIPE_MESSAGES.
- */
 export const RECIPE_VIEW_WORDS = defineMessages({
   en: {
     stationView: "Station view",
@@ -27,7 +21,6 @@ export const RECIPE_VIEW_WORDS = defineMessages({
       "Fault-recovery calibration · 14 mm carrier slip & FR10 cell 1 re-seat",
     cellTwoRestage:
       "Fault-recovery calibration · 18 mm clamp hold & Cell 1 → Cell 2 failover",
-    /** The hobs of a recipe author, with the kind of each. */
     authorHobs: {
       maruzen: "Maruzen MIH-02C (2.0 kW ceramic plate)",
       vollrath: "Vollrath Mirage Pro 59500P (1.8 kW countertop)",
@@ -66,7 +59,6 @@ export const RECIPE_VIEW_WORDS = defineMessages({
 
 type RecipeViewWords = (typeof RECIPE_VIEW_WORDS)["en"];
 
-/** The hob choices of a recipe author. */
 export function authorHobItems(
   words: RecipeViewWords,
 ): readonly Readonly<{ value: string; label: string }>[] {
@@ -81,7 +73,6 @@ export function authorHobItems(
   ];
 }
 
-/** The espresso machines of the espresso and latte authors. */
 export const ESPRESSO_MACHINE_ITEMS = [
   { value: "linea", label: "La Marzocco Linea Classic S" },
   { value: "eagle-one", label: "Victoria Arduino Eagle One" },

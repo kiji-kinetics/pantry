@@ -9,39 +9,22 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { MemberReader } from "./authorization";
 
-/**
- * The stores of the decisions that wait for a person. Each store gives the
- * decisions that this reader may see today, with the checks of its own read.
- * The Worker gives the readers, so this file names no area.
- */
 export type PendingDecisionSources = Readonly<{
-  /** The action ledger of the Organisation actor. Null when it does not answer. */
   governedActions(
     authorized: MemberReader,
   ): Promise<readonly PendingGovernedAction[] | null>;
-  /** The held outputs in regional D1. */
   heldOutputs(authorized: MemberReader): Promise<readonly PendingHeldOutput[]>;
-  /** The permission requests in regional D1. */
   permissionRequests(
     authorized: MemberReader,
   ): Promise<readonly PendingPermissionRequest[]>;
-  /** The email proposals that wait for an approval. */
   emailReviews(
     authorized: MemberReader,
   ): Promise<readonly PendingEmailReview[]>;
-  /** The operations that wait for a person (FND-12). */
   operations(
     authorized: MemberReader,
   ): Promise<readonly PendingOperation[]>;
 }>;
 
-/**
- * The decisions that wait for one person in an Organisation: one read over
- * the stores (Refactor 17, step A2.1). It reads each store one time, copies
- * no record and writes nothing. A Case approval wait is the Case's view of a
- * ledger action, so that action is one entry and not two. Null when the
- * ledger does not answer: an empty list would say that nothing waits.
- */
 export async function listPendingDecisions(
   sources: PendingDecisionSources,
   authorized: MemberReader,

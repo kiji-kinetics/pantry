@@ -102,7 +102,6 @@ export async function readCatalogSnapshotRoute(
   request: Request,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_catalog_snapshot">,
 ): Promise<Response> {
-  // What the Worker serves catalog reads from (catalog-snapshots.ts).
   const context = ctx.authority.readBuyerStorefrontContext(
     route.merchantId,
     route.storefrontId,
@@ -225,18 +224,9 @@ export async function adjustOfferPriceRoute(
       message: "Merchant path and command must match",
     });
   }
-  // A price change is an ordinary governed mutation: it returns the same
-  // signed receipt every other command does, so the action path that
-  // approved it gets the evidence it expects.
   return jsonResponse(200, ctx.authority.adjustOfferPrice(body.value));
 }
 
-/**
- * Maps one price command result onto a response.
- *
- * A refusal is 409 rather than 400: the request was well formed, and what it
- * asked for was refused by the merchant's own policy or by state that moved.
- */
 function offerPriceResponse(
   result: OfferPriceCommandResult<unknown>,
 ): Response {
@@ -267,8 +257,6 @@ function parseSetOfferPricePolicyBody(
 > {
   if (!isRecord(body)) return offerPriceBadRequest("Body must be an object");
   const { expectedRevision, maxMovementBps, occurredAt } = body;
-  // Null expectedRevision means "no policy yet"; any other non-positive value
-  // is a malformed claim about one.
   if (
     expectedRevision !== null &&
     (typeof expectedRevision !== "number" ||

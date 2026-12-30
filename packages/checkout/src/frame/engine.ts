@@ -1,5 +1,3 @@
-// The calls of the frame to the engine: the buyer routes of the checkout
-// origin, with the buyer's token and the name of the page that embeds it.
 import {
   COMMERCE_PAYER_FIELDS,
   CommerceStorefrontClient,
@@ -22,15 +20,9 @@ import { CHECKOUT_PARENT_HEADER } from "../shared/parent-header.ts";
 import type { CheckoutSummary } from "../shared/protocol.ts";
 
 export type Payment = CommerceBuyerCheckoutPaymentV1;
-/** A checkout that a buyer can still pay. */
 export type Payable = Extract<Payment, { state: "open" | "paying" }>;
 export type Session = CommercePaymentPublicSessionV1;
 
-/**
- * Why a call has no value. `gone`: the engine does not answer this buyer, so
- * the checkout cannot be paid here. `refused`: the engine refused what was
- * asked; `field` names what. `offline`: no answer now.
- */
 export class EngineError extends Error {
   readonly kind: "gone" | "refused" | "offline";
   readonly field: string;
@@ -42,7 +34,6 @@ export class EngineError extends Error {
   }
 }
 
-/** How long the frame waits for one answer of the engine. */
 const ANSWER_MS = 20_000;
 
 export type Engine = ReturnType<typeof createEngine>;
@@ -62,7 +53,6 @@ export function createEngine(
     fetch: (address, init) => {
       const headers = new Headers(init?.headers);
       headers.set(CHECKOUT_PARENT_HEADER, input.parentOrigin);
-      // A connection that never answers must not stop the frame.
       return fetch(address, {
         ...init,
         headers,
@@ -84,7 +74,6 @@ export function createEngine(
       );
     },
 
-    /** Asks the provider. Only its answer moves the payment. */
     async refresh(
       paymentAttemptId: string,
     ): Promise<CommerceBuyerPaymentRefreshV1> {
@@ -102,11 +91,6 @@ export function createEngine(
       );
     },
 
-    /**
-     * Starts a method, or reads the open payment of it again. The key is of
-     * the quote and the method, so a reload and a second tab get the payment
-     * that exists. After a payment ended, the quote is another one.
-     */
     async start(
       payable: Payable,
       method: CommercePaymentMethodV1,
@@ -137,7 +121,6 @@ export function createEngine(
       };
     },
 
-    /** Ends a payment that is not paid: true when the buyer had paid it. */
     async end(paymentAttemptId: string): Promise<boolean> {
       const ended = valueOf(
         await client.cancelPayment(
@@ -172,7 +155,6 @@ function valueOf<T>(result: CommerceClientResult<T>): T {
   );
 }
 
-/** Only what the method needs goes to the provider. */
 export function payerOf(
   method: CommercePaymentMethodV1,
   payer: Payer,
@@ -191,10 +173,6 @@ export function payerOf(
     : { ...needed, konbiniStore: store };
 }
 
-/**
- * The methods of the frame for this checkout, in the page's order and subset.
- * A card of a provider whose fields the frame does not hold is not offered.
- */
 export function offeredMethods(
   payable: Payable,
   wanted: readonly CheckoutMethod[] | null,
@@ -211,19 +189,10 @@ export function offeredMethods(
   );
 }
 
-/**
- * The methods whose provider part opens when the buyer selects them. Every
- * other method starts at the pay button, because a start issues a voucher or
- * opens an app payment.
- */
 export function opensAtSelect(method: CheckoutMethod): boolean {
   return method === "card";
 }
 
-/**
- * What the buyer sees of the order. A start names it, because another tab or
- * the page can give the checkout other lines while the frame shows it.
- */
 export function contentOf(payment: Payment): string {
   return JSON.stringify(summaryOf(payment));
 }

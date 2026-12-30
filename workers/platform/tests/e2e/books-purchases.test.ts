@@ -1,33 +1,3 @@
-// Plan 110 phase 3, the rest: supplier bills from the Inbox (電子取引), the
-// read of a bill photo, Pay on the Accounts sheet, and the ¥100M limit of
-// 経過措置 (proof item 3 of the plan). A mail sender that an admin linked to
-// a supplier in the Inbox sends a bill as a PDF and one as an image. A sender
-// with no link sends a scanned bill with no text that names a known supplier
-// (with no T-number); another sender with no link names no supplier of the
-// shop. The mailbox agent's real turn stages each bill of the linked sender
-// and the scan as rows that wait, with the file as the document, and nothing
-// for the last sender. Sous Chef reads the two images once and fills their
-// rows; the PDF waits for a person. The scan's row says that its sender is not
-// linked to the supplier, and its confirm needs the person's check of the
-// supplier; it posts with 経過措置 at the credit rate of its date. The image
-// bill writes the lot cost that Kitchen reads, and the PDF bill crosses the
-// yearly limit of 経過措置 of the dairy, so one line splits; its return line
-// gives its yen back to the limit first. A repeat of a posted bill answers
-// the same entry, as the limit does not count the bill itself. The scan
-// prints a T-number that the Supplier Directory does not have: the bill keeps
-// none and stays 経過措置, and the read of its long sender, its misread tax and
-// a date before the books keeps the rest of the read. A non-taxable line of a
-// bill gets no invoice state and does not count to the limit. Pay from a bank
-// account with a transfer fee clears the dairy's bills (a bill that the
-// request names twice is paid once), and the bank line of that payment
-// matches the entry and posts nothing. A back-dated second payment of a paid
-// bill and a manual entry whose clear has no line to pair with are refused
-// and post nothing. A bill in a mail whose Date header says a year ago
-// waits with the day that Gmail received it; a person sets it aside, and the
-// same file in a new mail adds no row. After a run of the
-// attachment collection (FND-05) past its grace period, each bill file still
-// reads with the same SHA-256. Fake Gmail and a fake model provider only
-// answer calls.
 import { http, type HttpResponseResolver } from "msw";
 import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
@@ -94,22 +64,14 @@ const SUB = `supplier-${SUPPLIER}`;
 const ADDRESS = "orders@shop.test";
 const SENDER = "billing@hinata-dairy.test";
 const STRANGER = "accounts@unknown-mill.test";
-/** A supplier with no T-number whose sender nobody linked. */
 const MILL = "kobayashi-mill";
 const MILL_NAME = "Kobayashi Mill";
-/** A long address: the reason of the row shortens it to fit. */
 const MILL_SENDER =
   "accounts-payable-and-invoices-department@kobayashi-mill-and-flour-trading.test";
-/** The T-number that the mill's scan prints; the directory has none. */
 const MILL_PRINTED = "T5010001000012";
-/** The earlier purchases of the year from the dairy: ¥10,000 under the limit. */
 const EARLIER = 99_990_000;
 const READ_INSTRUCTIONS = "You read one photo of a receipt";
 
-/**
- * A bill that a scanner wrote as a JPEG: a frame of an A4 page at 300 dpi and
- * no text layer.
- */
 function scan(salt: number): Uint8Array {
   return new Uint8Array([
     ...[0xff, 0xd8],
@@ -120,7 +82,6 @@ function scan(salt: number): Uint8Array {
   ]);
 }
 
-/** A PDF of a bill, as the supplier's software writes it. */
 function pdf(text: string): Uint8Array {
   return new TextEncoder().encode(
     `%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n% ${text}\ntrailer << /Root 1 0 R >>\n%%EOF\n`,
@@ -137,13 +98,9 @@ it(
     const now = new Date();
     const today = booksDate(now);
     const thisMonth = today.slice(0, 7);
-    // The tax period (the business year) starts in October, so the limit of
-    // 経過措置 is ¥100M: the period starts on or after 1 October 2026.
     const year = Number(today.slice(0, 4));
     const periodStart = `${today.slice(5, 7) >= "10" ? year : year - 1}-10-01`;
 
-    // 1. The shop: commerce with an ingredient in stock, a lot with no
-    //    invoice cost, and the dairy (no T-number) that sells it.
     await connectCommerceFixture(
       owner.organisationId,
       owner.userId,
@@ -180,7 +137,6 @@ it(
       inventoryItemIds: [lotId.itemId],
     });
     expect(created.status, JSON.stringify(created.body)).toBe(200);
-    // The name gives the supplier its id.
     expect(created.body).toMatchObject({ outcome: { supplierId: SUPPLIER } });
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
@@ -196,7 +152,6 @@ it(
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
     const costs = await readPortalCosts(owner, fixture.paths.organisation);
     const ingredient = costs.items.find((item) => item.id === lotId.itemId)!;
-    // The mill sells another ingredient of the shop.
     const flour = costs.items.find(
       (item) => item.category === "ingredient" && item.id !== lotId.itemId,
     )!;
@@ -244,8 +199,6 @@ it(
       "bank-1",
     ]);
 
-    // 2. The earlier purchases of the business year from the dairy, a bill
-    //    with no file (the paper is the original): all of it is 経過措置.
     const earlier = await books(
       fixture,
       owner,
@@ -279,8 +232,6 @@ it(
       "purchase_8_reduced",
       "transitional",
     ]);
-    // A repeat of the same bill (a lost answer) answers the same entry: the
-    // limit does not count the bill that the first send posted.
     const earlierAgain = await books(
       fixture,
       owner,
@@ -303,8 +254,6 @@ it(
     expect(earlierAgain.status, JSON.stringify(earlierAgain.body)).toBe(200);
     expect(entryId(earlierAgain.body)).toBe(earlierEntry.entryId);
 
-    // 3. The mailbox with its agent; an admin links the dairy's sender to
-    //    the dairy. The other sender has no link.
     const gmail = new FakeGmailMailbox({
       address: ADDRESS,
       sender: `Hinata Dairy <${SENDER}>`,
@@ -348,9 +297,6 @@ it(
     });
     expect(linked, JSON.stringify(linked)).toMatchObject({ status: 200 });
 
-    // 4. The mail: the dairy's two bills (a PDF at 10%, a photo at 8%), the
-    //    mill's scan from a sender with no link, and the other sender's PDF,
-    //    which names no supplier of the shop.
     const files = {
       pdf: {
         attachmentId: "att_dairy_pdf",
@@ -383,13 +329,8 @@ it(
         bytes: pdf("Unknown Mill invoice 88, flour 22,000 yen"),
       },
     };
-    // The agent reads the supplier that each mail of a sender with no link
-    // names.
     agent.names("mill_message", MILL_NAME);
     agent.names("stranger_message", "Unknown Mill");
-    // The scan is hard to read: a T-number that the directory does not
-    // have, no tax, a total that is not the sum of the lines, and a year
-    // before the books.
     agent.readAnswer(files.scan.bytes, {
       bookDate: `${Number(periodStart.slice(0, 4)) - 3}-04-12`,
       counterparty: "小林製粉",
@@ -431,9 +372,6 @@ it(
       "stranger_thread",
     ]);
 
-    // 5. One row waits for each bill of the linked sender and for the scan
-    //    that names the mill, and none for the other sender: the agent heard
-    //    why.
     const inboxRows = async (): Promise<LedgerDraft[]> =>
       (await month(fixture, owner, thisMonth)).drafts.filter(
         (draft) => draft.source.kind === "inbox_bill",
@@ -455,11 +393,9 @@ it(
       "The sender is not linked to the supplier, so the person checks the supplier first.",
     );
     expect(staged.get("att_dairy_pdf")).toContain("waits on the Books page");
-    // The agent staged the PDF twice in its turn: the second call adds nothing.
     const repeatInTurn = agent.repeats.get("att_dairy_pdf");
     expect(repeatInTurn).toContain("waits on the Books page already");
 
-    // 6. The stored bytes are the bytes of each attachment.
     const documents = await documentsByFile(fixture, await inboxRows());
     const stored: Record<
       string,
@@ -478,8 +414,6 @@ it(
     }
     expect(Object.values(stored).every((each) => each.equal)).toBe(true);
 
-    // 7. Sous Chef read the photo and the scan once each and filled their
-    //    rows; the rows wait. The PDF waits for a person with its lines empty.
     for (const file of [files.photo, files.scan])
       await expect
         .poll(async () => (await rowOf(file.filename))?.version, {
@@ -521,11 +455,6 @@ it(
       ],
     });
     expect(agent.reads).toBe(2);
-    // The scan's row is the mill's, and says that its sender is not linked.
-    // The read filled it although its reason is long: the address gets
-    // shorter, and the checks stay whole. The printed T-number is not the
-    // directory's, so the row keeps none; the date before the books leaves
-    // the row's own date.
     const scanRow = (await rowOf(files.scan.filename))!;
     const scanChecks = booksReason("receipt", [
       "tax",
@@ -560,7 +489,6 @@ it(
       /^accounts-payable-.+…$/u,
     );
 
-    // 8. A second delivery of the same mail adds no row.
     gmail.arrive("dairy_message", "dairy_thread", {
       attachments: [files.pdf, files.photo],
     });
@@ -571,9 +499,6 @@ it(
     ]);
     expect(await inboxRows()).toHaveLength(3);
 
-    // 9. A person confirms the photo bill with the read's lines; it pays for
-    //    the lot, whose cost Kitchen then reads. Under ¥10,000 with no
-    //    T-number, it is 少額特例.
     const photoConfirmed = await books(
       fixture,
       owner,
@@ -617,11 +542,6 @@ it(
       invoiceReference: photoEntry.entryId,
     });
 
-    // 10. A person confirms the PDF bill at 10%, with a return of ¥3,000 of
-    //     packaging. The dairy's purchases with 経過措置 reach ¥100M in this
-    //     bill: the return gives its ¥3,000 back first, so ¥13,000 of the
-    //     purchase keeps 経過措置 and the net of the bill is ¥10,000 of it; the
-    //     rest gets no credit (控除不可).
     const pdfConfirmRequest = {
       version: pdfRow.version,
       bookDate: today,
@@ -677,7 +597,6 @@ it(
       ],
       ["accounts_payable", SUB, "credit", 33_000, "outside_scope", null],
     ]);
-    // A repeat of the confirm answers the posted row.
     const pdfAgain = await books(
       fixture,
       owner,
@@ -689,9 +608,6 @@ it(
     expect(draftEntryId(pdfAgain.body)).toBe(pdfEntry.entryId);
     expect(pdfEntry.documentIds).toEqual(pdfRow.documentIds);
 
-    // 10b. The scan of the mill: a confirm with no check of the supplier
-    //      posts nothing; with the check, it posts with 経過措置 (no
-    //      T-number), at the credit rate of the bill's date.
     const scanConfirm = {
       version: scanRow.version,
       bookDate: today,
@@ -756,9 +672,6 @@ it(
     ]);
     expect(scanEntry.documentIds).toEqual(scanRow.documentIds);
     expect(scanEntry.registrationNumber).toBeNull();
-    // The credit of 経過措置 on the bill's date, by the steps of the law (the
-    // 令和8年度 reform): 80% to 30 September 2026, 70% to 30 September 2028,
-    // 50% to 30 September 2030, 30% to 30 September 2031, then none.
     const lawSteps: readonly (readonly [string, number])[] = [
       ["2026-09-30", 80],
       ["2028-09-30", 70],
@@ -773,7 +686,6 @@ it(
       .find((state) => state.code === "transitional")
       ?.creditSteps.find((step) => step.until >= today)?.creditPercent;
     expect(transitionalRate ?? 0).toBe(lawRate);
-    // A delivery after the confirm answers that the bill is in the books.
     gmail.arrive("dairy_again", "dairy_thread_again", {
       attachments: [files.pdf],
     });
@@ -784,10 +696,6 @@ it(
     );
     expect(await inboxRows()).toHaveLength(0);
 
-    // 10b. The dairy sends a bill for cups in a mail whose Date header says
-    //      a year ago: the row takes the day that Gmail received the mail.
-    //      A person sets it aside. The dairy sends the same file again in a
-    //      new mail: no row comes back.
     gmail.arrive("cups_message", "cups_thread", {
       attachments: [files.cups],
       date: new Date(now.getTime() - 365 * 86_400_000).toUTCString(),
@@ -816,7 +724,6 @@ it(
     );
     expect(await inboxRows()).toHaveLength(0);
 
-    // 11. The Accounts sheet reads the open bills of the dairy.
     const openBefore = await openBills(fixture);
     expect(openBefore.map(openFacts)).toEqual([
       [earlierEntry.entryId, EARLIER],
@@ -824,9 +731,6 @@ it(
       [pdfEntry.entryId, 33_000],
     ]);
 
-    // 12. Pay the two bills of the mail from the bank with a transfer fee:
-    //     one entry clears both, also when the page names the photo bill
-    //     twice. The same request again posts nothing new.
     const payRequest = {
       bookDate: today,
       subAccountCode: SUB,
@@ -878,8 +782,6 @@ it(
       body: { ok: false, error: "books_bill_not_open" },
     });
 
-    // 13. The bank's statement has the transfer: the line matches the entry
-    //     of the payment and posts nothing.
     const entriesBefore = (await month(fixture, owner, thisMonth)).entries
       .length;
     const csv = new TextEncoder().encode(
@@ -901,10 +803,6 @@ it(
       .length;
     expect(entriesAfter).toBe(entriesBefore);
 
-    // 13b. The earlier bill is paid today. A second payment of it,
-    //      back-dated to the bill's day (before today's payment), is
-    //      refused and posts nothing; so is a manual entry whose clear has
-    //      no line on the bill's account.
     const earlierLine = {
       entryId: earlierEntry.entryId,
       lineNo: earlierEntry.lines.find(
@@ -972,9 +870,6 @@ it(
     });
     expect(await entryCount(thisMonth)).toBe(beforeBadClear);
 
-    // 14. The attachment collection of FND-05 runs past its grace period: it
-    //     deletes an object of the Organisation that no Case names, and each
-    //     bill file of the books still reads with the same SHA-256.
     const orphanKey = `attachments/${fixture.organisationId}/slack/${"c".repeat(64)}`;
     await env.ARCHIVE.put(orphanKey, "unreferenced");
     const collection = await collectOrganisationAttachments({
@@ -1009,9 +904,6 @@ it(
       ),
     );
 
-    // 15. A bill of the mill with a non-taxable line (the insurance of the
-    //     delivery): that line gets no invoice state, so it neither takes
-    //     経過措置 nor counts to its limit; the flour keeps 経過措置.
     const insured = await books(
       fixture,
       owner,
@@ -1148,22 +1040,12 @@ it(
   },
 );
 
-/**
- * The mailbox agent and the reader of a photo, with fixed scripts. A mailbox
- * turn reads its Case, stages each PDF or image attachment of each message
- * (the first file twice, to show that a repeat adds nothing), with the
- * supplier that the mail names when the journey gives one, and chooses no
- * reply. A read answers the fields of its photo.
- */
 class BillAgent {
   reads = 0;
-  /** Each thread whose turn ended, as many times as it ended. */
   readonly finished: string[] = [];
-  /** The answer of the second call for the same file in one turn. */
   readonly repeats = new Map<string, string>();
   private readonly answers = new Map<string, string>();
   private readonly results = new Map<string, string>();
-  /** The supplier that the mail of each message names, if any. */
   private readonly suppliers = new Map<string, string>();
 
   names(messageId: string, supplier: string): void {
@@ -1215,7 +1097,6 @@ class BillAgent {
           });
       },
     );
-    // The first PDF is staged twice.
     const calls = files.length === 0 ? [] : [...files, files[0]!];
     const done = tools.length - 1;
     for (const [index, result] of tools.slice(1).entries()) {
@@ -1239,7 +1120,6 @@ class BillAgent {
   }
 }
 
-/** Runs the Connector's due mail work until the agent ended each thread's turn. */
 async function turnsOf(
   connector: MailboxConnector,
   agent: BillAgent,
@@ -1257,7 +1137,6 @@ async function turnsOf(
   await finishReplyTurns(connector);
 }
 
-/** The account, sub-account, side, amount, tax category and invoice state of each line. */
 function lineFacts(entry: LedgerEntry) {
   return entry.lines.map((line) => [
     line.accountCode,
@@ -1291,7 +1170,6 @@ async function entryIn(
   return entry;
 }
 
-/** The open bills of the dairy, as the Accounts sheet reads them. */
 async function openBills(
   fixture: MemoryFixture,
 ): Promise<readonly LedgerOpenItem[]> {
@@ -1307,7 +1185,6 @@ async function openBills(
   return parsed.value.items;
 }
 
-/** The document of each file name of the rows that wait. */
 async function documentsByFile(
   fixture: MemoryFixture,
   rows: readonly LedgerDraft[],
@@ -1327,7 +1204,6 @@ async function documentsByFile(
   return named;
 }
 
-/** A lot of an ingredient in stock with no invoice cost. */
 async function receiveLot(
   fixture: MemoryFixture,
 ): Promise<Readonly<{ itemId: string; lotId: string }>> {
@@ -1402,7 +1278,6 @@ async function commercePost(
   return { status: response.status, body: await response.json() };
 }
 
-/** A bank statement file, as the Close sheet sends it. */
 async function uploadStatement(
   fixture: MemoryFixture,
   path: string,

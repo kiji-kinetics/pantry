@@ -1,5 +1,3 @@
-// Verified robot visuals and their source joint axes. Physics runs in the shared Rust engine.
-
 export const ROBOT_IDS = [
   "fairino-fr10",
   "fairino-fr5",

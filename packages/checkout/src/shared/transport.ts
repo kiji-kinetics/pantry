@@ -1,16 +1,10 @@
-// The transport between a page and the payment frame. Every message carries
-// the request that the page opened for one document of the frame. Each side
-// takes a message only from the exact window, at the exact origin, for the
-// exact request, and sends only to the exact origin, never to `*`.
 import { exactly, isText, randomId } from "./checks.ts";
 
 const CHANNEL = "kiji-checkout-1";
-/** How often the page says hello until the frame's document answers. */
 const HELLO_MS = 200;
 
 type Envelope = Readonly<{ request: string; body: unknown }>;
 
-/** The window that a message must come from, and its origin. */
 type Sender = Readonly<{ window: Window; origin: string }>;
 
 function parseEnvelope(
@@ -42,16 +36,10 @@ type PageSide = Readonly<{
   close(): void;
 }>;
 
-/**
- * The page's side. The frame can load a new document, for example when a
- * provider sends the buyer back. Each document gets its own request, so a late
- * message of the old one counts no more.
- */
 export function openFrame(
   frame: HTMLIFrameElement,
   origin: string,
   handlers: Readonly<{
-    /** A document of the frame answered. */
     onReady(): void;
     onMessage(body: unknown): void;
   }>,
@@ -103,16 +91,10 @@ export function openFrame(
 }
 
 type FrameSide = Readonly<{
-  /** The origin of the page, as the browser named it. */
   parentOrigin: string;
   send(body: unknown): void;
 }>;
 
-/**
- * The frame's side. It answers one page: the window that embeds it, at the
- * origin of its first hello. The engine then checks that origin against the
- * sites of the storefront, and it answers nothing to any other page.
- */
 export function acceptPage(
   onPage: (page: FrameSide) => (body: unknown) => void,
 ): void {

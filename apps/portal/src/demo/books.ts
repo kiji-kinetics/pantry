@@ -63,25 +63,6 @@ import { presenceRoom, type Room } from "./rooms";
 import { DEMO_PERSON } from "./shop";
 import { numbers } from "./generate/random";
 
-/*
- * The Books page of the demo (Plan 110): a café company whose business year
- * starts in April. The books start three months before this one, from the
- * accountant's last balances. Each open day (the shop closes on Tuesdays)
- * has the close of its counter: cash and card, the takeaway at 8% and the
- * café seats at 10%. Each month has the rent, the flour, the milk, the
- * coffee, the tea and the boxes, the power, the gas and the water, the
- * wages with the tax and the insurance that they withhold, the payment of
- * that insurance and of the resident tax, the card company's payout with its
- * fee, and the cash of the safe into the bank. One wrong rent was reversed
- * and posted again. Each bill of a supplier has its file in the Documents
- * sheet. Two rows wait in the month of today: a
- * receipt photo and a bill, each with its picture. The shop bought its
- * machines in these months: the Assets sheet and the Year sheet are in
- * `books-year.ts`, and the tax returns of the year in `books-returns.ts`. A
- * change is refused, as each change of the demo is.
- */
-
-/** The words that the demo person and the demo's papers wrote. */
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -169,7 +150,6 @@ const TEXT = demoText(
   }),
 );
 
-/** The other party of the demo's entries, by their memo, and its file name. */
 const COUNTERPARTY_OF: Readonly<
   Record<string, Readonly<{ name: string; file: string }>>
 > = {
@@ -193,7 +173,6 @@ const COUNTERPARTY_OF: Readonly<
   [TEXT.gas]: { name: TEXT.gasCompany, file: "sakura-gas" },
 };
 
-/** The supplier's sub-account of 買掛金 of the demo's bills on account. */
 const DAIRY_PAYABLE = "supplier-hinata_dairy";
 
 function yen(amount: number): string {
@@ -226,7 +205,6 @@ const ACCOUNTS: readonly LedgerAccount[] = CHART.accounts.map((account) => ({
         defaultTaxCategory: sub.defaultTaxCategory ?? null,
       })),
     ...(STATEMENT_SUB_ACCOUNTS[account.code] ?? []),
-    // Each supplier's bills on account are a sub-account of 買掛金.
     ...(account.code === "accounts_payable"
       ? SUPPLIERS.map((supplier) => ({
           code: `supplier-${supplier.id}`,
@@ -249,7 +227,6 @@ function tax(
   return { code, nameJa, nameEn, group, ratePercent };
 }
 
-/** The tax categories that the chart of the demo names. */
 const TAX_CATEGORIES: readonly LedgerTaxCategory[] = [
   tax("sales_10", "課税売上 10%", "Taxable sales 10%", "sales", 10),
   tax(
@@ -283,11 +260,9 @@ type Line = readonly [
   side: LedgerSide,
   amount: number,
   sub?: string,
-  /** The tax category, when it is not the default of the account. */
   tax?: string,
 ];
 
-/** The day of `now` on the clock of the tab, as `YYYY-MM-DD`. */
 function dayOf(now: number): string {
   const date = new Date(now);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -326,7 +301,6 @@ function lineOf(line: Line, index: number): LedgerLine {
   };
 }
 
-/** The wages of a month and what the shop withholds from them. */
 const WAGES = (() => {
   const gross = 420_000;
   const incomeTax = 9_860;
@@ -341,7 +315,6 @@ const WAGES = (() => {
   };
 })();
 
-/** The open days of `month`: each day but Tuesday, the closed day. */
 function demoOpenDays(month: string): string[] {
   const days = Number(ledgerLastDay(month).slice(8));
   return Array.from({ length: days }, (_, index) => {
@@ -350,10 +323,6 @@ function demoOpenDays(month: string): string[] {
   }).filter((date) => new Date(`${date}T12:00:00`).getDay() !== 2);
 }
 
-/**
- * The sales of one open day: a weekend sells more. The cash and the card
- * pay for the takeaway (8%) and the café seats (10%).
- */
 function demoDaySales(date: string) {
   const random = numbers("books-day", date);
   const weekday = new Date(`${date}T12:00:00`).getDay();
@@ -364,7 +333,6 @@ function demoDaySales(date: string) {
   return { cash, card: total - cash, takeaway: total - seats, seats };
 }
 
-/** The entries of the demo books, oldest first. */
 function demoEntries(now: number): LedgerEntry[] {
   const entries: LedgerEntry[] = [];
   const add = (
@@ -405,16 +373,11 @@ function demoEntries(now: number): LedgerEntry[] {
     ["capital_stock", "credit", 2_000_000],
     ["retained_earnings", "credit", 500_000],
   ]);
-  /**
-   * The card sales of each half of a month (`2026-11a`, `2026-11b`), which
-   * the card company pays later.
-   */
   const cardSales = new Map<string, number>();
   for (let back = 3; back >= 0; back -= 1) {
     const month = monthOf(now, back);
     const on = (day: number) => `${month}-${String(day).padStart(2, "0")}`;
     const due = (day: number) => on(day) <= todayText;
-    // The close of the counter of each open day, today's when it is done.
     for (const date of demoOpenDays(month))
       if (date < todayText) {
         const day = demoDaySales(date);
@@ -427,7 +390,6 @@ function demoEntries(now: number): LedgerEntry[] {
           ["sales", "credit", day.seats, "counter", "sales_10"],
         ]);
       }
-    // The bills of the suppliers, paid from the bank with their file.
     const random = numbers("books-bills", month);
     const bill = (
       key: string,
@@ -448,7 +410,6 @@ function demoEntries(now: number): LedgerEntry[] {
     bill("tea", 14, TEXT.tea, "purchases", random.whole(11, 15) * 1_080);
     bill("gas", 16, TEXT.gas, "utilities", random.whole(17, 25) * 1_000);
     bill("fruit", 18, TEXT.fruit, "purchases", random.whole(150, 185) * 1_080);
-    // The water is billed every two months.
     if (back % 2 === 0 && due(22))
       add(
         on(22),
@@ -491,9 +452,6 @@ function demoEntries(now: number): LedgerEntry[] {
         ["purchases", "debit", 146_880],
         ["ordinary_deposits", "credit", 146_880],
       ]);
-    // The card company pays twice a month, less its fee of 3.25%: on the
-    // 5th the sales from the 16th of the month before, on the 20th the sales
-    // to the 15th.
     for (const [day, half] of [
       [5, `${monthOf(now, back + 1)}b`],
       [20, `${month}a`],
@@ -507,9 +465,6 @@ function demoEntries(now: number): LedgerEntry[] {
         ["accounts_receivable", "credit", paid],
       ]);
     }
-    // The dairy bills the shop on account. Last month the bank paid the
-    // bill of the month before, with the transfer fee (振込手数料); the
-    // bills of last month and of this month wait on the Accounts sheet.
     const milkDate = `${month}-${back === 0 ? "05" : "18"}`;
     if (back <= 2 && milkDate <= todayText)
       add(milkDate, TEXT.milk, `bill:milk-${month}`, [
@@ -529,15 +484,11 @@ function demoEntries(now: number): LedgerEntry[] {
         { counterparty: TEXT.dairy },
       );
     }
-    // The cash of the safe above its float goes to the bank each month.
     if (due(26))
       add(on(26), TEXT.safeToBank, `manual:safe-${month}`, [
         ["ordinary_deposits", "debit", 450_000],
         ["cash", "credit", 450_000, "safe"],
       ]);
-    // The wages of three people. The shop withholds the income tax (paid
-    // twice a year, 納期の特例), the resident tax and their part of the
-    // social insurance (預り金).
     if (due(25))
       add(on(25), TEXT.wages, `manual:wages-${month}`, [
         ["salaries", "debit", WAGES.gross],
@@ -546,8 +497,6 @@ function demoEntries(now: number): LedgerEntry[] {
         ["deposits_received", "credit", WAGES.insurance],
         ["ordinary_deposits", "credit", WAGES.net],
       ]);
-    // From the second month: the social insurance of the month before, both
-    // parts, and the resident tax that the shop withheld.
     if (back < 3 && due(10))
       add(
         on(10),
@@ -572,7 +521,6 @@ function demoEntries(now: number): LedgerEntry[] {
         { counterparty: TEXT.pensionOffice },
       );
   }
-  // The purchases on the shop card, each with its receipt.
   for (const purchase of demoCardPurchases(monthOf(now, 1)))
     if (purchase.date <= todayText)
       add(
@@ -585,8 +533,6 @@ function demoEntries(now: number): LedgerEntry[] {
         ],
         { counterparty: purchase.counterparty },
       );
-  // The machines of the shop, paid from the bank (`books-year.ts`). They come
-  // last, so the ids of the entries above stay as they were.
   for (const purchase of demoAssetPurchases(first, todayText))
     add(purchase.bookDate, purchase.memo, `manual:${purchase.sourceId}`, [
       [purchase.accountCode, "debit", purchase.amount],
@@ -618,7 +564,6 @@ function signed(code: string, side: LedgerSide, amount: number): number {
   return (account(code)?.normalSide ?? "debit") === side ? amount : -amount;
 }
 
-/** The first month of the business year of `month`: April. */
 function yearStart(month: string): string {
   const year = Number(month.slice(0, 4));
   return Number(month.slice(5)) >= 4 ? `${year}-04` : `${year - 1}-04`;
@@ -643,7 +588,6 @@ function openingOf(
         (!inYearOnly(code) || entry.period >= yearStart(month))
       )
         total += signed(code, line.side, line.amount);
-      // The profit of the earlier business years opens in retained earnings.
       if (
         code === "retained_earnings" &&
         inYearOnly(line.accountCode) &&
@@ -721,7 +665,6 @@ function accountLedger(
   return { accountCode: code, month, opening, rows, closing: balance };
 }
 
-/** A paper document as a picture: a receipt or a bill with its lines. */
 function paper(title: string, date: string, rows: readonly string[]): Blob {
   const height = 120 + rows.length * 26;
   const text = (y: number, value: string, size = 14, weight = 400) =>
@@ -741,10 +684,6 @@ function paper(title: string, date: string, rows: readonly string[]): Blob {
 
 type DemoDocument = Readonly<{ document: LedgerDocument; file: Blob }>;
 
-/**
- * The bill of each live rent and flour entry, linked both ways, and the
- * entries with their bills.
- */
 function withBills(entries: readonly LedgerEntry[]): Readonly<{
   entries: LedgerEntry[];
   bills: DemoDocument[];
@@ -788,7 +727,6 @@ function withBills(entries: readonly LedgerEntry[]): Readonly<{
   return { entries: linked, bills };
 }
 
-/** The search of the Documents sheet over the demo's documents. */
 function searchDemoDocuments(
   entries: readonly LedgerEntry[],
   documents: readonly DemoDocument[],
@@ -836,7 +774,6 @@ function searchDemoDocuments(
     );
 }
 
-/** The rows that wait in a month: the statement lines of last month too. */
 function monthDrafts(
   drafts: readonly LedgerDraft[],
   month: string,
@@ -847,14 +784,12 @@ function monthDrafts(
   );
 }
 
-/** How many rows wait in the journal, over each month. */
 export function waitingBookDrafts(now: number): number {
   return (
     demoStatementDrafts(monthOf(now, 1)).length + demoWaiting(now).drafts.length
   );
 }
 
-/** The rows that wait in the month of today, and their documents. */
 function demoWaiting(now: number): Readonly<{
   drafts: LedgerDraft[];
   documents: DemoDocument[];
@@ -965,8 +900,6 @@ function demoWaiting(now: number): Readonly<{
           draftLine("credit", "accounts_payable", 43_200),
         ],
       }),
-      // A bill from the Inbox: the mail names the greengrocer, but its
-      // sender is not the address that a person linked to the supplier.
       draftOf(6, produceBill, {
         counterparty: PRODUCE.name,
         registrationNumber: PRODUCE.registrationNumber,
@@ -986,7 +919,6 @@ function demoWaiting(now: number): Readonly<{
   };
 }
 
-/** The greengrocer of the bill from an unknown sender. */
 const PRODUCE = {
   name: supplierName("tsubame_produce"),
   payable: "supplier-tsubame_produce",
@@ -994,10 +926,6 @@ const PRODUCE = {
   unknownSender: "seikyu@tsubame-seika-billing.example",
 };
 
-/**
- * The contracts that the demo's books post each month (Plan 110 phase 6):
- * the rent and a phone line, both from the first month of the books.
- */
 function demoFixedEntries(now: number): LedgerFixedEntry[] {
   const firstMonth = monthOf(now, 3);
   const fixed = (
@@ -1045,7 +973,6 @@ function answer(body: object): DemoAnswer {
   return { status: 200, body };
 }
 
-/** The books of the demo: a company whose business year starts in April. */
 function demoBooks(now: number, openingEntryId: string): SetUpBooks["books"] {
   return {
     booksId: BOOKS_ID,
@@ -1183,16 +1110,11 @@ export const booksArea: DemoArea = (request) => {
   return null;
 };
 
-/**
- * The bills to pay of the demo (Plan 110 phase 3): each 買掛金 line of a live
- * entry is open in full, as nothing pays it yet.
- */
 function demoOpenBills(
   entries: readonly LedgerEntry[],
   now: number,
 ): LedgerOpenItemList {
   const date = new Date(now).toISOString().slice(0, 10);
-  // A transfer names the bill that it paid by the id of its source.
   const paid = new Set(
     entries.flatMap((entry) =>
       entry.source.kind === "bill_pay" ? [entry.source.id] : [],
@@ -1232,10 +1154,8 @@ function demoOpenBills(
   };
 }
 
-/** The float that the demo shop leaves in the drawer at each close. */
 const DEMO_FLOAT = 30_000;
 
-/** The fixed entries that the close of `month` posts: those it lacks. */
 function closeFixedPosts(
   entries: readonly LedgerEntry[],
   month: string,
@@ -1260,14 +1180,6 @@ function closeFixedPosts(
   });
 }
 
-/**
- * The Close sheet of the demo (Plan 110 phase 7): the months before last
- * month are closed with their proof; last month has ended. Its bank and
- * card statements have lines with no entry, which wait in the journal, so
- * those three checks fail until the rows post; the person types the count
- * of the safe. The close posts the fixed entries that the month lacks and
- * the stock.
- */
 function demoMonthClose(
   entries: readonly LedgerEntry[],
   month: string,
@@ -1370,10 +1282,6 @@ function demoMonthClose(
   };
 }
 
-/**
- * The suppliers of the bill band. Every other supplier of the example shop
- * has a T-number; the demo keeps no lot without an invoice cost.
- */
 function billSuppliers(): BooksSupplierList {
   return {
     suppliers: SUPPLIERS.map((supplier) => ({
@@ -1386,7 +1294,6 @@ function billSuppliers(): BooksSupplierList {
   };
 }
 
-/** The T-number of every other supplier of the example shop, else null. */
 function registrationNumberOf(supplierId: string): string | null {
   const index = SUPPLIERS.findIndex((supplier) => supplier.id === supplierId);
   return index % 2 === 0
@@ -1394,7 +1301,6 @@ function registrationNumberOf(supplierId: string): string | null {
     : null;
 }
 
-/** The room of the Books page: the demo person alone, who changes nothing. */
 export function booksRoom(
   path: string,
   participant: () => CollaborationParticipant<null>,

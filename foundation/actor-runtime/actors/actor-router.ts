@@ -40,10 +40,6 @@ import {
   type ActorPlacementAdmission,
 } from "./actor-placement-admission";
 
-/**
- * The namespaces of the four placed Actors, for code that treats each Actor
- * the same way: relocation, copy, restore and registry repair.
- */
 export type ActorNamespaces = {
   readonly organisation: DurableObjectNamespace<PlacedActorRpc>;
   readonly session: DurableObjectNamespace<PlacedActorRpc>;
@@ -74,11 +70,6 @@ type ActiveCaseSessionActors<
   readonly timing: ActorPairResolutionTiming;
 };
 
-/**
- * How long the pair's reservation took, and each activation call as its
- * caller saw it. An activation is null for an Actor that was already active.
- * A new Actor's call includes the start of its Durable Object.
- */
 export type ActorPairResolutionTiming = {
   readonly reservationMs: number;
   readonly caseActivationMs: number | null;
@@ -143,11 +134,6 @@ export async function requireActiveOrganisationActorAtPlacement<
   return result.value;
 }
 
-/**
- * The Organisation Actor under a scope the caller already holds. The
- * reservation checks the placement in its own batch, so the directory is not
- * read again.
- */
 export async function requireActiveOrganisationActorAtScope<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -262,12 +248,6 @@ export function resolveActiveCaseActorAtScope<
   });
 }
 
-/**
- * Address a Case the registry already lists as active at this scope. Nothing
- * is reserved or activated, and the Case admits every call against the
- * directory itself. Null means the caller must resolve the Case through the
- * placement path, which checks the directory before it creates anything.
- */
 export async function findActiveCaseActorAtScope<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -278,10 +258,6 @@ export async function findActiveCaseActorAtScope<
   return (await findActiveCaseRouteAtScope(input))?.actor ?? null;
 }
 
-/**
- * {@link findActiveCaseActorAtScope} with the name the registry gives the
- * Case. A Case that started in a warm slot has the slot's name.
- */
 export async function findActiveCaseRouteAtScope<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -312,10 +288,6 @@ export async function findActiveCaseRouteAtScope<
   };
 }
 
-/**
- * The Organisation counterpart of {@link findActiveCaseActorAtScope}, for a
- * read that must create nothing.
- */
 export async function findActiveOrganisationActorAtScope<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -337,7 +309,6 @@ export async function findActiveOrganisationActorAtScope<
     : null;
 }
 
-/** The Connector counterpart of {@link findActiveCaseActorAtScope}. */
 export async function findActiveConnectorActorAtScope<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -360,7 +331,6 @@ export async function findActiveConnectorActorAtScope<
     : null;
 }
 
-/** The Session counterpart of {@link findActiveCaseActorAtScope}. */
 export async function findActiveSessionActorAtScope<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -411,11 +381,6 @@ export function resolveActiveSessionActorAtPlacement<
   });
 }
 
-/**
- * The Session that the registry lists as active, with nothing reserved or
- * activated. The caller names the methods that it needs through the type of
- * the namespace.
- */
 export async function resolveImportedCanonicalSessionActor<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -563,10 +528,6 @@ export async function resolveActiveCaseSessionActorsAtScope<
   readonly caseId: CaseId;
   readonly sessionId: SessionId;
   readonly now: number;
-  /**
-   * Warm slots that a new Case and a new Session may take. An Actor whose row
-   * exists keeps its own name.
-   */
   readonly warmSlots?: { readonly case: string; readonly session: string };
 }): Promise<
   Result<ActiveCaseSessionActors<TCase, TSession>, ActorResolutionError>
@@ -613,7 +574,6 @@ export async function resolveActiveCaseSessionActorsAtScope<
     sessionEntry.physicalObjectName,
     sessionEntry.placement,
   );
-  // Both activations start now, so two new Actors start at the same time.
   const activated = await Promise.all([
     timedActivation(caseActor, caseEntry, input.now, admission),
     timedActivation(sessionActor, sessionEntry, input.now, admission),

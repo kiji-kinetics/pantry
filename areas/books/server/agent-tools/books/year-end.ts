@@ -9,12 +9,6 @@ import {
   type BooksYearReadRequest,
 } from "./services";
 
-/**
- * The year end of the books for the Portal chat agent (Plan 113, design 6).
- * The shop files its own return: the agent shows a rule, its source and the
- * numbers of the books, and the person decides. No tool files a return.
- */
-
 const YEAR = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 
 const yearInput = textLimit(Type.String({ minLength: 7, maxLength: 7 }));

@@ -19,22 +19,6 @@ import {
   openRouterText,
 } from "./slack-journey-support";
 
-/**
- * A command whose first delivery stopped gets a final answer on the next
- * delivery (Refactor 15, refactor 9).
- *
- * An admin sends an agent command through the API. While the model works on
- * it, the process of the command's Session ends at a point that the next
- * process cannot resume, so the first request fails. The Session ends the
- * turn as a failed turn, but nothing settles the Case's assignment, which
- * stays `running`. The admin sends the same command again, with the same
- * idempotency key. That delivery reads the failed turn, ends the assignment
- * as abandoned on the Session's proof that it runs no turn, and answers that
- * the turn failed; a later try gets the same answer. The admin's next
- * command gets an answer. The old direct path answered
- * `case_assignment_in_progress` on every try, so the caller never learned
- * that the work had stopped.
- */
 it(
   "ends a stopped command's assignment on its next delivery and takes the next command",
   stuckCommandJourney,
@@ -47,7 +31,6 @@ const INSTRUCTION = "Count the open supplier orders.";
 const NEXT_INSTRUCTION = "Count the open customer orders.";
 const ANSWER = "There are three open orders.";
 
-/** The first model request waits while its phase is `held`. */
 type Model = {
   readonly requests: unknown[];
   phase: "waiting" | "held" | "released";
@@ -66,8 +49,6 @@ async function stuckCommandJourney(test: TestContext): Promise<void> {
     ),
   );
 
-  // The first delivery: the model request waits, and the Session's process
-  // ends under it after Pi's record of the turn's submission is lost.
   const first = dispatchCommand(session, KEY, INSTRUCTION).then(
     (response) => response.status,
     () => "lost" as const,
@@ -83,14 +64,11 @@ async function stuckCommandJourney(test: TestContext): Promise<void> {
   model.phase = "released";
   expect(await first).not.toBe(200);
 
-  // The next process of the Session ends the turn as a failed turn. Nothing
-  // settles the Case's assignment.
   const turnId = `turn_trigger_${identities.value.digest}`;
   await expect
     .poll(
       async () => {
         const resumed = await sessionOf(identities.value.sessionId);
-        // A poll can find no alarm. The turn state below is the check.
         await runDurableObjectAlarm(resumed).catch(ignoreLostProcess);
         return turnState(resumed, turnId);
       },
@@ -100,7 +78,6 @@ async function stuckCommandJourney(test: TestContext): Promise<void> {
   const caseActor = await caseOf(identities.value.caseId);
   expect(await assignmentStates(caseActor)).toEqual(["running"]);
 
-  // The same command again: the turn failed, and the assignment ends.
   const retried = await dispatchCommand(session, KEY, INSTRUCTION);
   expect(retried.status).toBe(503);
   const retriedError = errorOf(await retried.json());
@@ -109,7 +86,6 @@ async function stuckCommandJourney(test: TestContext): Promise<void> {
   const again = await dispatchCommand(session, KEY, INSTRUCTION);
   expect(errorOf(await again.json())).toBe("case_turn_failed");
 
-  // The admin's next command gets an answer.
   const next = await dispatchCommand(session, NEXT_KEY, NEXT_INSTRUCTION);
   const nextBody: unknown = await next.json();
   expect(next.status, JSON.stringify(nextBody)).toBe(200);
@@ -145,7 +121,6 @@ function errorOf(body: unknown): unknown {
   return isRecord(body) ? body.error : null;
 }
 
-/** Deletes Pi's record of the turn's submission, the record of a lost start. */
 function losePiSubmission(_actor: unknown, state: DurableObjectState): void {
   state.storage.sql.exec("DELETE FROM submissions");
 }

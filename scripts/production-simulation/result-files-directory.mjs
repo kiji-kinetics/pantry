@@ -1,6 +1,3 @@
-// A directory on disk as the files of the physics result store
-// (packages/production-simulation/src/native/result-store.ts). A headless
-// Node host uses it as the level after memory; the Portal uses OPFS.
 import {
   mkdir,
   open,
@@ -34,7 +31,6 @@ export async function directoryResultFiles(directory) {
       return new Uint8Array(await readFile(join(directory, name)));
     },
     async write(name, bytes) {
-      // A reader never sees a part of a file.
       const temporary = join(directory, `${name}.tmp`);
       await writeFile(temporary, bytes);
       await rename(temporary, join(directory, name));

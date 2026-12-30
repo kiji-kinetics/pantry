@@ -1,9 +1,3 @@
-// Plan 112: the delete of a Portal chat retires the registry rows of its
-// Session Actors. A move into another regional database brings each retired
-// row as a copy at the new epoch, with a new and empty object, and without the
-// earlier row. The operator's reads and the purge of the Organisation must
-// treat that copy as a copy: nothing to ask, nothing to erase. Otherwise the
-// purge asks the empty object on every pass and never ends.
 import { env, exports } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -46,9 +40,6 @@ async function purgeAfterMoveJourney({ task }: TestContext): Promise<void> {
   const { author, organisationId } = fixture;
   const staff = await supportStaff();
 
-  // 1. Two chats with one turn each. The owner archives and deletes one, so
-  //    the registry rows of its Sessions are retired. The other chat keeps a
-  //    Session whose object holds the turn.
   const kept = await chatWithTurn(fixture, "purge_move_kept");
   const deleted = await chatWithTurn(fixture, "purge_move_deleted");
   const keptActors = await chatActors(organisationId, kept);
@@ -59,8 +50,6 @@ async function purgeAfterMoveJourney({ task }: TestContext): Promise<void> {
     await lifecycles(organisationId, deletedActors.sessionRegistryIds),
   ).toEqual(deletedActors.sessionRegistryIds.map(() => "retired"));
 
-  // 2. An operator moves the Organisation from the `e2e` cell (the WNAM
-  //    database) to the APAC cell, and ends the retention of the source copy.
   const source = await requireOrganisationExecutionScope(env, organisationId);
   const started = await relocation({
     command: "start",
@@ -97,8 +86,6 @@ async function purgeAfterMoveJourney({ task }: TestContext): Promise<void> {
   expect(target.placement.placementEpoch).toBeGreaterThan(
     source.placement.placementEpoch,
   );
-  // The APAC database holds each Session of the deleted chat only as the
-  // retired copy at the new epoch: the earlier row did not come with it.
   const copies = await registryRows(
     env.ORGANISATION_DB_APAC,
     organisationId,
@@ -111,17 +98,12 @@ async function purgeAfterMoveJourney({ task }: TestContext): Promise<void> {
     })),
   );
 
-  // 3. The operator's read of the Organisation's harness history answers,
-  //    and names the Session of the kept chat but not the copies.
   const history = await operatorRead(staff, organisationId, "harness-history");
   expect(history.status, JSON.stringify(history.body)).toBe(200);
   const listed = sessionIdsOf(history.body, "inventory", "sessions");
   expect(listed).toEqual(expect.arrayContaining([...keptActors.sessionIds]));
   for (const id of deletedActors.sessionIds) expect(listed).not.toContain(id);
 
-  // 4. The owner archives and deletes the Organisation, and the scheduled
-  //    runs purge it to the end: the cleanup is `purged`, the erasure is
-  //    complete with each Session erased, and no erased table holds a row.
   await archiveAsOwner({ organisationId, userId: author.userId });
   const cleanup = await deleteAndRunPurge({
     organisationId,
@@ -178,7 +160,6 @@ async function purgeAfterMoveJourney({ task }: TestContext): Promise<void> {
   expect(written.status).toBe(200);
 }
 
-/** The owner archives the chat, then deletes it. */
 async function deleteChat(
   fixture: MemoryFixture,
   id: ConversationId,
@@ -200,7 +181,6 @@ async function deleteChat(
 
 type Staff = Awaited<ReturnType<typeof commerceClient>>;
 
-/** A member of Kiji staff with the support administrator role. */
 async function supportStaff(): Promise<Staff> {
   const staff = await commerceClient("purge-move-staff");
   await env.DB.prepare(
@@ -211,7 +191,6 @@ async function supportStaff(): Promise<Staff> {
   return staff;
 }
 
-/** A read of the operator's harness routes of an Organisation. */
 async function operatorRead(
   staff: Staff,
   organisationId: OrganisationId,
@@ -224,7 +203,6 @@ async function operatorRead(
   return { status: response.status, body: await response.json() };
 }
 
-/** A command of the operator's relocation admin route. */
 function relocation(body: Record<string, unknown>): Promise<Response> {
   return exports.default.fetch(
     new Request("https://localhost/v1/admin/state-object-relocation", {
@@ -238,7 +216,6 @@ function relocation(body: Record<string, unknown>): Promise<Response> {
   );
 }
 
-/** The registry rows of these Sessions in one regional database. */
 async function registryRows(
   database: D1Database | undefined,
   organisationId: OrganisationId,

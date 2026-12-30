@@ -45,15 +45,6 @@ import {
   startGateway,
 } from "./device-fleet-support";
 
-/**
- * Plan 24 S4 to S6: the cobot kitchen of the bake run journeys. A café with
- * its counter (bake-support.ts), the controller simulator with two FR10
- * cobots and the oven, and the real `shop-gateway relay` behind a journey
- * socket (cobot-gateway-support.ts). The owner confirms the three devices on
- * the Devices page, sets the kitchen's authority and the financier's level.
- * The simulator and the relay decide every receipt.
- */
-
 export const DEVICES = ["cobot-1", "cobot-2", "oven-1"] as const;
 export const KITCHEN = "Main shop";
 
@@ -64,10 +55,8 @@ export type CobotKitchen = {
   readonly gatewayId: string;
   readonly credential: string;
   readonly shop: Awaited<ReturnType<typeof openCounterShop>>;
-  /** The socket and its pump change when the gateway connects again. */
   gateway: SimulatedGateway;
   pump: CobotGatewayPump;
-  /** Every message that the Platform sent to the gateway, on every socket. */
   readonly sentToGateway: PlatformGatewayMessage[];
 };
 
@@ -76,15 +65,12 @@ export async function equipCobotKitchen(
     organisationId: string;
     owner: IssuedControlSession;
     ownerUserId: string;
-    /** The merchant that the shop's fixture connected, if any. */
     merchantId: string | null;
     home: string;
     timeScale: number;
     mode: BakeAuthorityMode;
     bakeSeconds: number;
-    /** The level's pieces and the pieces in one mould group, if not the day's. */
     level?: Readonly<{ levelPieces: number; piecesPerGroup: number }>;
-    /** The café day's events, if not the declared morning. */
     day?: Parameters<typeof openCounterShop>[3];
   }>,
 ): Promise<CobotKitchen> {
@@ -154,11 +140,6 @@ export async function equipCobotKitchen(
   return kitchen;
 }
 
-/**
- * The gateway's socket drops: the relay hears that the Platform side went
- * away, and its controllers go on. `reconnect` opens a new socket with the
- * same credential, and the relay says hello again.
- */
 export async function dropGateway(kitchen: CobotKitchen): Promise<void> {
   await kitchen.pump.stop();
   await kitchen.pump.toRelay({ relay: "disconnected" });
@@ -183,7 +164,6 @@ export async function closeCobotKitchen(kitchen: CobotKitchen): Promise<void> {
   await shopGatewayAdapter("relay/stop", kitchen.home);
 }
 
-/** The id string of the run's Durable Object, from its summary row. */
 export async function runActorIdOf(
   organisationId: string,
   proposalId: string,
@@ -199,7 +179,6 @@ export async function runActorIdOf(
   return actorId;
 }
 
-/** The device fleet Actor of the kitchen, as the Platform calls it. */
 export async function kitchenFleet(organisationId: string) {
   const scope = await OrganisationExecutionScope.resolve(
     env,
@@ -211,7 +190,6 @@ export async function kitchenFleet(organisationId: string) {
   return fleet;
 }
 
-/** The first fall below the level opens one proposal. */
 export async function firstProposal(kitchen: CobotKitchen) {
   await kitchen.shop.runUntil("first_fall");
   return onlyProposal(kitchen.organisationId, kitchen.owner);
@@ -245,10 +223,6 @@ export async function readRun(
   return parseBakeRunRead(response.body);
 }
 
-/**
- * One step of a run, as the Bakes page sends it: a pause, a resume and a
- * stop are operations (FND-12), and each other step has the route of the run.
- */
 export function runAction(
   organisationId: string,
   session: IssuedControlSession,
@@ -270,7 +244,6 @@ export function runAction(
   );
 }
 
-/** Polls the run until `done` holds for it, and returns that read. */
 export async function runUntil(
   kitchen: Pick<CobotKitchen, "organisationId" | "owner">,
   proposalId: string,
@@ -280,7 +253,6 @@ export async function runUntil(
   const until = Date.now() + timeout;
   let last: BakeRunRead | null = null;
   while (Date.now() < until) {
-    // An approval from Slack starts the run after Pantry answers Slack.
     const response = await send(
       `${controlBase(kitchen.organisationId)}/bakes/proposals/${proposalId}/run`,
       kitchen.owner,
@@ -292,7 +264,6 @@ export async function runUntil(
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  // The run as it was, so that a failure names where it stood.
   const run = last?.run;
   throw new Error(
     `The run did not get there: ${JSON.stringify({
@@ -325,7 +296,6 @@ type ControllerTask = Readonly<{
   carrierAt: string | null;
 }>;
 
-/** The simulator's own record: the evidence of every move it made. */
 export async function controllerState(home: string) {
   const state = await controllerControl(home, { op: "state" });
   const devices = state.devices as readonly ControllerDevice[];
@@ -335,7 +305,6 @@ export async function controllerState(home: string) {
     if (found === undefined) throw new Error(`No controller ${sourceKey}`);
     return found;
   };
-  /** The moves that a Platform task started, on every device. */
   const submitted = tasks.filter((task) => !task.scripted);
   return { state, device, tasks, submitted };
 }
@@ -346,7 +315,6 @@ export function taskOf(read: BakeRunRead, key: string): BakeRunTaskView {
   return task;
 }
 
-/** The cobot tasks that the Platform sent to the gateway, in order. */
 export function sentTasks(
   messages: readonly PlatformGatewayMessage[],
 ): CobotTaskMessage[] {

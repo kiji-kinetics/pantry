@@ -79,7 +79,6 @@ async function recipeJourney(context: TestContext): Promise<void> {
     throw new Error("Stocked recipe fixture missing");
   const firstInput = source.inputs[0];
   if (firstInput === undefined) throw new Error("Recipe fixture has no input");
-  // The method of the recipe: a step names an ingredient of the recipe.
   const method = [
     { text: "Preheat the oven.", detail: "170 °C fan" },
     { text: `Brown @{${firstInput.inventoryItemId}} until golden.` },
@@ -96,9 +95,7 @@ async function recipeJourney(context: TestContext): Promise<void> {
   const key = crypto.randomUUID();
   const accepted = await journey.save(created, key);
   expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
-  // The same request a second time gives the first answer.
   expect(await journey.save(created, key)).toEqual(accepted);
-  // A page that lost the answer and its key makes no second revision.
   expect(await journey.save(created)).toMatchObject({
     status: 200,
     body: { outcome: { recipeId: "recipe_acceptance", revision: 1 } },
@@ -129,7 +126,6 @@ async function recipeJourney(context: TestContext): Promise<void> {
   });
   const final = await journey.read();
   expect(final.recipes.filter(acceptanceRecipe)).toHaveLength(1);
-  // The edit named no method: the new revision keeps the steps.
   expect(final.recipes.find(acceptanceRecipe)).toMatchObject({
     revision: 2,
     name: "Acceptance financiers — revised",
@@ -162,7 +158,6 @@ async function recipeJourney(context: TestContext): Promise<void> {
   ).send();
   expect([403, 404]).toContain(denied.status);
   expect((await journey.read()).merchantRevision).toBe(final.merchantRevision);
-  // Receive fresh ingredients through the same authority as a delivery.
   for (const input of source.inputs) {
     const currentStock = await native.readStockSnapshot(merchantId);
     if (!currentStock.ok) throw new Error("Ingredient stock unavailable");
@@ -244,7 +239,6 @@ async function recipeJourney(context: TestContext): Promise<void> {
     }),
   );
   const parts = await partJourney(journey, source.recipeId);
-  // A save with an empty method removes the steps.
   const cleared = await journey.save({
     ...edited,
     expectedRecipeRevision: 2,
@@ -288,10 +282,6 @@ async function recipeJourney(context: TestContext): Promise<void> {
     },
   });
 }
-/**
- * Flavours: the acceptance recipe becomes the base of a set, and a second
- * recipe is its hazelnut flavour. The base holds the step of the flavour.
- */
 async function flavourJourney(
   journey: RecipeJourney,
   plainId: string,
@@ -309,14 +299,12 @@ async function flavourJourney(
     inputs: base.inputs,
     output: base.output,
   };
-  // No recipe is a base yet: the flavour has nothing to join.
   const early = await save({
     ...hazelnut,
     flavour: { baseRecipeId: "recipe_acceptance", name: "Hazelnut" },
   });
   expect(early.status, JSON.stringify(early.body)).toBe(422);
   const method = [
-    // The times of a step, for the preparation timeline.
     { text: "Mix the batter.", minutes: 10 },
     { text: "Rest the batter.", minutes: 720, waiting: true },
     { text: "Fold in the hazelnut.", flavour: flavourId },
@@ -342,14 +330,12 @@ async function flavourJourney(
     flavour: { baseRecipeId: base.recipeId, name: "Hazelnut" },
   });
   expect(joined.status, JSON.stringify(joined.body)).toBe(200);
-  // A recipe alone is no base: a flavour cannot name it.
   const astray = await save({
     ...hazelnut,
     recipeId: "recipe_acceptance_astray",
     flavour: { baseRecipeId: plainId, name: "Astray" },
   });
   expect(astray.status, JSON.stringify(astray.body)).toBe(422);
-  // A save that names no flavour, as a quantity change does, keeps the set.
   const kept = await save(hazelnut, 1);
   expect(kept.status, JSON.stringify(kept.body)).toBe(200);
   const set = (await journey.read()).recipes.filter(
@@ -376,12 +362,6 @@ async function flavourJourney(
   expect(after?.flavour).toBeUndefined();
   return set;
 }
-/**
- * A part: the gift set uses the pieces that another recipe makes. The owner
- * gives each ingredient of that recipe a pack price. Costs & margins then
- * costs the gift set from the recipe of its part, and the demand for gift
- * sets uses the ingredients of that recipe.
- */
 async function partJourney(
   journey: RecipeJourney,
   sourceId: string,
@@ -461,8 +441,6 @@ async function partJourney(
   ]);
   expect(set.totalBatchCostMinor).toBeCloseTo(6 * maker.rawUnitCostMinor, 6);
 
-  // Ten gift sets a day take sixty pieces: the first ingredient of the
-  // pieces is used for the batches that make them.
   const usage = (calculation: typeof busy) =>
     calculation.supplies.find(
       (supply) => supply.inventoryItemId === first.inventoryItemId,
@@ -501,18 +479,15 @@ class RecipeJourney {
     readonly organisationId: string,
     readonly session: Awaited<ReturnType<typeof commerceClient>>["session"],
   ) {}
-  /** A page read. Each change of this journey is an operation. */
   async send(resource: "recipes" | "costs" = "recipes"): Promise<Response> {
     return exports.default.fetch(
       `https://localhost/v1/control/organisations/${this.organisationId}/commerce/${resource}`,
       { headers: commerceHeaders(this.session) },
     );
   }
-  /** Saves a recipe, as the Recipes page does. */
   save(write: RecipeSave, key?: string) {
     return operate(this, this, "recipe.save", recipeSaveInput(write), key);
   }
-  /** Costs & margins, as the page reads it. */
   async costs(): Promise<CostsOverview> {
     const response = await this.send("costs");
     expect(response.status, await response.clone().text()).toBe(200);

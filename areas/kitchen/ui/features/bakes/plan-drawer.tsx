@@ -16,19 +16,11 @@ import {
 
 type PlanText = BakesText["plan"];
 
-/**
- * Plan 106 phase 2: one product of the bake plan in a side drawer. The facts
- * of the level, the reasons of the suggestion, a chart of the last same
- * weekdays (the pieces sold, the pieces lost after a sell-out, the level of
- * each day and the suggested level), and what each accepted step of the
- * product earned. The footer holds the same Accept and Keep as the row.
- */
 export function PlanDrawer(
   props: Readonly<{
     plan: BakePlan;
     row: BakePlanRow | null;
     footer: React.ReactNode;
-    /** Why the last write of the row failed. */
     problem: string | null;
     close: () => void;
   }>,
@@ -114,10 +106,6 @@ function PlanFacts({ plan, row, text }: Part): React.ReactNode {
   );
 }
 
-/**
- * The oven of the product (D10): its load, why it has no oven time, or a
- * hand bake. A shop with no oven check has no line.
- */
 function ovenFact(
   plan: BakePlan,
   row: BakePlanRow,
@@ -174,7 +162,6 @@ function PlanReasons({ plan, row, text }: Part): React.ReactNode {
   );
 }
 
-/** The last same weekdays as bars, with their facts in words below. */
 function PlanChart({ plan, row, text }: Part): React.ReactNode {
   const words = text.drawer;
   const weekday = weekdayName(plan.weekday);
@@ -227,7 +214,6 @@ function PlanChart({ plan, row, text }: Part): React.ReactNode {
   );
 }
 
-/** D7: one line for each accepted step of the product. */
 function PlanSteps({ plan, row, text }: Part): React.ReactNode {
   const currency = plan.currency;
   if (row.paidOff.length === 0 || currency === null) return null;

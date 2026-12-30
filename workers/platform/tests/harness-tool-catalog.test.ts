@@ -15,10 +15,6 @@ import {
 import { uncheckedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import { requireIntegrationAccountId } from "./test-ids";
 
-/**
- * The services that each case gives, with the case's own services over them.
- * A fake only records or answers a call: the executor decides each outcome.
- */
 function fixtureServices(
   services: PartialToolServices = {},
 ): PartialToolServices {
@@ -466,7 +462,6 @@ function inlineToolOutput(text: string): HarnessToolOutput {
 }
 
 async function gatesMessageToolsByCapability(): Promise<void> {
-  // Neither tool appears in a catalog that was not granted its capability.
   const withoutMessageTools = {
     allowedCapabilities: ["integration.discovery.read"] as const,
   };
@@ -489,8 +484,6 @@ async function gatesMessageToolsByCapability(): Promise<void> {
     "inspect_message_attachment",
   );
 
-  // Granting the capabilities admits exactly those two tools, and each call
-  // claims its own capability rather than borrowing another's.
   const selection = {
     allowedCapabilities: [
       "message.attachment.inspect",
@@ -540,8 +533,6 @@ async function gatesMessageToolsByCapability(): Promise<void> {
     "direct_tool:message.link.read",
   ]);
 
-  // A non-HTTP scheme is refused at the argument boundary, before the reader
-  // runs and before any capability is claimed for it.
   const refused = await created.value.executeTool(
     "read_message_link",
     JSON.stringify({ url: "file:///etc/passwd" }),
@@ -706,7 +697,6 @@ function fixtureContextRequest(): import("@kiji-kinetics/commerce-contracts").Co
   return request;
 }
 
-/** No catalog test exercises the report tool; calling it is a test defect. */
 function rejectMerchantReport(): Promise<never> {
   return Promise.reject(
     new Error("merchant report is not part of this fixture"),

@@ -1,5 +1,3 @@
-// The routes of the media built-in plugin (Plan 77 step 3). The core's
-// route table takes them from this plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -68,15 +66,10 @@ export const MEDIA_ROUTES: readonly RouteDefinition<MediaRoute>[] = [
   ),
 ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const MEDIA_BUYER_ROUTE_KINDS = [
   "read_storefront_media",
 ] as const satisfies readonly MediaRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const MEDIA_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<MediaRoute["kind"], (typeof MEDIA_BUYER_ROUTE_KINDS)[number]>,

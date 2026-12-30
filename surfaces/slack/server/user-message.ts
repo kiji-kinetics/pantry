@@ -13,14 +13,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SlackAuthoredPart, SlackMessageEvent } from "./events";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * Assembles the canonical message for one Slack delivery.
- *
- * The order is Pantry's, not Slack's: Slack exposes authored content and files
- * through separate fields and defines no interleaving. Authored parts come
- * first in the order of the selected representation, then remote-file links,
- * then committed files in `files[]` order.
- */
 export function buildSlackUserMessage(
   event: SlackMessageEvent,
   attachments: readonly StoredMessageAttachment[],
@@ -35,7 +27,6 @@ export function buildSlackUserMessage(
   }
 
   for (const candidate of event.files) {
-    // A file Slack does not host is a link, never admitted bytes.
     if (candidate.kind === "remote_link") {
       parts.push({
         kind: "link",
@@ -66,8 +57,6 @@ export function buildSlackUserMessage(
     remainingParts: parts.slice(1),
   };
 
-  // Round-trips through Lexicon so every branded value is minted by the
-  // contract's own constructors rather than asserted here.
   return deriveUserMessageViews(message);
 }
 

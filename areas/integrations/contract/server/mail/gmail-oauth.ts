@@ -31,10 +31,6 @@ type GmailOAuthError =
       readonly code: "provider_oauth_exchange_failed";
       readonly status: number;
       readonly requestId: string | null;
-      /**
-       * Google's `error` value. `invalid_grant` on a refresh means that the
-       * grant expired or was revoked: only a new sign-in repairs it.
-       */
       readonly providerError: GoogleOAuthErrorCode;
     }
   | { readonly code: "provider_oauth_response_invalid" }
@@ -53,7 +49,6 @@ type GoogleOAuthErrorCode =
   | "unrecognized_response"
   | "network_failure";
 
-/** True when Google refused the grant itself, so a retry cannot succeed. */
 export function gmailGrantRefused(error: GmailOAuthError): boolean {
   return (
     error.code === "provider_oauth_exchange_failed" &&
@@ -68,13 +63,6 @@ type GmailOAuthConnection = {
   readonly grantedScopes: readonly string[];
 };
 
-/**
- * Exchanges the callback code directly with Google's token endpoint. The ID
- * token in that response arrives over the server-side TLS channel Pantry
- * opened itself, so claim validation (issuer, audience, expiry) establishes
- * the immutable Google subject without a JWKS round trip; tokens relayed by
- * any other channel must never enter this function.
- */
 export async function exchangeGmailOAuthCode(
   input: Readonly<{
     env: GmailOAuthClientEnv;
@@ -134,11 +122,6 @@ export async function exchangeGmailOAuthCode(
   };
 }
 
-/**
- * Refreshes inside the current credential generation: the refreshed secret
- * overwrites the same Vault handle. Reconnect and explicit rotation create a
- * new generation; a refresh alone never does.
- */
 export async function resolveGmailAccessToken(
   input: Readonly<{
     env: Env;

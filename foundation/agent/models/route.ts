@@ -41,7 +41,6 @@ import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import { MODEL_TEXTS } from "@kiji-kinetics/control-api/texts/models";
 
-// A model description that has its Japanese in `MODEL_TEXTS` (Plan 101).
 const modelText = MODEL_TEXTS.text;
 
 export const ORGANISATION_CODEX_MODEL = DEFAULT_ORGANISATION_CODEX_MODEL;
@@ -75,7 +74,6 @@ export type PantryPlatformModelRouteError = {
     | "pantry_platform_model_unsupported";
 };
 
-/** The route of an Organisation's own API key, for one provider. */
 export type OrganisationApiKeyModelRoute = VariantBy<
   ModelRoute,
   "keySource",
@@ -159,8 +157,6 @@ export function organisationChatModelOptions(
         tools: true,
         progressSummaries: true,
         citations: false,
-        // The OpenAI key route has the tiers of its model. Kiji AI goes
-        // through OpenRouter, whose reasoning levels stop at `high`.
         effortOptions:
           route.provider === "openai"
             ? openAiKeyModelEffortOptions(route.model)
@@ -177,13 +173,6 @@ function routeModelName(route: OrganisationModelRoute): string {
     : route.model;
 }
 
-/**
- * The route of a chat that stored `storedModel` (spec FND-04). On Pantry's
- * paid route the stored model follows the route's model: that route offers
- * one model, so the person did not choose the stored one, and a chat from
- * before a change of the default keeps working. A model that a new message
- * names is still checked by selectOrganisationChatModel.
- */
 export function selectStoredOrganisationChatModel(
   route: OrganisationModelRoute,
   storedModel: string,
@@ -218,8 +207,6 @@ export function selectOrganisationChatModel(
           ? { ok: true, value: { ...route, model: model.value } }
           : model;
       }
-      // A page loaded before a change of the paid route's default still names
-      // the earlier model. The message runs on the route's model.
       if (route.keySource === "platform" && isPlatformPiModel(requestedModel))
         return { ok: true, value: route };
       if (requestedModel !== route.model) {
@@ -260,12 +247,6 @@ export async function resolveOrganisationModelRouteAtScope(input: {
   return resolved.ok ? { ok: true, value: resolved.value.route } : resolved;
 }
 
-/**
- * The route of a Slack turn and the level of its answer. `thinkingLevel` is
- * the level that an owner or admin chose for Slack answers when the route's
- * model offers it. Otherwise it is undefined, and the route keeps its own
- * level.
- */
 export type SlackTurnModelRoute = {
   readonly route: OrganisationModelRoute;
   readonly thinkingLevel: ChatEffort | undefined;
@@ -276,8 +257,6 @@ export async function resolveSlackTurnModelRouteAtScope(input: {
   readonly scope: OrganisationExecutionScope;
   readonly now: number;
 }): Promise<Result<SlackTurnModelRoute, OrganisationModelRouteError>> {
-  // Reading the route decides nothing, so it shares the wait of the fence.
-  // The route is given only under an active placement.
   const [active, route] = await Promise.all([
     input.scope.isActive(),
     readSlackTurnModelRouteAtScope(input),
@@ -362,13 +341,6 @@ type PlatformModelRouteEnv = Pick<
   | "PANTRY_PLATFORM_PI_MODEL"
 >;
 
-/**
- * Selects the backing host for a Kiji AI model from Worker credentials.
- * Vertex AI (`VERTEX_API_KEY`) or Gemini Developer API (`GEMINI_API_KEY`)
- * serves Gemini models; Cloudflare Workers AI serves `@cf/...` models;
- * OpenRouter remains the fallback until Google keys are configured in
- * production.
- */
 export function resolvePlatformInferenceHost(
   env: PlatformModelRouteEnv,
   model: string,
@@ -411,7 +383,6 @@ export function resolvePantryPlatformModelRoute(
   };
 }
 
-/** The default model of each provider whose key an Organisation stores. */
 const API_KEY_DEFAULT_MODEL: Readonly<Record<ModelKeyProvider, string>> = {
   openai: PACKAGED_PI_OPENAI_MODEL,
   anthropic: DEFAULT_ORGANISATION_ANTHROPIC_MODEL,
@@ -535,7 +506,6 @@ function modelRouteDigestMaterial(route: ModelRoute): ModelRoute {
   }
 }
 
-/** The public error code of a model route that an Organisation cannot use. */
 export function activationModelRouteError(
   code: OrganisationModelRouteError["code"],
 ): string {

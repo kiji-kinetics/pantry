@@ -1,17 +1,10 @@
 import { hasExactKeys, isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 
-/** The browser tab and the conversation that a person's page is bound to. */
 export type PageBrowserBinding = Readonly<{
   browserInstanceId: string;
   conversationId: string;
 }>;
 
-/**
- * What a person's browser gave with a message: if a page of the browser can
- * take a command of the agent, and for which tab and conversation. It names
- * no page and no product area. A turn carries it, and the area of a page
- * reads it when a command runs.
- */
 export type PageBrowserContext =
   | Readonly<{ kind: "unavailable"; binding?: never }>
   | Readonly<{ kind: "excluded"; binding: PageBrowserBinding }>

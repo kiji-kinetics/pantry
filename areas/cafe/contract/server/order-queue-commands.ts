@@ -21,34 +21,16 @@ import {
 } from "./menu-publication";
 import { stockCovers } from "./stock-covers";
 
-/**
- * The commands of the staff order queue and "sold out today" (Plan 40B phase
- * 3). A person's page and the Portal chat agent (Plan 81) run these, so the two
- * cannot differ.
- *
- * Staff see the shop's open pickups, and each one moves with one action: start
- * it, mark it ready, or hand it over. Commerce's rules stay as they are: a
- * made-to-order line needs a completed preparation ticket before ready, so
- * "ready" walks the ticket through what is left. Each step reads the queue
- * again, so that a sale that moved the merchant's revision costs a repeat and
- * not a refusal.
- */
 export type OrderQueueContext = Readonly<{
   client: CommerceAdminClient;
   merchantId: string;
 }>;
 
 type OrderQueueAdvanceResult =
-  /** `moved` is false when the order was at the step or past it already. */
   | Readonly<{ ok: true; moved: boolean }>
   | Readonly<{
       ok: false;
       code: "commerce_unavailable";
-      /**
-       * True: a read failed before the first step, so the order is as it
-       * was. False: a step got no answer, or a step before it moved the
-       * order, so nobody knows the stage without a read.
-       */
       nothingChanged: boolean;
     }>
   | Readonly<{
@@ -74,37 +56,25 @@ type SoldOutMarkResult =
   | Readonly<{ ok: false; code: "sold_out_refused" | "sold_out_busy" }>
   | CommerceGaveNoAnswer;
 
-/**
- * Commerce did not answer. `nothingChanged` is false when the command went
- * out: nobody then knows if it changed the shop.
- */
 export type CommerceGaveNoAnswer = Readonly<{
   ok: false;
   code: "commerce_unavailable";
   nothingChanged: boolean;
 }>;
 
-/** The items of the café's published menu, with their marks at its location. */
 export type CafeSoldOutMenu = Readonly<{
   locationId: string;
   merchantRevision: number;
-  /**
-   * The time zone of the menu's serving hours. Null: the menu has no hours.
-   */
   timeZone: string | null;
   items: readonly SoldOutItem[];
 }>;
 
-/** The first station of a shop that had none, for made-to-order lines. */
 const DEFAULT_STATION_ID = "station_counter";
-/** Create, start, complete, ready, and a repeat for each sale that interrupts. */
 const STEP_LIMIT = 10;
-/** One try, and a repeat for each sale that moves the merchant's revision. */
 const MARK_ATTEMPT_LIMIT = 4;
 
 const NO_PHOTOS: CafeVariantPhotos = new Map();
 
-/** The entry as staff see it; `photos` gives each line its product photo. */
 export function presentOrderQueueEntry(
   entry: CommercePickupQueueEntryV2,
   photos: CafeVariantPhotos = NO_PHOTOS,
@@ -165,7 +135,6 @@ export async function advanceOrderQueueEntry(
     const entry = queue.value.entries.find(
       (candidate) => candidate.fulfillmentId === fulfillmentId,
     );
-    // A handed-over pickup leaves the queue. Another tablet may have done it.
     if (entry === undefined)
       return moved
         ? { ok: true, moved }
@@ -188,7 +157,6 @@ export async function advanceOrderQueueEntry(
       };
     if (result.value.outcome === "rejected") {
       const code = result.value.error.code;
-      // Another sale moved a revision between the read and the command.
       if (
         code === "stale_merchant_revision" ||
         code === "stale_resource_revision"
@@ -207,11 +175,6 @@ export async function advanceOrderQueueEntry(
   return { ok: false, code: "order_queue_busy" };
 }
 
-/**
- * What the action does to the entry as it is now, before any command:
- * `moves`, `done` (the order is at the step or past it), `changed` (the
- * order is not at a stage that the action starts from) or `no_payment`.
- */
 export function orderQueueMoveOfNow(
   client: CommerceAdminClient,
   entry: CommercePickupQueueEntryV2,
@@ -319,13 +282,8 @@ function nextStep(
   }
 }
 
-/**
- * "Sold out today". Commerce ends the mark at the shop's next midnight and
- * refuses the item at checkout.
- */
 export async function setSoldOutMark(
   context: OrderQueueContext,
-  /** An item of the café menu at the menu's location (`readCafeSoldOutMenu`). */
   item: Readonly<{ locationId: string; variantId: string }>,
   mark: SoldOutMark,
   idempotencyKey: string,
@@ -352,15 +310,9 @@ export async function setSoldOutMark(
 type MerchantRevisionRun =
   | Readonly<{ kind: "applied" }>
   | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }>
-  /** `sent`: the command went out, and its answer did not come. */
   | Readonly<{ kind: "unavailable"; sent: boolean }>
   | Readonly<{ kind: "busy" }>;
 
-/**
- * Runs one merchant command at the merchant's revision of now. The marks read
- * gives that revision without the merchant's orders. A sale that moves the
- * revision in between costs a repeat, not a refusal.
- */
 export async function runAtMerchantRevision(
   context: OrderQueueContext,
   idempotencyKey: string,
@@ -390,7 +342,6 @@ export async function runAtMerchantRevision(
 
 export async function readCafeSoldOutMenu(
   context: OrderQueueContext,
-  /** With the engine's address, each item has its product photo. */
   commerceBase?: string,
 ): Promise<CafeSoldOutMenu | null> {
   const [stock, marks, library] = await Promise.all([
@@ -401,7 +352,6 @@ export async function readCafeSoldOutMenu(
       : context.client.listMedia(context.merchantId),
   ]);
   if (!stock.ok || !marks.ok) return null;
-  // A failed photo read leaves the items without photos.
   const photos: CafeVariantPhotos =
     commerceBase !== undefined && library !== null && library.ok
       ? cafeVariantPhotos(
@@ -458,9 +408,6 @@ function markUntil(
     )?.until ?? null
   );
 }
-
-// The requests and the reads of the order queue tools of the Portal chat
-// agent (Plan 81). The tool definitions and their handlers both read them.
 
 export type CounterSaleReadRequest = Readonly<{ checkoutId: string }>;
 

@@ -5,7 +5,6 @@ import type { Segment } from "./physics.ts";
 import type { RunState } from "./state.ts";
 import type { StoredCellRecording } from "./cell-recording.ts";
 
-/** A disposable observation. Durable recordings remain in the host's packs. */
 export type PhysicsView = StrictUnion<
   | Readonly<{ kind: "unavailable" }>
   | Readonly<{
@@ -42,7 +41,6 @@ export type CellPhysicsViews = Readonly<{
   observations: readonly PhysicsView[];
 }>;
 
-/** Retained protocol 1/2 replies contain one observation at this boundary. */
 export function readCellPhysicsViews(
   raw: unknown,
   committedAt: number,
@@ -143,7 +141,6 @@ export function physicsView(
   return { kind: "unavailable" };
 }
 
-/** Missing data from an older retained worker becomes an explicit absence. */
 export function readPhysicsView(
   raw: unknown,
   committedAt: number,

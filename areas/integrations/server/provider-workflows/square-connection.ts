@@ -42,14 +42,6 @@ import {
 import type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * Complete a Square merchant connection.
- *
- * The connection carries payment authority only: its granted scopes exclude
- * Orders, Catalog, Inventory, and Customers, so Pantry stays the sole commerce
- * authority. Commerce exchanges the code and holds the tokens (Plan 80
- * step 4); Pantry's credential is a delegation record without a token.
- */
 export async function connectSquare(
   input: CompleteProviderInput,
   attempt: ProviderOAuthAttempt,
@@ -67,8 +59,6 @@ export async function connectSquare(
       code: "provider_configuration_missing",
     });
   }
-  // Commerce exchanges the code with the Square application's secret and
-  // keeps the tokens; Pantry keeps only the merchant that holds them.
   const square = await resolveCommerceMerchant(
     input.env,
     input.scope,
@@ -180,8 +170,6 @@ export async function connectSquare(
     },
     "reconciling_webhooks",
   );
-  // Terminal payment webhooks are registered with the certified terminal
-  // binding, not at connection time.
   current = await advanceProviderPhase(
     input,
     current,
@@ -253,8 +241,6 @@ export async function connectSquare(
   if (!cutover.ok) {
     return failProviderCompletion(input, attempt, current, cutover.error);
   }
-  // The locations that take cards take Pantry's Square payments; a failed
-  // link is tried again by the next provider check.
   await linkSquarePaymentLocations(square, base.organisationId);
   return finishProviderCompletion(
     input,
@@ -266,11 +252,6 @@ export async function connectSquare(
   );
 }
 
-/**
- * The provider check of a Square connection: Commerce still holds the
- * account's connection and can call Square with it, and the locations that
- * take cards take Pantry's Square payments.
- */
 export async function observeSquareConnection(
   input: ProviderObservationRequest,
 ): Promise<ProviderManifestEvidence> {
@@ -312,14 +293,12 @@ export async function observeSquareConnection(
     return squareObservationBlocked("provider_identity_unverified");
   }
   await linkSquarePaymentLocations(square, input.organisationId);
-  // Commerce calls Square with the connection's token, refreshed if due.
   const devices = await square.client.listSquareDevices(square.merchantId);
   return devices.ok
     ? { kind: "healthy", evidenceCode: "provider_identity_verified" }
     : squareObservationBlocked("provider_identity_unverified");
 }
 
-/** Stores the delegation record, which holds no Square token. */
 async function storeSquareDelegation(
   input: Readonly<{
     env: CompleteProviderInput["env"];

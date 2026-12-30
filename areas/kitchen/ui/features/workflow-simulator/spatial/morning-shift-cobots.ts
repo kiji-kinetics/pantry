@@ -224,7 +224,6 @@ class EspressoBaristaRig {
         liquidFill = 1;
       }
     } else if (transfer.status === "handoff") {
-      // Barista portafilter dose, tamp, and grouphead lock trajectory
       const p = THREE.MathUtils.clamp(transfer.progress, 0, 1);
       cupZUp = frontCupZUp;
       if (p < 0.35) {
@@ -342,7 +341,6 @@ class PourOverBaristaRig {
       opacity: 0.48,
     });
 
-    // Stainless pour-over bench (`x = 0.62`).
     const boxes: readonly Readonly<{
       size: Vec3;
       pose: Vec3;
@@ -382,7 +380,6 @@ class PourOverBaristaRig {
     this.statusRing.userData.excludeFromAo = true;
     this.zUpRoot.add(this.statusRing);
 
-    // Kettle base pad and Acaia brew scale on the bench top (`z = 0.80`).
     const kettleBase = new THREE.Mesh(
       new RoundedBoxGeometry(0.15, 0.15, 0.025, 3, 0.005),
       darkMat,
@@ -395,7 +392,6 @@ class PourOverBaristaRig {
     scaleBase.position.set(0.62, 0.17, 0.814);
     this.zUpRoot.add(kettleBase, scaleBase);
 
-    // KINTO glass server (`[0.62, 0.17, 0.83]`) and Kuemon porcelain dripper (`[0.62, 0.17, 0.93]`).
     const serverShell = new THREE.Mesh(
       new THREE.CylinderGeometry(0.052, 0.052, 0.105, 28).rotateX(Math.PI / 2),
       glassMat,
@@ -444,7 +440,6 @@ class PourOverBaristaRig {
       this.dripperSlurry,
     );
 
-    // Fellow Stagg gooseneck kettle (`kettle` group in Z-up).
     const kettleBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.048, 0.056, 0.135, 28).rotateX(Math.PI / 2),
       darkMat,
@@ -459,7 +454,6 @@ class PourOverBaristaRig {
     this.kettle.add(kettleBody, spout);
     this.zUpRoot.add(this.kettle);
 
-    // Gooseneck water stream into the Kuemon dripper.
     this.stream = new THREE.Mesh(
       new THREE.CylinderGeometry(0.004, 0.0025, 0.11, 16).rotateX(Math.PI / 2),
       new THREE.MeshStandardMaterial({
@@ -543,13 +537,11 @@ class PourOverBaristaRig {
         kettleTilt = -0.08;
         slurryFill = 0.45;
       } else {
-        // Darcy filter-bed drawdown & return-kettle phase.
         const t = smoothStep(Math.max(0, (p - 0.58) / 0.42));
         kettlePos = lerpVec([0.58, 0.02, 1.0], standKettleZUp, t);
         slurryFill = Math.max(0, 0.55 * Math.exp(-t * 3.2));
       }
     } else if (transfer.status === "handoff") {
-      // Filter pre-wet rinse and ground coffee dose trajectory
       const p = THREE.MathUtils.clamp(transfer.progress, 0, 1);
       const t = Math.sin(p * Math.PI);
       kettlePos = lerpVec(standKettleZUp, [0.62, 0.08, 1.02], t);

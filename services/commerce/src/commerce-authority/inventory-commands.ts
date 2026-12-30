@@ -141,7 +141,6 @@ export class InventoryCommandAuthority {
     );
     if (start.kind !== "ready") return start.result;
     const { command, merchant } = start;
-    // A receipt line applied before is refused before a stale revision.
     const existingMovement = readReceiptMovement(
       this.#options.database,
       command.merchantId,
@@ -196,10 +195,6 @@ export class InventoryCommandAuthority {
     });
   }
 
-  /**
-   * The `lot_expiry` pass: writes off the free stock of each lot whose
-   * expiry passed. Returns when the next lot expires.
-   */
   expireLapsedLots(): string | null {
     return expireLapsedLots({
       database: this.#options.database,

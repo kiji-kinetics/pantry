@@ -51,8 +51,6 @@ import { digestCanonical } from "@kiji-kinetics/authority/policy/index";
 import { assertNever } from "@kiji-kinetics/std";
 import { requireLiveBakeryReadAuthority } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 
-// The composer chip was off on the Kitchen page when the person sent the
-// request (Plan 87 phase 2).
 const KITCHEN_EXCLUDED =
   "The person sent this request with the screen chip off on Kitchen, so Kitchen is not part of it. Ask them to turn the chip on and send again.";
 
@@ -80,7 +78,6 @@ export async function executeBakerySurfaceForHarness(
     readonly requestId: string;
     readonly lease: HarnessTurnLease;
     readonly browserContext: BakeryBrowserContext;
-    /** Tells the user's chat pages that a Kitchen effect waits. */
     readonly announceEffect: () => void;
     surfaceReadiness: BakerySurfaceReadiness;
   },
@@ -767,11 +764,6 @@ async function dispatchBakeryContextPreparation(
   });
 }
 
-/**
- * Tells the requester's open chat pages that a Kitchen effect waits
- * for their browser (Plan 87 phase 3). The signal names nothing; the page
- * reads its pending effects through the checked route.
- */
 export function announceSurfaceEffect(
   scope: OrganisationExecutionScope,
   authority: HarnessTurnLease["requestAuthority"],

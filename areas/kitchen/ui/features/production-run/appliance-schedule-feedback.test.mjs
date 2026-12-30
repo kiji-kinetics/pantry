@@ -140,7 +140,6 @@ test("extends task duration from MuJoCo simulated floor, fault recovery delay, a
   const admitted = await admitScenario(feedback.scenario);
   assert.equal(admitted.ok, true);
 
-  // Re-applying passing checks within updated durations is a clean no-op.
   const secondPass = applyApplianceFeedbackToScenario(
     feedback.scenario,
     mockReport([

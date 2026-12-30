@@ -24,7 +24,6 @@ import {
 export type OrganisationLogoRoute = Readonly<{
   kind: "organisationLogo";
   organisationIdRaw: string;
-  /** Absent for the organisation's own logo. */
   workspaceIdRaw?: string;
 }>;
 
@@ -45,11 +44,6 @@ export function matchOrganisationLogoRoute(
   };
 }
 
-/**
- * The logo of an organisation or of one of its workspaces. A member reads
- * it; an owner uploads it as a multipart form with the field `logo`, or
- * removes it.
- */
 export async function handleOrganisationLogoRoute(
   request: Request,
   env: Env,
@@ -97,8 +91,6 @@ async function serveLogo(
     subject,
   });
   if (!logo.ok) return logoErrorResponse(logo.error);
-  // The Portal names the digest in the address, so that address never
-  // shows other bytes and the browser may keep it.
   const pinned =
     new URL(request.url).searchParams.get("v") === logo.value.sha256;
   return new Response(logo.value.body, {

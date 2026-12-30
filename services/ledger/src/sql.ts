@@ -1,4 +1,3 @@
-// Small readers of the rows of a Durable Object's SQLite.
 import type { LedgerActor } from "@kiji-kinetics/ledger-contracts";
 
 export type SqlRow = Readonly<Record<string, SqlStorageValue>>;
@@ -33,7 +32,6 @@ export function sqlNumber(row: SqlRow, column: string): number {
   return value;
 }
 
-/** The actor of the columns `<prefix>_kind` and `<prefix>_id`, or null. */
 export function sqlActor(row: SqlRow, prefix: string): LedgerActor | null {
   const kind = sqlOptionalText(row, `${prefix}_kind`);
   if (kind === null) return null;
@@ -43,12 +41,6 @@ export function sqlActor(row: SqlRow, prefix: string): LedgerActor | null {
   };
 }
 
-/**
- * The first entries of a source and of its later turns (`<id>.2`, `<id>.3`
- * …), the oldest first: a source keeps one first entry, so a post after a
- * person reversed the first one, or a second post of the same step, goes
- * under the next turn.
- */
 export function sourceTurns(
   sql: SqlStorage,
   kind: string,
@@ -67,11 +59,6 @@ export function sourceTurns(
   ).map((row) => sqlText(row, "entry_id"));
 }
 
-/**
- * The rows that the connection has inserted, updated or deleted since it
- * opened (SQLite `total_changes()`, with the rows of triggers). A write
- * whose count did not move wrote nothing.
- */
 export function sqlTotalChanges(sql: SqlStorage): number {
   return sqlNumber(sqlRows(sql, "SELECT total_changes() AS n")[0]!, "n");
 }

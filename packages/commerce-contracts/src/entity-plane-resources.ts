@@ -227,7 +227,6 @@ export function parseEntityPlaneRelationshipReference(input: unknown) {
   const parsed = parseContract(relationshipReferenceInput, input, invalidShape);
   if (!parsed.ok) return parsed;
   const reference = parsed.value;
-  // This HTTP boundary derives the origin from the definition, as the existing SDK does.
   return parseCommerceRelationshipRef({
     origin: reference.definition.origin,
     relationshipId: reference.relationshipId,

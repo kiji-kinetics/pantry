@@ -270,10 +270,6 @@ async function handleOrganisations(
   });
 }
 
-/**
- * Plan 95 step 2: a signed-in person makes an organisation and becomes its
- * owner. The operation id makes a retry return the same organisation.
- */
 async function handleCreateOrganisation(
   request: Request,
   env: Env,
@@ -288,7 +284,6 @@ async function handleCreateOrganisation(
     authenticated.value.session.userId,
   );
   if (owner instanceof Response) return owner;
-  // The person's browser sends this request, so its location is theirs.
   const placement = selectOrganisationHomePlacement(env, request);
   if (!placement.ok) return controlError(placement.error.code, 503);
   const created = await createOwnedOrganisation({
@@ -357,7 +352,6 @@ async function handleOrganisation(
   return onboardingProjectionResponse(request, projection);
 }
 
-/** The two live signals of a readiness assessment, read together. */
 async function readReadinessSignals(
   env: Env,
   organisationId: OrganisationId,
@@ -443,8 +437,6 @@ async function handleOrganisationDelete(
   const body = await readJsonRecord(request);
   if (!body.ok || Object.keys(body.value).length !== 0)
     return controlError("organisation_delete_request_invalid", 422);
-  // Books that are set up wait for the owner's answer after the archive
-  // download (Plan 110 phase 4).
   if (
     await organisationBooksHoldPurge(
       env,
@@ -488,7 +480,6 @@ async function handleOrganisationDelete(
   });
 }
 
-/** The replay of a mutation whose answer is its receipt alone. */
 function receiptReplay(receipt: StoredControlMutationReceipt): Response {
   return controlJson(
     { kind: "success", receipt: receipt.responseBody },
@@ -592,7 +583,6 @@ async function handleMember(
       mutation,
       now,
     });
-    // A role decides chat access, and a revoked run stops on the next read.
     if (changed.ok)
       signalChat(authorized.executionScope, { kind: "organisation" });
     return changed.ok
@@ -633,7 +623,6 @@ async function handleMember(
       );
 }
 
-/** A missing member is 404, a change that needs an owner 403, others 409. */
 function membershipErrorStatus(code: string): number {
   switch (code) {
     case "organisation_membership_not_found":
@@ -691,8 +680,6 @@ async function handleInvitations(
     mutation: admitted.mutation,
   });
   if (!issued.ok) return invitationError(issued.error.code);
-  // The link token is in this answer only: the receipt keeps the invitation
-  // without it, and an open invitation of the email answers without it.
   return issued.value.kind === "issued"
     ? controlJson(
         {
@@ -705,7 +692,6 @@ async function handleInvitations(
     : controlJson({ ok: true, invitation: issued.value.invitation });
 }
 
-/** The idempotency boundary, the receipt scope and the audit identity of an invitation change by an admin. */
 async function admitInvitationMutation(
   request: Request,
   env: Env,
@@ -780,11 +766,6 @@ async function handleRevokeInvitation(
     : invitationError(revoked.error.code);
 }
 
-/**
- * The invited person is not a member yet, so the request has a session and
- * no organisation role. The invitation, its token and the person's verified
- * email decide the answer.
- */
 async function handleAcceptInvitation(
   request: Request,
   env: Env,
@@ -831,7 +812,6 @@ async function handleAcceptInvitation(
     route: new URL(request.url).pathname,
     operation: "organisation.invitation.accept",
   };
-  // A replay answers the membership of the person as it is now.
   const replayed = await replayControlMutation({
     boundary,
     scope,
@@ -1035,8 +1015,6 @@ async function handleStageViewed(
   if (request.method !== "POST") {
     return controlError("method_not_allowed", 405);
   }
-  // A write in the person's name: the Origin and CSRF checks apply. The
-  // record only says what the reader opened, so the access check discloses.
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
@@ -1118,7 +1096,6 @@ async function handleActivate(
   if (!modelRoute.ok) {
     return controlError(activationModelRouteError(modelRoute.error.code), 409);
   }
-  // The model route resolved, so the runtime admission is available.
   await ensureCurrentReadiness({
     db: authorized.executionScope.database,
     organisationId: authorized.organisationId,

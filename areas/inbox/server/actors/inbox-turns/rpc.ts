@@ -19,10 +19,6 @@ import type {
 export type TransientEmailTurnRequest = TransientHarnessTurnInput & {
   readonly evidenceDependency: import("@kiji-kinetics/agent/case-context-discovery/evidence").CaseContextCollectionEvidenceDependency;
   readonly manifest: EmailCaseManifest;
-  /**
-   * The accepted context this turn was prepared with. The Session verifies it
-   * against `contextBundleDigest` and records it before asking the model.
-   */
   readonly context: Readonly<{
     bundle: unknown;
     bundleDigest: string;
@@ -40,20 +36,14 @@ export type TransientMailAssistantRequest = TransientHarnessTurnInput &
 
 export type TransientEmailTurnReply = {
   readonly flowBinding: SerializedFlowBinding;
-  /** The Memory revisions the turn's prompt carried. */
   readonly memory: readonly Readonly<{ memoryId: string; revision: number }>[];
   readonly outcome: Exclude<EmailCueOutcome, { readonly kind: "none" }>;
   readonly modelUsage: EmbeddedHarnessModelUsage;
   readonly breaches: readonly EmailSizeBreach[];
   readonly commerceEvidence: readonly import("../../mail-inbox/supplier-context").EmailCommerceEvidence[];
-  /** The verified sources of a draft for approval; none for other outcomes. */
   readonly sources: import("../../mail-inbox/reply-sources").EmailReplySources;
 };
 
-/**
- * One eval turn: a mailbox reply turn that reads a reviewed scenario in place
- * of mailbox mail. It drafts and sends nothing.
- */
 export type TransientEvalTurnRequest = Omit<
   TransientEmailTurnRequest,
   "manifest" | "responsePolicy" | "evidenceDependency"
@@ -61,11 +51,9 @@ export type TransientEvalTurnRequest = Omit<
   Readonly<{
     integrationAccountId: string;
     fixture: Readonly<{
-      /** The Eval revision and scenario the message belongs to. */
       evalId: string;
       revision: number;
       scenarioId: string;
-      /** The label of that Eval revision. */
       inputLabel: unknown;
       message: import("../../mail/gmail-adapter").GmailMessageContent;
     }>;
@@ -94,41 +82,16 @@ export type TransientWhatsAppTurnResult = Result<
   TransientModelTurnError
 >;
 
-/**
- * The RPC methods of the Inbox turns on the Session actor. The class of the
- * Worker implements them, and each method calls one function of this module.
- * A caller in another module names this interface.
- */
 export interface SessionInboxTurnsRpc {
-  /**
-   * One transient_email turn: runs under the session's pinned inference
-   * route and authority partition, reads admitted content only through the
-   * purpose-bound email tools, and returns one validated plain-text body.
-   * Transcripts stay out of accepted history, checkpoints, and Actor storage.
-   * Goal accounting metadata persists. The native thread is deleted before the
-   * turn reports complete, and a cleanup failure supersedes the outcome.
-   */
   runTransientEmailTurn(
     input: TransientEmailTurnRequest,
   ): Promise<Result<TransientEmailTurnReply, TransientModelTurnError>>;
-  /**
-   * One transient eval turn. It runs the mailbox reply harness on a reviewed
-   * scenario and returns what the agent chose. Nothing reaches the mailbox:
-   * the scenario is the only message, and the outcome is only reported.
-   */
   runTransientEvalTurn(
     input: TransientEvalTurnRequest,
   ): Promise<Result<TransientEvalTurnReply, TransientModelTurnError>>;
   runTransientMailAssistant(
     input: TransientMailAssistantRequest,
   ): ReturnType<typeof import("./session-turns").prepareTransientMailAssistant>;
-  /**
-   * One transient WhatsApp support turn. The reply is produced through the
-   * `whatsapp_reply_propose` capability rather than the harness's final
-   * message, so a turn that ends without a proposal or handoff is a failed
-   * turn and leaves the Case retryable. Transcripts remain ephemeral;
-   * goal-operation metadata persists in the Session outbox.
-   */
   runTransientWhatsAppTurn(
     input: TransientWhatsAppTurnRequest,
   ): Promise<TransientWhatsAppTurnResult>;

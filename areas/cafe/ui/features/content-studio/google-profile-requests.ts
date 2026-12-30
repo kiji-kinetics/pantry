@@ -9,12 +9,6 @@ import {
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * The calls of the Google Maps sheet to the Platform (Plan 105). The read is
- * for `useLatestRead` and the change is for `useMutation`: each fails with an
- * error.
- */
-
 export async function readGoogleProfile(
   organisationId: string,
   signal: AbortSignal,
@@ -24,16 +18,11 @@ export async function readGoogleProfile(
   );
 }
 
-/** What an admin does on the sheet. */
 export type GoogleProfileChange =
   | Readonly<{ kind: "sign_in"; returnPath: string }>
   | Readonly<{ kind: "location"; location: string }>
   | Readonly<{ kind: "disconnect" }>;
 
-/**
- * One change of the connection. A sign-in answers the address of the Google
- * consent page, where the browser goes next; the other changes answer null.
- */
 export async function changeGoogleProfile(
   organisationId: string,
   change: GoogleProfileChange,

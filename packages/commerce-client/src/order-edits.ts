@@ -1,6 +1,3 @@
-// Order edits (Plan 76A step 2B). Staff change the quantities of an order's
-// lines, or add lines, before fulfilment starts. Each edit and each later
-// payment is an order change; the order record is the current order.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import type { CommerceBuyerQuotedCheckoutV1 } from "./storefront-client.ts";
 import { parseEditCommerceOrderV1 as parseEditCommerceOrderV1Record, parseExchangeCommerceOrderLinesV1 as parseExchangeCommerceOrderLinesV1Record, parseOpenCommerceBuyerOrderBalanceV1 as parseOpenCommerceBuyerOrderBalanceV1Record, parseRecordCommerceOrderManualPaymentV1 as parseRecordCommerceOrderManualPaymentV1Record, parseCommerceOrderChangeV1 as parseCommerceOrderChangeV1Record, parseCommerceOrderChangesV1 as parseCommerceOrderChangesV1Record } from "@kiji-kinetics/commerce-contracts/records/api-order-edits";
@@ -8,15 +5,10 @@ import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
-/**
- * Money that staff took outside a payment provider: cash at the counter, or
- * a bank transfer with the reference on the statement.
- */
 export type CommerceManualTenderV1 =
   | Readonly<{ method: "cash" }>
   | Readonly<{ method: "bank_transfer"; reference: string }>;
 
-/** One order line as an order change accepted it. */
 export type CommerceOrderChangeLineV1 = Readonly<{
   orderLineId: string;
   quantity: number;
@@ -44,16 +36,11 @@ export type CommerceOrderEditV1 = Readonly<{
   }>[];
   totalBefore: Money;
   totalAfter: Money;
-  /** The lines before the edit, so a later refund can name a removed line. */
   linesBefore: readonly CommerceOrderChangeLineV1[];
   linesAfter: readonly CommerceOrderChangeLineV1[];
   occurredAt: CommerceEngineTimestamp;
 }>;
 
-/**
- * A payment that a balance checkout added to the order, or that staff
- * recorded in cash or by bank transfer; only a checkout's payment names it.
- */
 export type CommerceOrderPaymentChangeV1 = Readonly<{
   kind: "payment";
   id: string;
@@ -66,10 +53,6 @@ export type CommerceOrderPaymentChangeV1 = Readonly<{
   occurredAt: CommerceEngineTimestamp;
 }>;
 
-/**
- * An exchange: the received lines of a return leave the order and new lines
- * join it, handed over in a fulfillment of their own.
- */
 export type CommerceOrderExchangeV1 = Omit<CommerceOrderEditV1, "kind"> &
   Readonly<{
     kind: "exchange";
@@ -82,7 +65,6 @@ export type CommerceOrderChangeV1 =
   | CommerceOrderExchangeV1
   | CommerceOrderPaymentChangeV1;
 
-/** Staff exchange the received lines of a return for new lines. */
 export type ExchangeCommerceOrderLinesV1 = Readonly<{
   schemaVersion: "commerce.exchange-order-lines.v1";
   merchantId: string;
@@ -97,10 +79,6 @@ export type ExchangeCommerceOrderLinesV1 = Readonly<{
   reason: string;
 }>;
 
-/**
- * What the order owes. `outstanding` is the current total less every captured
- * payment; `refundDue` is what the buyer paid, less refunds, above the total.
- */
 export type CommerceOrderBalanceV1 = Readonly<{
   total: Money;
   captured: Money;
@@ -125,17 +103,11 @@ export type EditCommerceOrderV1 = Readonly<{
   editId: string;
   orderId: string;
   expectedOrderRevision: number;
-  /** A new quantity for an existing line; zero removes the line. */
   lineChanges: readonly Readonly<{ orderLineId: string; quantity: number }>[];
   additions: readonly Readonly<{ variantId: string; quantity: number }>[];
   reason: string;
 }>;
 
-/**
- * Staff took what an order still owes in cash or by bank transfer (Plan 77
- * step 2). The amount is the order's outstanding balance at
- * `expectedOrderRevision`.
- */
 export type RecordCommerceOrderManualPaymentV1 = Readonly<{
   schemaVersion: "commerce.record-order-manual-payment.v1";
   merchantId: string;
@@ -148,7 +120,6 @@ export type RecordCommerceOrderManualPaymentV1 = Readonly<{
   tender: CommerceManualTenderV1;
 }>;
 
-/** The buyer's request to pay an order balance, sent with the order link. */
 export type OpenCommerceBuyerOrderBalanceV1 = Readonly<{
   schemaVersion: "commerce.open-buyer-order-balance.v1";
 }>;

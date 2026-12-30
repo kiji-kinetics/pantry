@@ -7,16 +7,11 @@ const MESSAGES = defineMessages({
   ja: { back: "元のページに戻る" },
 });
 
-/**
- * The shell's gate for the console's tools: while `active` is false, the
- * pages inside get no tools. The Portal passes `ConsoleToolsGate`.
- */
 type ConsoleToolsGatePort = React.ComponentType<
   Readonly<{ active: boolean; children: React.ReactNode }>
 >;
 
 type Props = Readonly<{
-  /** The Portal's language: the shell passes `useLanguage()`. */
   language: Language;
   organisationId: string;
   currentPageIsBakery: boolean;
@@ -113,8 +108,6 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
           className="bakery-workspace-region"
           hidden={visible}
         >
-          {/* Only the region on screen holds the console's tools. A hidden
-              Simulator would keep the shell's rail and top bar away. */}
           <Gate active={!visible}>{this.props.children}</Gate>
         </div>
         <div className="bakery-workspace-region" hidden={!visible}>

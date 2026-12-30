@@ -2,16 +2,6 @@ import type { MenuBoardVersionSummary } from "@kiji-kinetics/control-api";
 
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 
-/**
- * The version history of a board's draft (Plan 40B phase 5, slice 7). A
- * version is a frozen copy of the board's shared document. The Actor saves
- * one when a board is made, when a person names one, when a board is
- * published, before each restore, and before the first edit after ten quiet
- * minutes. A restore applies a version to the live draft as one new edit,
- * so people who edit the board at that moment keep their connection and see
- * the change at once.
- */
-
 type MenuBoardVersionKind =
   | "created"
   | "named"
@@ -19,9 +9,7 @@ type MenuBoardVersionKind =
   | "before_restore"
   | "auto";
 
-/** A board keeps at most this many versions. */
 const MENU_BOARD_VERSION_LIMIT = 40;
-/** An edit after this quiet time first saves the board as it was. */
 const MENU_BOARD_AUTO_VERSION_MS = 10 * 60_000;
 export const MENU_BOARD_VERSION_LABEL_LIMIT = 80;
 
@@ -55,7 +43,6 @@ type MenuBoardVersionInput = Readonly<{
   now: number;
 }>;
 
-/** Saves a version once: a version ID that exists keeps its first copy. */
 export function saveMenuBoardVersion(
   sql: SqlStorage,
   input: MenuBoardVersionInput,
@@ -78,11 +65,6 @@ export function saveMenuBoardVersion(
   pruneMenuBoardVersions(sql, input.boardId);
 }
 
-/**
- * Before an edit, saves the stored board as an automatic version when the
- * newest version is older than ten minutes. It runs in the edit's own
- * transaction, before the edit writes the board.
- */
 export function saveMenuBoardVersionBeforeEdit(
   sql: SqlStorage,
   boardId: string,
@@ -116,7 +98,6 @@ export function saveMenuBoardVersionBeforeEdit(
   });
 }
 
-/** The board's versions, newest first, without their copies. */
 export function listMenuBoardVersions(
   sql: SqlStorage,
   boardId: string,
@@ -146,7 +127,6 @@ export function listMenuBoardVersions(
     }));
 }
 
-/** The frozen copy of one version, or null. */
 export function readMenuBoardVersionState(
   sql: SqlStorage,
   boardId: string,
@@ -162,10 +142,6 @@ export function readMenuBoardVersionState(
   return row === undefined ? null : new Uint8Array(row.encoded_state);
 }
 
-/**
- * Keeps the newest versions. The oldest automatic versions go first, then
- * the oldest of the others; the newest named version always stays.
- */
 function pruneMenuBoardVersions(sql: SqlStorage, boardId: string): void {
   for (;;) {
     const count = sql

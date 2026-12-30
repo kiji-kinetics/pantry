@@ -17,14 +17,6 @@ import {
 } from "./email-case-context-collection-evidence";
 import { createEmailProposalMemorySchema } from "./email-proposal-memory";
 import { createEmailProposalSourceSchema } from "./email-proposal-sources";
-/**
- * Mailbox-addressed Connector runtime state. The Connector is the only
- * runtime coordinator for one connected mailbox: it owns the authoritative
- * Gmail history cursor, notification dedupe, push coalescing state, runtime
- * policy counters, token reservations, the open-Case set, and admission
- * order. Rows here hold identifiers, digests, counters, and instants only —
- * never subjects, addresses, bodies, or attachment bytes.
- */
 
 export const EMAIL_EVALUATION_INTERVAL_MS = 30_000;
 
@@ -85,10 +77,6 @@ const EMAIL_CASE_CONTEXT_DISCOVERY_RETRY_DELAYS_MS = [
   6 * 60 * 60_000,
 ] as const;
 
-/**
- * Creates the tables of the mailbox. The Eval level of the Connector gives
- * the tables of its runs, which keep their place in this order.
- */
 export function createConnectorEmailSchema(
   sql: SqlStorage,
   createEvalSchema: (sql: SqlStorage) => void,
@@ -128,8 +116,6 @@ export function createConnectorEmailSchema(
   )`);
   sql.exec(`CREATE INDEX IF NOT EXISTS idx_connector_email_message_admitted
     ON connector_email_message (disposition, admitted_at)`);
-  // A thread keeps its Case for good. Nothing writes `closed_at`; the reply
-  // turn queue says which threads are in progress.
   sql.exec(`CREATE TABLE IF NOT EXISTS connector_email_case (
     case_id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL UNIQUE,
@@ -388,15 +374,6 @@ export function recordEmailDraftOperation(
   );
 }
 
-/**
- * One reviewed edit of a reply draft, recorded with the version it produced.
- *
- * It exists only where the whole history of the body is recorded: the edit
- * was made through review, on the agent's draft or on an earlier recorded
- * edit. `flowBindingJson` is the proposal's own binding as stored, which
- * names every source the draft drew on. The editor wrote into that draft, so
- * their words carry its label.
- */
 export type EmailReplyCorrection = Readonly<{
   proposalId: string;
   version: number;
@@ -431,24 +408,17 @@ export function recordEmailReplyCorrection(
   );
 }
 
-/** One recorded correction the mailbox agent has yet to learn from. */
 export type EmailCorrectionLearningWork = Readonly<{
   proposalId: string;
   version: number;
-  /** The attempt this claim runs, counted from one. */
   attempt: number;
 }>;
 
 const EMAIL_CORRECTION_LEARNING_MAX_ATTEMPTS =
   EMAIL_CASE_CONTEXT_DISCOVERY_RETRY_DELAYS_MS.length + 1;
 
-/**
- * How long a claim holds a mail turn's work: one turn's wall time and a
- * margin for the steps after it.
- */
 const EMAIL_REPLY_TURN_LEASE_MS = 6 * 60_000;
 
-/** Queues the learning turn for a correction just recorded. */
 export function recordEmailCorrectionLearning(
   sql: SqlStorage,
   input: Readonly<{ proposalId: string; version: number; now: number }>,
@@ -474,12 +444,6 @@ export function nextEmailCorrectionLearningAt(sql: SqlStorage): number | null {
   );
 }
 
-/**
- * Claims the next due learning turn and counts the attempt. The claim holds
- * the work for one turn's wall time and a margin. An instance that stops
- * with the turn leaves the work in place, and it is due again when that
- * time ends. Work that has used every attempt is dropped.
- */
 export function claimDueEmailCorrectionLearning(
   sql: SqlStorage,
   now: number,
@@ -530,7 +494,6 @@ export function completeEmailCorrectionLearning(
   );
 }
 
-/** Schedules another attempt, or drops the work once its attempts are spent. */
 export function retryEmailCorrectionLearning(
   sql: SqlStorage,
   input: Readonly<{ work: EmailCorrectionLearningWork; now: number }>,
@@ -552,20 +515,12 @@ export function retryEmailCorrectionLearning(
   return "scheduled";
 }
 
-/**
- * One admitted burst of mail on a thread that the mailbox agent has yet to
- * answer. The row is written with the admission, before any turn runs, and
- * stays until the turn settles. It names messages only.
- */
 export type EmailReplyTurnWork = Readonly<{
-  /** The newest message of the burst. It names the turn. */
   providerMessageId: string;
   caseId: string;
   threadId: string;
   messageIds: readonly string[];
-  /** The attempt this claim runs, counted from one. */
   attempt: number;
-  /** What an earlier attempt chose before it stopped, when it got that far. */
   disposition: EmailReplyDisposition | null;
 }>;
 
@@ -574,7 +529,6 @@ export type EmailReplyDisposition = "reply_now" | "approval_required";
 const EMAIL_REPLY_TURN_MAX_ATTEMPTS =
   EMAIL_CASE_CONTEXT_DISCOVERY_RETRY_DELAYS_MS.length + 1;
 
-/** Queues the reply turn for one admitted burst. */
 export function recordEmailReplyTurn(
   sql: SqlStorage,
   input: Readonly<{
@@ -600,10 +554,6 @@ export function recordEmailReplyTurn(
   );
 }
 
-/**
- * When the next reply turn is due. A paused or disabled mailbox runs none,
- * so its queued turns wait for the resume without waking the Actor.
- */
 export function nextEmailReplyTurnAt(sql: SqlStorage): number | null {
   const runtime = readEmailRuntime(sql);
   if (
@@ -621,13 +571,6 @@ export function nextEmailReplyTurnAt(sql: SqlStorage): number | null {
   );
 }
 
-/**
- * Claims the next due reply turn for this instance of the Actor and counts
- * the attempt. One instance runs at a time, so a claim another instance
- * holds belongs to an attempt that stopped with it and is taken over now. A
- * turn this instance is still running is never claimed twice, and a turn
- * that has used every attempt is dropped.
- */
 export function claimDueEmailReplyTurn(
   sql: SqlStorage,
   input: Readonly<{
@@ -662,8 +605,6 @@ export function claimDueEmailReplyTurn(
     .toArray();
   for (const row of rows) {
     if (input.running.has(row.provider_message_id)) {
-      // Still running here past its lease. The lease is renewed, so the
-      // Actor does not wake again and again for a turn it cannot claim.
       sql.exec(
         "UPDATE connector_email_reply_turn SET available_at = ? WHERE provider_message_id = ?",
         input.now + EMAIL_REPLY_TURN_LEASE_MS,
@@ -713,12 +654,6 @@ export function completeEmailReplyTurn(
   );
 }
 
-/**
- * Makes each reply turn that waits due now, as after an owner or admin
- * accepted the terms of the mail model: the mail that waited for them runs
- * at once, not at its next retry time. A turn that runs keeps its claim.
- * Returns how many turns it woke.
- */
 export function wakeEmailReplyTurns(sql: SqlStorage, now: number): number {
   return sql.exec(
     `UPDATE connector_email_reply_turn SET available_at = ?
@@ -728,7 +663,6 @@ export function wakeEmailReplyTurns(sql: SqlStorage, now: number): number {
   ).rowsWritten;
 }
 
-/** Schedules another attempt, or drops the turn once its attempts are spent. */
 export function retryEmailReplyTurn(
   sql: SqlStorage,
   input: Readonly<{ work: EmailReplyTurnWork; now: number }>,
@@ -749,10 +683,6 @@ export function retryEmailReplyTurn(
   return "scheduled";
 }
 
-/**
- * Keeps what a reply turn chose, before its draft is created. An attempt
- * that takes over a draft an earlier one created finishes that choice.
- */
 export function recordEmailReplyTurnDisposition(
   sql: SqlStorage,
   providerMessageId: string,
@@ -863,12 +793,6 @@ export function latestEmailDraftOperation(
   return readEmailDraftOperation(sql, proposalId, row.version);
 }
 
-/**
- * Every proposal whose newest version still owns a Gmail draft. Revocation and
- * teardown walk this set so no Pantry-created draft is left behind in an organisation
- * mailbox. Sent and deleted rows are excluded because their draft is already
- * gone; cleanup states stay in the set so a later attempt can retry them.
- */
 export function pendingEmailDraftProposals(
   sql: SqlStorage,
 ): readonly EmailDraftOperation[] {
@@ -950,14 +874,6 @@ type EmailMaintenanceCandidate = {
   readonly action: "dispose_expired" | "resolve";
 };
 
-/**
- * Proposal-lifecycle states that cannot wait for a human. An expired proposal
- * still owns a visible draft in the organisation's Gmail; an indeterminate send may
- * already be in the customer's inbox while the console shows it unconfirmed;
- * a pending cleanup is a delete that failed transiently. Each has a defined
- * recovery that needs no judgement, so the Connector performs it on a clock
- * instead of leaving it to whoever happens to open the preview next.
- */
 export function emailMaintenanceCandidates(
   sql: SqlStorage,
   now: number,
@@ -973,8 +889,6 @@ export function emailMaintenanceCandidates(
       }
       continue;
     }
-    // send_indeterminate, cleanup_pending, cleanup_unreachable: recover after
-    // a short grace so an operator action still in flight is never raced.
     if (now >= updatedAtOf(sql, operation) + EMAIL_RESOLVE_GRACE_MS) {
       candidates.push({ operation, action: "resolve" });
     }
@@ -993,12 +907,6 @@ function updatedAtOf(sql: SqlStorage, operation: EmailDraftOperation): number {
   return row?.updated_at ?? 0;
 }
 
-/**
- * When the next maintenance pass is due, or null when nothing needs one. A
- * candidate whose natural time has passed is floored to one interval after the
- * last pass, so an item that cannot make progress — an unreachable credential,
- * a Gmail outage — retries hourly instead of hot-looping the alarm.
- */
 export function nextEmailMaintenanceAt(
   sql: SqlStorage,
   now: number,
@@ -1030,10 +938,6 @@ export function nextEmailMaintenanceAt(
   return Math.max(earliest, lastPass + EMAIL_MAINTENANCE_INTERVAL_MS);
 }
 
-/**
- * Claims one maintenance pass. Returns false when the pass is not yet due, so
- * an alarm that fired for evaluation or Case work does not also sweep.
- */
 export function claimEmailMaintenancePass(
   sql: SqlStorage,
   now: number,
@@ -1153,12 +1057,6 @@ export function activateEmailRuntime(
     : { ok: true, value: stored };
 }
 
-/**
- * Live limit changes on an active runtime keep the activation floor and
- * accepted cursor: only a disable followed by re-enable establishes a new
- * floor. The processing state is preserved, so a paused mailbox stays
- * paused until an explicit resume.
- */
 export function updateEmailRuntimePolicy(
   sql: SqlStorage,
   input: Readonly<{
@@ -1181,14 +1079,6 @@ export function updateEmailRuntimePolicy(
     : { ok: true, value: updated };
 }
 
-/**
- * Restores processing after a credential reconnection without moving the
- * Gmail history cursor. Mail that arrived while authorization was broken is
- * still behind the accepted cursor, so keeping it is what lets the next
- * evaluation catch up instead of skipping the outage. Only a cursor Gmail can
- * no longer serve justifies a fresh floor, and that path goes through
- * activation instead.
- */
 export function reconnectEmailRuntime(
   sql: SqlStorage,
   input: Readonly<{
@@ -1231,7 +1121,6 @@ export function disableEmailRuntime(
     input.now,
     JSON.stringify({ kind: "waiting" } satisfies EmailProcessingState),
   );
-  // A disabled mailbox answers nothing, so no queued reply turn outlives it.
   sql.exec("DELETE FROM connector_email_reply_turn");
   return { ok: true, value: null };
 }
@@ -1688,13 +1577,6 @@ export function countEmailAdmissionsSince(
   return row?.total ?? 0;
 }
 
-/**
- * The emails in progress: the threads whose reply turn is queued or running.
- * The turn is queued with the mail's admission and leaves the queue when its
- * work ends: a reply sent, a draft saved, no reply, a refusal, or the last
- * failed attempt. So a thread holds a place under `maxActiveCases` only
- * while the agent works on it.
- */
 export function countEmailThreadsInProgress(sql: SqlStorage): number {
   const row = sql
     .exec<{ total: number }>(
@@ -1704,7 +1586,6 @@ export function countEmailThreadsInProgress(sql: SqlStorage): number {
   return row?.total ?? 0;
 }
 
-/** Whether a reply turn of this thread is queued or running. */
 export function emailThreadInProgress(
   sql: SqlStorage,
   threadId: string,
@@ -1719,7 +1600,6 @@ export function emailThreadInProgress(
   );
 }
 
-/** The Case of a thread that the mailbox admitted before, or null. */
 export function emailCaseForThread(
   sql: SqlStorage,
   threadId: string,
@@ -1829,26 +1709,12 @@ export function settleEmailReservation(
   return true;
 }
 
-/**
- * The share of its reservation that an attempt is charged when it stopped
- * after its assignment began and its usage was never reported: one part in
- * this many.
- */
 const ABANDONED_EMAIL_ATTEMPT_CHARGE_DIVISOR = 4;
 
-/**
- * Settles the reservation of an attempt that stopped after its assignment
- * began work. The model may have been asked, and its usage was never
- * reported. The attempt is charged a quarter of its reservation, rounded up.
- * That is an estimate of a turn that ran in part: the reservation is the most
- * a whole turn may use, and a charge of all of it left a small daily budget
- * with nothing for the attempt that takes the turn over.
- */
 export function settleAbandonedEmailReservation(
   sql: SqlStorage,
   reservationId: string,
 ): void {
-  // A bound number is a real, so the quotient is cut to whole tokens.
   sql.exec(
     `UPDATE connector_email_reservation
        SET state = 'settled',

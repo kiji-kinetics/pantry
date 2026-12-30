@@ -4,10 +4,6 @@ import type {
   SupplyCostItem,
 } from "./costs.ts";
 
-/**
- * Resolves the active pack size and price shown for a BOM line, across
- * invoiced lots, bulk tiers, standing packs and Japan market indicators.
- */
 export function resolveSupplyActivePack(
   item: SupplyCostItem | undefined,
   supplyRate: CalculatedSupplyUsage | undefined,

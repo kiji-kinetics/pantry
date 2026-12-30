@@ -1,5 +1,3 @@
-/* This preview also runs inside a content-sized iframe. Let wheel and touch
-   gestures continue to the outer page when the frame has no more to scroll. */
 html:root {
   overscroll-behavior: auto;
 }

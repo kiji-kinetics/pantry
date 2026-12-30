@@ -1,9 +1,3 @@
-// The tax returns of a business year (Plan 113 phases 4 to 6). A return is
-// calculated on the read of a person, from the entries of the year, the
-// facts that the person typed and the rule table; it writes nothing. The
-// calculation is in the contract (`consumption-tax.ts`), so the page shows
-// the same boxes. This module turns the books into the totals that the
-// forms start from.
 import {
   ledgerBusinessStart,
   ledgerBusinessYears,
@@ -35,15 +29,12 @@ import type { BooksResult, BooksScope } from "./ledger-scope";
 import type { SetUpState } from "./receipts";
 import { bindBooksYear, readYearEntries } from "./year-books";
 
-/** The tax categories of the `jp` pack with no tax that count as sales. */
 const EXPORT_SALES = "sales_export";
 const NON_TAXABLE_SALES = "sales_non_taxable";
-/** The whole rates of the two columns of the forms, in percent. */
 const REDUCED_RATE = 8;
 const STANDARD_RATE = 10;
 
 type SubSales = { sales: number; returns: number };
-/** Purchases at one rate: with the whole credit, and by the credit of the transition rule. */
 type MutablePurchases = {
   purchases: number;
   purchaseReturns: number;
@@ -52,9 +43,7 @@ type MutablePurchases = {
 type MutableRate = MutablePurchases & {
   sales: number;
   salesReturns: number;
-  /** The sales and their returns by the sub-account of the line ("" for none). */
   bySubAccount: Map<string, SubSales>;
-  /** The parts of the purchases for both kinds of sales and for the non-taxable sales only. */
   common: MutablePurchases;
   nonTaxable: MutablePurchases;
 };
@@ -74,10 +63,6 @@ function emptyRate(): MutableRate {
   };
 }
 
-/**
- * The use of the purchases of each account: the use that the facts of the
- * year give it, else the use that Pantry gives its account.
- */
 function purchaseUses(
   state: SetUpState,
   facts: BooksYearFacts,
@@ -96,27 +81,12 @@ function purchaseUses(
     defaultPurchaseUse(accountCode, kinds.get(accountCode) ?? "expense");
 }
 
-/**
- * The totals of the consumption tax return from the lines of a year. A
- * sales line counts on the credit side and a purchase line on the debit
- * side; the other side takes away. A purchase counts by its invoice state
- * on the date of its entry: the whole tax, the part of the transition rule,
- * or none. A purchase line with no state gets the state of the one rule of
- * `invoice-state.ts`. The purchases of 経過措置 from one seller (the
- * counterparty) count up to the yearly limit (`rules.limit`, null for none), and
- * the returns from that seller give their yen back first, as at a post: so
- * a line that no post limited, such as a fixed entry or an older entry,
- * counts no more than the law allows.
- */
 function consumptionTotals(
   state: SetUpState,
   entries: readonly LedgerEntry[],
   rules: Readonly<{
-    /** The yearly limit of 経過措置 for one seller, or null for none. */
     limit: number | null;
-    /** False when the books show that 少額特例 is closed to the shop. */
     smallAmountOpen: boolean;
-    /** The use of the purchases of an account. */
     useOf: (accountCode: string) => BooksPurchaseUse;
   }>,
 ): Readonly<{
@@ -124,7 +94,6 @@ function consumptionTotals(
   standard: MutableRate;
   exportSales: number;
   nonTaxableSales: number;
-  /** The purchases with tax less their returns, by account, in the order of their first line. */
   paidByAccount: Map<string, number>;
 }> {
   const paidByAccount = new Map<string, number>();
@@ -132,9 +101,7 @@ function consumptionTotals(
   const standard = emptyRate();
   let exportSales = 0;
   let nonTaxableSales = 0;
-  /** For each seller: the purchases of 経過措置 that count, and its returns. */
   const sellers = new Map<string, { counted: number; returned: number }>();
-  /** The part of a purchase of 経過措置 of a seller that counts. */
   const underLimit = (seller: string, amount: number, back: boolean) => {
     if (rules.limit === null || seller === "") return amount;
     const totals = sellers.get(seller) ?? { counted: 0, returned: 0 };
@@ -143,7 +110,6 @@ function consumptionTotals(
       totals.returned += amount;
       return amount;
     }
-    // A negative purchase (a reversal) takes away at most what counted.
     const kept =
       amount < 0
         ? -Math.min(-amount, Math.max(0, totals.counted))
@@ -217,14 +183,12 @@ function consumptionTotals(
           : percent > 0
             ? underLimit(entry.counterparty, amount, back)
             : 0;
-      // The purchases of the rate, and the same amount in the part of its use.
       for (const purchases of part === null ? [rate] : [rate, part])
         addPurchase(purchases, percent, counted, back);
     }
   return { reduced, standard, exportSales, nonTaxableSales, paidByAccount };
 }
 
-/** Adds a purchase or a return to the purchases with the whole credit or of the transition rule. */
 function addPurchase(
   purchases: MutablePurchases,
   percent: number,
@@ -272,11 +236,6 @@ function rateTotals(
   };
 }
 
-/**
- * The sales of each business class. The class of a sale is the class of its
- * sub-account when the facts of the year name it, else the class of its
- * rate.
- */
 function classSales(
   facts: BooksYearFacts,
   reduced: MutableRate,
@@ -311,7 +270,6 @@ function classSales(
     .map(([businessClass, each]) => ({ businessClass, ...each }));
 }
 
-/** The inputs of the consumption tax return of a business year, from the books. */
 async function consumptionInputs(
   scope: BooksScope,
   year: string,
@@ -334,7 +292,6 @@ async function consumptionInputs(
     smallIssuer: facts.smallIssuer,
     baseSales: facts.baseSales,
   };
-  // An exempt shop has no return: its entries are not read.
   if (books.taxMethod === "exempt") {
     const none = rateTotals(emptyRate(), 0, 0);
     return {
@@ -385,22 +342,12 @@ async function consumptionInputs(
   };
 }
 
-/** Whether a period that starts in `month` starts less than two years after `first`. */
 function withinTwoYears(first: string | null, month: string): boolean {
   const index = (each: string) =>
     Number(each.slice(0, 4)) * 12 + Number(each.slice(5, 7));
   return first !== null && index(month) < index(first) + 24;
 }
 
-/**
- * The inputs of a year with the lock of 一括比例配分方式 (消費税法 第30条
- * 第5項): an earlier period of the books took that method, and this period
- * starts less than two years after the first day of the first of those
- * periods in a row. Only a year whose input tax counts in part reads the
- * earlier years. They are calculated in order, each with its own lock: a
- * period of 個別対応方式 ends a run, and a period with the whole credit or
- * of the special rule keeps it (消費税法基本通達 11-2-21).
- */
 async function lockedInputs(
   scope: BooksScope,
   year: string,
@@ -437,7 +384,6 @@ async function lockedInputs(
   };
 }
 
-/** The consumption tax return of a business year; it writes nothing. */
 export async function readConsumptionReturn(
   scope: BooksScope,
   year: string,
@@ -448,14 +394,6 @@ export async function readConsumptionReturn(
     : inputs;
 }
 
-/**
- * The yen that the other method of the consumption tax would move, from the
- * books of a business year so far: the tax of the other method less the tax
- * of the method of the books. A negative number means that the other method
- * is cheaper. Null when a method gives no return for these books. The
- * special rule of a small invoice issuer is not in the comparison: the shop
- * chooses it on each return, with no notice before the period.
- */
 export async function readConsumptionMethodEffect(
   scope: BooksScope,
   year: string,
@@ -482,7 +420,6 @@ export async function readConsumptionMethodEffect(
   };
 }
 
-/** The facts of a business year, with the defaults for a year that has none. */
 export async function readBooksYearFacts(
   scope: BooksScope,
   year: string,
@@ -491,12 +428,6 @@ export async function readBooksYearFacts(
   return { ok: true, value: { year, ...stored } };
 }
 
-/**
- * Stores facts of a business year of the books. The request may hold one
- * part, such as `consumption`: each fact that it names replaces the stored
- * one, and a value that does not fit refuses the whole request
- * (`books_request_invalid`). The same facts write nothing.
- */
 export async function saveBooksYearFacts(
   scope: BooksScope,
   input: Readonly<{
@@ -506,7 +437,6 @@ export async function saveBooksYearFacts(
     now: number;
   }>,
 ): Promise<BooksResult<BooksYearFactsView>> {
-  // Only a business year of the books has facts.
   const bound = await bindBooksYear(scope, input.year);
   if (!bound.ok) return bound;
   const before = await readYearFacts(

@@ -20,11 +20,6 @@ import {
   type CanvasConversation,
 } from "@kiji-kinetics/conversation/chat/workspace-canvas";
 
-/**
- * The chat panel of a workflow canvas page: the Portal shape of the chat
- * that the page selected. The canvas chat records stay in
- * `@kiji-kinetics/conversation/chat/workspace-canvas.ts`.
- */
 export async function readWorkspaceCanvasChat(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -69,8 +64,6 @@ export async function readWorkspaceCanvasChat(
       userId,
     }),
   );
-  // Only settled, unchanged projections skip history reads. Membership and all
-  // policy/grant/account/project revisions are still checked on every request.
   if (status.work.kind === "ready" && after === cursor) {
     if (
       !(await execution.isActive()) ||

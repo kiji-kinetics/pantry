@@ -3,15 +3,11 @@ import { SpringValue, type Spring } from "./spring";
 import "./glide-highlight.css";
 
 type GlideHighlightProps = {
-  /** Selector for the item to cover, matched inside the parent element. */
   readonly target: string;
 };
 
-// The leading edge rides a stiffer spring than the trailing edge, so the
-// highlight stretches toward the next item and settles back to its height.
 const leadingEdge: Spring = { duration: 90, bounce: 0 };
 const trailingEdge: Spring = { duration: 100, bounce: 0 };
-// A highlight that left this recently glides back instead of fading in place.
 const reentryWindow = 150;
 const menuItem =
   '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]';
@@ -23,10 +19,6 @@ type Box = {
   readonly height: number;
 };
 
-/**
- * One highlight shared by every item in its parent element. Render it as the
- * first child of a menu or list; it follows whichever item matches `target`.
- */
 export class GlideHighlight extends React.Component<GlideHighlightProps> {
   private readonly highlight = React.createRef<HTMLSpanElement>();
   private readonly top = new SpringValue(0);
@@ -70,7 +62,6 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
     if (this.container) delete this.container.dataset.glideHighlight;
   }
 
-  // Resize callbacks run after layout, so follow a resizing item this frame.
   private measure(): void {
     cancelAnimationFrame(this.frame);
     this.update(performance.now());
@@ -86,7 +77,6 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
     const container = this.container;
     const highlight = this.highlight.current;
     if (container === null || highlight === null) return;
-    // The chosen item keeps the highlight only while its menu is closing.
     if (this.chosen !== null && container.dataset.closed === undefined) {
       this.chosen = null;
       delete highlight.dataset.blink;
@@ -120,9 +110,6 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
     if (topMoving || bottomMoving) this.schedule();
   }
 
-  // Marks the clicked menu item so the closing menu blinks its highlight, as
-  // macOS menus do, to confirm where the click landed. The click itself runs
-  // untouched; a second click on a menu that is already closing is dropped.
   private choose(event: MouseEvent): void {
     const container = this.container;
     const highlight = this.highlight.current;
@@ -151,7 +138,6 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
       container?.closest('[data-agent-preview-motion="reduced"]') != null;
     const returning =
       this.item !== null || now - this.hiddenAt < reentryWindow;
-    // A new item glides; the same item moved by layout follows it directly.
     if (reduced || !returning || item === this.item) {
       this.top.jump(box.top);
       this.bottom.jump(bottom);
@@ -177,8 +163,6 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
   }
 }
 
-// Layout offsets ignore transforms, so an opening menu that scales in still
-// measures in the coordinates the highlight is positioned in.
 function offsetBox(item: HTMLElement, container: HTMLElement): Box | null {
   let left = 0;
   let top = 0;

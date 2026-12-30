@@ -16,15 +16,6 @@ import { demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
-/*
- * The supplier directory, the replenishment board and the supplier payouts
- * of the demo shop.
- */
-
-/*
- * The names of the published lists. In a real shop the purchasing preset
- * publishes them in English; the demo shop names them in its own language.
- */
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -255,7 +246,6 @@ const VIEW = {
   revision: 1,
 };
 
-/** What the commerce pages may read: the two lists and the board. */
 export function publishedResources(): object {
   return {
     metadata: {
@@ -321,7 +311,6 @@ function supplierEntries(): object[] {
   }));
 }
 
-/** The supplies on the board: the low ones, and what is on its way. */
 const ON_BOARD: readonly (readonly [
   item: string,
   status: (typeof STATUSES)[number],
@@ -333,8 +322,6 @@ const ON_BOARD: readonly (readonly [
   ["inventory_candied_citrus", "requested", 1],
   ["inventory_orchard_fruit", "expected", 1],
   ["inventory_espresso_beans", "expected", 3],
-  // Due at 08:20 of the demo's day, so that the week of the Stock timeline
-  // shows the late delivery also on a Monday.
   ["inventory_cup_sleeve", "late", -0.25],
 ];
 
@@ -413,7 +400,6 @@ function queueEntries(): object[] {
   }));
 }
 
-/** The purchases of the board that are on their way, for the stock pages. */
 export function openDeliveries(): readonly InventoryDelivery[] {
   return boardSupplies().flatMap(([entry, [, status, days]], index) =>
     days === null
@@ -436,7 +422,6 @@ export function openDeliveries(): readonly InventoryDelivery[] {
   );
 }
 
-/** The answer to a read of a published list or view. */
 export function collection(
   query: Readonly<Record<string, unknown>>,
 ): Readonly<{ entities: object[]; listEntries: object[] }> {
@@ -445,11 +430,6 @@ export function collection(
     : { entities: queueEntities(), listEntries: queueEntries() };
 }
 
-/**
- * The payouts of the last weeks: the supplier, the amount in yen, the state,
- * the days since the proposal and the hours since the last change. One payout
- * waits for approval, some are on their way, and one came back.
- */
 const PAYOUTS = [
   ["hinata_dairy", 184_600, "approval_pending", 0.1, 2],
   ["komorebi_mills", 96_800, "approved", 0.5, 5],
@@ -476,7 +456,6 @@ function payouts(): readonly DatedSupplierPayout[] {
     return {
       payoutId: `payout_demo_${String(index + 1)}`,
       payableId: `INV-${String(2_041 - index * 7)}`,
-      // The page shows this text as the name of the supplier.
       supplierId: supplier,
       rail: "gmo_aozora_private",
       destinationRevisionId: `destination_${supplierId}`,
@@ -492,10 +471,6 @@ function payouts(): readonly DatedSupplierPayout[] {
   });
 }
 
-/**
- * The bank records that contradict a settled payout: the bank reports that
- * one transfer came back, and it reports another amount for a second one.
- */
 const CONFLICTS = [
   ["minato_roasters", "returned", 128_000, 30],
   ["tsubame_produce", "settled", 39_700, 52],
@@ -530,7 +505,6 @@ function payoutConflicts(): readonly object[] {
   });
 }
 
-/** The answer to a read of the supplier payouts, for each of its views. */
 export function supplierPayouts(query: URLSearchParams): object {
   switch (query.get("view")) {
     case "exceptions":

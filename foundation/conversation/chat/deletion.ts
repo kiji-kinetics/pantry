@@ -134,13 +134,6 @@ export async function deleteArchivedChat(
   );
 }
 
-/**
- * The expiry of one chat by the daily step (Plan 112). The admission repeats
- * the rule in one statement, so a chat that changed after the step read it
- * stays. A chat whose Case waits for an approval that a person can still
- * decide stays too, as for the cold move: the person decides it in the chat.
- * A repeated pass finds its own receipt and finishes the erase.
- */
 export async function expireChat(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -199,7 +192,6 @@ export async function expireChat(
   );
 }
 
-/** The receipt of one admitted delete. */
 type AdmittedDeletion = Readonly<{
   userId: UserId;
   conversationId: ConversationId;
@@ -207,14 +199,6 @@ type AdmittedDeletion = Readonly<{
   expectedRevision: number;
 }>;
 
-/**
- * The erase that the delete by a person and the expiry share. It erases
- * each fork of the chat and each Session with its files, empties the Case
- * unless a record cites it, retires those Actors and removes their
- * databases (Plan 112), removes the histories of a cold chat, and then
- * deletes the chat row. Each step repeats
- * safely, so a failed erase finishes on the next request or pass.
- */
 async function eraseAdmittedChat(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -289,7 +273,6 @@ async function eraseAdmittedChat(
         .bind(organisationId, ...placementBindings(execution)),
       ...prepareErasedChatRemains(execution, conversationId, erased.value),
     ]);
-    // D1 includes cascading personal-state deletions in its change count.
     return settlement?.meta.changes === 1 && (removed?.meta.changes ?? 0) > 0
       ? { kind: "deleted", conversationId }
       : { kind: "rejected", code: "chat_delete_conflict" };
@@ -372,7 +355,6 @@ async function eraseRetainedFork(
   const db = execution.database;
   const organisationId = execution.organisationId;
   const operationId = `erase_fork_${await sha256Hex(`${organisationId}:${destinationId}`)}`;
-  // An accepted ancestor deletion authorizes erasure of its retained copies across users.
   await db
     .prepare(
       `INSERT OR IGNORE INTO portal_chat_deletion (organisation_id, user_id, conversation_id, operation_id, expected_revision, status, cleanup_json)
@@ -450,14 +432,6 @@ async function eraseRetainedFork(
     : { ok: false, error: { code: "chat_delete_conflict" } };
 }
 
-/**
- * The steps that the erase of a chat and of each retained fork of it share
- * (Plan 112). The Case of the chat leaves the search of later turns first.
- * Then each fork of the chat goes, each Session with its files, the Case
- * unless a record cites it, and the histories of a cold chat. Each step
- * repeats safely. The value is the Case of the chat, or null when its row
- * is gone.
- */
 async function eraseChatParts(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -499,13 +473,6 @@ async function eraseChatParts(
   return { ok: true, value: caseId };
 }
 
-/**
- * The statements after the chat row goes, in the batch that deletes it:
- * the search rows of its Case again, for an entry that the projection queue
- * wrote during the erase, its Project row, and the proposals of side Cases
- * that never started. A started side Case stays, with its proposal as its
- * evidence (Plan 74).
- */
 function prepareErasedChatRemains(
   execution: OrganisationExecutionScope,
   conversationId: ConversationId,
@@ -558,7 +525,6 @@ async function prepareDeletionCleanup(
     if (!inventory.ok) return inventory;
     sessions = inventory.value;
   }
-  // Freeze the inventory before erasure; retries survive disposable Actor storage.
   const saved = await db
     .prepare(
       `UPDATE portal_chat_deletion SET cleanup_json = ? WHERE organisation_id = ? AND user_id = ? AND conversation_id = ?
@@ -705,8 +671,6 @@ async function readConversationCaseId(
   return row.case_id;
 }
 
-// An erased chat's Case leaves its Project. Runs after the chat row is gone,
-// and does nothing while the chat still exists.
 function prepareErasedCaseProject(
   execution: OrganisationExecutionScope,
   caseId: string | null,

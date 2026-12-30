@@ -11,7 +11,6 @@ import {
   type CollaborationSocketRoom,
 } from "./room-sockets";
 
-/** A room that a person opens with the name that the others see. */
 type OpenableRoom = CollaborationSocketRoom & {
   open(
     authorized: AuthorizedOrganisationRequest,
@@ -21,12 +20,6 @@ type OpenableRoom = CollaborationSocketRoom & {
   ): Promise<Response>;
 };
 
-/**
- * The rooms of one kind in the Organisation actor, one for each
- * Organisation, such as the Costs sheet and the Books. A room is built at
- * its first use and leaves the map when its last socket closed, so an idle
- * Organisation holds none.
- */
 export class OrganisationRooms<Room extends OpenableRoom> {
   readonly #rooms = new Map<OrganisationId, Room>();
   readonly #ctx: DurableObjectState;
@@ -51,23 +44,16 @@ export class OrganisationRooms<Room extends OpenableRoom> {
     this.#build = build;
   }
 
-  /** True when a page of the Organisation has a socket of this kind open. */
   isOpen(organisationId: OrganisationId): boolean {
     return openRoomSockets(this.#ctx, this.#kind).some(
       (socket) => socket.key === organisationId,
     );
   }
 
-  /**
-   * The room of an Organisation with an open page, else null: a change that
-   * only open pages hear builds no room and reads nothing for an idle
-   * Organisation.
-   */
   openRoom(organisationId: OrganisationId): Room | null {
     return this.isOpen(organisationId) ? this.room(organisationId) : null;
   }
 
-  /** The room of an Organisation, built now if it has none. */
   room(organisationId: OrganisationId): Room {
     const existing = this.#rooms.get(organisationId);
     if (existing !== undefined) return existing;
@@ -79,7 +65,6 @@ export class OrganisationRooms<Room extends OpenableRoom> {
     return room;
   }
 
-  /** The room of a socket after a wake: its key is the Organisation. */
   socketRoom(
     organisationId: OrganisationId,
     key: string,
@@ -87,7 +72,6 @@ export class OrganisationRooms<Room extends OpenableRoom> {
     return key === organisationId ? this.room(organisationId) : null;
   }
 
-  /** Opens a socket with the person's name, which the others see. */
   async open(
     authorized: AuthorizedOrganisationRequest,
     scope: OrganisationExecutionScope,

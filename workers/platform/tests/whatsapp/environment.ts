@@ -43,12 +43,6 @@ import {
 } from "./fixtures";
 import { singleDatabaseSchema } from "../../scripts/single-database-schema.mjs";
 
-/**
- * A complete development organisation with one connected WhatsApp phone number, an
- * assigned support agent, a published enabled policy, and one open Case
- * conversationWindow. Nothing here uses live Meta credentials or real customer data.
- */
-
 export const WHATSAPP_TEST_NOW = 1_784_016_325_277;
 
 export type WhatsAppTestWorld = {
@@ -90,11 +84,6 @@ export async function createWhatsAppWorld(
   options: {
     readonly now?: number;
     readonly openConversationWindow?: boolean;
-    /**
-     * Leave the account with no published policy. Plan 32 starts every number
-     * disabled, and a world that always publishes one means nothing ever
-     * exercises that state.
-     */
     readonly publishPolicy?: boolean;
   } = {},
 ): Promise<WhatsAppTestWorld> {
@@ -204,8 +193,6 @@ export async function createWhatsAppWorld(
     now,
   });
   if (!registered.ok) throw new Error(registered.error.code);
-  // Discovery alone claims nothing. The world models a number its owner has
-  // already selected, which is what every downstream test needs.
   const selected = await selectWhatsAppPhoneNumberAccount({
     db,
     organisationId,

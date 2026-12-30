@@ -33,17 +33,9 @@ import {
 import { listGatewayDevices } from "../store";
 import { deviceActor } from "./actor";
 
-/**
- * The commands of the Devices page as operations (FND-12, DEV-01): the page
- * and the agent ask for the same step, and `runDeviceCommand` makes it. A
- * step that stops work is easy. A step that starts work or removes a record
- * waits for a person with the role, and no spoken phrase decides it.
- */
-
 const DEVICE_ID = "^dev_[a-f0-9]{24}$";
 const SUBJECT_ID = "^(?:dgw|dev)_[a-f0-9]{24}$";
 const RECEIPT_ID = "^devt_[a-f0-9]{24}$";
-/** A text with a letter or a digit in it: a name of spaces is no name. */
 const HOLDS_TEXT = "\\S";
 
 type CommandRefusal =
@@ -55,9 +47,7 @@ type CommandRefusal =
 const outcomeSchema = Type.Object(
   {
     deviceId: Type.String({ pattern: SUBJECT_ID }),
-    /** False: the record had the value already, and nothing was written. */
     changed: Type.Boolean(),
-    /** The line of the device's activity. Null when nothing changed. */
     receiptId: Type.Union([Type.Null(), Type.String({ pattern: RECEIPT_ID })]),
   },
   { additionalProperties: false },
@@ -103,7 +93,6 @@ const nameSchema = textLimit(
   Type.String({ minLength: 1, maxLength: 120, pattern: HOLDS_TEXT }),
 );
 
-/** The line that names the record. Its name is text of a person or a device. */
 function named(subject: DeviceSubject): OperationFact {
   return subject.kind === "gateway"
     ? {
@@ -132,35 +121,24 @@ type CommandSpec<Id extends string, Fields extends TProperties> = Readonly<{
   id: Id;
   title: Words;
   description: string;
-  /** `any`: the step also takes a gateway (`dgw_…`). */
   takes: "device" | "any";
   fields: Fields;
   capability:
     typeof CAPABILITY_KEYS.devicePause | typeof CAPABILITY_KEYS.deviceChange;
   role: "operator" | "admin";
-  /** An operator asks, and each owner and admin gets the card (FND-12). */
   decideRole?: "admin";
   level: DecisionLevel;
-  /** The operation that takes the step back, with the same device. */
   undo: string | null;
-  /** `every_member`: the input holds text that each member then reads. */
   readers: "every_member" | "asker";
-  /** What a person reads when the record does not take the step now. */
   conflict: Words;
-  /** What the schema of the fields cannot state. False: the input is wrong. */
   valid?: (input: CommandInput<Fields>) => boolean;
   command: (input: CommandInput<Fields>) => DeviceCommand;
-  /**
-   * The step names the state after it. `when` the record has that state
-   * already, a run writes nothing and says `say`.
-   */
   stands?: Readonly<{ when: (subject: DeviceSubject) => boolean; say: Words }>;
   facts: (
     subject: DeviceSubject,
     input: CommandInput<Fields>,
     context: OperationCardContext<Env>,
   ) => Promise<readonly OperationFact[]> | readonly OperationFact[];
-  /** The sentence of the change. */
   say: Words;
 }>;
 
@@ -215,8 +193,6 @@ function deviceCommandOperation<
         agent:
           "Call device_read and tell the person what the device shows now. Do not call the tool again in this turn.",
       },
-      // Only a card gets this answer: nobody decides a step that changes
-      // nothing. A run with no card says the same words as its outcome.
       device_state_stands: {
         status: 409,
         words: spec.stands?.say ?? {
@@ -234,7 +210,6 @@ function deviceCommandOperation<
       capability: spec.capability,
       role: spec.role,
       ...(spec.decideRole === undefined ? {} : { decideRole: spec.decideRole }),
-      // The Devices page shows the list to each member.
       readRole: "viewer",
     },
     content: {
@@ -243,8 +218,6 @@ function deviceCommandOperation<
       readers: spec.readers,
     },
     level: spec.level,
-    // A pause and a resume name the state after them. Each other command
-    // gives its key to the device's activity, which answers a second run.
     repeat: spec.stands === undefined ? "key" : "value",
     undo:
       undo === null
@@ -319,7 +292,6 @@ export const devicePause = deviceCommandOperation({
   fields: {},
   capability: CAPABILITY_KEYS.devicePause,
   role: "operator",
-  // A pause stops work, and a resume gives the state back exactly.
   level: 1,
   undo: "device.resume",
   readers: "asker",
@@ -355,7 +327,6 @@ export const deviceResume = deviceCommandOperation({
   fields: {},
   capability: CAPABILITY_KEYS.deviceChange,
   role: "operator",
-  // A machine can start: a person looks at the card and presses.
   level: 3,
   undo: "device.pause",
   readers: "asker",
@@ -397,7 +368,6 @@ export const deviceRestrict = deviceCommandOperation({
   },
   capability: CAPABILITY_KEYS.deviceChange,
   role: "operator",
-  // Only an admin lifts it, so the person who asked confirms it first.
   level: 2,
   undo: "device.restriction_lift",
   readers: "every_member",
@@ -556,7 +526,6 @@ export const deviceConfirm = deviceCommandOperation({
         after: name.trim(),
         written: true,
       },
-      // The device's own words: the person compares them with the machine.
       {
         label: LABELS.model,
         before: null,
@@ -592,7 +561,6 @@ export const deviceResultCheck = deviceCommandOperation({
   fields: {},
   capability: CAPABILITY_KEYS.deviceChange,
   role: "operator",
-  // The device takes work again after it: a person presses.
   level: 3,
   undo: null,
   readers: "asker",
@@ -621,7 +589,6 @@ export const deviceRevoke = deviceCommandOperation({
   fields: {},
   capability: CAPABILITY_KEYS.deviceChange,
   role: "admin",
-  // No step takes it back.
   level: 3,
   undo: null,
   readers: "asker",
@@ -654,7 +621,6 @@ export const deviceRevoke = deviceCommandOperation({
   say: { en: "The device is removed.", ja: "デバイスを削除しました。" },
 });
 
-/** The limits in a few signs, with the measure in the gateway's own words. */
 function limitsText(limits: SensorLimits | null): string | null {
   if (limits === null || limits.limits.length === 0) return null;
   return limits.limits
@@ -680,20 +646,15 @@ export const deviceLimitsSet = deviceCommandOperation({
   takes: "device",
   fields: sensorLimitsSchema.properties,
   capability: CAPABILITY_KEYS.deviceChange,
-  // A limit decides when a fridge is a fault. An operator knows the fridge and
-  // asks for the limit, and an owner or an admin decides it. On the Devices
-  // page an admin sets it, and that press is the decision.
   role: "operator",
   decideRole: "admin",
   level: 3,
   undo: null,
-  // A limit names a measure in words, and each operator reads the limits.
   readers: "every_member",
   conflict: {
     en: "That device takes no limits: only a confirmed sensor does. Nothing changed.",
     ja: "そのデバイスにはしきい値を設定できません。設定できるのは確認済みのセンサーだけです。変更していません。",
   },
-  // One measure has one limit on each side.
   valid: ({ limits, doorOpenMinutes }) =>
     parseSensorLimits({ limits, doorOpenMinutes }) !== null,
   command: ({ limits, doorOpenMinutes }) => ({

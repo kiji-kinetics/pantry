@@ -23,20 +23,11 @@ import { findMenuPriceItem } from "../menu-price-action";
 import { signalCafeMenuScreens } from "../menu-screen-signal";
 import { productPagesChanged } from "./products";
 
-/**
- * The price of one item of the café menu, or a deal on it (Plan 40B phase 4),
- * as an operation (FND-12). A board holds no price: the price is on the offer
- * of the item, and each menu, board and order page reads it. An operator asks
- * for the change, through the agent or on the Bakes page, and an owner or an
- * admin decides it.
- */
-
 const priceInput = Type.Object(
   {
     itemId: RECORD_ID,
     priceMinor: Type.Integer({ minimum: 1, maximum: 100_000_000 }),
     deal: Type.Boolean(),
-    /** The price that a page showed. Null: the price of now. */
     expectedPriceMinor: orNull(Type.Integer({ minimum: 0 })),
   },
   { additionalProperties: false },
@@ -47,10 +38,8 @@ const priceOutcome = Type.Object(
     itemId: RECORD_ID,
     offerId: RECORD_ID,
     priceMinor: Type.Integer({ minimum: 1 }),
-    /** The earlier price that a board strikes through. Null: no deal. */
     wasPriceMinor: orNull(Type.Integer({ minimum: 1 })),
     currency: CODE_WORD,
-    // False: the item had this price already, and nothing was written.
     changed: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -134,11 +123,9 @@ export const menuItemPriceChange = defineOperation({
   authority: {
     capability: CAPABILITY_KEYS.commerceProductPriceChange,
     role: "operator",
-    // Money changes hands at this price, so an owner or an admin decides it.
     decideRole: "admin",
     readRole: "viewer",
   },
-  // The input is an id, a number and a flag: it holds no text of its own.
   content: {
     scope: "shop:products",
     reaches: "organisation",
@@ -159,7 +146,6 @@ export const menuItemPriceChange = defineOperation({
     const { item, after } = planned;
     const { currency } = item.before.price;
     const facts: OperationFact[] = [
-      // The title of a product is text of a person, so it is the value.
       {
         label: LABELS.item,
         before: item.productTitle ?? item.menuEntryId,
@@ -232,7 +218,6 @@ export const menuItemPriceChange = defineOperation({
         },
       }),
     );
-    // The write got no answer: the gate records "not known".
     if (!updated.ok) throw new Error("Commerce did not confirm a menu price");
     if (updated.value.outcome === "rejected") {
       const { code } = updated.value.error;
@@ -242,7 +227,6 @@ export const menuItemPriceChange = defineOperation({
         ? refused("price_changed")
         : refused("price_refused", { reason: code });
     }
-    // The screens and the open pages show the new price at once.
     await Promise.all([
       signalCafeMenuScreens(context.env, context.scope.organisationId),
       productPagesChanged(context, shop),
@@ -256,12 +240,10 @@ type PlannedPrice =
       kind: "planned";
       item: Exclude<ReturnType<typeof findMenuPriceItem>, string>;
       after: Readonly<{ priceMinor: number; wasPriceMinor: number | null }>;
-      /** The item has this price and this earlier price already. */
       same: boolean;
     }>
   | OperationRefused<PriceRefusal>;
 
-/** The item in the records of now, and its price after the change. */
 function planPrice(
   { snapshot }: OperationShop,
   { itemId, priceMinor, deal, expectedPriceMinor }: PriceInput,
@@ -273,7 +255,6 @@ function planPrice(
   const priceNow = Number(price.amountMinor);
   if (expectedPriceMinor !== null && expectedPriceMinor !== priceNow)
     return refused("price_changed");
-  // A deal keeps the earlier price that the boards show already.
   const was = Number((compareAtPrice ?? price).amountMinor);
   if (deal && priceMinor >= was)
     return refused("menu_deal_not_lower", { earlierPriceMinor: was });

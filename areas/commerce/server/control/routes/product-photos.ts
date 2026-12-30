@@ -19,13 +19,6 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 import { productPhotos } from "../../product-photo-changes";
 
-/**
- * `add` adds a photo to one product (the operation `product_photos.arrange`
- * gives the photos their order, FND-12); `library` lists the shop's media
- * library and `library_add` adds an image to it with no
- * product, for a board's image element (Plan 40B); `library_delete`
- * deletes an image that no board and no product shows.
- */
 export type ProductPhotoAction =
   | "add"
   | "library"
@@ -33,7 +26,6 @@ export type ProductPhotoAction =
   | "library_delete";
 
 type PhotoUpload = Readonly<{
-  /** Empty for an image of the library alone. */
   productId: string;
   expectedPhotoRevision: number;
   altText: string;
@@ -44,12 +36,6 @@ type PhotoUpload = Readonly<{
 
 const ALT_TEXT_MAX = 512;
 
-/**
- * An owner's or admin's photos for one product, from the product page, under
- * the same receipts as a stock count. Commerce keeps each image under its
- * SHA-256 and each product's ordered list, which the shop's catalog and the
- * Portal both read.
- */
 export async function handleProductPhotoAction(
   request: Request,
   env: Env,
@@ -69,8 +55,6 @@ export async function handleProductPhotoAction(
     return listLibrary(access.value);
   }
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  // Staff add an image to the library, as they place one on a menu. A
-  // product's photos and a delete from the library stay with an admin.
   const access = await resolveInventoryAccess(
     request,
     env,
@@ -90,19 +74,12 @@ export async function handleProductPhotoAction(
   }
 }
 
-/**
- * The shop's images, at the café storefront's address, for the board
- * editor's Images panel. `mediaBase` is null when Commerce has no
- * address here.
- */
 async function listLibrary(
   access: InventoryControlAccess,
 ): Promise<Response> {
   const merchantId = access.binding.merchantId;
   const library = await access.client.listMedia(merchantId);
   if (!library.ok) return controlError("commerce_unavailable", 503);
-  // The editor reads each image through the Platform, under the person's
-  // session: the shop serves only the images that listed products show.
   const mediaBase = controlMediaBase(String(access.authorized.organisationId));
   return controlJson({
     ok: true,
@@ -115,10 +92,6 @@ async function listLibrary(
   });
 }
 
-/**
- * One library image's bytes for the board editor, under the person's
- * session; a viewer may read it, as the board's draft.
- */
 export async function handleLibraryImageContent(
   request: Request,
   env: Env,
@@ -148,11 +121,6 @@ export async function handleLibraryImageContent(
   });
 }
 
-/**
- * Deletes one library image for an owner or admin, under the same
- * receipts. A board or a product that shows it keeps it, and the answer
- * names the boards.
- */
 async function deleteLibraryImage(
   request: Request,
   env: Env,
@@ -201,7 +169,6 @@ async function deleteLibraryImage(
   });
 }
 
-/** An image for the shop's library alone, under the same receipts. */
 async function addLibraryImage(
   request: Request,
   env: Env,
@@ -237,7 +204,6 @@ async function addLibraryImage(
     return controlError("commerce_scope_mismatch", 502);
   const library = await client.listMedia(merchantId);
   if (!library.ok) return controlError("commerce_unavailable", 503);
-  // The same bytes keep one record, as for a product's photo.
   let mediaId = library.value.media.find(
     (item) => item.sha256 === upload.sha256,
   )?.id;
@@ -268,8 +234,6 @@ async function addPhoto(
 ): Promise<Response> {
   const upload = await readPhotoUpload(request, true);
   if (upload === null) return controlError("product_photo_invalid", 422);
-  // The receipt keys on the bytes' digest, so a retry with the same key and
-  // photo replays and a different photo under that key conflicts.
   const mutation = await resolveInventoryMutation(
     request,
     env,
@@ -291,8 +255,6 @@ async function addPhoto(
     upload.bytes,
     upload.contentType,
   );
-  // Commerce reads the bytes themselves: a file whose bytes are not the
-  // image type that it names is the person's to fix, not an outage.
   if (!stored.ok)
     return stored.error.kind === "http" &&
       (stored.error.status === 413 || stored.error.status === 415)
@@ -303,7 +265,6 @@ async function addPhoto(
   const library = await client.listMedia(merchantId);
   if (!library.ok) return controlError("commerce_unavailable", 503);
   const current = productPhotos(library.value, upload.productId);
-  // The same bytes keep one record, whichever product showed them first.
   let mediaId = library.value.media.find(
     (item) => item.sha256 === upload.sha256,
   )?.id;

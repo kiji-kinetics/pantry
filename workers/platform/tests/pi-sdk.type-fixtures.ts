@@ -22,7 +22,6 @@ const enabled: HarnessNativeCodeMode = {
   callSummary,
   authorizeSources,
 };
-// A deployment without the sandbox Worker still has governed admission.
 const unavailable: HarnessNativeCodeMode = { ...enabled, sandbox: null };
 const disabled: HarnessNativeCodeMode = { kind: "disabled" };
 
@@ -73,7 +72,6 @@ void [
   disabledInvocation,
 ];
 
-// Actor storage and lease checks are required together at construction.
 import type { EmbeddedHarnessConstructionInput } from "@kiji-kinetics/agent/actors/embedded-harness";
 declare const storage: DurableObjectStorage;
 declare const checkLease: () => void;

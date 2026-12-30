@@ -25,20 +25,6 @@ import {
   userMessageContaining,
 } from "./slack-journey-support";
 
-/**
- * A person steers their running Portal turn, and the turn takes the message
- * without stopping (Plan 71).
- *
- * The owner asks for a supplier check. While the model's first request runs,
- * the owner sends another message with Return, which the Portal sends as a
- * message for the next turn. The turn can take it, so the Session admits it
- * into the running
- * turn: the chat shows the message at once, and the work stays running. The
- * model's first request then asks for a tool. Pi places the message after
- * the tool result, so the model's next request holds both, in that order. The
- * turn ends with one answer that follows the steering message, and nothing
- * was stopped.
- */
 it(
   "joins a steering message to the running turn without stopping it",
   steeringJourney,
@@ -83,8 +69,6 @@ async function steeringJourney(test: TestContext): Promise<void> {
   expect(started.status, await started.clone().text()).toBe(200);
   await model.firstStarted.promise;
 
-  // The steering message joins the running turn: it shows at once, and the
-  // work keeps running.
   const steered = await steer(owner, conversationId, fixture.route.model);
   expect(steered.status, await steered.clone().text()).toBe(200);
   const during = await storedConversation(owner, conversationId);
@@ -94,8 +78,6 @@ async function steeringJourney(test: TestContext): Promise<void> {
     STEERING_TEXT,
   ]);
 
-  // The Portal sends the same request again while the turn runs: it adds
-  // nothing, also not as a message for the next turn.
   const repeated = await steer(owner, conversationId, fixture.route.model);
   expect(repeated.status, await repeated.clone().text()).toBe(200);
   const retried = await storedConversation(owner, conversationId);
@@ -107,8 +89,6 @@ async function steeringJourney(test: TestContext): Promise<void> {
     .poll(workKind.bind(null, owner, conversationId), { timeout: 30_000 })
     .toBe("ready");
 
-  // One turn: two model requests, the steering message after the tool result
-  // in the second, one answer, and no stop.
   expect(model.requests).toHaveLength(2);
   const secondMessages = messageList(model.requests[1]);
   const toolResult = secondMessages.findIndex(isToolMessage);
@@ -126,8 +106,6 @@ async function steeringJourney(test: TestContext): Promise<void> {
     STEERING_TEXT,
   ]);
 
-  // The chat goes on: a new message runs, and its history holds the
-  // steering message.
   const next = await post(owner, controlPaths(owner.organisationId).chat, {
     kind: "message",
     conversationId,
@@ -162,7 +140,6 @@ async function steeringJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** Return while a turn runs: the Portal sends a message for the next turn. */
 function steer(owner: Member, conversationId: string, model: string) {
   return post(owner, controlPaths(owner.organisationId).chat, {
     kind: "next",
@@ -184,7 +161,6 @@ async function replyToModel(
   model.requests.push(body);
   switch (model.requests.length) {
     case 1:
-      // The run is busy while this request waits.
       model.firstStarted.resolve();
       await model.releaseFirst.promise;
       expect(offeredToolNames(body)).toContain("tool_search");

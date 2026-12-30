@@ -1,12 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * A merchant's Square connection (Refactor 15, small fixes). Square tells why
- * a connection stops working, and each cause asks the operator for a
- * different step, so the connection keeps the cause. Only a new connection
- * (`grant`) leaves a state that is not `connected`; the operator connects
- * Square again on the Integrations page.
- */
 export const SQUARE_CONNECTION_MACHINE = {
   name: "square_connection",
   owner: "services/commerce/src/payments/square/square-connection.ts",
@@ -39,8 +32,6 @@ export const SQUARE_CONNECTION_MACHINE = {
   },
   transitions: [
     {
-      // A connection or a refresh with every scope, or with a scope list
-      // that Square did not show.
       event: "grant",
       from: ["connected", "scope_missing", "refresh_failed", "revoked"],
       to: "connected",
@@ -48,7 +39,6 @@ export const SQUARE_CONNECTION_MACHINE = {
       guards: [],
     },
     {
-      // A connection or a refresh whose scope list lacks a scope.
       event: "grant_without_scope",
       from: ["connected", "scope_missing", "refresh_failed", "revoked"],
       to: "scope_missing",
@@ -56,8 +46,6 @@ export const SQUARE_CONNECTION_MACHINE = {
       guards: [],
     },
     {
-      // A call that Square refused with INSUFFICIENT_SCOPES. A token that
-      // Square will not refresh keeps that cause, which is the worse one.
       event: "scope_refused",
       from: ["connected", "scope_missing"],
       to: "scope_missing",

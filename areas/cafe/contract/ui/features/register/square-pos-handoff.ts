@@ -1,21 +1,10 @@
-// The Register hands a counter payment to the Square Point of Sale app on the
-// same iPad (Plan 90 Phase 3B). The app returns to one fixed callback page,
-// which sends the shop back to its own Register with the app's answer. The
-// answer is a hint: Commerce reads the payment from Square before it places
-// the order.
-// https://developer.squareup.com/docs/pos-api/web-technical-reference
 import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 
-/**
- * The one callback URL path that Kiji's Square application must list. The
- * Kiji operator sets it in the Square Developer Console; the shop cannot.
- */
 const SQUARE_POS_CALLBACK_PATH = "/portal/square-pos-return";
 
 const REGISTER_PATH = /^\/portal\/[^/?#]+\/[^/?#]+\/register$/u;
 const ID = /^[A-Za-z0-9_-]{1,255}$/u;
 
-/** What Commerce returns for a client app handoff. */
 export type SquarePosHandoffSession = Readonly<{
   kind: "client_app_handoff";
   app: "square_point_of_sale";
@@ -29,7 +18,6 @@ export type SquarePosHandoffSession = Readonly<{
   expiresAt: string;
 }>;
 
-/** The app's answer, as the Register sends it to the control API. */
 export type SquarePosHandoffAnswer = Readonly<{
   checkoutId: string;
   result: Readonly<{
@@ -42,7 +30,6 @@ export type SquarePosHandoffAnswer = Readonly<{
   }>;
 }>;
 
-/** The state that the app returns unchanged: where to go back to. */
 type HandoffState = Readonly<{
   r: string;
   a: string;
@@ -61,7 +48,6 @@ export function isSquarePosHandoffSession(
   );
 }
 
-/** The `square-commerce-v1://payment/create` link that opens the app. */
 export function squarePosHandoffLink(
   session: SquarePosHandoffSession,
   sale: Readonly<{ checkoutId: string; paymentAttemptId: string }>,
@@ -93,12 +79,6 @@ export function squarePosHandoffLink(
   return `square-commerce-v1://payment/create?data=${encodeURIComponent(JSON.stringify(data))}`;
 }
 
-/**
- * The Register address to go back to from the callback page, with the app's
- * answer in its query, or null when the answer is not one that this Register
- * sent. The path must be a Register path, so the page cannot send the
- * browser elsewhere.
- */
 export function squarePosReturnAddress(search: string): string | null {
   const answer = readCallback(search);
   if (answer === null) return null;
@@ -109,7 +89,6 @@ export function squarePosReturnAddress(search: string): string | null {
   return `${answer.registerPath}?${query.toString()}`;
 }
 
-/** The answer that the callback page put in the Register's query. */
 export function readSquarePosAnswer(
   search: string,
 ): SquarePosHandoffAnswer | null {
@@ -182,7 +161,6 @@ function readCallback(
   };
 }
 
-/** The JSON object in `raw`, or null for anything else. */
 function readRecord(raw: string | null): Record<string, unknown> | null {
   if (raw === null) return null;
   const value = parseJsonOrNull(raw);

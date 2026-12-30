@@ -1,11 +1,7 @@
-// Shared by check-d1-schema.mjs and repair-local-d1.mjs: one D1 statement or
-// file through Wrangler, against the local, staging or production database of
-// a Worker profile.
 import { spawnSync } from "node:child_process";
 
 import { workerDirectory, wranglerEnvironment } from "./worker-environment.mjs";
 
-/** The rows of one statement. */
 export function d1Rows(target, binding, query) {
   const result = wrangler(target, binding, ["--json", "--command", query]);
   const start = result.indexOf("[");
@@ -16,7 +12,6 @@ export function d1Rows(target, binding, query) {
   return rows;
 }
 
-/** Runs a statement or a file; the result says if D1 refused it. */
 export function d1Execute(target, binding, { command, file }) {
   try {
     wrangler(
@@ -30,10 +25,6 @@ export function d1Execute(target, binding, { command, file }) {
   }
 }
 
-/**
- * target: { service, environment, persistTo? }. persistTo applies only to the
- * local profile.
- */
 function wrangler({ service, environment, persistTo }, binding, args) {
   const result = spawnSync(
     "pnpm",

@@ -1,8 +1,3 @@
-// Plan 78 step 2: the shipping label and tracking records that
-// packages/commerce-client reads in src/shipping-operations.ts.
-// Each schema follows its hand-written reader: the readers keep the fields
-// they know and drop the rest, and write each UTC timestamp as
-// `Date.toISOString` writes it.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -17,7 +12,6 @@ import { ReadonlyOpenObject, wireRecordParser } from "./wire-objects.ts";
 
 const text = normalizedTextSchema;
 
-/** `timestamp`: whole or millisecond UTC seconds, as an ISO string. */
 const timestampSchema = Type.Codec(
   Type.Refine(text, isUtcTimestamp, timestampError),
 )
@@ -173,7 +167,6 @@ export type CommerceShipmentLabelAttemptV1 = Static<
   typeof commerceShipmentLabelAttemptV1Schema
 >;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseAttachFulfillmentTrackingCommand = wireRecordParser(
   attachFulfillmentTrackingCommandSchema,
 );

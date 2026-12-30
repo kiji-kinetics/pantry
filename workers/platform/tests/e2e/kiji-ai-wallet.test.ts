@@ -1,13 +1,3 @@
-// How a shop pays for Kiji AI (BIL-01). Kiji staff open a wallet for a shop
-// that used Kiji AI for free. It starts with the trial of its owner. Each
-// answer takes two times its cost. The operations channel hears one time that
-// little is left, and one time that nothing is left. The answer that empties
-// the wallet still arrives, and Kiji pays its last part. After it, the chat
-// says why no answer comes, and no model is called. The shop's own account
-// works on, and an amount that is added starts Kiji AI again. The second shop
-// of the same owner gets no second trial. In Slack a thread hears why it gets
-// no answer, and the same thread goes on after an amount is added. Mail waits
-// in the Inbox and gets its draft later.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http } from "msw";
@@ -79,11 +69,9 @@ it(
     const chat = newConversationId();
     await createConversation(owner, chat, fixture.route);
 
-    // 1. With no wallet, Kiji AI is free.
     await instruct(owner, chat, "request_free", SHORT_QUESTION);
     expect(await balance(owner)).toEqual({ balance: null });
 
-    // 2. A person of the shop cannot open the wallet. Kiji staff can, one time.
     expect((await openWallet(owner, organisationId, "JPY")).status).not.toBe(
       200,
     );
@@ -110,14 +98,12 @@ it(
     expect(await balance(owner)).toEqual(trial);
     expect((await readOnPage(viewer, "ai_balance.read", {})).status).toBe(403);
 
-    // 3. The first answer costs Kiji 30 cents, so the shop pays ¥96.
     await instruct(owner, chat, "request_week", "Plan the week.");
     expect(await balance(owner)).toMatchObject({
       balance: { state: "ready", leftMinor: 404 },
     });
     expect(slack.messages).toEqual([]);
 
-    // 4. The second one takes ¥316.80. More than 80% is used.
     await instruct(owner, chat, "request_month", "Plan the month.");
     await expect.poll(slack.visibleMessageCount).toBe(1);
     expect(await balance(owner)).toMatchObject({
@@ -125,8 +111,6 @@ it(
     });
     expect(slack.messages[0]?.text).toContain("¥87 left of ¥500");
 
-    // 5. The third one costs ¥192 and still arrives. The shop pays the last
-    //    ¥87.20, and the channel hears that Kiji AI stops.
     await instruct(owner, chat, "request_year", "Plan the year.");
     await expect.poll(slack.visibleMessageCount).toBe(2);
     expect(await balance(owner)).toMatchObject({
@@ -143,8 +127,6 @@ it(
       amountMinor: 500,
     });
 
-    // 6. The chat now says why no answer comes. No model is called, and the
-    //    channel hears nothing again.
     const calls = model.calls;
     expect(await refusedTurn(owner, chat, "request_stopped")).toContain(
       AI_BALANCE_USED_UP,
@@ -152,8 +134,6 @@ it(
     expect(model.calls).toBe(calls);
     expect(slack.messages).toHaveLength(2);
 
-    // 7. An amount is added. The owner tries the same question again, and it
-    //    gets its answer. The agent of the owner says what is left.
     await addAmount(organisationId, 1_000);
     const retried = await post(owner, fixture.paths.chat, {
       kind: "retry",
@@ -178,7 +158,6 @@ it(
       balance: { state: "ready", currency: "JPY", totalMinor: 1_000 },
     });
 
-    // 8. The owner opens a second shop. It gets a wallet with no trial.
     const second = await commerceWorkspace(owner, "Second shop");
     await activateOrganisation(second);
     const secondWallet = await openWallet(admin, second, "USD");
@@ -263,14 +242,12 @@ it(
     ).toMatchObject({ ok: true, value: { state: "ready" } });
     const thread = () => threadAnswers(slack.messages, ROOT_TS);
 
-    // 1. The first answer costs more than the balance. It still arrives.
     await postMention("Ev_WALLET_1", ROOT_TS, SHORT_QUESTION);
     await expect.poll(thread, { timeout: 30_000 }).toEqual(["Answer 1."]);
     await expect
       .poll(() => channelCards(slack.messages), { timeout: 30_000 })
       .toHaveLength(1);
 
-    // 2. The next question gets the reason and the way to go on.
     await postMention(
       "Ev_WALLET_2",
       "1787500000.000002",
@@ -281,7 +258,6 @@ it(
     expect(thread()[1]).toContain(AI_BALANCE_USED_UP);
     expect(model.calls).toBe(1);
 
-    // 3. An amount is added. The same thread answers again.
     await addAmount(ORGANISATION_ID, 20);
     await postMention(
       "Ev_WALLET_3",
@@ -335,7 +311,6 @@ it(
     await emptyWallet(organisationId);
     const callsBefore = model.models.length;
 
-    // 1. The mail arrives and stays. No model reads it.
     expect(
       await arriveAndEvaluate(
         gmail,
@@ -351,7 +326,6 @@ it(
     expect(gmail.drafts.size).toBe(0);
     expect(await runInDurableObject(connector, readReplyTurns)).toHaveLength(1);
 
-    // 2. An amount is added. The next try writes the draft.
     await addAmount(organisationId, 1_000);
     await finishReplyTurns(connector);
     expect(gmail.drafts.size).toBe(1);
@@ -386,7 +360,6 @@ function organisationOf(organisationId: OrganisationId) {
   });
 }
 
-/** Puts an amount into the wallet, as a payment does (`kiji-ai-plans.test.ts`). */
 async function addAmount(
   organisationId: OrganisationId,
   units: number,
@@ -417,7 +390,6 @@ async function inWallet(
   );
 }
 
-/** The cards that no thread holds. */
 function channelCards(
   messages: readonly Record<string, string>[],
 ): readonly Record<string, string>[] {

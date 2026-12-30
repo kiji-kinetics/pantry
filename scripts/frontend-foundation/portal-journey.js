@@ -1,4 +1,3 @@
-// Run after scripts/frontend-foundation/portal-fixture.js in the same CLI session.
 async function portalJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -44,8 +43,6 @@ async function portalJourney(page) {
     .waitFor();
   const todayPath = await path();
 
-  // An approval link, a browser that blocks the sign-in window, and a slow
-  // read after the return. The change must still be approved and applied.
   const action = "action_plan21_step_up";
   const read = new RegExp(`/commerce/actions/${action}$`, "u");
   await page.goto(`${origin}${workspace}?commerceAction=${action}`);
@@ -67,9 +64,6 @@ async function portalJourney(page) {
     reads > 1 &&
     (await status.getByRole("button", { name: "Apply change" }).count()) === 0;
 
-  // The person opens another organisation before the approval answers. That
-  // page shows nothing of the action, and the action waits in its own
-  // organisation, where one press applies it.
   const elsewhere = `${origin}${workspace}?commerceAction=action_plan21_elsewhere`;
   let release = () => {};
   const held = new Promise((resolve) => {
@@ -108,8 +102,6 @@ async function portalJourney(page) {
   await status.getByRole("button", { name: "Apply change" }).click();
   await showsState("Accepted");
 
-  // Operations is a section of Today. A saved link to the old page must still
-  // bring the operator to the approvals.
   await page.goto(`${origin}${workspace}/operations`);
   await page
     .getByRole("heading", { level: 1, name: "Today", exact: true })
@@ -119,8 +111,6 @@ async function portalJourney(page) {
     .waitFor();
   const oldLinkApprovals = await approvals.getByRole("listitem").count();
 
-  // One click approves and applies. The commerce engine gave no receipt, so
-  // the page must not show one.
   await approvals
     .getByRole("button", { name: "Review change" })
     .first()
@@ -130,11 +120,8 @@ async function portalJourney(page) {
   const applied =
     (await status.getByRole("button", { name: "Apply change" }).count()) === 0;
   const receiptClaimed = (await status.locator(".action-receipt").count()) > 0;
-  // The changes of the sign-in and of the other organisation are the others.
   await activity.getByText("Accepted", { exact: true }).nth(2).waitFor();
 
-  // "Reject" asks one more time. "Keep proposal" goes back and changes
-  // nothing.
   await approvals.getByRole("button", { name: "Review change" }).click();
   await showsState("Needs approval");
   await status.getByRole("button", { name: "Reject", exact: true }).click();
@@ -176,8 +163,6 @@ async function portalJourney(page) {
     (element) => element === document.activeElement,
   );
 
-  // A phone starts with the drawer closed. The drawer opens from the top bar,
-  // and a link in it opens the page and closes the drawer.
   await page.setViewportSize({ width: 390, height: 844 });
   await navigation.waitFor({ state: "hidden" });
   await drive.scrollIntoViewIfNeeded();

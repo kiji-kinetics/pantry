@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-// Fails when the engine source and the pinned physics bundle disagree
-// (Refactor 16, step 1).
-//
-// crates/bakery-native/build.rs hashes the controller files, in the order of
-// its `controller_files` list, into BAKERY_CONTROLLER_SOURCE_HASH. A browser
-// build records that hash in each execution bundle. The Portal starts a new run
-// on the execution bundle that execution-manifest.generated.ts pins, and that
-// bundle drives the runtime bundle that browser-physics-asset.ts pins. A Rust
-// edit without a rebuild leaves the pinned bundle on old code, and no other
-// check sees it. This check needs no MuJoCo and no Rust toolchain.
-//
-// It also checks that each runtime bundle that an execution manifest names is
-// present, with each file at its recorded byte length. It hashes the files of
-// the pinned runtime bundle only: all retained bundles together are too large.
-//
-// Last, it builds the execution bundle again from the TypeScript sources of the
-// execution worker and compares it with the pin (build-execution-bundle.mjs
-// --check, about 0.3 s). A TypeScript edit after the build leaves a stale pin,
-// and before this check only the bakery CI job saw it.
-//
-// It also verifies Refactor 16 steps 8B & 9B (D1 option d, D7): git tracks no
-// file in `bundles/` or `executions/`, every bundle directory on disk is
-// recorded in `repo-binaries.json`, and at most 2 runtime bundles and 2
-// execution bundles (current pin + previous release) are retained.
-//
-//   node scripts/check-physics-bundle.mjs
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -56,7 +30,6 @@ function fail(message) {
   process.exit(1);
 }
 
-/** The controller files in build.rs order. The order is part of the hash. */
 function controllerFiles() {
   const source = readFileSync(join(root, CRATE, "build.rs"), "utf8");
   const list = /let\s+controller_files\s*=\s*\[([^\]]*)\]/u.exec(source);
@@ -73,7 +46,6 @@ function controllerFiles() {
   return files;
 }
 
-/** Every `.rs` file under `directory`, as a path relative to the crate. */
 function rustSources(directory, relative) {
   const found = [];
   for (const entry of readdirSync(directory, { withFileTypes: true }))
@@ -110,13 +82,11 @@ const {
   BAKERY_BROWSER_BUNDLE: runtimePin,
 } = await import(pathToFileURL(join(root, RUNTIME_PIN)).href);
 
-// 1. The pinned execution bundle drives the pinned runtime bundle.
 if (pinned.runtime.id !== runtimePin.id)
   errors.push(
     `${EXECUTION_PIN} names runtime bundle ${pinned.runtime.id}, but ${RUNTIME_PIN} pins ${runtimePin.id}.`,
   );
 
-// 2. The pinned execution bundle is the retained one that the Portal serves.
 const pinnedPath = join(
   PHYSICS,
   "executions",
@@ -131,19 +101,13 @@ else if (
 )
   errors.push(`${pinnedPath} differs from ${EXECUTION_PIN}.`);
 
-// 3. The engine source is the source that the pinned bundle was built from.
 const files = controllerFiles();
-// build.rs hashes the command line and the browser interface apart from the
-// controller. Every other source file must be in the list, or an edit to it
-// makes no new engine identity.
 const OUTSIDE_CONTROLLER = new Set(["src/main.rs", "src/browser.rs"]);
 for (const file of rustSources(join(root, CRATE, "src"), "src"))
   if (!OUTSIDE_CONTROLLER.has(file) && !files.includes(file))
     errors.push(
       `${CRATE}/${file} is not in the controller_files list of ${CRATE}/build.rs. Add it, so that an edit to it changes the engine identity.`,
     );
-// Refactor 16 step 6: `unsafe` lives in the MuJoCo boundary (`mj`) and the
-// browser's C interface. The crate roots deny it; only these two may allow it.
 const UNSAFE_MODULES = new Set(["mj", "browser"]);
 for (const file of [...files, ...OUTSIDE_CONTROLLER]) {
   const text = readFileSync(join(root, CRATE, file), "utf8");
@@ -166,7 +130,6 @@ if (source !== pinned.bundle.controllerSourceHash)
     ].join("\n"),
   );
 
-// 4. Each runtime bundle that an execution manifest names is present and whole.
 const executionsDir = join(root, PHYSICS, "executions");
 if (!existsSync(executionsDir))
   fail(
@@ -224,7 +187,6 @@ if (!named.has(runtimePin.id))
     `no execution manifest names the pinned runtime bundle ${runtimePin.id}.`,
   );
 
-// 5. The pinned execution bundle is the one that the current sources build.
 if (errors.length === 0)
   try {
     execFileSync(
@@ -245,11 +207,6 @@ if (errors.length === 0)
     );
   }
 
-// 6. All engine bundles live in R2 through repo-binaries.json (Refactor 16,
-// steps 8B & 9B, D1 option d, D7): git tracks no file in bundles/ or
-// executions/, every bundle directory on disk is recorded in repo-binaries.json,
-// and at most 2 runtime bundles and 2 execution bundles (current pin + previous
-// release) are retained.
 const MAX_RETAINED_BUNDLES = 2;
 const inR2 = new Set(
   Object.keys(

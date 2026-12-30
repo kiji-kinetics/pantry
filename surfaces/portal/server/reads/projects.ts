@@ -28,7 +28,6 @@ const MEMBERS = 40;
 
 const ROLE = oneOf(["owner", "editor", "viewer"]);
 
-/** The projects of the person who asks, as the chat list shows them. */
 export const projectsRead = defineRead({
   id: "projects.read",
   title: { en: "Projects", ja: "プロジェクト一覧" },
@@ -82,7 +81,6 @@ export const projectsRead = defineRead({
   },
 });
 
-/** One project with its members, its records and the work filed in it. */
 export const projectRead = defineRead({
   id: "project.read",
   title: { en: "One project", ja: "プロジェクトの内容" },

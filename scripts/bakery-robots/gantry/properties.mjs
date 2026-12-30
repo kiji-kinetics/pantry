@@ -1,6 +1,3 @@
-// Metres in the orientation of the broker plans. +X is east, +Z is south.
-// Seki uses the dimension chain. The two unlabelled returns are scaled.
-// Averu uses a trace of the red boundary scaled using the advertised area.
 export const properties = {
   seki: {
     name: "Seki Kensetsu",

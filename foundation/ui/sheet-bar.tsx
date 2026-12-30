@@ -5,15 +5,8 @@ import { Button } from "./button";
 import { useMessages } from "./language";
 import "./sheet-grid.css";
 
-/*
- * The parts around a `SheetGrid`: the bar above the grid that shows the
- * selected cell, and the undo and redo of the changes that are not saved.
- * The Costs & margins workbook and the Books workbook use them.
- */
-
 const MESSAGES = defineMessages({
   en: {
-    /** The badge of the field: the sign of a formula, as in a spreadsheet. */
     formula: "fx",
     group: "Undo and redo",
     undo: "Undo",
@@ -35,27 +28,16 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The bar above a sheet grid that shows the selected cell: its address, its
- * row and column, a field with the same value as the cell, a note that says
- * what the value means, and the actions of the row. The margins grid of
- * Costs draws a price solver in the same `.sheet-bar` frame.
- */
 export function SheetBar(
   props: Readonly<{
-    /** The name of the bar for a screen reader. */
     label: string;
-    /** The address of the cell, such as "B3". */
     address?: string;
     row: string;
     column: string;
-    /** The name of the field: the same as the name of the cell in the grid. */
     fieldLabel: string;
     value: string;
     canEdit: boolean;
-    /** What the value means, beside the field; none when the grid says it. */
     note?: string;
-    /** The buttons of the selected row, after the note. */
     actions?: React.ReactNode;
     onFocus?: (input: HTMLInputElement) => void;
     onBlur?: () => void;
@@ -118,10 +100,6 @@ function modifierWord(): string {
     : "Ctrl+";
 }
 
-/**
- * The step of history that a key asks for: ⌘Z or Ctrl+Z undoes, and
- * Shift with it, or Ctrl+Y, redoes. Null for every other key.
- */
 export function sheetHistoryStep(
   event: Pick<
     KeyboardEvent,
@@ -135,12 +113,6 @@ export function sheetHistoryStep(
   return key === "y" && !event.shiftKey ? "redo" : null;
 }
 
-/**
- * The undo and redo buttons of a sheet, beside its other actions. With
- * `onReset`, "Back to default" follows them while `canReset`: it removes the
- * changes that are not saved, as one more step that undo takes back. With no
- * such change it does not show.
- */
 export function SheetHistoryButtons(
   props: Readonly<{
     canUndo: boolean;
@@ -153,7 +125,6 @@ export function SheetHistoryButtons(
 ): React.ReactNode {
   const words = useMessages(MESSAGES);
   const key = modifierWord();
-  // A press keeps the focus in the cell, so the step applies to its sheet.
   const keepFocus = (event: React.MouseEvent) => event.preventDefault();
   return (
     <span className="sheet-history" role="group" aria-label={words.group}>
@@ -188,10 +159,6 @@ export function SheetHistoryButtons(
   );
 }
 
-/**
- * The keys of a sheet's history, for the frame of the sheet: ⌘Z undoes, and
- * Shift+⌘Z or Ctrl+Y redoes, while `enabled` and while the history has a step.
- */
 export function sheetHistoryKeys(
   history: Pick<SheetHistory<unknown>, "canUndo" | "canRedo" | "undo" | "redo">,
   enabled: boolean,
@@ -205,19 +172,13 @@ export function sheetHistoryKeys(
   };
 }
 
-/** A value with the history of its changes that are not saved. */
 type SheetHistory<T> = Readonly<{
   value: T;
   canUndo: boolean;
   canRedo: boolean;
-  /**
-   * Changes the value. Changes with the same `group` one after the other,
-   * such as the keys typed in one field, are one step of the history.
-   */
   change: (next: T, group?: string) => void;
   undo: () => void;
   redo: () => void;
-  /** Starts a new history at a value, for a new draft or after a save. */
   start: (value: T) => void;
 }>;
 
@@ -228,7 +189,6 @@ type HistoryState<T> = Readonly<{
   group: string | null;
 }>;
 
-/** The value of a draft with undo and redo, as a sheet keeps it. */
 export function useSheetHistory<T>(initial: T): SheetHistory<T> {
   const [state, setState] = React.useState<HistoryState<T>>({
     past: [],

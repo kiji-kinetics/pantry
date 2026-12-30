@@ -87,8 +87,6 @@ describe("supplier payout Slack cards", function payoutCardSuite() {
     const rendered = renderPayoutOutcome(
       payout({ stateKind: "indeterminate" }),
     );
-    // Telling an operator a payment failed when Pantry does not know is how a
-    // supplier gets paid twice.
     expect(rendered).toMatch(/outcome unknown/u);
     expect(rendered).toMatch(/do not send again/u);
     expect(rendered).not.toMatch(/failed|refused/u);
@@ -114,8 +112,6 @@ describe("supplier payout Slack cards", function payoutCardSuite() {
         supplierId: "supplier_2",
       }),
     ]);
-    // The question about a stuck payment is usually "is this rail having a bad
-    // day", and a flat list buries that.
     expect(rendered).toContain("*GMO Aozora* — 1 outstanding");
     expect(rendered).toContain("*Wise* — 1 outstanding");
     expect(rendered).toContain("65.00 EUR");

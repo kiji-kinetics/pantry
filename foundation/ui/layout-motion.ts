@@ -1,10 +1,3 @@
-// A rail collapse or expand resizes every 3D view in the page. Resizing a
-// WebGL view while the layout moves drops frames, so the 3D views fade out
-// first, hold still while the layout moves, and fade in once it has settled.
-// Every other element moves with the layout as usual. The phase is an
-// attribute on the root element: "out" (fading out), "moving" (hidden while
-// the layout moves), "ready" (hidden, layout settled: the views resize now) and
-// "in" (fading back in over a finished resize). The attribute is absent at rest.
 export const LAYOUT_MOTION_ATTRIBUTE = "data-layout-motion";
 const LAYOUT_MOTION_FADE_MS = 50;
 const LAYOUT_MOTION_SETTLE_MS = 230;
@@ -30,8 +23,6 @@ function setPhase(phase: "out" | "moving" | "ready" | "in" | null): void {
   else root.setAttribute(LAYOUT_MOTION_ATTRIBUTE, phase);
 }
 
-// `change` runs once the views have faded out. A layout that another part of
-// the page already moves passes no change; its views then fade out as it starts.
 export function runLayoutMotion(change?: () => void): void {
   if (
     typeof window === "undefined" ||

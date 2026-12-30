@@ -1,8 +1,3 @@
-// The evidence files of the books (Plan 110). A file lives in R2 under
-// `books/<booksId>/<sha256>`; its row never changes. The same bytes give the
-// same document, so a second upload adds nothing. The mark `copy` is not
-// stored: it follows from the pixel count, the arrival and the date of the
-// first entry that the document proves, by the scanner rule of the pack.
 import {
   type LedgerActor,
   type LedgerCopyReason,
@@ -25,7 +20,6 @@ import {
   type SqlRow,
 } from "./sql.ts";
 
-/** A document search answers at most this many documents. */
 const DOCUMENT_LIST_LIMIT = 500;
 
 export type LedgerBucket = Readonly<{
@@ -96,11 +90,6 @@ export function insertDocument(
   );
 }
 
-/**
- * The refusal of a new version of a document, or undefined: the document
- * must exist, and no other version may replace it yet (one replacement for
- * each document; the partial unique index keeps it too).
- */
 export function documentVersionRefusal(
   sql: SqlStorage,
   replacesDocumentId: string,
@@ -131,11 +120,6 @@ export function documentVersionRefusal(
 
 const ERASE_PAGES_PER_ROUND = 20;
 
-/**
- * Deletes the files of the books, at most `ERASE_PAGES_PER_ROUND` pages. Each
- * page is the first page of the files that are left. Returns how many files
- * it deleted.
- */
 export async function eraseDocumentFiles(
   bucket: LedgerBucket,
   booksId: string,
@@ -151,7 +135,6 @@ export async function eraseDocumentFiles(
   return erased;
 }
 
-/** The documents of the books after `afterId`, in the order of their id. */
 export function listDocumentsAfter(
   sql: SqlStorage,
   rule: LocalScannerRule | null,
@@ -166,12 +149,6 @@ export function listDocumentsAfter(
   ).map((row) => documentOf(sql, rule, row));
 }
 
-/**
- * The documents of one month, in the order of their arrival: each document
- * that an entry of the month names, and each document with no entry that
- * arrived in the month on the clock of the books. A document that entries
- * of two months name is in the pack of each month.
- */
 export function monthDocuments(
   sql: SqlStorage,
   rule: LocalScannerRule | null,
@@ -183,7 +160,6 @@ export function monthDocuments(
     "SELECT d.* FROM ledger_document d WHERE EXISTS (SELECT 1 FROM ledger_entry_document x JOIN ledger_entry e ON e.entry_id = x.entry_id WHERE x.document_id = d.document_id AND e.period = ?)",
     month,
   );
-  // A day of margin on each side in UTC; the clock of the books decides.
   const [year, monthNumber] = month.split("-").map(Number) as [number, number];
   const from = new Date(Date.UTC(year, monthNumber - 1, 0)).toISOString();
   const to = new Date(Date.UTC(year, monthNumber, 2)).toISOString();
@@ -204,11 +180,6 @@ export function monthDocuments(
     );
 }
 
-/**
- * The documents with the facts of the live entry that each one proves (the
- * last one linked), newest date first. Each filter narrows the list; the
- * filters work together.
- */
 export function searchDocuments(
   sql: SqlStorage,
   rule: LocalScannerRule | null,
@@ -293,8 +264,6 @@ function documentOf(
     WHERE x.document_id = ? ORDER BY x.linked_at, x.entry_id`,
     documentId,
   );
-  // The date of the live entry that the document proves (the last one
-  // linked), as the search reads it; else of the first entry.
   const dated = links.findLast((link) => link["live"] === 1) ?? links[0];
   const bookDate = dated === undefined ? null : sqlText(dated, "book_date");
   const copyReasons =
@@ -318,7 +287,6 @@ function documentOf(
   };
 }
 
-/** The scanner rules that a photo misses; none for a photo that keeps them. */
 function scannerMisses(
   rule: LocalScannerRule,
   pixelCount: number | null,
@@ -335,10 +303,6 @@ function scannerMisses(
   return misses;
 }
 
-/**
- * The last day of the input period: the months of the business cycle when
- * the office rule covers the entry, then the business days.
- */
 function inputDeadline(rule: LocalScannerRule, bookDate: string): string {
   const months =
     rule.cycleFrom !== null && bookDate >= rule.cycleFrom

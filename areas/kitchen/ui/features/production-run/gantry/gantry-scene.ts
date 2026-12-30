@@ -56,7 +56,6 @@ const TRAY_CHANNELS = ["tray", "tray2", "tray3", "tray4"] as const;
 const PARKED_POSE: MjcfPose7 = [0, 20, 0.0005, 1, 0, 0, 0];
 const DEFAULT_FOV = 36;
 
-// Raw proofed dough -> golden egg-washed Maillard crust palette
 const RAW_GOLD_COLOR = new THREE.Color(0xebd29e);
 const BAKED_GOLD_COLOR = new THREE.Color(0xc97622);
 const RAW_CRUST_COLOR = new THREE.Color(0xdcb878);
@@ -138,7 +137,6 @@ function blockedRackPosition(trayCount: GantryTrayCount): MjcfVec3 {
 }
 
 function lerpPose7(a: MjcfPose7, b: MjcfPose7, u: number): MjcfPose7 {
-  // Never interpolate across an off-stage park teleport (Y >= 5 m).
   if (a[1] >= 5.0 || b[1] >= 5.0) return b;
   const lerp = THREE.MathUtils.lerp;
   const qa = new THREE.Quaternion(a[4], a[5], a[6], a[3]);
@@ -219,7 +217,6 @@ function interpolateGantrySample(
   };
 }
 
-/** Prepared gantry sample at `t = 0 s` before the run starts. */
 export function initialGantrySample(cell: PersistentGantryCell): GantrySample {
   const unload = cell.station.mode === "unload-to-rack";
   const count = cell.station.trayCount;
@@ -395,7 +392,6 @@ export class GantryScene extends StationScene<
 
     configureStationStage(this.host, preset.target, 0.45, 10.5);
 
-    // Practical state-driven lighting matching the bright Tokyo pâtisserie shell
     this.ovenLight = new THREE.PointLight(0xff9436, 0.45, 2.4, 1.7);
     this.ovenLight.name = "gantry_oven_halogen";
     this.ovenLight.position.set(0.49, 1.22, -0.06);
@@ -409,13 +405,11 @@ export class GantryScene extends StationScene<
     this.valenceOvenLight.position.set(0.58, 2.42, 0.48);
     this.host.scene.add(this.valenceOvenLight);
 
-    // Subtle rising vapour plume at upper oven mouth (Showcase tier only)
     this.steamPlume = buildSteamPlumeGroup("gantry_oven_steam", 4);
     this.steamPlume.group.position.set(0.49, 1.38, 0.18);
     this.steamPlume.group.userData.excludeFromAo = true;
     this.host.scene.add(this.steamPlume.group);
 
-    // Diegetic wall-mounted telemetry tablet on tiled backsplash
     const mountTag =
       setup.mount === "option-a1" ? "OPTION A1 · CEILING" : "OPTION A2 · C-FRAME";
     this.tablet = new GantryTelemetryTablet(mountTag);
@@ -488,8 +482,6 @@ export class GantryScene extends StationScene<
 
     const world = this.nodes.get("mujoco_world") ?? visual;
 
-    // Clone the primary PBR croissant tray into Trays #2–#4 (zero extra GLB bytes)
-    // so multi-tray shifts render all four physical freejoint trays simultaneously.
     const primaryTray = this.nodes.get(TRAY_NODES[0]) ?? null;
     this.trayNodes[0] = primaryTray;
     if (primaryTray !== null) {
@@ -506,8 +498,6 @@ export class GantryScene extends StationScene<
       }
     }
 
-    // In multi-tray shifts, clear decorative pans on Cooling Rack Slots #6 and #8
-    // so live physical baked trays settle visibly on open Slots #5–#8.
     if (this.setup.trayCount > 1) {
       for (const [name, obj] of this.nodes) {
         if (
@@ -520,7 +510,6 @@ export class GantryScene extends StationScene<
       }
     }
 
-    // Show the physical rack obstacle during blocked-rack fault checks.
     if (this.setup.fault === "blocked-rack") {
       const geo = new THREE.BoxGeometry(0.36, 0.24, 0.09);
       const mat = new THREE.MeshStandardMaterial({
@@ -545,7 +534,6 @@ export class GantryScene extends StationScene<
     if (!(mat instanceof THREE.MeshStandardMaterial)) return;
     const name = mat.name;
 
-    // Lightweight Fresnel glazing for the oven door window (zero extra render pass)
     if (
       mat.transparent ||
       mat.opacity < 0.96 ||
@@ -648,7 +636,6 @@ export class GantryScene extends StationScene<
     const xAnchor = -1.48;
     const xEnd = Math.max(xAnchor + 0.25, railX + 0.14);
     const loopR = 0.022;
-    // Lower stationary span + semicircular rolling turn + upper moving span
     const bendX = 0.5 * (xAnchor + xEnd);
     const lowerLen = Math.max(0.05, bendX - xAnchor);
     const turnLen = Math.PI * loopR;
@@ -722,7 +709,6 @@ export class GantryScene extends StationScene<
       return;
     }
 
-    // Eye-in-hand wrist camera mounted just behind/above the gripper palm
     this.setCameraFov(46);
     this.tmpForward.set(1, 0, 0).applyQuaternion(this.tmpQuat).normalize();
     this.tmpUp.set(0, 0, 1).applyQuaternion(this.tmpQuat).normalize();
@@ -808,7 +794,6 @@ export class GantryScene extends StationScene<
     this.rig.applyTo(this.nodes);
     this.updateDragChain(sample.railX);
 
-    // State-driven oven lighting, bake browning, status LED & telemetry tablet
     const isBaking =
       sample.control.task === "bake-cycle" ||
       sample.control.phase.startsWith("Oven: Baking");

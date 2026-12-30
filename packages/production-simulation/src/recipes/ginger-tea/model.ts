@@ -14,7 +14,6 @@ import {
   vesselOriginFromLip,
 } from "../recipe-playback";
 
-/** The stages of the playback (Refactor 18, step 16B). */
 const GINGER_TEA_STAGES = recipeStages([
   ["stage-clean-pans", 12],
   ["weigh-and-simmer-ginger", 12],
@@ -155,10 +154,6 @@ export type GingerTeaCobotSample = Readonly<{
 
 type Vec3 = readonly [number, number, number];
 
-/**
- * Shared Z-up workcell geometry calibrated to the loaded GLB meshes
- * (wash-sink, cooling-rack-16, Ohaus Ranger 3000, induction hobs, and FAIRINO FR10).
- */
 export const GINGER_TEA_GEOMETRY = {
   robotBaseZUp: [-0.02, 0.5, 0.0] as Vec3,
   sinkWashPosZUp: [-0.62, -0.21, 0.048] as Vec3,
@@ -232,17 +227,6 @@ export function gingerTeaTimelineStages(
   ];
 }
 
-/**
- * Deterministic mass-balance, deadline, and kinematic simulation engine for
- * Plan 61D (Two-Pan Ginger Milk Tea / Ginger Latte):
- * - Wash sink for initial dirty-pan cleaning and post-extraction pan-a wash
- * - FAIRINO FR10 kinematic pan-staging preview moving
- *   the 200 mm saucepan in its rigid 600 × 400 mm tray insert from staging rack
- *   to receiving/prep station (with D5 dropped-pan recovery check)
- * - Ohaus Ranger 3000 scale for ginger (15 g), tea (8–9 g), and sugar (20–25 g)
- * - Maruzen MIH-02C / Vollrath 59500P induction hob + heatproof resting pad
- * - Immediate straining through fine mesh strainer with deadline inspection
- */
 export class GingerTeaSimulationEngine {
   private stepCount = 0;
   private readonly playback = new RecipePlayback<GingerTeaCobotSample>(
@@ -300,10 +284,10 @@ export class GingerTeaSimulationEngine {
     const retainedSolidsTargetG = 36;
     const spillTargetG = 3;
 
-    const simmeredExtractG = waterG + gingerGTarget - evapTargetG; // 395 g
-    const infusionG = simmeredExtractG + teaGTarget; // 404 g
-    const strainedYieldG = infusionG - retainedSolidsTargetG - spillTargetG; // 365 g
-    const finishedDrinkG = strainedYieldG + milkGTarget + sugarGTarget; // 570 g
+    const simmeredExtractG = waterG + gingerGTarget - evapTargetG;
+    const infusionG = simmeredExtractG + teaGTarget;
+    const strainedYieldG = infusionG - retainedSolidsTargetG - spillTargetG;
+    const finishedDrinkG = strainedYieldG + milkGTarget + sugarGTarget;
 
     let phase: GingerTeaCobotPhase = "stage-clean-pans";
     let stage =
@@ -376,9 +360,7 @@ export class GingerTeaSimulationEngine {
 
     const at = stageAt(GINGER_TEA_STAGES, t);
     if (t <= 0.0001) {
-      // Initial frame
     } else if (at.id === "stage-clean-pans") {
-      // STAGE 1: Wash initial dirty pan (if 61D) & FAIRINO FR10 kinematic staging of clean pan in rigid tray insert (0..12 s)
       phase = "stage-clean-pans";
       const u = clamp(at.progress, 0, 1);
 
@@ -386,7 +368,6 @@ export class GingerTeaSimulationEngine {
         const sub = u / 0.4;
         const sinkHandle = panAHandleTcp(G.sinkWashPosZUp, 0);
         if (sub < 0.25) {
-          // Approach dirty Pan A handle at wash sink
           const s = sub / 0.25;
           tapActive = true;
           dirtyPanInSink = true;
@@ -396,7 +377,6 @@ export class GingerTeaSimulationEngine {
           fingerOpeningM = lerp(0.028, 0.005, smoothstep(s));
           holding = s > 0.8 ? "pan-a" : "none";
         } else if (sub < 0.65) {
-          // Gentle rinse tilt under tap water stream
           const s = (sub - 0.25) / 0.4;
           tapActive = true;
           dirtyPanInSink = true;
@@ -412,7 +392,6 @@ export class GingerTeaSimulationEngine {
           fingerOpeningM = 0.005;
           holding = "pan-a";
         } else {
-          // Lift clean Pan A out of sink and place onto cork resting pad in front of hob
           const s = (sub - 0.65) / 0.35;
           tapActive = false;
           dirtyPanInSink = false;
@@ -438,7 +417,6 @@ export class GingerTeaSimulationEngine {
         const rackTrayTcp = trayGripTcp(G.stagingRackShelfZUp);
 
         if (sub < 0.22) {
-          // Reach cleanly to rigid tray insert on cooling rack Shelf 9
           const s = sub / 0.22;
           toolZUp = arcVec3(fromTcp, rackTrayTcp, s, 0.14);
           wristPitchRad = lerp(0.52, 0.62, smoothstep(s));
@@ -531,7 +509,6 @@ export class GingerTeaSimulationEngine {
         }
       }
     } else if (at.id === "weigh-and-simmer-ginger") {
-      // STAGE 2: Weigh 15 g sliced/crushed ginger on Ohaus Ranger 3000 & simmer with water in pan-a on hob (12..24 s)
       phase = "weigh-and-simmer-ginger";
       panCleaned = true;
       dirtyPanInSink = false;
@@ -552,7 +529,6 @@ export class GingerTeaSimulationEngine {
       ];
 
       if (u < 0.14) {
-        // Release receiver tray and move to Pan A handle on cork pad
         const s = u / 0.14;
         panAPosZUp = G.corkPadPanZUp;
         toolZUp = arcVec3(recvTrayTcp, panACorkHandle, s, 0.14);
@@ -561,7 +537,6 @@ export class GingerTeaSimulationEngine {
         holding = s > 0.85 ? "pan-a" : "none";
         stage = "FR10 grasping clean pan-a handle on resting pad";
       } else if (u < 0.28) {
-        // Lift Pan A onto induction hob
         const s = (u - 0.14) / 0.14;
         panAPosZUp = arcVec3(G.corkPadPanZUp, hobCenterZUp, s, 0.08);
         panAMassG = waterG;
@@ -572,7 +547,6 @@ export class GingerTeaSimulationEngine {
         holding = s < 0.9 ? "pan-a" : "none";
         stage = `Placing pan-a (${waterG} g water) onto induction hob`;
       } else if (u < 0.42) {
-        // Move to Ohaus scale weigh bowl while ginger reaches 15 g
         const s = (u - 0.28) / 0.14;
         panAPosZUp = hobCenterZUp;
         panAMassG = waterG;
@@ -585,7 +559,6 @@ export class GingerTeaSimulationEngine {
         holding = s > 0.82 ? "ginger-bowl" : "none";
         stage = `Ohaus Ranger 3000 weighing ${gingerG.toFixed(1)} g sliced & crushed ginger`;
       } else if (u < 0.62) {
-        // Carry weigh bowl over Pan A on hob, tip ginger in, return bowl to scale
         const s = (u - 0.42) / 0.2;
         panAPosZUp = hobCenterZUp;
         gingerG = gingerGTarget;
@@ -623,7 +596,6 @@ export class GingerTeaSimulationEngine {
         wristRollRad = -weighBowlTiltRad;
         stage = `Charging ${gingerGTarget} g weighed ginger into pan-a on hob`;
       } else {
-        // Retract to safe hover while Pan A simmers ginger with lid seated
         const sub = (u - 0.62) / 0.38;
         gingerG = gingerGTarget;
         displayedG = gingerGTarget;
@@ -657,7 +629,6 @@ export class GingerTeaSimulationEngine {
         stage = `Simmering ${waterG} g water + 15 g ginger in pan-a on ${hobLabel} (${panATempC.toFixed(0)} °C · ${evaporatedG.toFixed(1)} g steam loss)`;
       }
     } else if (at.id === "extract-tea") {
-      // STAGE 3: Plan 61D 3-min gentle tea simmer on hob (24..36 s)
       phase = "extract-tea";
       panCleaned = true;
       dirtyPanInSink = false;
@@ -703,7 +674,6 @@ export class GingerTeaSimulationEngine {
       panATempC = lerp(98.0, 95.0, u);
 
       if (u < 0.18) {
-        // Reach to weigh bowl with 9 g Assam leaf
         const s = u / 0.18;
         panALidSeated = false;
         toolZUp = arcVec3(homeParkZUp, scaleBowlRestTcp, s, 0.06);
@@ -711,7 +681,6 @@ export class GingerTeaSimulationEngine {
         fingerOpeningM = lerp(0.028, 0.006, smoothstep(s));
         holding = s > 0.85 ? "ginger-bowl" : "none";
       } else if (u < 0.44) {
-        // Pour 9 g Assam tea into Pan A and return weigh bowl to Ohaus scale
         const s = (u - 0.18) / 0.26;
         panALidSeated = false;
         holding = "ginger-bowl";
@@ -744,7 +713,6 @@ export class GingerTeaSimulationEngine {
         wristPitchRad = 0.55;
         wristRollRad = -weighBowlTiltRad;
       } else if (u < 0.62) {
-        // Move to fine mesh strainer handle and seat strainer atop clean Pan B
         const s = (u - 0.44) / 0.18;
         panALidSeated = true;
         toolZUp = arcVec3(scaleBowlRestTcp, strainerRestHandleTcp, s, 0.14);
@@ -752,7 +720,6 @@ export class GingerTeaSimulationEngine {
         fingerOpeningM = lerp(0.026, 0.004, smoothstep(s));
         holding = s > 0.85 ? "strainer" : "none";
       } else if (u < 0.8) {
-        // Place fine mesh strainer cleanly atop clean receiving Pan B
         const s = (u - 0.62) / 0.18;
         panALidSeated = true;
         strainerPosZUp = arcVec3(
@@ -771,7 +738,6 @@ export class GingerTeaSimulationEngine {
           s > 0.88 ? lerp(0.004, 0.026, (s - 0.88) / 0.12) : 0.004;
         holding = s < 0.9 ? "strainer" : "none";
       } else {
-        // Move smoothly to Pan A handle on hob ready for immediate straining
         const s = (u - 0.8) / 0.2;
         panALidSeated = s < 0.6;
         strainerPosZUp = G.strainerActiveZUp;
@@ -787,7 +753,6 @@ export class GingerTeaSimulationEngine {
       }
       stage = `Plan 61D gentle tea simmer: +${teaG.toFixed(1)} g Assam in pan-a on hob (${panATempC.toFixed(0)} °C) · clean pan-b reserved at receiver`;
     } else if (at.id === "strain-and-inspect") {
-      // STAGE 4: Immediate straining through fine mesh strainer & extraction deadline inspection (36..48 s)
       phase = "strain-and-inspect";
       panCleaned = true;
       dirtyPanInSink = false;
@@ -842,7 +807,6 @@ export class GingerTeaSimulationEngine {
         );
         panBMassG = strainedMassG;
       } else {
-        // Level Pan A and carry spent Pan A cleanly back to wash sink
         const s = (u - 0.78) / 0.22;
         const levelU = smoothstep(Math.min(1, s * 2.4));
         panATiltRad = lerp(maxStrainTilt, 0, levelU);
@@ -880,7 +844,6 @@ export class GingerTeaSimulationEngine {
         stage = `Straining pan-a through fine mesh strainer into clean pan-b (${strainedMassG.toFixed(0)} g extract · ${retainedSolidsG.toFixed(0)} g wet solids)`;
       }
     } else {
-      // STAGE 5: Finish & serve — Plan 61D pan-a wash + 300 g cup preheat + pan-b 180 g milk + 25 g sugar to 78 °C (48..60 s)
       const u = clamp(at.progress, 0, 1);
       phase = u >= 1.0 ? "completed" : "finish-and-serve";
       panCleaned = true;
@@ -940,7 +903,6 @@ export class GingerTeaSimulationEngine {
       const panBHobHandle = panBHandleTcp(hobCenterZUp, 0);
 
       if (u < 0.1) {
-        // Release Pan A at sink and reach over to remove strainer from Pan B
         const s = u / 0.1;
         strainerPosZUp = G.strainerActiveZUp;
         panBPosZUp = receiverPanBPos;
@@ -951,7 +913,6 @@ export class GingerTeaSimulationEngine {
         holding = s > 0.85 ? "strainer" : "none";
         stage = "Clearing fine mesh strainer from pan-b before milk finishing";
       } else if (u < 0.18) {
-        // Park strainer back on rest spot
         const s = (u - 0.1) / 0.08;
         strainerPosZUp = arcVec3(
           G.strainerActiveZUp,
@@ -972,7 +933,6 @@ export class GingerTeaSimulationEngine {
         holding = s < 0.9 ? "strainer" : "none";
         stage = "Parking fine mesh strainer with spent ginger & Assam solids";
       } else if (u < 0.26) {
-        // Grasp Pan B +X handle at receiver station
         const s = (u - 0.18) / 0.08;
         strainerPosZUp = G.strainerRestZUp;
         panBPosZUp = receiverPanBPos;
@@ -983,7 +943,6 @@ export class GingerTeaSimulationEngine {
         holding = s > 0.85 ? "pan-b" : "none";
         stage = "FR10 grasping clean pan-b handle for hob finishing";
       } else if (u < 0.36) {
-        // Carry Pan B smoothly onto induction hob
         const s = (u - 0.26) / 0.1;
         strainerPosZUp = G.strainerRestZUp;
         panBPosZUp = arcVec3(receiverPanBPos, hobCenterZUp, s, 0.09);
@@ -994,7 +953,6 @@ export class GingerTeaSimulationEngine {
         holding = "pan-b";
         stage = `Transferring pan-b onto induction hob for milk & sugar finish`;
       } else if (u < 0.68) {
-        // Hold steady / warm Pan B on hob along 55 -> 68 -> 78 °C
         strainerPosZUp = G.strainerRestZUp;
         panBPosZUp = hobCenterZUp;
         panBMassG = strainedYieldG + milkAddedG + sugarAddedG;
@@ -1004,7 +962,6 @@ export class GingerTeaSimulationEngine {
         holding = "pan-b";
         stage = `Pan-b milk finishing on hob: +180 g milk + 25 g sugar → ${panBTempC.toFixed(1)} °C (75–80 °C range) · pan-a washed & 300 g cup preheat`;
       } else {
-        // Pour 570 g finished Ginger Milk Tea into Cup A then Cup B, then set Pan B on cork pad
         strainerPosZUp = G.strainerRestZUp;
         const pourU = clamp((u - 0.68) / 0.32, 0, 1);
         const cupALip: Vec3 = [
@@ -1030,7 +987,6 @@ export class GingerTeaSimulationEngine {
           servedMassG = 0;
         } else if (pourU < 0.82) {
           const p = (pourU - 0.22) / 0.6;
-          // First half pours into Cup A, glides smoothly to Cup B for second half
           const cupTarget =
             p < 0.45
               ? cupALip

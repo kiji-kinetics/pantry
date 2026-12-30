@@ -1,4 +1,3 @@
-// The types of the commerce methods of the Organisation actor.
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationCommandFailure } from "@kiji-kinetics/tenancy/actors/organisation/types";
@@ -32,11 +31,6 @@ export type CommerceBoardPresenceRead = Readonly<{
   now: number;
 }>;
 
-/**
- * The RPC methods of the Organisation Actor that the commerce board route
- * calls for the presence of the people on one resource. `OrganisationDO`,
- * the class of the Worker, implements them.
- */
 export interface OrganisationBoardPresenceRpc {
   readCommerceBoardPresence(
     input: CommerceBoardPresenceRead,

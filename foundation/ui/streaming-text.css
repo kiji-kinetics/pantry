@@ -13,7 +13,6 @@
 .streaming-text > * {
   margin-block: 0 12px;
 }
-/* A heading stands closer to its own section than to the one before it. */
 .streaming-text h1,
 .streaming-text h2,
 .streaming-text h3 {

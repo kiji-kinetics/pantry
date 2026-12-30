@@ -71,12 +71,6 @@ export type ResolvedSlackThreadRoute = {
     readonly kind: "channel_default" | "dm_selection";
     readonly revision: number;
   };
-  /**
-   * The organisation's published placement, read from the directory with the
-   * route. It addresses the organisation's actors and grants nothing: every
-   * receiver resolves its own execution scope. Null while no placement is
-   * published, as during a relocation freeze.
-   */
   readonly placement: OrganisationPlacement | null;
 };
 
@@ -122,11 +116,6 @@ type SlackRouteStateRow = {
 
 const SLACK_MESSAGE_TS_PATTERN = /^\d+\.\d+$/u;
 
-/**
- * A person's DM choice that names a revoked connection of the Organisation
- * goes, so that their next DM asks them to choose again (or takes the
- * workspace's only connection) instead of reaching a revoked one.
- */
 export function prepareRevokedDmSelectionRelease(
   directory: GlobalDatabase,
   organisationId: OrganisationId,
@@ -155,9 +144,6 @@ export async function resolveOrClaimSlackThreadRoute(
       ? { kind: "rejected", reason: "thread_pin_missing" }
       : parseSlackThreadRouteRow(existing);
   }
-  // A thread's first message has no pin unless Slack repeats it, and the
-  // claim keeps a pin that exists. The claim and the read of the pin it
-  // leaves therefore travel in one round trip on the primary.
   const session = db.withSession("first-primary");
   const claim = request.channelId.startsWith("D")
     ? [
@@ -326,8 +312,6 @@ export async function selectSlackDmOrganisation(
   };
 }
 
-// Directory pins select an organisation. Ingress admission checks the integration and
-// membership in that organisation's regional database before it admits execution.
 function prepareSlackChannelThreadClaim(
   db: GlobalDatabaseSession,
   request: Variant<SlackThreadRouteRequest, "root">,
@@ -367,13 +351,6 @@ function prepareSlackChannelThreadClaim(
     );
 }
 
-/**
- * A workspace that serves one organisation needs no DM choice: a person who
- * has none, or whose choice points at a revoked connection, gets the only
- * active connection as their choice. A workspace that serves several leaves
- * the choice to the person. Admission still decides whether the person may
- * start a Case there.
- */
 function prepareSoleConnectionDmSelection(
   db: GlobalDatabaseSession,
   request: Variant<SlackThreadRouteRequest, "root">,
@@ -591,8 +568,6 @@ function parsePublishedRoutePlacement(
     },
     "slackThreadRoute.placement",
   );
-  // An unreadable placement addresses nothing. The scoped admission path
-  // reports the directory fault.
   return placement.ok ? placement.value : null;
 }
 
@@ -650,11 +625,6 @@ async function diagnoseRouteFailure(
   return { kind: "rejected", reason: "routing_record_corrupt" };
 }
 
-/**
- * The directory's Slack records that name the Organisation's connections: a
- * person's DM choice and the thread pins. A DM choice that named a revoked
- * connection asks the person to choose again; a pin has no Case to reach.
- */
 export function directorySlackRecordDeletions(
   directory: GlobalDatabase,
   organisationId: OrganisationId,

@@ -1,12 +1,3 @@
-// The person asks about any screen of the Portal, from any screen (FND-12).
-// The owner has one order open and asks when the money of the card sales
-// arrives, when the shop is closed and what goes into a recipe. The agent
-// reads the page that shows each answer on the server, and the screen does not
-// move. "Show me" then opens Recipes on that recipe. For a thing that the shop
-// does not have, the agent has looked before it says so, and it can name each
-// place and the role that sees more. Staff ask the same in Slack, with no
-// screen at all: they get the same answers, and the role that a page needs
-// when it is not theirs.
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -47,7 +38,6 @@ import {
 } from "./slack-journey-support";
 
 const BROWSER = "browser-any-screen";
-/** The three questions: none of them is about the page on the screen. */
 const PAYOUTS: AskedRead = {
   question: "When does the money of the card sales reach our bank?",
   page: { page: "payouts" },
@@ -66,7 +56,6 @@ const RECIPE: AskedRead = {
   tool: "recipe_read",
 };
 
-/** What each answer must hold, from the shop and not from the script. */
 function expectAnswers(
   asked: Readonly<{
     payouts: { page: unknown; text: string };
@@ -89,7 +78,6 @@ function expectAnswers(
     expect(asked.recipe.text).toContain(name);
 }
 
-/** The cookie as the Recipes page shows it to this person. */
 async function cookieRecipe(
   person: Member,
 ): Promise<
@@ -135,17 +123,13 @@ it(
     const askHere = (read: AskedRead) =>
       agent.askIn(fixture, owner, conversationId, { ...read, onScreen });
 
-    // 1. Three questions with an order on the screen. The message says where
-    //    the person is, and the answers come from three other pages.
     const payouts = await askHere(PAYOUTS);
     const hours = await askHere(HOURS);
     const recipe = await askHere(RECIPE);
     expect(payouts.request).toContain("order_1042");
     expectAnswers({ payouts, hours, recipe }, cookie);
-    // No answer moved the screen of the person.
     expect(await pageCommandCount(owner)).toBe(0);
 
-    // 2. "Show me": Recipes opens on the cookie, beside the chat.
     const showing = askHere({
       question: "Show me.",
       tool: "portal_open_page",
@@ -181,7 +165,6 @@ it(
           },
         )
       ).status;
-    // A browser that shows another recipe did not do it.
     expect(await opened("recipe_other")).toBe(409);
     expect(await opened(cookie.recipeId)).toBe(200);
     const shown = await showing;
@@ -189,8 +172,6 @@ it(
     expect(shown.text).toContain(cookie.recipeId);
     expect(await pageCommandCount(owner)).toBe(1);
 
-    // 3. The shop does not make it. The agent looked on the page that would
-    //    show it before it answers, and its instructions say to name the place.
     const missing = await askHere({
       question: "How much butter goes into our kouign-amann?",
       page: { page: "recipes" },
@@ -256,13 +237,11 @@ it(
       return script.outcome();
     };
 
-    // 1. A barista, with no Portal open.
     const payouts = await askSlack(PAYOUTS);
     const hours = await askSlack(HOURS);
     const recipe = await askSlack(RECIPE);
     expectAnswers({ payouts, hours, recipe }, cookie);
 
-    // 2. The month close is for an administrator: the answer names that role.
     const close = await askSlack({
       question: "What stops the close of December?",
       page: { page: "books", tab: "close" },
@@ -280,7 +259,6 @@ it(
   },
 );
 
-/** The page on the person's screen, as the browser sends it: no content. */
 async function keep(name: string, record: unknown): Promise<void> {
   const written = await env.JOURNEY_ARTIFACTS.fetch(
     `http://artifacts/plan-200/${name}`,

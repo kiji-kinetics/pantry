@@ -32,11 +32,6 @@ const VALID_UNITS = new Set<string>([
   "liter",
 ]);
 
-/**
- * External industrial scraper push endpoint (Plan 140):
- * `POST /v1/internal/market-indicators/observations`
- * Accepts only typed numeric price observations mapped to curated canonical IDs.
- */
 export async function handleMarketIndicatorObservations(
   request: Request,
   env: MarketIndicatorStoreEnv & Pick<Env, "MARKET_SCRAPER_TOKEN">,
@@ -84,10 +79,6 @@ export async function handleMarketIndicatorObservations(
   return jsonResponse({ ok: true, ...result }, 200);
 }
 
-/**
- * Lists or filters the curated Japan indicator price catalogue for a shop.
- * `GET /v1/control/organisations/:id/commerce/costs/market-indicators`
- */
 export async function handleMarketIndicatorsList(
   request: Request,
   env: Env,

@@ -19,7 +19,6 @@ import { assertNever } from "@kiji-kinetics/std";
 import { nextTimelineSequence } from "./timeline";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-// A sentence of the chat that has its Japanese in `CHAT_TEXTS` (Plan 101).
 const chatText = CHAT_TEXTS.text;
 
 export async function reconcileFailedConversationTurn(
@@ -55,7 +54,6 @@ export async function reconcileFailedConversationTurn(
     )
       return stored;
   } catch {
-    // Transport failure does not establish the canonical turn outcome.
     return stored;
   }
   const conversation = failedConversation(
@@ -63,7 +61,6 @@ export async function reconcileFailedConversationTurn(
     work.requestId,
     chatText("The response was interrupted. Retry to continue."),
   );
-  // Fence the inspected step: a newer step can share the same request and lease.
   if (
     (
       await saveConversation(

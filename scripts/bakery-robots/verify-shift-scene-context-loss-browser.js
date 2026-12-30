@@ -1,7 +1,3 @@
-// Run through browser-acceptance.mjs. The browser takes the WebGL context of
-// the shift scene (WEBGL_lose_context, as a GPU reset or a memory limit
-// does). The simulator then marks its 3D view unavailable, so the camera
-// controls that need the scene turn off and no stopped view reads as ready.
 async function verifyShiftSceneContextLoss(page) {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.reload();

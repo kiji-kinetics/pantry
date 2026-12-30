@@ -123,8 +123,6 @@ async function startGoogleDrivePicker(
   container: React.RefObject<HTMLDivElement | null>,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
-  // Google's picker cannot show over a modal: the dialog hides while it is
-  // open and shows again after, with focus back on its opener.
   const dialog = event.currentTarget.closest("dialog");
   const trigger = dialog === null ? null : hideDialog(dialog);
   setBusy(true);
@@ -220,8 +218,6 @@ function integrationReference(integrationAccountId: string): string {
 }
 
 function pickerProblem(error: unknown): string {
-  // A network failure surfaces as a bare TypeError ("Failed to fetch"),
-  // which is not operator copy; state the problem and the recovery instead.
   const words = accessMessages().files;
   if (error instanceof TypeError) {
     return words.unreachable;

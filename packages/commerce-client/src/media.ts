@@ -1,12 +1,7 @@
-// Product media (Plan 76A step 1). Staff upload image bytes, which Commerce
-// keeps in R2 under their SHA-256, then create a media record with alt text
-// and set each product's ordered media, for all its variants or some of
-// them. The buyer catalog lists the media of the products it shows.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import { parseCreateCommerceMediaV1 as parseCreateCommerceMediaV1Record, parseDeleteCommerceMediaV1 as parseDeleteCommerceMediaV1Record, parseSetCommerceProductMediaV1 as parseSetCommerceProductMediaV1Record, parseCommerceMediaLibraryV1 as parseCommerceMediaLibraryV1Record, parseCommerceMediaUploadV1 as parseCommerceMediaUploadV1Record, parseCommerceMediaV1 as parseCommerceMediaV1Record, parseCommerceProductMediaV1 as parseCommerceProductMediaV1Record, parseUpdateCommerceMediaV1 as parseUpdateCommerceMediaV1Record } from "@kiji-kinetics/commerce-contracts/records/api-media";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
-/** The image types Commerce keeps; SVG is refused because it can carry script. */
 export const MEDIA_CONTENT_TYPES = [
   "image/jpeg",
   "image/png",
@@ -16,17 +11,14 @@ export const MEDIA_CONTENT_TYPES = [
 ] as const;
 export type CommerceMediaContentType = (typeof MEDIA_CONTENT_TYPES)[number];
 
-/** The largest upload: 20 MiB. */
 export const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
 
-/** One library image's bytes, as the merchant's own app reads them. */
 export type CommerceMediaContent = Readonly<{
   bytes: Uint8Array;
   contentType: CommerceMediaContentType;
   etag: string | null;
 }>;
 
-/** What an upload stored: the same bytes always give the same answer. */
 export type CommerceMediaUploadV1 = Readonly<{
   schemaVersion: "commerce.media-upload.v1";
   sha256: string;
@@ -44,7 +36,6 @@ export type CommerceMediaV1 = Readonly<{
   occurredAt: CommerceEngineTimestamp;
 }>;
 
-/** One image of a product; no variant ids means every variant. */
 export type CommerceProductMediaItemV1 = Readonly<{
   mediaId: string;
   variantIds: readonly string[];
@@ -95,7 +86,6 @@ export type SetCommerceProductMediaV1 = MediaCommandBase &
   Readonly<{
     schemaVersion: "commerce.set-product-media.v1";
     productId: string;
-    /** The product's current media revision; 0 when it has none yet. */
     expectedRevision: number;
     media: readonly CommerceProductMediaItemV1[];
   }>;

@@ -154,11 +154,9 @@ type State = Readonly<{
   inspectionNote: string;
   applianceFaults: Readonly<Record<string, ApplianceFaultRecord>>;
   applianceReport: ApplianceReportState;
-  /** The person opened the replay banner after the replay ended. */
   replayReviewed: boolean;
 }>;
 
-/** A control or a save that the session started, or its refusal. */
 type Begun = StrictUnion<
   | Readonly<{ kind: "begun"; worker: ExecutionWorker; view: HostView }>
   | Readonly<{ kind: "refused"; refusal: RunRefusal }>
@@ -175,7 +173,6 @@ function controlFailed(notice: string): ControlRefused {
   return refusedControl(`The control failed: ${notice}`, notice);
 }
 
-/** The retained worker owns simulation state. React displays its protocol view. */
 export class OvenWorkspace extends React.Component<Props, State> {
   state: State = {
     observation: { kind: "live" },
@@ -200,8 +197,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     replayReviewed: false,
   };
 
-  // The session, its worker and its save (run-session.ts). This synchronous
-  // reference also guards requests before React paints a change.
   private readonly run = new RunSessionHost(
     this.props.source,
     () => this.props.connection,
@@ -274,7 +269,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     onFlushSettled: () => this.flushSettledFloorPlanSync(),
   });
 
-  /** Sends the walk routes of a changed floor plan while the run rests. */
   private flushSettledFloorPlanSync(): void {
     if (this.session.kind !== "settled" || this.display() !== "live") return;
     if (finished(this.session.view)) {
@@ -387,12 +381,9 @@ export class OvenWorkspace extends React.Component<Props, State> {
     replaceSource(applied.source);
   }
 
-  /** The replay of a save of another build, while and after it runs. */
   private replay: ReplayReport | null = null;
-  /** The cells as the engine defined them again, when it did. */
   private definedCells: readonly PersistentCell[] | null = null;
 
-  /** Each change of the session is an event; `notice` stays if it is absent. */
   private updateSession(event: RunEvent, notice?: string): RunStep {
     const step = this.run.send(event);
     if (step.kind === "next" && this.mounted) {
@@ -402,7 +393,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     return step;
   }
 
-  /** Starts a control or a save, if the session allows it now. */
   private begin(
     activity: "command" | "save",
     need: RunNeed,
@@ -424,19 +414,16 @@ export class OvenWorkspace extends React.Component<Props, State> {
     return this.state.observation.kind === "live" ? "live" : "history";
   }
 
-  /** The person and the agent each get the refusal. */
   private refuseRun(refusal: RunRefusal): ControlRefused {
     const notice = ovenText().runRefusal[refusal];
     if (this.mounted) this.setState({ notice });
     return refusedControl(RUN_REFUSAL_FOR_AGENT[refusal], notice);
   }
 
-  /** The run goes on. A fault of the drive ends the session of this worker. */
   private driveOn(worker: ExecutionWorker): void {
     this.drive(worker).catch((error: unknown) => this.fail(error, worker));
   }
 
-  /** A fault ends the session; with `worker`, only the session of that worker. */
   private fail(error: unknown, worker?: ExecutionWorker): void {
     const message =
       error instanceof Error ? error.message : ovenText().executionFailed;
@@ -486,10 +473,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     });
   }
 
-  /**
-   * The time of the engine for an appliance fault record: the reply to a
-   * `state` request. The engine has no fault command (Refactor 18, F23).
-   */
   private async engineTime(): Promise<number | null> {
     const worker = this.run.worker();
     if (worker === null) return null;
@@ -526,7 +509,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     }));
   }
 
-  /** A person restores a faulted appliance on the page, without the chat. */
   private async restoreApplianceCheckpoint(
     appliance: MorningShiftApplianceCode,
   ): Promise<void> {
@@ -574,11 +556,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     }
   }
 
-  /**
-   * The source of a shared copy. It stays during a save of the same view:
-   * the panel drops its review when the identity changes, and its own
-   * preparation is such a save.
-   */
   private sharedSaveSource(): PersistentSaveSource | null {
     const session = this.session;
     if (
@@ -594,7 +571,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     };
   }
 
-  /** The session saves, so no control changes the run during the read. */
   private async prepareSharedSave(name: string) {
     const before = this.state.notice;
     const begun = this.begin("save", "settled", ovenText().collecting);
@@ -648,7 +624,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     });
   }
 
-  /** The banner opens its panel; the person has then seen the replay. */
   private reviewAttention(panel: Panel): void {
     if (this.replay !== null && this.replay.state !== "replaying") {
       this.setState({ replayReviewed: true });
@@ -676,7 +651,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
   }
 
   private graphSource: RecipeGraphSource | null = null;
-  /** One value for one run source, because the graph compares its source. */
   private recipeSource(
     source: Exclude<OvenRunSource, Readonly<{ kind: "snapshot" }>>,
   ): RecipeGraphSource {
@@ -690,7 +664,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
   }
 
   private chooseSurface(surface: RecipeSurface): void {
-    // An open panel would cover the canvas tools. A person opens one when needed.
     this.setState({
       surface,
       panel:
@@ -860,9 +833,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     let started: ExecutionWorker | null = null;
     try {
       const source = this.props.source;
-      // One engine runs each source. It defines a cell of another build
-      // again, and it runs the inputs of a save of another build again.
-      // The session owns the worker: a closed page or a fault ends it.
       const worker = await this.run.openWorker();
       if (worker === null) return;
       started = worker;
@@ -923,8 +893,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
       });
       await this.drive(worker);
     } catch (error) {
-      // A start that the session left is over: its open passed the time
-      // limit, or the run started again. Its fault changes no session.
       if (
         this.session === opening ||
         (started !== null && this.run.worker() === started)
@@ -985,7 +953,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     }
   }
 
-  /** A refusal keeps the proposal, and the person and the agent see it. */
   private async confirmAgentControl(): Promise<void> {
     const surface = this.agentSurface;
     if (surface === null) return;
@@ -1003,7 +970,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     this.agentSurface?.discard();
   }
 
-  /** The control that a person confirmed: refused at once, or started. */
   private applyAgentControl(control: BakeryProductionControl): ControlStart {
     switch (control.kind) {
       case "pause":
@@ -1066,7 +1032,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     }
   }
 
-  /** A chat restore: the record changes only on the reply of the engine. */
   private recoverAppliance(
     appliance: MorningShiftApplianceCode,
     checkpointDigest: string,
@@ -1131,7 +1096,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
       this.session.kind === "running" &&
       this.session.worker === worker
     ) {
-      // The engine takes no command while the saved inputs run again.
       const replaying = this.replay?.state === "replaying";
       if (!replaying && this.floorPlanSync.hasReadyPendingSync()) {
         const synced = await this.floorPlanSync.syncPendingBeforeDrive(
@@ -1154,8 +1118,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
         this.livePhysics.kind === "station" ? this.livePhysics : null;
       const reply = await worker.request({
         kind: "drive",
-        // Bound the wait for the next control or visible update. Each native
-        // operation can now advance 32 steps while other cells hold still.
         turns: station !== null ? portalStationDriveTurns(station) : 32,
         until: this.session.view.horizon,
       });
@@ -1172,7 +1134,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
         this.replay !== null && (replaying || this.replay.state === "replaying")
           ? replayNotice(this.replay)
           : null;
-      // Execution and artifact delivery continue between disposable previews.
       const now = performance.now();
       if (
         (station === null || portalStationThrottlesPreview(station)) &&
@@ -1330,7 +1291,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
     return this.scenarioControl(() => command);
   }
 
-  /** `build` makes the command from the view at the start of the control. */
   private scenarioControl(
     build: (view: HostView) => ReviewedScenarioControl | ReviewedRecovery,
   ): ControlStart {
@@ -1418,7 +1378,6 @@ export class OvenWorkspace extends React.Component<Props, State> {
         ovenText().downloaded,
       );
     } catch (error) {
-      // The other readers of a save also return to the settled run.
       if (error instanceof SaveRefused) {
         this.updateSession(
           { kind: "end", worker, view, next: "settled" },

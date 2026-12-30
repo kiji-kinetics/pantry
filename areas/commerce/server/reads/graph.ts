@@ -13,10 +13,6 @@ import {
   openControlCommerceGraph,
 } from "../control/commerce-graph";
 
-/**
- * One query of the commerce graph for a read (FND-12), with the sensitivity
- * ceiling of the member's role, as the pages ask it.
- */
 export async function readMemberCommerceGraph(
   context: ReadContext<Env>,
   query: CommerceGraphQuery,

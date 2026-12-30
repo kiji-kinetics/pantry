@@ -75,7 +75,6 @@ function readStore(raw: unknown): MaterialStorageUsage {
   };
 }
 
-/** Retained response boundary: earlier builds do not expose this projection. */
 export function readMaterialStorageHistory(
   raw: unknown,
 ): MaterialStorageHistoryView {

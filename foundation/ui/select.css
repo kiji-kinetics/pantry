@@ -1,15 +1,3 @@
-/* The Base UI Select parts with Portal tokens. The trigger is a
-   <button role="combobox">. A page rule for a select field targets
-   `button:where(.pantry-select-trigger)` or `.pantry-select-trigger`, and a
-   page rule for buttons excludes the trigger with
-   `button:not(:where(.pantry-select-trigger))`. The :where() keeps the
-   specificity of a plain `select` or `button` type selector.
-
-   This file owns the caret: its size, its inset from the end edge and the gap
-   before it. Those declarations are important, so no page rule can move the
-   caret to the edge or let the text run under it. A page may set the width,
-   height, start padding, font, border and colours of a trigger. */
-
 .pantry-select-trigger {
   display: inline-flex;
   align-items: center;
@@ -41,7 +29,6 @@
   font-size: 13px;
 }
 
-/* A toolbar or table-cell select: text and a smaller caret, no box. */
 .pantry-select-trigger[data-variant="ghost"] {
   min-height: 32px;
   padding-inline-start: 8px;
@@ -62,9 +49,6 @@
   background-color: var(--surface);
 }
 
-/* A swatch select: a round button that shows only its children, a colour or
-   a picture of the value, and no caret (below). Its aria-label names the
-   value. */
 .pantry-select-trigger[data-variant="swatch"] {
   justify-content: center;
   width: 28px;
@@ -115,8 +99,6 @@
   pointer-events: none;
 }
 
-/* The caret geometry: a 16px caret, 6px after the value and 8px from the
-   end edge. */
 .pantry-select-trigger {
   gap: 0 !important;
   padding-inline-end: 0 !important;
@@ -180,7 +162,6 @@
   scale: 0.97;
 }
 
-/* Over the trigger, the popup opens in place, as a native select does. */
 .pantry-select-popup[data-align-trigger="true"] {
   transition: none;
 }
@@ -189,8 +170,6 @@
   outline: 0;
 }
 
-/* Select.Search: the search field stays at the top, and the list scrolls
-   below it. */
 .pantry-select-search-popup {
   display: flex;
   flex-direction: column;

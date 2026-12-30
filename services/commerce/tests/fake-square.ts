@@ -1,5 +1,3 @@
-// A Square that only records calls and answers them: OAuth, the token's status,
-// the seller, one location, payouts and card payments.
 import { isRecord } from "@kiji-kinetics/std";
 
 export const SQUARE_OAUTH = {
@@ -17,12 +15,10 @@ export const SQUARE_SCOPES = [
   "PAYMENTS_WRITE",
   "PAYOUTS_READ",
 ];
-/** Square refuses the card of this source token. */
 const DECLINED_TOKEN = "cnon:card-nonce-declined";
 
 type SquarePayment = { id: string; status: string } & Record<string, unknown>;
 
-/** Square's OAuth, token status, seller, location and payouts list. */
 export class FakeSquare {
   readonly #clock: () => number;
   #issued = 0;
@@ -30,17 +26,11 @@ export class FakeSquare {
   payouts: "ok" | "no_scope" | "revoked" = "ok";
   refuseRefresh = false;
   payoutCalls = 0;
-  /** The state of the next payments. */
   paymentStatus: "COMPLETED" | "PENDING" = "COMPLETED";
-  /** When set, the next payment is made but its answer is lost. */
   loseNextPaymentAnswer = false;
-  /** Square answers payments with this status, and makes none. */
   paymentsFail: 402 | 409 | 503 | null = null;
-  /** What happens elsewhere while Square makes the next payment. */
   duringNextPayment: (() => Promise<void>) | null = null;
-  /** The café's access token does not work for payments. */
   paymentsRevoked = false;
-  /** Each payment that Square made, under its idempotency key. */
   readonly payments = new Map<string, SquarePayment>();
 
   constructor(clock: () => number) {

@@ -68,8 +68,6 @@ const SUPPLIER_DIRECTORY = parseCommerceList({
       longText(1_000),
       false,
     ),
-    // Revision 2: the plain form "T" and 13 digits. Pantry checks the form
-    // before it writes the value.
     supplierAttribute(
       SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
       "Invoice registration number",

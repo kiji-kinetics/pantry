@@ -10,11 +10,6 @@ import type {
   AccessControlSourcePolicyView,
 } from "@kiji-kinetics/control-api/portal/access-models";
 
-/**
- * Answers the common data-flow question in place: may this shared data, used
- * by this recipient, reach this conversation or automation? Tool effects and
- * Case reads keep their full form on the data flow page.
- */
 export function AccessCheckPanel(
   props: Readonly<{
     sources: readonly AccessControlSourcePolicyView[];

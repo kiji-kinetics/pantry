@@ -27,20 +27,6 @@ import type {
   CounterSaleView,
 } from "@kiji-kinetics/area-cafe-contract/server/counter-sale";
 
-/**
- * The receipt printer and the cash drawer of a café counter (Plan 90 Phase
- * 5, decision D8). The counter location's DeviceFleetActor holds the task and
- * the printer's gateway answers it. A print or drawer error never changes the
- * sale: the sale is recorded first, and the error comes back beside it.
- *
- * The drawer opens on a cash sale and on a manual cash refund, one time for
- * each: its request id comes from the sale, so a repeated request opens
- * nothing. The agent has no tool for the drawer or for a print (D9).
- *
- * A shop with no receipt printer pays nothing for this: one D1 read finds no
- * printer, and no Durable Object starts.
- */
-
 type OrderRecord = Extract<
   Awaited<ReturnType<CounterRegisterDeps["client"]["readOrderRecord"]>>,
   Readonly<{ ok: true }>
@@ -51,11 +37,9 @@ const DEFAULT_TIME_ZONE = "Asia/Tokyo";
 
 type CounterSaleWithDrawer = Readonly<{
   counterSale: CounterSaleView;
-  /** Null when the sale did not move cash, so the drawer stays shut. */
   drawer: CounterPrinterJob | null;
 }>;
 
-/** Records a cash sale, then opens the drawer of the counter's printer. */
 export async function recordCounterCashAndOpenDrawer(
   deps: CounterRegisterDeps,
   input: Parameters<typeof recordCounterSaleCash>[1],
@@ -69,10 +53,6 @@ export async function recordCounterCashAndOpenDrawer(
   return { ok: true, value: { counterSale: settled.value, drawer } };
 }
 
-/**
- * Opens the drawer for a sale that is paid in cash. The request id comes
- * from the sale: a second call reads the first task, and opens nothing.
- */
 export function openCashSaleDrawer(
   deps: CounterRegisterDeps,
   sale: Pick<CounterSaleView, "checkoutId" | "pantryLocationId">,
@@ -86,10 +66,6 @@ export function openCashSaleDrawer(
   });
 }
 
-/**
- * Runs one after-sale action. A manual cash refund that completed opens the
- * drawer, so the person can hand the cash back.
- */
 export async function runCounterAfterSaleWithDrawer(
   deps: CounterRegisterDeps,
   input: Readonly<{
@@ -115,7 +91,6 @@ export async function runCounterAfterSaleWithDrawer(
   return { ok: true, value: { counterSale: done.value, drawer } };
 }
 
-/** Prints the receipt of one completed sale on the counter's printer. */
 export async function printCounterSaleReceipt(
   deps: CounterRegisterDeps,
   input: Readonly<{
@@ -148,10 +123,6 @@ type ReceiptContent = Omit<
   "timeZone" | "copy"
 >;
 
-/**
- * What the receipt of one completed sale says. A print renders it, and the
- * agent reads it.
- */
 export async function readReceiptContent(
   deps: CounterRegisterDeps,
   sale: CounterSaleView,
@@ -211,7 +182,6 @@ export async function readReceiptContent(
   };
 }
 
-/** The counter's printer and the print and drawer tasks of one sale. */
 export async function readCounterSaleReceipt(
   deps: CounterRegisterDeps,
   checkoutId: string,
@@ -222,7 +192,6 @@ export async function readCounterSaleReceipt(
     : sale;
 }
 
-/** The same for a sale that the caller has read. */
 export async function readSalePrinting(
   deps: CounterRegisterDeps,
   sale: Pick<CounterSaleView, "checkoutId" | "pantryLocationId">,
@@ -236,7 +205,6 @@ export async function readSalePrinting(
   return { ok: true, printer, jobs: [...jobs] };
 }
 
-/** The receipt printer of one counter; null when none stands there. */
 export async function readCounterPrinter(
   deps: CounterRegisterDeps,
   locationId: string,
@@ -264,7 +232,6 @@ export async function readCounterReceiptSettings(
   };
 }
 
-/** Saves the receipt settings of one counter. An unchanged value writes nothing. */
 export async function writeCounterReceiptSettings(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -338,16 +305,10 @@ async function runPrinterTask(
       receipt: input.receipt,
     });
   } catch {
-    // The task's fate is unknown, and the sale is already recorded.
     return unsent("result_unknown");
   }
 }
 
-/**
- * The DeviceFleetActor of a location where an active receipt printer stands
- * on an active gateway; null when none does. The Devices contract reads its
- * records and writes nothing.
- */
 async function printerFleet(deps: CounterRegisterDeps, locationId: string) {
   return (await locationHasActiveReceiptPrinter(
     deps.scope.database,

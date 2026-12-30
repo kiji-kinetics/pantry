@@ -5,17 +5,8 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { DatabaseSync } from "node:sqlite";
 
 import { d1Database } from "./sqlite-d1";
-/**
- * The agent-operations tables one test needs, seeded with one active organisation.
- * Mirrors the shape of the D1 baseline for these tables so the data module
- * runs its real statements.
- */
 const RAW_DATABASES = new WeakMap<object, DatabaseSync>();
 
-/**
- * The underlying SQLite handle, for tests that assert a schema constraint
- * rejects a write the data module would never issue.
- */
 export function rawAgentOperationsDatabase(db: SingleDatabase): DatabaseSync {
   const raw = RAW_DATABASES.get(db);
   if (raw === undefined) throw new Error("missing raw database");
@@ -339,7 +330,6 @@ CREATE UNIQUE INDEX idx_organisation_placement_active
       PRIMARY KEY (organisation_id, assignment_id)
     );
   `);
-  // One permissive policy snapshot, so admission has a label to build from.
   const policyBody = JSON.stringify({
     version: 1,
     egress: {

@@ -27,8 +27,6 @@ import {
   type ShopDiscountChange,
 } from "../shop-discounts";
 
-/** The discounts of the shop (Plan 190 phase 3), as operations (FND-12). */
-
 const DISCOUNT_ID = "^discount_[A-Za-z0-9_-]{1,190}$";
 
 const Nullable = <T>(schema: object) => Type.Unsafe<T | null>(schema);
@@ -132,13 +130,11 @@ export const discountCreate = defineOperation({
     id: outcome?.discountId ?? null,
   }),
   authority: discountAuthority,
-  // The title and the code are text that each member reads.
   content: {
     scope: "shop:discounts",
     reaches: "organisation",
     readers: "every_member",
   },
-  // It gives money away, and an order keeps the discount that it got.
   level: 2,
   repeat: "key",
   undo: {
@@ -219,7 +215,6 @@ export const discountTurnOff = defineOperation({
     reaches: "organisation",
     readers: "asker",
   },
-  // Buyers have the code, and nothing turns it on again.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -300,7 +295,6 @@ function nameText({ title, code }: Pick<ShopDiscount, "title" | "code">) {
   return code === null ? title : `${title} (${code})`;
 }
 
-/** Each value of a new discount: nobody can edit it later. */
 function draftFacts(draft: ShopDiscountDraft | null): readonly OperationFact[] {
   if (draft === null) return [];
   const { offer, productIds, minimumSubtotalMinor, usageLimit } = draft;
@@ -362,10 +356,6 @@ function offerText(offer: ShopDiscountDraft["offer"]): OperationFact["after"] {
   }
 }
 
-/**
- * Commerce that gives no answer to a write possibly made the change, so the
- * end is not known. The same key again gives the first result.
- */
 function ended<
   State extends "works" | "scheduled" | "off",
   Refusal extends string,

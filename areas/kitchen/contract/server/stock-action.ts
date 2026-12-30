@@ -1,10 +1,3 @@
-// The governed actions that change stock, production requests and purchase
-// requests (Plan 81 slice 6). The action path holds the frozen change that
-// the card shows, so an approval signs that exact change. Commerce checks the
-// revisions at commit. No agent proposes such an action any more: these
-// changes are operations (FND-12, `areas/kitchen/server/operations/`). This
-// file reads the actions that the ledger holds, for a card that waits and
-// for the history.
 import { isRecord } from "@kiji-kinetics/std";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 
@@ -30,7 +23,6 @@ function isStockOperationVerb(verb: string): boolean {
   return (Object.values(STOCK_VERBS) as readonly string[]).includes(verb);
 }
 
-/** The record that the ledger names for this action. */
 export function stockOperationResourceId(operation: StockOperation): string {
   switch (operation.kind) {
     case "receive_stock":
@@ -43,7 +35,6 @@ export function stockOperationResourceId(operation: StockOperation): string {
   }
 }
 
-/** The revision that the action binds; a receipt adds to the current one. */
 export function stockOperationExpectedRevision(
   operation: StockOperation,
 ): number {
@@ -213,7 +204,6 @@ export function stockOperationActionPath(action: StockOperationAction): string {
   return `/stock/${encodeURIComponent(stockOperationResourceId(action.operation))}/operation?${params.toString()}`;
 }
 
-/** Null when this is not a stock action. */
 export function parseStockOperationActionPath(
   verb: string,
   url: URL,

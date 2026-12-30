@@ -160,7 +160,6 @@ type EmailReviewSurfaceProps = Readonly<{
   isBusy?: (mutation: EmailReviewMutation) => boolean;
   feedback?: (mutation: EmailReviewMutation) => string | null;
   onChanged?: () => Promise<void>;
-  /** The caller passes `useLanguage()`: a contract reads no Portal state. */
   language: Language;
 }>;
 
@@ -210,7 +209,6 @@ export function EmailReviewSurface(
   ]);
   const replies = props.queue.replies.filter(isVisibleReply);
   const operational = props.queue.operational.filter(isVisibleOperational);
-  // Nothing waits: the surface takes no room. Inbox keeps the closed replies.
   if (replies.length === 0 && operational.length === 0) return null;
   const text = reviewText(props);
   return (
@@ -257,7 +255,6 @@ export function EmailReviewSurface(
   );
 }
 
-/** Only a reply that needs a person is here. Inbox keeps the closed ones. */
 function isVisibleReply(reply: EmailReplyQueueItem): boolean {
   return (
     emailReplyIsOpenable(reply.lifecycleKind) ||
@@ -417,7 +414,6 @@ async function loadReplyPreview(
   setPreview(settleReplyLoad.bind(null, loaded, proposalId));
 }
 
-/** A load that the reader left for another proposal changes nothing. */
 function settleReplyLoad(
   loaded: PreviewState,
   proposalId: string,
@@ -1076,7 +1072,6 @@ function closePreview(
   setPreview({ kind: "idle" });
 }
 
-/** Why a preview shows no draft, with the button that closes it. */
 function renderPreviewNotice(
   text: ReviewText,
   message: string,
@@ -1163,11 +1158,6 @@ function reviewProblem(props: EmailReviewSurfaceProps, error: unknown): string {
     : reviewText(props).actionFailed;
 }
 
-/**
- * The accepted memories the agent was shown when it wrote this draft. The
- * list holds only what this person may inspect, and it is absent when the
- * draft used none of them.
- */
 function EmailReplyMemoryList(props: {
   readonly text: ReviewText;
   readonly memory: readonly EmailReplyMemory[];

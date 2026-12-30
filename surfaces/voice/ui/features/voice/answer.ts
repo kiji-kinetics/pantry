@@ -3,7 +3,6 @@ import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import { finishedSentences, spokenAnswer } from "./command";
 import type { VoiceSession } from "./session";
 
-/** A spoken command waits for its answer, which is spoken as its sentences arrive. */
 export type VoiceAnswerWait = {
   readonly conversationId: Chat["id"];
   readonly requestId: string;
@@ -11,7 +10,6 @@ export type VoiceAnswerWait = {
   spoken: readonly string[];
 };
 
-/** The part of the chat stream state that a spoken answer reads. */
 export type VoiceAnswerStream =
   | { readonly kind: "idle" | "failed" | "paused" }
   | {
@@ -20,11 +18,6 @@ export type VoiceAnswerStream =
       readonly text: string;
     };
 
-/**
- * Speaks what is new in the answer to a spoken command. Returns the wait that
- * goes on, or null when the answer is done or the chat shows another
- * conversation.
- */
 export function speakVoiceAnswer(
   voice: VoiceSession,
   waiting: VoiceAnswerWait,
@@ -35,7 +28,6 @@ export function speakVoiceAnswer(
     voice.releaseAnnouncements();
     return null;
   }
-  // After the first sentence, a closing sentence plays after it and does not cut it.
   const finish = (sentence: string): null => {
     if (waiting.spoken.length === 0) voice.speak(sentence);
     else voice.finishSpeech(sentence);
@@ -54,7 +46,6 @@ export function speakVoiceAnswer(
       return waiting;
     return finish(spokenAnswer(answer.text, say.moreOnScreen, waiting.spoken));
   }
-  // The stream of an earlier turn can still run, so only this command's request counts.
   if (
     (stream.kind !== "active" && stream.kind !== "reconnecting") ||
     stream.requestId !== waiting.requestId

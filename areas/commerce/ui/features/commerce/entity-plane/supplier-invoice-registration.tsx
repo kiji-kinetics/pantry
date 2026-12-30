@@ -16,16 +16,9 @@ import { COMMERCE_VALUE_ABSENT } from "./presentation";
 type EditorProps = Readonly<{
   organisationId: string;
   supplierId: string;
-  /** The number that the directory holds, or null. */
   current: string | null;
 }>;
 
-/**
- * A supplier's invoice registration number (T-number) on its record page, for
- * an admin: the number and Edit, or one field in place with Save and Cancel.
- * The field takes the number as it is on an invoice; the page shows the plain
- * form that the operation stored.
- */
 export function SupplierInvoiceRegistrationEditor(
   props: EditorProps,
 ): React.ReactNode {

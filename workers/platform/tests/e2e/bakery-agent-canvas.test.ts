@@ -323,7 +323,6 @@ async function agentCanvasJourney(
     .poll(requestCount.bind(null, model), { timeout: 50_000 })
     .toBeGreaterThanOrEqual(shared ? 10 : 6);
   expect(model.results).toHaveLength(shared ? 8 : 4);
-  // A saved appliance run holds no trays, so the agent reads no tray count.
   expect(model.results[0]).toMatchObject({
     success: true,
     code_mode_value: { kind: "saved_bakery_run", trays: null },
@@ -382,7 +381,6 @@ async function agentCanvasJourney(
       }),
     );
     expect(peerWindow.events.filter(isCanvasUpdate)).toHaveLength(3);
-    // The shared chat signals this canvas's room sockets among the edits.
     expect(peerWindow.events.filter(isChatChanged).length).toBeGreaterThan(0);
   } else {
     expect(peerWindow.events.filter(isCanvasUpdate)).toHaveLength(0);
@@ -439,11 +437,6 @@ async function agentCanvasJourney(
     },
   });
 }
-/**
- * Moves two canvas objects from one Code Mode script. The script starts after
- * the first 30 seconds of its turn, so a deadline taken from the turn lease has
- * passed before the script begins.
- */
 class ScriptCanvasModel {
   requests = 0;
   scriptStartedAt: number | null = null;
@@ -557,17 +550,12 @@ async function scriptCanvasJourney({ task, onTestFinished }: TestContext) {
   await expect
     .poll(requestCount.bind(null, model), { timeout: 120_000 })
     .toBeGreaterThanOrEqual(3);
-  // The script stopped at its deadline, with the second move still held, so
-  // its last line never ran.
   expect(model.scriptResult).not.toContain("both moves returned");
   const canvas = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${ORGANISATION_ID}/collaboration/workflow-canvas/${encodeURIComponent(documentId)}`,
     { headers: commerceHeaders(session) },
   );
   const result: unknown = await canvas.json();
-  // The first move ran inside the script's window, although the script
-  // started more than 30 seconds into its turn. The second move reached the
-  // canvas after the script had ended, and it changed nothing.
   expect(result).toMatchObject({
     ok: true,
     value: {
@@ -595,12 +583,6 @@ async function scriptCanvasJourney({ task, onTestFinished }: TestContext) {
     },
   });
 }
-/**
- * Holds each canvas move of the script at the Organisation Actor. The first
- * move commits well inside the script's window, so the second move starts
- * late in it. The second move reaches the room only after the script's
- * deadline, and before the edit deadline that a direct call would have.
- */
 async function holdScriptMoves(
   onTestFinished: TestContext["onTestFinished"],
   model: ScriptCanvasModel,
@@ -753,8 +735,6 @@ function requestCount(model: { readonly requests: number }): number {
 async function fixture(
   role: "operator" | "admin",
 ): Promise<IssuedControlSession> {
-  // The Slack fixture makes the one account attach of the Organisation. It
-  // admits the Slack actor and the canvas peer, who becomes a viewer below.
   const peer = await commerceClient("canvas-peer");
   await installSlackActorFixture();
   const operator = await commerceClient("e2e-slack-actor");

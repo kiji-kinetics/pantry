@@ -1,11 +1,3 @@
-/* The shop floor of the Menu Designer start: four devices on one floor
-   line. The stage is a size container, so the devices keep their sizes to
-   one another at every width. Each screen is a container too: its content
-   is drawn in the units of one base width (--k) and scales with the screen.
-   A device stays a dark device with a lit screen in both themes; the wall
-   and the floor follow the theme. A step shows one device alone on the same
-   stage (.shop-floor-single). */
-
 .shop-floor {
   --shop-wall: color-mix(in oklab, var(--surface) 80%, #e9dcc0);
   --shop-ground: color-mix(in oklab, var(--surface) 58%, #d6c4a0);
@@ -52,7 +44,6 @@ fieldset.shop-floor > legend {
   white-space: nowrap;
 }
 
-/* The floor: the captions stand on it, and every stand ends at its top. */
 .shop-floor-row::before {
   content: "";
   position: absolute;
@@ -156,7 +147,6 @@ fieldset.shop-floor > legend {
   height: 100%;
 }
 
-/* The stand: a neck down to the floor and a foot on it. */
 .shop-device-stand {
   position: relative;
   display: block;
@@ -165,7 +155,6 @@ fieldset.shop-floor > legend {
   background: linear-gradient(90deg, #24211f, #3a3633 50%, #24211f);
 }
 
-/* The soft shadow where a device meets the floor. */
 .shop-device-stand::before {
   content: "";
   position: absolute;
@@ -254,7 +243,6 @@ fieldset.shop-floor > legend {
   aspect-ratio: 96 / 205;
 }
 
-/* The content of a screen, in the units of its base width. */
 .shop-screen {
   --k: calc(100cqi / 300);
   display: flex;
@@ -265,7 +253,6 @@ fieldset.shop-floor > legend {
   line-height: 1.25;
 }
 
-/* The parts are spans, as a label holds them: each part sets its own layout. */
 :where(
   .shop-screen > span,
   .shop-screen-name,
@@ -474,7 +461,6 @@ fieldset.shop-floor > legend {
   font-size: calc(var(--k) * 12);
 }
 
-/* On a narrow page the devices stand two by two, with no floor line. */
 @container shop-floor (max-width: 620px) {
   .shop-floor:not(.shop-floor-single, .shop-floor-thumb) .shop-floor-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -516,7 +502,6 @@ fieldset.shop-floor > legend {
   }
 }
 
-/* The menu screen: the menu's first sections as columns of photo rows. */
 .shop-screen-tv {
   --k: calc(100cqi / 640);
   padding: calc(var(--k) * 22) calc(var(--k) * 26);
@@ -585,7 +570,6 @@ fieldset.shop-floor > legend {
   border-radius: calc(var(--k) * 7);
 }
 
-/* A name has two lines on the menu screen, so it shows whole. */
 .shop-screen-tv .shop-screen-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -595,7 +579,6 @@ fieldset.shop-floor > legend {
   white-space: normal;
 }
 
-/* One device alone, for the step of its place: larger, on the same stage. */
 .shop-floor-single {
   --foot-height: 1.6cqi;
 }
@@ -653,13 +636,10 @@ fieldset.shop-floor > legend {
   --screen-radius: 16px;
 }
 
-/* On a dark wall, a light edge keeps the dark device apart from it. */
 :root[data-portal-theme="dark"] .shop-floor {
   --shop-bezel-edge: rgba(255, 255, 255, 0.2);
 }
 
-/* A small picture of a place, for a card or a tile of the home: the device
-   on the floor, with no stand and no caption. */
 .shop-floor-thumb {
   aspect-ratio: 16 / 10;
   border-radius: 0;

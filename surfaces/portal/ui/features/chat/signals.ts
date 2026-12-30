@@ -9,11 +9,6 @@ import {
   setSurfaceSignalsLive,
 } from "@kiji-kinetics/ui/features/surface-effect-signals";
 
-/**
- * The chat page's signal socket. While the socket is down, `live()` is false
- * and the page polls instead. After each connection, `connected` runs, so the
- * page reads once what it missed.
- */
 export class ChatSignalSocket {
   readonly #socket: SignalSocket;
 
@@ -27,7 +22,6 @@ export class ChatSignalSocket {
       {
         signal: (data) => {
           const parsed = parseChatSignal(data);
-          // A browser command goes to the Kitchen bridge, not to the page.
           if (parsed?.kind === SURFACE_EFFECT_SIGNAL) announceSurfaceEffect();
           else if (parsed !== null) signal(parsed);
         },

@@ -76,10 +76,8 @@ export type SupplyCostSaveResult =
   | Readonly<{
       ok: false;
       code:
-        /** A read failed before the change: nothing changed. */
         | "commerce_unavailable"
         | "commerce_scope_mismatch"
-        /** The engine did not answer the change: nobody knows if it applied. */
         | "commerce_unconfirmed"
         | "supply_cost_changed"
         | "supply_cost_busy";
@@ -112,10 +110,6 @@ export async function readCostsOverview(
   return read.ok ? { ok: true, value: read.value.overview } : read;
 }
 
-/**
- * The Costs overview and the stock snapshot that it comes from, for a reader
- * that also needs the movements (the waste list of Books).
- */
 export async function readCostsOverviewAndSnapshot(
   input: CostsOverviewInput,
 ): Promise<
@@ -280,10 +274,6 @@ export async function readCostsOverviewAndSnapshot(
   return { ok: true, value: { overview, snapshot } };
 }
 
-/**
- * Why the pack terms of a stock item cannot be saved, or null when they can:
- * the item must be active, not a finished good, and in a unit of its base unit.
- */
 export function supplyCostWriteProblem(
   snapshot: CommerceStockSnapshot,
   write: Pick<SupplyCostWrite, "inventoryItemId" | "packUnit">,
@@ -546,10 +536,6 @@ export async function saveSupplyCostTerms(
   return { ok: false, code: "supply_cost_busy" };
 }
 
-/**
- * The pack terms that a stock item has today, or null with none: what the
- * card of a save shows. It writes nothing, also in a shop with no list yet.
- */
 export async function readSupplyCostTermsToday(
   input: Readonly<{
     entityPlaneClient: CommerceEntityPlaneClient;
@@ -1090,7 +1076,6 @@ function detectIncludedTax(
   return { basisPoints: 0, source: "none" };
 }
 
-/** The pieces of one hand bake (Plan 24), under the stock item of Commerce. */
 type HandBakePieces = Readonly<{
   inventoryItemId: string;
   producedUnits: number;
@@ -1098,11 +1083,6 @@ type HandBakePieces = Readonly<{
   recordedAt: number;
 }>;
 
-/**
- * The hand bakes of the longest window. Commerce never saw their waste: the
- * pieces that were planned and not good did not enter the stock. They count
- * as made and as wasted, so that the waste has the pieces made as its base.
- */
 async function readHandBakePieces(
   db: OrganisationDatabase,
   organisationId: string,

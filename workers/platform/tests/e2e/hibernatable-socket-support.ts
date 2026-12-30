@@ -1,5 +1,3 @@
-// Clients, sockets and sweeps for journeys over the Organisation's
-// hibernatable sockets (collaboration rooms and chat signals).
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { COLLABORATION_PING, COLLABORATION_PONG } from "@kiji-kinetics/collaboration";
@@ -13,7 +11,6 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 
 export const PUBLIC_ORIGIN = "https://localhost";
-/** The close code of a socket whose Actor no longer serves the Organisation. */
 export const SOCKET_MOVED_CODE = 1012;
 
 export type ControlClient = Readonly<{
@@ -46,7 +43,6 @@ export async function createControlClient(
   return { identity, session };
 }
 
-/** The Portal's session cookies, for a read. */
 export function controlReadHeaders(
   session: IssuedControlSession,
 ): Record<string, string> {
@@ -55,7 +51,6 @@ export function controlReadHeaders(
   };
 }
 
-/** Opens a socket from the Portal's origin and accepts it. */
 export async function openSocket(
   url: string,
   session: IssuedControlSession,
@@ -73,7 +68,6 @@ export async function openSocket(
   return response.webSocket;
 }
 
-/** The runtime answers a ping without waking the Actor. */
 export function expectPong(socket: WebSocket): Promise<void> {
   return new Promise((resolve, reject) => {
     const onMessage = (event: MessageEvent): void => {
@@ -91,7 +85,6 @@ export function expectPong(socket: WebSocket): Promise<void> {
   });
 }
 
-/** The code of the socket's next close. */
 export function nextCloseCode(socket: WebSocket): Promise<number> {
   return new Promise((resolve) => {
     if (socket.readyState === WebSocket.CLOSED) return resolve(-1);
@@ -117,8 +110,6 @@ export async function dueSocketSweepNow(
   _instance: OrganisationDO,
   state: DurableObjectState,
 ): Promise<void> {
-  // The sweep is due now. The alarm stays in the future, so that the journey
-  // runs it with runDurableObjectAlarm and not the runtime on its own.
   state.storage.sql.exec("UPDATE hibernatable_socket_sweep SET due_at = 0");
   await state.storage.setAlarm(Date.now() + 60_000);
 }

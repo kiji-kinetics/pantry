@@ -191,10 +191,6 @@ type ActorReservation = {
   readonly admission: ActorPlacementAdmission;
   readonly schemaVersion: number;
   readonly now: number;
-  /**
-   * A warm slot for a new row. A row that exists keeps its own name, so a
-   * retry of the same identity reaches the same object.
-   */
   readonly warmSlotName?: string;
 };
 
@@ -327,7 +323,6 @@ export function matchesRetiredActorRecord(
   );
 }
 
-/** Copy a terminal registry record without creating or activating an Actor. */
 export async function copyRetiredActorRegistryEntry(input: {
   readonly db: OrganisationDatabase;
   readonly source: RetiredActorRecord;
@@ -663,12 +658,6 @@ export async function listRecentActiveCaseRegistryEntries(input: {
   return { ok: true, value: entries };
 }
 
-/**
- * The active registry row of one Actor at one placement, for a read that
- * creates nothing. The row must name this identity and placement exactly.
- * Its schema version may be older than `schemaVersion`, as on the create
- * path, and never newer.
- */
 export async function readExactActiveActorRegistryEntry(input: {
   readonly db: OrganisationDatabase;
   readonly identity: ActorIdentity;
@@ -693,9 +682,6 @@ export async function readExactActiveActorRegistryEntry(input: {
   ) {
     return { ok: false, error: { code: "registry_entry_corrupt" } };
   }
-  // The rule of the create path: an active Actor upgrades its own tables
-  // when it wakes, so an older row is the same Actor. Only a row newer than
-  // this Worker is refused.
   if (!registrySchemaVersionMatches(current.value, input.schemaVersion)) {
     return {
       ok: false,
@@ -981,10 +967,6 @@ export async function retireActorRegistryEntry(input: {
     : { ok: false, error: { code: "registry_retirement_conflict" } };
 }
 
-/**
- * The registry row of one Actor at one placement epoch, in any lifecycle,
- * for an erase that must know if an earlier attempt already retired it.
- */
 export async function readActorRegistryEntryAtEpoch(input: {
   readonly db: OrganisationDatabase;
   readonly identity: ActorIdentity;
@@ -998,18 +980,11 @@ export async function readActorRegistryEntryAtEpoch(input: {
   });
 }
 
-/**
- * Retires an active Actor whose owner erased its content (Plan 112). The
- * retired row is then the record of the erase: no route wakes the Actor
- * again, and the daily file collection no longer calls it. The Actor leaves
- * service at one time, so `exporting_at` equals `retired_at`.
- */
 export async function retireErasedActorRegistryEntry(input: {
   readonly db: OrganisationDatabase;
   readonly registryId: ActorRegistryId;
   readonly expectedFenceToken: ActorFenceToken;
   readonly now: number;
-  /** The placement of the caller must still be active (Plan 112). */
   readonly placementGuard: Readonly<{
     sql: string;
     bindings: readonly (string | number)[];
@@ -1118,7 +1093,6 @@ export async function quarantineActorRegistryEntry(input: {
     : { ok: false, error: { code: "registry_quarantine_conflict" } };
 }
 
-/** The identity an Actor was activated with. A retired row keeps it. */
 export function actorActivationIdentity(
   entry: VariantBy<
     ActorRegistryEntry,
@@ -1168,21 +1142,13 @@ export function actorPhysicalName(
 ): string {
   const initialName = initialActorPhysicalName(identity);
 
-  // Epoch one adopts pre-registry objects in place. Relocations always create a new object.
   return placement.placementEpoch === 1
     ? initialName
     : `${initialName}:p${placement.placementEpoch}`;
 }
 
-/** The kinds of Actor that a Connector starts before a thread names them. */
 export type WarmActorKind = "case" | "session";
 
-/**
- * A new name for a warm slot: a Case or Session object that starts before any
- * thread names it (Plan 55F). The random part makes each name new, and the
- * registry keeps every physical name unique, so one slot serves at most one
- * identity.
- */
 export function newWarmActorSlotName(
   organisationId: OrganisationId,
   kind: WarmActorKind,
@@ -1190,7 +1156,6 @@ export function newWarmActorSlotName(
   return `${organisationId}:warm:${kind}:${crypto.randomUUID().replaceAll("-", "")}`;
 }
 
-/** Whether the name is a warm slot of the identity's Organisation and kind. */
 function isWarmActorSlotName(name: string, identity: ActorIdentity): boolean {
   return (
     (identity.objectKind === "case" || identity.objectKind === "session") &&
@@ -1198,7 +1163,6 @@ function isWarmActorSlotName(name: string, identity: ActorIdentity): boolean {
   );
 }
 
-/** Whether the name is a warm slot of this Organisation and kind. */
 export function isWarmActorSlotNameOf(
   name: string,
   organisationId: OrganisationId,
@@ -1210,10 +1174,6 @@ export function isWarmActorSlotNameOf(
   );
 }
 
-/**
- * Whether a registry row may name this object for the identity: its derived
- * name, or a warm slot that a new Case or Session took.
- */
 export function isRegisteredActorName(
   name: string,
   identity: ActorIdentity,
@@ -1225,7 +1185,6 @@ export function isRegisteredActorName(
   );
 }
 
-/** The name an Actor has at its first placement, before any relocation. */
 function initialActorPhysicalName(identity: ActorIdentity): string {
   switch (identity.objectKind) {
     case "organisation":
@@ -1570,7 +1529,6 @@ function registryReservationMatches(
     entry.identity.logicalObjectId === expected.identity.logicalObjectId &&
     entry.placement.placementEpoch === expected.placement.placementEpoch &&
     entry.placement.placementCellId === expected.placement.placementCellId &&
-    // A new row has the planned name. A row that was there keeps its own.
     (entry.registryId === expected.registryId
       ? entry.physicalObjectName === expected.physicalObjectName
       : isRegisteredActorName(
@@ -1674,7 +1632,6 @@ function registrySchemaVersionMatches(
     case "reserved":
       return entry.schemaVersion === expectedSchemaVersion;
     case "active":
-      // Active objects migrate their local schema when the Durable Object wakes.
       return entry.schemaVersion <= expectedSchemaVersion;
     case "exporting":
     case "retired":

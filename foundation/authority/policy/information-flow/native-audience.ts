@@ -52,7 +52,6 @@ class NativeChatAudience {
 
 export type { NativeChatAudience };
 
-// Only the live membership resolver may mint this kernel input.
 export function createNativeChatAudience(
   organisationId: OrganisationId,
   authority: Variant<RequestAuthority, "control">,

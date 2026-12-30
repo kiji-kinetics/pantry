@@ -35,13 +35,6 @@ it(
   listEntryPermissionJourney,
 );
 
-/**
- * An owner moves a production request on the café's board. A new workspace
- * keeps "Update a commerce-list entry" switched off. Pantry must answer
- * with the permission that the Portal prompt offers, not a bare refusal.
- * After the prompt's own Access change, the Portal sends the same move again
- * with the same idempotency key; the entry changes in Commerce once.
- */
 async function listEntryPermissionJourney({
   task,
 }: TestContext): Promise<void> {
@@ -71,10 +64,8 @@ async function listEntryPermissionJourney({
   const [requestId] = await shop.createRequests(1);
   if (requestId === undefined) throw new Error("Request missing");
 
-  // 0. A new workspace keeps list-entry updates switched off.
   expect(await currentMode(organisationId, owner.session)).toBe("disabled");
 
-  // 1. The card move answers with the permission that the prompt offers.
   const move = await cardMove(shop, requestId, 3);
   const key = `board-move-${crypto.randomUUID()}`;
   const refused = await patchEntry(
@@ -97,10 +88,8 @@ async function listEntryPermissionJourney({
   });
   const before = await quantity(shop, requestId);
 
-  // 2. Allow in the prompt switches the capability on, as the Access page does.
   await changeMode(organisationId, owner.session, LIST_ENTRY_PATCH, "enabled");
 
-  // 3. The Portal sends the same move again, with the same key.
   const moved = await patchEntry(
     organisationId,
     owner.session,
@@ -126,7 +115,6 @@ async function listEntryPermissionJourney({
 
 type CardMove = Record<string, unknown>;
 
-/** The Portal's list-entry patch command for one production request. */
 async function cardMove(
   shop: PlanJourney,
   requestId: string,
@@ -221,7 +209,6 @@ async function capabilityOf(
   return { view, capability };
 }
 
-/** The Access page's capability change, which the prompt's Allow also sends. */
 async function changeMode(
   organisationId: string,
   session: IssuedControlSession,
@@ -250,7 +237,6 @@ async function changeMode(
   expect(response.status, await response.clone().text()).toBe(200);
 }
 
-/** The Portal sends entity-plane integers as JSON numbers. */
 function bigintAsNumber(_key: string, value: unknown): unknown {
   return typeof value === "bigint" ? Number(value) : value;
 }

@@ -86,18 +86,12 @@ import {
   prepareRepairConfigurationBump,
 } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
-/**
- * The RPC method of the Organisation Actor that the archived Organisation
- * pass calls: it reconciles the cleanup of the archive. `OrganisationDO`,
- * the class of the Worker, implements it.
- */
 export interface OrganisationArchiveCleanupRpc {
   reconcileArchiveCleanup(
     input: OrganisationArchiveCleanupRequest,
   ): Promise<Result<number, OrganisationArchiveCleanupError>>;
 }
 
-/** The Organisation Actors as this reconciliation calls them. */
 type ArchiveCleanupOrganisationNamespace = DurableObjectNamespace<
   PlacedActorRpc & OrganisationArchiveCleanupRpc
 >;
@@ -120,7 +114,6 @@ type OnboardingReconciliationSummary = {
 type OnboardingReconciliationRun =
   | {
       readonly kind: "completed";
-      /** Null for a run that repaired nothing: it leaves no record. */
       readonly reconciliationRunId: string | null;
       readonly subject: OnboardingReconciliationSubject;
       readonly repairCount: number;
@@ -144,7 +137,6 @@ type ExpiredAttemptRow = {
   readonly attemptId: unknown;
 };
 
-/** The scheduled pass that the lifecycle's `due` exits name. */
 const ARCHIVED_ORGANISATION_PASS = { name: "archived_organisation" } as const;
 
 const RECONCILIATION_SUBJECTS: readonly OnboardingReconciliationSubject[] = [
@@ -162,8 +154,6 @@ export async function listOnboardingReconciliationOrganisationIds(
 ): Promise<readonly OrganisationId[]> {
   const rows = await db
     .prepare(
-      // A purged Organisation has nothing left to reconcile. An archived or
-      // purging one stays: its cleanup and its purge run from this list.
       `SELECT onboarding.organisation_id AS organisationId
        FROM organisation_onboarding AS onboarding
        WHERE onboarding.lifecycle != 'purged' AND NOT EXISTS (
@@ -263,14 +253,8 @@ type OrganisationHarnessHistoryInventoryError =
   | { readonly code: "organisation_harness_history_inspection_failed" }
   | { readonly code: "organisation_harness_history_registry_changed" };
 
-/**
- * Builds the organisation-wide NF9 erasure inventory without mutating Actors, D1, or
- * R2. The archived-organisation reconciler consumes the same registry and reachability
- * rules when an approved erasure operation is actually executed.
- */
 export async function inspectOrganisationHarnessHistory(input: {
   readonly db: OrganisationDatabase;
-  // The global directory, which holds the relocation and restore journals.
   readonly directory: GlobalDatabase;
   readonly sessionNamespace: Env["SESSION"];
   readonly organisationId: OrganisationId;
@@ -429,7 +413,6 @@ type OrganisationHarnessErasureReceiptsError = {
   readonly code: "organisation_harness_erasure_state_invalid";
 };
 
-/** True once the Session erasure of an archived Organisation started. */
 export async function organisationHarnessErasureStarted(
   session: Pick<OrganisationDatabaseSession, "prepare">,
   organisationId: OrganisationId,
@@ -443,11 +426,6 @@ export async function organisationHarnessErasureStarted(
   return erasure !== null;
 }
 
-/**
- * A condition of a statement of tenancy or of the Actor runtime: true when
- * the Organisation has a Session erasure record, or one in the state
- * `erasing`. `organisationSql` is the SQL of the organisation id.
- */
 export function organisationHarnessErasureExistsSql(
   organisationSql: string,
   state: "any" | "erasing",
@@ -456,12 +434,6 @@ export function organisationHarnessErasureExistsSql(
            WHERE erasure.organisation_id = ${organisationSql}${state === "erasing" ? " AND erasure.status = 'erasing'" : ""})`;
 }
 
-/**
- * Composes the durable operator receipt for an organisation-wide harness erasure.
- * The read is idempotent and remains answerable after the final purge because
- * the erasure ledger, per-session rows, object accounting, and archive
- * cleanup records are excluded from the purge batch.
- */
 export async function readOrganisationHarnessErasureReceipts(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -671,9 +643,6 @@ async function reconcileSubject(input: {
   readonly portalSubjectHash: string;
   readonly now: number;
 }): Promise<OnboardingReconciliationRun> {
-  // A run is recorded only when it repairs something or fails. Every
-  // Organisation runs every subject each quarter of an hour, and a record of
-  // each run that found nothing was 24 rows a pass that nothing read.
   let repairCount = 0;
   let failure: { readonly cause: unknown } | null = null;
   try {
@@ -737,8 +706,6 @@ async function reconcileSubject(input: {
       failure = { cause };
     }
   }
-  // The run row keeps one fixed reason. The cause goes to the trace, the
-  // only place a failing subject can be diagnosed from.
   traceWarn("onboarding_reconciliation.subject_failed", {
     requestId: newRequestId(),
     organisation_id: input.organisation.organisationId,
@@ -793,8 +760,6 @@ async function executeReconciliationSubject(
     case "setup_snapshots":
       return reconcileSetupSnapshots(db, organisation, now);
     case "readiness": {
-      // The refresh holds the active placement, as every lifecycle move
-      // does (Refactor 15, refactor 5).
       const placement = await resolveActiveOrganisationPlacementRecord(
         db.withSession("first-primary"),
         organisation.organisationId,
@@ -966,12 +931,6 @@ async function reconcileDefaultAccounts(
   return changes;
 }
 
-/**
- * A saved setup that lacks a policy, a cue, a commerce system or a destination
- * cannot be ready. The repair ends the newest assessment only when that
- * assessment does not name each missing record as a blocker, so that a setup
- * that waits for its shop system writes nothing on each run.
- */
 async function reconcileSetupSnapshots(
   db: OrganisationDatabase,
   organisation: RequiredOrganisationReconciliationState,
@@ -1012,7 +971,6 @@ async function reconcileSetupSnapshots(
       readonly destinationMissing: unknown;
       readonly newestBlockers: unknown;
     }>();
-  // No saved setup, or no assessment that could claim a ready setup.
   if (setup === null || setup.newestBlockers === null) return 0;
   const missing = [
     setup.policyMissing === 1 ? "policy_snapshot_missing" : null,
@@ -1036,14 +994,7 @@ async function reconcileSetupSnapshots(
   return Math.max(result.meta.changes ?? 0, 1);
 }
 
-/**
- * The steps of the other areas and the surfaces in the archive cleanup and
- * the purge of an Organisation: the voice Mac names, the Slack connections of
- * the directory, the devices and the WhatsApp Connectors. The Worker gives
- * them, so this module names none of those owners (Refactor 17).
- */
 export type ArchiveCleanupParts = Readonly<{
-  /** Removes the DNS names of the voice Macs. False when a name stays. */
   removeVoiceMacNames: (
     env: Env,
     db: OrganisationDatabase,
@@ -1090,8 +1041,6 @@ export async function reconcileAdmittedOrganisationArchiveCleanup(input: {
   readonly env: Env;
   readonly parts: ArchiveCleanupParts;
   readonly db: OrganisationDatabase;
-  // The global directory, which holds the Slack connection records and the
-  // relocation and restore journals.
   readonly directory: GlobalDatabase;
   readonly archive: R2Bucket;
   readonly sessionNamespace: Env["SESSION"];
@@ -1119,8 +1068,6 @@ export async function reconcileAdmittedOrganisationArchiveCleanup(input: {
     .first();
   if (placement === null)
     throw new Error("organisation_archive_cleanup_conflict");
-  // A cleanup that comes again after its purge committed, such as the retry of
-  // an Actor that stopped before it removed its pending request, has no work.
   if (organisation.lifecycle === "purged") return 0;
   if (
     organisation.lifecycle !== "archived" &&
@@ -1158,8 +1105,6 @@ async function reconcileArchivedOrganisation(
   ) {
     return 0;
   }
-  // The moves of the cleanup accept the placement that admitted it, so a
-  // relocation that drains the Actor ends the purge on the frozen placement.
   const fence: LifecycleFence = {
     organisationId: organisation.organisationId,
     placement: request.placement.placement,
@@ -1195,10 +1140,7 @@ async function reconcileArchivedOrganisation(
     ) {
       return 0;
     }
-    // A failed removal here does not hold the revocations. The purge repeats it.
     await parts.removeVoiceMacNames(env, db, organisation.organisationId);
-    // The directory records go first. A repeat after a failed regional batch
-    // finds them revoked already.
     let repaired = await parts.revokeSlackConnections(directory, {
       organisationId: organisation.organisationId,
       now,
@@ -1210,8 +1152,6 @@ async function reconcileArchivedOrganisation(
       ),
     );
     const session = db.withSession("first-primary");
-    // Each revocation holds only while the Organisation is still archived: a
-    // restore that commits first keeps what it restored (Refactor 15).
     const archived = `EXISTS (SELECT 1 FROM organisation_onboarding AS onboarding
       WHERE onboarding.organisation_id = ? AND onboarding.lifecycle = 'archived')`;
     const stillArchived = {
@@ -1260,12 +1200,7 @@ async function reconcileArchivedOrganisation(
     return repaired;
   }
   if (cleanup.status === "pending_purge" && cleanup.purgeAfter <= now) {
-    // From here no restore is possible: the purge erases the Actors and
-    // closes the merchant before its last batch.
     if (organisation.lifecycle === "archived") {
-      // Books that are set up are legal records (Plan 110): the purge does
-      // not start before the owner answers after the archive (phase 4), and
-      // nothing is erased.
       if (
         await organisationBooksHoldPurge(env, db, organisation.organisationId)
       )
@@ -1284,7 +1219,6 @@ async function reconcileArchivedOrganisation(
       if (started.meta.changes !== 1)
         throw new Error("organisation_purge_lifecycle_conflict");
     }
-    // The purge deletes the only rows that name these records.
     if (
       !(await parts.removeVoiceMacNames(env, db, organisation.organisationId))
     )
@@ -1302,17 +1236,11 @@ async function reconcileArchivedOrganisation(
     if (harnessErasure.status !== "completed") {
       return harnessErasure.repairCount;
     }
-    // Each R2 object of the Organisation (PURGE_R2_PREFIXES) goes before
-    // its D1 rows.
     await deleteOrganisationObjects(
       archive,
       directory,
       organisation.organisationId,
     );
-    // The WhatsApp Connectors hold the only copy of any still-encrypted
-    // customer text and proposal bodies. They are purged before the D1 rows
-    // that name them are deleted, so erasure cannot lose track of an actor it
-    // still needs to empty.
     await parts.purgeDeviceFleets(
       env,
       db,
@@ -1325,22 +1253,16 @@ async function reconcileArchivedOrganisation(
       organisationId: organisation.organisationId,
       now,
     });
-    // The Organisation's commerce credentials, webhooks and payment links
-    // end with it (Refactor 15, refactor 11).
     const merchantsClosed = await closeOrganisationCommerceMerchants(
       env,
       db,
       organisation.organisationId,
     );
-    // The books of the Organisation in the ledger engine, and their files,
-    // end with it before the D1 erase removes the binding (Plan 110).
     const booksErased = await eraseOrganisationBooks(
       env,
       db,
       organisation.organisationId,
     );
-    // The Slack workspaces that this Organisation's Vault serves keep their
-    // bot token in the Vault of an Organisation that still uses them.
     const slackCredentialsMoved = await releaseSlackInstallationCredentials({
       env,
       directory,
@@ -1546,7 +1468,6 @@ async function reconcileOrganisationHarnessErasure(input: {
         throw new Error("organisation_harness_erasure_registry_entry_missing");
       }
       if (isRetiredCopy(entry, sessionEntries, activations)) {
-        // Its object is new and empty: nothing to ask, nothing to erase.
         await persistSessionHarnessInventory({
           db: input.db,
           organisationId: input.organisationId,
@@ -2158,8 +2079,6 @@ async function readOrganisationHarnessErasureObjects(
   });
 }
 
-// Exports a relocation or restore journal still names. The journals are in the
-// global directory, and an Organisation's erasure ledger is regional.
 async function listRetainedHarnessObjectKeys(
   directory: GlobalDatabase,
 ): Promise<ReadonlySet<string>> {
@@ -2442,7 +2361,6 @@ function isErasableSessionRegistryEntry(entry: ActorRegistryEntry): boolean {
   );
 }
 
-/** The Session rows whose objects hold storage. */
 function sessionRowsWithStorage(
   entries: readonly ActorRegistryEntry[],
   activations: PlacementActivations,
@@ -2454,7 +2372,6 @@ function sessionRowsWithStorage(
   );
 }
 
-/** The time at which each placement epoch of the Organisation became active. */
 type PlacementActivations = ReadonlyMap<number, number>;
 
 async function readPlacementActivations(
@@ -2477,16 +2394,6 @@ async function readPlacementActivations(
   return activations;
 }
 
-/**
- * A placement move copies a retired row into the new epoch with a new,
- * empty object and the same retire time, so only the first row of one
- * retirement holds the Session's storage. Plan 112 retires the Session of an
- * erased chat, and a later move copies that row. A move or a restore into
- * another regional database does not bring the earlier row, so a retired row
- * is also a copy when it was retired before its own epoch became active: a
- * retirement needs an active placement, and the copy comes before the
- * activation.
- */
 function isRetiredCopy(
   entry: ActorRegistryEntry,
   entries: readonly ActorRegistryEntry[],
@@ -2585,12 +2492,6 @@ function errorCode(error: unknown): string {
   return "organisation_harness_erasure_failed";
 }
 
-/**
- * Deletes each R2 object under each prefix of `PURGE_R2_PREFIXES`. An export
- * that a relocation or restore journal still names stays, as in the Session
- * erasure. An Organisation with no object costs one list for each prefix and
- * no write.
- */
 async function deleteOrganisationObjects(
   archive: R2Bucket,
   directory: GlobalDatabase,

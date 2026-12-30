@@ -13,31 +13,19 @@ import {
   type PhysicalEvidence,
 } from "./protocol.ts";
 
-/**
- * The evidence a physical run has accepted, kept beside the engine state.
- * A report is evidence, not authority: a report for an unknown dispatch, a
- * sequence that does not rise or a clock that goes back is refused here and
- * named, and the run never sees it.
- */
-
 type DeviceRecord = Readonly<{
-  /** The last accepted controller sequence and device clock. */
   sequence: number;
   clockMs: number;
   state: DeviceRunState | null;
-  /** Each accepted message by its sequence, to recognize a replay. */
   seen: Readonly<Record<string, string>>;
 }>;
 
-/** One dispatch the caller wrote before the gateway sent the task. */
 export type DispatchRecord = Readonly<{
   requestId: string;
   sourceKey: string;
   task: CobotTask;
   engineTask: TaskId;
-  /** Accepted reports in controller order. */
   reports: readonly CobotReport[];
-  /** A device clock that showed the device idle while the task was open. */
   lost: Readonly<{ sequence: number; clockMs: number }> | null;
 }>;
 
@@ -58,7 +46,6 @@ type DispositionReason =
   | "before_origin"
   | "after_terminal";
 
-/** Evidence that the run did not apply, and why. */
 export type EvidenceDisposition = Readonly<{
   evidence: Readonly<{
     type: PhysicalEvidence["type"];
@@ -88,7 +75,6 @@ export function terminalReport(record: DispatchRecord): CobotReport | null {
   return null;
 }
 
-/** The dispatch record of an engine task, once the caller wrote it. */
 export function dispatchOfTask(
   ledger: EvidenceLedger,
   task: TaskId,
@@ -98,7 +84,6 @@ export function dispatchOfTask(
   return null;
 }
 
-/** Whether the dispatch still waits for its end. */
 function isOpen(record: DispatchRecord): boolean {
   return record.lost === null && terminalReport(record) === null;
 }
@@ -108,7 +93,6 @@ function stepOfTask(bake: CompiledBakeRun, task: string): BakeStep | null {
   return null;
 }
 
-// A replay from the gateway journal says `replayed`; its content is the same.
 function fingerprint(value: CobotReport | CobotClockEntry): string {
   return canonicalJson({ ...value, replayed: false });
 }
@@ -127,7 +111,6 @@ function refuse(
   return { ledger, disposition: { evidence, outcome, reason } };
 }
 
-/** The ordering checks that every message of one device passes. */
 function deviceCheck(
   ledger: EvidenceLedger,
   message: CobotReport | CobotClockEntry,
@@ -141,9 +124,6 @@ function deviceCheck(
   if (message.sequence <= device.sequence) {
     if (device.seen[String(message.sequence)] === fingerprint(message))
       return { outcome: "duplicate", reason: null };
-    // The gateway builds each clock message from the device's last line, so
-    // a clock entry can repeat the sequence of a report that came first. It
-    // repeats time that the run already holds, and it says nothing new.
     return !("type" in message) && message.deviceClockMs <= device.clockMs
       ? { outcome: "duplicate", reason: null }
       : { outcome: "refused", reason: "stale_sequence" };
@@ -189,11 +169,6 @@ function withDispatch(
   };
 }
 
-/**
- * A dispatch record is the caller's own write, made before the send. It
- * must name a task of this run, its pinned device and the identity of the
- * task's first attempt; a second identical record is the same dispatch.
- */
 function recordDispatch(
   bake: CompiledBakeRun,
   executionId: string,
@@ -251,9 +226,6 @@ function acceptReport(ledger: EvidenceLedger, report: CobotReport): Check {
   if (ordered !== null)
     return refuse(ledger, evidence, ordered.outcome, ordered.reason);
   if (!isOpen(record)) {
-    // After a reconnect the controller states a task's end again, for the
-    // gateway's own status ask and for the Platform's inquiry. The same end
-    // says nothing new; a different one is refused.
     const end = terminalReport(record);
     return end !== null &&
       end.state === report.state &&
@@ -271,10 +243,6 @@ function acceptReport(ledger: EvidenceLedger, report: CobotReport): Check {
   };
 }
 
-/**
- * A clock is evidence of time on its device. An idle device with an open,
- * accepted task proves that the task's end was never reported.
- */
 function acceptClock(ledger: EvidenceLedger, entry: CobotClockEntry): Check {
   const ordered = deviceCheck(ledger, entry);
   if (ordered !== null)
@@ -304,7 +272,6 @@ function acceptClock(ledger: EvidenceLedger, entry: CobotClockEntry): Check {
   return { ledger: next, disposition: null };
 }
 
-/** Adds new evidence in arrival order and names each item it refused. */
 export function ingestEvidence(
   bake: CompiledBakeRun,
   executionId: string,

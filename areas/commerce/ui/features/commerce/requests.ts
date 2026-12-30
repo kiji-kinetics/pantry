@@ -19,15 +19,8 @@ import { requestOperation } from "@kiji-kinetics/control/portal/operation-client
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * The inventory pages' reads of the Platform, the paths they change, and the
- * changes of the Supplier Directory.
- */
-
-/** The fields of the Add supplier form. The name gives the supplier its id. */
 export type SupplierFields = Omit<SupplierCreation, "supplierId">;
 
-/** Adds one supplier to the directory. */
 export async function createSupplier(
   organisationId: string,
   supplier: SupplierFields,
@@ -41,11 +34,6 @@ export async function createSupplier(
   );
 }
 
-/**
- * Sets or clears a supplier's invoice registration number (T-number). The
- * operation takes any form that `normalizeInvoiceRegistrationNumber` takes,
- * and answers the plain form that it stored.
- */
 export async function setSupplierInvoiceRegistration(
   organisationId: string,
   supplierId: string,
@@ -64,10 +52,6 @@ export async function setSupplierInvoiceRegistration(
   return stored;
 }
 
-/**
- * Gives the photos of a product a new order (`product_photos.arrange`). A
- * photo that the list leaves out is no longer a photo of the product.
- */
 export async function arrangeProductPhotos(
   organisationId: string,
   input: Readonly<{
@@ -101,7 +85,6 @@ function reconciliationPath(organisationId: string): string {
   return inventoryPath(organisationId, "/reconciliations");
 }
 
-/** Records one delivery of one stock item (`stock.receive`). */
 export async function receiveStock(
   organisationId: string,
   input: StockReceiveInput,
@@ -115,7 +98,6 @@ export async function receiveStock(
   );
 }
 
-/** A count of a stock item, or a change of it by a quantity. */
 export type StockReconciliation =
   | Readonly<{ operation: "stock.count"; input: StockCountInput }>
   | Readonly<{ operation: "stock.adjust"; input: StockAdjustInput }>;
@@ -128,7 +110,6 @@ export async function reconcileStock(
   await requestOperation(organisationId, operation, input, idempotencyKey);
 }
 
-/** Asks the kitchen to make a finished good (`production_request.create`). */
 export async function createProductionRequest(
   organisationId: string,
   input: ProductionRequestCreateInput,
@@ -142,7 +123,6 @@ export async function createProductionRequest(
   );
 }
 
-/** Accepts a production request, or marks an accepted one as scheduled. */
 export async function advanceProductionRequest(
   organisationId: string,
   input: ProductionRequestAdvanceInput,
@@ -156,7 +136,6 @@ export async function advanceProductionRequest(
   );
 }
 
-/** Turns purchasing on for the shop (`purchasing.activate`). */
 export async function activatePurchasing(
   organisationId: string,
 ): Promise<void> {
@@ -168,7 +147,6 @@ export async function activatePurchasing(
   );
 }
 
-/** Makes the purchase list again from the stock (`purchasing.reconcile`). */
 export async function reconcilePurchasing(
   organisationId: string,
 ): Promise<void> {
@@ -180,7 +158,6 @@ export async function reconcilePurchasing(
   );
 }
 
-/** Turns production requests on for the shop (`production.set_up`). */
 export async function setUpProduction(
   organisationId: string,
   idempotencyKey: string,
@@ -193,7 +170,6 @@ export async function setUpProduction(
   );
 }
 
-/** Gives a finished good a recipe that makes it (`production_recipe.link`). */
 export async function linkProductionRecipe(
   organisationId: string,
   input: Readonly<{
@@ -211,19 +187,13 @@ export async function linkProductionRecipe(
   );
 }
 
-/** One line of "Accept plan": a request and the text of its quantity. */
 export type ProductionPlanLine = Readonly<{
   requestId: string;
-  /** The revision of the request that the page shows. */
   requestRevision: number;
   quantity: string;
   unit: Quantity["unit"];
 }>;
 
-/**
- * Accepts the requests of one location with their planned quantities
- * (`production_plan.accept`). The answer has one result for each line.
- */
 export async function acceptProductionPlan(
   organisationId: string,
   locationId: string,
@@ -270,7 +240,6 @@ export async function acceptProductionPlan(
   });
 }
 
-/** Records the order of one purchase request (`purchase_request.update`). */
 export async function updatePurchaseRequest(
   organisationId: string,
   input: PurchaseRequestUpdateInput,
@@ -294,14 +263,12 @@ export function readCommerceCosts(organisationId: string): Promise<unknown> {
   );
 }
 
-/** The supplier deliveries of the stock timeline. The caller parses them. */
 export function readInventoryDeliveries(
   organisationId: string,
 ): Promise<unknown> {
   return controlRead(inventoryPath(organisationId, "/deliveries"));
 }
 
-/** The production of one stock position: its recipes and its requests. */
 export async function readProductionContext(
   organisationId: string,
   positionId: string,
@@ -313,10 +280,6 @@ export async function readProductionContext(
   );
 }
 
-/**
- * A page of production requests, with the item and location filters of
- * the page's address. The answer is checked by the caller.
- */
 export function readProductionRequests(
   organisationId: string,
   cursor: string | null,
@@ -337,14 +300,12 @@ export function readProductionRequests(
   );
 }
 
-/** The first page of production requests, with no filter. */
 export function readAllProductionRequests(
   organisationId: string,
 ): Promise<unknown> {
   return controlRead(productionPath(organisationId));
 }
 
-/** One production request. The answer is checked by the caller. */
 export function readProductionRequest(
   organisationId: string,
   requestId: string,
@@ -354,7 +315,6 @@ export function readProductionRequest(
   );
 }
 
-/** The receipts and purchases of one stock position. */
 export async function readReceiptContext(
   organisationId: string,
   positionId: string,
@@ -366,7 +326,6 @@ export async function readReceiptContext(
   );
 }
 
-/** The count of one stock position. */
 export async function readReconciliationContext(
   organisationId: string,
   positionId: string,
@@ -378,7 +337,6 @@ export async function readReconciliationContext(
   );
 }
 
-/** Changes the price of one product, through its operation (FND-12). */
 export async function changeProductPrice(
   organisationId: string,
   price: Readonly<{
@@ -397,12 +355,10 @@ export async function changeProductPrice(
   );
 }
 
-/** One change of the row menu of the Products page, each an operation (FND-12). */
 export type ProductChange =
   | Readonly<{
       operation: "product.edit";
       productId: string;
-      /** Null: the part keeps its text. */
       title: string | null;
       description: string | null;
     }>
@@ -413,7 +369,6 @@ export type ProductChange =
     }>
   | Readonly<{ operation: "product.delete"; productId: string }>;
 
-/** `expectedProductRevision` is the revision that the page read. */
 export async function changeProduct(
   organisationId: string,
   { operation, ...input }: ProductChange,

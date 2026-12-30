@@ -1,18 +1,8 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The titles that the server gives a Case from its commerce proposal, for
- * the Activity timeline of the Agents page. The server sends the English
- * title, and the timeline shows the title of its person's language
- * (`BRAIN_TEXTS.in`). A proposal without a name is titled by its action
- * kind in words (`refund_order` is "Refund order"); a kind that this list
- * lacks stays English. The name of a record is data and stays as it is.
- */
 export const BRAIN_TEXTS = defineServerTexts({
-  // A change of one named record.
   "Change {name}": "「{name}」を変更",
 
-  // The action kinds of a commerce proposal.
   "Refund order": "注文を返金",
   "Cancel order": "注文をキャンセル",
   "Resolve unplaced capture": "注文のない決済を解決",
@@ -27,7 +17,6 @@ export const BRAIN_TEXTS = defineServerTexts({
   "Submit supplier payout": "仕入れ先への支払いを送信",
   "Resume supplier payout funding": "仕入れ先への支払いの資金準備を再開",
 
-  // The kinds of a change of the commerce records.
   "Patch custom entity": "カスタムの記録を変更",
   "Create custom relationship": "カスタムの関連を作成",
   "Delete custom relationship": "カスタムの関連を削除",

@@ -1,11 +1,3 @@
-// Plan 24 S4: one approved bake runs on the server with two cobots and the
-// oven, through the real shop gateway relay and the controller simulator
-// (tests/shop-gateway-adapters.ts runs both). The run's Durable Object
-// reserves each device through Plan 85, writes the dispatch record and then
-// sends; only the receipts move the run. The run changes no stock: a person's
-// check of the released pieces raises the counter stock through Commerce.
-// The relay and the simulator decide every receipt; the asserted outcomes
-// come from product code.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { parseDeviceActivity } from "@kiji-kinetics/control-api";
@@ -42,7 +34,6 @@ import {
 } from "./device-fleet-support";
 
 const HOME = "bake-run";
-/** The simulator's clock runs this much faster than the wall. */
 const TIME_SCALE = 60;
 
 it(
@@ -56,9 +47,6 @@ async function bakeRunJourney(): Promise<void> {
     await deviceShop("bakerun");
   const base = controlBase(organisationId);
 
-  // 1. The gateway enrolls with the two cobots and the oven of the
-  //    simulator behind the real adapter, and the owner confirms them. The
-  //    owner sets the kitchen to approval mode (S5: shadow is the default).
   const kitchen = await equipCobotKitchen({
     organisationId,
     owner: owner.session,
@@ -73,7 +61,6 @@ async function bakeRunJourney(): Promise<void> {
   const gatewayStart = { gatewayId: kitchen.gatewayId };
   const evidence: Record<string, unknown> = {};
 
-  // The counter falls below its level, and one proposal opens with the oven.
   const proposal = await firstProposal(kitchen);
   expect(proposal).toMatchObject({
     state: "open",
@@ -85,7 +72,6 @@ async function bakeRunJourney(): Promise<void> {
   ).counterPieces;
   expect(stockBefore).toBe(8);
 
-  // 2. An operator approves in the Portal. The approval starts the run.
   const approved = await decide(organisationId, staff.session, proposal, {
     decision: "approve",
   });
@@ -102,8 +88,6 @@ async function bakeRunJourney(): Promise<void> {
   ]);
   expect(first.access.mayOperate).toBe(false);
 
-  // The run loads, bakes and unloads to the cooling rack. The stock does not
-  // move while it runs.
   const stockDuring: (number | null)[] = [];
   await expect
     .poll(
@@ -147,10 +131,7 @@ async function bakeRunJourney(): Promise<void> {
     },
   ]);
 
-  // 3. Each task has planned and observed times, and the observed times are
-  //    the receipts' device clocks.
   const sent = sentTasks(gateway.received);
-  // Load, bake and unload, each sent once: both cobots took a move.
   expect(sent.map((message) => message.sourceKey)).toEqual([
     "cobot-1",
     "oven-1",
@@ -171,7 +152,6 @@ async function bakeRunJourney(): Promise<void> {
     ).toBeCloseTo((end.deviceClockMs - start.deviceClockMs) / 1_000, 6);
     expect(task.observed.observedSeconds).toBe(end.observedSeconds);
   }
-  // No two moves held the oven door at the same time.
   const load = taskOf(done, "load-1");
   const unload = taskOf(done, "unload-1");
   expect(load.observed.endSeconds ?? 0).toBeLessThanOrEqual(
@@ -182,8 +162,6 @@ async function bakeRunJourney(): Promise<void> {
     expect(controller.device(sourceKey).fault).toBeNull();
     expect(controller.device(sourceKey).operations.submit).toBe(1);
   }
-  // Each dispatch has its record, written before the send, and its device
-  // activity names the approval.
   expect(done.run.dispatches.map((item) => [item.step, item.state])).toEqual([
     ["load-1", "sent"],
     ["bake", "sent"],
@@ -213,8 +191,6 @@ async function bakeRunJourney(): Promise<void> {
     expect(requireKitchenDevice(devices, sourceKey).work).toEqual({
       state: "idle",
     });
-  // The canvas, the timeline and the positions read one object: the route
-  // gives what the Organisation Actor reads.
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId: organisationId as OrganisationId,
@@ -226,8 +202,6 @@ async function bakeRunJourney(): Promise<void> {
   });
   expect(direct.ok && direct.value).toEqual(done.run);
 
-  // 4. The stock did not change during the run. A viewer cannot record the
-  //    check; an operator records it, and the counter rises through Commerce.
   expect(
     productOf(await readBoard(organisationId, owner.session)).counterPieces,
   ).toBe(8);
@@ -242,9 +216,6 @@ async function bakeRunJourney(): Promise<void> {
   expect(
     productOf(await readBoard(organisationId, owner.session)).counterPieces,
   ).toBe(8);
-  // Commerce makes the change and its answer is lost. The check again with
-  // another count is refused with the count that the stock has; the same
-  // check again is one increase.
   const fault = await loseCommerceAnswers(organisation);
   const lost = await runAction(
     organisationId,
@@ -288,8 +259,6 @@ async function bakeRunJourney(): Promise<void> {
     check: { goodPieces: 8, role: "operator" },
   });
 
-  // 5. A second dispatch with the same identity sends nothing; a second
-  //    delivery of the task on the wire makes no second move.
   const fleet = await kitchenFleet(organisationId);
   const firstTask = sent[0];
   if (firstTask === undefined) throw new Error("No first task");
@@ -316,8 +285,6 @@ async function bakeRunJourney(): Promise<void> {
   expect(afterDuplicate.operations.submit).toBe(1);
   expect(afterDuplicate.tasksStarted).toBe(1);
 
-  // 6. The artifact: the run read, the dispatch records, the receipts and
-  //    the simulator's state.
   const controllerAtEnd = (await controllerState(HOME)).state;
   await pump.stop();
   await gateway.close();

@@ -45,11 +45,9 @@ export type PhysicsFrame = Readonly<{
   workcell: WorkcellView;
   layout: RackLayoutPresentation | null;
   trays: TrayPresentation | null;
-  /** Disposable live samples with the same validated scene mappings. */
   motion?: PersistentPhysicsMotion;
 }>;
 
-/** Model and inspection controls shared by WebGL and CPU presentations. */
 export class PhysicsInspection {
   readonly model: PhysicsModel;
   readonly guide: TaskSpatialGuide;

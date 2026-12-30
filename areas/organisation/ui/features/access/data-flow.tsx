@@ -281,11 +281,6 @@ function DataFlowTargetField(
   }
 }
 
-/**
- * A source is one row: its name, one quiet line (account, action, readers,
- * and "Unavailable" when it is), "Include" for the combined check and
- * "Check destination".
- */
 function renderSource(
   selected: ReadonlySet<string>,
   toggle: (source: AccessControlSourcePolicyView) => void,
@@ -415,7 +410,6 @@ function renderTargetGrantOption(
   );
 }
 
-/** A grant's action and resource, which the server words, in the language. */
 function targetGrantText(grant: AccessControlGrantView): string {
   const language = portalLanguage();
   return `${serverLabel(grant.capability.label, language)} · ${serverLabel(grant.resource.label, language)}`;

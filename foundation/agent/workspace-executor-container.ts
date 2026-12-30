@@ -95,16 +95,8 @@ export class WorkspaceExecutorContainer extends Container<Env> {
   }
 }
 
-/** The envelope's fixed header: an 8-byte big-endian JSON length. */
 const ENVELOPE_HEADER_BYTES = 8;
 
-/**
- * Frames a request and its attachment bytes for the executor's binary path.
- *
- * The bytes sit after the JSON rather than inside it. Base64 in a document
- * inflates by a third and forces both ends to hold the whole payload as a
- * string, which the Worker's memory ceiling does not allow for a real file.
- */
 export function encodeWorkspaceExecutorEnvelope(
   request: WorkspaceExecutorInspectionRequest,
   attachment: Uint8Array,
@@ -122,13 +114,6 @@ export function encodeWorkspaceExecutorEnvelope(
   return envelope;
 }
 
-/**
- * Sends an attachment to the executor's binary path for bounded inspection.
- *
- * The round trip has been exercised against the built image over HTTP; what
- * the local runtime cannot exercise is this call through a Durable Object
- * binding, because those are undefined under workerd in tests.
- */
 async function dispatchWorkspaceAttachmentInspection(
   env: TraceLinkEnv,
   container: WorkspaceExecutorTransport,
@@ -224,7 +209,6 @@ async function dispatchWorkspaceAttachmentInspection(
   };
 }
 
-/** Validates the preparation identity and bounded operation result. */
 export function parseWorkspaceExecutorInspectionResponse(
   rawBody: string,
   request: WorkspaceExecutorInspectionRequest,
@@ -313,8 +297,6 @@ function parseInspectionOperation(
   if (!hasExactKeys(raw, expectedOperationKeys)) {
     return invalidResponse("operation");
   }
-  // Every branch must name the attachment and the bytes it came from; a reply
-  // about some other file is refused, not reinterpreted.
   if (raw.attachmentId !== request.identity.attachmentId) {
     return invalidResponse("operation.attachmentId");
   }

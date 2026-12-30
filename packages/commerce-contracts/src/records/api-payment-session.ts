@@ -1,8 +1,3 @@
-// Plan 78 step 2: the payment provider records that
-// packages/commerce-client reads in src/payment-session.ts. Each
-// schema follows its hand-written reader: exact keys, text of at most 255
-// characters unless a reader names another bound, and a URL rewritten as
-// `new URL(value).toString()`.
 import { Type, type Static } from "typebox";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import { boundedTextSchema, utcTimestampSchema } from "./fields.ts";
@@ -21,7 +16,6 @@ import {
   commercePaymentMethodSchema,
 } from "./payment-bindings.ts";
 
-// The runtime global used below; the package compiles with ES types only.
 declare const URL: new (input: string) => {
   protocol: string;
   hostname: string;
@@ -29,7 +23,6 @@ declare const URL: new (input: string) => {
 
 const text = boundedTextSchema(255);
 
-/** `requireTimestamp` of payment-session.ts: any text `Date.parse` reads. */
 const timestampSchema = Type.Refine(text, isTimestamp, timestampError);
 
 function isTimestamp(value: string): boolean {
@@ -40,7 +33,6 @@ function timestampError(): string {
   return "must be a timestamp";
 }
 
-/** `requireUrl`: HTTPS or localhost, as `new URL(value).toString()`. */
 const urlSchema = Type.Codec(
   Type.Refine(boundedTextSchema(2048), isPaymentUrl, paymentUrlError),
 )
@@ -101,7 +93,6 @@ const commercePaymentPublicConfigurationV1Schema = Type.Union([
       Type.Literal("production"),
     ]),
   }),
-  // KOMOJU Fields reads the card into the session (Plan 98).
   ReadonlyStrictObject({
     provider: Type.Literal("komoju_online"),
     publishableKey: boundedTextSchema(256),
@@ -126,9 +117,6 @@ const commercePaymentPublicSessionV1Schema = Type.Union([
     returnUrl: urlSchema,
     expiresAt: timestampSchema,
   }),
-  // A konbini or Pay-easy voucher that the buyer pays later (Plan 98). A
-  // store whose codes the provider says not to show has no codes: the buyer
-  // uses the provider's instructions page.
   ReadonlyStrictObject({
     kind: Type.Literal("voucher"),
     providerSessionReference: text,
@@ -143,7 +131,6 @@ const commercePaymentPublicSessionV1Schema = Type.Union([
       { maxItems: 6 },
     ),
   }),
-  // The account that a bank transfer pays into (Plan 98).
   ReadonlyStrictObject({
     kind: Type.Literal("bank_details"),
     providerSessionReference: text,
@@ -191,9 +178,6 @@ const commerceInPersonCollectionSessionV1Schema = Type.Union([
     deviceSourceKey: text,
     expiresAt: timestampSchema,
   }),
-  // The Register hands the payment to the Square Point of Sale app on the
-  // same iPad (Plan 90 Phase 3B). The app's answer is a hint; Commerce
-  // settles the attempt only after it reads the payment from Square.
   ReadonlyStrictObject({
     kind: Type.Literal("client_app_handoff"),
     app: Type.Literal("square_point_of_sale"),
@@ -279,12 +263,7 @@ const createCommerceBuyerPaymentSessionV1Schema = ReadonlyStrictObject({
   checkoutRevision: PositiveInteger,
   quoteDigest: text,
   returnUrl: urlSchema,
-  /** The method; `card` when absent (Plan 98). */
   method: Type.Optional(commercePaymentMethodSchema),
-  /**
-   * What the provider needs for some methods. Commerce passes it to the
-   * provider on the first start and keeps none of it.
-   */
   payer: Type.Optional(commerceBuyerPayerV1Schema),
 });
 export type CreateCommerceBuyerPaymentSessionV1 = Static<
@@ -322,10 +301,6 @@ export type CommerceBuyerPaymentSessionV1 = Static<
   typeof commerceBuyerPaymentSessionV1Schema
 >;
 
-/**
- * The buyer ends a payment that is not paid, to pay another way (Plan 98).
- * The engine asks the provider to cancel it first.
- */
 const cancelCommerceBuyerPaymentV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.cancel-buyer-payment.v1"),
   paymentAttemptId: text,
@@ -334,12 +309,6 @@ export type CancelCommerceBuyerPaymentV1 = Static<
   typeof cancelCommerceBuyerPaymentV1Schema
 >;
 
-/**
- * `cancelled`: the payment can bring no money. While the quote lasts, the
- * checkout is quoted again under its next revision; later it ended and its
- * holds went back, so the buyer quotes again. `placed`: the buyer had paid,
- * and the order is placed. `unavailable`: the provider did not answer.
- */
 const commerceBuyerPaymentCancellationV1Schema = Type.Union([
   ReadonlyStrictObject({
     schemaVersion: Type.Literal("commerce.buyer-payment-cancellation.v1"),
@@ -362,7 +331,6 @@ export type CommerceBuyerPaymentCancellationV1 = Static<
 const checkoutPaymentFields = {
   schemaVersion: Type.Literal("commerce.buyer-checkout-payment.v1"),
   checkoutId: text,
-  /** What the payment provider must collect: the total less stored value. */
   amountDue: wireMoneySchema,
   lines: ImmutableArray(
     ReadonlyStrictObject({
@@ -371,10 +339,6 @@ const checkoutPaymentFields = {
       lineTotal: wireMoneySchema,
     }),
   ),
-  /**
-   * What makes the amount due of the line totals: what is added, and the gift
-   * cards and store credit that pay a part of it. None that is zero.
-   */
   charges: ImmutableArray(
     ReadonlyStrictObject({
       kind: Type.Union([
@@ -393,7 +357,6 @@ const payableCheckoutFields = {
   checkoutRevision: PositiveInteger,
   quoteDigest: text,
   quoteExpiresAt: timestampSchema,
-  /** What the buyer can pay with now, and the provider that takes it. */
   methods: ImmutableArray(
     ReadonlyStrictObject({
       method: commercePaymentMethodSchema,
@@ -406,11 +369,6 @@ const payableCheckoutFields = {
   ),
 };
 
-/**
- * Where the payment of a buyer's checkout stands, for the payment frame
- * (Plan 98). It names each state of a checkout, so a page that comes back
- * after a reload, or after a webhook placed the order, reads one answer.
- */
 const commerceBuyerCheckoutPaymentV1Schema = Type.Union([
   ReadonlyStrictObject({
     ...payableCheckoutFields,
@@ -421,7 +379,6 @@ const commerceBuyerCheckoutPaymentV1Schema = Type.Union([
     state: Type.Literal("paying"),
     paymentAttemptId: text,
     method: commercePaymentMethodSchema,
-    /** The provider has the money, and the order is not placed yet. */
     received: Type.Boolean(),
   }),
   ReadonlyStrictObject({
@@ -437,10 +394,6 @@ const commerceBuyerCheckoutPaymentV1Schema = Type.Union([
   ReadonlyStrictObject({
     ...checkoutPaymentFields,
     state: Type.Literal("ended"),
-    /**
-     * `payment_received`: the provider has the money and there is no order.
-     * Staff have the item; the buyer must not pay again.
-     */
     reason: Type.Union([
       Type.Literal("expired"),
       Type.Literal("declined"),
@@ -452,7 +405,6 @@ export type CommerceBuyerCheckoutPaymentV1 = Static<
   typeof commerceBuyerCheckoutPaymentV1Schema
 >;
 
-/** Asks the provider about the payment that the checkout waits for. */
 const refreshCommerceBuyerPaymentV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.refresh-buyer-payment.v1"),
   paymentAttemptId: text,
@@ -461,13 +413,6 @@ export type RefreshCommerceBuyerPaymentV1 = Static<
   typeof refreshCommerceBuyerPaymentV1Schema
 >;
 
-/**
- * What the provider said. `waiting`: the payment is with the buyer or the
- * provider. `no_payment`: no card was charged, so the buyer can enter one.
- * `ended`: the payment can bring no money any more. `settled`: the checkout
- * moved, or the payment is not the one that it waits for. `unavailable`: no
- * answer now.
- */
 const commerceBuyerPaymentRefreshV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.buyer-payment-refresh.v1"),
   answer: Type.Union([
@@ -483,11 +428,6 @@ export type CommerceBuyerPaymentRefreshV1 = Static<
   typeof commerceBuyerPaymentRefreshV1Schema
 >;
 
-/**
- * `parseInPersonCheckoutPaymentCollection` in admin-client.ts: the checkout
- * mutation and, when it is ready, the terminal session that collects it.
- * Its text and timestamps follow the admin readers in wire-readers.ts.
- */
 const commerceInPersonCheckoutPaymentCollectionV1Schema = Type.Union([
   ReadonlyStrictObject({
     schemaVersion: Type.Literal(
@@ -523,7 +463,6 @@ const commerceInPersonCheckoutPaymentCollectionV1Schema = Type.Union([
   }),
 ]);
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceBuyerPaymentSessionV1 = wireRecordParser(
   createCommerceBuyerPaymentSessionV1Schema,
 );

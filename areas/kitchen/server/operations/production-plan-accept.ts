@@ -35,23 +35,12 @@ import { quantityText, textWithUnit } from "../quantity-text";
 import { PRODUCTION_LIST, itemName, openDesk, type Desk } from "./requests";
 import { RECORD_ID } from "./stock-parts";
 
-/**
- * "Accept plan" of the shared production plan of a location (KIT-04), as an
- * operation (FND-12). Each line is a production request that waits, with the
- * quantity that the kitchen will make. The step gives a request that
- * quantity when the plan changed it, then accepts the request. One line can
- * fail while the others pass, so the outcome has a result for each line.
- */
-
-/** A card of more lines than this gives the number of the others. */
 const MAX_FACT_LINES = 8;
-/** An unrelated write of the shop between the read and the command is tried again. */
 const STEP_ATTEMPTS = 3;
 
 const lineSchema = Type.Object(
   {
     requestId: Type.String({ pattern: RECORD_ID }),
-    /** `not_reached`: Commerce gave no answer, and nothing was sent for it. */
     result: Type.Union([
       Type.Literal("accepted"),
       Type.Literal("refused"),
@@ -63,7 +52,6 @@ const lineSchema = Type.Object(
       Type.Literal("quantity_invalid"),
       Type.Null(),
     ]),
-    /** True: this step changed the quantity of the request. */
     revised: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -92,10 +80,6 @@ const inputSchema = Type.Object(
           quantity: Type.String({
             pattern: "^(0|[1-9][0-9]{0,8})(\\.[0-9]{1,6})?$",
           }),
-          /**
-           * The revision of the request that a page showed. Null: the caller
-           * saw no revision, and the card shows the request of now.
-           */
           requestRevision: orNull(Type.Integer({ minimum: 1 })),
         },
         { additionalProperties: false },
@@ -187,7 +171,6 @@ function sameQuantity(left: Quantity, right: Quantity): boolean {
   );
 }
 
-/** The quantity of a line in the unit of its request. Null: not a quantity of it. */
 function plannedQuantity(
   text: string,
   unit: Quantity["unit"],
@@ -211,12 +194,6 @@ type Step = Readonly<{
   first: Found;
 }>;
 
-/**
- * One command for one request. Its id comes from the key of the call, so the
- * same call again gets the receipt of the first run. Null: another write
- * moved the request first. An engine that gives no answer possibly made the
- * change: the error tells the gate that the end is not known.
- */
 async function send(
   context: OperationContext<Env>,
   desk: Desk,
@@ -259,7 +236,6 @@ async function send(
   return null;
 }
 
-/** Gives the request its planned quantity when that differs, then accepts it. */
 async function acceptLine(
   context: OperationContext<Env>,
   desk: Desk,
@@ -281,14 +257,11 @@ async function acceptLine(
     return end("refused", "request_changed", false);
   const planned = plannedQuantity(line.quantity, fields.quantity.unit);
   if (planned === null) return end("refused", "quantity_invalid", false);
-  // A second run of the call finds the request as its first run left it.
   if (fields.status === "accepted" && sameQuantity(planned, fields.quantity))
     return end("accepted", null, false);
   if (fields.status !== "requested")
     return end("refused", "request_changed", false);
   const asPlanned = sameQuantity(planned, fields.quantity);
-  // Another writer changed the request after the page read it. A request
-  // that has the planned quantity already is what the person asked for.
   if (
     !asPlanned &&
     line.requestRevision !== null &&
@@ -322,11 +295,6 @@ async function acceptLine(
     : end("accepted", null, revised);
 }
 
-/**
- * Accepted lines and lines of requests that are gone leave the plan, so the
- * open pages stop showing them. A failure leaves them: the page shows only
- * the requests that wait.
- */
 async function clearSettled(
   context: OperationContext<Env>,
   locationId: string,
@@ -354,9 +322,7 @@ async function clearSettled(
       through: context.actor.through,
     });
     if (cleared.ok) return;
-  } catch {
-    // Reported below.
-  }
+  } catch {}
   traceWarn("inventory.production_plan_clear_deferred", {
     requestId: newRequestId(),
     organisation_id: context.scope.organisationId,
@@ -386,17 +352,14 @@ export const productionPlanAccept = defineOperation({
   subject: ({ locationId }) => ({ type: "production_plan", id: locationId }),
   authority: {
     capability: CAPABILITY_KEYS.commerceStockRequestChange,
-    // The page lets an operator accept the plan.
     role: "operator",
     readRole: "viewer",
   },
-  // Ids and quantities: the input holds no text.
   content: {
     scope: "kitchen:production-plan",
     reaches: "organisation",
     readers: "asker",
   },
-  // The kitchen plans its day from an accepted request, and no step takes it back.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -424,7 +387,6 @@ export const productionPlanAccept = defineOperation({
     const facts: OperationFact[] = waiting
       .slice(0, MAX_FACT_LINES)
       .map(({ line, entry, fields }) => {
-        // The name of the item is text of a person: it is in the value.
         const name = `${itemName(desk, entry.itemId)} (${fields.neededBy.slice(0, 10)})`;
         const { unit } = fields.quantity;
         return {
@@ -493,7 +455,6 @@ export const productionPlanAccept = defineOperation({
     }
     const accepted = count(results, "accepted");
     const notReached = count(results, "not_reached");
-    // Commerce gave no answer for the first request: nothing was sent.
     if (notReached === results.length) return { kind: "unavailable" };
     if (accepted > 0 || results.some(({ revised }) => revised))
       await queueCommerceFeed(context.env, {

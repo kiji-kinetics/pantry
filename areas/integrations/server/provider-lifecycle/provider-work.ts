@@ -1,8 +1,3 @@
-/**
- * The reads of the provider work that holds a relocation (Refactor 17):
- * the connection attempts in flight and the provider cleanups. The Worker
- * registers them for the Actor runtime (`worker-ports.ts`).
- */
 import type { ProviderWorkReads } from "@kiji-kinetics/actor-runtime/data/provider-work-reads";
 
 export const PROVIDER_WORK_READS: ProviderWorkReads = {
@@ -28,11 +23,6 @@ export const PROVIDER_WORK_READS: ProviderWorkReads = {
       .first()) !== null,
 };
 
-/**
- * The provider work that holds the regional freeze of a placement: each
- * text is a condition of the freeze statement of tenancy on its
- * `organisation_placement` row.
- */
 export const PROVIDER_WORK_FREEZE_HOLDS = [
   `EXISTS (SELECT 1 FROM provider_connection_attempt attempt
     WHERE attempt.organisation_id = organisation_placement.organisation_id

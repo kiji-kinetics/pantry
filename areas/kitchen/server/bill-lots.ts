@@ -1,9 +1,3 @@
-// The lots that a supplier's bill pays for (Plan 110 phase 3). Books reads
-// the lots of a supplier's items with no invoice cost, and a confirmed bill
-// writes the invoice cost of the lots that the person named, so a person
-// enters a bill one time. The Worker wires these two functions to the port
-// `booksBillLots` of Books. A lot keeps its whole received quantity as the
-// invoiced quantity, in the base unit of its item.
 import {
   createCommerceClient,
   createCommerceEntityPlaneClient,
@@ -28,7 +22,6 @@ type Reach = Readonly<{
   organisationId: OrganisationId;
 }>;
 
-/** A lot with no invoice cost, of an item that a supplier sells. */
 type KitchenBillLot = Readonly<{
   supplierId: string;
   lotId: string;
@@ -39,7 +32,6 @@ type KitchenBillLot = Readonly<{
   baseUnit: string;
 }>;
 
-/** The costs read of the shop, or null for a shop with no merchant. */
 async function readCosts(reach: Reach) {
   const binding = await resolveCurrentOrganisationCommerceMerchantBinding({
     db: reach.db,
@@ -72,7 +64,6 @@ async function readCosts(reach: Reach) {
   return read.ok ? ({ ok: true, value: read.value } as const) : read;
 }
 
-/** The lots with no invoice cost of each supplier's items, the newest first. */
 function openLotsOf(overview: CostsOverview): KitchenBillLot[] {
   const items = new Map(overview.items.map((item) => [item.id, item]));
   return (overview.lots ?? [])
@@ -98,7 +89,6 @@ function openLotsOf(overview: CostsOverview): KitchenBillLot[] {
     .toSorted((left, right) => right.receivedAt.localeCompare(left.receivedAt));
 }
 
-/** The lots that a bill can pay for, of every supplier of the shop. */
 export async function readBillLots(
   reach: Reach,
 ): Promise<Result<readonly KitchenBillLot[], "commerce_unavailable">> {
@@ -124,13 +114,6 @@ type BillLotCostsResult = Result<
   "commerce_unavailable" | "lot_not_open" | "lot_cost_changed"
 >;
 
-/**
- * Writes the invoice cost of each lot that a bill names: a lot of the
- * supplier's items with no invoice cost, or a lot that this bill already
- * priced the same way (a repeat). The lot keeps its received quantity. After
- * the writes, also after a refusal between two lots, the open Costs pages
- * hear one `changed` frame.
- */
 export async function writeBillLotCosts(
   input: BillLotCostsWrite,
 ): Promise<BillLotCostsResult> {

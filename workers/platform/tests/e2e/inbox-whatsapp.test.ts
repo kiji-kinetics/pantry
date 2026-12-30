@@ -72,7 +72,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
     ),
   );
 
-  // No grant: the list names the number's grant and holds no customer text.
   const refused = await readList(fixture.owner);
   expect(JSON.stringify(refused)).not.toContain(CUSTOMER_TEXT);
   expect(refused.whatsapp).toMatchObject({ kind: "read", conversations: [] });
@@ -86,7 +85,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(JSON.stringify(refusal)).not.toContain(CUSTOMER_TEXT);
   expect(refusal).toMatchObject({ error: "whatsapp_read_permission_required" });
 
-  // The prompt's own grant target works through the Access routes.
   const permission =
     refused.whatsapp.kind === "read" ? refused.whatsapp.refused : null;
   expect(permission).toMatchObject({
@@ -95,7 +93,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
   });
   await allow(fixture.owner, permission);
 
-  // With the grant, the row names the customer's question and who must act.
   const listed = await readList(fixture.owner);
   if (listed.whatsapp.kind !== "read") throw new Error(listed.whatsapp.kind);
   expect(listed.whatsapp.refused).toBeNull();
@@ -109,7 +106,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
     },
   ]);
 
-  // Approval sends the exact version once. A stale digest sends nothing.
   const preview = await json(
     await control(fixture.owner, "GET", `whatsapp-replies/${PROPOSAL_ID}`),
   );
@@ -138,25 +134,20 @@ async function inboxWhatsAppJourney(): Promise<void> {
     state: "agent_handled",
   });
 
-  // The person takes over. The composer's reply goes once, under their name.
   const taken = await caseStep(fixture, "take_over");
   expect(taken.status, await taken.clone().text()).toBe(200);
   expect(await taken.json()).toMatchObject({
     outcome: { caseId: fixture.caseId, changed: true },
   });
-  // A second press finds the person at work and writes nothing.
   expect(await json(await caseStep(fixture, "take_over"))).toMatchObject({
     outcome: { changed: false },
   });
-  // The person gives the conversation back to the agent and takes it again.
-  // Each step is an operation of the Inbox (FND-12).
   expect(await json(await caseStep(fixture, "return_to_agent"))).toMatchObject({
     outcome: { changed: true },
   });
   expect(conversationOf(await readList(fixture.owner))).toMatchObject({
     ownership: "agent_active",
   });
-  // The agent answers the customer again, as the setting of the number says.
   await expect.poll(() => sends.length, { timeout: 30_000 }).toBe(2);
   expect(sends[1]).toContain(CUSTOMER_ID);
   expect(await json(await caseStep(fixture, "return_to_agent"))).toMatchObject({
@@ -179,7 +170,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(sends).toHaveLength(3);
   expect(sends[2]).toContain(PERSON_REPLY);
 
-  // The agent setting changes only its own fields, and a bad value is refused.
   const invalid = await control(
     fixture.owner,
     "POST",
@@ -208,7 +198,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
     relevantMessageTopics: "Bakery orders",
   });
 
-  // After the window, the send is refused and Meta receives nothing.
   await runInDurableObject(fixture.connector, closeWindow.bind(null, fixture));
   await fixtureDatabase()
     .prepare(
@@ -225,7 +214,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(JSON.stringify(await late.json())).not.toContain('"kind":"sent"');
   expect(sends).toHaveLength(3);
 
-  // A closed window lists without text. Pantry holds none for it.
   const closed = await readList(fixture.owner);
   expect(conversationOf(closed)).toMatchObject({
     preview: null,
@@ -233,9 +221,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
   });
   expect(JSON.stringify(closed)).not.toContain(CUSTOMER_TEXT);
 
-  // The owner closes the conversation (the operation `whatsapp_case.close`).
-  // A second press changes nothing, and a closed conversation takes no other
-  // step. A conversation that does not exist answers as one.
   expect(await json(await caseStep(fixture, "close"))).toMatchObject({
     outcome: { caseId: fixture.caseId, changed: true },
   });
@@ -256,9 +241,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
   expect(unknown.status).toBe(404);
   expect(sends).toHaveLength(3);
 
-  // The owner turns the agent of the number off (the operation
-  // `whatsapp_account.turn_off`, FND-12). People then answer alone, and a
-  // second press changes nothing.
   const turnOff = () =>
     control(fixture.owner, "POST", "operations/whatsapp_account.turn_off", {
       input: { accountId: fixture.integrationAccountId },
@@ -279,8 +261,6 @@ async function inboxWhatsAppJourney(): Promise<void> {
   });
 }
 
-// A person rejects the agent's draft, and the customer writes again in the
-// same conversation. The new message joins the Case, and the Inbox shows it.
 it(
   "admits a customer's new message into an open Case and lists it in the Inbox",
   newMessageJourney,
@@ -290,7 +270,6 @@ it(
 async function newMessageJourney({ task }: TestContext): Promise<void> {
   const fixture = await customerWritesAgain();
   const listed = await readList(fixture.owner);
-  // The agent's turn is due, so the conversation is the agent's.
   expect(conversationOf(listed)).toMatchObject({
     caseId: fixture.caseId,
     preview: SECOND_TEXT,
@@ -300,10 +279,6 @@ async function newMessageJourney({ task }: TestContext): Promise<void> {
   task.meta.inboxWhatsAppUnanswered = { listed: conversationOf(listed) };
 }
 
-// The model provider fails, so the agent cannot answer the customer's new
-// message. After the bounded turn attempts the operator is told what
-// happened, in the operations channel, and the Inbox lists the customer
-// under "Waiting for you", not under "The agent answered".
 it(
   "tells the operator that the agent could not answer when its turn attempts run out, and lists the customer as waiting",
   unansweredJourney,
@@ -329,19 +304,15 @@ async function unansweredJourney({ task }: TestContext): Promise<void> {
   );
   const fixture = await customerWritesAgain();
 
-  // Each turn fails; the Case waits for its next attempt.
   for (let attempt = 1; attempt <= 3; attempt += 1) await runDueTurn(fixture);
   expect(modelCalls).toBeGreaterThanOrEqual(3);
 
-  // One notice tells the operator that the agent could not answer, not that
-  // a draft passed the 24-hour window. It quotes no customer text.
   expect(notices).toHaveLength(1);
   const notice = notices[0] ?? "";
   expect(notice).toContain("could not answer");
   expect(notice).not.toContain("24-hour service window");
   expect(notice).not.toContain(SECOND_TEXT);
 
-  // No agent reply comes, so a person must answer the customer.
   const listed = await readList(fixture.owner);
   expect(conversationOf(listed)).toMatchObject({
     caseId: fixture.caseId,
@@ -361,10 +332,6 @@ async function unansweredJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-// The agent answers until the number's daily token budget is gone. The
-// next customer message pauses the number, the operator is told once, and
-// the customer waits for a person. When the UTC day ends the pause ends by
-// itself, and the agent answers that customer with no operator step.
 it(
   "pauses the agent when the daily budget runs out, and answers the waiting customer when the UTC day ends",
   budgetJourney,
@@ -378,7 +345,6 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
   network.use(
     http.post("https://openrouter.ai/api/v1/chat/completions", () => {
       modelCalls += 1;
-      // Each turn proposes one reply, then ends: 50 tokens a turn.
       return modelCalls % 2 === 1
         ? openRouterToolCall(
             "whatsapp_reply_propose",
@@ -409,13 +375,10 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
   );
   const fixture = await customerWritesAgain({ dailyAgentTokenBudget: 50 });
 
-  // The agent answers the second message. That turn uses the day's budget.
   await runDueTurn(fixture);
   expect(sends).toHaveLength(1);
   expect(sends[0]).toContain("Agent reply 1");
 
-  // The third message finds no budget: the number pauses and tells the
-  // operator once, and the customer waits for a person.
   await customerWrites(fixture, "wamid.P83_THIRD", THIRD_TEXT);
   await runDueTurn(fixture);
   expect(sends).toHaveLength(1);
@@ -427,8 +390,6 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
     state: "no_reply_yet",
   });
 
-  // The UTC day ends. The pause ends with it, and the agent answers the
-  // waiting customer. No operator resumed the number.
   await runInDurableObject(fixture.connector, endBudgetDay);
   await runAlarmHandler(fixture.connector);
   expect(sends).toHaveLength(2);
@@ -438,7 +399,6 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
     state: "agent_handled",
   });
 
-  // Billing shows both answers. A customer asked, so no member has the use.
   const use = await readOnPage(
     { organisationId: ORGANISATION_ID, session: fixture.owner },
     "ai_use.read",
@@ -460,9 +420,6 @@ async function budgetJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-// Four more customers write in the same minute. One wake of the Connector
-// answers only some of them; the others get their answer from the next wakes,
-// each one time, and nobody writes again.
 it(
   "answers five customers who write at the same time, each one time",
   rushJourney,
@@ -518,10 +475,6 @@ async function rushJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-// A release removes the model that the number's earlier turn ran on. The
-// customer's next message gets its answer from the current default model:
-// each agent turn runs in a Session of its own, on the Organisation's route
-// at the time of the turn.
 it(
   "answers a customer on the default model after the model of an earlier turn left the list",
   removedModelJourney,
@@ -549,7 +502,6 @@ async function removedModelJourney({
       "https://openrouter.ai/api/v1/chat/completions",
       async ({ request }) => {
         models.push(record(await request.json()).model);
-        // Each turn proposes one reply, then ends.
         return models.length % 2 === 1
           ? openRouterToolCall(
               "whatsapp_reply_propose",
@@ -579,8 +531,6 @@ async function removedModelJourney({
   expect(sends).toHaveLength(1);
   expect(sends[0]).toContain("Agent reply 1");
 
-  // The release: the model has no adapter any more, and the route runs the
-  // code default.
   delete adapters[REMOVED_MODEL];
   delete env.PANTRY_PLATFORM_PI_MODEL;
   await customerWrites(fixture, "wamid.P83_REMOVED_THIRD", THIRD_TEXT);
@@ -604,7 +554,6 @@ async function removedModelJourney({
   };
 }
 
-/** Runs the Case's due agent turn now, in the Connector's alarm. */
 async function runDueTurn(fixture: Fixture): Promise<void> {
   await runInDurableObject(
     fixture.connector,
@@ -613,11 +562,6 @@ async function runDueTurn(fixture: Fixture): Promise<void> {
   await runAlarmHandler(fixture.connector);
 }
 
-/**
- * What the end of the UTC day changes for the Connector: today's token use
- * becomes yesterday's, and each time that falls due by the end of the day
- * is due now.
- */
 function endBudgetDay(_actor: unknown, state: DurableObjectState): void {
   const sql = state.storage.sql;
   const now = Date.now();
@@ -675,10 +619,6 @@ async function customerWrites(
   expect(accepted, JSON.stringify(accepted)).toMatchObject({ ok: true });
 }
 
-/**
- * The fixture's conversation after its owner can read the number, rejects
- * the agent's draft, and the customer sends a second message.
- */
 async function customerWritesAgain(
   options: Readonly<{
     dailyAgentTokenBudget?: number;
@@ -707,7 +647,6 @@ async function customerWritesAgain(
   return fixture;
 }
 
-/** Moves the Case's next agent turn to now, as its wait would. */
 function makeTurnDue(
   caseId: string,
   _actor: unknown,
@@ -739,7 +678,6 @@ async function closeWindow(
   );
 }
 
-/** What the permission prompt does when a person allows the read. */
 async function allow(
   session: IssuedControlSession,
   permission: unknown,
@@ -753,7 +691,6 @@ async function allow(
   await createGrant(ORGANISATION_ID, session, record(allowed.grant));
 }
 
-/** One step of a conversation, as the Inbox sends it: an operation. */
 function caseStep(
   fixture: Fixture,
   step: "take_over" | "return_to_agent" | "close",

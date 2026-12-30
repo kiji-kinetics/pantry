@@ -73,7 +73,6 @@ describe("NF9 checkpoint lineage classification", function checkpointClassificat
 
   test("classifies a persisted backend against the selected active manifest", function classifiesCrossBackend() {
     const checkpoint = currentCheckpoint();
-    // A checkpoint of the retired Codex harness starts a fresh Pi lineage.
     expect(
       classifyHarnessCheckpoint({
         checkpoint: { ...checkpoint, backendId: "codex" },

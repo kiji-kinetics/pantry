@@ -41,7 +41,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-// The rack translation moves the table-to-rack destination of the Robot cell.
 const RACK = COLD_CELL.skills["table-to-rack"];
 const reviewed: unique symbol = Symbol("reviewed rack placement");
 export type RackPlacementFit = Readonly<{ checks: readonly FitFinding[] }> &
@@ -189,7 +188,6 @@ export async function prepareRackLayout(
   };
 }
 
-/** Use the verified fixture's individual solids; a rack envelope includes empty space. */
 export function rackPlacementFit(layout: PhysicsLayout): RackPlacementFit {
   const text = MESSAGES[portalLanguage()];
   const [x, y] = rackOffset(layout);

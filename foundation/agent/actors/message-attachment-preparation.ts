@@ -28,12 +28,6 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * The executor branch is a pre-model operation. Its lease and allocation are
- * owned by the turn, while its request identity remains separate from the
- * model's Code Mode execution.
- */
-
 export type AttachmentPreparationLimit =
   | "platform_capacity"
   | "budget_not_admitted"
@@ -490,10 +484,7 @@ async function cancelPreparationAllocation(
       reason,
       now: Date.now(),
     });
-  } catch {
-    // The original failure remains the useful result. Lease expiry is the
-    // authority's recovery path if compensation itself is unavailable.
-  }
+  } catch {}
 }
 
 function invocationOutcome(

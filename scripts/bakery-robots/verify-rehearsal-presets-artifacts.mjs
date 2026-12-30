@@ -9,8 +9,6 @@ import {
 } from "../../packages/production-simulation/src/recipes/bakery/production-workcells.ts";
 import { simulateProduction } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
 
-// Verifies the files downloaded by verify-rehearsal-presets-browser.js through
-// the rehearsal and production parsers and the production scheduler.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const evidence = resolve(
   process.argv[2] ?? join(root, "output/playwright/plan42f-rehearsal-presets"),

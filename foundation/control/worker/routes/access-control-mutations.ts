@@ -755,8 +755,6 @@ async function resolveGrantTargetSelection(
         });
         if (!authority.ok)
           return { ok: false, error: "access_grant_target_unavailable" };
-        // A Pantry Commerce proposal grant names one published record, or the
-        // whole shop when an agent's permission request asks for it.
         if (
           (authority.value.provider === "commerce" &&
             resourceScope !== "*") ||
@@ -938,8 +936,6 @@ function parseCreateGrantTargetSelection(
       return hasExactKeys(value, ["kind", "capabilityRef"])
         ? { kind: "platform", capabilityRef }
         : null;
-    // Only the lists that an agent may ask to read; the Access page offers
-    // no list reads.
     case "commerce_list":
       return hasExactKeys(value, ["kind", "capabilityRef", "listId"]) &&
         isAgentPermissionListRead(value.listId)
@@ -1119,7 +1115,6 @@ async function publishCurrentPolicy(
   }
 }
 
-/** The answer of a grant that was created or revoked. */
 function accessGrantMutationResponse(
   changed: Result<AccessGrantMutationResult, AccessGrantMutationError>,
 ): Response {

@@ -83,11 +83,6 @@ type SlackThreadCredentialRoute = Awaited<
 
 type SlackClaim = ConnectorCaseWorkClaim<SlackCaseCommand>;
 
-/**
- * Slack as a channel of the Connector. Slack messages are the Connector's
- * Case work, and Slack threads take its Case outputs. A Slack turn streams
- * its answer into its thread, and a reply can steer it while it streams.
- */
 export class SlackConnectorChannel
   implements
     ChannelAdapter,
@@ -98,17 +93,8 @@ export class SlackConnectorChannel
 
   readonly codec = SLACK_CASE_WORK;
 
-  /**
-   * The Session of each Slack turn that streams now, by turn id. A reply to a
-   * busy Case can steer that turn (Plan 71). It lives in memory: after a
-   * restart, replies wait for the next turn as before.
-   */
   private readonly liveTurns = new Map<string, LiveCaseTurn>();
 
-  /**
-   * The start of each side Case that runs now, by proposal (Plan 74). A
-   * second click waits for the first start, so one start posts one thread.
-   */
   private readonly sideCaseStarts = new Map<
     string,
     Promise<SlackSideCaseStartOutcome>
@@ -136,11 +122,6 @@ export class SlackConnectorChannel
     );
   }
 
-  /**
-   * The message used every attempt. Its thread is told one time, and the
-   * message is then settled as rejected. A thread that already holds the
-   * failure text of the turn's own stream gets no second post.
-   */
   async tellAttemptsExhausted(
     claim: SlackClaim,
     work: Variant<SlackClaim["work"], "exhausted_notice">,
@@ -163,7 +144,6 @@ export class SlackConnectorChannel
     });
     if (streamFailurePosted)
       return { kind: "rejected", reason: CASE_WORK_ATTEMPTS_EXHAUSTED };
-    // A partial answer stops streaming before the notice follows it.
     await stopOpenConnectorSlackStream({
       sql: storage.sql,
       env,
@@ -177,7 +157,6 @@ export class SlackConnectorChannel
     );
     if (notice.kind === "completed")
       return { kind: "rejected", reason: CASE_WORK_ATTEMPTS_EXHAUSTED };
-    // A later claim posts the notice, unless this one was the last.
     if (notice.kind === "retry" && !work.final) return notice;
     traceWarn("connector.case_work_exhausted_notice_undelivered", {
       requestId: command.requestId,
@@ -193,12 +172,6 @@ export class SlackConnectorChannel
     );
   }
 
-  /**
-   * A reply may steer the running turn of its Case when the turn's requester
-   * sent it, in the same thread, with text and no files. An edit changes an
-   * earlier message and waits for the next turn. Work that Pantry queued for
-   * the person waits too: its authority is read again when it runs.
-   */
   replyMaySteer(reply: SlackCaseCommand, running: SlackCaseCommand): boolean {
     return (
       reply.principalId === running.principalId &&
@@ -220,11 +193,6 @@ export class SlackConnectorChannel
     };
   }
 
-  /**
-   * Ingress shows "is thinking…" for each message that it accepts. A reply
-   * that steered a turn gets no answer of its own, so nothing clears that
-   * status: clear it once the turn has read the reply. Never rejects.
-   */
   async steerPlaced(command: SlackCaseCommand): Promise<void> {
     const { env } = this.host;
     const identity = resolveConfiguredSlackInstallationIdentity({
@@ -290,10 +258,6 @@ export class SlackConnectorChannel
     completeConnectorSlackDelivery(sql, delivery, receipt);
   }
 
-  /**
-   * Start a side Case. A start waits for the start before it of the same
-   * proposal, which it then repeats.
-   */
   async startSideCase(
     context: Parameters<typeof startSlackSideCase>[0],
     input: Parameters<typeof startSlackSideCase>[1],
@@ -320,12 +284,6 @@ export class SlackConnectorChannel
     );
   }
 
-  /**
-   * This Connector as its own drain uses it for one item. The drain holds the
-   * scope admitted for that item against the directory, so these calls do not
-   * resolve the scope again. Each reads the regional fence and the local
-   * barrier immediately before its write.
-   */
   private caseWorkConnector(
     scope: OrganisationExecutionScope,
   ): OngoingCaseWalkingConnector {
@@ -402,7 +360,6 @@ export class SlackConnectorChannel
       sessionId: input.sessionId,
       sessionRoute: input.sessionRoute,
     });
-    // A reply that waits for this Case may steer the turn now.
     this.host.wakeCaseWorkDrain();
     let result: Awaited<ReturnType<typeof streamConnectorCaseTurn>>;
     try {
@@ -417,9 +374,6 @@ export class SlackConnectorChannel
     } finally {
       this.liveTurns.delete(input.turnId);
     }
-    // A stream that returns a result read the fence after its last wait and
-    // has only written this Connector's storage since. Export can still close
-    // local admission in between.
     if (result.ok && !actorExecutionAdmissionOpen(storage.sql))
       return {
         ok: false,
@@ -429,10 +383,8 @@ export class SlackConnectorChannel
   }
 }
 
-/** The later start repeats the work of an earlier one that failed. */
 function ignoreEarlierSideCaseStart(): void {}
 
-/** The command with the placement of the scope that runs it. */
 function commandAtPlacement(
   command: SlackCaseCommand,
   scope: OrganisationExecutionScope,

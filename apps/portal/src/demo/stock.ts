@@ -38,8 +38,6 @@ import { salesBetween } from "./sales";
 import type { DemoShop } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
-/* Stock, recipes and costs of the demo shop. */
-
 const TEXT = demoText(
   defineMessages({
     en: { variant: "Default", bakes: "Baked goods", drinks: "Drinks" },
@@ -51,7 +49,6 @@ const LOCATION = LOCATIONS.shop;
 type Place = (typeof LOCATIONS)[keyof typeof LOCATIONS];
 type ProductLink = InventoryData["untrackedProducts"][number];
 
-/** What the finished goods rows call an item that is below its level. */
 function productStatus(item: DemoItem, counter: number): StockStatus {
   if (counter === 0) return "out";
   return counter <= Math.floor((item.level ?? 0) / 4) ? "low" : "healthy";
@@ -78,7 +75,6 @@ function productLink(item: DemoItem) {
   };
 }
 
-/** A product off the menu has no photo yet. */
 function offMenuLink(product: OffMenuProduct) {
   return {
     productId: product.productId,
@@ -97,10 +93,6 @@ function offMenuLink(product: OffMenuProduct) {
   };
 }
 
-/**
- * The balance of a position with no reorder point and no target. `count` is
- * null for a position that nobody counted.
- */
 function plainBalance(
   inventoryItemId: string,
   name: string,
@@ -139,7 +131,6 @@ function productRow(shop: DemoShop, item: DemoItem): StockRow {
     locationId: LOCATION.id,
     name: item.title,
     location: LOCATION.name,
-    // The counter holds what a buyer can take; a held piece waits behind it.
     onHand: pieces(counter + history.reserved),
     allocated: pieces(history.reserved),
     available: pieces(counter),
@@ -155,7 +146,6 @@ function productRow(shop: DemoShop, item: DemoItem): StockRow {
   };
 }
 
-/** The states of a product row that no menu item has. */
 function offMenuRows(shop: DemoShop): readonly StockRow[] {
   const packedAt = shop.dayStart - 9 * HOUR;
   return [
@@ -229,7 +219,6 @@ function supplyRow(shop: DemoShop, entry: DemoSupply): StockRow {
   };
 }
 
-/** The store room holds some days of the dry goods and the packaging. */
 function backStockRows(shop: DemoShop): readonly StockRow[] {
   return SUPPLIES.flatMap((entry): StockRow[] => {
     const { supply } = entry;
@@ -342,23 +331,17 @@ export function inventory(shop: DemoShop): InventoryData {
   };
 }
 
-/** The shop bakes small trays, so that little of a day's bake stays unsold. */
 function trayPieces(item: DemoItem): number {
   if (item.slug === "hotcake_financier") return 1;
   return item.slug.startsWith("financier_") ? 6 : 2;
 }
 
-/** An ingredient of a recipe: a supply, or a part that the shop makes. */
 type RecipeIngredient = Readonly<{
   inventoryItemId: string;
   name: string;
   unit: "gram" | "milliliter" | "each";
 }>;
 
-/**
- * What one tray or one drink of `item` makes, and what it uses. A part comes
- * first, and its ingredients leave the amounts of the recipe.
- */
 export function recipeAmounts(item: DemoItem) {
   const { supply } = item.item;
   const batch = supply.kind === "stocked" ? supply.batchYield : 1;
@@ -369,7 +352,6 @@ export function recipeAmounts(item: DemoItem) {
     scale: 3,
   });
   const parts = PARTS.filter((part) => part.perPiece(item) > 0);
-  /** The amount of a supply that the parts of one batch hold. */
   const inParts = (inventoryItemId: string): number =>
     parts.reduce(
       (sum, part) =>
@@ -399,7 +381,6 @@ type Quantity = Readonly<{
   unit: RecipeIngredient["unit"];
 }>;
 
-/** One recipe revision of the demo shop, as the engine gives it. */
 function recipeRevision(
   input: Readonly<{
     recipeId: string;
@@ -461,7 +442,6 @@ function recipe(item: DemoItem): object {
   });
 }
 
-/** The recipe of a part: one batch, from the supplies of the shop. */
 function partRecipe(part: DemoPart): object {
   return recipeRevision({
     recipeId: part.recipeId,
@@ -486,7 +466,6 @@ function partRecipe(part: DemoPart): object {
   });
 }
 
-/** Each recipe of the shop: what it sells, then the parts. */
 function recipes(): readonly object[] {
   return [...ITEMS.map(recipe), ...PARTS.map(partRecipe)];
 }
@@ -518,7 +497,6 @@ function recipeCollection(): object {
   };
 }
 
-/** The pieces of each item that the shop sold on each of the last 28 days. */
 function unitsByWeekday(): ReadonlyMap<string, readonly number[]> {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -535,7 +513,6 @@ function unitsByWeekday(): ReadonlyMap<string, readonly number[]> {
   return units;
 }
 
-/** A supply as Costs & margins reads it: its pack price and its stock. */
 function supplyCostItem({
   supply,
   name,
@@ -582,7 +559,6 @@ function costsOverview(): object {
     includedTaxSource: "checkout_profile",
     recipes: recipes(),
     items: [
-      // A part has no supplier price: its cost comes from its recipe.
       ...PARTS.map((part) => ({
         id: part.inventoryItemId,
         merchantCode: "",

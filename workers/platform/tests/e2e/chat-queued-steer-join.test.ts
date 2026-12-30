@@ -12,11 +12,6 @@ import {
   timelineOf,
 } from "./chat-queued-steer-support";
 
-/**
- * A message that waits because the turn could not take it at that moment joins
- * the turn when the owner steers it: the turn continues and reads it, with no
- * second turn.
- */
 it(
   "joins a queued message to the running turn when the turn can take it",
   steerJoinsJourney,
@@ -37,7 +32,6 @@ async function steerJoinsJourney(test: TestContext): Promise<void> {
       ),
   );
   await send(owner, route, conversationId, "message", "first", QUESTION, TAB);
-  // The turn has no running harness yet, so the message waits.
   await send(owner, route, conversationId, "next", "urgent", URGENT, TAB);
   expect(await queuedRequests(owner, conversationId)).toEqual([
     "request_urgent",
@@ -61,7 +55,6 @@ async function steerJoinsJourney(test: TestContext): Promise<void> {
   const timeline = await timelineOf(owner, conversationId);
   expect(textsOf("user", timeline)).toEqual([QUESTION, URGENT]);
   expect(timeline.filter(isCancellation)).toHaveLength(0);
-  // One turn: the second model request carries the message.
   expect(model.requests).toHaveLength(2);
   expect(JSON.stringify(model.requests[1])).toContain(URGENT);
 

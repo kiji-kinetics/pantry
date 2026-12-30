@@ -24,7 +24,6 @@ import { readMemberCommerceGraph } from "./graph";
 
 const DELIVERIES = 60;
 
-/** The purchases of the shop with their delivery, as Purchasing lists them. */
 export const stockDeliveriesRead = defineRead({
   id: "stock_deliveries.read",
   title: { en: "Deliveries of stock", ja: "仕入れの納品" },
@@ -42,7 +41,6 @@ export const stockDeliveriesRead = defineRead({
   ),
   subject: () => ({ type: "stock_deliveries", id: null }),
   view: Type.Object({
-    /** False: no admin turned purchasing on, so Pantry knows no delivery. */
     purchasing: Type.Boolean(),
     ...boundedList(
       "deliveries",
@@ -101,7 +99,6 @@ export const stockDeliveriesRead = defineRead({
       merchant.value.client.readStockSnapshot(merchant.value.merchantId),
     ]);
     if (!page.ok)
-      // A shop that has not turned purchasing on has no list to read.
       return (await isCommerceListPublished({
         env: context.env,
         organisationId: context.scope.organisationId,
@@ -152,7 +149,6 @@ export const stockDeliveriesRead = defineRead({
   },
 });
 
-/** A delivery with no day comes after each one with a day. */
 function nearestFirst(
   left: Readonly<{ expectedAt: string | null }>,
   right: Readonly<{ expectedAt: string | null }>,

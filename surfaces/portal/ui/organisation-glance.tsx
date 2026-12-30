@@ -8,14 +8,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { readWaitingApprovals } from "./pages/home-attention";
 
-/*
- * One line for each shop on the Organisations page: if it is open (the Café
- * area), what it sold today (the Commerce area), and how many approvals wait
- * (Today). Each part reads its fact one time when the page opens, as its own
- * page would, and writes nothing. A fact that the person may not read is not
- * on the line.
- */
-
 const MESSAGES = defineMessages({
   en: {
     approvalsWait: (count: number) =>
@@ -26,7 +18,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The line of one Organisation on the Organisations page. */
 export function renderOrganisationGlance(
   organisation: OrganisationListItem,
 ): React.ReactNode {
@@ -52,10 +43,6 @@ function OrganisationGlance(
   );
 }
 
-/**
- * The line itself: the facts of the areas in their order, and the approvals
- * that wait; null for approvals that are not read.
- */
 export function OrganisationGlanceLine(
   props: Readonly<{
     open: React.ReactNode;

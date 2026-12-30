@@ -1,16 +1,3 @@
-// Refactor 15, refactor 11: the credentials of a merchant and its close.
-//
-// 1. A bookkeeping app is installed and gets a wider scope with the same
-//    token. The operator uninstalls the app: its token stops. The operator
-//    installs the app again: the app gets a new token, and the old token
-//    stays refused.
-// 2. The café's Organisation ends, and the operator closes its merchant. The
-//    token of every installed app stops, the café's order webhook gets no more
-//    posts though buyers still order, and no new installation or
-//    subscription is made. A second close answers the first.
-//
-// Set CREDENTIAL_LIFECYCLE_ARTIFACT_DIR to keep the evidence; it repeats
-// byte for byte.
 import {
   commerceAppInstallationToken,
   type CommerceAdminClient,
@@ -40,7 +27,6 @@ const HOOK = "https://hooks.cafe.example/commerce";
 
 type Backend = Awaited<ReturnType<typeof startBackend>>;
 
-/** A fake endpoint: it only records the posts and answers 200. */
 class Endpoint implements WebhookSender {
   readonly kinds: string[] = [];
 
@@ -61,7 +47,6 @@ it(
       const first = await install(backend, ["orders:read"]);
       expect(first.status).toBe(200);
       const firstToken = String(first.body.token);
-      // The app's first token is the one its operator derives.
       expect(firstToken).toBe(
         await commerceAppInstallationToken(SERVICE_TOKEN, {
           appId: APP,
@@ -69,12 +54,10 @@ it(
           externalReference: organisationId,
         }),
       );
-      // A wider scope keeps the token.
       const widened = await install(backend, ["orders:read", "events:read"]);
       expect(widened.body.token).toBe(firstToken);
       expect(await snapshotStatus(backend, firstToken)).toBe(200);
 
-      // The operator uninstalls the app: its token stops.
       const uninstalled = await call(
         backend,
         SERVICE_TOKEN,
@@ -84,8 +67,6 @@ it(
       expect(uninstalled.status).toBe(200);
       expect(await snapshotStatus(backend, firstToken)).toBe(401);
 
-      // The operator installs the app again. The app gets a new token; the
-      // revoked token stays refused.
       const again = await install(backend, ["orders:read", "events:read"]);
       expect(again).toMatchObject({
         status: 200,
@@ -134,7 +115,6 @@ it(
       const postsBefore = endpoint.kinds.length;
       expect(endpoint.kinds).toContain("order.created");
 
-      // The Organisation ends, and the operator closes its merchant.
       const closed = await call(backend, SERVICE_TOKEN, "POST", "closure", {});
       expect(closed).toMatchObject({
         status: 200,
@@ -152,13 +132,11 @@ it(
       };
       expect(statuses).toEqual({ appToken: 401, tillToken: 401 });
 
-      // A buyer still orders, and the café's endpoint gets no post.
       const ben = await Buyer.start(backend.buyer, "closure_ben");
       await ben.buyLines([catalogLine("variant_tea_small_sencha")]);
       await backend.dispatchWebhooks();
       expect(endpoint.kinds).toHaveLength(postsBefore);
 
-      // Nothing new is linked to the closed merchant.
       const refused = {
         install: await install(backend, ["orders:read"], "late"),
         subscription: await subscribe(backend.admin, "late", "closure_late"),

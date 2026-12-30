@@ -1,5 +1,3 @@
-// A model of Kiji AI with a known cost for each question, and what a person
-// sees of the balance.
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import type { ConversationId } from "@kiji-kinetics/control-api";
@@ -16,7 +14,6 @@ import {
 import { readOnPage } from "./read-journey-support";
 import { openRouterText, openRouterUsage } from "./slack-journey-support";
 
-/** What the model writes for each question, in tokens. 1,000 cost the shop ¥2.40. */
 const WRITTEN: Readonly<Record<string, number>> = {
   "Plan the week.": 40_000,
   "Plan the month.": 132_000,
@@ -24,7 +21,6 @@ const WRITTEN: Readonly<Record<string, number>> = {
 };
 export const SHORT_QUESTION = "How long does a croissant proof?";
 
-/** Kiji AI: it answers each question, and counts its calls. */
 export class CountingModel {
   calls = 0;
 
@@ -59,7 +55,6 @@ export async function balance(person: Member): Promise<unknown> {
   return isRecord(body) ? body.view : null;
 }
 
-/** Asks in the chat and gives the words that the chat shows for the refusal. */
 export async function refusedTurn(
   person: Member,
   chat: ConversationId,

@@ -31,13 +31,11 @@ export function hasUniqueStorageContents(value: {
   return true;
 }
 
-// Open object: callers pass parent records (StorageState, StorageInterval, events).
 const OpenStorageContentsSchema = Type.Refine(
   Type.Object(STORAGE_CONTENTS_FIELDS),
   hasUniqueStorageContents,
 );
 
-/** Shared by saved state, accepted events, and worker observations. */
 export function readStorageContents(raw: unknown): StorageContents {
   const checked = checkSchema<StorageContents>(OpenStorageContentsSchema, raw);
   return {

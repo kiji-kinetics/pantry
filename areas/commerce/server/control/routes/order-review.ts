@@ -5,13 +5,6 @@ import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { readOrderPackingSlip } from "../../order-packing-slip";
 import { readOrderPayments, readOrdersNeedingReview } from "../../order-review";
 
-/**
- * The Orders reads of Plan 98: the items that need review, and the payments
- * of one order. The packing slip of one order is here too (Plan 190 phase 2).
- * Staff who work the orders may read them, and a viewer may not, as with the
- * Payments page. A change goes through the commerce actions route and waits
- * for an owner or admin approval.
- */
 export type OrderReviewControlRoute =
   | Readonly<{ kind: "ordersNeedingReview"; organisationIdRaw: string }>
   | Readonly<{

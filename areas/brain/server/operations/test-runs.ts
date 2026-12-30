@@ -25,15 +25,6 @@ import {
   type EvalRunStart,
 } from "../evals/access";
 
-/**
- * A run of a test of the agents (BRN-01), as operations (FND-12). The Tests
- * page and the chat agent ask for the same step.
- *
- * A run tries the mailbox agent on the synthetic scenarios of one accepted
- * test. It reads no mail of a mailbox and sends nothing. It uses tokens of
- * the mailbox's daily budget, so a person decides each start.
- */
-
 const REVISION = Type.Integer({ minimum: 1, maximum: 1_000_000 });
 
 const LABELS = {
@@ -78,8 +69,6 @@ const MEMORIES = {
   },
 } as const satisfies Readonly<Record<string, Words>>;
 
-// The mailbox of a test answers for the test: a mailbox whose agent is off
-// starts no run, and its answer is the one of a test that is not there.
 const TEST_MISSING = {
   status: 404,
   words: {
@@ -96,7 +85,6 @@ const authority = {
   readRole: "admin",
 } as const;
 
-// The input holds ids and names of models: no text of a person.
 const content = {
   scope: "brain:agent-test-run",
   reaches: "organisation",
@@ -105,12 +93,6 @@ const content = {
 
 type StepContext = OperationCardContext<Env>;
 
-/**
- * The person who asks, as a reader of the tests and the Memories. The gate
- * resolved the member and the role. The tests then decide with the labels of
- * each record what this person may be shown, as the Tests page does. A run
- * with no person has no such reader, so it gets no card.
- */
 function reviewerOf(
   { scope, actor }: StepContext,
   evidence: string,
@@ -130,7 +112,6 @@ function reviewerOf(
 const startInput = Type.Object(
   {
     testId: RECORD_ID,
-    // A page gives the version that it showed.
     testRevision: orNull(REVISION),
     models: Type.Array(
       Type.Unsafe<EvalRoute>({ type: "string", enum: EVAL_ROUTES }),
@@ -164,7 +145,6 @@ function startOf(input: StartInput): EvalRunStart {
 type StartRefusal =
   "agent_test_missing" | "agent_test_changed" | "agent_test_runs_full";
 
-/** A refusal of the tests in the words of the step. Null: nothing answered. */
 function startRefusal(
   code: EvalAccessError["code"],
 ): OperationRefused<StartRefusal> | null {
@@ -185,7 +165,6 @@ function startRefusal(
   }
 }
 
-/** The key of one command of the mailbox for one call of the operation. */
 async function commandId(key: string): Promise<string> {
   return `evalrun_command_${(await sha256Hex(key)).slice(0, 32)}`;
 }
@@ -203,7 +182,6 @@ export const agentTestRunStart = defineOperation({
     {
       testId: RECORD_ID,
       runId: RECORD_ID,
-      /** The Case that holds the work of the run. */
       caseId: RECORD_ID,
     },
     { additionalProperties: false },
@@ -245,7 +223,6 @@ export const agentTestRunStart = defineOperation({
   subject: ({ testId }) => ({ type: "agent_test", id: testId }),
   authority,
   content,
-  // A run uses tokens of the mailbox's budget, and a cancel gives none back.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -266,8 +243,6 @@ export const agentTestRunStart = defineOperation({
     }
     const { scenarioIds, routes, configurations } = plan.value;
     const tries = scenarioIds.length * routes.length * configurations.length;
-    // The title of a test and the words of a Memory stay off the card: a
-    // card can go to a person who may not read them.
     return {
       kind: "card",
       facts: [
@@ -327,8 +302,6 @@ export const agentTestRunStart = defineOperation({
         kind: "done",
         outcome: { testId: input.testId, ...started.value },
       };
-    // The mailbox did not answer, or the answer names nothing of this step:
-    // no run began.
     return startRefusal(started.error.code) ?? { kind: "unavailable" };
   },
 });
@@ -376,8 +349,6 @@ export const agentTestRunCancel = defineOperation({
   subject: ({ testId }) => ({ type: "agent_test", id: testId }),
   authority,
   content,
-  // The results that a run did not get are gone: no step starts them again
-  // in the same run.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },

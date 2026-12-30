@@ -6,7 +6,6 @@ import {
 } from "@kiji-kinetics/operations/activity";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/** The turn that makes the calls, as the Session knows it. */
 type ToolActivityTurn = Readonly<{
   scope: OrganisationExecutionScope;
   caseId: string;
@@ -15,11 +14,6 @@ type ToolActivityTurn = Readonly<{
   authority: RequestAuthority;
 }>;
 
-/**
- * The activity line of one agent tool call that is not a read (FND-09). A
- * tool of an operation writes none here: the gate writes the line of the
- * operation.
- */
 export function toolActivityRecorder(
   turn: ToolActivityTurn,
 ): AgentActionRecorder {

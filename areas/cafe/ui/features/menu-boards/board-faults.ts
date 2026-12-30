@@ -5,28 +5,12 @@ import {
 } from "@kiji-kinetics/menu-board-crdt/board";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * What a guest cannot read on a drawn board, measured in the page: a text
- * that a box or the edge of the board hides, a text behind another element,
- * a text in a colour close to its background, and an image that did not
- * load. The screenshot shows the rest, such as an empty corner. It also
- * names a font of the board that did not load: the letters of the picture
- * then differ from those of a screen.
- */
-
-/** The texts that a fault names; its count tells of the others. */
 const NAMED_TEXTS = 4;
 const TEXT_LIMIT = 60;
-/**
- * The part of the text size that a box may hide with no fault: the line of a
- * large title is lower than its letters, so the letters leave the line.
- */
 const HIDDEN_PART = 0.3;
-/** WCAG AA asks less contrast of a text of this size, in pixels. */
 const LARGE_TEXT = 24;
 const LARGE_TEXT_CONTRAST = 3;
 
-/** One text on the board, with the lines that it takes on the screen. */
 type BoardText = Readonly<{
   words: string;
   parent: HTMLElement;
@@ -84,7 +68,6 @@ function boardTexts(page: Document, board: HTMLElement): readonly BoardText[] {
   return texts;
 }
 
-/** One fault for each element and kind, with the worst value of its texts. */
 function byElement(faults: readonly TextFault[]): readonly TextFault[] {
   const groups = new Map<string, TextFault>();
   for (const fault of faults) {
@@ -130,7 +113,6 @@ function named(text: BoardText) {
   };
 }
 
-/** The fault of a text that a box or the board hides in part, or null. */
 function cutOff(board: HTMLElement, text: BoardText): TextFault[] | null {
   const scale = board.getBoundingClientRect().width / board.offsetWidth;
   const style = getComputedStyle(text.parent);
@@ -144,7 +126,6 @@ function cutOff(board: HTMLElement, text: BoardText): TextFault[] | null {
   const hiddenHeight = past(shown.top - all.top, all.bottom - shown.bottom);
   const hiddenWidth = Math.max(
     past(shown.left - all.left, all.right - shown.right),
-    // A name that ends in "…" is cut off, also by one letter.
     style.textOverflow === "ellipsis"
       ? text.parent.scrollWidth - text.parent.clientWidth
       : 0,
@@ -161,7 +142,6 @@ type Area = Readonly<{
   bottom: number;
 }>;
 
-/** The part of the screen where `node` can show: inside each box that clips. */
 function visibleArea(board: HTMLElement, node: HTMLElement): Area {
   let area: Area = board.getBoundingClientRect();
   for (
@@ -195,7 +175,6 @@ function union(rects: readonly DOMRect[]): Area {
   };
 }
 
-/** The fault of a text with another element in front of it, or null. */
 function covered(
   page: Document,
   texts: readonly BoardText[],
@@ -218,7 +197,6 @@ function covered(
   return null;
 }
 
-/** What the page draws at one part of a line, from the front to the back. */
 function behind(
   page: Document,
   line: DOMRect,
@@ -230,7 +208,6 @@ function behind(
   );
 }
 
-/** Whether `top`, a part of the element `other`, hides a line behind it. */
 function hides(
   texts: readonly BoardText[],
   top: Element,
@@ -262,11 +239,6 @@ function hasBackground(element: Element): boolean {
   return getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)";
 }
 
-/**
- * The fault of a text whose colour is close to its background, or null. The
- * name of a sold-out item is grey on purpose, and no one colour stands
- * behind a text on an image.
- */
 function lowContrast(
   page: Document,
   contrastOf: ContrastReader,
@@ -299,11 +271,6 @@ type ContrastReader = (
   ground: Element,
 ) => Readonly<{ contrast: number; needed: number }>;
 
-/**
- * Reads the contrast of a text and what it needs. The style of a board sets
- * the ink and the accent. The renderer mixes its quieter colours from them, so
- * a change of the style hardly moves these: they need the lower contrast.
- */
 function contrastReader(page: Document, board: Element): ContrastReader {
   const hexOf = colorReader(page);
   const style = getComputedStyle(board);
@@ -326,7 +293,6 @@ function contrastReader(page: Document, board: Element): ContrastReader {
   };
 }
 
-/** Reads any CSS colour as #rrggbb: a style may give a mix of two colours. */
 function colorReader(page: Document): (color: string) => string {
   const canvas = page.createElement("canvas");
   canvas.width = canvas.height = 1;
@@ -359,17 +325,10 @@ function missingImages(board: HTMLElement): readonly MenuBoardFault[] {
   }));
 }
 
-/** Whether a text has a Latin letter or a digit: each family of a board holds them. */
 function isLatin(text: BoardText): boolean {
   return /[0-9A-Za-z]/u.test(text.words);
 }
 
-/**
- * The fonts that the texts of the page asked for and did not get. A board
- * with a Latin text (`latin`) sets it in a font of the Portal: when no font
- * at all is there, the page did not get to the Portal's fonts, and the fault
- * names no family.
- */
 function missingFonts(
   page: Document,
   latin: boolean,

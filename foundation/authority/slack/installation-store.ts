@@ -35,27 +35,11 @@ import { prepareDisconnectedAccountRevocation } from "@kiji-kinetics/connections
 import { prepareDisconnectedAccountConnectionRevocation } from "@kiji-kinetics/connections/data/provider-connection-writes";
 import { prepareDisconnectedAccountGenerationsRevocation } from "@kiji-kinetics/connections/data/provider-credential-generation";
 
-/**
- * The Slack installation store (Refactor 17): the workspace installations,
- * the connection of each Organisation, the channel defaults and their audit
- * records, in the global directory. The integrations area, the account
- * removal, commerce and the Slack surface use it. It sits beside the Slack
- * credential of the Vault, which writes the installation row too.
- *
- * The thread routes and the DM choice of a person stay in the Slack surface
- * (`slack/organisation-routing.ts`). The surface gives the store its DM part
- * through `slackDmSelection`, which the Worker registers.
- */
 export type SlackDmSelection = Readonly<{
-  /**
-   * Deletes the DM choices that name a revoked connection of the
-   * Organisation. The store runs it in the batch of a revocation.
-   */
   prepareRevokedSelectionRelease(
     directory: GlobalDatabase,
     organisationId: OrganisationId,
   ): D1PreparedStatement;
-  /** Records the Organisation that a person chose for their Slack DMs. */
   selectOrganisation(
     env: OrganisationPlacementBindings,
     input: Readonly<{
@@ -159,8 +143,6 @@ export type SlackOrganisationRoutingProjection = {
   readonly workspaceId: WorkspaceId;
   readonly lifecycle: "active" | "disabled" | "revoked";
   readonly channelDefaults: readonly SlackChannelDefault[];
-  /** Another organisation also has an active connection on this Slack
-   * workspace, so each person chooses where their DMs start. */
   readonly sharedWorkspace: boolean;
 };
 
@@ -265,7 +247,6 @@ export async function resolveSlackInstallation(
 export async function activateSlackInstallation(input: {
   readonly db: GlobalDatabase;
   readonly installationId: SlackInstallationId;
-  /** The Organisation whose Vault holds the bot token from now on. */
   readonly credentialOrganisationId: OrganisationId;
   readonly botTokenRef: VaultHandle;
   readonly scopes: readonly string[];
@@ -289,13 +270,6 @@ export async function activateSlackInstallation(input: {
   return result.meta.changes === 1;
 }
 
-// The connection records below live in the global directory. An Organisation's
-// own account rows are regional, so a change to both is two statements on two
-// databases. Each directory statement only moves a record forward and is safe
-// to repeat after the regional change.
-
-// A reconnect gives the connection a new revision: its active record is
-// disabled here and `createSlackOrganisationConnection` activates it again.
 export async function disableSlackOrganisationConnection(
   directory: GlobalDatabase,
   input: Readonly<{
@@ -321,7 +295,6 @@ export async function disableSlackOrganisationConnection(
     .run();
 }
 
-// The record of an account that was disabled and is now removed.
 export async function revokeDisabledSlackOrganisationConnection(
   directory: GlobalDatabase,
   input: Readonly<{
@@ -351,7 +324,6 @@ export async function revokeDisabledSlackOrganisationConnection(
   ]);
 }
 
-// Every record of an archived Organisation whose provider cleanup is done.
 export async function revokeSlackOrganisationConnections(
   directory: GlobalDatabase,
   input: Readonly<{ organisationId: OrganisationId; now: number }>,
@@ -372,9 +344,6 @@ export async function revokeSlackOrganisationConnections(
   return result?.meta.changes ?? 0;
 }
 
-// The credentials of the workspace installations an Organisation installed.
-// Other Organisations in those workspaces use them, so they outlive its archive
-// and its purge.
 export async function listSlackInstallationCredentialHandles(
   directory: GlobalDatabase,
   organisationId: OrganisationId,
@@ -449,7 +418,6 @@ export async function createSlackOrganisationConnection(
     throw new Error("organisation_placement_conflict");
   const directory = env.DB.withSession("first-primary");
   const statements: D1PreparedStatement[] = [];
-  // Keep revoked directory records so existing thread pins cannot reactivate.
   for (const retired of revoked.results) {
     statements.push(
       directory
@@ -526,7 +494,6 @@ export async function createSlackOrganisationConnection(
   return connectionId;
 }
 
-/** The audit record of one channel binding change. */
 export function prepareSlackRoutingAuditEvent(
   db: GlobalDatabase,
   input: {
@@ -880,8 +847,6 @@ export async function disconnectSlackInstallation(input: {
     }
     targets.push({ scope: scope.value, accountId });
   }
-  // Keep directory records until each regional write has completed. Retries use
-  // the retained account identities and repeat only idempotent revocations.
   for (const target of targets) {
     if (!(await target.scope.isActive())) {
       return {
@@ -1004,10 +969,6 @@ function parseSlackLifecycle(
     : null;
 }
 
-// A channel is unbound when it has no default, and also when its default names
-// a revoked connection: the Organisation that bound it was archived or removed
-// its workspace, and nobody can replace its binding any more. A disabled
-// connection keeps its channels, because its Organisation can enable it again.
 function prepareInitialChannelBinding(
   db: GlobalDatabaseSession,
   change: Variant<SlackChannelDefaultChange, "bind_unbound">,

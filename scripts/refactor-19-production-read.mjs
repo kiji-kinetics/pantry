@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-// Refactor 19, release step 1: a read-only check of production before the
-// engine release. Engine schemas 101 and 102 delete, with no way back:
-//   - merchant API keys (schema 101),
-//   - webhook subscriptions other than `pantry`, with their deliveries (101),
-//   - Stripe payment accounts and PaymentIntents (102).
-// This script reads those records from the engine that production runs now,
-// through its admin routes, and prints what the release would delete.
-//
-// It sends GET requests only. It reads the operator token of the engine from
-// a git-ignored env file and never prints it. It prints derived facts only:
-// counts, kinds, states, providers and the host of a webhook address.
-//
-// Usage (from the repository root):
-//   node scripts/refactor-19-production-read.mjs --merchant <merchant id> [...]
-//   node scripts/refactor-19-production-read.mjs            # merchants from D1
-// Options:
-//   --merchant <id>   a merchant to read; repeat for more. Without it, the
-//                     script reads the merchant bindings of the regional D1
-//                     database with Wrangler (read only), which needs a
-//                     Wrangler sign-in to the account that runs production.
-//   --origin <url>    the engine address (default https://commerce.pantry.kiji.sh)
-//   --env-file <path> the file with PANTRY_STACK_COMMERCE_SERVICE_TOKEN,
-//                     from the current folder (default .env.local.production;
-//                     a worktree has no env file, so run from the main clone)
-//   --out <path>      also write the report as JSON
-// Exit code: 0 when the release deletes nothing, 1 when it deletes something,
-// 2 when a read failed.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";

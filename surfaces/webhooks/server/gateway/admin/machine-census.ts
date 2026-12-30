@@ -11,22 +11,12 @@ import type {
 } from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
 import { isAuthorizedOrganisationAdminRequest } from "../request-helpers";
 
-/** The most Actors that one census request reads. */
 const CENSUS_ACTOR_LIMIT = 2_000;
 
 type CensusActorKind = "organisation" | "session" | "case" | "connector";
 
 type CensusActor = { machineCensus(): Promise<readonly MachineCensus[]> };
 
-/**
- * The census of the machine states that live in Actor storage (Refactor 15,
- * S5). It reads each active Organisation, Session, Case and Connector Actor
- * in the registry of every configured regional database, and sums the rows
- * in each state that is not terminal. For each state that holds a row, it
- * also gives the oldest age, the rows past their exit, the rows past their
- * exit in an Actor with no alarm, and the rows with no time. It returns
- * counts and ages only, never content.
- */
 export async function handleMachineCensus(
   request: Request,
   env: Env,
@@ -101,7 +91,6 @@ export async function handleMachineCensus(
   });
 }
 
-/** Adds one Actor's row ages to the totals of the census. */
 function addAges(
   ages: Map<string, Map<string, MachineStateAge>>,
   entry: MachineCensus,

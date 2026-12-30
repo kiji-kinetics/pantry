@@ -172,7 +172,6 @@ export async function readSnapshotRoute(
     : jsonResponse(200, snapshot);
 }
 
-/** The merchant revision that a command names, without any record. */
 export async function readMerchantRevisionRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_merchant_revision">,
@@ -183,7 +182,6 @@ export async function readMerchantRevisionRoute(
     : jsonResponse(200, revision);
 }
 
-/** The catalog of the merchant snapshot, without the order history. */
 export async function readMerchantCatalogRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_merchant_catalog">,
@@ -310,7 +308,6 @@ export async function readEventsRoute(
   }
 }
 
-/** The live events of one record, newest first (Refactor 19 step 4). */
 export function readResourceEventsRoute(
   ctx: HttpRouteContext,
   url: URL,
@@ -329,7 +326,6 @@ export function readResourceEventsRoute(
   });
 }
 
-/** What people and apps changed in a window, newest first. */
 export function readChangesRoute(
   ctx: HttpRouteContext,
   url: URL,
@@ -378,7 +374,6 @@ export async function readOrderRecordRoute(
     : jsonResponse(200, record);
 }
 
-/** The live orders of one code, or the newest live orders. */
 export async function listOrdersRoute(
   ctx: HttpRouteContext,
   url: URL,

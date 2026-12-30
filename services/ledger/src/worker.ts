@@ -1,6 +1,3 @@
-// The Worker `pantry-ledger` (Plan 110). It sends each request of a set of
-// books to the books object, which checks the token and answers. It knows no
-// app: Pantry is one app that uses it.
 import { parseLedgerRoute } from "@kiji-kinetics/ledger-contracts";
 
 import { json, type LedgerEnv } from "./books-object.ts";

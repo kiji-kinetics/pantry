@@ -38,11 +38,6 @@ const FULL_NAME: readonly CommercePayerField[] = [
   "phone",
 ];
 
-/**
- * What the provider needs from the buyer before it starts each method
- * (Plan 98): the engine refuses a start without it, and a storefront asks
- * for it.
- */
 export const COMMERCE_PAYER_FIELDS: Readonly<
   Record<CommercePaymentMethodV1, readonly CommercePayerField[]>
 > = {
@@ -58,7 +53,6 @@ export const COMMERCE_PAYER_FIELDS: Readonly<
   paidy: ["familyName", "givenName", "email"],
 };
 
-/** The first payer field that a method needs and the buyer did not give. */
 export function missingPayerField(
   method: CommercePaymentMethodV1,
   payer: CommerceBuyerPayerV1 | undefined,
@@ -152,7 +146,6 @@ export function parseOnlinePaymentBinding(
   }
 }
 
-/** A non-empty list of distinct online methods (Plan 98). */
 export function readPaymentMethods(
   raw: unknown,
   field = "binding.methods",
@@ -168,7 +161,6 @@ export function readPaymentMethods(
   return { ok: true, value: methods };
 }
 
-/** The methods that a binding takes: a Square card, or KOMOJU's list. */
 export function paymentBindingMethods(
   binding: OnlinePaymentBinding,
 ): readonly CommercePaymentMethodV1[] {
@@ -192,8 +184,6 @@ export function parseInPersonPaymentBinding(
         "client_app_handoff",
       ] satisfies readonly SquareTerminalTransport[]);
       if (!transport.ok) return transport;
-      // The Square Point of Sale app takes the payment on whichever iPad is
-      // signed in to the location, so the binding names no device.
       if (transport.value === "client_app_handoff") {
         return hasExactKeys(raw, [
           "provider",

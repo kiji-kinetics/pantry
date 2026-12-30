@@ -1,4 +1,3 @@
-// The portal owns its browser-only React runtime; the platform test harness renders it through the app-local package.
 // @ts-expect-error React runtime declarations are scoped to apps/portal.
 import React from "../../../apps/portal/node_modules/react";
 // @ts-expect-error React DOM runtime declarations are scoped to apps/portal.
@@ -327,7 +326,6 @@ describe("Café automation route ownership", () => {
         expect(markup).not.toContain("Propose commerce changes");
         if (lifecycle === "active") {
           expect(markup).toContain("Read commerce data");
-          // An agent with a trigger shows the trigger, and no chip.
           if (enabled) expect(markup).not.toContain("Manual only");
           else expect(markup).toContain("Manual only");
         } else {
@@ -453,7 +451,6 @@ function agentConsoleSnapshot(
   };
 }
 
-/** The Approvals and activity section reads the address, as on Home. */
 function renderOperationsRoute(
   snapshot: AgentOperationsSnapshot,
   canManage: boolean,

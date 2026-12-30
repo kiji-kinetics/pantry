@@ -13,7 +13,6 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { BooksText } from "./books-messages";
 import { accountName } from "./entry-draft";
 
-/** The books after their setup: the page's view of them. */
 export type SetUpBooks = Extract<BooksView, { state: "set_up" }>;
 
 export function monthWords(month: string): string {
@@ -29,7 +28,6 @@ function localDay(date: string): Date {
   return new Date(year, month - 1, day);
 }
 
-/** A book date as a short day of its month, such as "Dec 3". */
 export function dayWords(bookDate: string): string {
   return localDay(bookDate).toLocaleDateString(portalLocale(), {
     month: "short",
@@ -37,7 +35,6 @@ export function dayWords(bookDate: string): string {
   });
 }
 
-/** A date with its year, such as "Dec 3, 2026": a year end, a first use. */
 export function dateWords(date: string): string {
   return localDay(date).toLocaleDateString(portalLocale(), {
     year: "numeric",
@@ -46,15 +43,10 @@ export function dateWords(date: string): string {
   });
 }
 
-/**
- * Today on the clock of the books (`timeZone` of the view), as the engine
- * dates a day; null is the browser's clock, for a page before the setup.
- */
 export function booksToday(timeZone: string | null): string {
   return calendarDay(Date.now(), timeZone);
 }
 
-/** The month of today on the clock of the books, as `booksToday`. */
 export function currentMonth(timeZone: string | null): string {
   return booksToday(timeZone).slice(0, 7);
 }
@@ -63,7 +55,6 @@ export function money(view: SetUpBooks, amount: number): string {
   return formatMoneyMinor(amount, view.books.currency);
 }
 
-/** The shop's bank accounts: the sub-accounts of 普通預金 that are banks. */
 export function bankAccounts(view: SetUpBooks): LedgerAccount["subAccounts"] {
   return (
     view.accounts
@@ -88,7 +79,6 @@ export function subAccountLabel(
   return sub === undefined ? code : accountName(sub);
 }
 
-/** The name of a bank account or a card with statements, by its sub-account. */
 export function statementAccountLabel(view: SetUpBooks, code: string): string {
   for (const accountCode of Object.values(BOOKS_STATEMENT_ACCOUNT)) {
     const sub = view.accounts
@@ -99,10 +89,6 @@ export function statementAccountLabel(view: SetUpBooks, code: string): string {
   return code;
 }
 
-/**
- * The tax category of a line in words; nothing for a line outside the tax.
- * The code shows when the books have no name for it.
- */
 export function taxShown(view: SetUpBooks, code: string): string {
   const category = view.taxCategories.find((each) => each.code === code);
   if (category === undefined)
@@ -110,7 +96,6 @@ export function taxShown(view: SetUpBooks, code: string): string {
   return category.group === "outside" ? "" : accountName(category);
 }
 
-/** The tax category that a line takes from its sub-account or its account. */
 export function defaultTaxOf(
   view: SetUpBooks,
   line: Readonly<{ accountCode: string; subAccountCode: string }>,
@@ -133,7 +118,6 @@ export function failureText(error: unknown, messages: BooksText): string {
   return refusalMessage(error) ?? messages.failed;
 }
 
-/** The refusals of a row that changed since the page showed it. */
 const STALE = new Set([
   "entry_already_reversed",
   "entry_already_replaced",
@@ -141,10 +125,6 @@ const STALE = new Set([
   "decision_stale",
 ]);
 
-/**
- * A refusal because another person changed the row first: the page reads it
- * again, and the typed row stays (Plan 111).
- */
 export function isStaleRefusal(error: unknown): boolean {
   const code = controlRefusalCode(error);
   return code !== null && STALE.has(code);

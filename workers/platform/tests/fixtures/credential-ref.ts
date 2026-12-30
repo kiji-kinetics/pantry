@@ -1,11 +1,6 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/**
- * The `read` credential of the Square account in `credential_ref`, with a
- * bearer header for its host. A cutover or a revocation of the account's
- * Vault handle changes this row too.
- */
 export async function writeSquareReadCredentialRef(input: {
   db: OrganisationDatabase;
   organisationId: OrganisationId;

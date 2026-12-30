@@ -6,16 +6,7 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { Value } from "typebox/value";
 
-/**
- * Vault items (Plan 79): website logins and contact profiles that agents use
- * on the Organisation's behalf. A login's password never leaves its store,
- * so no view below carries it. An Organisation keeps its items in Pantry
- * Vault or in one 1Password vault that it connects.
- */
-
-/** An Organisation holds at most this many active items. */
 export const VAULT_ITEM_LIMIT = 200;
-/** A login is filled only on one of at most this many exact origins. */
 export const VAULT_ORIGIN_LIMIT = 5;
 
 function text(maxLength: number) {
@@ -30,7 +21,6 @@ const strict = { additionalProperties: false } as const;
 const timestamp = NonNegativeInteger;
 const revision = PositiveInteger;
 
-/** A Pantry item ID (32 hex) or a 1Password item ID (26 base32 characters). */
 const vaultItemIdSchema = Type.String({
   pattern: "^([0-9a-f]{32}|[0-9a-z]{26})$",
 });
@@ -38,11 +28,9 @@ const vaultStoreKindSchema = Type.Union([
   Type.Literal("pantry"),
   Type.Literal("onepassword"),
 ]);
-/** A 1Password vault ID. */
 const onePasswordVaultIdSchema = Type.String({
   pattern: "^[0-9a-z]{26}$",
 });
-/** An exact `https` origin, as `normalizeVaultOrigin` writes it. */
 const vaultOriginSchema = textLimit(
   Type.String({
     pattern: "^https://[a-z0-9.-]+(:[0-9]{1,5})?$",
@@ -54,7 +42,6 @@ const originsSchema = Type.Array(vaultOriginSchema, {
   maxItems: VAULT_ORIGIN_LIMIT,
   uniqueItems: true,
 });
-/** A 1Password login can name more websites than Pantry writes. */
 const viewOriginsSchema = Type.Array(vaultOriginSchema, {
   maxItems: 20,
   uniqueItems: true,
@@ -70,7 +57,6 @@ const vaultAddressSchema = Type.Object(
     city: text(120),
     region: optionalText(120),
     postalCode: optionalText(20),
-    /** ISO 3166-1 alpha-2. */
     country: Type.String({ pattern: "^[A-Z]{2}$" }),
   },
   strict,
@@ -83,7 +69,6 @@ const vaultContactSchema = Type.Object(
     email: optionalText(254),
     phone: optionalText(40),
     address: Type.Union([Type.Null(), vaultAddressSchema]),
-    /** A tax or invoice registration number, such as a Japanese T number. */
     taxRegistrationNumber: optionalText(40),
   },
   strict,
@@ -120,7 +105,6 @@ const vaultItemViewSchema = Type.Union([
   ),
 ]);
 
-/** Where the Organisation's new items go, and whether 1Password answered. */
 const vaultStoreViewSchema = Type.Union([
   Type.Object({ kind: Type.Literal("pantry") }, strict),
   Type.Object(
@@ -134,10 +118,6 @@ const vaultStoreViewSchema = Type.Union([
   ),
 ]);
 
-/**
- * Where the items live, read from Pantry alone: a status read never calls
- * 1Password, so it says nothing about whether 1Password answers.
- */
 const vaultStoreSummarySchema = Type.Object(
   {
     ok: Type.Literal(true),
@@ -166,10 +146,6 @@ const vaultItemListSchema = Type.Object(
 );
 
 const vaultStoreCommandSchema = Type.Union([
-  /**
-   * Connect a 1Password service account. With no vault ID, a token that
-   * reaches one vault uses it; a token that reaches several asks to choose.
-   */
   Type.Object(
     {
       kind: Type.Literal("connect_onepassword"),
@@ -178,9 +154,7 @@ const vaultStoreCommandSchema = Type.Union([
     },
     strict,
   ),
-  /** The items stay in 1Password; Pantry stops using them. */
   Type.Object({ kind: Type.Literal("disconnect_onepassword") }, strict),
-  /** Moves a batch of items into the named store from the other one. */
   Type.Object(
     { kind: Type.Literal("move_items"), to: vaultStoreKindSchema },
     strict,
@@ -286,7 +260,6 @@ const vaultItemCommandSchema = Type.Union([
     },
     strict,
   ),
-  /** A new sign-in gets a new Vault generation; the old one is revoked. */
   Type.Object(
     {
       kind: Type.Literal("replace_sign_in"),
@@ -335,7 +308,6 @@ function checked<T extends TSchema>(schema: T, raw: unknown): Static<T> | null {
   return Value.Check(schema, raw) ? raw : null;
 }
 
-/** A list read, with every origin in its written form. */
 export function parseVaultItemList(raw: unknown): VaultItemList | null {
   const list = checked(vaultItemListSchema, raw);
   return list !== null && list.items.every(hasWrittenOrigins) ? list : null;
@@ -375,17 +347,14 @@ export function parseVaultItemCommand(raw: unknown): VaultItemCommand | null {
   return command !== null && hasWrittenOrigins(command) ? command : null;
 }
 
-/** One item view, as a store answers it. */
 export function isVaultItemView(raw: unknown): raw is VaultItemView {
   return Value.Check(vaultItemViewSchema, raw) && hasWrittenOrigins(raw);
 }
 
-/** A stored contact profile, read back from its JSON column. */
 export function isVaultContact(raw: unknown): raw is VaultContact {
   return Value.Check(vaultContactSchema, raw);
 }
 
-/** A stored origin list, read back from its JSON column. */
 export function isVaultOriginList(raw: unknown): raw is string[] {
   return (
     Array.isArray(raw) &&
@@ -399,17 +368,10 @@ function hasWrittenOrigins(value: object): boolean {
   return !("origins" in value) || isVaultOriginList(value.origins);
 }
 
-/** True when the origin is exactly what `normalizeVaultOrigin` makes of it. */
 function isWrittenVaultOrigin(origin: string): boolean {
   return normalizeVaultOrigin(origin) === origin;
 }
 
-/**
- * The exact origin of what a person types: `shop.example.com`,
- * `https://shop.example.com/login` and `HTTPS://Shop.Example.com` all give
- * `https://shop.example.com`. Only `https` sites with a dotted host qualify,
- * because a fill must never reach an unencrypted page or a local name.
- */
 export function normalizeVaultOrigin(raw: string): string | null {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return null;

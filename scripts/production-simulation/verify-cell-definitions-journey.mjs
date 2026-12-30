@@ -1,21 +1,3 @@
-// Refactor 18, step 21 (F40): a stored cell definition had three readers,
-// each with its own copy of the rules: the bakery model's
-// `parsePersistentCell`, the engine's `parseNativeCell` and the replay's
-// `cellConfiguration`, which a controller of another build defines the same
-// cell from. The journey defines one cell of each fixture on the pinned
-// runtime, adds the stored forms that older builds wrote and some damaged
-// ones, and records what each reader makes of each definition. `parses.json`
-// is the evidence that a change of the readers keeps their values: run the
-// journey on the old code and on the new code and compare it.
-//
-// It also checks the round trip that a replay needs: the configuration of
-// each stored definition defines the same cell again on this runtime.
-//
-// The controller names each new cell with a new run identity, so a
-// comparison of two runs reads the definitions of the first: pass its
-// `definitions.json` as the second argument.
-//
-// Usage: tsx scripts/production-simulation/verify-cell-definitions-journey.mjs <fresh output dir> [definitions.json]
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -34,7 +16,6 @@ const module = await runtimeModule(
   resolve(`apps/portal/public/bakery-physics/bundles/${manifest.runtime.id}`),
 );
 
-/** One cell of each fixture and option, as this runtime defines it. */
 const CONFIGURATIONS = {
   rack: ["rack-cell", {}],
   "rack-ur5e": ["rack-cell", { robot: "universal-robots-ur5e" }],
@@ -104,7 +85,6 @@ const without = (record, key) => {
 };
 const DEFINITIONS = {
   ...defined,
-  // Stored forms of older builds.
   "platform-fixture-oven": JSON.parse(
     readFileSync(
       "workers/platform/tests/fixtures/persistent-oven-cell.json",
@@ -116,7 +96,6 @@ const DEFINITIONS = {
     ...defined.gantry,
     station: without(defined.gantry.station, "trayCount"),
   },
-  // Damaged definitions.
   "extra-field": { ...defined.rack, note: "added" },
   "schema-version-2": { ...defined.rack, schemaVersion: 2 },
   "unknown-fixture": { ...defined.rack, fixture: "persistent-shelf/1" },
@@ -153,14 +132,12 @@ for (const [name, definition] of Object.entries(DEFINITIONS)) {
     native: plain(parseNativeCell(definition)),
     configuration: plain(configuration),
   };
-  // A stored definition that every reader accepts defines its cell again.
   if (
     parses[name].persistent !== null &&
     parses[name].native.ok === true &&
     configuration.ok
   ) {
     const { fixture, cell, ...options } = configuration.value;
-    // The model reads an older form with its defaults (a Linea, one tray).
     const inputs = (cell) => {
       const read = parsePersistentCell(cell);
       return canonicalJson({

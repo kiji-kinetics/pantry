@@ -71,7 +71,6 @@ export function admittedWorkerTravelCommand(
   return command?.kind === "update-worker-travel" ? command : null;
 }
 
-/** The run records that hold travel changes: its commands and events. */
 type TravelHistory = Pick<RunState, "commands" | "events">;
 
 export function activeWorkerTravelByResource(
@@ -82,7 +81,6 @@ export function activeWorkerTravelByResource(
   let updates = false;
   for (const command of acceptedCommands.values())
     if (command.kind === "update-worker-travel") updates = true;
-  // Most runs change no travel; they need no pass over the history.
   if (!updates) return workerTravel;
   for (const event of run.events) {
     const command = admittedWorkerTravelCommand(acceptedCommands, event);

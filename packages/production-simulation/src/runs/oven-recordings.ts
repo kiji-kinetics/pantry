@@ -22,17 +22,14 @@ import { readOvenPlayback, type OvenPlayback } from "./oven-playback.ts";
 import type { OvenSave } from "./oven-run-file.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** Bounds resident record metadata, independently of the total archive size. */
 const MAX_OVEN_RECORDING_INDEX_ENTRIES = 65_536;
 const MAX_OVEN_OPERATION_BYTES = 64 * 1024 * 1024;
 
-/** The caller owns file access or live storage authorization for this snapshot. */
 export type RecordingArchive = Readonly<{
   document: ResumableDocument;
   readArtifact(digest: string): Promise<string>;
 }>;
 
-/** Adapt the current workspace save at its artifact-access boundary. */
 export function ovenRecordingArchive(save: OvenSave): RecordingArchive {
   return {
     document: save.document,
@@ -91,7 +88,6 @@ type OvenRecordingStats = Readonly<{
   indexedRecords: number;
   summaryEntries: number;
   decodedBytes: number;
-  /** Initial summary scans; loadedPacks also counts later page reads. */
   scannedPacks: number;
   scannedRecords: number;
   loadedPacks: number;
@@ -99,7 +95,6 @@ type OvenRecordingStats = Readonly<{
   selectedBytes: number;
 }>;
 
-/** Retain pack summaries and one decoded page. Never index the whole trajectory. */
 export class OvenRecordings {
   private current: SnapshotIndex | null = null;
   private page: PackPage | null = null;
@@ -145,7 +140,6 @@ export class OvenRecordings {
         );
   }
 
-  /** Exact accepted bytes at or before the cursor, shared by all cell views. */
   async observation(
     archive: RecordingArchive,
     cell: string,
@@ -218,7 +212,6 @@ export class OvenRecordings {
     return readOvenPlayback(archive, scene, task, records);
   }
 
-  /** Read only the packs that contain this operation, in accepted pack order. */
   async operationRecords(
     archive: RecordingArchive,
     cell: string,
@@ -264,7 +257,6 @@ export class OvenRecordings {
     entry: ArtifactEntry,
   ): Promise<PackPage> {
     if (this.page?.digest === entry.digest) return this.page;
-    // Release the old decoded body before fetching or inflating the next page.
     this.page = null;
     const content = await index.archive.readArtifact(entry.digest);
     if (

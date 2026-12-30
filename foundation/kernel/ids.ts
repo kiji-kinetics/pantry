@@ -117,10 +117,6 @@ export function parseOrganisationId(
   return { ok: true, value: parsed.value as OrganisationId };
 }
 
-// An organisation identifier is a kind prefix and a unique part. An
-// Organisation carried over from before the Organisation rename keeps its
-// earlier prefix, so names derived from the identifier take the unique part
-// and never assume the prefix.
 export function organisationIdUniquePart(
   organisationId: OrganisationId,
 ): string {
@@ -276,8 +272,6 @@ export function parsePersonId(raw: string): Result<PersonId, IdParseError> {
   return parsed.ok ? { ok: true, value: parsed.value as PersonId } : parsed;
 }
 
-/** A person id of a stored record or a signed message: `person_` and a
- * generated suffix, with no other character. */
 export function parseStrictPersonId(raw: unknown): PersonId | null {
   if (typeof raw !== "string" || !STRICT_PERSON_ID_PATTERN.test(raw)) {
     return null;
@@ -489,7 +483,6 @@ function parseGeneratedId<TValue>(
 declare const vaultHandleBrand: unique symbol;
 const VAULT_HANDLE_PATTERN = /^vault:[a-z0-9][a-z0-9:_-]*$/;
 
-/** The opaque name of a secret in the Vault. */
 export type VaultHandle = string & {
   readonly [vaultHandleBrand]: "VaultHandle";
 };

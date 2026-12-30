@@ -6,11 +6,6 @@ import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/ser
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
-/**
- * Order ahead (Plan 104): the settings of the café for a pickup time that
- * the buyer chooses, as the Menu items sheet reads them. The changes are the
- * operations `order_ahead.set` and `order_ahead.pause` (FND-12).
- */
 export type OrderAheadControlRoute = Readonly<{
   kind: "orderAhead";
   organisationIdRaw: string;

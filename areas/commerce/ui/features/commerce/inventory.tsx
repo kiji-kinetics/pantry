@@ -75,7 +75,6 @@ function stockCategories(text: StockText) {
     { value: "operating_supply", label: text.categories.operating_supply },
   ];
 }
-/** The open stock row, by the id that the commerce tools use. */
 function stockRecord(row: StockRow): SurfaceRecord {
   return row.kind === "product"
     ? { kind: "product", id: row.product.productId, label: row.name }
@@ -84,7 +83,6 @@ function stockRecord(row: StockRow): SurfaceRecord {
 function stockText(): StockText {
   return STOCK_MESSAGES[portalLanguage()];
 }
-/** A quantity of the stock read, with its unit in the person's language. */
 function stockAmount(text: string): string {
   return COMMERCE_MESSAGES[portalLanguage()].stockQuantity(text);
 }
@@ -98,7 +96,6 @@ type LoadState =
       data: InventoryData;
       marginsByProductId: ReadonlyMap<string, CalculatedProductMargin>;
     };
-/** The filters above each list, first the one that shows every row. */
 const FILTERS = {
   products: ["all", REORDER_FILTER, "uncounted", "archived"],
   supplies: ["all", REORDER_FILTER, "uncounted", "expiring"],
@@ -125,7 +122,6 @@ type State = {
   filter: Filter;
   selected: string | null;
   display: "list" | "timeline";
-  /** The form that the drawer shows in place of the item. */
   operation: Readonly<{ kind: StockOperation; positionId: string }> | null;
   productAction: Readonly<{
     action: ProductAction;
@@ -133,7 +129,6 @@ type State = {
   }> | null;
 };
 type StockOperation = "receipt" | "count" | "adjustment" | "production";
-/** A form asks before it loses changes, so the drawer closes it by its own way. */
 type StockForm = Readonly<{ close: () => void }>;
 type InventoryTableRow =
   | Readonly<{ kind: "tracked"; stock: StockRow; product?: never }>
@@ -154,7 +149,6 @@ function renderStockLot(text: StockText, lot: StockLot) {
       <strong>{stockAmount(lot.remaining)}</strong>
       <span>{text.lotCode(lot.code)}</span>
       <small>
-        {/* A lot that a person can use needs no word for it. */}
         {lot.status === "available" ? null : `${text.lotStatus(lot.status)} · `}
         {lot.expiresAt === null
           ? text.expiryNotTracked
@@ -163,7 +157,6 @@ function renderStockLot(text: StockText, lot: StockLot) {
     </li>
   );
 }
-/** "3 Jan 2027" in the Portal's language. */
 function stockDate(value: string): string {
   return new Date(value).toLocaleDateString(portalLocale(), {
     dateStyle: "medium",
@@ -218,7 +211,6 @@ function inventoryRowName(row: InventoryTableRow): string {
       return assertNever(row);
   }
 }
-/** The product behind a row; a supply or an unlinked item has none. */
 function productRecord(row: InventoryTableRow): ProductRecord | null {
   if (row.kind === "archived")
     return {
@@ -442,9 +434,7 @@ export class InventoryPage extends React.Component<Props, State> {
           for (const item of calculated.products) {
             marginsByProductId.set(item.productId, item);
           }
-        } catch {
-          // Product margins remain optional if cost terms are unavailable.
-        }
+        } catch {}
       }
       if (!controller.signal.aborted)
         this.setState({
@@ -507,7 +497,6 @@ export class InventoryPage extends React.Component<Props, State> {
   }
   openOperation(kind: StockOperation, positionId: string) {
     this.setState({ operation: { kind, positionId } }, () => {
-      // The button that had the focus is gone: read the new title, from the top.
       this.drawer.current?.scrollTo({ top: 0 });
       this.drawer.current?.focus({ preventScroll: true });
     });
@@ -520,7 +509,6 @@ export class InventoryPage extends React.Component<Props, State> {
         ?.focus();
     });
   }
-  /** One step back: a form goes back to its item, and the item to the list. */
   closeDrawer() {
     if (this.form === null) this.select(null);
     else this.form.close();
@@ -646,7 +634,6 @@ export class InventoryPage extends React.Component<Props, State> {
       badge
     );
   }
-  /** The pages that show the selected stock row from another side. */
   private drawerLinks(selected: StockRow): readonly DetailLink[] {
     const text = stockText().drawer;
     const item = encodeURIComponent(selected.inventoryItemId);
@@ -666,7 +653,6 @@ export class InventoryPage extends React.Component<Props, State> {
       label: text.openPurchasing,
       to: `${this.props.suppliersHref}?inventoryItem=${item}&location=${encodeURIComponent(selected.locationId ?? "")}`,
     });
-    // The price of an ingredient is in Costs & margins, on the Ingredients stage.
     if (!products && this.props.costsHref !== undefined)
       links.push({
         label: text.openCosts,
@@ -743,7 +729,6 @@ export class InventoryPage extends React.Component<Props, State> {
         value: inventoryStatusLabel,
         render: renderInventoryStatus,
       },
-      // A phone shows the first columns: the amounts matter before the place.
       {
         id: "location",
         label: labels.location,
@@ -799,7 +784,6 @@ export class InventoryPage extends React.Component<Props, State> {
     let selected: StockRow | null = null;
     for (const row of rows) if (row.id === this.state.selected) selected = row;
     const { operation } = this.state;
-    // Both views show each count once, on its filter, and no count cards.
     const counts = {
       all: products
         ? rows.length + load.data.untrackedProducts.length
@@ -1143,7 +1127,6 @@ export class InventoryPage extends React.Component<Props, State> {
   }
 }
 
-/** The name of a stock form, on its button and as the title of the drawer. */
 function operationTitle(kind: StockOperation, row: StockRow): string {
   const text = stockText();
   switch (kind) {
@@ -1167,7 +1150,6 @@ function expiringSoon(row: StockRow): boolean {
   }
   return false;
 }
-/** The filter that the address names, as a row of Today does; else every row. */
 function initialStockFilter(view: Props["view"]): Filter {
   const named = new URLSearchParams(window.location.search).get(STOCK_FILTER);
   return FILTERS[view].find((filter) => filter === named) ?? "all";
@@ -1188,7 +1170,6 @@ function initialStockSelection(
       return row.id;
   return null;
 }
-/** A quantity of the drawer, or what the drawer says when it has none. */
 function drawerAmount(value: string | null, missing: string): string {
   return value === null ? missing : stockAmount(value);
 }

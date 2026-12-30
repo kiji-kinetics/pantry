@@ -6,16 +6,6 @@ import { qrCode } from "@kiji-kinetics/std/qr-code";
 import { OrderQr } from "./board-view";
 import "./order-page-setup.css";
 
-/**
- * The places of the Menu Designer start that open the shop's order page:
- * the QR order page on a customer's phone, and the order kiosk and the
- * table tablet, which are shop tablets that open it in kiosk mode
- * (`?kiosk=1`). Kiosk mode keeps no "usual" order and lets each customer
- * clear the screen for the next one; `?kiosk=0` ends it on a tablet. A
- * tablet opens the address once: the order page remembers the mode. The QR
- * order page offers its code as a picture, for table cards and the window.
- */
-
 export type OrderPagePlace = "kiosk" | "table" | "qr";
 
 type SetupText = Readonly<{ address: string; steps: readonly string[] }>;
@@ -99,9 +89,7 @@ type CopyState = "idle" | "copied" | "failed";
 
 export function OrderPageSetup(props: Readonly<{
   place: OrderPagePlace;
-  /** The shop's order page; null while the shop has no address. */
   orderUrl: string | null;
-  /** The device of the place, drawn beside the setup. */
   picture: React.ReactNode;
   onMenuItems?: () => void;
   onDone: () => void;
@@ -147,11 +135,9 @@ export function OrderPageSetup(props: Readonly<{
   </div>;
 }
 
-/** The side of the downloaded picture, and the quiet cells around the code. */
 const CODE_PIXELS = 1200;
 const CODE_QUIET_CELLS = 4;
 
-/** Saves the QR code of an address as a PNG picture that prints sharp. */
 function downloadCode(address: string): void {
   const cells = qrCode(address, "M");
   const scale = Math.floor(CODE_PIXELS / (cells.size + 2 * CODE_QUIET_CELLS));
@@ -174,7 +160,6 @@ function downloadCode(address: string): void {
   }, "image/png");
 }
 
-/** The address that a place opens: the order page, in kiosk mode on a shop tablet. */
 export function placeAddress(orderUrl: string, place: OrderPagePlace): string {
   if (place === "qr") return orderUrl;
   try {

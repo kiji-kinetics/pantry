@@ -1,14 +1,3 @@
-// Square payments that Commerce runs itself (Plan 77 step 8). A merchant
-// connects its Square account (square-connection.ts, Plan 80 step 4) and
-// lets locations of that account take payments; Commerce calls Square with
-// the connection's token. Online, the buyer's browser
-// turns a card into a one-time source token with Square's Web Payments SDK,
-// and Commerce makes the payment from that token. At the counter,
-// Commerce sends a Terminal checkout to the location's Square Terminal and
-// reads the payment it took, or hands the payment to the Square Point of
-// Sale app on the Register's iPad (square-pos-handoff.ts). A payment of another provider, and a merchant
-// with no Square location, go to the fallback gateway, which refuses it
-// as unavailable.
 import { createHash } from "node:crypto";
 
 import type {
@@ -56,9 +45,7 @@ import {
 } from "./square-pos-handoff.ts";
 import { squareTenderEvidence } from "./square-tender-evidence.ts";
 
-/** A Terminal checkout that waits for the card is read again this soon. */
 const TERMINAL_RETRY_SECONDS = 5;
-/** Square limits a refund reason to 192 characters. */
 const REASON_LIMIT = 192;
 
 type SquareOnlineBinding = VariantBy<
@@ -73,7 +60,6 @@ type SquareTerminalBinding = VariantBy<
   "square_terminal"
 >;
 
-/** What an online and a Terminal binding both name: a location of an account. */
 type SquareLocationBinding = Readonly<{
   locationId: string;
   account: Readonly<{ providerAccountId: string; currency: string }>;
@@ -104,10 +90,6 @@ type AccountRow = Readonly<{
   updatedAt: string;
 }>;
 
-/**
- * The locations of the merchant's Square connection that take payments
- * here, each under a payment binding id. Calls use the connection's token.
- */
 export class SquarePaymentAccounts {
   readonly #database: CommerceDatabase;
   readonly #connections: SquareConnections;
@@ -133,11 +115,6 @@ export class SquarePaymentAccounts {
     return this.#connections;
   }
 
-  /**
-   * Lets a location of the connected account take payments under a binding
-   * id. Commerce reads the location first, so a location that cannot take
-   * card payments is refused.
-   */
   async link(
     merchantId: string,
     body: unknown,
@@ -229,7 +206,6 @@ export class SquarePaymentAccounts {
     return row === undefined ? null : squareBinding(row);
   }
 
-  /** The binding id of the merchant's account for a Square payment binding. */
   bindingIdFor(
     merchantId: string,
     binding: SquareLocationBinding,
@@ -246,7 +222,6 @@ export class SquarePaymentAccounts {
       )?.bindingId;
   }
 
-  /** The Square application that a linked location's connection uses. */
   applicationId(
     merchantId: string,
     paymentProviderBindingId: string,
@@ -254,10 +229,6 @@ export class SquarePaymentAccounts {
     return this.#row(merchantId, paymentProviderBindingId)?.applicationId;
   }
 
-  /**
-   * The environment and a token that is valid now for a linked location: the
-   * connection refreshes a token close to its expiry first.
-   */
   async credential(
     merchantId: string,
     paymentProviderBindingId: string,
@@ -292,12 +263,13 @@ export class SquarePaymentAccounts {
 type SquarePaymentRow = Readonly<{
   paymentProviderBindingId: string;
   idempotencyKey: string;
-  sourceToken: string | null;
-  paymentId: string | null;
-}>;
+}> &
+  (
+    | Readonly<{ sourceToken: string; paymentId: null }>
+    | Readonly<{ sourceToken: null; paymentId: string }>
+  );
 
 export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAccounts> {
-  /** The buyer's browser tokenizes the card with Square's Web Payments SDK. */
   async createSession(
     request: MerchantPaymentSessionCommand,
   ): Promise<CommercePaymentSessionResultV1> {
@@ -327,7 +299,6 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     };
   }
 
-  /** A payment whose card token never came is only a row of Commerce. */
   override async cancel(
     request: MerchantPaymentCancelCommand,
   ): Promise<PaymentCancelResult> {
@@ -339,12 +310,6 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
       : super.cancel(request);
   }
 
-  /**
-   * Makes the payment from the buyer's source token, or reads the payment
-   * that an earlier try made. A try whose answer was lost sends the same
-   * token under the same idempotency key again, and Square answers with the
-   * payment it already made.
-   */
   async reconcile(
     request: MerchantPaymentReconciliationCommand,
   ): Promise<CommercePaymentCaptureResultV1> {
@@ -430,17 +395,12 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     if (response.kind === "unavailable")
       return this.indeterminate("provider_unavailable");
     if (response.kind === "refused") {
-      // After a lost answer, or while another try runs (409), Square can have
-      // the money. Then only a refusal of the card says that it has not:
-      // Square answers the same key the same.
       if (
         row.paymentId !== null ||
         response.status === 409 ||
         (!isFirstTry && response.category !== "PAYMENT_METHOD_ERROR")
       )
         return this.indeterminate("payment_request_refused");
-      // A refused payment cannot pay on a retry; the buyer may try another
-      // card, which gets a new token and so a new idempotency key.
       this.#forget(request);
       return {
         schemaVersion: "commerce.payment-capture-result.v1",
@@ -500,12 +460,6 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     }
   }
 
-  /**
-   * Reads the Terminal checkout of a counter payment. A completed checkout
-   * is evidence that a payment exists, not proof of what was collected, so
-   * the payment itself is read and checked: card, location, the exact
-   * amount and no tip.
-   */
   async #reconcilePosHandoff(
     request: MerchantPaymentReconciliationCommand,
     binding: SquareTerminalBinding,
@@ -555,8 +509,6 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
       case "PENDING":
       case "IN_PROGRESS":
       case "CANCEL_REQUESTED":
-        // The buyer stands at the counter, so the merchant's alarm reads
-        // the Terminal again within seconds.
         return {
           schemaVersion: "commerce.payment-capture-result.v1",
           kind: "processing",
@@ -595,8 +547,6 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     const tenderEvidence = isRecord(raw)
       ? squareTenderEvidence(raw)
       : undefined;
-    // A Terminal checkout offers one payment type, so the tender must be the
-    // one that the counter asked for.
     if (
       payment === undefined ||
       !isRecord(raw) ||
@@ -682,10 +632,6 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
     return this.#refundResult(request, response.body.refund);
   }
 
-  // A refund that an earlier try left is read, never asked for again. A
-  // pending refund is read by its id; a lost answer is found among the
-  // payment's refunds by the attempt id in the refund's reason. Undefined
-  // means that no earlier refund exists.
   async #earlierRefund(
     request: MerchantPaymentRefundCommand,
     credential: Readonly<{
@@ -811,12 +757,6 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
   }
 }
 
-/**
- * Whether Square refused a refund that it can have or can still make. Its
- * documentation (version 2026-12-16) names no status for a second request
- * while the first one runs, so a 409 decides nothing here, as for a capture.
- * The next try looks for the refund among those of the payment.
- */
 function leavesRefundOpen(
   refusal: Readonly<{ status: number; code: string | null }>,
 ): boolean {
@@ -827,11 +767,6 @@ function leavesRefundOpen(
   );
 }
 
-/**
- * Sends counter payments to the location's Square Terminal. A sale on
- * another provider, or on a Square location that no account here connects,
- * is refused as unavailable.
- */
 export class SquareTerminalGateway implements InPersonCollectionGateway {
   readonly #accounts: SquarePaymentAccounts;
   readonly #database: CommerceDatabase;
@@ -849,11 +784,6 @@ export class SquareTerminalGateway implements InPersonCollectionGateway {
     this.#now = options.now;
   }
 
-  /**
-   * Starts the Terminal checkout, or reads the one that an earlier try
-   * started: Square answers a repeated request under the same idempotency
-   * key with the checkout it already made.
-   */
   async createInPersonCollection(
     request: MerchantInPersonCollectionCommand,
   ): Promise<CommerceInPersonCollectionResultV1> {
@@ -912,7 +842,6 @@ export class SquareTerminalGateway implements InPersonCollectionGateway {
           payment_type: squareTerminalPaymentType(paymentMethod),
           device_options: {
             device_id: binding.deviceId,
-            // A tip would make the collected total differ from the quote.
             tip_settings: { allow_tipping: false },
           },
           payment_options: {
@@ -966,7 +895,6 @@ export class SquareTerminalGateway implements InPersonCollectionGateway {
     };
   }
 
-  /** Keeps the Square Point of Sale app's answer for a counter payment. */
   recordClientHandoffResult(
     merchantId: string,
     paymentAttemptId: string,
@@ -1025,7 +953,6 @@ function squareTerminalPaymentType(
   }
 }
 
-// A location takes payments only while its account is the connected one.
 const ACCOUNT_SELECT = `SELECT
   account.payment_provider_binding_id AS paymentProviderBindingId,
   account.provider_account_id AS providerAccountId,
@@ -1098,7 +1025,6 @@ function toSummary(row: AccountRow): SquarePaymentAccountV1 {
   };
 }
 
-/** Square takes payments only in the location's own currency. */
 function payable(
   money: Readonly<{ amountMinor: number; currency: string }>,
   binding: SquareLocationBinding,
@@ -1110,7 +1036,6 @@ function payable(
   );
 }
 
-/** Square takes idempotency keys of at most 45 characters. */
 function squareKey(...parts: readonly string[]): string {
   return createHash("sha256")
     .update(parts.join("\n"))
@@ -1118,7 +1043,6 @@ function squareKey(...parts: readonly string[]): string {
     .slice(0, 40);
 }
 
-/** Square limits a payment's reference to 40 characters. */
 function paymentReference(
   merchantId: string,
   paymentAttemptId: string,

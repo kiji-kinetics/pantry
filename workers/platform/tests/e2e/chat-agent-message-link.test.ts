@@ -1,9 +1,3 @@
-// The owner pastes the link of a supplier's page into a Portal chat and asks
-// the agent what it says. The agent reads the page through the link read, as
-// in a Slack channel: the link is a part of the owner's own message, and the
-// Organisation's baseline gives the owner the read. The agent then tries a
-// link that the owner did not write. The link read refuses it, and the fake
-// page gets no request for it.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
@@ -72,8 +66,6 @@ it(
       await settled(author, chat, steps);
     };
 
-    // 1. The owner opens the chat. From now on its Session reads links
-    //    through the fake page.
     steps.push(async () => {
       for (const name of await registeredActors(
         "session",
@@ -87,8 +79,6 @@ it(
     });
     await send("I have a supplier page for you.", "open");
 
-    // 2. The owner pastes the link. The agent reads it, and then tries a
-    //    link that the owner did not write.
     steps.push(
       () =>
         openRouterToolCall(
@@ -105,11 +95,9 @@ it(
     );
     await send(`What does the supplier say here? ${LINK}.`, "link");
 
-    // The pasted link is read, and its page text reaches the agent.
     const [, pasted, other] = outputs;
     expect(pasted).toContain('\\"outcome\\":\\"read\\"');
     expect(pasted).toContain(PAGE_TEXT);
-    // The link that the owner did not write is refused, and never fetched.
     expect(other).toContain("link_not_in_message");
     expect(other).not.toContain(PAGE_TEXT);
     expect(page.fetched).toEqual([LINK]);
@@ -123,7 +111,6 @@ it(
   },
 );
 
-/** Each step of the model ran, and the chat is ready again. */
 async function settled(
   person: Member,
   chat: ConversationId,
@@ -146,7 +133,6 @@ async function nextStep(
   return step(body);
 }
 
-/** The latest tool message that the model got, as JSON text. */
 function lastToolText(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const results = messages.filter(

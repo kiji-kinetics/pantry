@@ -5,22 +5,13 @@ import { textAnswer, type ChatGptAnswer } from "./chatgpt-subscription-support";
 import { MODEL_EXIT_EGRESS_HEADER } from "./model-exit-network";
 import { network } from "./network";
 
-/**
- * A fake Anthropic Messages API for the organisation's own API key. It only
- * records each request and answers it. Like Anthropic, it refuses a key that
- * it did not issue, and it refuses each request that did not leave through
- * the model exit Worker, as Anthropic refuses a region that it does not
- * serve.
- */
 export class FakeAnthropicApi {
   readonly requests: Record<string, unknown>[] = [];
   answer: (request: Record<string, unknown>, index: number) => ChatGptAnswer =
     textAnswer.bind(null, "Done.");
-  /** The next this many model requests are refused at the rate limit. */
   rateLimitRefusals = 0;
   refusedRequests = 0;
 
-  /** Optional OAuth bearer token accepted alongside `apiKey`. */
   bearerToken: string | null = null;
 
   constructor(readonly apiKey: string) {}
@@ -74,7 +65,6 @@ export class FakeAnthropicApi {
   }
 }
 
-/** The output of the last tool call that a request holds, or null. */
 export function anthropicToolOutput(
   body: Record<string, unknown>,
 ): string | null {
@@ -88,11 +78,6 @@ export function anthropicToolOutput(
   return null;
 }
 
-/**
- * The effort of the turn that a request asks for. A Claude 5.5 request
- * marks the effort of each turn with a system message; the last marker
- * applies to the answer.
- */
 export function anthropicTurnEffort(
   body: Record<string, unknown> | undefined,
 ): unknown {
@@ -108,7 +93,6 @@ export function anthropicTurnEffort(
     : null;
 }
 
-/** The events of one streamed answer, as the Messages API sends them. */
 function answerEvents(id: string, model: unknown, answer: ChatGptAnswer) {
   const call = answer.kind === "tool_call";
   return [

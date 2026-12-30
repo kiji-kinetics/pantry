@@ -11,7 +11,6 @@ import {
 
 const CHUNK_BYTES = 256 * 1024;
 
-/** Scan JSON framing in bounded byte chunks. JSON.parse validates each bounded value. */
 class JsonFileReader {
   private buffer = new Uint8Array();
   private start = 0;
@@ -93,7 +92,6 @@ class JsonFileReader {
   }
 }
 
-/** Existing JSON saves stay portable, including those above V8's string limit. */
 export async function readSavedRunFile(file: Blob): Promise<
   Readonly<{
     raw: unknown;

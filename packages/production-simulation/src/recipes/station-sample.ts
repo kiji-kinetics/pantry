@@ -1,7 +1,6 @@
 import { isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
 import { readCellRecordingDocument, type PhysicsView } from "../index.ts";
 
-/** A 3D rigid pose in MuJoCo order: XYZ position, then a WXYZ quaternion. */
 export type Pose7 = readonly [
   number,
   number,
@@ -12,10 +11,8 @@ export type Pose7 = readonly [
   number,
 ];
 
-/** Six joint angles in radians. */
 export type Joints6 = readonly [number, number, number, number, number, number];
 
-/** Parses a 6-joint angle tuple with the caller's numeric validator. */
 export function parseJoints6(
   raw: unknown,
   finite: (value: unknown) => number,
@@ -32,7 +29,6 @@ export function parseJoints6(
   ];
 }
 
-/** Reads every verified sample from one retained dense station recording. */
 export async function readDenseStationSamples<Sample>(
   view: Exclude<PhysicsView, { kind: "unavailable" }>,
   cell: Readonly<{
@@ -68,7 +64,6 @@ export async function readDenseStationSamples<Sample>(
   return samples.map(parse);
 }
 
-/** Parses a 7-number MuJoCo pose tuple with the caller's numeric validator. */
 export function parsePose7(
   raw: unknown,
   finite: (value: unknown) => number,
@@ -79,7 +74,6 @@ export function parsePose7(
   return [x!, y!, z!, qw!, qx!, qy!, qz!];
 }
 
-/** Parses a station terminal report outcome (failed or completed measurements). */
 export function parseStationOutcome<Completed>(
   raw: unknown,
   onCompleted: (measurements: Record<string, unknown>) => Completed,
@@ -94,7 +88,6 @@ export function parseStationOutcome<Completed>(
   return invalid();
 }
 
-/** Parses a terminal report holding both outcome and measurements. */
 export function parseMeasuredReport<M>(
   raw: unknown,
   parseMeasurements: (value: unknown) => M,
@@ -118,7 +111,6 @@ export function parseMeasuredReport<M>(
   return invalid();
 }
 
-/** Validates an observed reply against its cell model hash and parses its sample. */
 export function readStationObservation<Sample>(
   raw: unknown,
   modelHash: string,

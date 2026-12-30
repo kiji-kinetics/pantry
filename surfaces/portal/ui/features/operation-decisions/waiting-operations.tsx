@@ -10,14 +10,9 @@ const MESSAGES = defineMessages({
   ja: { title: "あなたの回答待ち" },
 });
 
-/**
- * The operations that wait for this person, from every chat, thread and
- * schedule. Nothing shows while none waits.
- */
 export function WaitingOperations(
   props: Readonly<{
     organisationId: string;
-    /** Called with the number of cards on screen, when it changes. */
     onCount: (cards: number) => void;
   }>,
 ): React.ReactNode {

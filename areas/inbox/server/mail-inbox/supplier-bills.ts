@@ -31,19 +31,8 @@ import {
 import { readGmailInferenceEligibility } from "./gmail-inference-eligibility";
 import { readVerifiedMessageSender } from "./verified-sender";
 
-/**
- * A supplier's bill that arrives by email (Plan 110 phase 3, 電子取引). The
- * mailbox agent names one attachment of an admitted message, and the books
- * keep it as a row that waits for a person, on account with the supplier
- * that the Inbox binds the sender to. For a sender with no link, the agent
- * names the supplier that the bill names; the row then says that the sender
- * is not linked to it, and a person checks the supplier. Only the attachment
- * goes to the books, read live from Gmail; the Inbox keeps no copy. A bill
- * never posts by itself: a person confirms it on the Books page.
- */
 type MailboxAuthority = Variant<RequestAuthority, "agent_mailbox">;
 
-/** What the stage of one bill answers the agent: a sentence, or a refusal. */
 type BillStage = Result<string, string>;
 
 export async function stageMailSupplierBill(
@@ -53,13 +42,8 @@ export async function stageMailSupplierBill(
     caseId: string;
     messageId: string;
     attachmentId: string;
-    /**
-     * The supplier that the bill names (its T-number or its name), as the
-     * agent read it; it counts only for a sender with no link.
-     */
     supplier: string | null;
     content: GmailMessageContent;
-    /** The attachment's bytes, read live from Gmail. */
     readAttachment: () => Promise<Result<Uint8Array, string>>;
     now: number;
   }>,
@@ -113,7 +97,6 @@ export async function stageMailSupplierBill(
     db,
     organisationId: organisationId.value,
     supplier: supplier.value,
-    // Gmail's time of receipt, not the sender's Date header.
     receivedAt: Math.min(input.content.receivedAt ?? input.now, input.now),
     file: {
       bytes: bytes.value,
@@ -142,13 +125,6 @@ const UNLINKED = "The sender of this message is not linked to a supplier.";
 
 type BillSupplier = BooksInboxBillStage["supplier"];
 
-/**
- * The supplier of a bill: the one of the sender's link; else, for a sender
- * with no link, the supplier that the bill names, with the sender's address
- * for the row. Books finds the named supplier in the Supplier Directory, and
- * a person checks it before the confirm. A sender whose verification cannot
- * be read stages nothing.
- */
 function billSupplier(
   sender: Awaited<ReturnType<typeof readVerifiedMessageSender>>,
   named: string | null,
@@ -193,14 +169,6 @@ function refused(text: string): Readonly<{ ok: false; error: string }> {
   return { ok: false, error: text };
 }
 
-/**
- * Whether mail of this mailbox may go to the books (FND-07). The label of the
- * mailbox's content comes from the grants that let people read the mailbox;
- * the books are read by the owner and each admin, so each of the two roles
- * must be a reader of that label. A mailbox that only some people read keeps
- * its mail out of the books. The books take the bill as a row that a person
- * confirms, so no other step acts on the outside text.
- */
 async function billMayReachBooks(
   scope: OrganisationExecutionScope,
   authority: MailboxAuthority,
@@ -242,14 +210,8 @@ async function billMayReachBooks(
   );
 }
 
-/** The roles that read the books (BKS-01, Access). */
 const BOOKS_READERS = ["owner", "admin"] as const;
 
-/**
- * The mailbox agent as the reader of a photo bill, when mail may go to the
- * Organisation's present model (`readGmailInferenceEligibility`); else null,
- * and the row waits with no read.
- */
 async function photoReader(
   env: Env,
   scope: OrganisationExecutionScope,

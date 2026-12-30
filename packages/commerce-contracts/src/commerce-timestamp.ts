@@ -12,7 +12,6 @@ type UtcTimestamp = Readonly<{
   nanosecond: number;
 }>;
 
-/** RFC 3339 as the Rust `time` crate parses it, moved to UTC. */
 function utcTimestamp(value: string): UtcTimestamp | null {
   const match =
     /^(\d{4})-(\d{2})-(\d{2})[\x00-\x7f](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:[zZ]|([+-])(\d{2}):(\d{2}))$/.exec(
@@ -68,7 +67,6 @@ function utcTimestamp(value: string): UtcTimestamp | null {
   if (year < 0 || year > 9999) return null;
   if (second === 60 && (minutes !== 1439 || day !== monthDays(year, month)))
     return null;
-  // A leap second is held as the last nanosecond of second 59.
   return {
     year,
     month,
@@ -85,7 +83,6 @@ function utcTimestamp(value: string): UtcTimestamp | null {
 export function timestampNanoseconds(value: string): bigint | null {
   const time = utcTimestamp(value);
   if (time === null) return null;
-  // Count days from year zero. All arithmetic stays exact before conversion to bigint.
   let days =
     365 * time.year +
     Math.floor((time.year + 3) / 4) -
@@ -100,10 +97,6 @@ export function timestampNanoseconds(value: string): bigint | null {
   );
 }
 
-/**
- * Rust `CommerceTimestamp::parse`: the UTC text that the `time` crate writes
- * for RFC 3339, with the fraction's trailing zeros removed.
- */
 export function normalizeCommerceTimestamp(value: string): string | null {
   const time = utcTimestamp(value);
   if (time === null) return null;

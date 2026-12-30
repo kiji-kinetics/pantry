@@ -36,14 +36,6 @@ import {
 } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 
-/**
- * The supplier that one sender of a mailbox is linked to, for the Inbox.
- *
- * A member reads the link of an address. An administrator links the address
- * to a supplier of the Organisation, which makes it a verified supplier
- * contact of the mailbox. Mail admitted after that is bound to the supplier;
- * mail admitted before keeps the binding it got at admission.
- */
 export async function handleAgentMailboxSenderLinks(
   request: Request,
   env: Env,
@@ -52,8 +44,6 @@ export async function handleAgentMailboxSenderLinks(
   read: boolean,
 ): Promise<Response> {
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  // The address is the sender's mail address: it travels in the body, never
-  // in a URL that a log keeps.
   return read
     ? readSenderLink(request, env, organisationIdRaw, integrationAccountIdRaw)
     : linkSender(request, env, organisationIdRaw, integrationAccountIdRaw);
@@ -65,7 +55,6 @@ async function readSenderLink(
   organisationIdRaw: string,
   integrationAccountIdRaw: string,
 ): Promise<Response> {
-  // The address travels in a POST body, but the request only reads.
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
@@ -145,7 +134,6 @@ async function linkSender(
   const { boundary, scope, user: identity } = admitted;
   const mailbox = await activeGmailMailbox(authorized, accountId.value);
   if (mailbox === null) return controlError("agent_mailbox_missing", 404);
-  // The mailbox does not answer itself.
   if (address === mailbox.observedAddress.trim().toLowerCase())
     return controlError("mailbox_sender_link_invalid", 422);
   const supplier = await readSupplier(env, authorized, parsed.supplierId);
@@ -162,7 +150,6 @@ async function linkSender(
     address,
     supplierId: parsed.supplierId,
     expectedRevision: parsed.expectedRevision,
-    // One request is one command, also when it is sent again.
     commandId: `mailbox_sender_link:${await sha256Hex(
       `${identity.userId}\u0000${boundary.idempotencyKey}`,
     )}`,
@@ -173,8 +160,6 @@ async function linkSender(
       linked.error.code,
       linked.error.code === "mailbox_sender_link_unavailable" ? 503 : 409,
     );
-  // Collected evidence that rests on an earlier revision of this
-  // verification is not used again.
   try {
     const organisation = await requireActiveOrganisationActorAtPlacement({
       env,
@@ -207,7 +192,6 @@ async function linkSender(
   return controlJson(responseBody);
 }
 
-/** The mailbox when it is an active Gmail mailbox of this Organisation. */
 async function activeGmailMailbox(
   authorized: AuthorizedOrganisationRequest,
   integrationAccountId: IntegrationAccountId,
@@ -233,10 +217,6 @@ type SupplierRead =
   | Readonly<{ kind: "found"; name: string }>
   | Readonly<{ kind: "missing" | "unavailable"; name?: never }>;
 
-/**
- * One supplier of the Organisation, read from its commerce data with the
- * person's own read authority, as the Suppliers page reads it.
- */
 async function readSupplier(
   env: Env,
   authorized: AuthorizedOrganisationRequest,

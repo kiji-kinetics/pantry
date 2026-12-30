@@ -7,16 +7,6 @@ import type { MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
 import { assertNever } from "@kiji-kinetics/std";
 import type { MenuBoardEdit } from "./menu-boards";
 
-/**
- * What an agent's board edit does, as the canvas shows it (Plan 40B phase 7,
- * slice 1): the kind, the elements that it names, the rect that it proposes
- * and the text field that it changes. A new element takes its ID from the
- * operation, so the action names it before the edit commits. The action is
- * `pending` here; the room marks it `applied` for its hold after the edit.
- *
- * `currentRect` is the element's rect before a `place_on_canvas`, so that a
- * change of size reads as a resize and a change of place as a move.
- */
 export function boardEditAction(
   edit: MenuBoardEdit,
   operationId: string,
@@ -98,12 +88,6 @@ function action(
   };
 }
 
-/**
- * The part of a board edit that the model has written so far (Plan 40B
- * phase 7, slices 3 and 4): only the fields that the canvas draws. The
- * Session reads them from the model's tool arguments while they stream; a
- * number counts only when the model has finished it.
- */
 export type MenuBoardDraftEdit = Readonly<{
   kind: "add_text" | "set_text" | "place_on_canvas";
   elementId: string | null;
@@ -112,11 +96,6 @@ export type MenuBoardDraftEdit = Readonly<{
   rect: MenuBoardRect | null;
 }>;
 
-/**
- * The action of a draft edit, or null while it has no real target yet. A
- * new text shows at its proposed rect, a text change on its element and a
- * move at the rect that the model wrote. Nothing shows at an invented place.
- */
 export function boardDraftAction(
   draft: MenuBoardDraftEdit,
   currentRect: MenuBoardRect | null,

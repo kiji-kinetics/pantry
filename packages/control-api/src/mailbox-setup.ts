@@ -5,50 +5,20 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-/**
- * What a connected mailbox still needs before its agent writes a reply, and
- * the next change that supplies it.
- *
- * The plan changes nothing. Each change it names is a request to a control
- * route that exists apart from it, so the person who presses "Set up" makes
- * each change with their own authority, and each one keeps its own receipt.
- */
-
-/** Which agent answers the mailbox. */
 export type MailboxSetupAgentChoice =
-  /** The assigned agent, else the workspace's first agent, else a new one. */
   | Readonly<{ kind: "automatic" }>
   | Readonly<{ kind: "installation"; installationId: string }>
   | Readonly<{ kind: "definition"; agentDefinitionId: string }>
-  /** The mail agent that Pantry creates for a workspace. */
   | Readonly<{ kind: "new" }>;
 
-/** The agent the plan settled on. It is never `automatic`. */
 export type MailboxSetupAgent = Readonly<{
   choice: Exclude<MailboxSetupAgentChoice, { kind: "automatic" }>;
   name: string;
-  /**
-   * `assigned` answers this mailbox now. `ready` can be assigned as it is.
-   * `inactive` exists and is not active in the workspace. `absent` is the
-   * mail agent that does not exist yet.
-   */
   state: "assigned" | "ready" | "inactive" | "absent";
 }>;
 
 export type MailboxSetupRequirementId =
-  /** An active agent is assigned to the mailbox. */
-  | "agent"
-  /** The agent may write a reply draft. */
-  | "reply_drafts"
-  /** The agent may read the Case of an email thread. */
-  | "agent_context"
-  /** Owners and admins may read the mailbox and its drafts in Pantry. */
-  | "review"
-  /**
-   * Kiji reviewed the workspace's model for mailbox content, and an owner
-   * or admin accepted its data terms.
-   */
-  | "model";
+  "agent" | "reply_drafts" | "agent_context" | "review" | "model";
 
 export const MAILBOX_SETUP_REQUIREMENTS: readonly MailboxSetupRequirementId[] =
   ["agent", "reply_drafts", "agent_context", "review", "model"];
@@ -58,71 +28,41 @@ export type MailboxSetupRequirement = Readonly<{
   state: "met" | "missing";
 }>;
 
-/**
- * One change, as the body of the control route that makes it. `body` is sent
- * as it is.
- */
 export type MailboxSetupChange =
   | Readonly<{
-      /** `POST …/operations`: an area, the agent or its activation. */
       kind: "agent_operation";
       body: Readonly<Record<string, unknown>>;
     }>
   | Readonly<{
-      /** `POST …/agent-mailboxes/{account}/bind`. */
       kind: "assign_agent";
       body: Readonly<{ installationId: string }>;
     }>
   | Readonly<{
-      /** `POST …/access-control/capabilities/{capabilityId}`. */
       kind: "enable_action";
       capabilityId: string;
       body: Readonly<Record<string, unknown>>;
     }>
   | Readonly<{
-      /** `POST …/access-control/grants`. */
       kind: "grant_access";
       body: Readonly<Record<string, unknown>>;
     }>;
 
-/**
- * A model route that can receive mailbox content. An owner or admin accepts
- * sending new mail to this provider and model before mail runs on it.
- */
 export type MailboxModelReview = Readonly<{
   keySource: string;
   provider: string;
   model: string;
-  /** The model's name, as a person reads it. */
   name: string;
-  /** Who receives the content of new mail. */
   recipients: string;
-  /** The provider terms URL named by the acceptance. */
   termsUrl: string;
-  /** When this entry expires. Each consent ends with it. */
   reviewExpiresAt: number;
 }>;
 
-/** Whether the workspace's model may receive mailbox content. */
 export type MailboxSetupModel =
-  /** An owner or admin accepted the reviewed model's data terms. */
   | Readonly<{ kind: "approved"; review: MailboxModelReview }>
-  /**
-   * Kiji reviewed the model. Nobody accepted its terms yet, or the
-   * acceptance ended: the model changed, the review ended, or the last
-   * mailbox turned off.
-   */
   | Readonly<{ kind: "consent_needed"; review: MailboxModelReview }>
-  /** Kiji has not reviewed this model for mailbox content. */
   | Readonly<{ kind: "not_reviewed"; name: string }>
-  /** The workspace has no model connection that resolves. */
   | Readonly<{ kind: "unavailable" }>;
 
-/**
- * The body of `POST …/agent-mailboxes/{account}/model-consent`: the route
- * and the terms that the person read. The server refuses it when the
- * workspace's model or Kiji's review changed in between.
- */
 export type MailboxModelConsentRequest = Readonly<{
   keySource: string;
   provider: string;
@@ -164,15 +104,10 @@ export function parseMailboxModelConsentRequest(
 export type MailboxSetupPlan = Readonly<{
   agent: MailboxSetupAgent;
   requirements: readonly MailboxSetupRequirement[];
-  /**
-   * The next change of the setup. Null when no change is left for the person:
-   * each requirement is met, or only `model` is missing.
-   */
   next: MailboxSetupChange | null;
   model: MailboxSetupModel;
 }>;
 
-/** The choice as the `agent` query value of the plan read. */
 export function encodeMailboxSetupAgentChoice(
   choice: MailboxSetupAgentChoice,
 ): string {

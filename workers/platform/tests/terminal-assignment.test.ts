@@ -13,7 +13,6 @@ import { describe, expect, it } from "vitest";
 
 const ADAPTER_VERSION = "square_terminal@2026-08-19";
 
-// Square's documented Terminal checkout test device identifier.
 const SANDBOX_TEST_DEVICE = "9fa747a2-25ff-48ee-b078-04381f7c828f";
 
 function account(environment: "development" | "production") {
@@ -112,8 +111,6 @@ const RETIRED = {
 
 describe("terminal assignment boundary", function terminalAssignmentSuite() {
   it("keeps pairing a production ceremony", function pairingIsProduction() {
-    // Square Sandbox does not implement Devices API pairing, so a Sandbox
-    // pairing attempt is not a thing that can exist.
     expect(
       parseTerminalPairingAttempt(
         pairingRecord({ account: account("development") }),
@@ -152,7 +149,6 @@ describe("terminal assignment boundary", function terminalAssignmentSuite() {
   it("decides expiry from the code's own deadline", function expiryFromDeadline() {
     const parsed = parseTerminalPairingAttempt(pairingRecord());
     if (!parsed.ok) throw new Error("fixture invalid");
-    // Square production pairing codes live about five minutes.
     expect(
       terminalPairingAttemptHasExpired(parsed.value, "2026-09-06T00:04:59Z"),
     ).toBe(false);
@@ -170,7 +166,6 @@ describe("terminal assignment boundary", function terminalAssignmentSuite() {
       }),
     );
     if (!paired.ok) throw new Error("fixture invalid");
-    // A completed pairing does not expire; only an open code does.
     expect(
       terminalPairingAttemptHasExpired(paired.value, "2026-09-30T00:00:00Z"),
     ).toBe(false);
@@ -257,21 +252,18 @@ describe("terminal assignment boundary", function terminalAssignmentSuite() {
     expect(
       acceptTerminalDeviceHealth(simulated, "unknown", "simulated_target").ok,
     ).toBe(true);
-    // A simulation can never claim a physical terminal is available.
     expect(
       acceptTerminalDeviceHealth(simulated, "available", "simulated_target"),
     ).toEqual({
       ok: false,
       error: { code: "terminal_observation_mismatch", field: "health" },
     });
-    // Nor can it be labelled as a provider readback.
     expect(
       acceptTerminalDeviceHealth(simulated, "unknown", "provider_readback"),
     ).toEqual({
       ok: false,
       error: { code: "terminal_observation_mismatch", field: "health" },
     });
-    // A real device's reading is never labelled a simulation.
     expect(
       acceptTerminalDeviceHealth(assignment(), "unknown", "simulated_target"),
     ).toEqual({

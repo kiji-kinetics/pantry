@@ -15,7 +15,6 @@ function authModule() {
   return { authorizeOrganisationRequest: mocks.authorize };
 }
 
-// The route uses only these bindings after the separately tested auth boundary.
 const env = platformEnv({
   ARCHIVE: { put: mocks.put, get: mocks.get, list: mocks.list },
 });

@@ -1,11 +1,3 @@
-// The tables of the customers built-in plugin (Plan 77 step 6). The core
-// schema builds them in its fixed order; only this plugin's code names them.
-// Customer accounts. Personal fields live only in sealed_profile, sealed
-// with the customer's own key; erasure deletes that key and the lookup value.
-// Links, consent state and notification receipts hold no personal fields.
-// Customer accounts. Personal fields live only in sealed_profile, sealed
-// with the customer's own key; erasure deletes that key and the lookup value.
-// Links, consent state and notification receipts hold no personal fields.
 export const CUSTOMER_SCHEMA = `
 CREATE TABLE IF NOT EXISTS customer (
   merchant_id TEXT NOT NULL,

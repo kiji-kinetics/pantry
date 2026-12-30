@@ -69,17 +69,9 @@ import {
 } from "./store";
 
 export type EvalAccessError = Readonly<{
-  code:
-    | EvalCommandErrorCode
-    /** A cited record has no recorded provenance this boundary can verify. */
-    | "eval_evidence_unsupported";
+  code: EvalCommandErrorCode | "eval_evidence_unsupported";
 }>;
 
-/**
- * Every Eval this person may inspect in full. An Eval with any revision or
- * cited record hidden from them is absent, so the list's length, order and
- * head revisions reveal nothing about what was withheld.
- */
 export async function readEvalViews(
   env: Env,
   scope: ConversationScope,
@@ -89,7 +81,6 @@ export async function readEvalViews(
   return viewer === null ? failure("eval_unavailable") : evalViewsOf(viewer);
 }
 
-/** The Evals of a person whose right to read them is already known. */
 export async function evalViewsOf(
   viewer: MemoryViewer,
 ): Promise<Result<readonly EvalView[], EvalAccessError>> {
@@ -100,7 +91,6 @@ export async function evalViewsOf(
   const review = createReviewMemo();
   const views = await reviewTogether(stored.value, async (serialized) => {
     const restored = await restoreSerializedEval(organisationId, serialized);
-    // A record that fails verification is withheld like a hidden one.
     return restored !== null &&
       (await viewerMayInspect(viewer, restored, review))
       ? evalView(restored)
@@ -109,12 +99,6 @@ export async function evalViewsOf(
   return { ok: true, value: views };
 }
 
-/**
- * How many Evals wait for this person's decision: those whose newest
- * revision is a candidate and that the person may inspect in full. It is a
- * count over the list that `readEvalViews` returns for the same person. Null
- * is a failed read, which decides nothing.
- */
 export async function countEvalsToReview(
   viewer: MemoryViewer,
   organisation: BrainOrganisationStub,
@@ -138,17 +122,6 @@ export async function countEvalsToReview(
   return waiting.length;
 }
 
-/**
- * The verified contacts that a person can name as the sender of a scenario
- * of one Eval: the contacts whose verification stands now for the mailbox
- * that the Eval tries.
- *
- * A contact's address is source-derived content of that mailbox. It is
- * released only to a person who may inspect the Eval in full. For an Eval of
- * a mailbox that is decided on the reply review surface of the corrections
- * it cites, under the reply review authorization of that mailbox. An Eval
- * that does not exist and one with anything hidden answer the same.
- */
 export async function readEvalSenderChoices(
   env: Env,
   scope: ConversationScope,
@@ -182,12 +155,6 @@ export async function readEvalSenderChoices(
   };
 }
 
-/**
- * Applies one command for the signed-in person. The request supplies only the
- * command: the principal comes from the live session, and a revision's label
- * is the label of the revision it inherits from, joined with every record it
- * newly cites.
- */
 export async function commandEvalAsOperator(
   env: Env,
   scope: ConversationScope,
@@ -198,8 +165,6 @@ export async function commandEvalAsOperator(
   const viewer = await resolveMemoryViewer(env, scope);
   if (viewer === null) return failure("eval_unavailable");
   const organisation = await organisationActor(viewer);
-  // A person changes only an Eval they may inspect in full, so a command
-  // cannot confirm that a hidden one exists.
   const stored = await inspectableEval(viewer, organisation, command.evalId);
   if (stored === null) return failure("eval_unavailable");
   let flowLabel: FlowLabel | null = null;
@@ -218,7 +183,6 @@ export async function commandEvalAsOperator(
     flowLabel: flowLabel === null ? null : canonicalFlowLabel(flowLabel),
   });
   if (result.ok) return result;
-  // An Actor placement or initialization failure says nothing about an Eval.
   return failure(
     isEvalCommandErrorCode(result.error.code)
       ? result.error.code
@@ -226,16 +190,6 @@ export async function commandEvalAsOperator(
   );
 }
 
-/**
- * Pantry's candidate Eval from one reviewed reply correction.
- *
- * The label joins what the learning turn observed with the correction's own
- * label, so the candidate carries every source the corrected draft drew on.
- * The command identity is derived from the exact correction, so a repeated
- * run proposes nothing new: the same content returns the first receipt, and
- * different content is refused and the first candidate stands. An agent
- * cannot revise or decide an Eval.
- */
 export async function proposeEvalFromCorrection(
   input: EvalCorrectionProposal,
 ): Promise<EvalCorrectionProposalResult> {
@@ -294,7 +248,6 @@ export async function proposeEvalFromCorrection(
     };
   if (proposed.error.code !== "eval_command_conflict")
     return { ok: false, error: { code: "eval_unavailable" } };
-  // An earlier run proposed another scenario. That candidate stands.
   const first = await organisation.readEvalCommandReceipt({
     organisationId: input.organisationId,
     commandId,
@@ -311,29 +264,20 @@ export async function proposeEvalFromCorrection(
     : { ok: false, error: { code: "eval_unavailable" } };
 }
 
-/**
- * One run that a person asks for. A null revision is the one of now: a page
- * names the revision that it showed, and an agent names none.
- */
 export type EvalRunStart = Readonly<{
   evalId: string;
-  /** The accepted revision that the run tries. */
   revision: number | null;
   routes: readonly EvalRoute[];
-  /** True: the run tries the Memory in use. */
   current: boolean;
-  /** A Memory whose open candidate the run tries in place of its accepted one. */
   candidate: Readonly<{ memoryId: string; revision: number | null }> | null;
 }>;
 
-/** What a run tries today: the card of the step shows it. */
 export type EvalRunPlan = Readonly<{
   title: string;
   eval: Readonly<{ evalId: string; revision: number }>;
   scenarioIds: readonly string[];
   routes: readonly EvalRoute[];
   configurations: readonly EvalConfiguration[];
-  /** The statement of the candidate Memory that the run tries, or null. */
   candidateStatement: string | null;
 }>;
 
@@ -344,11 +288,6 @@ type RunSubject = Readonly<{
   connector: NonNullable<Awaited<ReturnType<typeof subjectConnector>>>;
 }>;
 
-/**
- * The Eval of a run with the mailbox that it tries, for a person who may
- * inspect the Eval in full. Null covers an Eval that does not exist and one
- * with anything hidden from them.
- */
 async function runSubject(
   env: Env,
   scope: ConversationScope,
@@ -366,11 +305,6 @@ async function runSubject(
     : { viewer, organisation, stored, connector };
 }
 
-/**
- * What a run tries today. A run tries reviewed behaviour, which is the
- * accepted revision, and a candidate configuration names a Memory candidate
- * that the person may inspect in full.
- */
 async function planRun(
   { viewer, organisation, stored }: RunSubject,
   start: EvalRunStart,
@@ -417,7 +351,6 @@ async function planRun(
       };
 }
 
-/** What a run of this request tries today, for the person who asks. */
 export async function planEvalRun(
   env: Env,
   scope: ConversationScope,
@@ -429,11 +362,6 @@ export async function planEvalRun(
     : planRun(subject, start);
 }
 
-/**
- * Starts one run for a person. The run belongs to the mailbox agent that the
- * Eval tries, and the Connector of that mailbox holds it while it is in
- * progress. The same command sent again answers with the run that it made.
- */
 export async function startEvalRunAsOperator(
   env: Env,
   scope: ConversationScope,
@@ -449,9 +377,6 @@ export async function startEvalRunAsOperator(
     personId: viewer.authority.requesterPersonId,
     start,
   });
-  // A command sent again gets its first answer. The present state is checked
-  // for a new command only: the Eval or the candidate may have been decided
-  // since the run began.
   const earlier = await connector.actor.readEvalRunCommand({
     identity: connector.identity,
     now: Date.now(),
@@ -490,11 +415,6 @@ export async function startEvalRunAsOperator(
       );
 }
 
-/**
- * Cancels one run of an Eval that the person may inspect in full. Only the
- * tasks that did not start end as cancelled. A run with none of them stays as
- * it is, and the answer is that run.
- */
 export async function cancelEvalRunAsOperator(
   env: Env,
   scope: ConversationScope,
@@ -516,13 +436,6 @@ export async function cancelEvalRunAsOperator(
     : failure("eval_unavailable");
 }
 
-/**
- * The runs of one Eval this person may read: those in progress, which show
- * no result, and then the settled ones, newest first. A settled run is
- * released only when the person may inspect the Eval in full, may inspect
- * every Memory a task was shown, and may read the run's own label. A run
- * with anything hidden from them is absent.
- */
 export async function readEvalRunViews(
   env: Env,
   scope: ConversationScope,
@@ -535,7 +448,6 @@ export async function readEvalRunViews(
     : { ok: true, value: read.value.runs };
 }
 
-/** The state of one run of an Eval that the person may read, or null. */
 export async function readEvalRunState(
   env: Env,
   scope: ConversationScope,
@@ -546,10 +458,6 @@ export async function readEvalRunState(
   return runs.value.find((one) => one.runId === run.runId)?.state ?? null;
 }
 
-/**
- * One Eval with its runs, for a person whose right to read is already known.
- * Null is an Eval that does not exist or that is not theirs to inspect.
- */
 export async function readEvalWithRuns(
   viewer: MemoryViewer,
   evalId: string,
@@ -569,8 +477,6 @@ export async function readEvalWithRuns(
       now: Date.now(),
       evalId,
     });
-    // A run names the candidate Memory it tries. A person who may not
-    // inspect that Memory does not learn of the run.
     if (progress.ok)
       for (const run of progress.value.toReversed())
         if (
@@ -589,7 +495,6 @@ export async function readEvalWithRuns(
   if (!results.ok) return failure("eval_unavailable");
   for (const raw of results.value) {
     const settled = await restoreSerializedEvalRunResult(raw);
-    // A result that fails verification is withheld like a hidden one.
     if (
       settled !== null &&
       (await viewerMayInspectConfigurations(
@@ -604,7 +509,6 @@ export async function readEvalWithRuns(
   return { ok: true, value: { view: evalView(stored), runs } };
 }
 
-/** True when this person may inspect each candidate Memory a run tries. */
 async function viewerMayInspectConfigurations(
   viewer: MemoryViewer,
   organisation: Awaited<ReturnType<typeof organisationActor>>,
@@ -627,7 +531,6 @@ async function viewerMayReadRun(
   organisation: Awaited<ReturnType<typeof organisationActor>>,
   settled: StoredEvalRunResult,
 ): Promise<boolean> {
-  // Each Memory the run showed must stay one this person may inspect.
   const shown = new Set<string>();
   for (const task of settled.result.tasks) {
     if (task.outcome.kind !== "assessed") continue;
@@ -639,8 +542,6 @@ async function viewerMayReadRun(
   return viewerMayRead(viewer, settled.flowLabel);
 }
 
-/** The Connector of the mailbox agent an Eval tries, or null. */
-/** The mailbox that an Eval tries, for a command that starts or stops a run. */
 async function subjectConnector(
   viewer: MemoryViewer,
   subject: EvalContent["subject"],
@@ -657,7 +558,6 @@ async function subjectConnector(
   return actor.ok ? { actor: actor.value, identity } : null;
 }
 
-/** The mailbox that an Eval tries, for a read: it creates no mailbox actor. */
 async function findSubjectConnector(
   viewer: MemoryViewer,
   subject: EvalContent["subject"],
@@ -683,15 +583,6 @@ function subjectConnectorIdentity(
     : null;
 }
 
-/**
- * Publishes one settled run to the OrganisationActor. Its label joins the
- * label of the Eval revision it tried with the label of each task's turn, so
- * the result carries every source any task observed.
- *
- * `refused` is a known fact: the revision is gone, or another result stands
- * under the run's identity. `unavailable` is a failed step that may be tried
- * again with the same result.
- */
 export async function publishEvalRunResult(
   input: Readonly<{
     env: Env;
@@ -742,12 +633,6 @@ export async function publishEvalRunResult(
     : "unavailable";
 }
 
-/**
- * The scenario one eval task tries, read for the run itself. The run names
- * an exact revision, so the scenario and its label are what was reviewed.
- * `missing` is a known fact: there is no such revision or scenario.
- * `unreadable` is a failed lookup, which establishes nothing.
- */
 export async function readEvalRunFixture(
   input: EvalRunFixtureRequest,
 ): Promise<EvalRunFixtureRead> {
@@ -787,10 +672,6 @@ export async function readEvalRunFixture(
       };
 }
 
-/**
- * The Eval a person may inspect in full, or null. Null covers an Eval that
- * does not exist and one with anything hidden from them.
- */
 async function readInspectableEval(
   env: Env,
   scope: ConversationScope,
@@ -841,12 +722,6 @@ function viewerMayInspect(
   );
 }
 
-/**
- * The label of a person's revision. Their words go to the audience of the
- * revision they edit: the candidate under review, or the accepted revision
- * they propose to replace. Every restriction it carries stays, and each
- * record the revision newly cites adds its own.
- */
 async function revisionLabel(
   viewer: MemoryViewer,
   stored: Eval,
@@ -859,7 +734,6 @@ async function revisionLabel(
       ? head
       : stored.revisions.find((revision) => revision.kind === "accepted");
   if (inherited === undefined) return failure("eval_conflict");
-  // A revision tries the same agent from the same origin as the one it edits.
   if (
     !sameJson(content.subject, inherited.subject) ||
     content.sourceCaseId !== inherited.sourceCaseId
@@ -911,7 +785,6 @@ function evalView(stored: Eval): EvalView {
   };
 }
 
-// Labels stay on the server; a viewer receives the reviewed content only.
 function revisionView(revision: EvalRevision): EvalRevisionView {
   const { flowLabel: _flowLabel, ...view } = revision;
   return view;

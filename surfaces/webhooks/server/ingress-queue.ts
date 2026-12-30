@@ -1,8 +1,3 @@
-// The event queue of the Platform Worker.
-// This file holds the union of its messages.
-// `parseIngressQueueMessage` reads the type and calls the parser of its owner.
-// Each message type, its constructor and its parser live with the owner module.
-
 import { isRecord } from "@kiji-kinetics/std";
 
 import {

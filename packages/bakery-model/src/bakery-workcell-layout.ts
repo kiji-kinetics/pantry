@@ -1,17 +1,3 @@
-/**
- * The layout of a composed workcell (`workcell_layout.v1`; Plan 107 Phase 5,
- * D5, D18, D19, D21). The engine composes the cell at runtime from curated
- * component packs: a layout names each part by the id and the digest of a
- * pack of the pinned manifest, and gives the poses, the box obstacles, the
- * carrier slots and the intents of each skill. It holds no MJCF and no mesh
- * path. The cell frame is Z-up, in metres; +x is the direction in which the
- * forks enter a carrier, so the oven mouth and the rack face −x.
- *
- * `workcellLayoutFromFloorLayout` derives a layout from a floor layout, and
- * `workcellPresentation` gives the poses and the display geometry that the
- * engine reports for the composed cell, so that a scene places its parts
- * before any recording exists.
- */
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 import {
@@ -36,7 +22,6 @@ const PourStepSchema = Type.Object(
   closed,
 );
 
-/** The pour schedule of a pour-over station, and its water model. */
 export const PourOverRecipeParamsSchema = Type.Object(
   {
     pours: Type.Optional(
@@ -78,11 +63,9 @@ const FloorPointSchema = Type.Tuple([
   Type.Number({ minimum: -2.5, maximum: 2.5 }),
   Type.Number({ minimum: -2, maximum: 2 }),
 ]);
-/** A place where a carrier rests: the table, the rack or an oven shelf. */
 const SiteSchema = Type.String({ pattern: "^(table|rack/1|oven/[1-5])$" });
 const DOOR_ANGLE = Type.Number({ minimum: 0, maximum: 110 });
 
-/** What an operation of a composed cell does (D21). Rust plans the motion. */
 const IntentSchema = Type.Union([
   Type.Object(
     {
@@ -192,18 +175,10 @@ function isPackId(id: string): id is ComponentPackId {
   return Object.hasOwn(COMPONENT_PACKS, id);
 }
 
-/** A reference to a pack of the pinned manifest. */
 export function componentPack(id: ComponentPackId) {
   return { id, digest: COMPONENT_PACKS[id].digest };
 }
 
-/**
- * A layout, or the first reason of its refusal: a field that the schema
- * refuses (the path names it; a raw model or a mesh path is an unknown
- * field), a pack that the pinned manifest does not hold, or a part that
- * its kind of workcell does not have. The engine checks the same again,
- * and the poses against its bounds.
- */
 export function parseWorkcellLayout(value: unknown): Parsed<WorkcellLayout> {
   if (!Value.Check(WorkcellLayoutSchema, value)) {
     const first = Value.Errors(WorkcellLayoutSchema, value)[0];
@@ -261,7 +236,6 @@ export function parseWorkcellLayout(value: unknown): Parsed<WorkcellLayout> {
   return { ok: true, value };
 }
 
-/** The intents of a skill of a layout, as a start sends them. */
 export function workcellSkill(
   layout: WorkcellLayout,
   skill: string,
@@ -273,31 +247,17 @@ export function workcellSkill(
 type FloorEquipment = FloorLayoutDocument["equipment"][number];
 
 type WorkcellDerivation = Readonly<{
-  /** The arm of the cell and its gripper. */
   robot: ComponentPackId;
   gripper: ComponentPackId;
-  /** The `robot-cell` instance of the floor; the only one when omitted. */
   robotCell?: string;
   door?: Readonly<{ kind: "fixed" | "articulated"; angleDeg: number }>;
   carrierSlots?: number;
   railHeightM?: number;
-  /** The height of the box that stands for another footprint in reach. */
   obstacleHeightM?: number;
-  /** A footprint whose centre is farther from the arm is no obstacle. */
   reachM?: number;
   skills?: WorkcellLayout["skills"];
 }>;
 
-/**
- * The layout of the workcell around a `robot-cell` of a floor layout. The
- * cell frame has its origin at the robot cell, with +x along the robot
- * cell's own x axis; the floor is Y-up, so a floor point (x, z) is the
- * cell point (x, −z) before that rotation. The nearest `stage` is the
- * source table, the nearest `station-cooling-rack` the rack and the nearest
- * `station-oven` the oven. Each other footprint in reach becomes a box
- * obstacle (the eight nearest). A floor with no robot cell or no stage is
- * refused.
- */
 export function workcellLayoutFromFloorLayout(
   floor: FloorLayoutDocument,
   options: WorkcellDerivation,
@@ -322,7 +282,6 @@ export function workcellLayoutFromFloorLayout(
   const place = (item: FloorEquipment): [number, number] => {
     const dx = item.x - origin.x;
     const dz = item.z - origin.z;
-    // Whole millimetres: the same floor gives the same layout text.
     return [
       Math.round((dx * cos - dz * sin) * 1000) / 1000,
       Math.round(-(dx * sin + dz * cos) * 1000) / 1000,
@@ -348,7 +307,6 @@ export function workcellLayoutFromFloorLayout(
     .slice(0, 8)
     .map((item) => {
       const [x, y] = place(item);
-      // The chiller station includes the full-height Hitachi R-HWS47XL.
       const height =
         options.obstacleHeightM ??
         (item.modelId === "station-chiller" ? 1.833 : 0.9);
@@ -419,7 +377,6 @@ type WorkcellPresentation = Readonly<{
         glbSha256: string;
       }>;
   geometry: readonly PartGeometry[];
-  /** Where a carrier rests at each named site, as a tray pose. */
   sites: Readonly<Record<string, Pose7>>;
 }>;
 
@@ -427,7 +384,6 @@ const TRAY_QUAT = [Math.SQRT1_2, 0, 0, -Math.SQRT1_2] as const;
 const FIXTURE_RAIL_HEIGHT_M = 0.79;
 const OVEN_FRAME_HEIGHT_M = 0.444;
 const ROBOT_MOUNT_HEIGHT_M = 0.75;
-/** The shelf sites of the MBCO-5E in the oven's frame. */
 const OVEN_SHELF = {
   x: -0.1,
   y: -0.013,
@@ -442,13 +398,6 @@ function isForkGripper(id: string): id is keyof typeof WORKCELL_PARTS.grippers {
   return Object.hasOwn(WORKCELL_PARTS.grippers, id);
 }
 
-/**
- * What the engine reports for the composed cell of a transfer layout: the
- * pose of the robot base, the fixture, each site and the display geometry
- * (the parts of the packs at the poses of the layout, and each obstacle).
- * `ingredientMassKg` is the cell's ingredient load: a carrier with none
- * shows no contents. A pour-over layout has no transfer scene.
- */
 export function workcellPresentation(
   layout: WorkcellLayout,
   ingredientMassKg = 1,
@@ -498,7 +447,6 @@ export function workcellPresentation(
     const [x, y] = oven.position;
     const pose: Pose7 = [x, y, OVEN_FRAME_HEIGHT_M, ...TRAY_QUAT];
     const doorAngle = (oven.door.angleDeg * Math.PI) / 180;
-    // The hinge turns the door about the oven's −z axis.
     const door = composePose(pose, [
       ...WORKCELL_PARTS.doorHinge,
       ...yawQuat(-doorAngle),
@@ -508,7 +456,6 @@ export function workcellPresentation(
       ...placed(door, WORKCELL_PARTS.door),
       ...placed(at(x, y), WORKCELL_PARTS.ovenStand),
     );
-    // A tray on a shelf has the oven's own rotation.
     OVEN_SHELF.z.forEach((z, index) => {
       sites[`oven/${index + 1}`] = composePose(
         pose,
@@ -542,7 +489,6 @@ export function workcellPresentation(
         ...obstacle.center,
         ...yawQuat(((obstacle.yawDeg ?? 0) * Math.PI) / 180),
       ],
-      // The engine holds a colour as 32-bit floats.
       rgba: [Math.fround(0.8), Math.fround(0.45), Math.fround(0.1), 1],
     });
   return {

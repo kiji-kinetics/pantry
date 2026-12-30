@@ -23,20 +23,11 @@ import {
 } from "./receipt-forms";
 import { readBooksDocument, readDocumentFile } from "./requests";
 
-/*
- * The band above the journal (Plan 110): the picture of a document with its
- * facts and the actions of its row. It is a band and not a floating card, so
- * it covers no row of the sheet. Add a receipt is a dialog: a short task
- * that a person starts from each sheet.
- */
-
-/** What shows: a document in the band, or the dialog of a new receipt. */
 export type BandState =
   | Readonly<{ kind: "add" }>
   | Readonly<{
       kind: "document";
       documentId: string;
-      /** The row that waits with this document, when one does. */
       draftId: string | null;
     }>;
 
@@ -77,7 +68,6 @@ function Band(
   );
 }
 
-/** The object URL of a blob while the component shows it. */
 function useObjectUrl(blob: Blob | null): string | null {
   const [url, setUrl] = React.useState<string | null>(null);
   React.useEffect(() => {
@@ -92,10 +82,6 @@ function useObjectUrl(blob: Blob | null): string | null {
   return url;
 }
 
-/**
- * The file of a document as the band shows it: a picture, the PDF, or the
- * text of the office rule.
- */
 function DocumentPicture(
   props: Readonly<{ url: string; contentType: string; name: string }>,
 ): React.ReactNode {
@@ -116,12 +102,10 @@ function DocumentPicture(
   );
 }
 
-/** One document of the books in the band, with the actions of its row. */
 export function DocumentBand(
   props: Readonly<{
     organisationId: string;
     documentId: string;
-    /** The row of the document, such as its counterparty or its memo. */
     title: string | null;
     note: string | null;
     actions: React.ReactNode;
@@ -205,7 +189,6 @@ export function DocumentBand(
   );
 }
 
-/** The answer to "Who paid" of the last receipt, kept in this browser. */
 const LAST_PAID_BY = "books.receipt.paid-by";
 
 function lastPaidBy(): BooksPaidBy | null {
@@ -220,17 +203,9 @@ function lastPaidBy(): BooksPaidBy | null {
 function keepPaidBy(paidBy: BooksPaidBy): void {
   try {
     window.localStorage.setItem(LAST_PAID_BY, paidBy);
-  } catch {
-    // A browser with no storage starts each receipt with no answer.
-  }
+  } catch {}
 }
 
-/**
- * Add a receipt, in a dialog: one file, which then waits as a row of the
- * journal, and who paid, with the answer of the last receipt chosen; or "No
- * receipt", which posts the expense with no file. A supplier's bill on
- * account names its supplier.
- */
 export function AddReceiptDialog(
   props: Readonly<{
     open: boolean;
@@ -250,7 +225,6 @@ export function AddReceiptDialog(
   const [paidBy, setPaidBy] = React.useState<BooksPaidBy | null>(lastPaidBy);
   const [supplierId, setSupplierId] = React.useState<string | null>(null);
   const [cardCode, setCardCode] = React.useState<string | null>(null);
-  // Each open starts from the file choice.
   React.useEffect(() => {
     if (props.open) setNoReceipt(false);
   }, [props.open]);

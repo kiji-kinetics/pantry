@@ -59,8 +59,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     return listed;
   };
 
-  // Before 1Password, the owner keeps a supplier login and the shop's
-  // contact details in Pantry.
   const pantryLogin = item(
     (
       await send(owner, `${base}/items`, {
@@ -97,8 +95,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     ).body,
   );
 
-  // Only an owner or admin connects 1Password, and a token that 1Password
-  // refuses stores nothing.
   expect(
     (
       await send(viewer, `${base}/store`, {
@@ -117,8 +113,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
   ).toMatchObject({ status: 409, body: { error: "vault_store_auth_failed" } });
   expect((await list()).store).toEqual({ kind: "pantry" });
 
-  // The token reaches two vaults, so the owner chooses one; only then does
-  // Pantry keep the token, encrypted.
   const choose = parseVaultStoreResult(
     (
       await send(owner, `${base}/store`, {
@@ -150,8 +144,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
   });
   const tokenHandle = (await storeRow(organisationId))?.token_handle ?? "";
 
-  // A member's status read, as the Integrations card makes on each visit,
-  // answers from Pantry alone: it makes no 1Password call.
   const callsBefore = (await onePasswordState()).tokens.length;
   expect(await send(viewer, `${base}/store`, null)).toEqual({
     status: 200,
@@ -170,8 +162,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     value: E2E_ONEPASSWORD_TOKEN,
   });
 
-  // Someone adds a login in the 1Password app; the Vault lists it with the
-  // Pantry items.
   await onePassword("/__e2e/add", {
     category: "Login",
     vaultId: PANTRY_VAULT.id,
@@ -200,8 +190,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     ],
     tags: [],
   });
-  // A login with no website, such as the shop's Wi-Fi, stays in 1Password:
-  // a Pantry login needs a website.
   await onePassword("/__e2e/add", {
     category: "Login",
     vaultId: PANTRY_VAULT.id,
@@ -236,7 +224,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     username: "orders@nini.example",
   });
 
-  // A new login now goes to 1Password, not to Pantry.
   const created = item(
     (
       await send(owner, `${base}/items`, {
@@ -257,8 +244,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
   });
   expect(await pantryItemCount(organisationId)).toBe(2);
 
-  // The owner moves the Pantry items to 1Password. Each copy lands there, and
-  // the Pantry sign-in stops working.
   const pantryHandle = await loginHandle(organisationId, pantryLogin.itemId);
   const moved = parseVaultStoreResult(
     (
@@ -287,8 +272,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
   });
   expect(movedContact).toMatchObject({ kind: "contact_profile", contact });
 
-  // An edit on an old version is refused; one on the current version lands
-  // in 1Password.
   const flour = afterMove.items.find(
     (entry) => entry.label === "Wholesale flour",
   );
@@ -318,7 +301,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     ),
   ).toMatchObject({ label: "Flour mill", store: "onepassword" });
 
-  // Removing a 1Password item archives it there, where people can restore it.
   expect(
     await send(owner, `${base}/items/${created.itemId}/commands`, {
       kind: "remove",
@@ -329,10 +311,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     archived: true,
   });
 
-  // The owner moves everything back. The Wi-Fi login has no website, so it
-  // stays in 1Password, and the items after it still move. The sign-ins
-  // resolve in Pantry again, and the 1Password copies are archived, not
-  // deleted. Nothing is left that a second move could take.
   expect(
     parseVaultStoreResult(
       (await send(owner, `${base}/store`, { kind: "move_items", to: "pantry" }))
@@ -366,7 +344,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
       .map((stored) => stored.item.title),
   ).toEqual(["Shop Wi-Fi"]);
 
-  // Disconnecting keeps the 1Password items in 1Password and stops the token.
   expect(
     await send(owner, `${base}/store`, { kind: "disconnect_onepassword" }),
   ).toMatchObject({ status: 200, body: { store: { kind: "pantry" } } });
@@ -376,7 +353,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
   expect((await onePasswordState()).items).toHaveLength(5);
   expect((await list()).store).toEqual({ kind: "pantry" });
 
-  // The audit log tells the story, and a member can read it.
   const events = parseVaultEventList(
     (await send(viewer, `${base}/events`, null)).body,
   );
@@ -395,7 +371,6 @@ async function vaultOnePasswordJourney({ task }: TestContext): Promise<void> {
     "store_disconnected",
   ]);
 
-  // No response of the journey carried a password or the token.
   const everything = seen.join("\n");
   for (const secret of [
     PANTRY_PASSWORD,

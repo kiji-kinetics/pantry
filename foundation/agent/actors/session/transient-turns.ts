@@ -1,6 +1,5 @@
 import type { TransientModelTurnError } from "./types";
 
-/** The usage of an attempt that ended before any provider request. */
 export const KNOWN_ZERO_MODEL_USAGE = {
   modelCalls: 0,
   callsWithUsage: 0,
@@ -16,7 +15,6 @@ export function transientModelAdmissionError(
 ): TransientModelTurnError {
   return {
     code: error instanceof Error ? error.message : "goal_admission_unavailable",
-    // Admission precedes provider dispatch, so this attempt has known zero usage.
     modelUsage: KNOWN_ZERO_MODEL_USAGE,
   };
 }

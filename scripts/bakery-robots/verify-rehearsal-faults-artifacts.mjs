@@ -14,8 +14,6 @@ import {
 import { NO_FAULTS } from "../../packages/production-simulation/src/recipes/bakery/run-faults.ts";
 import { simulateProduction } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
 
-// Verifies the files downloaded by verify-rehearsal-faults-browser.js through
-// the rehearsal parser and the production scheduler.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const evidence = resolve(
   process.argv[2] ?? join(root, "output/playwright/plan42f-rehearsal-faults"),
@@ -74,8 +72,6 @@ const [failure] = run.handlingFailures;
 assert.equal(failure.task.id, "batch:B:handoff:1-stage");
 assert.equal(failure.failedAt, failure.task.start + 10);
 assert.equal(failure.recoveredAt, failure.failedAt + 60);
-// No work that needs the arm starts during its outage; running work finishes.
-// Each tray runs in its own cell, so only the trays on the cell 2 arm count.
 const arms = new Map(
   final.plan.operations.map((operation) => [
     operation.id.split(":")[1],
@@ -100,7 +96,6 @@ const next = nextProductionExecution(final.plan, run);
 assert.equal(next.kind, "stopped");
 assert.match(next.message, /Tray B staging failed; the recovery released/);
 
-// The same trays and evidence without faults are the comparison baseline.
 const baseline = await editRehearsalWorkcells(final.plan, {
   kind: "faults",
   faults: NO_FAULTS,

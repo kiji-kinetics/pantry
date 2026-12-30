@@ -1,17 +1,3 @@
-// Plan 98 Slice 2, KOMOJU cards and reloads, on a fake KOMOJU that only
-// answers and records calls (`fake-komoju.ts`), with Platform stopped.
-//
-// 6. A buyer pays by card in a KOMOJU session (KOMOJU Fields). A reload of
-//    the page gets the same session. The first card fails: the tins stay
-//    held while the quote lives. A second card in the same session is taken,
-//    and KOMOJU's webhook places the order.
-//    A konbini start whose answer is lost: the buyer's reload, with no payer
-//    details, finds the voucher by `external_order_num`, and the alarm reads
-//    it at its deadline. The buyer pays two days later, after KOMOJU forgot
-//    the idempotency key, and KOMOJU made one payment only.
-//
-// Set KOMOJU_CARD_ARTIFACT_DIR to keep the evidence; it repeats byte for
-// byte.
 import { expect, it } from "vitest";
 
 import { required, writeEvidence, type Evidence } from "./journey-support.ts";
@@ -56,7 +42,6 @@ it(
       };
       expect(first.session).toEqual(expected);
 
-      // Iori reloads the page: the same session, nothing new at KOMOJU.
       cafe.advance(MINUTE);
       const reloaded = await readySession(
         startPayment(cafe, buyer, checkout, "iori_card"),
@@ -64,8 +49,6 @@ it(
       expect(reloaded.session).toEqual(expected);
       expect(komoju.posts("/sessions")).toBe(1);
 
-      // The first card fails. KOMOJU says so at once, but the quote lives:
-      // Iori may try another card, so the tins stay held.
       const failed = komoju.cardPayment("sess_fake_1", "failed");
       expect(
         await notify(
@@ -76,7 +59,6 @@ it(
       expect(await backend.runDueWork()).toBe(checkout.quote.expiresAt);
       expect(await available(cafe)).toBe(stock - 2);
 
-      // A second card in the same session is taken.
       cafe.advance(MINUTE);
       const paid = komoju.cardPayment("sess_fake_1", "captured");
       expect(
@@ -120,7 +102,6 @@ it(
       const pickupAt = new Date(Date.parse(cafe.now()) + 5 * DAY).toISOString();
       const { buyer, checkout } = await quoteTins(cafe, "jun", 1, pickupAt);
 
-      // KOMOJU makes the voucher, but its answer is lost.
       komoju.loseNextAnswerOf = "/payments";
       const lost = await required(
         startPayment(
@@ -135,8 +116,6 @@ it(
       expect(lost.state).toBe("unavailable");
       expect(komoju.paymentsOf(paymentAttemptOf(komoju))).toHaveLength(1);
 
-      // Jun reloads with no payer details: the voucher is found by the
-      // attempt, and nothing new is made.
       cafe.advance(MINUTE);
       const found = await readySession(
         startPayment(cafe, buyer, checkout, "jun_konbini", "konbini"),
@@ -148,8 +127,6 @@ it(
       });
       expect(komoju.posts("/payments")).toBe(1);
 
-      // The alarm reads the voucher when the quote expires and waits for its
-      // deadline.
       cafe.advance(
         Date.parse(checkout.quote.expiresAt) - Date.parse(cafe.now()) + 1_000,
       );
@@ -159,7 +136,6 @@ it(
       ).toISOString();
       expect(await backend.runDueWork()).toBe(due);
 
-      // Two days later, after KOMOJU forgot the idempotency key, Jun pays.
       cafe.advance(2 * DAY);
       komoju.capture("pay_fake_1");
       expect(
@@ -185,7 +161,6 @@ it(
   },
 );
 
-/** The attempt that KOMOJU's first payment names. */
 function paymentAttemptOf(
   komoju: Awaited<ReturnType<typeof startKomojuCafe>>["komoju"],
 ): string {

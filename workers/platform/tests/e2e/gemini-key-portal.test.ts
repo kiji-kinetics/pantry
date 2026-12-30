@@ -22,21 +22,6 @@ import { fixtureDatabase } from "./organisation-database";
 import { ORGANISATION_ID, SLACK_ACTOR_USER_ID } from "./slack-journey-support";
 import { requireOrganisationId, requireUserId } from "../test-ids";
 
-/**
- * An owner chats in Portal on the organisation's own Gemini API key (spec
- * FND-04, Plan 96 J3 and J4).
- *
- * The model menu offers Gemini 4 Hydrogen, Carbon, Argon and Neon, and a new
- * chat starts on Hydrogen. Each request leaves through the model exit Worker
- * with the organisation's key. A chat on Carbon at high effort reaches the
- * Gemini API with that model and level; its model calls a tool with a thought
- * signature, and the next request gives the signature back. A model that the
- * menu does not offer is refused before any request leaves. A fork of the
- * Carbon chat starts a new lineage from the accepted history, and its first
- * request still carries the signature of the earlier call. A key whose prepaid
- * credit is spent fails its turn (HTTP 402); after the owner adds credit, the
- * next message in the same chat gets its answer.
- */
 it(
   "runs Portal chats on the organisation's Gemini key and keeps thought signatures across a fork",
   geminiKeyJourney,
@@ -55,7 +40,6 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
   const { session } = await preparePortalChatJourney();
   const gemini = new FakeGemini(GEMINI_KEY);
   gemini.install();
-  // The chat fixture starts on the Pantry-funded OpenRouter route.
   await connectModelApiKey("google", GEMINI_KEY);
 
   const menu = (await readChat(session, null)).model;
@@ -72,7 +56,6 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
     "gemini-4-neon",
   ]);
 
-  // A new chat on the model that the menu selects.
   gemini.answers.push(textAnswer(REPLY));
   expect(
     await sendMessage(session, {
@@ -90,7 +73,6 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
   ).toContain(REPLY);
   expect(gemini.requests.map(modelOf)).toEqual(["gemini-4-hydrogen"]);
 
-  // Carbon at high effort, with one tool call before the answer.
   gemini.answers.push(toolSearchAnswer, textAnswer(REPLY));
   expect(
     await sendMessage(session, {
@@ -116,12 +98,10 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
     "gemini-4-carbon",
   ]);
   expect(thinkingLevel(gemini.requests[1])).toBe("HIGH");
-  // Pi gives the signature of the call back with the tool's result.
   expect(signedCalls(gemini.requests[2])).toEqual([
     { name: "tool_search", thoughtSignature: SIGNATURE },
   ]);
 
-  // A Gemini model that the menu does not offer.
   const unoffered = await sendMessage(session, {
     conversationId: UNOFFERED_CHAT,
     requestId: "request_gemini_unoffered",
@@ -134,7 +114,6 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
   });
   expect(gemini.requests).toHaveLength(3);
 
-  // J4: a fork starts a new lineage from the accepted history.
   const forkId = await forkAtLastAnswer(session, CARBON_CHAT);
   gemini.answers.push(textAnswer(REPLY));
   expect(
@@ -155,7 +134,6 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
     { name: "tool_search", thoughtSignature: SIGNATURE },
   ]);
 
-  // Google refuses a key with no prepaid credit, then the owner adds credit.
   gemini.creditSpent = true;
   expect(
     await sendMessage(session, {
@@ -172,7 +150,6 @@ async function geminiKeyJourney(test: TestContext): Promise<void> {
   expect(gemini.refusals).toBe(1);
   gemini.creditSpent = false;
   gemini.answers.push(textAnswer(REPLY));
-  // Portal offers "Retry response" for the failed turn.
   const retried = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat`,
     {
@@ -210,7 +187,6 @@ function textAnswer(text: string): GeminiAnswer {
   return () => [{ text: JSON.stringify({ kind: "reply", text }) }];
 }
 
-/** The model calls `tool_search` once, with a thought signature. */
 function toolSearchAnswer(request: GeminiRequest): readonly unknown[] {
   const names = declaredFunctions(request.body);
   if (!names.includes("tool_search"))
@@ -247,7 +223,6 @@ function declaredFunctions(body: Record<string, unknown>): string[] {
   );
 }
 
-/** Each function call in the history of a request, with its signature. */
 function signedCalls(request: GeminiRequest | undefined): unknown[] {
   const contents = Array.isArray(request?.body.contents)
     ? request.body.contents
@@ -276,7 +251,6 @@ function requestSummary(request: GeminiRequest): unknown {
   };
 }
 
-/** Forks the chat at its last accepted answer, as Portal does. */
 async function forkAtLastAnswer(
   session: IssuedControlSession,
   sourceId: string,

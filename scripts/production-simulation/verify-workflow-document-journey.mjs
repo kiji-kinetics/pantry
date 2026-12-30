@@ -1,11 +1,3 @@
-// Plan 84 Journey J1: every recipe reaches the engine through one workflow
-// document. Each document crosses the persistence boundary as JSON and lowers
-// again. It must then run as its compiler's own scenario does, on real
-// Rust/MuJoCo cells where the recipe has them.
-//
-//   node --experimental-strip-types scripts/production-simulation/verify-workflow-document-journey.mjs OUTPUT [--full]
-//
-// --full also runs the six-hour shift to its end. That leg takes many minutes.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -78,7 +70,6 @@ const espressoCell = () =>
     appliance: "linea",
   });
 
-/** Drive to the end. Each review takes the outcome that `decide` gives. */
 async function run(scenario, cells, leg, decide) {
   const host = collectingExecutionHost(
     E,
@@ -134,7 +125,6 @@ function accept() {
   return "accept";
 }
 
-/** Everything a person can see of a run, without the identity of its host. */
 async function outcome(run) {
   const events = [];
   for (const event of run.events) {
@@ -222,7 +212,6 @@ for (const recipe of recipes) {
     title: recipe.title,
     recipe: recipe.id,
   });
-  // Cross the persistence boundary, as a stored revision does.
   const wire = JSON.parse(JSON.stringify(document));
   const parsed = value(parseWorkflowDocument(wire));
   documents.set(recipe.id, parsed);
@@ -269,7 +258,6 @@ function sumEdges(total, workflow) {
   return total + workflow.edges.length;
 }
 
-// The latte's prerequisites decide its execution: its two arms overlap.
 const latte = await run(
   await compileLatte({ revision: 1, milkG: 180 }),
   [],
@@ -294,7 +282,6 @@ for (const before of ["transfer-cup", "steam-whirlpool"])
     `The pour started before ${before} finished.`,
   );
 
-// A rejected tray takes its other arm, and the join still runs.
 const tea = documents.get("ginger-milk-tea");
 const rejected = await run(
   lowerWorkflowDocument(tea),
@@ -314,7 +301,6 @@ function isSkip(event) {
   return event.kind === "task-skipped";
 }
 
-// Faults in a document reach a person as refusals, and nothing runs.
 function withWorkflow(document, change) {
   const [first, ...rest] = document.workflows;
   return { ...document, workflows: [change(first), ...rest] };

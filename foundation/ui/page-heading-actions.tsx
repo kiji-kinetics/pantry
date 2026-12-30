@@ -8,11 +8,6 @@ type Slot = Readonly<{
 
 const PageHeadingActionsSlot = React.createContext<Slot | null>(null);
 
-/**
- * One page and its heading. The heading keeps a place for the actions of the
- * whole page at the end of its row of page tabs (`PageHeadingActionsHost`),
- * and the page fills it (`PageHeadingActions`).
- */
 export function PageHeadingActionsScope(props: {
   readonly children: React.ReactNode;
 }): React.ReactNode {
@@ -25,7 +20,6 @@ export function PageHeadingActionsScope(props: {
   );
 }
 
-/** The place for the page actions in the heading: empty until a page fills it. */
 export function PageHeadingActionsHost(): React.ReactNode {
   const slot = React.useContext(PageHeadingActionsSlot);
   return slot === null ? null : (
@@ -33,12 +27,6 @@ export function PageHeadingActionsHost(): React.ReactNode {
   );
 }
 
-/**
- * The actions of a whole page, such as Save changes, in the heading of the
- * page. A page with no scope around it, such as a preview, shows them in place.
- * A heading kind with no row (a page that heads itself) has no host, so a page
- * that uses this keeps a Portal heading.
- */
 export function PageHeadingActions(props: {
   readonly children: React.ReactNode;
 }): React.ReactNode {

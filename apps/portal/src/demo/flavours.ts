@@ -3,12 +3,6 @@ import type { RecipeFlavour } from "@kiji-kinetics/commerce-contracts";
 import { itemBy, type DemoItem } from "./catalogue";
 import { localText } from "./language";
 
-/*
- * The sets of flavours of the demo shop. The eight financiers are one recipe
- * with eight flavours: the Recipes page shows them as one row, with one
- * column for each flavour. The maple financier is the base, the plainest of
- * them. `recipe-methods.ts` holds the steps of the set.
- */
 const FINANCIERS = {
   base: "financier_maple",
   name: localText("Brown butter financier", "焦がしバターのフィナンシェ"),
@@ -24,7 +18,6 @@ const FINANCIERS = {
   } as Readonly<Record<string, string>>,
 };
 
-/** The set that the recipe of a menu item is a flavour of. */
 export function flavourOf(item: DemoItem): RecipeFlavour | undefined {
   const name = FINANCIERS.flavours[item.slug];
   const base = itemBy("slug", FINANCIERS.base);

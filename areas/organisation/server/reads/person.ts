@@ -19,7 +19,6 @@ import { readChosenPreferences } from "../data/user-preferences";
 
 const MODE = oneOf(["system", "light", "dark"]);
 
-/** How Pantry looks and speaks for the person who asks. */
 export const preferencesRead = defineRead({
   id: "preferences.read",
   title: { en: "My settings of Pantry", ja: "自分の表示設定" },
@@ -67,7 +66,6 @@ export const preferencesRead = defineRead({
   },
 });
 
-/** What stands behind the support number of a connection that failed. */
 export const supportReferenceRead = defineRead({
   id: "support_reference.read",
   title: { en: "Support reference", ja: "サポート用の参照番号" },

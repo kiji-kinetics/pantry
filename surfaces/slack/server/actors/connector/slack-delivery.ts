@@ -103,11 +103,6 @@ type SlackDeliveryResponse =
   | { readonly kind: "rejected"; readonly reason: string }
   | { readonly kind: "invalid" };
 
-/**
- * Start the read of the route of a Slack thread delivery's bot credential.
- * Null when the delivery does not address a Slack thread or its address
- * does not parse. The delivery then decides that itself.
- */
 export function startSlackThreadCredentialRoute(
   env: Env,
   input: ConnectorDeliveryRequest,
@@ -153,8 +148,6 @@ export async function deliverSlackOutput(
     };
   }
   if (address.kind === "whatsapp_conversation") {
-    // WhatsApp replies leave through the approved-proposal send ladder, never
-    // through the generic Case outbox delivery path.
     return {
       kind: "rejected",
       reason: "connector_whatsapp_delivery_not_supported",
@@ -169,8 +162,6 @@ export async function deliverSlackOutput(
     deploymentProfile: env.PANTRY_DEPLOYMENT_PROFILE,
     appId: env.SLACK_APP_ID,
   });
-  // The post needs this digest of the delivery's key. It is computed before
-  // the last reads, so the post follows them at once.
   const clientMessageId = await slackClientMessageId(
     input.delivery.idempotencyKey,
   );
@@ -215,17 +206,11 @@ export async function deliverSlackOutput(
     if (
       slackThreadCredentialIsAtScope(scope, organisationId.value, route.value)
     ) {
-      // The account check and the vault read are the last reads of this
-      // post, in the scope's database. The prepared check reads the fence of
-      // that database beside them: the three reads start together, and the
-      // post waits for nothing after them.
       [token, prepared] = await Promise.all([
         credential,
         checkPreparedConnectorDelivery(preparedCheck),
       ]);
     } else {
-      // Another Organisation's placement is read in more than one wait. The
-      // fence is read after it.
       token = await credential;
     }
   } else {
@@ -264,9 +249,6 @@ export async function deliverSlackOutput(
   }
   if (input.delivery.content.kind !== "text")
     return { kind: "rejected", reason: "connector_content_unsupported" };
-  // The prepared check reads the fence once and then only this Connector's
-  // storage. Where it did not share the wait of the credential's last reads,
-  // it follows them here. Nothing is waited for between it and the post.
   const blocks =
     (await commerceCardDeliveryBlocks(
       env,
@@ -413,13 +395,6 @@ export async function deliverSlackOutput(
   }
 }
 
-/**
- * The blocks of a commerce card; null for every other delivery. The delivery
- * identity names the action, and the action's own kind decides. A notice has
- * Approve and Decline when Slack may decide its action, and a Portal link
- * otherwise. A read that fails leaves the buttons out, and the card's text
- * still says where to decide.
- */
 async function commerceCardDeliveryBlocks(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -461,9 +436,7 @@ async function commerceCardDeliveryBlocks(
       actionLedgerCommerce.use().slackMayApprove(action.value.action)
     )
       return commerceCardBlocks(text, { kind: "decide", nonce, portalUrl });
-  } catch {
-    // The card keeps its text and its Portal link.
-  }
+  } catch {}
   return commerceCardBlocks(text, {
     kind: "details",
     label: "Review in Portal",
@@ -490,7 +463,6 @@ async function commerceCardPortalUrl(
   }
 }
 
-/** The blocks of a permission card; null for every other delivery. */
 async function permissionCardDeliveryBlocks(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -510,17 +482,10 @@ async function permissionCardDeliveryBlocks(
     });
     if (address.ok)
       portalUrl = permissionRequestPortalUrl(env, address.value, requestId);
-  } catch {
-    // The card keeps its text, which says where to decide.
-  }
+  } catch {}
   return permissionCardBlocks(text, requestId, portalUrl);
 }
 
-/**
- * The blocks of an operation's card (FND-12); null for every other delivery,
- * and when the decision is gone or cannot be read. The text of the delivery
- * then says where the step waits.
- */
 async function operationCardDeliveryBlocks(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -545,10 +510,6 @@ async function operationCardDeliveryBlocks(
   }
 }
 
-/**
- * The blocks of a held card, a budget card or a mail model card; null for
- * other deliveries.
- */
 async function noticeCardDeliveryBlocks(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -556,8 +517,6 @@ async function noticeCardDeliveryBlocks(
   deliveryId: string,
   text: string,
 ): Promise<readonly Record<string, unknown>[] | null> {
-  // A decision on a held card and the end of a mail model wait change the
-  // card, which then has nothing left to do.
   if (
     heldNoticeOfDecision(deliveryId) !== null ||
     mailModelNoticeOfUpdate(deliveryId) !== null
@@ -579,15 +538,12 @@ async function noticeCardDeliveryBlocks(
       organisationId,
     });
     if (read.ok) address = read.value;
-  } catch {
-    // The card keeps its text, which says where to look.
-  }
+  } catch {}
   if (requestId !== null)
     return heldCardBlocks(
       text,
       address === null ? null : heldOutputPortalUrl(env, address, requestId),
     );
-  // New mail waits for the model: the mailbox's settings take the acceptance.
   if (mailbox !== null)
     return noticeCardBlocks(
       text,
@@ -638,15 +594,10 @@ async function deviceAlertDeliveryBlocks(
       read.ok ? devicesPortalUrl(env, read.value) : null,
     );
   } catch {
-    // The card keeps its text, which says where to look.
     return deviceAlertCardBlocks(text, null);
   }
 }
 
-/**
- * A bake proposal's card: buttons on its notice, none on its updates. A bake
- * run's card in the proposal's thread (Plan 24 S6): Pause while it runs.
- */
 async function bakeProposalDeliveryBlocks(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -664,16 +615,13 @@ async function bakeProposalDeliveryBlocks(
       organisationId,
     });
     if (read.ok) portalUrl = bakesPortalUrl(env, read.value);
-  } catch {
-    // The card keeps its text, which says who decides.
-  }
+  } catch {}
   if (plan) return bakeProposalCardBlocks(text, null, portalUrl);
   return run
     ? bakeRunCardBlocks(text, bakeRunPauseTarget(deliveryId), portalUrl)
     : bakeProposalCardBlocks(text, bakeProposalOfNotice(deliveryId), portalUrl);
 }
 
-/** The message of the notice that this delivery updates, if any. */
 function cardMessageTs(sql: SqlStorage, deliveryId: string): string | null {
   const nonce = commerceOutcomeNonce(deliveryId);
   const requestId = permissionDecisionRequestId(deliveryId);
@@ -699,10 +647,6 @@ function cardMessageTs(sql: SqlStorage, deliveryId: string): string | null {
   return state?.kind === "delivered" ? state.receipt.nativeReceiptId : null;
 }
 
-/**
- * Updates a commerce card. Null when the card is gone, for example when a
- * person deleted it, so that the outcome is posted as a new message.
- */
 async function updateCommerceCard(
   token: string,
   channelId: string,
@@ -733,9 +677,6 @@ function slackPostMessageBody(
   clientMessageId: string,
   blocks: readonly Record<string, unknown>[] | null = null,
 ): Record<string, unknown> {
-  // A streamed answer renders as Markdown, so the posted answer does too.
-  // Slack takes at most 12,000 characters of Markdown in one message. A card
-  // with blocks keeps its text as the fallback of clients without blocks.
   const common = {
     channel: channelId,
     ...(blocks !== null
@@ -776,11 +717,6 @@ async function parseSlackResponse(
   return { kind: "invalid" };
 }
 
-/**
- * A post carries `client_msg_id`, so Slack keeps one message for a repeated
- * post: an outcome that may have applied can be posted again, unlike an
- * append to a stream.
- */
 function retryableSlackError(reason: string): boolean {
   return (
     isAmbiguousSlackOutcome(reason) ||

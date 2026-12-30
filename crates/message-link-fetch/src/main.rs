@@ -43,9 +43,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 .await
                 .is_err()
             {
-                // Keep operational logs free of request URLs and upstream
-                // error details. The platform only needs the health endpoint
-                // and the generic HTTP failure status.
                 eprintln!("message link fetch connection failed");
             }
         });

@@ -338,9 +338,7 @@ function loadInitialInteriorDesign(key: string): StoreInteriorDesign {
         showFurnishings: parsed.showFurnishings,
       };
     }
-  } catch {
-    // Ignore storage read errors in restricted contexts.
-  }
+  } catch {}
   return fallback;
 }
 
@@ -382,9 +380,7 @@ function saveAndNotify(next: StoreInteriorDesign): void {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      // Ignore storage write errors.
-    }
+    } catch {}
   }
   for (const listener of listeners) listener();
 }
@@ -434,7 +430,6 @@ export function subscribeStoreInteriorDesign(listener: () => void): () => void {
 
 type InteriorText = Readonly<{ label: string; detail: string }>;
 
-/** The Japanese name and note of each interior choice and theme (Plan 101). */
 const JAPANESE_INTERIOR: Readonly<Record<string, InteriorText | undefined>> = {
   "fujii-navy": {
     label: "藤井ビル・白と紺",
@@ -550,7 +545,6 @@ const JAPANESE_INTERIOR: Readonly<Record<string, InteriorText | undefined>> = {
   InteriorText
 >;
 
-/** The name and note of an interior choice or theme in the Portal's language. */
 export function interiorText(
   choice: Readonly<{ id: string } & InteriorText>,
 ): InteriorText {

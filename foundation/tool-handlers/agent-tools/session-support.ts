@@ -112,15 +112,12 @@ export function collaborationEditDeadline(
         startedAt + CODE_MODE_PILOT_BUDGET.maxDurationMs,
       );
     case "code_mode":
-      // An edit of a script ends with the script. The turn lease is older than
-      // a script that starts late in the turn, so it cannot give this deadline.
       return admittedExecutionDeadline(storage.sql, boundary.executionLease);
     default:
       return assertNever(boundary);
   }
 }
 
-/** The person's membership now, as the Devices page reads it. */
 export async function liveDeviceMember(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -148,8 +145,6 @@ export function untrustedDeviceText(value: string): string {
   return normalizeUntrustedText(value, "display_name").text;
 }
 
-/** One step of a staff page: its sink, its receipt scope and its command. */
-/** The person whose page a staff page tool acts for. */
 type StaffPageMember = Readonly<{ member: OrganisationMember }>;
 
 type StaffPageEffect = Readonly<{
@@ -159,22 +154,12 @@ type StaffPageEffect = Readonly<{
   operation: string;
   body: unknown;
   operationId: string;
-  /**
-   * The words of a step that is done. It gets what the step changed, so the
-   * words cannot say more than the step did.
-   */
   result: (changed: StaffPageChange) => string;
-  /**
-   * The check of content that the page's readers will see, if it has one.
-   * The effect's own check asks the writer question, with the action.
-   */
   exit?: (mode: "pass_or_ask", writerRule: "asked") => Promise<void>;
   run: (key: string) => Promise<StaffPageOutcome>;
-  /** What must see the step at once, after its receipt. */
   settled: () => Promise<void>;
 }>;
 
-/** What a step did: it changed something, or it refused and changed nothing. */
 type StaffPageOutcome =
   | Readonly<{ kind: "done"; changed: StaffPageChange }>
   | Readonly<{ kind: "refused"; message: string }>;
@@ -187,11 +172,6 @@ function staffPageReceipt(
   return { receiptId, result: effect.result(changed), changed };
 }
 
-/**
- * What the first run of a repeated call changed, from its stored receipt. A
- * receipt of a build before 23 December 2026 holds no change; it lives for
- * 24 hours.
- */
 function storedChange(responseBody: unknown): StaffPageChange {
   if (!isRecord(responseBody) || !isRecord(responseBody.changed)) return {};
   return Object.fromEntries(
@@ -203,14 +183,6 @@ function storedChange(responseBody: unknown): StaffPageChange {
   );
 }
 
-/**
- * Runs one step that staff also take on the page, with the page's receipt: the
- * same route and operation, a key from this tool call. A repeated call gets the
- * first receipt, with what the first run changed, and runs nothing. A step that
- * the receipt missed meets the queue's stage, which refuses a step that already
- * happened. A refusal runs no command and stores no receipt, so the agent can
- * read and try again.
- */
 async function settleStaffPageEffect(
   env: Env,
   execution: SessionExecutionAdmission,
@@ -233,9 +205,6 @@ async function settleStaffPageEffect(
       arguments: { route: effect.route, body: effect.body },
     },
   };
-  // The effect has two checks: this one and the content check below. Neither
-  // uses a pass until this one has its approval, so a pass that one check
-  // used is not lost when the other one asks.
   let passed = false;
   if (!(await toolEffectPassesExit(env, execution, lease, exit, "check"))) {
     if (!(await toolEffectPassesExit(env, execution, lease, exit)))
@@ -308,18 +277,11 @@ async function settleStaffPageEffect(
   return staffPageReceipt(receiptId, effect, changed);
 }
 
-/**
- * What an agent edit of a shared draft returns when the room stored the edit
- * but the person's access ended while it saved (`stored_access_ended` of the
- * collaboration room). It holds no text of the draft: the agent may no longer
- * read it. A retry meets the room's admission and is refused.
- */
 export type StoredAccessEnded = Readonly<{
   kind: "stored_access_ended";
   result: string;
 }>;
 
-/** The result of a stored edit whose access ended, for `draft` ("menu draft"). */
 export function storedAccessEnded(draft: string): StoredAccessEnded {
   return {
     kind: "stored_access_ended",
@@ -327,16 +289,13 @@ export function storedAccessEnded(draft: string): StoredAccessEnded {
   };
 }
 
-/** The Slack thread that an owner or admin connected to a shared draft. */
 type DraftThreadLink = Readonly<{
   caseId: CaseId;
   integrationAccountId: IntegrationAccountId;
   conversationId: string;
 }>;
 
-/** An agent edit of a draft that every organisation role reads. */
 type SharedDraftEdit = Readonly<{
-  /** The draft's name in a refusal, such as "Email draft". */
   draft: string;
   caseId: string;
   capabilityId:
@@ -351,10 +310,6 @@ type SharedDraftEdit = Readonly<{
   notConnected: string;
 }>;
 
-/**
- * The readers that an owner or admin added to the draft's audience when they
- * shared the Slack thread of this turn with it, or null when they did not.
- */
 async function draftSharedReaders(
   lease: HarnessTurnLease,
   edit: SharedDraftEdit,
@@ -379,10 +334,6 @@ async function draftSharedReaders(
     : null;
 }
 
-/**
- * The exit check of content that goes into a draft that every member reads.
- * Content that a member may not read raises the approval prompt.
- */
 export async function passSharedDraftExit(
   env: Env,
   execution: SessionExecutionAdmission,
@@ -394,17 +345,8 @@ export async function passSharedDraftExit(
   >,
   flowLabel: StoredFlowLabel,
   sharedWith: readonly import("@kiji-kinetics/authority/policy/information-flow/index").FlowAudience[],
-  /**
-   * `check` asks nobody and takes no approval pass: a draft preview (Plan
-   * 40B phase 7) shows only an edit that would pass the exit now.
-   */
   mode: "pass_or_ask" | "check" = "pass_or_ask",
-  /**
-   * `asked`: this check is the second check of one effect, and the effect's
-   * own check asks the writer question with its action (Plan 89).
-   */
   writerRule: "ask" | "asked" = "ask",
-  /** Sees the decision of a check that does not pass, for a trace. */
   refused?: (decision: FlowSinkDecision) => void,
 ): Promise<void> {
   const organisationId = execution.scope.organisationId;
@@ -446,8 +388,6 @@ export async function passSharedDraftExit(
         decision,
         flowLabel,
         sink,
-        // A board edit: one Allow covers the later edits of the same
-        // request, while their content stays within what was allowed.
         repeatInRequest: heldEffectCoversRequest(edit.resourceScope),
         writerRule,
       },
@@ -527,12 +467,6 @@ export async function requireLiveBakeryReadAuthority(
   await requireSessionExecution(execution, lease);
 }
 
-/**
- * Whether a tool effect may go on after its exit decision (Plan 27C). A level
- * block asks a person. A pass from an earlier approval lets this one effect
- * through, and the Organisation's capability rules still apply to it. A
- * first block raises `ExitApprovalRequestedError`, which the agent reads.
- */
 async function toolEffectPassesExit(
   env: Env,
   execution: SessionExecutionAdmission,
@@ -542,13 +476,7 @@ async function toolEffectPassesExit(
     flowLabel: import("@kiji-kinetics/authority/policy/information-flow/index").FlowLabel;
     sink: import("@kiji-kinetics/authority/policy/information-flow/index").ToolEffectSink;
     repeatInRequest?: boolean;
-    /**
-     * The operation and its arguments. A Session that read outside-written
-     * text shows them to the person, and the Allow covers them only (Plan
-     * 89). Without them the Allow covers one step of this capability.
-     */
     action?: EffectAction;
-    /** `asked`: another check of the same effect asks the writer question. */
     writerRule?: "ask" | "asked";
   },
   mode: "pass_or_ask" | "check" = "pass_or_ask",
@@ -565,7 +493,6 @@ async function toolEffectPassesExit(
     return false;
   }
   const writerAsked = input.writerRule === "asked";
-  // The writer rule is the last rule, so nothing else stops this check.
   if (writerAsked && decision.reason.code === "outside_written") return true;
   const rules = await evaluateHarnessFlowSink(
     execution.scope.database,
@@ -583,8 +510,6 @@ async function toolEffectPassesExit(
           decision.reason.reasonCode === "aifc.other_recipient"
         ? "outside_organisation"
         : "private_source";
-  // A pass for a reader block did not show the action. So an effect that the
-  // writer rule also stops needs its own pass after that one.
   const reasons: readonly HeldOutputReason[] =
     reason !== "outside_written" &&
     !writerAsked &&
@@ -600,9 +525,6 @@ async function toolEffectPassesExit(
     reason: each,
     action: input.action ?? null,
   });
-  // No pass is used until each one waits: a pass that this call used before
-  // the other rule stopped it would be lost, and the person would be asked
-  // for it again.
   const missing: HeldOutputReason[] = [];
   for (const each of reasons)
     if (reasons.length > 1 || mode === "check")
@@ -657,11 +579,6 @@ export async function evaluateHarnessFlowSink(
   return evaluateFlowLabelSink(check.value);
 }
 
-/**
- * The effect of a tool that stages content for a person, such as a reply
- * draft. The work label of the Session may flow into it. The effect still
- * waits for a person, so approval is not yet satisfied.
- */
 export function proposalFlowEffect<Result>(
   lease: HarnessTurnLease,
   effect: Readonly<{
@@ -691,58 +608,33 @@ export function proposalFlowEffect<Result>(
   };
 }
 
-/** The decision of an exit check, before a pass or an ask. */
 export type FlowSinkDecision = Awaited<
   ReturnType<typeof evaluateHarnessFlowSink>
 >;
 
-/** The draft that a content check names: what `passSharedDraftExit` reads. */
 type SharedDraftSink = Pick<
   SharedDraftEdit,
   "draft" | "capabilityId" | "integrationAccountId" | "resourceScope"
 >;
 
-/**
- * An effect that `prepare` of a tool returns, with the exit checks that the
- * tool has (Refactor 17, step A1.4). `settleToolEffect` reads the label, runs
- * the checks and calls `run`. A step that a tool does after its check and
- * before its effect is the first step of `run`.
- *
- * - `none`: no exit check, as before this step: the tool has other rules.
- * - `effect`: one check of the turn's authority as the sink.
- * - `shared_draft`: the content check of a draft that every member reads.
- * - `staff_page`: a step of a staff page, with its receipt and its checks.
- */
 export type ToolEffect<Result = unknown> =
   | UncheckedEffect<Result>
   | Readonly<{
       kind: "effect";
-      /**
-       * The label that the check reads: the label of the turn, or the work
-       * label of the Session. `unavailable` is the error with no label.
-       */
       label: Readonly<{ source: "turn" | "work"; unavailable: string }>;
       sink: import("@kiji-kinetics/authority/policy/information-flow/index").ToolEffectSink;
-      /** The operation and its arguments, when the person's Allow shows them. */
       action?: EffectAction;
-      /** The error of a check that does not pass, from the decision kind. */
       refusal: (decision: string) => string;
       run: () => Promise<Result>;
     }>
   | Readonly<{
       kind: "shared_draft";
       member: OrganisationMember;
-      /** The error with no label of the turn. */
       unavailable: string;
-      /**
-       * `lookup`: when a role cannot read the label, the turn's conversation
-       * must be shared with the draft, and its readers join the audience.
-       */
       draft:
         | Readonly<{
             shared: "every_member";
             edit: SharedDraftSink;
-            /** Sees the decision of a check that does not pass, for a trace. */
             refused?: (decision: FlowSinkDecision) => void;
           }>
         | Readonly<{ shared: "lookup"; edit: SharedDraftEdit }>;
@@ -750,12 +642,9 @@ export type ToolEffect<Result = unknown> =
     }>
   | Readonly<{
       kind: "staff_page";
-      /** The person of the page. The area of the tool holds the rest of its work. */
       work: StaffPageMember;
-      /** The error with no label of the turn. */
       unavailable: string;
       effect: Omit<StaffPageEffect, "flowLabel" | "exit">;
-      /** The check of content that the page's readers will see, if any. */
       content?: Readonly<{ member: OrganisationMember; edit: SharedDraftSink }>;
     }>;
 
@@ -806,11 +695,6 @@ async function sessionWorkLabel(
   return flow.value.context.workLabel;
 }
 
-/**
- * The one place that runs the exit check of an effect tool. The executor
- * calls it with what `prepare` returned: it reads the label, runs each check
- * of the effect in the tool's order, and then runs the effect.
- */
 export async function settleToolEffect(
   context: EffectContext,
   effect: ToolEffect,

@@ -1,12 +1,5 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * Branded Meta identifiers. Every value here is parsed once at the provider
- * boundary — webhook payload, Graph API response, or control request — so no
- * later code has to re-decide whether a bare string is a WABA, a phone-number
- * asset, a customer, or a delivered message.
- */
-
 declare const metaBusinessPortfolioIdBrand: unique symbol;
 declare const whatsAppBusinessAccountIdBrand: unique symbol;
 declare const whatsAppPhoneNumberIdBrand: unique symbol;
@@ -23,14 +16,12 @@ export type WhatsAppBusinessAccountId = string & {
 export type WhatsAppPhoneNumberId = string & {
   readonly [whatsAppPhoneNumberIdBrand]: "WhatsAppPhoneNumberId";
 };
-/** Meta's `wa_id`: the only value that identifies a customer conversation. */
 export type WhatsAppCustomerId = string & {
   readonly [whatsAppCustomerIdBrand]: "WhatsAppCustomerId";
 };
 export type WhatsAppMessageId = string & {
   readonly [whatsAppMessageIdBrand]: "WhatsAppMessageId";
 };
-/** A display label only. It never selects an account, organisation, or recipient. */
 export type E164PhoneNumber = string & {
   readonly [e164PhoneNumberBrand]: "E164PhoneNumber";
 };
@@ -40,10 +31,8 @@ type MetaIdParseError = {
   readonly field: string;
 };
 
-/** Meta node ids are decimal strings; wa_ids are digits without a leading `+`. */
 const META_NODE_ID = /^[0-9]{1,32}$/u;
 const WA_ID = /^[0-9]{5,20}$/u;
-/** `wamid.` prefixed, base64url-ish body. Meta does not publish a length bound. */
 const WHATSAPP_MESSAGE_ID = /^wamid\.[A-Za-z0-9_=-]{1,256}$/u;
 const E164 = /^\+?[1-9][0-9]{4,17}$/u;
 

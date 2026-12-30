@@ -29,22 +29,15 @@ import { roleReaches } from "@kiji-kinetics/tenancy/data/control-plane";
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 
-/**
- * The tools that an outside app gets (MCP-01). Each one is a read that the
- * pages and Sous Chef use too. A read is here when its definition says that it
- * may leave Pantry, and the gate checks the same word at each call.
- */
 export type OutsideAppTool = Readonly<{
   name: string;
   title: Read["title"];
   description: string;
   input: TSchema;
-  /** A member with this role or a higher one sees the tool. */
   role: Read["role"];
   run: (reader: ReadContext<Env>, input: unknown) => Promise<PageReadAnswer>;
 }>;
 
-/** The name of `page_read` for a person. */
 export const PAGE_TOOL_TITLE = {
   en: "Pages of Pantry",
   ja: "Pantryのページ",
@@ -86,7 +79,6 @@ export function outsideAppTools(
   ];
 }
 
-/** The tools of a member with this role. */
 export function toolsOfRole(
   tools: readonly OutsideAppTool[],
   role: Read["role"],
@@ -94,7 +86,6 @@ export function toolsOfRole(
   return tools.filter((tool) => roleReaches(role, tool.role));
 }
 
-/** What a role reads, by name. `page_read` gives only these, so it stays out. */
 export function readNamesOfRole(
   tools: readonly OutsideAppTool[],
   role: Read["role"],
@@ -106,7 +97,6 @@ export function readNamesOfRole(
 }
 
 function pageTool(pages: PageContents<Env>): OutsideAppTool {
-  // A page with nothing that may leave is no choice of the tool.
   const open = (Object.keys(pages) as PortalHomePage[]).filter((page) =>
     pages[page].reads.some(({ read }) => read.mayLeave),
   );

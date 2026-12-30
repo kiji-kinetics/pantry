@@ -1,9 +1,3 @@
-// The owner asks the Portal chat agent if the orders on the Orders page are
-// fulfilled. The agent reads the orders with commerce_entity_context and names
-// fields that do not include `lifecycle`, as a real model did in production
-// (Plan 87, 7 November 2026). The read still gives each order the lifecycle
-// state that the Orders page shows. An administrator who holds no order read
-// gets no order and no state.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
@@ -52,15 +46,11 @@ const ASKED_ANSWER = "I asked for permission to read the orders.";
 type OrderState = Readonly<{ id: string; lifecycle: string | null }>;
 
 type Recorded = {
-  /** Who asks the current question. */
   person: "owner" | "admin";
-  /** Each commerce_entity_context output that the model got, by person. */
   readonly reads: { person: "owner" | "admin"; output: string }[];
-  /** Each model step: the tool whose output it got, by person. */
   readonly steps: string[];
 };
 
-/** The page of orders, as the Orders page asks for it. */
 const ORDER_PAGE = {
   kind: "entity_type_page",
   entityTypeId: { origin: "system", typeId: "order" },
@@ -89,12 +79,10 @@ it(
     });
     if (!demo.ok) throw new Error(JSON.stringify(demo.error));
     await publishCafeMenu(MERCHANT_ID);
-    // One order is handed over and fulfilled; the other waits in the queue.
     const handed = await placeCafeOrder(MERCHANT_ID, ["item_cookie"]);
     const waiting = await placeCafeOrder(MERCHANT_ID);
     await handOverOrder(author, paths.organisation, handed);
 
-    // What the owner's Orders page shows.
     const page = await portalOrders(author, paths.organisation);
     expect(sortById(page).map((order) => order.id)).toEqual(
       [handed, waiting].sort((left, right) => left.localeCompare(right)),
@@ -114,7 +102,6 @@ it(
       ),
     );
 
-    // The owner allows the commerce context read and the order read once.
     const conversationId = newConversationId();
     await createConversation(author, conversationId, route);
     await ask(author, paths.chat, conversationId, route.model, QUESTION, "q");
@@ -145,7 +132,6 @@ it(
     }
     expect(await settledWork(author, conversationId)).toBe("ready");
 
-    // The model input holds every order of the page with the page's state.
     const ownerRead = recorded.reads.filter((read) => read.person === "owner");
     expect(ownerRead.length, recorded.steps.join(" ")).toBeGreaterThan(0);
     const read = ownerRead.at(-1)?.output ?? "";
@@ -159,9 +145,6 @@ it(
       `${String(page.length)} customer orders; ${String(fulfilled.length)} fulfilled.`,
     );
 
-    // An administrator without the order read asks the same. The owner allows
-    // the commerce context read for them, and the order read stays refused:
-    // the chat pauses on it, and the model gets no order and no state.
     recorded.person = "admin";
     const adminChat = newConversationId();
     await createConversation(reviewer, adminChat, route);
@@ -260,7 +243,6 @@ function ordersOf(result: Record<string, unknown>): OrderState[] {
   });
 }
 
-/** The orders in the read that the model got as its tool result. */
 function modelOrders(output: string): OrderState[] {
   const parsed: unknown = JSON.parse(output);
   if (!isRecord(parsed) || parsed.ok !== true || !isRecord(parsed.result))
@@ -277,7 +259,6 @@ function orderAnswer(orders: readonly OrderState[]): string {
   return `${String(orders.length)} customer orders; ${String(fulfilled.length)} fulfilled.`;
 }
 
-/** The text of the latest tool message that the model got. */
 function lastToolText(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -303,7 +284,6 @@ async function replyAboutOrders(
   const id = `order_lifecycle_${String(recorded.reads.length)}_${String(Date.now())}`;
   const called = lastCalledTool(body);
   recorded.steps.push(`${recorded.person}:${called ?? "start"}`);
-  // The model names the fields that it thinks of; `lifecycle` is not one.
   const read = (): Response =>
     openRouterToolCall(
       "commerce_entity_context",
@@ -332,7 +312,6 @@ async function replyAboutOrders(
       `call_${id}`,
     );
   const offered = offeredToolNames(body).includes("commerce_entity_context");
-  // Without the commerce context read, the agent asks for it in the chat.
   const askForContext = (): Response =>
     openRouterToolCall(
       "request_permission",
@@ -341,7 +320,6 @@ async function replyAboutOrders(
     );
   if (called === null) return offered ? read() : search();
   if (called === "tool_search") return offered ? read() : askForContext();
-  // The chat now waits for a person, so the turn ends here.
   if (called === "request_permission") return openRouterText(ASKED_ANSWER, id);
   if (called !== "commerce_entity_context")
     throw new Error(`Unexpected tool ${called}`);
@@ -350,7 +328,6 @@ async function replyAboutOrders(
   if (recorded.person === "admin") return openRouterText(ASKED_ANSWER, id);
   const parsed: unknown = JSON.parse(output);
   if (!isRecord(parsed) || parsed.ok !== true)
-    // A refused read pauses the chat on its permission request.
     return openRouterText(ASKED_ANSWER, id);
   return openRouterText(orderAnswer(modelOrders(output)), id);
 }

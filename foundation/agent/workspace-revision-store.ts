@@ -59,7 +59,6 @@ type WorkspaceRevisionProposalBase = {
   readonly committedAt: Timestamp;
 };
 
-/** Plan 92 removed the product-folder changeset; a revision is a genesis. */
 export type WorkspaceRevisionProposal = WorkspaceRevisionProposalBase & {
   readonly kind: "genesis";
 };
@@ -279,7 +278,6 @@ export async function commitWorkspaceRevision(
   if (!publicationAuthority.ok) return publicationAuthority;
 
   try {
-    // Schema triggers reject stale bases within the same batch as head and receipt publication.
     await db.batch(commitStatements(db, prepared, head));
   } catch {
     const failureAuthority = await authorizeWorkspaceRevision(
@@ -379,12 +377,6 @@ export async function verifyWorkspaceRevisionReceipt(
   return { ok: true, value: receipt };
 }
 
-/**
- * The current receipt of the organisation's default workspace, read with the
- * binding in one statement. Null means the workspace or its receipt is not
- * established or does not verify; the caller then takes the stepwise path,
- * which creates what is missing and reports what is wrong.
- */
 export async function readEstablishedDefaultWorkspaceReceipt(
   db: OrganisationDatabase,
   organisationId: string,
@@ -1293,7 +1285,6 @@ function sha256Value(value: unknown): Sha256Digest | null {
   return typeof value === "string" && SHA256_PATTERN.test(value) ? value : null;
 }
 
-// Any identifier the Organisation boundary accepts, whatever its prefix.
 function validOrganisationId(value: string): boolean {
   return parseOrganisationId(value).ok;
 }

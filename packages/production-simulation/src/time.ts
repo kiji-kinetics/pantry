@@ -5,22 +5,16 @@ declare const logicalTimeBrand: unique symbol;
 declare const tickDurationBrand: unique symbol;
 declare const stepCountBrand: unique symbol;
 
-/** The factory tick. Every authored time and every evolving model step lies on it. */
 export const TICK_MICROSECONDS = 2_000;
-/** Evolving cells compute at most this many ticks beyond the accepted boundary. */
 export const LOOKAHEAD_TICKS = 32;
-/** One year. Keeps sums of admitted times far inside the safe-integer range. */
 export const MAX_LOGICAL_MICROSECONDS = 366 * 24 * 3_600 * 1_000_000;
 
-/** Factory logical time in integer microseconds, on the tick grid. */
 export type LogicalTime = number & {
   readonly [logicalTimeBrand]: "LogicalTime";
 };
-/** A non-negative span in integer microseconds, on the tick grid. */
 export type TickDuration = number & {
   readonly [tickDurationBrand]: "TickDuration";
 };
-/** Completed native integration steps since an attempt's original dispatch. */
 export type StepCount = number & { readonly [stepCountBrand]: "StepCount" };
 
 export type TimeError =
@@ -43,7 +37,6 @@ export const ZERO_TIME = 0 as LogicalTime;
 export const ZERO_DURATION = 0 as TickDuration;
 export const ZERO_STEPS = 0 as StepCount;
 
-// Off-grid values are rejected with the offending value. Nothing here rounds.
 function onGrid(microseconds: number): Result<number, TimeError> {
   if (!Number.isSafeInteger(microseconds))
     return err({ code: "not_a_safe_integer", microseconds });
@@ -73,10 +66,6 @@ export function tickDuration(
   return checked.ok ? ok(checked.value as TickDuration) : checked;
 }
 
-/**
- * Authored decimal seconds as exact microseconds. The tolerance covers only the
- * binary representation of a decimal value; a real sub-microsecond part fails.
- */
 export function microsecondsFromSeconds(
   seconds: number,
 ): Result<number, TimeError> {
@@ -102,7 +91,6 @@ export function durationFromSeconds(
   return microseconds.ok ? tickDuration(microseconds.value) : microseconds;
 }
 
-/** A model may join the factory only when its timestep is exactly one tick. */
 export function modelTimestep(
   seconds: number,
 ): Result<typeof TICK_MICROSECONDS, TimeError> {
@@ -130,7 +118,6 @@ export function advance(time: LogicalTime, by: TickDuration): LogicalTime {
   return (time + by) as LogicalTime;
 }
 
-/** A duration repeated a whole number of times, such as a periodic interval. */
 export function repeat(duration: TickDuration, times: number): TickDuration {
   if (!isNonNegativeInteger(times))
     throw new RangeError("A repetition count is a non-negative integer");
@@ -150,16 +137,11 @@ export function addSteps(left: StepCount, right: StepCount): StepCount {
   return (left + right) as StepCount;
 }
 
-/** The whole steps between two times on the grid; `to` is never earlier. */
 export function stepsBetween(from: LogicalTime, to: LogicalTime): StepCount {
   if (to < from) throw new RangeError("Steps cannot run backwards");
   return ((to - from) / TICK_MICROSECONDS) as StepCount;
 }
 
-/**
- * Native event time is the original dispatch plus cumulative native steps.
- * Pause, resume and receipt time never become a new logical start.
- */
 export function nativeEventTime(
   dispatchedAt: LogicalTime,
   steps: StepCount,
@@ -167,7 +149,6 @@ export function nativeEventTime(
   return advance(dispatchedAt, stepsDuration(steps));
 }
 
-/** The furthest factory time an evolving cell may compute to. */
 export function lookaheadHorizon(
   acceptedBoundary: LogicalTime,
   nextKnownEvent: LogicalTime | null,
@@ -179,13 +160,6 @@ export function lookaheadHorizon(
     : limit;
 }
 
-/**
- * The furthest factory time a cell may compute to when it shares the run
- * with other cells: the next point of a fixed grid of `LOOKAHEAD_TICKS`
- * ticks, or the next known event if it comes first. Every cell ends its
- * calls on the same grid, so the cells meet at one time after each event,
- * and a pause can settle there.
- */
 export function sharedLookaheadHorizon(
   acceptedBoundary: LogicalTime,
   nextKnownEvent: LogicalTime | null,
@@ -198,7 +172,6 @@ export function sharedLookaheadHorizon(
     : limit;
 }
 
-/** Half-open: `start` is inside, `end` is outside. */
 export type Interval = Readonly<{ start: LogicalTime; end: LogicalTime }>;
 
 export type IntervalError = Readonly<{

@@ -185,8 +185,6 @@ export function storedProjectPlacement(
   };
 }
 
-// A chat created by this input joins the Organisation's default Project, and
-// saving pins it to the Project named here.
 async function newConversationPlacement(
   execution: OrganisationExecutionScope,
 ): Promise<ProjectSnapshotPlacement> {
@@ -214,7 +212,6 @@ function projectInheritanceChanged(
   const before = previous?.layer;
   const after = current.layer;
   if (before === undefined) return after.kind === "project";
-  // Moving between Projects the member reads nothing from changes no inheritance.
   if (before.kind === "withheld" && after.kind === "withheld") return false;
   if (
     before.kind !== after.kind ||

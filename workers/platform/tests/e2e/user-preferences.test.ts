@@ -30,9 +30,6 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     await preferenceRequest(alice, "chat"),
   );
 
-  // Two sessions of Alice change two values from the same revision. The
-  // store writes the whole document, so one edit is refused with the current
-  // document, and its retry keeps both values: no edit is lost.
   const races = await Promise.all([
     preferenceRequest(alice, "chat", {
       expectedRevision: first.revision,
@@ -65,16 +62,12 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     fullscreenSidebarWidthPx: 420,
   });
 
-  // A new sign-in of Alice restores her preferences.
   const signedInAgain = await createUserSession("alice");
   expect(signedInAgain.session.userId).toBe(alice.session.userId);
   expect(
     await preferenceDocument(await preferenceRequest(signedInAgain, "chat")),
   ).toEqual(merged);
 
-  // Alice reads the Portal in Japanese (Plan 101). Her choice follows her to
-  // the new session, and the store refuses a language that the Portal does
-  // not speak.
   const firstLanguage = await preferenceDocument(
     await preferenceRequest(alice, "language"),
   );
@@ -101,9 +94,6 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     ).status,
   ).toBe(422);
 
-  // Alice turns on the method of the Recipes page. The switch is off for a
-  // new account, her choice follows her to the new session, and the store
-  // refuses a value that is not on or off.
   const firstRecipes = await preferenceDocument(
     await preferenceRequest(alice, "recipes"),
   );
@@ -132,8 +122,6 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     (await preferenceDocument(await preferenceRequest(bob, "recipes"))).values,
   ).toEqual({ methodShown: false });
 
-  // Bob reads only his own preferences, and he cannot change Alice's: not
-  // from a tab that still expects Alice's account, and not by naming her.
   const isolated = await preferenceDocument(
     await preferenceRequest(bob, "chat"),
   );
@@ -165,9 +153,6 @@ async function preferenceJourney(context: TestContext): Promise<void> {
     await preferenceDocument(await preferenceRequest(alice, "chat")),
   ).toEqual(merged);
 
-  // A document that a newer release wrote stays as it is: this release
-  // refuses to read it or to reset it, so a release that rolls back loses no
-  // preference.
   await env.DB.prepare(
     "UPDATE user_preferences SET schema_version = 99 WHERE user_id = ? AND area = 'chat'",
   )

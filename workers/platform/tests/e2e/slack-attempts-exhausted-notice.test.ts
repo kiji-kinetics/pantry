@@ -20,17 +20,6 @@ import {
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
-/**
- * A Slack message that fails on every attempt must not end in silence. When
- * the Connector has used the attempts of a message, it tells the thread one
- * time and settles the message as rejected.
- *
- * The journey opens a thread with one answered message. The Case then refuses
- * every admission of a reply, as a competing trigger would, so each of the
- * five attempts ends in a retry. Slack fails the first post of the notice.
- * The next claim posts it. A repeated Slack event adds no post, and a later
- * reply in the same thread is answered.
- */
 it(
   "tells a Slack thread one time when a message has used all its attempts",
   attemptsExhaustedJourney,
@@ -48,7 +37,6 @@ type Recorded = {
   readonly delivered: Record<string, string>[];
 };
 
-/** The Connector's record of one message: its open work or its receipt. */
 type MessageRecord =
   | {
       readonly kind: "work";
@@ -82,7 +70,6 @@ async function attemptsExhaustedJourney(test: TestContext): Promise<void> {
   );
   const refusals = refuseAdmissionOf(test, REFUSED_EVENT);
 
-  // The thread opens with one answered message.
   await sendSlack("Ev_EXHAUSTED_ROOT", ROOT_TS, "open the order");
   const connector = await connectorOf(fixture.connectorId);
   const record = readRecord.bind(null, connector);
@@ -91,8 +78,6 @@ async function attemptsExhaustedJourney(test: TestContext): Promise<void> {
     .toEqual({ kind: "receipt", outcome: "completed", reason: null });
   expect(recorded.delivered.map(textOf)).toEqual([ANSWERS[0]]);
 
-  // The Case refuses each attempt of the reply. Every attempt ends in a
-  // retry, and the thread gets no post.
   const reply = {
     eventId: REFUSED_EVENT,
     messageTs: "1787500000.000002",
@@ -113,8 +98,6 @@ async function attemptsExhaustedJourney(test: TestContext): Promise<void> {
   expect(refusals.count).toBe(ATTEMPTS);
   expect(recorded.delivered).toHaveLength(1);
 
-  // The next claim runs no turn. It posts the notice, and Slack fails that
-  // post. The message stays open for another claim.
   recorded.failNextPost = true;
   await claimAgain(connector, REFUSED_EVENT);
   await expect
@@ -128,14 +111,9 @@ async function attemptsExhaustedJourney(test: TestContext): Promise<void> {
   expect(recorded.failedPosts).toBe(1);
   expect(recorded.delivered).toHaveLength(1);
 
-  // The message is due again when Slack may be asked again. The claim at
-  // that time posts the notice and settles the message as rejected. The
-  // journey waits for that time: an earlier claim would use a notice claim
-  // and post nothing.
   await expect
     .poll(
       async () => {
-        // A poll can find no alarm. The receipt below is the check.
         await runDurableObjectAlarm(connector);
         return record(REFUSED_EVENT);
       },
@@ -150,11 +128,9 @@ async function attemptsExhaustedJourney(test: TestContext): Promise<void> {
   const notice = recorded.delivered[1];
   expect(notice?.thread_ts).toBe(ROOT_TS);
   expect(ANSWERS).not.toContain(notice?.text);
-  // The notice claims asked the Case for nothing and called no model.
   expect(refusals.count).toBe(ATTEMPTS);
   expect(recorded.modelRequests).toBe(1);
 
-  // Slack sends the same event again. The thread gets no second notice.
   await sendSlack(reply.eventId, reply.messageTs, reply.text);
   await runAlarmHandler(connector);
   expect(await record(REFUSED_EVENT)).toEqual({
@@ -164,7 +140,6 @@ async function attemptsExhaustedJourney(test: TestContext): Promise<void> {
   });
   expect(recorded.delivered).toHaveLength(2);
 
-  // The thread still works: a new reply is answered.
   await sendSlack("Ev_EXHAUSTED_NEXT", "1787500000.000003", "confirm the day");
   await expect
     .poll(() => record("Ev_EXHAUSTED_NEXT"), { timeout: 30_000 })
@@ -189,7 +164,6 @@ async function attemptsExhaustedJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** Make the Case refuse every admission of one Slack message. */
 function refuseAdmissionOf(
   test: TestContext,
   eventId: string,
@@ -235,7 +209,6 @@ async function sendSlack(
   expect(response.status).toBe(200);
 }
 
-/** Make the message's retry due now, and run the alarm that claims it. */
 async function claimAgain(
   connector: Awaited<ReturnType<typeof connectorOf>>,
   eventId: string,

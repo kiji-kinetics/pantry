@@ -11,23 +11,13 @@ import type { OrderQueueMessages } from "./order-queue-messages";
 import type { OrderTime } from "./order-times";
 import "./order-ticket.css";
 
-/**
- * One order as a ticket, on the order queue page and on its full screen: the
- * code, the wait, the lines and the buttons that the caller gives. A modifier
- * has the ink of its item, because a missed "oat milk" is the costly error.
- * A gift order has a gift line under its head, such as "Gift · 御礼 · Tanaka",
- * with where the noshi goes and the card message that the buyer wrote.
- * The place of the ticket sets its sizes (`--ticket-*` in order-ticket.css).
- */
 export function OrderTicket(
   props: Readonly<{
     entry: OrderQueueEntry;
     time: OrderTime;
-    /** What stands beside the code: "9 min, late", "New", "4 min". */
     label: string;
     isNew?: boolean;
     thumb: "cell" | "row";
-    /** A second line under the code, such as where the order came from. */
     meta?: React.ReactNode;
     ref?: React.Ref<HTMLLIElement>;
     style?: React.CSSProperties;
@@ -79,7 +69,6 @@ export function OrderTicket(
   );
 }
 
-/** What staff wrap and write for a gift order. */
 function TicketGift(
   props: Readonly<{ gift: NonNullable<OrderQueueEntry["gift"]> }>,
 ): React.ReactNode {
@@ -97,7 +86,6 @@ function TicketGift(
   );
 }
 
-/** "9 min, late", "New", "4 min". A time that the buyer chose always shows. */
 export function ticketLabel(
   words: OrderQueueMessages["kitchen"],
   time: OrderTime,

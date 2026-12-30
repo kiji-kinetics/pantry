@@ -25,12 +25,6 @@ import { endConnection, openConnection, readShopPermission } from "../store";
 import { connectRefusalPage, consentPage } from "./consent-page";
 import { READ_SCOPE, shopSignInServer, tokenStore } from "./shop-server";
 
-/**
- * The page where a person connects an outside app to one shop (MCP-01). The
- * person has the Portal sign-in, and Google gives it when it is missing. The
- * page then checks the membership, the allow of the shop and the app, in this
- * order, before it asks. The answer checks them again.
- */
 export async function handleConnectPage(
   request: Request,
   env: Env,
@@ -54,8 +48,6 @@ export async function handleConnectPage(
         status === 404 ? "not_a_member" : "unavailable",
         "en",
       );
-    // The form may go only to Pantry and the app, so its answer is no way to
-    // Google.
     return request.method === "POST"
       ? connectRefusalPage("invalid_request", "en")
       : redirectTo(
@@ -139,7 +131,6 @@ async function answerOfPerson(
     return connectRefusalPage("invalid_request", language);
   const { executionScope, membership } = authorized;
   const form = await request.formData();
-  // Another person can sign in to Pantry while the page is open.
   if (form.get("person") !== membership.userId)
     return connectRefusalPage("invalid_request", language);
   const handle = String(form.get("handle") ?? "");
@@ -150,7 +141,6 @@ async function answerOfPerson(
   const approved = await oauth.approveConsent(request, handle, {
     scope: [READ_SCOPE],
   });
-  // The page asked about the app of its address, so the answer is for it only.
   if (outsideAppOf(approved.request.clientId) !== app)
     return connectRefusalPage("invalid_request", language, approved.headers);
   const now = Date.now();
@@ -173,7 +163,6 @@ async function answerOfPerson(
       props: null,
     });
   } catch (error) {
-    // The app got nothing, so Settings must not show it as connected.
     if (isNew) await endConnection(executionScope, connectionId);
     throw error;
   }
@@ -195,7 +184,6 @@ async function answerOfPerson(
     "done",
     now,
   ).catch((error: unknown) => {
-    // The app is connected, also when its line of the activity is lost.
     traceWarn("outside_apps.activity_not_recorded", {
       requestId: newRequestId(),
       organisationId: executionScope.organisationId,

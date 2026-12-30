@@ -19,11 +19,6 @@ import { DEMO_LANGUAGE, DEMO_LOCALE, demoText } from "./language";
 import { salesBetween } from "./sales";
 import type { DemoShop } from "./shop";
 
-/*
- * The chat of the demo. No model answers: each answer is made here from the
- * state of the shop, so its figures are the figures of the pages. The model
- * picker says "Example answers".
- */
 const MODEL = "example-answers";
 
 type Bake = Readonly<{ name: string; pieces: number }>;
@@ -130,7 +125,6 @@ const TEXT = demoText(
   }),
 );
 
-/** The unit of an order in the stock answer; English writes the wire unit. */
 const UNITS: Readonly<Record<string, string>> =
   DEMO_LANGUAGE === "ja" ? { gram: "g", milliliter: "ml", each: "個" } : {};
 
@@ -157,7 +151,6 @@ type DemoChat = {
   readonly id: ConversationId;
   title: string;
   turns: Turn[];
-  /** The turn whose answer still streams. */
   running: Turn | null;
 };
 
@@ -261,7 +254,6 @@ const HELP = [TEXT.help, TEXT.topics].join("\n\n");
 
 type Reply = Readonly<{ text: string; tool: string }>;
 
-/** The topic of a question, in English or in Japanese. */
 function replyTo(question: string, shop: DemoShop): Reply {
   const words = question.toLowerCase();
   if (/bake|counter|oven|tray|焼|店頭|オーブン|トレイ/u.test(words))
@@ -319,7 +311,6 @@ function turn(
 
 const PLACEMENT = { projectId: PROJECT, membershipRevision: 1, position: 0 };
 const SHARING = { visibility: "private", role: "owner" };
-/** Each turn writes four events: the question, the tool twice, the answer. */
 const EVENTS = 4;
 
 function sequenceOf(chat: DemoChat): number {
@@ -391,10 +382,6 @@ function events(entry: Turn, index: number): readonly object[] {
   ];
 }
 
-/**
- * The usage of a demo answer: the instructions and tools stay the same, and
- * each turn adds to the conversation.
- */
 function demoUsage(entry: Turn, index: number): object {
   const instructionTokens = 18_400;
   const contextTokens = instructionTokens + 3_900 + index * 4_700;
@@ -491,7 +478,6 @@ function page(open: DemoChat | null, search: string): object {
     pendingDeletions: [],
     nextActiveCursor: null,
     nextArchivedCursor: null,
-    // The example shop keeps each chat: no expiry rule, no old chat (Plan 112).
     nextOldCursor: null,
     chatHistory: null,
     conversationDeleteAt: null,
@@ -538,13 +524,8 @@ function finish(chat: DemoChat): void {
   chat.running = null;
 }
 
-/**
- * The parts of an answer as it arrives: English comes word by word, and
- * Japanese, which has no spaces, a few characters at a time.
- */
 const ANSWER_PARTS = DEMO_LANGUAGE === "ja" ? /[\s\S]{1,3}/gu : /\S+\s*/gu;
 
-/** The answer as it arrives: a progress line, then the words in small parts. */
 export function chatStream(query: URLSearchParams): Response {
   const chat = chatOf(query.get("conversation"));
   const running = chat?.running ?? null;
@@ -610,8 +591,6 @@ export function chatArea(request: DemoRequest): DemoAnswer | null {
       body: page(open, (query.get("search") ?? "").toLowerCase()),
     };
   }
-  // The example chats run no Case ("No AI model runs"), so no chat has work
-  // to link. The server answers the same for a chat with no Case to read.
   if (/^\/chat\/[^/]+\/execution$/u.test(path) && isRead(request))
     return {
       status: 404,

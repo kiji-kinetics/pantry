@@ -1,14 +1,3 @@
-// The places of the boxes of the corporate tax return: 別表一, 四, 五(一), 五(二) and 七(一) on the blank forms of the tax office
-// (Plan 113 phase 7). See tax-paper.ts for the units.
-//
-// The forms for a business year that ends from 1 April 2026 (様式ID NTA…) have
-// no cell for each digit: each amount box is a free field, so each place is a
-// `line`. The scans are 2481 × 3508 points, one point for one pixel of the
-// scan; the first page of a PDF is page 0. Some fields print the last digits
-// of a rounded amount ("000" or "00") at their right end: the text of such a
-// field ends on them, in their size and pitch, so that the same digits of the
-// amount cover them. Some fields print the triangle (△) of a negative amount:
-// they take the digits of the amount with no sign, and refuse a positive one.
 import type {
   BooksPaperField,
   BooksPaperLayout,
@@ -18,12 +7,10 @@ import type {
 const FORMS =
   "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/hojin/shinkoku/itiran2026/pdf";
 const READ_ON = "2026-12-14";
-/** The page of these forms: 「令和８年４月１日以後終了事業年度分」. */
 const FOR_PERIODS = { endsFrom: "2026-04-01" } as const;
 
 type Fields = Record<string, readonly BooksPaperField[]>;
 
-/** A box, the right end of its text and its baseline. */
 type Spot = readonly [box: string, right: number, baseline: number];
 
 function line(
@@ -35,12 +22,6 @@ function line(
   return { kind: "line", page, right, baseline, size };
 }
 
-/**
- * Amounts in free fields. With the sign `drawn`, a negative amount gets the
- * triangle. With the sign `printed`, the field prints the triangle (△)
- * itself: it takes the digits of a negative amount or zero, and a positive
- * amount goes to the boxes that the person writes by hand.
- */
 function amounts(
   page: number,
   size: number,
@@ -59,12 +40,6 @@ function amounts(
   );
 }
 
-/**
- * The six numbers of a business year, "令和8年7月1日～令和9年6月30日": the
- * year, the month and the day of the first day on the first baseline, then
- * of the last day on the second. Each number is centred on its place, in two
- * cells of `pitch`.
- */
 function yearDigits(
   page: number,
   size: number,
@@ -89,11 +64,6 @@ function yearDigits(
   );
 }
 
-/**
- * The business year in the head of a page, "・ ・" on two lines. The view
- * gives the box 事業年度 on 別表一 only so far; the places on 別表四, 五(一),
- * 五(二) and 七(一) print it when the view gives it there too.
- */
 function headYear(
   page: number,
   baselines: readonly [first: number, last: number],
@@ -102,7 +72,6 @@ function headYear(
   return yearDigits(page, 28, 15.6, baselines, centres);
 }
 
-/** 別表一 of a blue return (青色申告), with its two 次葉 pages. */
 const CORPORATE_1: BooksPaperLayout = {
   code: "corporate_1",
   pdfUrl: `${FORMS}/01-01-a.pdf`,
@@ -115,7 +84,6 @@ const CORPORATE_1: BooksPaperLayout = {
       ...headYear(1, [3248, 3210], [1593.5, 1665.5, 1737]),
       ...headYear(2, [3207, 3168], [1427.5, 1496.5, 1566]),
     ],
-    // Page 0: the corporate tax and the local corporate tax.
     ...amounts(0, 41.4, [
       ["1", 1181, 2157],
       ["2", 1181, 2086],
@@ -143,7 +111,6 @@ const CORPORATE_1: BooksPaperLayout = {
       ["26", 2412, 1184],
       ["27", 2412, 1093],
     ]),
-    // Page 1 (次葉一): the defence special corporate tax.
     ...amounts(1, 41.4, [
       ["45", 1240.5, 3081],
       ["47", 1240.5, 2854],
@@ -158,7 +125,6 @@ const CORPORATE_1: BooksPaperLayout = {
       ["67", 2387.5, 2208],
       ["68", 2387.5, 2049],
     ]),
-    // Page 2 (次葉二): the tax by income band and the local corporate tax.
     ...amounts(2, 30.6, [
       ["74", 1238.5, 2940],
       ["76", 1238.5, 2590],
@@ -170,7 +136,6 @@ const CORPORATE_1: BooksPaperLayout = {
   },
 };
 
-/** 別表四 (簡易様式): the column ① total, and ② for the profit of the books. */
 const CORPORATE_4: BooksPaperLayout = {
   code: "corporate_4",
   pdfUrl: `${FORMS}/04-k.pdf`,
@@ -206,7 +171,6 @@ const CORPORATE_4: BooksPaperLayout = {
   },
 };
 
-/** 別表五(一), part I (rows 25 to 31) and part II (rows 32 and 36). */
 const CORPORATE_5_1: BooksPaperLayout = {
   code: "corporate_5_1",
   pdfUrl: `${FORMS}/05(01).pdf`,
@@ -251,7 +215,6 @@ const CORPORATE_5_1: BooksPaperLayout = {
   },
 };
 
-/** 別表五(二): the taxes by kind and year, and the provision (納税充当金). */
 const CORPORATE_5_2: BooksPaperLayout = {
   code: "corporate_5_2",
   pdfUrl: `${FORMS}/05(02).pdf`,
@@ -306,13 +269,6 @@ const CORPORATE_5_2: BooksPaperLayout = {
   },
 };
 
-/**
- * The loss rows of 別表七(一), 110 points apart. The form strikes out the
- * carry of its first row: that row is for a loss in its last year. The view
- * does not say the age of a loss, so its n-th loss, the oldest first, goes on
- * the row n + 1, which has the carry. A tenth loss has no row: the person
- * writes the rows by hand.
- */
 function lossRows(): Fields {
   const rows: Fields = {};
   for (let n = 1; n <= 9; n += 1) {
@@ -338,7 +294,6 @@ function lossRows(): Fields {
   return rows;
 }
 
-/** 別表七(一): the loss carried forward, with the loss of the year. */
 const CORPORATE_7_1: BooksPaperLayout = {
   code: "corporate_7_1",
   pdfUrl: `${FORMS}/07(01).pdf`,

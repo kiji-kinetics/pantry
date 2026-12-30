@@ -4,12 +4,6 @@ import { roleName } from "@kiji-kinetics/control-api/texts/role-names";
 
 type MemberRole = "owner" | "admin" | "operator" | "viewer";
 
-/**
- * The text of the Access and data flow page and its prompts (Plan 101). The
- * files of the feature share many words, so they share one catalogue. The
- * buttons that every dialog has are in `COMMON_MESSAGES` of
- * `@kiji-kinetics/ui/common-messages`.
- */
 export const ACCESS_MESSAGES = defineMessages({
   en: {
     case: "Case",
@@ -41,7 +35,6 @@ export const ACCESS_MESSAGES = defineMessages({
       grantedOf: (problem: string, granted: number, total: number) =>
         `${problem} ${granted} of ${total} actions were granted.`,
       accessRevoked: "Access revoked.",
-      /** `mode` is the policy value; `modeName` is its label. */
       modeChanged: (label: string, mode: string, _modeName: string) =>
         `${label} is now ${mode.replaceAll("_", " ")}.`,
       confirmTurnOff: (label: string) =>
@@ -174,7 +167,6 @@ export const ACCESS_MESSAGES = defineMessages({
         approval_required: "Ask first",
         disabled: "Off",
       },
-      /** A category of the capability catalogue; another one is spelled out. */
       category: {
         agent_operations: "Agent operations",
         commerce: "Commerce",
@@ -429,7 +421,6 @@ export const ACCESS_MESSAGES = defineMessages({
         "The relationship could not be updated. Reload Related Cases before reviewing again.",
       anchor: (lifecycle: string, caseId: string) =>
         `${lifecycle} · Anchor Case: ${caseId}`,
-      /** A collection's state and a link's kind: English shows the value. */
       lifecycle: { open: "open", resolved: "resolved" },
       kind: {
         suggested: "suggested",
@@ -984,7 +975,6 @@ export const ACCESS_MESSAGES = defineMessages({
 
 export type AccessMessages = (typeof ACCESS_MESSAGES)["en"];
 
-/** The messages for code outside a component, such as a column or a read. */
 export function accessMessages(): AccessMessages {
   return ACCESS_MESSAGES[portalLanguage()];
 }

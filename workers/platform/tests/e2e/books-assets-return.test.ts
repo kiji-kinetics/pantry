@@ -1,47 +1,3 @@
-// Plan 113 phase 6: the yearly return of depreciable assets (償却資産申告書)
-// of a company in the 23 wards of Tokyo, through the control routes of the
-// Books page. The business year starts in April, so the return of the year
-// 2025-04 is the one of 1 January 2026 (令和8年度), which the rule table
-// holds from its start in 2020.
-//
-// The expected numbers are calculated by hand from the guide of the Tokyo
-// tax office (https://www.tax.metro.tokyo.lg.jp/documents/d/tax/
-// R9_shinkokutebiki_mihiraki; the method and the 減価残存率 table are the
-// same for 令和8年度) and 地方税法, read on 14 December 2026:
-// - Not in the return: the register in three equal years (地方税法施行令
-//   第49条; guide page 7), and a sign that the shop bought and retired in
-//   2025. The mixer of the small-company rule IS in the return (guide page
-//   7). The fit-out that the shop installed as a tenant is 構築物 (guide
-//   page 3).
-// - The value on 1 January 2026 (guide page 10): the cost × A for an asset
-//   of 2025, then × B for each year after, each time to the yen under it,
-//   and never under 5% of the cost. A purchase on 1 January counts in the
-//   December before.
-//   Fit-out, 15 years (A 0.929, B 0.858), June 2024: 2,400,000 × 0.929 =
-//   2,229,600; × 0.858 = 1,912,996.8, so 1,912,996.
-//   Oven, 10 years (A 0.897, B 0.794), October 2024: 1,614,600; × 0.794 =
-//   1,281,992.4, so 1,281,992.
-//   Tables, 5 years (A 0.815, B 0.631), 1 January 2025, so December 2024:
-//   326,000; × 0.631 = 205,706.
-//   Showcase, 6 years (A 0.840), May 2025: 756,000.
-//   Mixer, 10 years, June 2025: 280,000 × 0.897 = 251,160 (under the limit
-//   of 300,000 of a purchase before 1 April 2026, 租税特別措置法 第67条の5).
-//   Neon sign from before the books, 3 years (A 0.732, B 0.464), March 2019
-//   (平成31年3月): 732,000 (2020), 339,648, 157,596, 73,124, then 33,929 is
-//   under the floor 50,000 (2024), so 50,000 in 2024, 2025 and 2026; the
-//   前年度評価額 of 2026 is 50,000.
-// - Two assets have no rate in the table, so their value is a hand entry
-//   and the totals leave it out: a reinforced concrete structure of 60 years
-//   (別表第一 構築物 鉄筋コンクリート造 その他のもの; the table ends at 52) and
-//   a used bread machine with no life.
-// - (イ) the assets of 1 January 2025: 2,400,000 + 3,000,000 | 1,800,000 |
-//   fridge 600,000 + tables 400,000 + neon sign 1,000,000. (ロ) the fridge,
-//   retired in September 2025. (ハ) the bread machine 500,000 + the mixer
-//   280,000 | the showcase 900,000.
-// - (ホ) 1,912,996 + 1,533,152 + 1,011,706 = 4,457,854; the tax base drops
-//   the yen under 1,000: 4,457,000 (地方税法 第20条の4の2). It is over the
-//   exempt base of 1,500,000 of 令和8年度 (第351条), so the tax is 4,457,000
-//   × 1.4% = 62,398, to 62,300 (第350条; guide page 11).
 import { expect, it } from "vitest";
 import { parseLedgerFixedAsset } from "@kiji-kinetics/ledger-contracts";
 
@@ -94,14 +50,12 @@ it(
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-    // A shop with no asset needs no return.
     expect(await readReturn(fixture, admin, YEAR, "assets")).toMatchObject({
       kind: "local_tax",
       state: "not_needed",
       forms: [],
     });
 
-    /** A purchase from the bank; the answer is the entry id. */
     const purchase = async (
       name: string,
       account: string,
@@ -126,7 +80,6 @@ it(
       expect(posted.status, JSON.stringify(posted.body)).toBe(200);
       return (posted.body as { entryId: string }).entryId;
     };
-    /** A purchase and its asset through the asset route; the answer is the asset id. */
     const buy = async (
       asset: Readonly<{
         name: string;
@@ -175,7 +128,6 @@ it(
       );
       expect(retired.status, JSON.stringify(retired.body)).toBe(200);
     };
-    /** An asset on the straight line through the engine: the route knows no such life. */
     const straightLine = (
       cost: number,
       inUseOn: string,
@@ -252,7 +204,6 @@ it(
     });
     await retire(fridge, "2025-09-30");
     await retire(sign, "2025-11-30");
-    // The neon sign from before the books, written off to 1 yen in them.
     await addEngineAsset(fixture, admin, {
       name: "ネオン看板",
       classCode: "tool_sign",
@@ -359,11 +310,9 @@ it(
     );
     const formula = (box: string) =>
       main?.boxes.find((each) => each.box === box)?.formula ?? "";
-    // The totals with a hand entry say so; the exempt base is the one of 2026.
     expect(formula("1ホ")).toContain("評価額を手で記入する資産を含まない");
     expect(formula("6ホ")).not.toContain("手で記入");
     expect(formula("税額")).toContain("150万円未満");
-    // 種類別明細書: each asset held on 1 January, by kind and date.
     expect(returnBoxes(view, "depreciable_assets_detail")).toEqual({
       "イ-01": 2_400_000,
       "ロ-01": 1_912_996,
@@ -413,7 +362,6 @@ it(
       HAND,
       "1枚のうち1枚目",
     ]);
-    // The neon sign is at the floor, and so was its value of 2025.
     const neon = view.forms
       .find((each) => each.code === "depreciable_assets_detail")
       ?.boxes.find((each) => each.box === "ロ-06");
@@ -426,7 +374,6 @@ it(
       ruleKey: "local.depreciable_assets.value_floor_percent",
     });
 
-    // An operator reads no return.
     expect(
       (await books(fixture, operator, "GET", `/years/${YEAR}/returns/assets`))
         .status,
@@ -436,7 +383,6 @@ it(
   },
 );
 
-/** The boxes of a kind with no asset. */
 function emptyKind(kind: number): Record<string, number> {
   return Object.fromEntries(
     ["イ", "ロ", "ハ", "ニ", "ホ", "ヘ", "ト"].map((column) => [

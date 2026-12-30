@@ -1,18 +1,3 @@
-// Plan 110: the banks of the setup. A shop with two bank accounts starts its
-// books in the month before this one. In the setup the owner names the bank
-// of each bank balance: 三井住友銀行 本店 ¥600,000 and ゆうちょ銀行 ¥400,000,
-// against ¥1,000,000 of capital. A setup that names one bank twice is
-// refused, and so is an opening line that names a third bank that the setup
-// does not name: each leaves the books not set up, and the corrected setup
-// then sets them up.
-//
-// The Close sheet lists both banks with the names that the owner typed. The
-// admin pays the rent from the first bank and uploads its statement, whose
-// line matches the rent. The month closes with each bank in its own
-// account: the first bank passes against its statement, the second waits
-// for its statement, and no yen of 普通預金 is outside the two banks. A
-// bank that the admin names later takes the next code. The artifact is
-// `output/plan-110/opening-banks.json`.
 import { expect, it } from "vitest";
 import {
   parseBooksMonthCloseResult,
@@ -74,7 +59,6 @@ it(
       ],
     });
 
-    // 1. One bank named twice: refused before the books exist.
     const twice = await books(
       shop,
       owner,
@@ -85,8 +69,6 @@ it(
     expect(twice.status, JSON.stringify(twice.body)).toBe(422);
     expect((await view(shop, owner)).state).toBe("not_set_up");
 
-    // 2. A balance in a third bank that the setup does not name: the engine
-    //    refuses the whole setup, and the books stay not set up.
     const unnamed = await books(
       shop,
       owner,
@@ -98,7 +80,6 @@ it(
     expect(unnamed.body).toMatchObject({ error: "sub_account_unknown" });
     expect((await view(shop, owner)).state).toBe("not_set_up");
 
-    // 3. The corrected setup sets up the books with both banks.
     const setUp = await books(
       shop,
       owner,
@@ -109,7 +90,6 @@ it(
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
     expect((await view(shop, owner)).state).toBe("set_up");
 
-    // 4. The Close sheet knows both banks by the names that the owner typed.
     const listed = await books(shop, admin, "GET", "/statement-accounts");
     expect(listed.status, JSON.stringify(listed.body)).toBe(200);
     const accounts = parseBooksStatementAccounts(listed.body);
@@ -125,7 +105,6 @@ it(
       ["bank-2", "bank", YUCHO],
     ]);
 
-    // 5. The rent leaves the first bank, and its statement shows it.
     const rent = await books(
       shop,
       admin,
@@ -164,7 +143,6 @@ it(
     );
     expect(uploaded).toMatchObject({ outcome: "read", matched: 1 });
 
-    // 6. The checks of the month: each bank on its own, nothing outside.
     const read = await books(shop, admin, "GET", `/months/${month}/close`);
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     const close = parseBooksMonthCloseView(read.body);
@@ -187,7 +165,6 @@ it(
         .map((each) => each.state),
     ).toEqual(["ok"]);
 
-    // 7. The month closes: the second bank only waits for its statement.
     const closed = await books(
       shop,
       admin,
@@ -204,7 +181,6 @@ it(
       JSON.stringify(result.value.close.checks),
     ).toBe("closed");
 
-    // 8. A bank that the admin names later takes the next code.
     const later = await books(shop, admin, "POST", "/statement-accounts", {
       kind: "bank",
       name: "りそな銀行",

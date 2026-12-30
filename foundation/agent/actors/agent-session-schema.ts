@@ -42,10 +42,6 @@ export function initializeAgentSessionPersistence(
   return { kind: "v33_canonical" };
 }
 
-/**
- * The Session schema. Version 33 is the baseline: production storage started
- * empty on 2026-10-09, after version 33 shipped (Refactor 10, step 2, D3).
- */
 const SESSION_SCHEMA_PLAN: SchemaMigrationPlan = {
   key: SESSION_SCHEMA_KEY,
   currentVersion: CANONICAL_SESSION_SCHEMA_VERSION,

@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of the Settings pages, not the words of the read. */
 export const ORGANISATION_QUESTIONS = {
   "organisation.read": {
     en: [

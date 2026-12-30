@@ -47,15 +47,6 @@ import {
 } from "../mail-inbox/agent-mailbox-projection";
 import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../mail-inbox/gmail-inference-eligibility";
 
-/**
- * The steps that stop or repair the agent of a mailbox or of a WhatsApp
- * number (INB-01), as operations (FND-12). The Inbox, the Integrations page
- * and the chat agent ask for the same step.
- *
- * No step here gives an agent more to read or to send: a mailbox is turned
- * on, bound to an agent and removed on its page, by a person.
- */
-
 const ACCOUNT_ID = "^[A-Za-z0-9_:-]{1,128}$";
 const MESSAGE_ID = "^[A-Za-z0-9_:.=-]{1,256}$";
 
@@ -127,7 +118,6 @@ const mailboxInput = Type.Object(
 
 type StepContext = OperationCardContext<Env>;
 
-/** The mailbox of now. Null: the Organisation has no such mailbox. */
 async function mailboxOf(
   { env, scope }: StepContext,
   accountId: string,
@@ -141,7 +131,6 @@ async function mailboxOf(
   return state === null ? null : { id: id.value, state };
 }
 
-/** The address of a mailbox is text of a person, so it is the value. */
 function mailboxFact({ mailbox }: AgentMailboxState): OperationFact {
   return {
     label: LABELS.mailbox,
@@ -151,12 +140,10 @@ function mailboxFact({ mailbox }: AgentMailboxState): OperationFact {
   };
 }
 
-/** Whether the Connector of the mailbox still reads new mail. */
 function connectorReads({ runtime }: AgentMailboxState): boolean {
   return runtime.kind === "read" && runtime.status.disabledAt === null;
 }
 
-/** The policy of now, when a person turned the agent on. */
 async function enabledPolicy(
   { scope }: StepContext,
   integrationAccountId: IntegrationAccountId,
@@ -172,11 +159,6 @@ async function enabledPolicy(
 
 type OffRefusal = "agent_mailbox_missing" | "agent_mailbox_not_processing";
 
-/**
- * What a step needs of a mailbox whose agent is on: its policy and its
- * Connector. A mailbox that is off or unknown refuses the step, and a
- * Connector that cannot be reached changed nothing.
- */
 async function workingMailbox(
   context: StepContext,
   accountId: string,
@@ -225,7 +207,6 @@ export const agentMailboxTurnOff = defineOperation({
   outcome: Type.Object(
     {
       accountId: Type.String({ pattern: ACCOUNT_ID }),
-      /** False: the agent was off already, and nothing was written. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -233,10 +214,7 @@ export const agentMailboxTurnOff = defineOperation({
   refusals: { agent_mailbox_missing: MAILBOX_MISSING },
   subject: ({ accountId }) => ({ type: "mailbox", id: accountId }),
   authority,
-  // An id: the input holds no text.
   content: mailboxContent,
-  // Customers get no reply of the agent after it, and only a person turns
-  // the agent on again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -283,7 +261,6 @@ export const agentMailboxTurnOff = defineOperation({
     if (found === null) return refused("agent_mailbox_missing");
     const { id, state } = found;
     const on = state.policy.kind === "enabled";
-    // A step that stopped half way left the Connector on: it is finished.
     if (!on && !connectorReads(state))
       return { kind: "done", outcome: { accountId, changed: false } };
     const connector = await agentMailboxConnector(
@@ -292,8 +269,6 @@ export const agentMailboxTurnOff = defineOperation({
       id,
     );
     if (!connector.ok) return { kind: "unavailable" };
-    // The Connector stops first, so that the agent never reads mail under a
-    // policy that says off.
     const disabled = await connector.value.stub.disableEmailProcessing({
       identity: connector.value.identity,
       now,
@@ -309,8 +284,6 @@ export const agentMailboxTurnOff = defineOperation({
         publishedBy: context.actor.member.userId,
         now,
       });
-      // The agent reads no mail, and the policy is not saved: not known. The
-      // same step again saves it.
       if (!published.ok)
         throw new Error("The policy of the mailbox was not saved");
     }
@@ -349,7 +322,6 @@ export const agentMailboxResume = defineOperation({
   outcome: Type.Object(
     {
       accountId: Type.String({ pattern: ACCOUNT_ID }),
-      /** False: the agent was not paused, and nothing was written. */
       changed: Type.Boolean(),
       skipped: Type.Boolean(),
     },
@@ -378,10 +350,7 @@ export const agentMailboxResume = defineOperation({
   },
   subject: ({ accountId }) => ({ type: "mailbox", id: accountId }),
   authority,
-  // Two ids: the input holds no text.
   content: mailboxContent,
-  // The agent then answers customers again, and a skipped message gets no
-  // answer of the agent.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -398,7 +367,6 @@ export const agentMailboxResume = defineOperation({
     const paused =
       state.runtime.kind === "read" &&
       state.runtime.status.processing.kind === "paused";
-    // A Connector that did not answer decides in the run.
     if (state.runtime.kind === "read" && !paused)
       return refused("agent_mailbox_not_paused");
     if (
@@ -458,7 +426,6 @@ export const agentMailboxResume = defineOperation({
         outcome: { accountId, changed: true, skipped: skipMessageId !== null },
       };
     switch (resumed.error.code) {
-      // The agent works already: a second run of the same step finds this.
       case "connector_email_not_paused":
         return {
           kind: "done",
@@ -474,7 +441,6 @@ export const agentMailboxResume = defineOperation({
 
 type CheckRefusal = "agent_mailbox_missing" | "agent_mailbox_not_processing";
 
-/** The id of one check, from the key of the call: a second run is the same check. */
 async function checkIdOf(key: string): Promise<string> {
   const hex = await sha256Hex(`agent_mailbox.check\u0000${key}`);
   return [
@@ -501,7 +467,6 @@ export const agentMailboxCheck = defineOperation({
     {
       accountId: Type.String({ pattern: ACCOUNT_ID }),
       result: oneOf(["scheduled", "observed"]),
-      /** When the agent reads the new mail. Null for observed. */
       at: orNull(ISO_TIME),
     },
     { additionalProperties: false },
@@ -512,9 +477,7 @@ export const agentMailboxCheck = defineOperation({
   },
   subject: ({ accountId }) => ({ type: "mailbox", id: accountId }),
   authority,
-  // An id: the input holds no text.
   content: mailboxContent,
-  // The agent can then answer a customer earlier, and nothing takes that back.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -568,7 +531,6 @@ export const agentMailboxCheck = defineOperation({
       checkId: await checkIdOf(context.key),
       now,
     });
-    // Gmail or the Connector gave no answer: no new mail was admitted.
     if (!checked.ok) return { kind: "unavailable" };
     switch (checked.value.kind) {
       case "scheduled":
@@ -580,7 +542,6 @@ export const agentMailboxCheck = defineOperation({
             at: isoTime(checked.value.at),
           },
         };
-      // `duplicate`: the Connector has this check already, from the first run.
       case "observed":
       case "duplicate":
         return {
@@ -610,7 +571,6 @@ export const agentMailboxReconnect = defineOperation({
   outcome: Type.Object(
     {
       accountId: Type.String({ pattern: ACCOUNT_ID }),
-      /** True: the agent starts with the mail of now. */
       cursorReset: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -621,9 +581,7 @@ export const agentMailboxReconnect = defineOperation({
   },
   subject: ({ accountId }) => ({ type: "mailbox", id: accountId }),
   authority,
-  // An id: the input holds no text.
   content: mailboxContent,
-  // The agent then answers customers again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -678,9 +636,6 @@ export const agentMailboxReconnect = defineOperation({
     const open = await workingMailbox(context, accountId);
     if (open.kind !== "open") return open;
     const { id, policy, connector } = open;
-    // How the mailbox broke decides how it is repaired. A credential that
-    // expired leaves the cursor valid, so the next evaluation catches up on
-    // the outage. A cursor that Gmail can no longer serve takes a new floor.
     const cursorReset =
       (await readIntegrationAccountReasonCode(
         scope.database,
@@ -698,9 +653,6 @@ export const agentMailboxReconnect = defineOperation({
             : { kind, reasonCode: "gmail_history_expired" },
         now,
       });
-    // A new floor needs the credential of the mailbox, and the Connector
-    // gets it only for an active account. So the account is active first,
-    // and it is as before when the Connector refuses.
     if (cursorReset) await lifecycle("active");
     const activated = await connector.stub.reconnectEmailProcessing({
       identity: connector.identity,
@@ -710,7 +662,6 @@ export const agentMailboxReconnect = defineOperation({
       resetCursor: cursorReset,
       now,
     });
-    // Gmail refused the credential or the watch: the mailbox stays as it was.
     if (!activated.ok) {
       if (cursorReset) await lifecycle("degraded");
       return { kind: "unavailable" };
@@ -737,7 +688,6 @@ export const whatsappAccountTurnOff = defineOperation({
   outcome: Type.Object(
     {
       accountId: Type.String({ pattern: ACCOUNT_ID }),
-      /** False: the agent was off already, and nothing was written. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -763,14 +713,11 @@ export const whatsappAccountTurnOff = defineOperation({
   },
   subject: ({ accountId }) => ({ type: "whatsapp_account", id: accountId }),
   authority,
-  // An id: the input holds no text.
   content: {
     scope: "inbox:whatsapp-agent",
     reaches: "organisation",
     readers: "asker",
   },
-  // Customers get no reply of the agent after it, and only a person turns
-  // the agent on again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -832,8 +779,6 @@ export const whatsappAccountTurnOff = defineOperation({
       found.id,
     );
     if (!connector.ok) return { kind: "unavailable" };
-    // The Connector stops first, so that the agent never answers under a
-    // policy that says off.
     const disabled = await connector.value.stub.disableWhatsAppProcessing({
       identity: connector.value.identity,
       now,
@@ -848,15 +793,12 @@ export const whatsappAccountTurnOff = defineOperation({
       publishedBy: context.actor.member.userId,
       now,
     });
-    // The agent answers nobody, and the policy is not saved: not known. The
-    // same step again saves it.
     if (!published.ok)
       throw new Error("The policy of the WhatsApp number was not saved");
     return { kind: "done", outcome: { accountId, changed: true } };
   },
 });
 
-/** The WhatsApp number of now. Null: the Organisation has no such number. */
 async function whatsappNumberOf({ scope }: StepContext, accountId: string) {
   const id = parseIntegrationAccountId(accountId);
   if (!id.ok) return null;

@@ -40,12 +40,6 @@ type AuthorityResult<TValue> =
   | Readonly<{ ok: true; value: TValue }>
   | Readonly<{ ok: false; error: TerminalAuthorityError }>;
 
-/**
- * Parse one persisted terminal assignment. Keys are exact: a provider payload
- * carrying catalog, order, inventory, customer, or fulfillment fields cannot
- * become an assignment. Device health is not a field here, so a diagnostic
- * cannot reach payment authority.
- */
 export function parseTerminalAssignment(
   raw: unknown,
 ): ParseResult<TerminalAssignment> {
@@ -132,10 +126,6 @@ export function parseTerminalAssignment(
   };
 }
 
-/**
- * Parse the terminal target. A Sandbox simulation target and a paired physical
- * device are different things and never share an identifier field.
- */
 function parseTerminalTarget(raw: unknown): ParseResult<TerminalTarget> {
   if (!isRecord(raw)) return invalid("terminalAssignment.target");
   const kind = readEnum(raw.kind, "terminalAssignment.target.kind", [
@@ -210,13 +200,6 @@ function parseTerminalTarget(raw: unknown): ParseResult<TerminalTarget> {
     : providerDeviceId;
 }
 
-/**
- * Parse a pairing attempt.
- *
- * A Square production pairing code lives about five minutes. Expiry is decided
- * against the recorded `expiresAt`, never against whether a code "looks" used,
- * so a stale code cannot quietly complete a pairing later.
- */
 export function parseTerminalPairingAttempt(
   raw: unknown,
 ): ParseResult<TerminalPairingAttempt> {
@@ -252,8 +235,6 @@ export function parseTerminalPairingAttempt(
   if (!pantryLocationId.ok) return pantryLocationId;
   const account = parsePaymentProviderAccountBinding(raw.account);
   if (!account.ok) return invalid("terminalPairingAttempt.account");
-  // Square Sandbox does not implement Devices API pairing, so a pairing
-  // attempt is a production ceremony by construction.
   if (account.value.environment !== "production") {
     return invalid("terminalPairingAttempt.account.environment");
   }
@@ -278,7 +259,6 @@ export function parseTerminalPairingAttempt(
   };
 }
 
-/** Parse the pairing ceremony state. Only a completed pairing names a device. */
 function parseTerminalPairingAttemptState(
   raw: unknown,
 ): ParseResult<TerminalPairingAttemptState> {
@@ -369,12 +349,6 @@ function parseTerminalPairingAttemptState(
   }
 }
 
-/**
- * Whether an open pairing code has run out.
- *
- * Expiry is read from the code's own deadline, so a code that was never used
- * cannot be completed later just because nothing marked it expired.
- */
 export function terminalPairingAttemptHasExpired(
   attempt: TerminalPairingAttempt,
   now: string,
@@ -382,7 +356,6 @@ export function terminalPairingAttemptHasExpired(
   return attempt.state.kind === "open" && attempt.state.expiresAt <= now;
 }
 
-/** Parse the assignment state. Retirement is an operator or credential fact. */
 function parseTerminalAssignmentState(
   raw: unknown,
 ): ParseResult<TerminalAssignmentState> {
@@ -422,11 +395,6 @@ function parseTerminalAssignmentState(
     : retiredAt;
 }
 
-/**
- * Parse one normalized terminal payment observation. The shape is exact, so a
- * raw provider payload cannot be handed through: an adapter must first drop
- * every catalog, order, inventory, customer, and fulfillment field.
- */
 export function parseTerminalPaymentObservation(
   raw: unknown,
 ): ParseResult<TerminalPaymentObservation> {
@@ -519,11 +487,6 @@ function parseTerminalPaymentLifecycle(
     : invalid("terminalObservation.lifecycle");
 }
 
-/**
- * Payment authority for one assignment. Only an active assignment has any, and
- * device health is deliberately not consulted: an offline device is a
- * provider-time collection failure, not a loss of authority.
- */
 export function terminalAssignmentPaymentBinding(
   assignment: TerminalAssignment,
 ): AuthorityResult<InPersonPaymentBinding> {
@@ -578,11 +541,6 @@ export function terminalAssignmentPaymentBinding(
   };
 }
 
-/**
- * Bind a verified observation to its assignment. Settlement evidence is
- * admitted for a retired assignment too, so retiring a device cannot erase a
- * payment it already took.
- */
 export function acceptTerminalPaymentObservation(
   assignment: TerminalAssignment,
   observation: TerminalPaymentObservation,
@@ -602,7 +560,6 @@ export function acceptTerminalPaymentObservation(
   return { ok: true, value: observation };
 }
 
-/** The device identifier the provider expects on a collection request. */
 export function terminalTargetDeviceId(target: TerminalTarget): string {
   switch (target.kind) {
     case "sandbox_simulated":
@@ -616,7 +573,6 @@ export function terminalTargetDeviceId(target: TerminalTarget): string {
   }
 }
 
-/** The one transport that can reach a target. */
 function targetTransport(target: TerminalTarget): InPersonTerminalTransport {
   switch (target.kind) {
     case "lan_gateway_device":
@@ -629,10 +585,6 @@ function targetTransport(target: TerminalTarget): InPersonTerminalTransport {
   }
 }
 
-/**
- * A simulated target is not a provider device resource, so it can only ever
- * report unknown health.
- */
 export function terminalTargetHealthIsObservable(
   target: TerminalTarget,
 ): boolean {
@@ -641,14 +593,6 @@ export function terminalTargetHealthIsObservable(
   );
 }
 
-/**
- * The health reading an assignment's target is allowed to report.
- *
- * A simulated target has no provider device behind it, so it may only report
- * unknown health from a simulated source; a physical target may never be
- * reported as a simulation. Either way this is advisory — collection
- * eligibility never consults it.
- */
 export function acceptTerminalDeviceHealth(
   assignment: TerminalAssignment,
   health: TerminalDeviceHealth,
@@ -664,7 +608,6 @@ export function acceptTerminalDeviceHealth(
   return { ok: true, value: health };
 }
 
-/** The provider payment identity, which exists exactly when the payment completed. */
 export function terminalObservationPaymentId(
   observation: TerminalPaymentObservation,
 ): string | null {
@@ -673,15 +616,11 @@ export function terminalObservationPaymentId(
     : null;
 }
 
-// Square Sandbox simulates Terminal checkouts but not Devices API pairing, so a
-// simulated target belongs to development and a paired device to production.
 function targetPermitsEnvironment(
   target: TerminalTarget,
   environment: PaymentEnvironment,
 ): boolean {
   if (target.kind === "lan_gateway_device") return true;
-  // Square's Sandbox has no Point of Sale API, so a POS app target is a
-  // production target like a paired device.
   return target.kind === "sandbox_simulated"
     ? environment === "development"
     : environment === "production";

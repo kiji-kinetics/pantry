@@ -75,7 +75,6 @@ type MaterialLedger = Readonly<{
   through: number;
 }>;
 
-/** One accepted-event fold supplies both stock balances and material-store history. */
 export function materialResults(
   run: RunState,
   interval: ReportingInterval,

@@ -72,7 +72,6 @@ export type LotInvoiceRowDraft = Readonly<{
   invoiceTotalMajor: string;
 }>;
 
-/** The plan values of each product, by product id. */
 type MutableProductPlanMaps = {
   dailyTargets: Record<string, number>;
   weeklyTargets: Record<string, WeekUnits>;
@@ -80,7 +79,6 @@ type MutableProductPlanMaps = {
   cogsOverridesMinor: Record<string, number | null>;
   wasteOverridesMinor: Record<string, number | null>;
   productFormulas: Record<string, Readonly<Record<string, string>>>;
-  /** Plan 109: the price sensitivity of each product; null is normal. */
   priceSensitivities: Record<string, PriceSensitivity | null>;
 };
 
@@ -185,9 +183,6 @@ export function hydrateFromOverview(overview: CostsOverview): HydratedPlanState 
   };
 }
 
-/**
- * Overlays sparse Yjs cell overrides onto the saved D1 + Commerce baseline.
- */
 export function projectCostsSheetDraft(
   overview: CostsOverview,
   cells: Readonly<Record<string, string>>,
@@ -447,11 +442,6 @@ export function projectCostsSheetDraft(
   };
 }
 
-/**
- * Plan 109: the sensitivity cell of a product. The saved level removes the
- * cell; another level writes it, and `normal` over a saved level writes
- * `default`, which clears the saved level on Save changes.
- */
 export function changesForPriceSensitivity(
   overview: CostsOverview,
   productId: string,
@@ -468,10 +458,6 @@ export function changesForPriceSensitivity(
   return [{ cellKey: productSensitivityCellKey(productId), value }];
 }
 
-/**
- * Plan 109: put a tested price and its units in the plan. A value that
- * equals the saved one removes its cell.
- */
 export function changesForPriceTest(
   overview: CostsOverview,
   productId: string,

@@ -1,9 +1,3 @@
-/**
- * The output of a `simulate_workcell` surface command: the browser result
- * that the Portal returns to the agent. A Portal before Refactor 16 step 7
- * sends no `margins`; a Portal after it sends the margins of each operation
- * against the robot's rated limits (`bakery-margins.ts`).
- */
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 import { OperationMarginSummaries } from "./bakery-margins.ts";

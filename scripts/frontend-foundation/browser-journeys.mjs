@@ -8,26 +8,11 @@ import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 
 const root = resolve(dirname(new URL(import.meta.url).pathname), "../..");
-// `--account-setup` runs only the setup dialog and the invitation page
-// journey, on the Portal alone, with its own artifact folder.
 const accountSetupOnly = process.argv.includes("--account-setup");
-// `--portal` runs only the Portal journeys (the operator's work, the navigation
-// and the widths of the pages), on the Portal alone, with its own artifact
-// folder.
 const portalOnly = process.argv.includes("--portal");
-// `--demo` runs only the demo of a presentation (`apps/portal/src/demo`), on
-// the Portal alone. Run it after a change to the example data.
 const demoOnly = process.argv.includes("--demo");
-// `--languages` runs only the language journeys of Plan 101: on the demo, the
-// account menu's 日本語, a reload, a phone and 320 px, and English again; on
-// the Portal fixture, the sentences that the server words on Today.
 const languagesOnly = process.argv.includes("--languages");
-// `--language-sweep` lists the English that each demo page still shows in
-// Japanese, in output/portal-japanese/sweep.json. It is a measure, not a check.
 const languageSweepOnly = process.argv.includes("--language-sweep");
-// `--packing-slip` runs only the gift order journey of Plan 190 on the demo:
-// the ticket, the order page, and the packing slip and the card as PDF files
-// in output/plan-190.
 const packingSlipOnly = process.argv.includes("--packing-slip");
 const packingSlipDir = join(root, "output/plan-190");
 const storefrontUrl = (
@@ -167,7 +152,6 @@ async function main() {
     }
     if (demoOnly) {
       process.stdout.write(`[frontend] demo journey targets ${portalUrl}\n`);
-      // The journey reads the address of the Portal from the open page.
       runCli("goto", [`${portalUrl}/portal`]);
       const demo = checkDemo();
       const costsChanges = checkCostsChanges();
@@ -362,16 +346,13 @@ async function main() {
     try {
       runCli("snapshot");
       runCli("screenshot", ["--filename", join(artifactDir, "failure.png")]);
-    } catch {
-      // Preserve the original failure when the browser could not start.
-    }
+    } catch {}
     throw error;
   } finally {
     closeBrowser();
   }
 }
 
-/** Runs the Portal journeys and asserts what the operator sees. */
 function checkPortal() {
   runCli("goto", [`${portalUrl}/portal?p21_auth=1&p21_provider=1`]);
   const portal = runCli("run-code", ["--filename", portalJourney]);
@@ -432,7 +413,6 @@ function checkPortal() {
     pages.status === "passed",
     "each main page and record opens at its address and fits 320 px and 720 px",
   );
-  // This journey sets the clock of the browser, so it runs after those.
   const ui = runCli("run-code", ["--filename", portalUiJourney]);
   assertCheck(
     ui.status === "passed",
@@ -455,7 +435,6 @@ function checkPortal() {
   };
 }
 
-/** The demo of a presentation, in its own browser context. */
 function checkDemo() {
   const demo = runCli("run-code", ["--filename", demoJourney]);
   for (const problem of demo.problems) process.stdout.write(`  - ${problem}\n`);
@@ -466,10 +445,6 @@ function checkDemo() {
   return demo;
 }
 
-/**
- * A gift order on the demo (Plan 190 phase 2): the ticket, the order page, and
- * the packing slip and the card as the PDF files that the browser prints.
- */
 function checkPackingSlip() {
   mkdirSync(packingSlipDir, { recursive: true });
   const slip = runCli("run-code", ["--filename", packingSlipJourney]);
@@ -478,7 +453,6 @@ function checkPackingSlip() {
     slip.status === "passed",
     "the gift order: the ticket and the order page show the gift, the packing slip of a gift prints no price, the card prints the message alone, and another order's slip prints its total",
   );
-  // The paper of each PDF file, in points: A4 and a Japanese postcard.
   const pages = {};
   for (const [name, width, height] of [
     ["gift-packing-slip", 595, 842],
@@ -501,7 +475,6 @@ function checkPackingSlip() {
   return { ...slip, pages };
 }
 
-/** The demo's Costs page while a second person saves (KIT-04). */
 function checkCostsChanges() {
   const costs = runCli("run-code", ["--filename", costsChangesJourney]);
   for (const problem of costs.problems)
@@ -513,7 +486,6 @@ function checkCostsChanges() {
   return costs;
 }
 
-/** The languages of the Portal (Plan 101), on the demo. */
 function checkLanguages() {
   mkdirSync(join(root, "output/portal-japanese"), { recursive: true });
   const languages = runCli("run-code", ["--filename", languageJourney]);
@@ -523,7 +495,6 @@ function checkLanguages() {
     languages.status === "passed",
     "the languages: 日本語 in the account menu turns the shell, Today and Settings Japanese, stays after a reload, fits a phone and 320 px, and English turns it back",
   );
-  // The sentences that the server words, on the Portal fixture.
   runCli("run-code", ["--filename", portalFixture]);
   runCli("goto", [`${portalUrl}/portal?p21_auth=1&p21_provider=1`]);
   const serverText = runCli("run-code", ["--filename", serverTextJourney]);
@@ -533,7 +504,6 @@ function checkLanguages() {
     serverText.status === "passed",
     "the server's sentences: Today shows a blocker and a waiting change of the home read, and a refused approval shows its control error, in Japanese for 日本語, and in English for English",
   );
-  // The sentences that the server words, on the dev previews.
   const serverTextPreview = runCli("run-code", [
     "--filename",
     serverTextPreviewJourney,
@@ -595,7 +565,6 @@ function checkPortalNavigation(workspace) {
   return result;
 }
 
-/** The browser CLI VM cannot import modules, so it receives the built journey. */
 function accountSetupBrowserCommand() {
   execFileSync(
     "pnpm",
@@ -667,9 +636,7 @@ function cafeMenuItems() {
 function closeBrowser() {
   try {
     runCli("close");
-  } catch {
-    // The browser may not have opened when a prerequisite failed.
-  }
+  } catch {}
 }
 
 await main();

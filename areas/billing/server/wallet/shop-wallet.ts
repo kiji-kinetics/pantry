@@ -12,11 +12,6 @@ import type { AiWallet } from "./wallet-store";
 export type ShopWalletEnv = Pick<Env, "DB" | "ORGANISATION"> &
   StripeBillingBindings;
 
-/**
- * The wallet of a shop, or null while Kiji AI is free for it. A shop that is
- * made after the start of the sale gets its wallet with the trial at the first
- * use or the first look, so a shop that nobody uses writes nothing.
- */
 export async function readShopWallet(
   env: ShopWalletEnv,
   scope: OrganisationExecutionScope,
@@ -38,7 +33,6 @@ export async function readShopWallet(
     .first<{ created_at: unknown }>();
   if (typeof shop?.created_at !== "number" || shop.created_at < salesFrom)
     return present;
-  // The shop chooses its currency with the first payment.
   const opened = await openOrganisationAiWallet({
     env,
     scope,
@@ -48,10 +42,8 @@ export async function readShopWallet(
   });
   if (opened.ok) return opened;
   switch (opened.error.code) {
-    // Another request opened it at the same time.
     case "ai_wallet_currency_fixed":
       return organisation.readAiWallet({ organisationId });
-    // Nobody can buy for a shop with no owner, so nothing stops it.
     case "organisation_owner_missing":
       return present;
     case "ai_wallet_unavailable":
@@ -59,7 +51,6 @@ export async function readShopWallet(
   }
 }
 
-/** The first moment of the sale of plans and credits, or null while it is closed. */
 export function salesStart(
   env: StripeBillingBindings,
   now: number,

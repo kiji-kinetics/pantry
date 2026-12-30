@@ -1,6 +1,3 @@
-/* Menu Designer › Google Maps (Plan 105): one flat column in the side drawer.
-   A card says the state of the connection, a table sets Pantry beside
-   Google for each difference, and numbered steps give the values to copy. */
 .google-profile {
   display: grid;
   gap: 28px;
@@ -41,7 +38,6 @@
   font-weight: 600;
 }
 
-/* The dot takes a Portal state colour (frontend-themes/pastels.css). */
 .google-profile-state span {
   width: 8px;
   height: 8px;
@@ -57,7 +53,6 @@
   background: var(--pantry-state-warn);
 }
 
-/* The account and the time of the read, as one quiet line. */
 .google-profile p.google-profile-meta {
   display: flex;
   flex-wrap: wrap;
@@ -73,7 +68,6 @@
   margin-top: 6px;
 }
 
-/* The heading of the differences: their count, and the way to Google. */
 .google-profile-heading {
   display: flex;
   flex-wrap: wrap;
@@ -96,7 +90,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Pantry beside Google, one row for each difference. */
 .google-profile-table {
   width: 100%;
   border: 1px solid var(--border);
@@ -132,7 +125,6 @@
   color: var(--ink-2);
 }
 
-/* Google's value is the one to change, so it reads first. */
 .google-profile-table tbody td:last-child {
   color: var(--ink);
 }
@@ -161,7 +153,6 @@
   text-underline-offset: 3px;
 }
 
-/* The values for the profile: numbered steps, each with a value to copy. */
 .google-profile-steps {
   display: grid;
   gap: 14px;

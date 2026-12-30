@@ -17,7 +17,6 @@ export { RelativeTextSelection as MailReplySelection } from "@kiji-kinetics/coll
 
 export const MAIL_REPLY_SCHEMA = "mail_reply_crdt.v1";
 
-/** The one text of a mail reply, in the root `body`. */
 export const mailReplyDocument = definePlainTextDoc({
   schema: MAIL_REPLY_SCHEMA,
   root: "body",

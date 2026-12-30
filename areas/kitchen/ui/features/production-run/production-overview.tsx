@@ -61,7 +61,6 @@ type Props = Readonly<{
   atRisk?: ReadonlyMap<string, ApplianceTaskRisk>;
 }>;
 
-/** These are projections of the accepted run. They never decide dispatch. */
 export function ProductionOverview({
   view,
   select,

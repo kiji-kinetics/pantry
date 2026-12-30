@@ -1,18 +1,5 @@
 import type { SupplierPayoutRow } from "@kiji-kinetics/area-commerce-contract/server/supplier-payouts";
 
-/**
- * What a supplier payout looks like in Slack.
- *
- * The approval card is the only one that matters to get right. An approver
- * reading it in a chat window is the last person who will look at these numbers
- * before money leaves, so the card states the exact economics — what the
- * supplier receives, what it costs, which account it reaches, and what happens
- * if it comes back — rather than a summary that reads well.
- *
- * Nothing here renders an account number. The masked summary is the whole of
- * what Slack ever sees of a supplier's banking details, and a channel is not a
- * place to widen that.
- */
 export type PayoutApprovalCard = Readonly<{
   supplierId: string;
   payableId: string;
@@ -23,19 +10,11 @@ export type PayoutApprovalCard = Readonly<{
   recipientAmountMinor: number;
   observedFeeMinor: number;
   feeCeilingMinor: number;
-  /** Present for a cross-border rail; absent for a domestic one. */
   rate: string | null;
   rateExpiresAt: string | null;
   executionDeadline: string;
 }>;
 
-/**
- * Render the approval card.
- *
- * The consequence of a return is stated on the card rather than left to be
- * inferred. An approver who does not know that a returned payment re-owes the
- * payable cannot weigh the decision they are being asked to make.
- */
 export function renderPayoutApprovalCard(card: PayoutApprovalCard): string {
   const lines = [
     `*Approve a payout to ${card.supplierId}*`,
@@ -65,12 +44,6 @@ export function renderPayoutApprovalCard(card: PayoutApprovalCard): string {
   return lines.join("\n");
 }
 
-/**
- * Payouts still on their way out, grouped by rail.
- *
- * Grouped because the question an operator asks about a stuck payment is
- * usually "is this rail having a bad day", and a flat list buries that.
- */
 export function renderOutgoingPayouts(
   payouts: readonly SupplierPayoutRow[],
 ): string {
@@ -98,13 +71,6 @@ export function renderOutgoingPayouts(
     .join("\n\n");
 }
 
-/**
- * Report what happened to a payout.
- *
- * Indeterminate is deliberately not phrased as a failure. It is the absence of
- * an answer, and telling an operator a payment "failed" when Pantry does not
- * know is how a supplier gets paid twice.
- */
 export function renderPayoutOutcome(payout: SupplierPayoutRow): string {
   return (
     `*${payout.supplierId}* — ` +
@@ -138,8 +104,6 @@ function stateSentence(state: SupplierPayoutRow["stateKind"]): string {
     case "failed":
       return "refused by the provider; the held money has been freed";
     case "indeterminate":
-      // Not "failed". Pantry does not know, and saying otherwise invites a
-      // second payment.
       return "outcome unknown — being reconciled, do not send again";
     case "cancelled":
       return "cancelled before anything was sent";
@@ -151,8 +115,6 @@ function railName(rail: PayoutApprovalCard["rail"]): string {
 }
 
 function money(amountMinor: number, currency: string): string {
-  // JPY has no minor unit; rendering 10000 as "100.00" would understate a
-  // payment by two orders of magnitude on the card an approver reads.
   const digits = ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase()) ? 0 : 2;
   const value = digits === 0 ? amountMinor : amountMinor / 100;
   return `${value.toLocaleString("en-US", {

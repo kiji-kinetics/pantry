@@ -1,12 +1,6 @@
 import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type { Words } from "@kiji-kinetics/operations/operation";
 
-/**
- * The texts that the Kitchen operations share (FND-12): a sentence of the
- * Bakes page in both languages, and an amount of money on a card.
- */
-
-/** A sentence of the Bakes page: `BAKE_TEXTS` holds its Japanese (Plan 101). */
 export function bakeWords<
   Sentence extends Parameters<typeof BAKE_TEXTS.text>[0],
 >(sentence: Sentence): Words {
@@ -19,7 +13,6 @@ export function piecesText(pieces: number): Words {
   return { en: `${String(pieces)} pieces`, ja: `${String(pieces)}個` };
 }
 
-/** The weekdays of a level: 0 is Sunday. */
 const WEEKDAYS: readonly Words[] = [
   { en: "Sunday", ja: "日曜日" },
   { en: "Monday", ja: "月曜日" },

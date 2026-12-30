@@ -1,6 +1,3 @@
-// The pickup queue (Plan 40B phase 3): the open pickups of a merchant, read
-// by state, so that the read stays small however many orders the merchant
-// has sold. A pickup board reads it on each event.
 import { readerOrderChannel } from "@kiji-kinetics/commerce-contracts/records/order-channel";
 import {
   parseFulfillment,
@@ -21,7 +18,6 @@ import { readPreparationTicket } from "./food-service-store.ts";
 type Order = ReturnType<typeof parseOrder>;
 type Fulfillment = ReturnType<typeof parseFulfillment>;
 
-/** Staff start an order this long before the time that its buyer chose. */
 const CHOSEN_PICKUP_LEAD_MS = 15 * 60_000;
 
 export function readPickupQueue(
@@ -84,10 +80,6 @@ export function readPickupQueue(
   };
 }
 
-/**
- * Where an order stands in its queue: when it entered its stage. An order for
- * a chosen time waits, and comes up shortly before that time.
- */
 function queueTime(entry: CommercePickupQueueEntryV2): number {
   const since = Date.parse(entry.since);
   return entry.stage === "preparing" &&
@@ -203,7 +195,6 @@ function capturedPayment(
   return { paymentId: payment.id, paymentRevision: payment.revision };
 }
 
-/** The first active preparation station of each location. */
 function activeStations(
   database: CommerceDatabase,
   merchantId: string,
@@ -215,7 +206,6 @@ function activeStations(
        ORDER BY resource_id, revision`,
     )
     .all<Readonly<{ resourceJson: string }>>(merchantId);
-  // A later revision of a station replaces the earlier one.
   const latest = new Map<string, { locationId: string; active: boolean }>();
   for (const row of rows) {
     const station = JSON.parse(row.resourceJson) as Readonly<{

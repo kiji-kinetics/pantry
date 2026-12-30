@@ -1,26 +1,3 @@
-// When Pantry must ask, stop or run a second time (FND-12). The chat agent
-// gives the baker a shift: a small step that runs at once, with an undo that
-// restores the day. After the chat reads a text of a person outside the
-// shop, the same step waits for the person who asked. When the owner turns
-// the capability off before the answer, the step stops.
-//
-// Time passes between a card and its answer. When a value of the card
-// changed, nothing runs and the card shows the new values. When the
-// Organisation wants an approval, each administrator can answer, also for
-// another person, but not for one who lost the role in between.
-//
-// A service can fail in the middle of a change. The answer then says that
-// nobody knows the outcome, and a second call with the same key makes the one
-// change. When only the records of a change fail, the answer says that the
-// change is done, and a second call changes nothing more. When the process of
-// an allowed step is lost, the agent asks again with a new key: the gate finds
-// the first outcome, and the shop has one change.
-//
-// After 90 days the daily pass deletes a decision, with its frozen input,
-// and its activity line. A newer one stays.
-//
-// The model answers from a script and only chooses the tool calls. The
-// artifact is `output/operations/decisions.json`.
 import { env } from "cloudflare:test";
 import { expect, it } from "vitest";
 import {
@@ -125,7 +102,6 @@ it(
     const shift = (date: string) => ({
       days: [{ personId: BAKER, date, shifts: MORNING, before: null }],
     });
-    /** The allow of a card, after which the agent gets one turn. */
     const allowAndTell = async (
       person: Member,
       card: PendingOperation,
@@ -139,7 +115,6 @@ it(
     };
     const evidence: Record<string, unknown> = {};
 
-    // 1. A small step runs at once. Its undo gives the day back exactly.
     const chat = await newChat(owner);
     await model.turn(fixture, owner, chat, "The baker works that morning.", [
       model.find("roster_shifts_set"),
@@ -158,8 +133,6 @@ it(
     ]);
     expect(await shiftsOn(inDays(8))).toEqual([]);
 
-    // 2. The chat reads a text of a person outside the shop. The same step
-    //    now waits, only for the person who asked. The owner allows it.
     const afterOutsideText = (call: Step): Step => {
       return async (body) => {
         await raiseLabel(
@@ -194,8 +167,6 @@ it(
     expect(byAsker.told).toContain("the change happened");
     expect(await shiftsOn(inDays(9))).toEqual(MORNING);
 
-    //    The next step waits too. The owner turns the capability off before
-    //    the answer, so the exit check refuses the step now.
     await stageShift(inDays(10), "And the day after.");
     const closedCard = await onlyCard(owner);
     await enableCapability(organisationId, owner.session, ROSTER, "disabled");
@@ -212,9 +183,6 @@ it(
       refused: closed.body,
     };
 
-    // 3. The card shows the hours of the morning. Then the owner saves other
-    //    hours on the page. The allow of the old card changes nothing, and
-    //    the card has the new values. The allow of that card runs the step.
     const hoursChat = await newChat(owner);
     await model.turn(fixture, owner, hoursChat, "Close the shop that day.", [
       model.find("shop_hours_change"),
@@ -249,9 +217,6 @@ it(
     expect(await closedDays()).toEqual([inDays(5)]);
     evidence.changedValues = { oldCard, refused: changed.body, newCard };
 
-    // 4. The Organisation wants an approval for discounts. The step of the
-    //    administrator's agent is level 3 now: each administrator can answer
-    //    it, and an operator does not see it.
     const kept = await makeDiscount(fixture, owner, "LEVEL10");
     const lost = await makeDiscount(fixture, owner, "LOST10");
     await enableCapability(
@@ -289,8 +254,6 @@ it(
     const byOwner = await allowAndTell(owner, levelThree, admin, adminChat);
     expect(byOwner.status, JSON.stringify(byOwner.body)).toBe(200);
 
-    //    The administrator asks for a second stop, and is an operator when the
-    //    owner answers. The right to ask is gone, so the step stops.
     const lostCard = await stageStop(lost);
     await setRole(admin, "operator");
     const late = await decideOperation(fixture, owner, lostCard, "allow");
@@ -306,10 +269,6 @@ it(
       afterLostRole: late.body,
     };
 
-    // 5. The store fails in the middle of a save, so nobody knows the outcome:
-    //    the answer and the activity say so. A second call with the same key
-    //    makes the one change, on the same line. The key with other values is
-    //    refused.
     const key = "journey-lost-outcome";
     const unknown = await failing("BEFORE INSERT ON staff_shift", () =>
       operate(fixture, owner, "roster.shifts_set", shift(inDays(11)), key),
@@ -341,9 +300,6 @@ it(
     expect(otherValues.status).toBe(409);
     expect(await shiftsOn(inDays(12))).toEqual([]);
 
-    // 6. The shop makes a discount, and the store of the receipts fails after
-    //    it. The change is certain, so the answer is "done". The second call
-    //    gets the same discount, and the shop has one.
     const receiptKey = "journey-lost-receipt";
     const draft = discountDraft("ONCE10");
     const first = await failing(
@@ -365,10 +321,6 @@ it(
       ONCE10: "active",
     });
 
-    //    The process of an allowed step is lost after the shop made an offer
-    //    with no code, so nobody knows the outcome. The agent asks for the
-    //    same step in a new turn, and its call has a new key. The gate finds
-    //    the first offer and asks nobody again. The shop has one.
     const offerChat = await newChat(owner);
     const askForOffer = (text: string) =>
       model.turn(fixture, owner, offerChat, text, [
@@ -416,7 +368,6 @@ it(
     expect(lines).toEqual({
       page: [
         { operation: "discount.create", status: "done", n: 3 },
-        // The baker of the setup.
         { operation: "roster.people_set", status: "done", n: 1 },
         { operation: "roster.shifts_set", status: "done", n: 1 },
         { operation: "shop_hours.change", status: "done", n: 2 },
@@ -430,7 +381,6 @@ it(
         { operation: "shop_hours.change", status: "done", n: 1 },
       ],
     });
-    // 7. The records go after 90 days: the newest decision and its line stay.
     const newest = await database
       .prepare(
         "SELECT activity_id AS id FROM operation_decision ORDER BY created_at DESC LIMIT 1",
@@ -479,7 +429,6 @@ it(
       lines,
     });
 
-    /** Runs a call while each write of one kind fails. */
     async function failing<Value>(
       write: string,
       call: () => Promise<Value>,
@@ -529,7 +478,6 @@ it(
   },
 );
 
-/** The owner makes a discount on the page. Gives its id. */
 async function makeDiscount(
   shop: Readonly<{ organisationId: string }>,
   owner: Member,

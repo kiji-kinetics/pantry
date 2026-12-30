@@ -1,9 +1,3 @@
-// The fixed entries of the Books page (Plan 110 phase 6): what the page and
-// the agent's card send, and what the post of a month answers. A fixed entry
-// is a contract that the books post each month: rent, insurance, a
-// subscription, or a loan with the repayment schedule of its bank
-// (返済予定表). The engine keeps each one (migration step 7); Books chooses
-// its accounts from its kind.
 import { Type, type Static } from "typebox";
 
 import {
@@ -30,7 +24,6 @@ export const BOOKS_FIXED_ENTRY_KINDS = [
 ] as const;
 export type BooksFixedEntryKind = (typeof BOOKS_FIXED_ENTRY_KINDS)[number];
 
-/** The account that each kind posts to, in the `jp` chart. */
 export const BOOKS_FIXED_ENTRY_ACCOUNT: Readonly<
   Record<BooksFixedEntryKind, string>
 > = {
@@ -40,34 +33,21 @@ export const BOOKS_FIXED_ENTRY_ACCOUNT: Readonly<
   loan: "loans_payable",
 };
 
-/** The account of a loan's interest (支払利息). */
 export const BOOKS_FIXED_ENTRY_INTEREST = "interest_expense";
 
-/** A schedule CSV has at most this many characters: 480 rows and more. */
 const SCHEDULE_CSV_LIMIT = 60_000;
 
-/**
- * A new fixed entry. Rent, insurance and a subscription have an amount with
- * tax and a day of the month; a loan has the CSV of its schedule (date,
- * principal, interest, balance), and its days are the dates of the rows.
- */
 const booksFixedEntryRequestSchema = StrictObject({
   kind: Type.Unsafe<BooksFixedEntryKind>(
     Type.Union(BOOKS_FIXED_ENTRY_KINDS.map((kind) => Type.Literal(kind))),
   ),
   memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
   counterparty: Type.Optional(textLimit(Type.String({ maxLength: 120 }))),
-  /** The T-number of a qualified invoice issuer, `T` and 13 digits. */
   registrationNumber: Type.Optional(Type.String({ pattern: "^T[0-9]{13}$" })),
   amount: Type.Optional(PositiveInteger),
   dayOfMonth: Type.Optional(Type.Integer({ minimum: 1, maximum: 31 })),
   firstMonth: ledgerMonthSchema,
-  /** The last month that posts; none for a contract with no end. */
   endMonth: Type.Optional(ledgerMonthSchema),
-  /**
-   * The bank account that pays, by its sub-account of 普通預金; none for the
-   * shop's one bank account. A shop with two or more names one.
-   */
   bankSubAccountCode: Type.Optional(ledgerCodeSchema),
   scheduleCsv: Type.Optional(
     textLimit(Type.String({ minLength: 1, maxLength: SCHEDULE_CSV_LIMIT })),
@@ -83,11 +63,6 @@ export const parseBooksFixedEntryRequest = recordParser(
 
 const countSchema = Type.Integer({ minimum: 0 });
 
-/**
- * What the post of a month's fixed entries did: the entries that posted
- * now, and the ones that were in the books already. A second post of the
- * month posts nothing.
- */
 const booksFixedEntriesPostResultSchema = StrictObject({
   month: ledgerMonthSchema,
   posted: countSchema,
@@ -101,7 +76,6 @@ export const parseBooksFixedEntriesPostResult = recordParser(
   "books.fixed_entries_post",
 );
 
-/** The names of the columns of a schedule, in English and in Japanese. */
 const COLUMNS: Readonly<Record<keyof LedgerScheduleRow, readonly string[]>> = {
   date: ["date", "返済日", "日付", "返済期日"],
   principal: ["principal", "元金", "返済元金", "元金返済額"],
@@ -109,13 +83,6 @@ const COLUMNS: Readonly<Record<keyof LedgerScheduleRow, readonly string[]>> = {
   balance: ["balance", "残高", "残元金", "返済後残高", "元金残高"],
 };
 
-/**
- * The rows of a loan's schedule from the CSV of the bank (返済予定表): a
- * date, the principal, the interest and the balance after the payment, in
- * that order or by the names of a header row. A cell may have commas and
- * `¥`. The principal of the rows must sum to the drop of the balance
- * (`ledgerScheduleFault`). The answer is the rows, or the fault in words.
- */
 export function parseScheduleCsv(
   text: string,
 ): Readonly<
@@ -150,7 +117,6 @@ export function parseScheduleCsv(
   return fault === undefined ? { ok: true, rows } : { ok: false, fault };
 }
 
-/** A schedule's amount: a whole amount of 0 or more in a cell that is not empty. */
 function amountOf(cell: string): number | null {
   const amount = cell.trim() === "" ? null : csvAmount(cell);
   return amount === null || amount < 0 ? null : amount;

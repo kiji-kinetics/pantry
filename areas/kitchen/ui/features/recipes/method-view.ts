@@ -1,12 +1,6 @@
 import React from "react";
 import { useUserPreferences } from "@kiji-kinetics/ui/preferences/context";
 
-/**
- * Whether the Recipes page shows the method of each recipe, and the way to
- * change it. The choice is an account preference (area `recipes`), so it
- * follows the person to each device. A page with no account, such as the
- * Kitchen preview, keeps the choice for the visit.
- */
 export function useMethodShown(): readonly [
   shown: boolean,
   show: (shown: boolean) => void,

@@ -33,7 +33,6 @@ import {
 } from "./keys";
 import { VAULT_MESSAGES, vaultMessages } from "./vault-messages";
 
-/** The Vault page talks to the Platform only through this, so previews can stand in. */
 export type VaultTransport = Readonly<{
   list(organisationId: string): Promise<VaultItemList>;
   create(
@@ -45,7 +44,6 @@ export type VaultTransport = Readonly<{
     itemId: string,
     command: VaultItemCommand,
   ): Promise<VaultItemResult>;
-  /** Owners and admins only: the inventory read refuses everyone else. */
   listKeys(organisationId: string): Promise<readonly VaultKeyView[]>;
   store(
     organisationId: string,
@@ -65,7 +63,6 @@ export const VAULT_TRANSPORT: VaultTransport = {
     if (list === null) throw unexpected();
     return list;
   },
-  // A sign-in carries a password, so it never enters the stored retry intent.
   async create(organisationId, create) {
     return parsedResult(
       await controlSecretMutation(
@@ -88,7 +85,6 @@ export const VAULT_TRANSPORT: VaultTransport = {
       controlRead(
         `/v1/control/organisations/${encodeURIComponent(organisationId)}/credentials`,
       ),
-      // A missing model selection hides one row; it does not hide the list.
       controlRead(inferencePath(organisationId)).catch(() => null),
     ]);
     return [
@@ -96,7 +92,6 @@ export const VAULT_TRANSPORT: VaultTransport = {
       ...keysOfInventory(parseCredentialInventoryResponse(inventory).accounts),
     ];
   },
-  // The 1Password token travels only in its own request.
   async store(organisationId, command) {
     const path = vaultStorePath(organisationId);
     const raw =
@@ -125,7 +120,6 @@ function parsedResult(raw: unknown): VaultItemResult {
   return result;
 }
 
-/** A Vault answer that the page cannot read; the page words it itself. */
 class UnexpectedVaultResponse extends Error {
   constructor() {
     super(VAULT_MESSAGES.en.errors.unexpectedResponse);
@@ -136,7 +130,6 @@ function unexpected(): Error {
   return new UnexpectedVaultResponse();
 }
 
-/** What a person reads when a Vault change fails. */
 export function vaultErrorMessage(error: unknown): string {
   const messages = vaultMessages();
   if (error instanceof UnexpectedVaultResponse)

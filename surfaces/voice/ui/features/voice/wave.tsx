@@ -3,7 +3,6 @@ import type { VoiceStatus } from "./session";
 
 type VoiceWaveState = "listening" | "hearing" | "transcribing";
 
-/** The wave's state, or null while voice control does not listen. */
 export function voiceWaveState(status: VoiceStatus): VoiceWaveState | null {
   switch (status.kind) {
     case "listening":
@@ -17,13 +16,6 @@ export function voiceWaveState(status: VoiceStatus): VoiceWaveState | null {
   }
 }
 
-/**
- * Five bars in a lens shape, the glyph of a voice: a slow ripple while voice
- * control waits for the wake phrase, the microphone's loudness while it hears
- * a command, and a pulse from left to right while the command is transcribed. Without a `level`, the bars of a
- * heard command bounce at their own pace. Decorative: the status line says
- * the same in words.
- */
 export function VoiceWave(
   props: Readonly<{ state: VoiceWaveState; level?: () => number }>,
 ): React.ReactNode {
@@ -55,14 +47,8 @@ export function VoiceWave(
   );
 }
 
-/** Each frame keeps this share of the last loudness, so a level falls slowly. */
 const RELEASE = 0.9;
 
-/**
- * Calls `draw` on each frame with the microphone's loudness (0 to 1), which
- * rises at once and falls slowly, and the frame time. The caller writes the
- * style straight to its elements: no React render per frame. Returns the stop.
- */
 export function followVoiceLevel(
   level: () => number,
   draw: (loudness: number, time: number) => void,
@@ -76,10 +62,6 @@ export function followVoiceLevel(
   return () => cancelAnimationFrame(frame);
 }
 
-/**
- * Each frame, each bar moves between a low point and its own peak with the
- * loudness, and sways at its own pace so that the bars do not move as one.
- */
 function followLevel(element: HTMLElement, level: () => number): () => void {
   const bars = [...element.children].filter(
     (bar): bar is HTMLElement => bar instanceof HTMLElement,
@@ -97,7 +79,6 @@ function followLevel(element: HTMLElement, level: () => number): () => void {
     bars.forEach((bar, index) => {
       const { rest, peak, pace } = shapes[index]!;
       const sway = 0.7 + 0.3 * Math.sin((time / pace) * 3 + index * 1.7);
-      // A quiet bar sinks under its resting height, so speech shows at once.
       const scale = rest * 0.6 + (peak - rest * 0.6) * loudness * sway;
       bar.style.scale = `1 ${scale.toFixed(3)}`;
     });

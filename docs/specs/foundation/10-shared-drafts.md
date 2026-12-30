@@ -700,10 +700,10 @@ Boundaries:
 
 ## Sources
 
-- [Plan 40](../../history/plan-40-product-description-drafting.md), the product description
+- Plan 40, the product description
   draft. Its evidence in the archive:
   [the implementation record](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-40-drafting-20260908.md).
-- [Plan 40C](../../history/plan-40C-multiplayer-module.md), the multiplayer module. Its
+- Plan 40C, the multiplayer module. Its
   evidence in the archive:
   [the agent cursor record](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/agent-cursor-completion/README.md),
   [the live acceptance record](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-40C-live-acceptance-2026-10-01.md),

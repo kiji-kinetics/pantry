@@ -11,11 +11,6 @@ import {
   type TraceLinkEnv,
 } from "@kiji-kinetics/kernel/observability";
 
-/**
- * Asks for one read of the engine's feed after a change in Commerce, so that
- * the projections and the open pages follow at once. The engine's own outbox
- * is durable: a scheduled recovery drains it when this message is lost.
- */
 export async function queueCommerceFeed(
   env: Pick<Env, "EVENT_Q"> & TraceLinkEnv,
   shop: Readonly<{

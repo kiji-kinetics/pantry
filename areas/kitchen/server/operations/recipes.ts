@@ -32,8 +32,6 @@ import { recipeRevisionsSaved } from "../actors/recipe-sheet-rooms";
 import { quantityWithUnit } from "../quantity-text";
 import { recipeCollectionOf, saveRecipeDraft } from "../recipe-commands";
 
-/** The recipe library (Kitchen > Recipes), as an operation (FND-12). */
-
 type RecipeQuantity = RecipeDraft["inputs"][number]["quantity"];
 
 const RECIPE_ID_PATTERN = "^[A-Za-z0-9_:-]{1,128}$";
@@ -229,13 +227,11 @@ export const recipeSave = defineOperation({
     role: "operator",
     readRole: "operator",
   },
-  // The name and the steps are text that each member reads.
   content: {
     scope: "kitchen:recipes",
     reaches: "organisation",
     readers: "every_member",
   },
-  // An ingredient is a fact of food safety.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -263,14 +259,12 @@ export const recipeSave = defineOperation({
       merchant,
       {
         ...draft,
-        // The id of a new recipe comes from the call, so a repeat finds it.
         recipeId:
           draft.recipeId ?? `recipe_${(await sha256Hex(key)).slice(0, 32)}`,
       },
       key,
     );
     if (saved.ok) {
-      // The open Recipes and Costs pages hear of the revision.
       await Promise.all([
         recipeRevisionsSaved(env, scope, [saved.recipeId], actor.member.userId),
         queueCommerceFeed(env, {
@@ -311,7 +305,6 @@ export const recipeSave = defineOperation({
   },
 });
 
-/** What the save changes in the recipe of today. */
 async function recipeCard(
   context: OperationCardContext<Env>,
   input: unknown,
@@ -337,7 +330,6 @@ async function recipeCard(
       (line) => line.inventoryItemId,
     ),
   );
-  /** The names and the steps are text, so only the card shows them. */
   const written = (
     label: OperationFact["label"],
     before: string | null,
@@ -424,7 +416,6 @@ function parseRecipeSave(input: unknown): RecipeSaveInput {
     throw new TypeError("recipe.save arguments are invalid");
   }
   const { recipeId, expectedRecipeRevision } = input;
-  // An id with no revision adds a recipe with that id: the page names it.
   if (recipeId === null && expectedRecipeRevision !== null)
     throw new TypeError("recipe.save names a revision of no recipe");
   const inputs = input.inputs.map((line: unknown) => {
@@ -456,7 +447,6 @@ function parseRecipeSave(input: unknown): RecipeSaveInput {
   };
 }
 
-/** The set of a recipe; null when the recipe leaves its set. */
 function parseRecipeFlavour(flavour: unknown): RecipeDraft["flavour"] {
   if (
     !isRecord(flavour) ||

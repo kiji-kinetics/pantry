@@ -1,11 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One bake that a person made by hand and recorded (Plan 24). The row holds
- * each intent before the counter stock changes, so a lost answer of Commerce
- * leaves a state that says so, and the same request finishes it. A person
- * with the operator role or a higher one records, corrects and undoes.
- */
 export const HAND_BAKE_MACHINE = {
   name: "bake_hand_record",
   owner: "areas/kitchen/server/bakes/hand-records.ts",
@@ -80,7 +74,6 @@ export const HAND_BAKE_MACHINE = {
       guards: [],
     },
     {
-      // Commerce refused: the record keeps its count.
       event: "withdraw_correction",
       from: ["correcting"],
       to: "recorded",

@@ -1,8 +1,4 @@
-/* Espresso: warm white cards on a warm canvas, espresso actions, and caramel
-   links, focus, and small accents. Cards are pure white so they stand clear of
-   the canvas. */
 :root[data-pantry-theme="espresso"] {
-  /* Warm neutrals; 800 is the espresso ink. */
   --pantry-espresso-50: oklch(0.985 0.003 80);
   --pantry-espresso-100: oklch(0.975 0.004 80);
   --pantry-espresso-150: oklch(0.958 0.006 75);
@@ -20,7 +16,6 @@
   --pantry-espresso-750: oklch(0.27 0.009 58);
   --pantry-espresso-800: oklch(0.235 0.008 58);
 
-  /* Caramel; 500 is the accent. */
   --pantry-caramel-50: oklch(0.975 0.015 80);
   --pantry-caramel-100: oklch(0.96 0.03 75);
   --pantry-caramel-150: oklch(0.93 0.05 72);
@@ -78,7 +73,6 @@
   --pantry-category-neutral-text: var(--pantry-espresso-800);
   --pantry-category-neutral-surface: var(--pantry-espresso-200);
 
-  /* The selected sidebar row is a white card on the warm rail. */
   --pantry-sidebar: var(--pantry-espresso-150);
   --pantry-sidebar-hover: var(--pantry-espresso-200);
   --pantry-sidebar-selected: var(--pantry-paper);
@@ -95,8 +89,6 @@
 }
 
 :root[data-pantry-theme="espresso"][data-portal-theme="dark"] {
-  /* Mocha: a warm, dim dark. The chat, rail, canvas and cards step up from
-     L 0.27 to 0.355, so the dark mode reads as mocha, not black. */
   --pantry-mocha-chat: oklch(0.27 0.01 62);
   --pantry-mocha-rail: oklch(0.285 0.01 62);
   --pantry-mocha-canvas: oklch(0.31 0.011 62);

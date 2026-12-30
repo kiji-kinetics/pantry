@@ -1,8 +1,3 @@
-// Plan 84 Journeys J5 and J6: decision branches, on the retained engine, with real
-// Rust/MuJoCo cells where a recipe has them. Each draft goes through the canvas's
-// own compile. The engine's events give every outcome below.
-//
-//   node --experimental-strip-types scripts/production-simulation/verify-workflow-branch-journey.mjs OUTPUT
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -85,7 +80,6 @@ async function open(
   return { host, began };
 }
 
-/** Drives to the end, or until `stopAt` says that this review should wait. */
 async function drive(host, scenario, decide, stopAt, leg) {
   let reviews = 0;
   for (let turn = 0; turn < 20_000; turn++) {
@@ -140,13 +134,6 @@ function eventsOf(run, kind, key) {
     (event) => event.kind === kind && event.task?.endsWith(`/${key}`),
   );
 }
-/** A run's events without the identity of its host or its command IDs. */
-/**
- * The events of a run without their execution identities. Across engine
- * releases (`acrossReleases`), a checkpoint digest also differs, because the
- * checkpoint names its engine; there the times, boundaries and outcomes must
- * still be equal.
- */
 function plainEvents(run, acrossReleases = false) {
   const events = [];
   for (const event of run.events) {
@@ -178,7 +165,6 @@ function endOf(run) {
   return run.events.at(-1).time;
 }
 
-/** A draft that a person would make on the canvas, through its own functions. */
 function edited(document, change) {
   const snapshot = draftSeed(document);
   const nodes = [...snapshot.nodes];
@@ -213,7 +199,6 @@ async function ready(document, snapshot) {
 
 const report = {};
 
-// ---- J5: a person's decision with a re-simmer arm and a join, on the real pan cell.
 const panCell = await prepareCell(runtime, "tea-pan-cell", {
   fixture: "pan-staging",
 });
@@ -226,7 +211,6 @@ const tea = importScenario(teaScenario, {
 });
 const TEA = "ginger-milk-tea-batch";
 
-// An unedited draft keeps the compiler's digest: decisions change nothing else.
 const unedited = await ready(tea, draftSeed(tea));
 assert.equal(
   unedited.digest,
@@ -267,7 +251,6 @@ assert.ok(
 assert.equal(eventsOf(teaAccept, "task-completed", "simmer-again").length, 0);
 assert.ok(eventsOf(teaReject, "task-completed", "simmer-again").length > 0);
 assert.equal(eventsOf(teaReject, "task-skipped", "simmer-again").length, 0);
-// Two batches, and the join runs once for each.
 for (const run of [teaAccept, teaReject])
   assert.equal(
     eventsOf(run, "task-completed", "add-tea").length,
@@ -276,7 +259,6 @@ for (const run of [teaAccept, teaReject])
   );
 assert.ok(endOf(teaReject) > endOf(teaAccept), "The arm added no time.");
 
-// Reopen at the decision in a fresh session, and the run continues exactly.
 {
   const { host, began } = await open(
     E,
@@ -325,7 +307,6 @@ assert.ok(endOf(teaReject) > endOf(teaAccept), "The arm added no time.");
   assert.equal(differing, null, `Reopen changed the run: ${differing}`);
 }
 
-// A tray move inside an arm is refused before Run, and names the step.
 const trayInArm = edited(tea, (draft) => {
   const decision = addNode(tea, draft, TEA, "decision", "Stage it?", 1);
   connect(draft, TEA, "prepare-ginger-and-water", decision.key);
@@ -351,7 +332,6 @@ report.j5 = {
   trayRefusal: refusedTray.problems.map((problem) => problem.message),
 };
 
-// ---- J6: nested and scripted decisions need no person, and two runs agree.
 const latte = importScenario(await compileLatte({ revision: 1, milkG: 180 }), {
   title: "Latte",
   recipe: "latte",
@@ -417,7 +397,6 @@ for (const [name, first, second, innerRuns, extraRuns] of [
 assert.ok(matrix["reject-reject"].end > matrix.accept.end);
 report.j6 = { nested: matrix };
 
-// A nested run reopens too: the restore checks accept a skip inside a skip.
 {
   const compiled = await ready(latte, nested(["accept"], ["reject"]));
   const { host, began } = await open(
@@ -452,7 +431,6 @@ report.j6 = { nested: matrix };
   await reopened.handle({ kind: "dispose" });
 }
 
-// A measured value decides, on the real pour-over cell.
 const pourOverRecipe = parsePourOverRecipe({
   revision: 1,
   kettleWaterG: 500,

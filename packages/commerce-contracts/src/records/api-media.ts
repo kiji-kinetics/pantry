@@ -1,7 +1,3 @@
-// Plan 78 step 2: the media records that packages/commerce-client
-// reads in src/media.ts. Each schema follows its hand-written reader: exact
-// keys, SHA-256 digests, image types without SVG, and alt text of at most 512
-// characters, which may be empty.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -23,7 +19,6 @@ import {
 const text = normalizedTextSchema;
 const exactKeys = { unevaluatedProperties: false } as const;
 
-/** `parseAltText`: any text of at most 512 characters. */
 const altTextSchema = Type.Refine(Type.String(), isAltText, altTextError);
 
 function isAltText(value: string): boolean {
@@ -185,7 +180,6 @@ const commerceMediaUploadV1Schema = ReadonlyStrictObject({
 });
 export type CommerceMediaUploadV1 = Static<typeof commerceMediaUploadV1Schema>;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceMediaV1 = wireRecordParser(
   createCommerceMediaV1Schema,
 );

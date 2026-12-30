@@ -15,19 +15,6 @@ import {
   type SellOutReadRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
-/**
- * Plan 24 S1: the Bakes page for the Portal chat agent. The agent reads the
- * stock levels and the proposals, and proposes a bake that a person decides.
- * A stock level, the record of a hand bake and a suggestion of the bake plan
- * are operations (FND-12). No tool approves or rejects a bake: a person does
- * that on the Bakes page or on the Slack card. A person corrects and undoes a
- * hand bake on the Bakes page.
- *
- * Plan 24 S4: the agent reads a bake run here. Its pause, its resume and its
- * stop are operations. The agent cannot approve, dispatch, settle a hold or
- * lift a restriction (Plan 81).
- */
-
 const PROPOSAL_ID = { type: "string", pattern: "^bake_[a-f0-9]{24}$" };
 
 const INVENTORY_ITEM_ID = textLimit({
@@ -109,7 +96,6 @@ export const bakeProposal = defineKitchenTool({
   }),
   decodeOnly: true,
   decode: parseBakeProposeArgs,
-  // A person decides the proposal; the tool changes no stock and starts no run.
   effect: "proposal",
   rerun: { kind: "none" },
   selection: { kind: "capability", capability: CAPABILITY_KEYS.bakePropose },

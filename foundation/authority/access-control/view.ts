@@ -30,7 +30,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
 
-// Each label that this view words has its Japanese in `ACCESS_TEXTS` (Plan 101).
 const accessText = ACCESS_TEXTS.text;
 
 export const ACCESS_CONTROL_PAGE_LIMIT = 100;
@@ -699,10 +698,6 @@ function subjectView(
   }
 }
 
-/**
- * The noun of a subject of a connected account, after the account's name, and
- * the subject's label when the account is gone.
- */
 const INTEGRATION_SUBJECT_LABELS = {
   conversation: {
     noun: accessText("Slack conversation"),
@@ -876,7 +871,6 @@ function projectAvailableSourcePolicy(
   const readers: AccessControlSubjectView[] = [];
   for (const reader of policy.readers) {
     if (reader.kind === "chat_conversation") return invalid("sourcePolicies.readers");
-    // A schedule revision from before Plan 27C step 5 can still name a Project.
     if (reader.kind === "project") continue;
     const projected = subjectView(
       reader,

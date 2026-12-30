@@ -38,13 +38,9 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 export type ProjectSnapshotPlacement = Readonly<{
   projectId: ProjectId;
   membershipRevision: number;
-  // False when the Case takes nothing from its Project whatever the acting
-  // member can read there, as a canvas chat does.
   inherits: boolean;
 }>;
 
-// The acting member inherits a Project's content only under their own access
-// to it. Without that access the snapshot names the Project and carries nothing.
 export async function prepareProjectSnapshot(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -127,10 +123,6 @@ export async function admitProjectContext(
   snapshot: ProjectSnapshot | null,
 ): Promise<ContextAssemblyResult> {
   if (snapshot === null || snapshot.layer.kind === "withheld") return context;
-  // Only a member's own chat turn carries Project context. Case moves rely on
-  // that: a chat's move is fenced by its idle state and revision in D1, and no
-  // other turn reads a Project, so a move is not serialized through the Case
-  // Actor. Admitting Project context for any other authority needs that step.
   if (authority.kind !== "control")
     throw new Error("project_context_unavailable");
   const layer = snapshot.layer;

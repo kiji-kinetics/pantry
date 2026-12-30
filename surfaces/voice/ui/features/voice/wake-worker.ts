@@ -1,7 +1,3 @@
-/**
- * Listens on the device (Plan 82). Speech detection runs on all audio, and the wake
- * phrase model runs only near speech. Nothing leaves this worker before a wake.
- */
 import * as ort from "onnxruntime-web/wasm";
 import ortGlueUrl from "../../../../../apps/portal/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url";
 import ortWasmUrl from "../../../../../apps/portal/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url";
@@ -12,33 +8,25 @@ import type { VoiceWorkerEvent, VoiceWorkerRequest } from "./worker-protocol";
 
 const CHUNK = 1280;
 const CHUNK_MS = 80;
-/** openWakeWord's stream: each mel run also reads the last 480 samples. */
 const MEL_OVERLAP = 480;
 const MEL_BINS = 32;
 const MEL_WINDOW = 76;
 const EMBEDDING_SIZE = 96;
 const EMBEDDING_WINDOW = 16;
 const WAKE_THRESHOLD = 0.995;
-/** A peak from here up to the threshold counts as a phrase that the model almost heard. */
 const NEAR_WAKE_SCORE = 0.9;
-/** The ring holds what the wake model needs when speech starts: about 2 s. */
 const RING_CHUNKS = 25;
 const VAD_WINDOW = 512;
 const VAD_CONTEXT = 64;
 const VAD_SPEECH = 0.5;
 const VAD_SILENCE = 0.35;
 const NEAR_SPEECH_MS = 2000;
-/** The tail of the wake phrase is not the command. */
 const WAKE_TAIL_MS = 320;
 const END_SILENCE_MS = 800;
 const NO_SPEECH_MS = 4000;
-/** The whole chunks under the Mac's and the Platform's 15 s limit. */
 const CAPTURE_LIMIT_MS = 14_960;
-/** A person starts to speak as the finger goes down, before the worker hears of it. */
 const HOLD_LEAD_CHUNKS = 2;
-/** A person lets go on the last word, so the capture runs on a little. */
 const HOLD_RELEASE_TAIL_MS = 240;
-/** A device that cannot keep up drops old audio instead of answering late. */
 const QUEUE_LIMIT = 50;
 
 function send(event: VoiceWorkerEvent, transfer: Transferable[] = []): void {
@@ -59,7 +47,6 @@ class SpeechDetector {
     this.state = new ort.Tensor("float32", new Float32Array(256), [2, 1, 128]);
   }
 
-  /** The highest speech probability in this chunk. */
   async run(chunk: Float32Array): Promise<number> {
     const samples = new Float32Array(this.buffered.length + chunk.length);
     samples.set(this.buffered);
@@ -107,9 +94,7 @@ class WakePhrase {
     this.previous = new Float32Array(MEL_OVERLAP);
   }
 
-  /** The score of the wake phrase, or null while the window is not full. */
   async run(chunk: Float32Array): Promise<number | null> {
-    // These models read the range of 16-bit samples.
     const input = new Float32Array(MEL_OVERLAP + CHUNK);
     input.set(this.previous);
     for (let index = 0; index < CHUNK; index += 1)
@@ -166,7 +151,6 @@ type Capture = {
   elapsedMs: number;
   speechSeen: boolean;
   silenceMs: number;
-  /** A held key ends the capture, not silence. */
   hold: boolean;
   releaseAtMs: number | null;
 };
@@ -190,10 +174,6 @@ class Listener {
     private readonly wake: WakePhrase,
   ) {}
 
-  /**
-   * The ring keeps what followed the last wake, so that the model has its 2 s
-   * again at once, and a wake phrase said during the transcription still counts.
-   */
   listen(): void {
     this.stage = { kind: "listening" };
     this.wake.reset();
@@ -201,7 +181,6 @@ class Listener {
     this.wakePeak = 0;
   }
 
-  /** A wake can arrive just before the key does. The same capture then becomes the hold. */
   holdStart(): void {
     const stage: Stage = this.stage;
     if (stage.kind === "capturing") {
@@ -259,7 +238,6 @@ class Listener {
     if (this.ring.length > RING_CHUNKS) this.ring.shift();
     this.lastSpeechAgoMs =
       speech >= VAD_SPEECH ? 0 : this.lastSpeechAgoMs + CHUNK_MS;
-    // The stage can change while the detector runs, so read it after that.
     const stage: Stage = this.stage;
     if (stage.kind === "waiting") return;
     if (stage.kind === "capturing") {
@@ -273,14 +251,12 @@ class Listener {
       this.wakePeak = 0;
       return;
     }
-    // Speech has started: the model first reads the seconds before it.
     const chunks = this.wakeActive ? [chunk] : this.ring;
     this.wakeActive = true;
     for (const part of chunks) {
       const score = await this.wake.run(part);
       this.wakePeak = Math.max(this.wakePeak, score ?? 0);
       if (score !== null && score >= WAKE_THRESHOLD) {
-        // The phrase itself must not count again after this command.
         this.ring = [];
         this.wakePeak = 0;
         this.stage = {

@@ -20,7 +20,6 @@ import { Type } from "typebox";
 const WORKSPACES = 10;
 const CHANNELS = 50;
 
-/** Where the shop's agent answers in Slack, and how long it thinks there. */
 export const slackRoutingRead = defineRead({
   id: "slack_routing.read",
   title: { en: "Slack channels", ja: "Slackのチャンネル" },

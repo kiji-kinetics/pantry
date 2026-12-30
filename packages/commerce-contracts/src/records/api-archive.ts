@@ -1,8 +1,3 @@
-// Plan 78 step 2: the archive records that packages/commerce-client
-// reads in src/archive.ts. Each schema follows its hand-written reader: exact
-// keys and SHA-256 digests. The order, payments, fulfillments and shipments of
-// an order record belong to the resource readers of commerce-resources.ts,
-// which are not ported yet; until then their schemas check only the shape.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -70,20 +65,14 @@ const commerceOrderRecordV1Schema = ReadonlyStrictObject({
 });
 export type CommerceOrderRecordV1 = Static<typeof commerceOrderRecordV1Schema>;
 
-/**
- * The live orders that staff call by one code, or the newest live orders
- * (spec section 13), newest first.
- */
 const commerceOrderListV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.order-list.v1"),
   merchantId: text,
-  /** True when the merchant has more such orders than this read returns. */
   truncated: Type.Boolean(),
   records: ImmutableArray(commerceOrderRecordV1Schema),
 });
 export type CommerceOrderListV1 = Static<typeof commerceOrderListV1Schema>;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCommerceArchiveRunV1 = wireRecordParser(
   commerceArchiveRunV1Schema,
 );

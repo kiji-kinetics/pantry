@@ -163,7 +163,6 @@ export function initializeCommerceAttributeRelation(
        WHERE relation_name = 'commerce_entity_attribute_relation'`,
       )
       .get<AttributeRelationSchemaRow>();
-    // Versions 1 and 7 share the materialized relation; normalize its persisted marker.
     if (
       installed !== undefined &&
       installed.version !== 1 &&
@@ -209,10 +208,6 @@ export function initializeCommerceAttributeRelation(
   });
 }
 
-/**
- * Brings one merchant's attribute rows, or every merchant's, to the current
- * entities and active list entries, and writes only the rows that changed.
- */
 export function refreshCommerceAttributeRelation(
   database: CommerceDatabase,
   merchantId?: string,
@@ -244,11 +239,6 @@ export function refreshCommerceAttributeRelation(
   );
 }
 
-/**
- * Brings the attribute rows of one system entity to its current record, after
- * a write or a removal of that record. A stock policy's `low_stock` comes from
- * a stock position, so a position brings the policies of its item and location.
- */
 export function refreshSystemEntityAttributes(
   database: CommerceDatabase,
   merchantId: string,
@@ -285,7 +275,6 @@ export function refreshSystemEntityAttributes(
     );
 }
 
-/** The attributes of the entities that the predicate selects. */
 function collectEntityAttributes(
   database: CommerceDatabase,
   collect: (assignment: AttributeInsert) => void,
@@ -468,8 +457,6 @@ export function canonicalSystemAttributeDefinitions(
         "Delivery slot",
         "short_text",
       ),
-      // The gift of an order (Plan 190). The message and the name are text
-      // that the buyer wrote; `gift_noshi` is the code of the words.
       canonicalBooleanDefinition(typeId, "gift", "Gift"),
       canonicalTextDefinition(
         typeId,
@@ -999,11 +986,6 @@ function canonicalSystemAttributeRows(
   return rows;
 }
 
-/**
- * When the buyer placed the order and its total, for the order list, the
- * ship day, the delivery date and the slot of a shipped order, and the gift
- * of a gift order (Plan 190).
- */
 function readOrderAttributeRows(
   database: CommerceDatabase,
   merchantId: string,
@@ -1104,14 +1086,6 @@ function readPaymentAttributeRows(
   return rows;
 }
 
-/**
- * The Offer's price beside the policy that bounds an agent's price change.
- *
- * A price proposal names the policy revision it was built against, so the
- * revision and the allowed range are read with the price they apply to. An
- * Offer with no policy row carries only its price: no revision exists that a
- * proposal could bind to.
- */
 function readOfferPriceAttributeRows(
   database: CommerceDatabase,
   merchantId: string,
@@ -1139,8 +1113,6 @@ function readOfferPriceAttributeRows(
         maxMovementBps: number | null;
       }>
     >(merchantId, offerId);
-  // A money attribute names its currencies; an Offer in any other currency
-  // shows no price fields rather than failing the whole read.
   if (row === undefined || !OFFER_PRICE_CURRENCIES.includes(row.currency))
     return [];
   const rows = [moneyAttributeRow("price", row.amountMinor, row.currency)];
@@ -1510,7 +1482,6 @@ type AttributeInsert = Readonly<{
   value: AttributeValue;
 }>;
 
-/** One row of `commerce_entity_attribute_relation_index`, in column order. */
 function attributeRelationRow(
   assignment: AttributeInsert,
 ): readonly CommerceSqlValue[] {
@@ -1570,8 +1541,6 @@ function comparableScalars(value: AttributeValue): ComparableScalars {
         real: null,
         boolean: value.value ? 1 : 0,
       };
-    // Filters and ordering do not compare money; the pair only lets a
-    // canonical money value be read back from the relation.
     case "money":
       return {
         text: value.value.currency,

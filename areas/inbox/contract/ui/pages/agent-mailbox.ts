@@ -4,10 +4,6 @@ import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import type { AgentMailboxView, MailboxPauseReasonView } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 
-/**
- * The words of a mailbox's state and of its reply drafts. Each function takes
- * the Portal's language from its caller: a contract reads no Portal state.
- */
 const MAILBOX_TEXT = defineMessages({
   en: {
     summary: {
@@ -135,11 +131,6 @@ const MAILBOX_TEXT = defineMessages({
   },
 });
 
-/**
- * An agent in a mailbox's list. A mailbox can be assigned to an agent that is
- * installed. An agent that exists without an active installation is named
- * too, so that the person sees why it cannot be chosen.
- */
 export type MailboxInstallationOption =
   | {
       readonly kind: "ready";
@@ -154,10 +145,6 @@ export type MailboxInstallationOption =
       readonly installationId?: never;
     };
 
-/**
- * The one sentence under a mailbox's address. It says if the agent reads mail
- * now and, if it does not, what holds it back.
- */
 export function gmailMailboxSummary(
   mailbox: AgentMailboxView,
   agentName: string | null,
@@ -186,11 +173,6 @@ export function gmailMailboxSummary(
   }
 }
 
-/**
- * The one chip a mailbox shows, in the list and in its own view. A working
- * connection is Off, On or Paused. A broken connection outranks
- * them, because "On" is false while Gmail refuses Pantry.
- */
 export function gmailMailboxStatus(
   mailbox: AgentMailboxView,
   language: Language,
@@ -205,7 +187,6 @@ export function gmailMailboxStatus(
   if (mailbox.policy.kind !== "enabled")
     return { kind: "neutral", label: text.off };
   const processing = mailbox.runtime?.processing ?? null;
-  // The switch is on, but the runtime has not reported: on, not yet live.
   if (processing === null) return { kind: "info", label: text.on };
   switch (processing.kind) {
     case "paused":
@@ -222,7 +203,6 @@ export function gmailMailboxStatus(
   }
 }
 
-/** The pause reason in the few words that fit beside "Paused" on a chip. */
 function gmailPauseReasonLabel(
   reason: MailboxPauseReasonView,
   language: Language,
@@ -280,7 +260,6 @@ export function emailReplyIsOpenable(lifecycleKind: string): boolean {
   return lifecycleKind === "awaiting_approval";
 }
 
-/** A reply draft's state, by its lifecycle; an unknown one is "Recorded". */
 export function emailReplyLifecycleLabel(
   lifecycleKind: string,
   language: Language,

@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-// Runs a sheet multiplayer journey (Plan 111) in real browsers against an
-// isolated local Worker with its own D1. The Portal is served from source.
-//
-//   node scripts/plan-111/run-browser.mjs [--journey <file>] [--entry <path>]
-//     [--artifacts <folder>] [--cli <playwright_cli.sh>]
-//
-// A journey file holds one `async (page) => { … }` function for the
-// Playwright CLI. It opens a second browser context for each more person.
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
@@ -44,7 +36,6 @@ const persistence = join(root, "tmp", `plan111-browser-${runId}`);
 mkdirSync(persistence, { recursive: true });
 const config = join(here, "wrangler.jsonc");
 
-/** Starts a server in its own process group, with its output in a log. */
 function start(name, command, commandArgs) {
   const log = openSync(join(artifacts, `${name}.log`), "w");
   return spawn(command, commandArgs, {
@@ -58,7 +49,6 @@ function stop(child) {
   try {
     process.kill(-child.pid, "SIGTERM");
   } catch {
-    // The server ended already.
   }
 }
 

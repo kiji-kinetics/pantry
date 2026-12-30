@@ -35,7 +35,6 @@ import { assertNever } from "@kiji-kinetics/std";
 
 const SQLITE_TEXT_ENCODER = new TextEncoder();
 
-/** A reader of the built-in engine: one source, the engine. */
 type CommerceGraphReaderOptions = Readonly<{
   organisationId: string;
   merchantId: string;
@@ -62,10 +61,6 @@ export type CommerceGraphCommerceSource = CommerceGraphQuerySource &
     ) => Promise<CommerceGraphRelationshipStepResult>;
   }>;
 
-/**
- * Composes the merchant extension source with the one selected system source.
- * Callers never choose an adapter or receive an authority-specific DTO.
- */
 export class CommerceGraphReader implements CommerceGraphQueryReader {
   readonly #organisationId: string;
   readonly #merchantId: string;

@@ -177,7 +177,6 @@ export function panelTitle(panel: Panel): string {
   }
 }
 
-/** Tray-cell fixtures use the robot inspection views; stations have their own. */
 export function hasRobotFixture(cell: PersistentCell): boolean {
   return !isPortalStationCell(cell);
 }
@@ -215,7 +214,6 @@ export async function openLivePhysicsState(
         cell,
         await worker.request({ kind: "scene", cell: cell.cellId }),
       );
-      // A replayed run has a new recording. The saved one shows another build.
       const frame =
         source.kind === "snapshot" && replay === null
           ? await recordings.latest(

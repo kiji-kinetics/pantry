@@ -29,8 +29,6 @@ const NOW = 1_000;
 
 describe("Urk release boundaries", () => {
   it("produces the same result whether a change arrives from the Portal or Slack", async () => {
-    // The Portal applies its parsed command directly; Slack stores a draft and
-    // applies it on confirmation. Both must land the same state.
     const command = {
       kind: "configure_installation_governance" as const,
       installationId: merchantAgentInstallationId(ORGANISATION),
@@ -90,7 +88,6 @@ describe("Urk release boundaries", () => {
       "commerce.entity_plane.context",
     ]);
 
-    // A version asking for more cannot be activated onto that installation.
     await applyAgentOperation(db, ORGANISATION, {
       kind: "publish_agent_definition_revision",
       agentDefinitionId: merchantAgentAgentId(ORGANISATION),

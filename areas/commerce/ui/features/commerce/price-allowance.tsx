@@ -80,14 +80,6 @@ type AllowanceControlState =
   | Readonly<{ kind: "saved" }>
   | Readonly<{ kind: "failed"; message: string }>;
 
-/**
- * Reads and sets how far one Offer's price may move without a fresh decision.
- *
- * Enabling an allowance is what makes unattended repricing possible at all, so
- * only an owner may write one; anyone who can see the Offer can read what band
- * a proposed change was judged against, which is what makes a price proposal
- * reviewable.
- */
 export function OfferPriceAllowanceControl(
   props: Readonly<{
     organisationId: string;
@@ -96,11 +88,6 @@ export function OfferPriceAllowanceControl(
     canConfigure: boolean;
     transport: OfferPriceAllowanceTransport | undefined;
     busy: boolean;
-    /**
-     * Called once a write has landed, so the owner of the view can re-read it.
-     * Without this the form keeps the revision it was rendered from, and the
-     * next save is refused as stale for a change this same person just made.
-     */
     onApplied?: () => void;
   }>,
 ): React.ReactNode {
@@ -121,8 +108,6 @@ export function OfferPriceAllowanceControl(
 
   const summary = allowanceSummary(view);
   if (!props.canConfigure || props.transport === undefined) {
-    // A reviewer sees the band a proposed change would be judged against, and
-    // no way to change it.
     return <p className="commerce-allowance-summary">{summary}</p>;
   }
 
@@ -248,15 +233,6 @@ type AllowanceWrite = Readonly<{
   onApplied: (() => void) | undefined;
 }>;
 
-/**
- * Saves a band from the form's values.
- *
- * Lifted out of the component so the two things that matter can be asserted
- * without a browser: the write binds the revision and the price this form
- * was rendered from, and the owner of the view is told only once a write has
- * actually landed — never after a failure, which would re-read a revision
- * that did not change.
- */
 export async function submitAllowance(
   input: AllowanceWrite & Readonly<{ movement: number }>,
 ): Promise<void> {
@@ -271,15 +247,11 @@ export async function submitAllowance(
   input.setState({ kind: "saving" });
   try {
     await input.transport.save(input.organisationId, input.offerId, {
-      // Null names "no allowance yet"; anything else binds the revision this
-      // form was rendered from, so two owners editing at once cannot both win.
       expectedRevision:
         view.policy.kind === "disabled" && view.policy.revision === 0
           ? null
           : view.policy.revision,
       maxMovementBps: movement,
-      // The price this form showed. Applying refuses if it has moved since, so
-      // the band is never measured from a price the owner did not see.
       expectedOfferRevision: view.currentOfferRevision,
     });
     input.setState({ kind: "saved" });
@@ -304,11 +276,6 @@ export async function withdrawAllowance(input: AllowanceWrite): Promise<void> {
   }
 }
 
-/**
- * Replaces one offer's view after a write landed, leaving the rest untouched.
- * Without this the form kept the revision it was rendered from, and the next
- * save was refused as stale for a change this same person had just made.
- */
 export function mergeRefreshedView(
   current: OfferPriceAllowanceSectionState,
   offerId: string,
@@ -319,7 +286,6 @@ export function mergeRefreshedView(
     : current;
 }
 
-/** What the allowance permits right now, in the words an operator needs. */
 export function allowanceSummary(view: OfferPriceAllowanceView): string {
   const language = portalLanguage();
   const text = MESSAGES[language];
@@ -329,8 +295,6 @@ export function allowanceSummary(view: OfferPriceAllowanceView): string {
   if (view.policy.kind === "disabled" || view.allowedRange === null) {
     return text.none(current);
   }
-  // The band is measured from the price the owner approved, not from today's,
-  // so repeated small changes cannot walk the price away from it.
   return text.range(
     current,
     price(view.allowedRange.minimumMinor),
@@ -354,13 +318,6 @@ type OfferPriceAllowanceSectionState =
       views: Readonly<Record<string, OfferPriceAllowanceView>>;
     }>;
 
-/**
- * The price allowances a merchant's listed offers carry.
- *
- * It loads its own data rather than being fed by the commerce graph, because
- * the graph cannot reach an Offer: there is no product-to-offer relationship
- * and an Offer entity carries no price.
- */
 export function OfferPriceAllowanceSection(
   props: Readonly<{
     organisationId: string;
@@ -421,7 +378,6 @@ export function OfferPriceAllowanceSection(
     </section>
   );
 
-  /** Re-reads one offer's allowance after a write, keeping its revision current. */
   async function refreshOffer(offerId: string): Promise<void> {
     try {
       const view = await readOfferPriceAllowance(
@@ -430,20 +386,10 @@ export function OfferPriceAllowanceSection(
         fetcher,
       );
       setState((current) => mergeRefreshedView(current, offerId, view));
-    } catch {
-      // The write landed; a failed re-read leaves the last known view rather
-      // than replacing it with an error the owner did not cause.
-    }
+    } catch {}
   }
 }
 
-/**
- * The section's body for one loaded state.
- *
- * Exported so each state can be rendered on its own: the section itself only
- * ever shows "loading" under static rendering, since its load runs in an
- * effect.
- */
 function renderAllowanceBody(
   text: (typeof MESSAGES)["en"],
   props: Readonly<{

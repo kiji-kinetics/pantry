@@ -1,8 +1,3 @@
-// The engine calls of the five governed actions (Refactor 19, step 3): a
-// product description, a listing, an offer price, an order cancellation and
-// a tracking attachment. Each call runs the command that the approval signed,
-// under the action's idempotency key, or reads its receipt. The engine checks
-// each revision that the approval signed and refuses a stale one.
 import type {
   CommerceAdminClient,
   CommerceMutationErrorV1,
@@ -41,7 +36,6 @@ type GovernedCall = Readonly<{
   idempotencyKey: string;
   actionNonce: string;
   flowDecision: Variant<FlowDecision, "allow">;
-  /** Execute runs the command; reconcile reads what it came to. */
   mode: "execute" | "reconcile";
 }>;
 
@@ -50,12 +44,6 @@ type GovernedResult = Result<
   CommerceProviderExecutionError
 >;
 
-/**
- * Runs or reconciles one approved governed action. A price change and a
- * tracking attachment run again to reconcile: the engine replays the receipt
- * of the action's key and applies nothing twice. The other three read the
- * receipt of the key.
- */
 export function runGovernedEngineAction(
   call: GovernedCall,
   path: GovernedActionPath,
@@ -74,7 +62,6 @@ export function runGovernedEngineAction(
   }
 }
 
-/** The id of a refund that an approved action starts. */
 export function commerceRefundAttemptId(actionNonce: string): string {
   return `refund_attempt_${actionNonce}`;
 }
@@ -222,13 +209,6 @@ async function attachTracking(
   );
 }
 
-/**
- * Cancels the order as the approval signed: with a refund of its payment in
- * full, or with no refund for a counter sale that is refunded already. The
- * receipt names the order at the revision that the approval signed, and the
- * record that the engine's receipt names: the refund attempt that the
- * cancellation started, or the order when no money goes back.
- */
 async function cancelOrder(
   call: GovernedCall,
   path: Variant<GovernedActionPath, "cancel_order">,
@@ -247,7 +227,6 @@ async function cancelOrder(
   )
     return outcome({ kind: "absent" });
   const refundAttemptId = commerceRefundAttemptId(call.actionNonce);
-  // The engine's own refund field: absent for the payment's own way.
   const refund =
     execution.kind !== "commerce_counter_sale" ||
     execution.refundWay === "provider" ||
@@ -312,8 +291,6 @@ async function cancelOrder(
       ...(refund === undefined ? {} : { refund }),
     }),
   );
-  // Commerce cancels a made-to-order order until its preparation ends. A
-  // ticket that staff completed refuses the cancellation: its stock was used.
   return result.status === "rejected" && preparationEnded(result.error)
     ? { ok: false, error: { code: "commerce_action_order_has_prepared_lines" } }
     : commandOutcome(call, result, receipt);
@@ -327,12 +304,6 @@ function preparationEnded(error: CommerceMutationErrorV1): boolean {
   );
 }
 
-/**
- * What one command came to. A refusal changed nothing. A refusal of a stale
- * revision while the action runs tells the person that a record changed
- * since the proposal. While it reconciles, a refusal lets the action run
- * again, so that its run gives the answer.
- */
 function commandOutcome(
   call: GovernedCall,
   result: EngineCommandResult,
@@ -365,7 +336,6 @@ function commandOutcome(
   }
 }
 
-/** A receipt that names another change leaves the outcome unknown. */
 function committedOutcome(
   reconciliation: CommerceMutationReceiptReconciliation,
   receipt: (

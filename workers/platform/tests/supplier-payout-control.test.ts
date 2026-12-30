@@ -266,7 +266,6 @@ describe("supplier payout control routes", function payoutControlSuite() {
         supplierId: "supplier_1",
         recipientAmountMinor: 10_000,
         state: "approval_pending",
-        // Nothing approved yet, so nothing sealed.
         approved: false,
       },
     });
@@ -302,8 +301,6 @@ describe("supplier payout control routes", function payoutControlSuite() {
       mutation(`${BASE}/supplier-payouts`, proposalBody()),
       env(),
     );
-    // A different idempotency key, but the payout for the first one already
-    // holds the money.
     const again = await handleControlRequest(
       mutation(`${BASE}/supplier-payouts`, proposalBody(), "payout-test"),
       env(),
@@ -385,8 +382,6 @@ describe("supplier payout control routes", function payoutControlSuite() {
       env(),
     );
     const raw = JSON.stringify(await response.json());
-    // A payout surface answers "did this supplier get paid", not "what are
-    // their bank details".
     expect(raw).not.toMatch(/\d{7,}/u);
     expect(raw).not.toContain("vault_ref_1");
   });
@@ -414,7 +409,6 @@ describe("supplier payout control routes", function payoutControlSuite() {
         destinationId: "destination_2",
         supplierId: "supplier_2",
         rail: "wise_recipient",
-        // A full account number is not a summary, whatever it is called.
         maskedSummary: "Wise 12345678901",
         configurationRef: "vault_ref_2",
       }),

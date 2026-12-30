@@ -148,7 +148,6 @@ export async function prepareRehearsalRunWorkspace(
   return prepareSnapshot(snapshot);
 }
 
-// Earlier rehearsal snapshots convert at this boundary; see rehearsal-conversion.
 export async function openRehearsalRunWorkspace(
   organisationId: string,
   id: string,
@@ -303,7 +302,6 @@ async function persistSnapshot(
   }
 }
 
-// Rehearsal saves store the current format; earlier formats only open.
 async function checkRehearsal(file: string): Promise<void> {
   const parsed = await parseRehearsalWorkcells(file);
   if (parsed.kind === "rejected") throw new Error(parsed.message);
@@ -471,7 +469,6 @@ export type PersistentSnapshot = StrictUnion<
   | Readonly<{ kind: "artifacts"; document: ResumableDocument }>
 >;
 
-/** Normalize earlier embedded files only at the persistence boundary. */
 export async function parsePersistentSnapshot(
   snapshot: RunSnapshot,
 ): Promise<PersistentSnapshot> {
@@ -494,7 +491,6 @@ export async function parsePersistentSnapshot(
   return { kind: "artifacts", document: document.value };
 }
 
-/** Verify readback one bounded file at a time. Only current checkpoints stay resident. */
 async function verifyPersistentArtifacts(
   organisationId: string,
   id: string,

@@ -1,19 +1,9 @@
-// The routes of the ledger engine (Plan 110). The engine parses a request
-// with this table, the client builds its paths from it, and
-// `pnpm lint:ledger-spec` checks that services/ledger/docs/spec.md names
-// each route. Every path starts with `/v1/books/<booksId>`.
-
-/**
- * Who may call a route: the operator token only, or an app installation
- * token of the same books with the scope.
- */
 export type LedgerRouteAccess = "operator" | "books:read" | "books:write";
 
 export const LEDGER_API_SCOPES = ["books:read", "books:write"] as const;
 
 type RouteDefinition = Readonly<{
   method: "GET" | "POST" | "PATCH" | "DELETE";
-  /** The path after `/v1/books/<booksId>`; `:name` is one segment. */
   path: string;
   access: LedgerRouteAccess;
 }>;
@@ -237,7 +227,6 @@ export type LedgerRoute = Readonly<{
 
 const BOOKS_PREFIX = /^\/v1\/books\/([a-z0-9][a-z0-9_.-]{0,63})(\/.*)?$/u;
 
-/** The route of a method and a path, or undefined. */
 export function parseLedgerRoute(
   method: string,
   pathname: string,
@@ -269,7 +258,6 @@ export function parseLedgerRoute(
   return undefined;
 }
 
-/** A decoded path segment, or null for one that does not decode ("%E0"). */
 function decodedSegment(segment: string): string | null {
   try {
     return decodeURIComponent(segment);
@@ -278,7 +266,6 @@ function decodedSegment(segment: string): string | null {
   }
 }
 
-/** The path of a route with its parameters. */
 export function ledgerRoutePath(
   kind: LedgerRouteKind,
   booksId: string,

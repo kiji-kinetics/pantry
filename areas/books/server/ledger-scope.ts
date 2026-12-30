@@ -1,6 +1,3 @@
-// The reach of Books into the ledger engine (Plan 110): the client of an
-// Organisation's books, the actor of a member, and the refusals of the
-// engine as Books answers them.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -26,7 +23,6 @@ import { BOOKS_STATEMENT_ACCOUNT } from "@kiji-kinetics/area-books-contract/ui/s
 
 import { readBooksBinding } from "./data/books-binding";
 
-/** A refusal of Books, with the HTTP status of the control route. */
 export type BooksFailure = Readonly<{ code: string; status: number }>;
 
 export type BooksResult<T> = Result<T, BooksFailure>;
@@ -35,10 +31,6 @@ export type BooksScope = Readonly<{
   env: LedgerEnv;
   db: OrganisationDatabase;
   organisationId: OrganisationId;
-  /**
-   * Tells the open Books pages that a month changed (Plan 111), after each
-   * change that the engine accepts. Null for any month.
-   */
   changed?: (month: string | null) => Promise<void>;
 }>;
 
@@ -51,7 +43,6 @@ export const NOT_SET_UP: BooksFailure = {
   status: 409,
 };
 
-/** A sum that one read refuses: the books have more rows than it reads. */
 export const TOO_LARGE: BooksFailure = {
   code: "books_read_too_large",
   status: 422,
@@ -61,10 +52,6 @@ export function personActor(userId: string): LedgerActor {
   return { kind: "person", id: userId };
 }
 
-/**
- * The client of the Organisation's books with the limit of D4, or a refusal
- * when it has none.
- */
 export async function boundLedger(scope: BooksScope): Promise<
   BooksResult<
     Readonly<{
@@ -93,18 +80,10 @@ export async function boundLedger(scope: BooksScope): Promise<
   };
 }
 
-/**
- * The changes of the books, and the month that each accepted change names:
- * the month of its entry or of its row that waits; null for the setup;
- * undefined for a call that changed nothing, such as a repeat of a post.
- */
 const CHANGES: Readonly<
   Record<string, (value: unknown) => string | null | undefined>
 > = {
   post: entryMonth,
-  // A correction and a reversal change the entry in its own month too, and
-  // a revised or confirmed row may have moved its date out of its month:
-  // the answer names only one month, so each open page reads.
   correct: () => null,
   reverse: () => null,
   confirmDraft: () => null,
@@ -112,20 +91,15 @@ const CHANGES: Readonly<
   createDraft: draftMonth,
   dismissDraft: draftMonth,
   setUp: () => null,
-  // A clearing link changes no balance of a month; each open page reads.
   linkClearing: () => null,
-  // A new account and a fixed asset change no month; each open page reads.
   addAccount: () => null,
   addFixedAsset: () => null,
   retireFixedAsset: () => null,
   closeYear: () => null,
-  // The write-off of a year posts on its last day.
   postDepreciation: (value) =>
     isRecord(value) && typeof value.posted === "number" && value.posted > 0
       ? null
       : undefined,
-  // A statement changes no balance; its lines show on the Close sheet of
-  // the month of the file, and an account on each month.
   setStatementAccount: () => null,
   addStatementLines: (value) =>
     isRecord(value) &&
@@ -136,10 +110,8 @@ const CHANGES: Readonly<
       ? value.import.month
       : undefined,
   linkStatementMatch: () => null,
-  // A fixed entry changes no month until it posts; the page lists them.
   addFixedEntry: () => null,
   endFixedEntry: () => null,
-  // The state of a month changes with its close; each open page reads it.
   beginClose: periodOf,
   finishClose: periodOf,
   stopClose: periodOf,
@@ -171,7 +143,6 @@ function draftMonth(value: unknown): string | null {
     : null;
 }
 
-/** The client of the books, which tells the pages of each accepted change. */
 function signalling(
   ledger: LedgerClient,
   changed: (month: string | null) => Promise<void>,
@@ -180,8 +151,6 @@ function signalling(
     get(target, key, receiver) {
       const value: unknown = Reflect.get(target, key, receiver);
       if (typeof value !== "function") return value;
-      // The client keeps its state in private fields: each method runs on
-      // the client itself, not on this proxy.
       const month = typeof key === "string" ? CHANGES[key] : undefined;
       if (month === undefined) return value.bind(target);
       return async (...args: unknown[]) => {
@@ -217,11 +186,6 @@ export function fromLedger<T>(result: LedgerResult<T>): BooksResult<T> {
     : { ok: false, error: failure(result) };
 }
 
-/**
- * Adds a sub-account that the account lacks, such as the sub-account of a
- * member or of a payment provider. A sub-account that is there, or that a
- * call at the same time added, counts as added.
- */
 export async function ensureSubAccount(
   ledger: LedgerClient,
   booksId: string,
@@ -239,13 +203,6 @@ export async function ensureSubAccount(
     : { ok: false, error: failure(added) };
 }
 
-/**
- * Adds each account of `codes` that the books lack, from the chart template
- * of Japan: books that were set up before an account came into the template
- * get it on its first use (Plan 113). An account that a call at the same
- * time added counts as added. A code that neither the books nor the
- * template has answers `books_account_missing`.
- */
 export async function ensureAccounts(
   ledger: LedgerClient,
   booksId: string,
@@ -271,10 +228,6 @@ export async function ensureAccounts(
   return { ok: true, value: true };
 }
 
-/**
- * The code of a sub-account of one person or one supplier, such as
- * `member-<user id>` or `supplier-<supplier id>`: one for each, for good.
- */
 export function subAccountCodeOf(prefix: string, id: string): string {
   return `${prefix}-${id.toLowerCase().replace(/[^a-z0-9_.-]/gu, "-")}`.slice(
     0,
@@ -282,14 +235,9 @@ export function subAccountCodeOf(prefix: string, id: string): string {
   );
 }
 
-/**
- * A line that Books builds from a source, such as a closed day or a
- * payout; an account of null is for the person to choose.
- */
 type SourceLine = Omit<LedgerLineInput, "accountCode" | "subAccountCode"> &
   Readonly<{ accountCode: string | null; subAccountCode?: string }>;
 
-/** The lines as the engine posts them, or null when one has no account. */
 export function postableLines(
   lines: readonly SourceLine[],
 ): LedgerLineInput[] | null {
@@ -305,10 +253,6 @@ export function postableLines(
   return posted;
 }
 
-/**
- * The source ids of the entries of one source kind in a month: posted,
- * reversed or replaced. A person decided each of them, so none posts again.
- */
 export async function sourceIdsOfMonth(
   ledger: LedgerClient,
   booksId: string,
@@ -319,16 +263,10 @@ export async function sourceIdsOfMonth(
   return new Set(entries.value.entries.map((entry) => entry.source.id));
 }
 
-/** The most entries of a page of the engine (`ENTRY_PAGE_SIZE`). */
 export const LEDGER_ENTRY_PAGE = 500;
 
 type MonthSourceQuery = Readonly<{ month: string; sourceKind: string }>;
 
-/**
- * Each entry of a query, page after page to the last page, or to
- * `pageLimit` pages: the engine gives at most 500 entries a page, oldest
- * first. `truncated` says that more entries follow the last page read.
- */
 export async function allEntries(
   ledger: LedgerClient,
   booksId: string,
@@ -352,15 +290,9 @@ export async function allEntries(
   return { ok: true, value: { entries, truncated: cursor !== null } };
 }
 
-/** The most pages of open items that one read follows: 20,000 lines. */
 const OPEN_ITEM_PAGES = 40;
 export const OPEN_ITEM_LINES = OPEN_ITEM_PAGES * 500;
 
-/**
- * Each open line of an account (and a sub-account) at a date, the default
- * today, page by page: the oldest first. A page that does not move on (an
- * engine before the paging) ends the read.
- */
 export async function allOpenItems(
   ledger: LedgerClient,
   booksId: string,
@@ -390,12 +322,6 @@ function itemKey(item: Pick<LedgerOpenItem, "entryId" | "lineNo">): string {
   return `${item.entryId}:${item.lineNo}`;
 }
 
-/**
- * The 普通預金 line of a bank account: the named sub-account, else the
- * shop's one bank account, else the account with no sub-account when the
- * shop names none. Null for a name that is not a bank account, and for no
- * name when the shop has two or more: then a person chooses.
- */
 export function bankLine(
   accounts: readonly LedgerAccount[],
   subAccountCode: string | null | undefined,
@@ -417,5 +343,4 @@ export function bankLine(
     : { accountCode: deposits.code, subAccountCode: banks[0].code };
 }
 
-/** The account of the shop's bank accounts: 普通預金. */
 export const BANK_ACCOUNT = BOOKS_STATEMENT_ACCOUNT.bank;

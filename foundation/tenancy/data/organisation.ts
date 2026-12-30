@@ -259,7 +259,6 @@ async function createOrganisationInstallWithInstallModelPolicy(
       materializationReceiptId: `system-install:${seed.organisationId}`,
       now: seed.installedAt,
     }),
-    // An install has no member yet, so its Base starts without an owner.
     ...parts.baseProject(session, {
       organisationId: seed.organisationId,
       projectId: defaultProjectId,
@@ -291,10 +290,6 @@ async function updateOrganisationInstall(
 ): Promise<OrganisationInstallRecord> {
   const defaultProjectId = await parts.baseProjectId(existing.organisationId);
   const session = db.withSession("first-primary");
-  // A repeat install reactivates the provider connection and the account. It
-  // may do so only for an Organisation in use, under its placement fence
-  // (Refactor 15): every statement carries the guard, so an archived, purging
-  // or purged Organisation, or a moved one, keeps what it has.
   const placement = await resolveActiveOrganisationPlacementRecord(
     session,
     existing.organisationId,

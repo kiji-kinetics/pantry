@@ -58,7 +58,6 @@ export async function listCanvasConversations(
   return conversations;
 }
 
-/** The caller validates the source before creating a conversation. */
 export async function ensureWorkspaceCanvasChat(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -186,7 +185,6 @@ async function createCanvasConversation(
     ],
   };
   await execution.database.batch([
-    // A canvas chat's Case is filed in the default Project and inherits nothing from it.
     prepareMemberCaseProject(execution, {
       userId,
       caseId,
@@ -234,7 +232,6 @@ async function createCanvasConversation(
     created.access.documentId !== documentId
   )
     throw new Error("canvas_chat_changed");
-  // The canvas's open pages read the new current conversation.
   signalChat(execution, { kind: "conversation", conversationId: id });
   return id;
 }

@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
@@ -88,7 +87,6 @@ vi.mock(
       await importOriginal<
         typeof import("@kiji-kinetics/authority/policy-snapshot")
       >();
-    // The current organisation policy, with no capability rules.
     return {
       ...original,
       readCurrentOrganisationPolicySnapshot: async () => ({
@@ -364,8 +362,6 @@ async function runScheduledConversation(
   }
 }
 
-// Existing journeys drive the admitted actor job and read its projection;
-// the E2E suite verifies real actor scheduling, alarms, and request lifetimes.
 async function handlePortalChat(
   request: Request,
   bindings: UnitTestEnv,
@@ -951,7 +947,6 @@ describe("persistent portal chat", function chatSuite() {
     };
     const base = defaultDenyPolicy({ now: 0 });
     const allowed = organisationAuthzFromPolicy(base);
-    // The organisation's current policy denies link reads only.
     const denied = organisationAuthzFromPolicy({
       ...base,
       authz: {

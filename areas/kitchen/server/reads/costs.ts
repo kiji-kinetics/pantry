@@ -15,7 +15,6 @@ import { readCostsOverview } from "../cost-commands";
 import { costsViewOf } from "../costs-read";
 import { COSTS_INPUT, COSTS_VIEW } from "./costs-view";
 
-/** The costs and the margins, as the Costs & margins page shows them (KIT-04). */
 export const costsRead = defineRead({
   id: "costs.read",
   title: { en: "Costs and margins", ja: "原価と利益率" },
@@ -64,7 +63,6 @@ export const costsRead = defineRead({
   },
 });
 
-/** Null when the draft did not answer: that is not an empty draft. */
 async function readDraftCells({
   env,
   scope,

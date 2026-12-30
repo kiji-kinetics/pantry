@@ -1,7 +1,3 @@
-// Food service and production of a café or pâtisserie (Plan 76 phase 5):
-// preparation stations, modifier groups, recipes, stock policies, menus,
-// preparation tickets and production batches. The core commits each
-// command's mutation through the context it lends.
 import type {
   CreatePreparationStationCommand,
   CreateModifierGroupRevisionCommand,
@@ -89,7 +85,6 @@ export {
   type FoodServiceRoute,
 } from "./routes.ts";
 
-/** The commands that this plugin commits through the ledger. */
 export type FoodServiceCommand =
   | CreatePreparationStationCommand
   | CreateModifierGroupRevisionCommand

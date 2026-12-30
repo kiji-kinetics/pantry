@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-// Lists the test files with their kind (Refactor 17, step A0.8). A step of the
-// refactor uses this list to decide what to do with each test of the code that
-// it changes: see "Prune with each step" in docs/refactor-17.md.
-//
-// Kinds:
-//   journey   a file under tests/e2e, or a *-journey.test.ts of the engine: it
-//             runs the Worker
-//   test      another *.test.ts or *.test.tsx
-//   types     a file that only the type check reads: *.type-fixtures.ts,
-//             *.types.ts, *.typecheck.ts, *.fixtures.ts
-//   support   another file under a tests folder: a helper, a fake, a fixture
-//
-// For each file: its lines, its count of vi.mock calls, the count of product
-// source files that it imports by a relative path, and the module that has
-// most of them (scripts/layers.json).
-//
-//   node scripts/list-tests.mjs                 totals by kind and by module
-//   node scripts/list-tests.mjs --list          one line for each file
-//   node scripts/list-tests.mjs --of <file>     the test files that import one source file
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {

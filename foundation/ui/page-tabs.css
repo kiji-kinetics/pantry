@@ -1,6 +1,3 @@
-/* The pages of one sidebar entry: a strip of filled tabs under the page
-   title. The tabs inside a page are underlined text, so the two levels read
-   as two shapes. */
 .pantry-page-tabs {
   position: relative;
   display: flex;
@@ -58,7 +55,6 @@
   text-align: center;
 }
 
-/* A narrow page: one row that scrolls, so nine tabs do not take five rows. */
 @media (max-width: 720px) {
   .pantry-page-tabs {
     flex-wrap: nowrap;

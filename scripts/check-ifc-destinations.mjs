@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// Fails when a new information-flow destination has no class (Plan 27C).
-//
-// The exit check treats a destination by its class, so a destination with no
-// class would pass as if it stayed inside the Organisation. A tool effect names
-// its capability, and that capability must be in one of the class sets at the
-// top of the exit rule in foundation/authority/policy/information-flow/sinks.ts.
-// A conversation delivery reaches outside only through `reachesOutside`, so a
-// new file that builds one must be added to the list below after a look at where
-// it delivers. An operation (FND-12) says in its definition where its content
-// goes, and its registry checks that against the same class sets.
-//
-//   node scripts/check-ifc-destinations.mjs
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -20,33 +8,24 @@ import { PLATFORM_SOURCE } from "./lib/source-roots.mjs";
 const root = resolve(import.meta.dirname, "..");
 const SINKS = "foundation/authority/policy/information-flow/sinks.ts";
 
-// These files name no capability, because the capability comes from the caller.
-// Each caller that names one is checked: a literal tool effect, and each call
-// of a builder in `EFFECT_BUILDERS`.
 const EFFECTS_WITH_A_NAMED_CALLER = new Set([
   "foundation/authority/access-control/decision-explanation.ts",
   "foundation/control/worker/routes/access-control-explain.ts",
   "workers/platform/src/actors/agent-session.ts",
-  // Refactor 10 moved these effects out of agent-session.ts unchanged.
   "areas/inbox/server/agent-tools/channels/handlers.ts",
   "foundation/tool-handlers/agent-tools/session-support.ts",
-  // The registry of the operations checks the class of each one (FND-12).
   "foundation/tool-handlers/agent-tools/operation-flow.ts",
 ]);
 
-// These files check a read for a member, or deliver through the one Slack sink
-// `actors/case-conversation-sink.ts`, which reads `reachesOutside`.
 const CONVERSATION_DELIVERIES = new Set([
   "foundation/authority/access-control/decision-explanation.ts",
   "foundation/conversation/actors/case-conversation-sink.ts",
   "foundation/conversation/case-context-discovery/metadata.ts",
   "surfaces/portal/server/chat/application.ts",
-  // Refactor 13 moved the timeline effects out of application.ts unchanged.
   "surfaces/portal/server/chat/turn/timeline.ts",
   "foundation/conversation/chat/conversation-disclosure.ts",
   "foundation/conversation/chat/information-flow.ts",
   "foundation/control/worker/routes/access-control-explain.ts",
-  // The check of the payout pages, which the agent's read also asks.
   "areas/commerce/server/payouts/supplier-payout-access.ts",
   "areas/inbox/contract/server/mail-source-authorization.ts",
   "areas/inbox/server/mail-inbox/chat-source-access.ts",
@@ -56,8 +35,6 @@ const CONVERSATION_DELIVERIES = new Set([
   "foundation/conversation/projects/references.ts",
 ]);
 
-// The destination classes. `PASSES_AFTER_OUTSIDE_TEXT` is the writer rule,
-// not a class, so a capability that only it names has no destination class.
 const CLASS_SETS = [
   "INSIDE_CAPABILITIES",
   "OUTSIDE_CAPABILITIES",
@@ -65,8 +42,6 @@ const CLASS_SETS = [
   "RECIPIENT_CAPABILITIES",
 ];
 
-// Functions that build a tool effect from the capability that their caller
-// names.
 const EFFECT_BUILDERS = ["proposalFlowEffect"];
 
 const sinks = readFileSync(resolve(root, SINKS), "utf8");

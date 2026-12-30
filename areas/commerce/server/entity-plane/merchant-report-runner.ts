@@ -32,14 +32,6 @@ type MerchantReportRunInput = Readonly<{
   now: string;
 }>;
 
-/**
- * Runs one named report and returns its headline number beside the exact
- * population behind it.
- *
- * The headline and the population are read as two queries over the same
- * filter. When the counted total exceeds what the population lists, the result
- * says so, so a truncated list is never mistaken for the whole set.
- */
 export async function runMerchantReport(
   input: MerchantReportRunInput,
 ): Promise<Result<MerchantReportResult, CommerceContextAssemblyError>> {
@@ -61,10 +53,6 @@ export async function runMerchantReport(
     query: definition.queries.headline,
   });
   if (!headline.ok) {
-    // A count across a whole entity type is only readable at the restricted
-    // ceiling, which scheduled and mailbox authority never carry. Say the
-    // number is out of reach for this authority rather than reporting the
-    // size of a page as if it were the total.
     if (headline.error.code === "commerce_context_ceiling_denied") {
       return {
         ok: true,
@@ -167,9 +155,6 @@ function recordsFrom(
   result: CommerceGraphQueryResult,
 ): readonly MerchantReportRecord[] {
   return result.entities.map((entity) => {
-    // A display name is merchant-authored text arriving from the commerce
-    // record, so it is normalized before it reaches the agent: what the
-    // operator reads has to be what the record holds.
     const displayName = normalizeUntrustedText(
       entity.displayName,
       "display_name",

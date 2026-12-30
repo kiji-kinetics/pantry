@@ -1,26 +1,3 @@
-//! Receipt printer and cash drawer adapter (Plan 90 Phase 5).
-//!
-//! Pantry sends a typed receipt layout. This module encodes it as StarPRNT for
-//! a Star mC-Print3 (`MCP31LB`, 80 mm paper, 72 mm and 48 columns of print) and
-//! sends it over the shop LAN. The drawer (`mJ-Drawer`) hangs on the printer's
-//! DK port. The printer's LAN address stays in this computer's
-//! `printers.json`; Pantry knows only the printer's source key.
-//!
-//! Each request has a `requestId`. The journal records the request before the
-//! first byte goes to the printer, and records the outcome after. A request
-//! that comes again, for example after a socket drop, gets the recorded
-//! outcome: the printer never prints the same receipt twice and the drawer
-//! never opens twice. A request that stopped between the two records answers
-//! `result_unknown`, because nobody knows if the paper came out.
-//!
-//! Every byte command below comes from Star's "StarPRNT Command
-//! Specifications" Rev. 4.20 (Star Micronics, 2023), whose "Applicable Models"
-//! list names MCP31LB as mC-Print3 (1st Gen.):
-//! <https://www.starasia.com/Download/Manual/starprnt_cm_en.pdf>. Rev. 2.25 at
-//! <https://www.starmicronics.com/support/Mannualfolder/StarPRNT_cm_en.pdf>
-//! shows the same commands. Section 5 "Command list for each model" marks each
-//! one as supported on mC-Print3 (1st Gen.).
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
@@ -34,44 +11,24 @@ use serde_json::{Value, json};
 use crate::journal::{self, now_seconds};
 use crate::str_field;
 
-/// Characters on one line of 72 mm print in the standard font.
 pub const COLUMNS: usize = 48;
 
-/// The print port of a Star LAN printer. Rev. 4.20 §2.1 "Explanation of
-/// Terms" (NSB) names it "the print port (TCP#9100)", and the mC-Print3 online
-/// manual lists "TCP#9100/9101":
-/// <https://star-m.jp/products/s_print/mcprint3/manual/en/settings/DNSsettings.htm>.
 pub const STAR_PRINT_PORT: u16 = 9100;
 
-/// ESC @ "Command initialization", Rev. 4.20 p. 103.
 const INITIALIZE: &[u8] = &[0x1B, 0x40];
-/// ESC GS ) U fn=48 m=1 "Select UTF Code": UTF-8 valid, Rev. 4.20 p. 127.
 const UTF8_ON: &[u8] = &[0x1B, 0x1D, 0x29, 0x55, 0x02, 0x00, 0x30, 0x01];
-/// ESC GS ) U fn=65 "Set the UTF-8 CJK Unified Ideograph font": Japanese
-/// first, Rev. 4.20 p. 129. Kanji and kana print only with this font.
 const JAPANESE_FONT_FIRST: &[u8] = &[
     0x1B, 0x1D, 0x29, 0x55, 0x05, 0x00, 0x41, 0x01, 0x00, 0x00, 0x00,
 ];
-/// ESC E "Select emphasized printing", Rev. 4.20 p. 39.
 const EMPHASIS_ON: &[u8] = &[0x1B, 0x45];
-/// ESC F "Cancel emphasized printing", Rev. 4.20 p. 39.
 const EMPHASIS_OFF: &[u8] = &[0x1B, 0x46];
-/// ESC i n1 n2 "Set/cancel the double wide/high": n1 = 1 and n2 = 1 is twice
-/// high and twice wide, 0 and 0 cancels, Rev. 4.20 p. 36.
 const DOUBLE_ON: &[u8] = &[0x1B, 0x69, 0x01, 0x01];
 const DOUBLE_OFF: &[u8] = &[0x1B, 0x69, 0x00, 0x00];
-/// LF "Line feed", Rev. 4.20 §2.3.5 p. 46.
 const LINE_FEED: u8 = 0x0A;
-/// ESC d n "Auto-cutter" with n = 3: feed to the cut position, then partial
-/// cut, Rev. 4.20 p. 52.
 const FEED_AND_PARTIAL_CUT: &[u8] = &[0x1B, 0x64, 0x03];
-/// BEL "External device 1 drive instruction": drives the DK port with the
-/// pulse width that ESC BEL sets (default 200 ms), Rev. 4.20 p. 136-137.
 const DRIVE_DRAWER: &[u8] = &[0x07];
-/// ESC ACK SOH "Real-time printer status (ASB status)", Rev. 4.20 p. 106.
 const REQUEST_STATUS: &[u8] = &[0x1B, 0x06, 0x01];
 
-/// ESC GS a n "Specify position alignment", Rev. 4.20 p. 45.
 fn alignment(align: Align) -> [u8; 4] {
     let n = match align {
         Align::Left => 0,
@@ -96,7 +53,6 @@ pub enum Size {
     Double,
 }
 
-/// One line of the layout that `packages/control-api` defines.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ReceiptLine {
@@ -124,7 +80,6 @@ pub struct ReceiptLayout {
     pub lines: Vec<ReceiptLine>,
 }
 
-/// The StarPRNT bytes of one receipt, ending with a partial cut.
 pub fn encode_receipt(layout: &ReceiptLayout) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(INITIALIZE);
@@ -187,8 +142,6 @@ pub fn encode_receipt(layout: &ReceiptLayout) -> Vec<u8> {
     bytes
 }
 
-/// What the paper shows, as plain text of 48 columns. Text in double size
-/// takes two columns for each column of its width.
 pub fn render_receipt(layout: &ReceiptLayout) -> String {
     let mut out = String::new();
     for line in &layout.lines {
@@ -233,7 +186,6 @@ fn centered(text: &str) -> String {
     )
 }
 
-/// A double-size letter fills two columns, so the text shows it with a space.
 fn spaced(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
@@ -245,8 +197,6 @@ fn spaced(text: &str) -> String {
     out
 }
 
-/// A left and a right text on one line. The right text stays whole; the left
-/// text loses its end when the two do not fit.
 fn two_columns(left: &str, right: &str) -> String {
     let right = fit(right, COLUMNS);
     let room = COLUMNS.saturating_sub(width(&right) + 1);
@@ -255,7 +205,6 @@ fn two_columns(left: &str, right: &str) -> String {
     format!("{left}{}{right}", " ".repeat(gap))
 }
 
-/// The text cut to at most `limit` columns.
 fn fit(text: &str, limit: usize) -> String {
     let mut out = String::new();
     let mut used = 0;
@@ -274,7 +223,6 @@ fn width(text: &str) -> usize {
     text.chars().map(char_width).sum()
 }
 
-/// Kanji, kana and full-width forms take two columns of the standard font.
 fn char_width(c: char) -> usize {
     match c as u32 {
         0x1100..=0x115F
@@ -292,7 +240,6 @@ fn char_width(c: char) -> usize {
     }
 }
 
-/// The StarPRNT bytes that open the drawer on the DK port.
 pub fn encode_drawer_kick() -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(INITIALIZE);
@@ -300,8 +247,8 @@ pub fn encode_drawer_kick() -> Vec<u8> {
     bytes
 }
 
-/// What a printer reports before a task, or what the task did.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Done,
     Offline,
@@ -312,32 +259,28 @@ pub enum Outcome {
     ResultUnknown,
 }
 
-impl Outcome {
-    fn as_str(self) -> &'static str {
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum PrinterStatus {
+    #[default]
+    Ready,
+    Offline,
+    PaperOut,
+    CoverOpen,
+}
+
+impl PrinterStatus {
+    fn refusal(self) -> Option<Outcome> {
         match self {
-            Outcome::Done => "done",
-            Outcome::Offline => "offline",
-            Outcome::PaperOut => "paper_out",
-            Outcome::CoverOpen => "cover_open",
-            Outcome::NoDrawer => "no_drawer",
-            Outcome::UnknownDevice => "unknown_device",
-            Outcome::ResultUnknown => "result_unknown",
+            PrinterStatus::Ready => None,
+            PrinterStatus::Offline => Some(Outcome::Offline),
+            PrinterStatus::PaperOut => Some(Outcome::PaperOut),
+            PrinterStatus::CoverOpen => Some(Outcome::CoverOpen),
         }
     }
+}
 
-    fn parse(text: &str) -> Outcome {
-        match text {
-            "done" => Outcome::Done,
-            "offline" => Outcome::Offline,
-            "paper_out" => Outcome::PaperOut,
-            "cover_open" => Outcome::CoverOpen,
-            "no_drawer" => Outcome::NoDrawer,
-            "unknown_device" => Outcome::UnknownDevice,
-            _ => Outcome::ResultUnknown,
-        }
-    }
-
-    /// The health that the Devices page shows after this outcome.
+impl Outcome {
     fn health(self) -> Option<(&'static str, Option<&'static str>, Option<&'static str>)> {
         match self {
             Outcome::Done => Some(("ok", None, None)),
@@ -356,13 +299,11 @@ impl Outcome {
                 Some("COVER_OPEN"),
                 Some("The printer cover is open."),
             )),
-            _ => None,
+            Outcome::NoDrawer | Outcome::UnknownDevice | Outcome::ResultUnknown => None,
         }
     }
 }
 
-/// A printer that this computer reaches on the shop LAN. `printers.json` in
-/// the gateway's folder holds a list of them.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LanPrinter {
@@ -370,7 +311,6 @@ pub struct LanPrinter {
     pub host: String,
     #[serde(default = "default_port")]
     pub port: u16,
-    /// An `mJ-Drawer` hangs on this printer's DK port.
     #[serde(default)]
     pub drawer: bool,
     #[serde(default)]
@@ -381,23 +321,15 @@ fn default_port() -> u16 {
     STAR_PRINT_PORT
 }
 
-/// A printer for a run with no hardware. It appends the bytes and the plain
-/// text of each task to two files in `outputDir`, and it can answer as a
-/// printer with no paper, an open cover or no connection.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SimulatedPrinter {
     pub source_key: String,
     #[serde(default)]
     pub drawer: bool,
-    /// "ready", "offline", "paper_out" or "cover_open".
-    #[serde(default = "ready")]
-    pub status: String,
+    #[serde(default)]
+    pub status: PrinterStatus,
     pub output_dir: PathBuf,
-}
-
-fn ready() -> String {
-    "ready".to_string()
 }
 
 enum Target<'a> {
@@ -424,9 +356,25 @@ enum Task {
 struct JournalEntry {
     task: String,
     source_key: String,
-    /// "dispatching" until the printer answered, then the outcome.
-    outcome: String,
+    outcome: Recorded,
     at_seconds: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Recorded {
+    Dispatching,
+    #[serde(untagged)]
+    Ended(Outcome),
+}
+
+impl Recorded {
+    fn answer(self) -> Outcome {
+        match self {
+            Recorded::Dispatching => Outcome::ResultUnknown,
+            Recorded::Ended(outcome) => outcome,
+        }
+    }
 }
 
 pub struct Printers {
@@ -434,7 +382,6 @@ pub struct Printers {
     simulated: Vec<SimulatedPrinter>,
     journal_path: PathBuf,
     journal: BTreeMap<String, JournalEntry>,
-    /// The health last reported for each printer, so an unchanged one is quiet.
     reported: BTreeMap<String, &'static str>,
 }
 
@@ -454,7 +401,6 @@ impl Printers {
         })
     }
 
-    /// The printers as found devices for the gateway's hello.
     pub fn found_devices(&self) -> Vec<Value> {
         let lan = self.lan.iter().map(|p| {
             (
@@ -507,15 +453,12 @@ impl Printers {
         journal::save(&self.journal_path, &self.journal)
     }
 
-    /// Answers one `receipt_print` or `cash_drawer_kick` message. The answer is
-    /// one `printer_result`, and a `health` report when the printer's health
-    /// changed.
     pub fn handle(&mut self, message: &Value) -> Result<Vec<Value>, String> {
         let kind = str_field(message, "type")?.to_string();
         let request_id = str_field(message, "requestId")?.to_string();
         let source_key = str_field(message, "sourceKey")?.to_string();
         if let Some(entry) = self.journal.get(&request_id) {
-            let outcome = Outcome::parse(&entry.outcome);
+            let outcome = entry.outcome.answer();
             return Ok(vec![result(&request_id, &source_key, &kind, outcome, true)]);
         }
         let task = match kind.as_str() {
@@ -537,12 +480,12 @@ impl Printers {
             None => Outcome::UnknownDevice,
             Some(target) if matches!(task, Task::Kick) && !target.drawer() => Outcome::NoDrawer,
             Some(_) => {
-                self.record(&request_id, &kind, &source_key, "dispatching")?;
+                self.record(&request_id, &kind, &source_key, Recorded::Dispatching)?;
                 let target = self.target(&source_key).ok_or("the printer went away")?;
                 run(&target, &task)
             }
         };
-        self.record(&request_id, &kind, &source_key, outcome.as_str())?;
+        self.record(&request_id, &kind, &source_key, Recorded::Ended(outcome))?;
         let mut answers = vec![result(&request_id, &source_key, &kind, outcome, false)];
         if let Some((health, code, text)) = outcome.health()
             && self.reported.get(&source_key) != Some(&health_key(health, code))
@@ -567,14 +510,14 @@ impl Printers {
         request_id: &str,
         task: &str,
         source_key: &str,
-        outcome: &str,
+        outcome: Recorded,
     ) -> Result<(), String> {
         self.journal.insert(
             request_id.to_string(),
             JournalEntry {
                 task: task.to_string(),
                 source_key: source_key.to_string(),
-                outcome: outcome.to_string(),
+                outcome,
                 at_seconds: now_seconds(),
             },
         );
@@ -593,15 +536,8 @@ fn run(target: &Target<'_>, task: &Task) -> Outcome {
     };
     match target {
         Target::Simulated(printer) => {
-            let outcome = match printer.status.as_str() {
-                "ready" => Outcome::Done,
-                "offline" => Outcome::Offline,
-                "paper_out" => Outcome::PaperOut,
-                "cover_open" => Outcome::CoverOpen,
-                _ => Outcome::Offline,
-            };
-            if outcome != Outcome::Done {
-                return outcome;
+            if let Some(refusal) = printer.status.refusal() {
+                return refusal;
             }
             let text = match task {
                 Task::Print(layout) => render_receipt(layout),
@@ -639,8 +575,6 @@ fn append(printer: &SimulatedPrinter, bytes: &[u8], text: &str) -> Result<(), St
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const STATUS_TIMEOUT: Duration = Duration::from_millis(1500);
 
-/// Sends one task to a printer on the LAN. The printer reports its status
-/// first, so a printer with no paper or an open cover prints nothing.
 fn send_lan(printer: &LanPrinter, bytes: &[u8]) -> Outcome {
     let Some(address) = resolve(&printer.host, printer.port) else {
         return Outcome::Offline;
@@ -656,12 +590,9 @@ fn send_lan(printer: &LanPrinter, bytes: &[u8]) -> Outcome {
     if stream.write_all(REQUEST_STATUS).is_err() {
         return Outcome::Offline;
     }
-    if let Some(status) = read_status(&mut stream)
-        && status != Outcome::Done
-    {
-        return status;
+    if let Some(refusal) = read_status(&mut stream).and_then(PrinterStatus::refusal) {
+        return refusal;
     }
-    // Bytes may have reached the printer before an error, so it is unknown.
     match stream.write_all(bytes).and_then(|()| stream.flush()) {
         Ok(()) => Outcome::Done,
         Err(_) => Outcome::ResultUnknown,
@@ -672,28 +603,20 @@ fn resolve(host: &str, port: u16) -> Option<SocketAddr> {
     (host, port).to_socket_addrs().ok()?.next()
 }
 
-/// Reads one automatic status block (Rev. 4.20 Appendix 2 §4.2.1). None when
-/// the printer sends no status in time; the task then goes ahead.
-fn read_status(stream: &mut TcpStream) -> Option<Outcome> {
+fn read_status(stream: &mut TcpStream) -> Option<PrinterStatus> {
     let mut head = [0u8; 1];
     loop {
         stream.read_exact(&mut head).ok()?;
-        // Header-1 has bit 0 = 1 and bit 4 = 0 (Appendix 2, "Status
-        // Identification Method"). Other bytes before it are skipped.
         if head[0] & 0x01 == 1 && head[0] & 0x10 == 0 {
             break;
         }
     }
-    // Header-1 bits 5 and 1 to 3 give the byte count with Header-1, 7 to 15
-    // (Appendix 2, "Actual transmission byte count and header-1 table").
     let count = (((head[0] >> 5) & 1) * 8 + ((head[0] >> 1) & 7)) as usize;
     if count < 7 {
         return None;
     }
     let mut rest = vec![0u8; count - 1];
     stream.read_exact(&mut rest).ok()?;
-    // Over Ethernet, bit 7 of the second byte says that a 2-byte length and
-    // that many bytes of status data follow (§4.2.2). They are read and left.
     if rest[0] & 0x80 != 0 {
         let mut length = [0u8; 2];
         if stream.read_exact(&mut length).is_ok() {
@@ -701,16 +624,16 @@ fn read_status(stream: &mut TcpStream) -> Option<Outcome> {
             let _ = stream.read_exact(&mut data);
         }
     }
-    let status_1 = rest[1]; // Third byte: printer status 1.
-    let status_4 = rest[4]; // Sixth byte: printer status 4, sensor information.
+    let status_1 = rest[1];
+    let status_4 = rest[4];
     Some(if status_1 & 0x20 != 0 {
-        Outcome::CoverOpen // Bit 5: cover open.
+        PrinterStatus::CoverOpen
     } else if status_4 & 0x08 != 0 {
-        Outcome::PaperOut // Bit 3: paper end.
+        PrinterStatus::PaperOut
     } else if status_1 & 0x08 != 0 {
-        Outcome::Offline // Bit 3: offline.
+        PrinterStatus::Offline
     } else {
-        Outcome::Done
+        PrinterStatus::Ready
     })
 }
 
@@ -726,7 +649,7 @@ fn result(
         "requestId": request_id,
         "sourceKey": source_key,
         "task": task,
-        "outcome": outcome.as_str(),
+        "outcome": outcome,
         "replayed": replayed,
     })
 }

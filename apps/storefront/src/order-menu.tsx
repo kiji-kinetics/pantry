@@ -1,7 +1,3 @@
-// The menu of a shop's QR order page: the shop's name, a bar of its menu
-// sections and each section's items. The shop writes every name, text and
-// photograph, so a section works with one item or many, with photographs or
-// without. A phone lists the items as rows; a wide screen shows a grid.
 import React from "react";
 import { QuantityStepper } from "./storefront-basket.tsx";
 import { SectionBar, useShopFonts } from "./shop-parts.tsx";
@@ -36,7 +32,6 @@ type ItemControls = Readonly<{
 type OrderMenuProps = ItemControls &
   Readonly<{
     shopName: string;
-    /** The shop's hours today, or closed until its next opening (Plan 102). */
     hours: ShopHoursNotice | undefined;
     sections: readonly OrderMenuSection[];
     orderStatus?: Readonly<{ href: string; label: string }>;
@@ -111,7 +106,6 @@ function OrderMenuSectionView(
   const { section, ...controls } = props;
   const headingId = `${section.anchor}-heading`;
   const [only, ...others] = section.items;
-  // One item alone leaves a hole in the grid, so it gets the full width.
   const feature = only !== undefined && others.length === 0;
   return (
     <section
@@ -136,7 +130,6 @@ function OrderMenuSectionView(
           <OrderMenuItemView
             key={item.id}
             item={item}
-            // The heading over a lone item often is the item's name.
             titleShown={!feature || item.title !== section.name}
             {...controls}
           />
@@ -197,11 +190,6 @@ function OrderMenuItemView(
   );
 }
 
-/**
- * The anchor of the section that the buyer reads: the last one whose start
- * passed the upper third of the screen, or the last section at the end of
- * the page, where a short section cannot reach that line.
- */
 function useCurrentSection(
   sections: readonly OrderMenuSection[],
 ): string | undefined {

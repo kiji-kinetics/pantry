@@ -13,7 +13,6 @@ import { PRODUCT_KEY } from "./stripe-client";
 
 const DAY_MS = 24 * 3_600_000;
 
-/** What a Stripe event says about a plan or about credits. */
 export type PurchaseEvent =
   | Readonly<{ kind: "plan"; customerId: string; subscriptionId: string }>
   | Readonly<{
@@ -24,14 +23,9 @@ export type PurchaseEvent =
       amountMinor: number;
       paidAt: number;
     }>
-  /** The money of a payment went back, or its bank asks for it. */
   | (Readonly<{ kind: "payment_returned"; amountId: string }> &
       (Readonly<{ customerId: string }> | Readonly<{ chargeId: string }>));
 
-/**
- * The plan or the credits that an event is about, or null when the event is
- * about Jev. `other`: it is about a purchase, and it changes nothing.
- */
 export function parsePurchaseEvent(
   type: string,
   created: number,
@@ -39,7 +33,6 @@ export function parsePurchaseEvent(
 ): PurchaseEvent | "other" | null {
   switch (type) {
     case "charge.refunded":
-      // A part that goes back does not end the credits. Kiji returns all of it.
       return object.refunded === true &&
         typeof object.payment_intent === "string" &&
         typeof object.customer === "string"
@@ -81,7 +74,6 @@ export function parsePurchaseEvent(
   }
 }
 
-/** Gives the shop what the event says. It throws when a store does not answer. */
 export async function applyPurchaseEvent(
   input: Readonly<{
     env: Env;
@@ -125,7 +117,6 @@ function checkoutPurchase(
   if (product !== "credits" || !isRecord(object.metadata)) return null;
   const { credits_currency: currency, credits_minor: minor } = object.metadata;
   const amountMinor = Number(minor);
-  // A payment that takes days is `unpaid` first, and has its own event later.
   return object.payment_status === "paid" &&
     typeof object.customer === "string" &&
     typeof object.payment_intent === "string" &&
@@ -152,7 +143,6 @@ function planEvent(
     : "other";
 }
 
-/** The id of the amount in the wallet that this payment bought. */
 function creditsId(paymentIntent: string): string {
   return `credits_${paymentIntent}`;
 }

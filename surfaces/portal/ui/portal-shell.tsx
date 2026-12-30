@@ -55,7 +55,6 @@ const LOADING_MESSAGES = defineMessages({
   },
 });
 
-/** The name of the skeleton of a page while its code loads. */
 export function loadingPageLabel(title: string, language: Language): string {
   return LOADING_MESSAGES[language].page(title);
 }
@@ -147,7 +146,6 @@ function GoogleMark(): React.ReactNode {
 
 export function PortalLoading(props: {
   readonly route: PortalRoute;
-  /** The loading frame of the Organisations page, for any other route. */
   readonly organisationListLoading: React.ReactNode;
 }): React.ReactNode {
   const language = useLanguage();
@@ -203,11 +201,6 @@ export function PortalLoading(props: {
   );
 }
 
-/**
- * A page that failed. A tab that runs an old release reloads into the new
- * release. The error page shows when a reload cannot repair the page, and
- * not before, so that a reload shows no error page first.
- */
 export function PortalRouteFailure(): React.ReactNode {
   const error = useRouteError();
   const messages = useMessages(PORTAL_MESSAGES);
@@ -250,7 +243,6 @@ export function PortalLoadFailure(props: {
   );
 }
 
-/** The page of an organisation, a workspace or an address that this person cannot open. */
 export function RouteNotFound(
   props: Readonly<{
     state: Variant<PortalState, "route_not_found">;
@@ -375,7 +367,6 @@ function NotFoundOrganisationSidebarFooter(
   );
 }
 
-/** The onboarding steps at the foot of the sidebar, while the organisation is not active. */
 export function WorkspaceSidebarFooter(
   props: Readonly<{ state: Variant<PortalState, "workspace_detail"> }>,
 ): React.ReactNode {
@@ -447,12 +438,6 @@ function RailStep(
   );
 }
 
-/**
- * The rows of the Organisations page. The first read uses the memberships of
- * the session that the Portal read on load. A refresh, after a change on the
- * page such as a new logo, reads the session again: the logos of an
- * organisation and of its workspaces come with its membership.
- */
 export async function loadOrganisationListItems(
   memberships: readonly Membership[],
   load: OrganisationsLoad = "initial",

@@ -8,7 +8,6 @@ import { escapeHtml } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 
-/** Why a sign-in of an outside app ends on a page of Pantry. */
 export type ConnectRefusal =
   | "not_a_member"
   | "not_allowed"
@@ -127,17 +126,13 @@ const REFUSAL_STATUS: Readonly<Record<ConnectRefusal, number>> = {
   unavailable: 503,
 };
 
-/** The page that asks the person. Its form goes back to the same address. */
 export function consentPage(
   consent: Readonly<{
     language: Language;
     app: string;
     shop: string;
-    /** Who the page asks. The answer counts only from the same person. */
     member: Readonly<{ userId: UserId; role: ControlRole }>;
-    /** The names of what this role can read from the app. */
     reads: readonly string[];
-    /** Where the browser goes after the answer. */
     redirect: Readonly<{ host: string; uri: string; isLoopback: boolean }>;
     handle: string;
     headers: Headers;
@@ -172,7 +167,6 @@ export function consentPage(
           <button class="card-action" data-quiet name="choice" value="decline">${escapeHtml(messages.decline)}</button>
         </form>`,
     footnote: escapeHtml(messages.end),
-    // A browser checks the policy also at the redirect after the answer.
     formTargets: ["'self'", new URL(redirect.uri).origin],
     headers: consent.headers,
   });

@@ -70,12 +70,6 @@ export function matchHeldOutputRequestRoute(
   }
 }
 
-/**
- * An answer that the exit check stopped (Plan 27C). Only a person who may
- * decide it reads it: for private content, a person in its audience; for
- * internal content that would leave the Organisation, the person who started
- * the work, or an owner or admin. To any other member it does not exist.
- */
 export async function handleHeldOutputRequestRoute(
   request: Request,
   env: Env,
@@ -116,12 +110,6 @@ export async function handleHeldOutputRequestRoute(
   );
 }
 
-/**
- * Records the answer to one held output and releases it. Only a member who
- * may see the held content answers (`mayDecide`): for `private_source`, each
- * such member; for `outside_written`, only the person who asked; for any
- * other reason, the person who asked or an owner or admin.
- */
 export async function decideHeldOutput(
   env: Env,
   proof: PendingDecisionProof,
@@ -145,8 +133,10 @@ export async function decideHeldOutput(
       return controlError("held_output_expired", 409);
     const recorded = await decideHeldOutputRequest(authorized.executionScope, {
       requestId: stored.requestId,
-      status: decision === "allow" ? "allowed" : "denied",
-      userId: authorized.authenticated.session.userId,
+      end: {
+        status: decision === "allow" ? "allowed" : "denied",
+        userId: authorized.authenticated.session.userId,
+      },
       now,
     });
     if (!recorded.ok) return controlError("held_output_unavailable", 503);
@@ -154,15 +144,12 @@ export async function decideHeldOutput(
   }
   if (decided.status !== (decision === "allow" ? "allowed" : "denied"))
     return controlError("held_output_decided", 409);
-  // The decision is stored. When the delivery cannot finish now, the scheduled
-  // reconciliation tries again; a repeated decision tries at once.
   const released = await slackSurfaceParts
     .use()
     .releaseHeldOutputDecision(env, authorized.executionScope, decided);
   return controlJson({ ok: true, status: decided.status, released });
 }
 
-/** The held answers that wait for this member, for the pending list. */
 export async function heldOutputSummaries(
   env: Env,
   authorized: MemberReader,
@@ -192,7 +179,6 @@ export async function heldOutputSummaries(
   return summaries;
 }
 
-/** The held answers that wait for this member, as entries of the one read. */
 export async function pendingHeldOutputs(
   env: Env,
   authorized: MemberReader,
@@ -261,7 +247,6 @@ async function mayDecide(
   const label = await restoredLabel(stored);
   if (label === null || !(await memberMaySee(viewer, label))) return false;
   if (stored.reason === "private_source") return true;
-  // Only the person who asked knows if they wanted this action (Plan 89).
   if (stored.reason === "outside_written")
     return stored.requesterPersonId === viewer.authority.requesterPersonId;
   return (
@@ -292,13 +277,11 @@ async function heldOutputView(
   if (stored.subject === "effect")
     return {
       ...base,
-      covers:
-        stored.effect !== null &&
-        heldEffectCoversRequest(stored.effect.resourceScope)
-          ? "request"
-          : "step",
+      covers: heldEffectCoversRequest(stored.effect.resourceScope)
+        ? "request"
+        : "step",
       answer: null,
-      action: stored.effect?.action?.view ?? null,
+      action: stored.effect.action?.view ?? null,
     };
   const caseId = parseCaseId(stored.caseId ?? "");
   if (!caseId.ok) return null;
@@ -321,24 +304,19 @@ async function heldOutputView(
   return { ...base, covers: "step", answer: content.text, action: null };
 }
 
-/** The catalogue name of a held tool effect. Null for an answer. */
 function effectLabel(stored: HeldOutputRequest): string | null {
-  if (stored.effect === null) return null;
+  if (stored.subject === "output") return null;
   const capabilityId = parseActiveCapabilityId(stored.effect.capabilityId);
   return capabilityId === null
     ? stored.effect.capabilityId
     : capabilityDefinitionById(capabilityId).label;
 }
 
-/**
- * The Portal chat of a step that a person's chat turn asked about, so that
- * the chat opens its prompt. Null for a Slack thread.
- */
 async function chatConversationId(
   authorized: MemberReader,
   stored: HeldOutputRequest,
 ): Promise<string | null> {
-  if (stored.effect === null || stored.requestAuthority.kind !== "control")
+  if (stored.subject === "output" || stored.requestAuthority.kind !== "control")
     return null;
   return readSessionConversationId(
     authorized.executionScope.database,
@@ -347,10 +325,6 @@ async function chatConversationId(
   );
 }
 
-/**
- * The channel's label from the newest discovery, when Pantry knows it. The
- * provider's adapter wrote it whole (`#kitchen`), so a page adds no sign.
- */
 async function destinationName(
   authorized: MemberReader,
   stored: HeldOutputRequest,
@@ -363,7 +337,6 @@ async function destinationName(
   );
 }
 
-/** Where the private content came from, in words that a person can judge. */
 function sourceName(label: FlowLabel): HeldOutputView["source"] {
   const kinds = new Set(
     label.policies
@@ -373,7 +346,6 @@ function sourceName(label: FlowLabel): HeldOutputView["source"] {
   if (kinds.has("person")) return "direct_message";
   if (kinds.has("chat_conversation")) return "portal_chat";
   if (kinds.has("conversation")) return "private_slack";
-  // A record for some roles only, such as the books.
   if (kinds.has("organisation_role")) return "role_record";
   return "internal";
 }

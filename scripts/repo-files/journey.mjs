@@ -1,10 +1,3 @@
-// The reader of the large files in workerd: a job of this repository reads a
-// file, and every other request is refused. GitHub is a fake that only answers
-// with its public keys; the Worker checks each token itself.
-//
-//   node scripts/repo-files/journey.mjs
-//
-// It writes output/repo-files-journey.json.
 import { generateKeyPairSync, createHash, createHmac, sign } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

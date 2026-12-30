@@ -1,5 +1,3 @@
-// The Portal chat agent's read of the Supplier Directory (Plan 81). The
-// changes of the directory are operations (`../../operations/suppliers.ts`).
 import { normalizeInvoiceRegistrationNumber } from "@kiji-kinetics/control-api";
 import type {
   KitchenToolContext,
@@ -12,7 +10,6 @@ import {
   listEntryText,
 } from "../../purchasing/purchasing-lists";
 
-/** The Suppliers page shows this many, and so does the agent's read. */
 const SUPPLIER_READ_LIMIT = 100;
 
 export async function readSuppliersForEmbeddedHarness(

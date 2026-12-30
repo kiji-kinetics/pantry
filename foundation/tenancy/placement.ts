@@ -192,7 +192,6 @@ export type OrganisationPlacementCell = {
   readonly databaseBinding: OrganisationDatabaseBinding;
 };
 
-/** The root cell is the onboarding default. Additional cells use the same authority. */
 export function parseOrganisationPlacementCells(
   raw: string,
 ): Result<readonly OrganisationPlacementCell[], PlacementBoundaryError> {
@@ -242,14 +241,11 @@ type Coordinates = {
 
 export type Continent = "AF" | "AN" | "AS" | "EU" | "NA" | "OC" | "SA";
 
-/** Where a request entered, as far as the edge reported it. */
 export type RequestLocation =
   | (Coordinates & { readonly kind: "coordinates" })
   | { readonly kind: "continent"; readonly continent: Continent }
   | { readonly kind: "unknown" };
 
-// One reference site for each location hint. Cloudflare picks the site inside
-// a hinted region, so these give a distance order and no more.
 const LOCATION_HINT_SITES: Readonly<
   Record<DurableObjectLocationHintValue, Coordinates>
 > = {
@@ -264,7 +260,6 @@ const LOCATION_HINT_SITES: Readonly<
   me: { latitude: 25.3, longitude: 55.3 },
 };
 
-// Antarctica has no entry: a request from there keeps the onboarding default.
 const CONTINENT_SITES: Readonly<Record<Exclude<Continent, "AN">, Coordinates>> =
   {
     AF: { latitude: 1.0, longitude: 20.0 },
@@ -275,10 +270,6 @@ const CONTINENT_SITES: Readonly<Record<Exclude<Continent, "AN">, Coordinates>> =
     SA: { latitude: -15.0, longitude: -60.0 },
   };
 
-/**
- * The cell nearest to a location, by distance over the globe. The first cell
- * is the onboarding default: it wins a tie, and an unknown location.
- */
 export function nearestOrganisationPlacementCell(
   cells: readonly [OrganisationPlacementCell, ...OrganisationPlacementCell[]],
   location: RequestLocation,
@@ -311,7 +302,6 @@ function locationCoordinates(location: RequestLocation): Coordinates | null {
   }
 }
 
-/** The haversine angle in radians: enough to order distances. */
 function angularDistance(from: Coordinates, to: Coordinates): number {
   const latitude = radians(to.latitude - from.latitude);
   const longitude = radians(to.longitude - from.longitude);

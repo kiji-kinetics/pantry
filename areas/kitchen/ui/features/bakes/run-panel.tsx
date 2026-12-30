@@ -27,22 +27,6 @@ import { actOnBakeRun, readBakeRun, refusalText } from "./requests";
 import { runStateWords } from "./run-words";
 import "./run-panel.css";
 
-/**
- * The bake run of an approved proposal (Plan 24 S4), inside its drawer. The
- * task graph, the timeline and the positions of the mould groups all show
- * one read of the run, so they agree on each task. A position that no
- * receipt proves shows as unknown. An operator or a higher role pauses,
- * resumes, settles, stops and checks the run here.
- *
- * A hold (S6) is the one disposition of an uncertain outcome. A person
- * settles it with what they saw; a failed task asks where the mould group is,
- * and the run then stops. Settling never sends a move again.
- *
- * A shadow run (S5) sends nothing: the drawer shows each move that the
- * controller made, the planned task that it matches and the difference of
- * the times. A person only stops watching it.
- */
-
 const REFRESH_MS = 3_000;
 
 const SEEN: readonly BakeRunSeen[] = ["source", "tool", "destination", "lost"];
@@ -80,7 +64,6 @@ export function BakeRunPanel(
   const busy = state.kind === "running";
   const send = (input: BakeRunActionInput) => void act.run("run", input);
   const shadow = run.mode === "shadow";
-  // A failed task: the person says where the group is, and the run stops.
   const failed = run.view !== null && run.view.disposition !== null;
   return (
     <section className="bake-run" aria-label={text.bakeRun}>
@@ -257,7 +240,6 @@ export function BakeRunPanel(
   );
 }
 
-/** The canvas: the run's tasks in their order, with each task's state. */
 function TaskGraph(
   props: Readonly<{ view: BakeRunView; text: RunText }>,
 ): React.ReactNode {
@@ -293,7 +275,6 @@ const TONE: Readonly<Record<BakeRunTaskView["state"], TimeLanesTone>> = {
   failed: "red",
 };
 
-/** The timeline: each device's planned and observed spans, in run time. */
 function RunTimeline(
   props: Readonly<{ run: BakeRunRecord; view: BakeRunView; text: RunText }>,
 ): React.ReactNode {
@@ -397,7 +378,6 @@ function signed(value: number | null, text: RunText): string {
   return text.seconds(`${value >= 0 ? "+" : ""}${value.toFixed(1)}`);
 }
 
-/** A shadow run's moves: each one's planned task and its time difference. */
 function ObservedMoves(
   props: Readonly<{
     matches: readonly BakeShadowMatch[];
@@ -442,7 +422,6 @@ function ObservedMoves(
   );
 }
 
-/** Where each mould group is, from the receipts. */
 function Positions(
   props: Readonly<{ view: BakeRunView; text: RunText }>,
 ): React.ReactNode {

@@ -10,18 +10,6 @@ import {
   type WhatsAppPauseReason,
 } from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 
-/**
- * The notify half of `pause_and_notify`. When an account stops taking agent
- * work, one operator notice goes to the organisation's already-selected
- * communication destination. Deduplication happens at the pause receipt, so a
- * burst that trips the same limit repeatedly produces one notice, not one per
- * message.
- *
- * The notice is content-free by construction: it names the account, the
- * reason, and the observed counters. Customer text and proposal bodies are
- * never assembled here, so a notice cannot become a second copy of a message.
- */
-
 type WhatsAppNoticeOutcome =
   | { readonly kind: "delivered"; readonly channelId: string }
   | { readonly kind: "suppressed"; readonly reason: "already_notified" }
@@ -91,10 +79,6 @@ export async function deliverWhatsAppOperatorNotice(
   };
 }
 
-/**
- * Operator-facing copy. It states what stopped, why, and what to do — and
- * never quotes the customer.
- */
 function renderOperatorNotice(
   displayPhoneNumber: string,
   reason: WhatsAppPauseReason,

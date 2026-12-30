@@ -1,21 +1,3 @@
-// Plan 110, phase 5: the one-time read of a receipt photo. After Add a
-// receipt, Sous Chef reads the photo once, with no tools, and Books fills the
-// row that waits; the rule of D4 posts it when each condition holds. A
-// misread amount (its printed tax does not fit), a missing printed tax, an
-// old date and a second receipt of the same shop, date and total wait, each
-// with its reason; a known shop is found by its T-number when the receipt
-// spells its name another way. A T-number that no earlier entry of the shop
-// has waits: the first one of the Corner shop until the owner confirms it,
-// another T-number of the same shop, and one that fails the check digit of a
-// corporate number; another shop's receipt with the Corner shop's T-number
-// waits and does not take the Corner shop's account. The owner clears a
-// misread T-number on a confirm and corrects one on a live entry, and the
-// invoice state follows. A duplicate behind 500 earlier entries of a shop is
-// found, and a duplicate check that the engine does not answer makes the row
-// wait; a date that the calendar lacks and a date before the books keep the
-// rest of the read. An admin sets the limit of D4 on the Books page, and the
-// chat agent proposes a new limit on a card that only an admin or the owner
-// confirms.
 import { http, type HttpResponseResolver } from "msw";
 import { env } from "cloudflare:test";
 import { expect, it, vi } from "vitest";
@@ -54,11 +36,8 @@ import {
 import { openRouterText } from "./slack-journey-support";
 
 const INSTRUCTIONS = "You read one photo of a receipt";
-/** The T-number of the Corner shop: it holds the corporate check digit. */
 const CORNER = "T9234567890123";
-/** Another T-number with the check digit, for the Corner shop by mistake. */
 const OTHER = "T2876543210987";
-/** A T-number that fails the check digit (it should start with 9). */
 const BAD_DIGIT = "T1234567890123";
 
 it(
@@ -78,7 +57,6 @@ it(
       "operator",
     );
     const now = new Date();
-    // The books read today on the clock of Tokyo, which is never behind UTC.
     const today = booksDate(now);
     const longAgo = new Date(now.getTime() - 75 * 86_400_000)
       .toISOString()
@@ -106,7 +84,6 @@ it(
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-    // The Corner shop is known: an earlier expense of supplies names it.
     const earlier = await books(fixture, owner, "POST", "/no-receipt", {
       bookDate: today,
       payee: "Corner shop",
@@ -174,7 +151,6 @@ it(
           accountCode: null,
         },
       ],
-      // A blurry T-number that the model could not read.
       [
         photos.noNumber,
         {
@@ -234,9 +210,6 @@ it(
         },
       ],
       [photos.unread, "The photo is too dark to read."],
-      // A receipt of ¥2,160 at 8% that prints ¥160 of tax, read as ¥2,760:
-      // one rate, so the lines agree with the total, but ¥160 is not the
-      // tax of ¥2,760 (¥204).
       [
         photos.misread,
         {
@@ -270,7 +243,6 @@ it(
           accountCode: null,
         },
       ],
-      // The milk of the "No receipt" expense: the same shop, date and total.
       [
         photos.duplicate,
         {
@@ -282,8 +254,6 @@ it(
           accountCode: null,
         },
       ],
-      // Another shop whose receipt the model read with the Corner shop's
-      // T-number.
       [
         photos.otherShop,
         {
@@ -295,7 +265,6 @@ it(
           accountCode: "advertising",
         },
       ],
-      // The receipt of the 501st "No receipt" expense of the Bulk Flour shop.
       [
         photos.bulk,
         {
@@ -307,7 +276,6 @@ it(
           accountCode: null,
         },
       ],
-      // A day that the calendar lacks, and a date two years before the books.
       [
         photos.noSuchDay,
         {
@@ -330,8 +298,6 @@ it(
           accountCode: null,
         },
       ],
-      // A known small receipt of the Corner shop that would post, read while
-      // the engine does not answer the list of the duplicate check.
       [
         photos.engineDown,
         {
@@ -343,8 +309,6 @@ it(
           accountCode: null,
         },
       ],
-      // The Corner shop under another spelling of its name, a branch, with
-      // its T-number.
       [
         photos.byNumber,
         {
@@ -373,10 +337,6 @@ it(
     ]);
     network.use(model.handler);
 
-    // 1. The first receipt with the Corner shop's T-number: the shop is
-    //    known by its name, but no earlier entry has the T-number, so the
-    //    filled row waits and names it. The owner compares it with the
-    //    receipt and confirms the row, which makes the T-number known.
     const firstRow = await readRow(
       fixture,
       operator,
@@ -429,11 +389,6 @@ it(
       confirmer: { kind: "person", id: owner.userId },
     });
 
-    // 2. An operator adds a receipt at the Register, paid from the drawer.
-    //    The Corner shop and its T-number are known, the sums agree and the
-    //    total is under ¥10,000: the read posts it as Sous Chef, under the
-    //    rule of D4, with the account of the shop's earlier entry and not
-    //    the model's choice.
     const postedRow = draftOf(
       (await addReceipt(fixture, operator, photos.posted, today, "drawer"))
         .body,
@@ -466,8 +421,6 @@ it(
       ],
     });
 
-    // 3. A shop with no earlier entry: the row fills with the model's
-    //    account and waits for a person.
     const newShopRow = await readRow(
       fixture,
       admin,
@@ -490,7 +443,6 @@ it(
       ],
     });
 
-    // 4. A known shop over the limit, at two rates: filled, waits.
     const overRow = await readRow(
       fixture,
       owner,
@@ -511,7 +463,6 @@ it(
       ],
     });
 
-    // 5. Nobody said who paid: filled, waits for a person to say it.
     const noPayerRow = await readRow(fixture, owner, photos.noPayer, today);
     expect(noPayerRow).toMatchObject({
       state: "waiting",
@@ -521,7 +472,6 @@ it(
       ],
     });
 
-    // 6. An answer that is no read leaves the row as it was.
     const unreadAdded = draftOf(
       (await addReceipt(fixture, owner, photos.unread, today, "drawer")).body,
     );
@@ -538,8 +488,6 @@ it(
       reason: unreadAdded.reason,
     });
 
-    // 7. The checks of the read. Each row fills, waits for a person and
-    //    names the checks that failed; nothing posts.
     const misreadRow = await readRow(
       fixture,
       operator,
@@ -585,9 +533,6 @@ it(
       state: "waiting",
       reason: booksReason("receipt", ["duplicate"]),
     });
-    // Another T-number for the Corner shop, whose earlier entries have
-    // CORNER, a T-number that fails the check digit, and no T-number for
-    // the shop whose entries have one: each waits.
     const otherRow = await readRow(
       fixture,
       owner,
@@ -630,10 +575,6 @@ it(
       ],
     });
 
-    // 7b. The owner corrects the T-numbers. The receipt with another
-    //     T-number of the Corner shop was a misread: the owner clears it on
-    //     the confirm, and the entry has no T-number, so its purchase is
-    //     少額特例 (under ¥10,000), not 適格.
     const otherConfirmed = await books(
       fixture,
       owner,
@@ -671,9 +612,6 @@ it(
         { side: "credit", amount: 432 },
       ],
     });
-    // The owner confirms the receipt with the T-number that fails the check
-    // digit as it was read, then sees the mistake and corrects the live
-    // entry: the replacement has the Corner shop's T-number.
     const digitConfirmed = await books(
       fixture,
       owner,
@@ -739,9 +677,6 @@ it(
       lines: [{ amount: 216, invoiceState: "qualified" }, { amount: 216 }],
     });
 
-    // 8. The Corner shop with another spelling of its name (a branch): its
-    //    T-number finds the shop, so the receipt of two rates posts with the
-    //    account of the shop's earlier entry, not the model's choice.
     const byNumberAdded = draftOf(
       (await addReceipt(fixture, operator, photos.byNumber, today, "drawer"))
         .body,
@@ -778,9 +713,6 @@ it(
       ],
     });
 
-    // 8b. Another shop's receipt with the Corner shop's T-number: the
-    //     earlier entries of the T-number name another shop, so the row
-    //     waits and keeps the model's account, not the Corner shop's.
     const otherShopRow = await readRow(
       fixture,
       operator,
@@ -800,9 +732,6 @@ it(
       ],
     });
 
-    // 8c. The Bulk Flour shop has 500 "No receipt" expenses today and one of
-    //     ¥777. The receipt of that ¥777 is the 501st entry of the shop: the
-    //     duplicate check reads each page and finds it, so the row waits.
     for (let batch = 0; batch < 20; batch += 1)
       await Promise.all(
         Array.from({ length: 25 }, async () => {
@@ -840,9 +769,6 @@ it(
       reason: booksReason("receipt", ["duplicate"]),
     });
 
-    // 8d. A date that the calendar lacks reads as no date, and a date
-    //     before the books drops: each row keeps its own date and the rest
-    //     of the read, and waits.
     const noSuchDayRow = await readRow(
       fixture,
       owner,
@@ -879,11 +805,6 @@ it(
       ],
     });
 
-    // 8e. The engine does not answer the duplicate check (a list of a month
-    //     by T-number or name): the known small receipt that would post
-    //     waits, and its reason says that the earlier entries were not read.
-    //     The fake engine answers only that list with 503; each other call
-    //     reaches the real engine.
     const ledger = env.LEDGER;
     const realFetch = ledger.fetch.bind(ledger);
     const refusedLists: string[] = [];
@@ -931,9 +852,6 @@ it(
       ],
     });
 
-    // 9. The limit of D4 on the Books page: an operator cannot change it.
-    //    An admin sets "Never", and the same known small receipt with who
-    //    paid then fills and waits for a person.
     const limitPath = "/receipt-post-limit";
     expect(await limitOf(fixture, owner)).toBe(10_000);
     const byOperator = await books(fixture, operator, "POST", limitPath, {
@@ -960,7 +878,6 @@ it(
       ],
     });
 
-    // Each read was one model call with the photo and no tools.
     expect(model.reads).toHaveLength(20);
     for (const read of model.reads) {
       expect(read.tools).toBe(0);
@@ -968,10 +885,6 @@ it(
       expect(read.sawAccounts).toBe(true);
     }
 
-    // 10. The owner asks the agent for a limit of ¥5,000 and allows the
-    //    capability that the agent asks for. The card says the change;
-    //    nothing changes until a person confirms it, and an operator cannot
-    //    confirm it. The owner confirms, and the books keep ¥5,000.
     const journey = installScriptedModel({
       LIMITFIVE: {
         tool: "ledger_receipt_limit_set",
@@ -1050,14 +963,12 @@ it(
   },
 );
 
-/** The limit of D4 that the Books page shows. */
 async function limitOf(fixture: MemoryFixture, person: Member) {
   const books = await view(fixture, person);
   if (books.state !== "set_up") throw new Error("The books are not set up.");
   return books.receiptPostLimit;
 }
 
-/** Adds a receipt and waits until the read filled its row. */
 async function readRow(
   fixture: MemoryFixture,
   person: Member,
@@ -1089,10 +1000,6 @@ async function entryOfSource(
   );
 }
 
-/**
- * A model that answers each receipt read by its photo, and records what each
- * read sent: the tools, the photo and the list of accounts.
- */
 function readingModel(answers: readonly [Uint8Array, unknown][]) {
   const keyed = answers.map(([bytes, answer]) => ({
     photo: encodeBase64(bytes),

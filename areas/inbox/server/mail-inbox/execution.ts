@@ -57,6 +57,5 @@ export async function fetchSessionConnectorMail(
     !(await isSessionMailExecutionActive(sql, scope, globalDatabase, execution))
   )
     throw new Error("session_execution_authority_inactive");
-  // The caller settles issued effects before checking protected release.
   return fetcher(request, init);
 }

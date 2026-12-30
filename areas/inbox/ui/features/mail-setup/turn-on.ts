@@ -18,13 +18,6 @@ import {
   type MailboxSetupTransport,
 } from "./run";
 
-/**
- * Makes the changes that the mailbox's setup names. With `accepted`, it
- * records that the person accepted the reviewed model's data terms. With
- * `turnOn`, it then turns the mailbox on with the server's default limits.
- * It turns on only when no requirement is missing. The Integrations page
- * and the Inbox both turn a mailbox on through here.
- */
 export async function setUpMailbox(
   transport: MailboxSetupTransport,
   target: MailboxSetupTarget,
@@ -43,7 +36,6 @@ export async function setUpMailbox(
   ).catch(rethrow);
   let modelAccepted = setup.model.kind === "approved";
   if (setup.model.kind === "consent_needed" && accepted !== null) {
-    // The person accepts only the terms that the page showed.
     if (!sameModelReview(setup.model.review, accepted))
       throw new ControlApiError(text.modelChanged, "unknown");
     await transport
@@ -74,10 +66,6 @@ function requirementIsMissing(requirement: MailboxSetupRequirement): boolean {
   return requirement.state === "missing";
 }
 
-/**
- * Says why a setup stopped, in words the person can act on. The changes
- * before the one that failed stay, and the next press continues from there.
- */
 function rethrowMailboxSetupProblem(language: Language, error: unknown): never {
   const text = setupText(language);
   if (!(error instanceof ControlApiError))
@@ -86,7 +74,6 @@ function rethrowMailboxSetupProblem(language: Language, error: unknown): never {
       "unknown",
     );
   const code = isRecord(error.details) ? error.details.error : null;
-  // The account authority admits an agent only for a manager of the account.
   if (code === "scope_forbidden")
     throw new ControlApiError(text.scopeForbidden, error.kind, error.details);
   if (code === "mailbox_model_changed" || code === "mailbox_model_not_reviewed")

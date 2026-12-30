@@ -58,10 +58,6 @@ export function matchOutsideAppsRoute(
   return null;
 }
 
-/**
- * `/mcp/{organisation}` for an AI app outside Pantry, with its sign-in. The
- * metadata is the same for each well-formed id, and reads no record.
- */
 export async function handleOutsideAppsRoute(
   request: Request,
   env: Env,
@@ -103,7 +99,6 @@ export async function handleOutsideAppsRoute(
   }
 }
 
-/** A web page of another site is no app. An app outside a browser sends no origin. */
 function fromAnotherSite(
   request: Request,
   env: Pick<Env, "PANTRY_PUBLIC_ORIGIN">,
@@ -114,7 +109,6 @@ function fromAnotherSite(
   );
 }
 
-/** The resource of one shop: its metadata, the check of a token and the tools. */
 async function serveShop(
   request: Request,
   env: Env,

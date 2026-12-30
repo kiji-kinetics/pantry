@@ -12,7 +12,7 @@ Connects to: [KIT-05 — Sell-outs and the bake plan](specs/areas/kitchen/05-sel
 [Plan 102 — Hours and roster](plan-102-hours-and-roster.md),
 [INB-01 — One Inbox](specs/areas/inbox/01-one-inbox.md),
 [BRN-01 — Brain](specs/areas/brain/01-brain.md), and
-[Plan 89 — Outside-written content](history/plan-89-outside-written-content.md).
+Plan 89 — Outside-written content.
 
 Owner: three parts. Integrations (`areas/integrations`) owns the review source
 configuration, scraper adapter and D1 tables. Inbox (`areas/inbox`) or Café (`areas/cafe`)

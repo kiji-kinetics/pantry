@@ -260,8 +260,6 @@ function nativeCellTrack(
   );
 }
 
-// A failure holds the cell, and a failed handler's baker, until an assumed
-// recovery releases them or the run ends.
 type HoldSpan = Readonly<{
   id: string;
   start: number;
@@ -358,8 +356,6 @@ function renderHold(end: number, hold: HoldSpan): React.ReactNode {
   );
 }
 
-// An outage postpones new work but lets running work finish, so it marks the
-// lane beneath its tasks.
 function outageBar(run: Run, affected: boolean): React.ReactNode {
   const outage = run.faults.outage;
   if (!affected || outage === null || outage.start >= run.end) return null;

@@ -35,14 +35,9 @@ import {
 import { eraseUnregisteredActorState } from "../unregistered-actor-erasure";
 
 interface PlacedActorOptions {
-  /**
-   * Whether the actor keeps an execution barrier: the export closes its
-   * execution admission before the state is copied.
-   */
   readonly executionBarrier: boolean;
 }
 
-/** What an export copies beside the actor's SQL state. */
 export interface PlacedActorExportSource {
   readonly referencedR2Keys: readonly string[];
 }
@@ -52,15 +47,6 @@ const NO_ARCHIVE_KEYS: Result<readonly string[], ActorExportError> = {
   value: [],
 };
 
-/**
- * The placement lifecycle that every placed actor shares (Refactor 10, step
- * 2): activation, relocation readiness, export, import and erasure. The RPC
- * names are the same as before; workerd serves an RPC method that a class
- * inherits (scripts/refactor-10/step-2-rpc-spike).
- *
- * An actor gives only its state hooks. The export envelope and its version
- * belong to actor-export.ts and do not change here.
- */
 export abstract class PlacedActor<
   Quiesced = unknown,
 > extends DurableObject<Env> {
@@ -73,28 +59,18 @@ export abstract class PlacedActor<
       createActorExecutionBarrierSchema(ctx.storage.sql);
   }
 
-  /** Whether this actor accepts the activation's identity and schema. */
   protected abstract acceptsActivation(input: ActorActivationRequest): boolean;
 
-  /**
-   * Stops the actor's own work for an export. The export copies the state
-   * only after every admitted call has settled.
-   */
   protected abstract quiesceForExport(
     expectedFenceToken: ActorFenceToken,
   ): Promise<Result<Quiesced, ActorExportError>>;
 
-  /**
-   * The archive objects that the actor's state names. Relocation readiness
-   * checks that each one exists.
-   */
   protected async referencedArchiveKeys(): Promise<
     Result<Iterable<string>, ActorExportError>
   > {
     return NO_ARCHIVE_KEYS;
   }
 
-  /** Prepares the state after the quiesce and names what the export copies. */
   protected async prepareExport(
     _quiesced: Quiesced,
   ): Promise<Result<PlacedActorExportSource, ActorExportError>> {
@@ -103,15 +79,10 @@ export abstract class PlacedActor<
     return { ok: true, value: { referencedR2Keys: [...keys.value] } };
   }
 
-  /** The SQL migration that an import of an older export applies. */
   protected importSqlMigration(): ActorImportSqlMigration | undefined {
     return undefined;
   }
 
-  /**
-   * Runs before the actor's storage is emptied, and returns the work that runs
-   * after a successful erasure (for state that the actor holds elsewhere).
-   */
   protected async prepareErasure(): Promise<() => Promise<void>> {
     return async () => {};
   }
@@ -179,7 +150,6 @@ export abstract class PlacedActor<
     });
   }
 
-  /** Empties this Actor when no registry names it. */
   async eraseUnregisteredState() {
     const after = await this.prepareErasure();
     const erased = await eraseUnregisteredActorState(

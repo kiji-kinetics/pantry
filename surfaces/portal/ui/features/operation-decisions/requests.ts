@@ -6,7 +6,6 @@ import { isRecord } from "@kiji-kinetics/std";
 
 export { answerOperationCard } from "@kiji-kinetics/control/portal/operation-client";
 
-/** The operations that wait for this person, from the one read (FND-06). */
 export async function readWaitingOperations(
   organisationId: string,
   signal: AbortSignal,

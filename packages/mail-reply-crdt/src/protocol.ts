@@ -16,7 +16,6 @@ import {
 import { exhaustiveList, isPositiveInteger } from "@kiji-kinetics/std";
 
 const MAIL_REPLY_PROTOCOL = "mail_reply_sync.v1";
-/** A sync response carries the whole state and a state vector in base64. */
 export const FRAME_LIMIT = snapshotFrameLimit(UPDATE_LIMIT, STATE_VECTOR_LIMIT);
 
 type RoomCode = "source_unavailable" | "draft_closed";
@@ -29,10 +28,6 @@ export type DraftClientMessage = SyncClientMessage<
   MailReplyUpdate
 >;
 
-/**
- * `savedVersion` is the Gmail reply version that the room's text started
- * from or last saved. `unsaved` is true when the text differs from it.
- */
 export type MailReplyRoomMetadata = Readonly<{
   savedVersion: number;
   unsaved: boolean;

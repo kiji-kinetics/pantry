@@ -135,7 +135,6 @@ describe("terminal assignment store", function assignmentStoreSuite() {
       }),
       now: 2,
     });
-    // An attempt dispatched under the old revision still needs its binding.
     const earlier = await readTerminalAssignmentRevision(
       db,
       ORGANISATION,
@@ -146,9 +145,6 @@ describe("terminal assignment store", function assignmentStoreSuite() {
       kind: "paired_physical",
       providerDeviceId: "device_1",
     });
-    // Readable is not the same as authorised. The replaced assignment records
-    // its own retirement, so it can still bind settlement evidence for the
-    // payment it took, but it can no longer start a new collection.
     expect(earlier.ok && earlier.value.state).toEqual({
       kind: "retired",
       reason: "replaced",
@@ -195,7 +191,6 @@ describe("terminal assignment store", function assignmentStoreSuite() {
       ok: false,
       error: { code: "terminal_assignment_not_found" },
     });
-    // Retiring twice is not a second retirement.
     expect(
       await retireTerminalAssignment({
         db,
@@ -207,9 +202,6 @@ describe("terminal assignment store", function assignmentStoreSuite() {
       }),
     ).toBe(false);
 
-    // The stored assignment records the retirement too, so reading the exact
-    // revision an in-flight collection was dispatched under cannot hand back
-    // payment authority the operator has withdrawn.
     const stored = await readTerminalAssignmentRevision(
       db,
       ORGANISATION,
@@ -233,7 +225,6 @@ describe("terminal assignment store", function assignmentStoreSuite() {
         organisationId: ORGANISATION,
         assignment: {
           ...assignment(),
-          // Bypass the contract parser to prove the DDL also refuses it.
           target: { kind: "sandbox_simulated", testDeviceId: "test_device" },
         } as TerminalAssignment,
         now: 1,

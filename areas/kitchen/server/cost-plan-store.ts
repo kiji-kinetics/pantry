@@ -136,12 +136,6 @@ export async function readOrganisationCostPlan(
   };
 }
 
-/**
- * A save of D1 rows that the caller applies in one batch. `saved` means the
- * rows already hold the values, so a repeat gives the saved result and writes
- * nothing. `write` holds a guard that fails the whole batch when another save
- * changed the rows after this read, and the statements that write them.
- */
 export type PreparedRowSave<T> =
   | Readonly<{ kind: "saved"; value: T }>
   | Readonly<{
@@ -191,7 +185,6 @@ export async function saveOrganisationCostPlan(
   return { ok: true, ...prepared.save.value };
 }
 
-/** Checks a plan save against the saved plan and builds its statements. */
 export async function prepareOrganisationCostPlanSave(
   input: CostPlanSaveInput,
 ): Promise<CostPlanPrepareResult> {
@@ -237,7 +230,6 @@ export async function prepareOrganisationCostPlanSave(
     }
   }
   for (const incoming of input.products) {
-    // A write that does not name the sensitivity keeps the saved one (Plan 109).
     const keptSensitivity =
       incoming.priceSensitivity === undefined
         ? current.products.find(
@@ -267,7 +259,6 @@ export async function prepareOrganisationCostPlanSave(
 
   const expected = input.expectedPlanRevision;
   if (current.revision !== expected) {
-    // A repeat of a save that already applied gives the saved plan.
     if (
       current.revision !== null &&
       current.revision === (expected ?? 0) + 1 &&
@@ -370,10 +361,6 @@ export async function prepareOrganisationCostPlanSave(
   };
 }
 
-/**
- * A statement that fails its batch when `condition` is false, so that no
- * write of the batch applies. The value of `code` names the reason in a log.
- */
 function batchGuard(
   db: OrganisationDatabase,
   condition: string,
@@ -645,13 +632,11 @@ type LotCostSaveInput = Readonly<{
   knownLotsById?: KnownLotsById;
 }>;
 
-/** The stock item and the base unit of each lot that can carry an invoice cost. */
 type KnownLotsById = ReadonlyMap<
   string,
   Readonly<{ inventoryItemId: string; baseUnit: CostUnit }>
 >;
 
-/** The lots of the snapshot whose stock item is not a finished good. */
 export function knownLotsOfSnapshot(
   snapshot: CommerceStockSnapshot,
 ): KnownLotsById {
@@ -702,7 +687,6 @@ export async function saveOrganisationLotInvoiceCost(
   return { ok: true, ...prepared.save.value };
 }
 
-/** Checks a lot invoice cost against its lot and saved row, and builds its statement. */
 export async function prepareOrganisationLotInvoiceCostSave(
   input: LotCostSaveInput,
 ): Promise<LotCostPrepareResult> {
@@ -749,7 +733,6 @@ export async function prepareOrganisationLotInvoiceCostSave(
   const expected = write.expectedRevision;
   const currentRevision = existing?.revision ?? null;
   if (currentRevision !== expected) {
-    // A repeat of a save that already applied gives the saved cost.
     if (
       existing !== null &&
       existing.revision === (expected ?? 0) + 1 &&

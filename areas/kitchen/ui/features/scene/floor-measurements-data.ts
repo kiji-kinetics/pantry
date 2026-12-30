@@ -32,9 +32,7 @@ export function setShowFloorMeasurements(next: boolean): void {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(MEASUREMENTS_STORAGE_KEY, String(next));
-    } catch {
-      // Ignore storage write failures in restricted environments.
-    }
+    } catch {}
   }
   for (const listener of measurementListeners) listener();
 }
@@ -66,21 +64,16 @@ export type DimensionKind =
 export type DimensionLine = Readonly<{
   id: string;
   kind: DimensionKind;
-  /** Baseline endpoints on the measured edge (metres). */
   ax: number;
   az: number;
   bx: number;
   bz: number;
-  /** Offset endpoints of the dimension line (metres). */
   p1x: number;
   p1z: number;
   p2x: number;
   p2z: number;
-  /** Elevation for 3D rendering (metres). */
   y: number;
-  /** Measured span in millimetres. */
   mm: number;
-  /** Formatted architectural label, e.g. "1200mm". */
   label: string;
 }>;
 
@@ -330,7 +323,6 @@ function computeSelectedGaps(
   const obstacles = buildObstacleBoxes(spec, appliances, selected.id);
   const lines: DimensionLine[] = [];
 
-  // Probe -X (west), +X (east), -Z (north), +Z (south)
   const directions = [
     { key: "west", axis: "x" as const, sign: -1 as const },
     { key: "east", axis: "x" as const, sign: 1 as const },
@@ -468,7 +460,6 @@ function computeAisleClearances(
       if (b === undefined) continue;
       if (selectedId !== null && b.id === `appliance:${selectedId}`) continue;
 
-      // Horizontal aisle (along X)
       const zOverlap = segmentOverlap(a.box.z0, a.box.z1, b.box.z0, b.box.z1);
       if (zOverlap !== null && zOverlap[1] - zOverlap[0] >= 0.34) {
         const gap =
@@ -509,7 +500,6 @@ function computeAisleClearances(
         }
       }
 
-      // Vertical aisle (along Z)
       const xOverlap = segmentOverlap(a.box.x0, a.box.x1, b.box.x0, b.box.x1);
       if (xOverlap !== null && xOverlap[1] - xOverlap[0] >= 0.34) {
         const gap =
@@ -568,11 +558,6 @@ function computeAisleClearances(
   return accepted.map((c) => c.line);
 }
 
-/**
- * Computes CAD-style architectural dimension lines for walls, doorways,
- * built-in sinks/chases, placed benches/appliances/furnishings, and key
- * walkway clearances. Pure and deterministic for both 3D WebGL and 2D SVG.
- */
 export function computeFloorMeasurements(
   input: FloorMeasurementInput,
 ): readonly DimensionLine[] {
@@ -584,19 +569,16 @@ export function computeFloorMeasurements(
   const allSceneObstacles = buildObstacleBoxes(spec, input.appliances);
   const allWallAndFurnitureBoxes = allSceneObstacles.map((o) => o.box);
 
-  // 1. Exterior walls & interior partitions
   let hasFullNorthWall = false;
   let hasFullWestWall = false;
 
   for (const wall of spec.walls) {
-    // Skip very low glazing sills — storefront windows carry their own span.
     if (wall.height < 0.35) continue;
     const dx = wall.x1 - wall.x0;
     const dz = wall.z1 - wall.z0;
     const length = Math.hypot(dx, dz);
     if (length < MIN_WALL_LENGTH_M) continue;
 
-    // Check if an exterior wall already covers the exact outer room span.
     const isHorizontal = Math.abs(dz) < 0.04;
     const isVertical = Math.abs(dx) < 0.04;
     if (
@@ -642,7 +624,6 @@ export function computeFloorMeasurements(
         nx = -leftNx;
         nz = -leftNz;
       } else if (!leftInside && !rightInside) {
-        // Fallback: push outward from room center
         const dot = midX * leftNx + midZ * leftNz;
         if (dot < 0) {
           nx = -leftNx;
@@ -684,7 +665,6 @@ export function computeFloorMeasurements(
     if (dim !== null) lines.push(dim);
   }
 
-  // 2. Overall room bounding width & depth (outer chain, deduplicated if full wall exists)
   if (!hasFullNorthWall) {
     const northRoom = makeDimension(
       `room:${spec.id}:width`,
@@ -714,7 +694,6 @@ export function computeFloorMeasurements(
     if (westRoom !== null) lines.push(westRoom);
   }
 
-  // 3. Doorway & storefront window openings
   for (const door of spec.doors) {
     if (door.width < MIN_OPENING_WIDTH_M) continue;
     const closedAngle =
@@ -782,7 +761,6 @@ export function computeFloorMeasurements(
     if (dim !== null) lines.push(dim);
   }
 
-  // Build wall/column obstacle boxes for choosing the cleanest open side of fixtures & benches
   const wallObstacles: Box2D[] = [
     ...spec.walls.map(wallBoundingBox),
     ...spec.columns.map((c) => ({
@@ -793,7 +771,6 @@ export function computeFloorMeasurements(
     })),
   ];
 
-  // 4. Built-in sink counters & structural chases
   for (const fixture of spec.fixtures) {
     if (fixture.kind !== "sink-counter") continue;
     const x0 = Math.min(fixture.x0, fixture.x1);
@@ -886,7 +863,6 @@ export function computeFloorMeasurements(
     }
   }
 
-  // 5. Placed benches, counters, vitrines & appliances (width & depth along open edges)
   const selectedId = input.selectedId ?? null;
   let selectedAppliance: MeasuredAppliance | null = null;
 
@@ -898,7 +874,6 @@ export function computeFloorMeasurements(
     const hw = fp.halfWidth;
     const hd = fp.halfDepth;
 
-    // Local axes in world XZ: u = +localX, v = +localZ
     const ux = Math.cos(app.rotY);
     const uz = -Math.sin(app.rotY);
     const vx = Math.sin(app.rotY);
@@ -910,7 +885,6 @@ export function computeFloorMeasurements(
       app.id,
     ).map((o) => o.box);
 
-    // Choose open side for width (+v vs -v)
     const plusV = rotatedCorner(app.x, app.z, app.rotY, 0, hd + 0.28);
     const minusV = rotatedCorner(app.x, app.z, app.rotY, 0, -(hd + 0.28));
     const usePlusV =
@@ -932,7 +906,6 @@ export function computeFloorMeasurements(
     );
     if (widthDim !== null) lines.push(widthDim);
 
-    // Choose open side for depth (+u vs -u)
     const plusU = rotatedCorner(app.x, app.z, app.rotY, hw + 0.28, 0);
     const minusU = rotatedCorner(app.x, app.z, app.rotY, -(hw + 0.28), 0);
     const usePlusU =
@@ -955,15 +928,12 @@ export function computeFloorMeasurements(
     if (depthDim !== null) lines.push(depthDim);
   }
 
-  // 6. Live 4-way clearance gaps for the selected/dragged bench or appliance
   if (selectedAppliance !== null) {
     lines.push(
       ...computeSelectedGaps(spec, selectedAppliance, input.appliances),
     );
   }
 
-  // 7. Ambient key aisle clearances between counters/benches & opposing walls
-  // Skip any ambient clearance whose label midpoint sits directly on an existing dimension label.
   const existingMidpoints = lines.map((d) => ({
     x: (d.p1x + d.p2x) * 0.5,
     z: (d.p1z + d.p2z) * 0.5,

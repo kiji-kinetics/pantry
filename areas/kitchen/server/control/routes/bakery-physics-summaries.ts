@@ -41,10 +41,6 @@ export function matchBakeryPhysicsSummariesRoute(
   }
 }
 
-/**
- * Records Step 4 physics operation summaries produced by an operator's browser
- * run so headless agent schedule runs can reuse verified durations and events.
- */
 export async function handleBakeryPhysicsSummariesRoute(
   request: Request,
   env: Env,

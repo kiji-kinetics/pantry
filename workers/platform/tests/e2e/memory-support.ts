@@ -46,7 +46,6 @@ import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/
 const CUTOFF_INSTRUCTION =
   "Remember that our primary supplier closes next-day orders at noon Sydney time.";
 
-/** One person of the fixture Organisation, with their control session. */
 export type Member = OrganisationClient &
   Readonly<{
     organisationId: OrganisationId;
@@ -57,15 +56,9 @@ export type Member = OrganisationClient &
 export type MemoryFixture = Readonly<{
   organisationId: OrganisationId;
   organisation: OrganisationActorStub;
-  /** The owner. */
   author: Member;
-  /** A second administrator. */
   reviewer: Member;
-  /** A member whose role carries no context access. */
   viewer: Member;
-  /**
-   * A person with a valid control session and no role in the Organisation.
-   */
   outsider: Member;
   route: ModelRoute;
   paths: ReturnType<typeof controlPaths>;
@@ -83,20 +76,12 @@ export function controlPaths(organisationId: OrganisationId) {
   } as const;
 }
 
-/**
- * An active Organisation with a published policy and a simulated model. Each
- * control request of its people passes Pantry's access check.
- */
 export async function installMemoryFixture(): Promise<MemoryFixture> {
   const owner = await commerceClient("memory-owner");
   const organisationId = await commerceWorkspace(owner, "Memory journeys");
   return chatFixture(organisationId, owner);
 }
 
-/**
- * The people, the model route and the activation of the fixture for an
- * Organisation that a journey made itself, such as a café with Square.
- */
 export async function chatFixture(
   organisationId: OrganisationId,
   owner: Awaited<ReturnType<typeof commerceClient>>,
@@ -143,7 +128,6 @@ export async function chatFixture(
   };
 }
 
-/** A new member of the fixture's Organisation with this role. */
 export async function joinMember(
   organisationId: OrganisationId,
   subject: string,
@@ -183,7 +167,6 @@ async function member(
   };
 }
 
-/** A control request of one person: a read when `body` is null. */
 export function post(
   user: Pick<Member, "session">,
   path: string,
@@ -247,7 +230,6 @@ export async function instruct(
   }
 }
 
-/** The conversation as its owner's store row holds it. */
 export async function storedConversation(
   user: Member,
   conversationId: ConversationId,
@@ -263,7 +245,6 @@ export async function storedConversation(
   );
 }
 
-/** The accepted Case entry holding the instruction, with its recorded label. */
 export function instructionEntry(user: Member, conversationId: ConversationId) {
   return caseEntry(
     user,
@@ -334,10 +315,6 @@ export async function list(user: Member): Promise<readonly MemoryView[]> {
   return parseMemoryListResponse(await response.json(), entityRefOrNull);
 }
 
-/**
- * What waits for one person's decision, with the response as it was sent, so
- * that the answers to two people can be compared whole.
- */
 export async function brainSummary(
   user: Member,
 ): Promise<Readonly<{ text: string; summary: BrainSummary }>> {

@@ -1,9 +1,3 @@
-// The statements of Japan for a small shop (Plan 113 phase 2): the balance
-// sheet (貸借対照表) and the profit and loss statement (損益計算書) of a
-// company, in the order of 会社計算規則, and the same sums for a sole
-// proprietor. A line is a sum of accounts of the chart template; an account
-// that a person added counts in the `rest` line of its kind. The engine
-// reads the layout through the `jp` pack.
 import type { LedgerBooksForm, LedgerSide } from "../records.ts";
 import type {
   LedgerStatementLayout,
@@ -270,8 +264,6 @@ const COMPANY_EQUITY: readonly LedgerStatementLayoutLine[] = [
   ),
 ];
 
-// A sole proprietor: 元入金 with 事業主借 and 事業主貸, and the profit of the
-// year before the blue return deduction.
 const SOLE_PROPRIETOR_EQUITY: readonly LedgerStatementLayoutLine[] = [
   heading("net_assets", "資本の部", "Capital", 0),
   line("owner_capital", "元入金", "Owner's capital", 2, "credit", [
@@ -439,7 +431,6 @@ function incomeLines(
   ];
 }
 
-/** The statement layout of the `jp` pack for one form of books. */
 export function jpStatementLayout(
   form: LedgerBooksForm,
 ): LedgerStatementLayout {

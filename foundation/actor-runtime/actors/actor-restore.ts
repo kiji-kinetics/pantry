@@ -156,7 +156,6 @@ type LiveActorRestore = Exclude<
   { readonly status: "complete" | "quarantined" | "abandoned" }
 >;
 
-/** An abandoned restore and the recovery relocation that replaced its source. */
 type ActorRestoreAbandonment = {
   readonly restore: VariantBy<ActorRestore, "status", "abandoned">;
   readonly recovery: ActorRelocation;
@@ -278,7 +277,6 @@ export async function startActorRestore(input: {
   if (!activePlacement.ok) {
     return activePlacement;
   }
-  // One open move for each Organisation: a relocation holds the placement.
   const openRelocation = await placementMoveOpenOfOtherKind(
     input.env.DB,
     input.manifest.organisationId,
@@ -338,7 +336,6 @@ export async function startActorRestore(input: {
   });
 
   if (!record.ok) {
-    // A relocation that started since the check above holds the placement.
     const open = await placementMoveOpenOfOtherKind(
       input.env.DB,
       input.manifest.organisationId,
@@ -571,14 +568,6 @@ export async function resumeActorRestore(input: {
     : completed;
 }
 
-/**
- * The operator's exit from a restore that cannot finish: a quarantine after
- * the freeze, or an import that stopped. The restore is abandoned and its
- * target released; the frozen source is never reopened. A recovery
- * relocation moves the source to a new epoch in the source's cell and
- * publishes it, so the Organisation has an active placement again. A repeat
- * call resumes the recovery.
- */
 export async function abandonActorRestore(input: {
   readonly env: RestoreBindings;
   readonly restoreId: ActorRestoreId;
@@ -613,7 +602,6 @@ export async function abandonActorRestore(input: {
   const restore = abandoned.value.restore;
   if (restore.status !== "abandoned")
     return { ok: false, error: { code: "restore_conflict" } };
-  // The abandoned target epoch in its cell follows the global row.
   const target = await readPlacementByEpoch(
     input.env.DB,
     restore.organisationId,
@@ -920,11 +908,6 @@ async function validateRestoreInventory(input: {
   return { ok: true, value: null };
 }
 
-/**
- * The Organisation's registry entries in a cell, without the entries of an
- * abandoned epoch. An abandoned move left them behind, and its fence admits
- * nothing, so a restore after an abandoned one finds the cell clean.
- */
 async function listRestoreRegistryEntries(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

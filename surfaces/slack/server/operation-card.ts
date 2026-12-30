@@ -20,14 +20,6 @@ import {
   type DecisionCardButton,
 } from "./decision-card";
 
-/**
- * The one Slack card of an operation that waits for a person (FND-12). The
- * delivery names the decision, and the card is made from the stored decision
- * at the time of the post, so its values and its buttons are of one digest.
- * The answer updates this card, from Slack or from the Portal.
- */
-
-/** A press on the card. Its value names the decision and the digest. */
 export const SLACK_OPERATION_ALLOW_ACTION = "operation_allow";
 export const SLACK_OPERATION_REFUSE_ACTION = "operation_refuse";
 
@@ -36,7 +28,6 @@ export type OperationCardStep = OperationEnd | "values_changed";
 const CARD_DELIVERY =
   /^delivery_operation_card_(?:([0-9a-z]{1,12})_)?([0-9a-f]{32})$/u;
 
-/** `waiting` is the first post of a card; each other step updates it. */
 export function operationCardDeliveryId(
   requestId: string,
   step: string,
@@ -46,13 +37,11 @@ export function operationCardDeliveryId(
     : `delivery_operation_card_${step}_${requestId}`;
 }
 
-/** The decision of a card's delivery, or null for another delivery. */
 export function operationOfDelivery(deliveryId: string): string | null {
   const id = CARD_DELIVERY.exec(deliveryId)?.[2];
   return id === undefined ? null : `dec_${id}`;
 }
 
-/** The first post that this delivery updates, or null. */
 export function operationNoticeOfUpdate(deliveryId: string): string | null {
   const match = CARD_DELIVERY.exec(deliveryId);
   return match?.[1] === undefined || match[2] === undefined
@@ -62,7 +51,6 @@ export function operationNoticeOfUpdate(deliveryId: string): string | null {
 
 const CARD_VALUE = /^(dec_[0-9a-f]{32})\.([0-9a-f]{64})$/u;
 
-/** The card of a press, from the value of its button. */
 export function parseOperationCardValue(
   value: unknown,
 ): OperationCardId | null {
@@ -72,7 +60,6 @@ export function parseOperationCardValue(
     : { decisionId: match[1], digest: match[2] };
 }
 
-/** The blocks of a card as the decision is now; null when it is gone. */
 export async function operationCardBlocks(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -90,9 +77,6 @@ export async function operationCardBlocks(
       ? null
       : operationDecider.use().registry.find(decision.operation);
   if (decision === null || operation === null) return null;
-  // Text that a person wrote does not go into a thread by this path: no exit
-  // check read it for the people of the thread (FND-07). Nobody allows what
-  // they cannot see, so such a card opens the Portal.
   const complete = decision.facts.every((fact) => fact.written !== true);
   return decisionCardBlocks(
     cardText(operation, decision, complete),

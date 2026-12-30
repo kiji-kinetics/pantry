@@ -71,10 +71,6 @@ function commerceFail(
   return { ok: false, failure: { kind: "commerce", error } };
 }
 
-/**
- * The failure of a command. Commerce refused it (nothing changed), or it got
- * no certain answer: then nobody knows if the sale changed.
- */
 function commandFail(error: CommerceClientError): CounterRegisterResult<never> {
   const refusedByCommerce =
     error.kind === "rejected" ||
@@ -84,7 +80,6 @@ function commandFail(error: CommerceClientError): CounterRegisterResult<never> {
     : { ok: false, failure: { kind: "commerce", error, sent: true } };
 }
 
-/** The DeviceFleetActor of one counter location: its terminal and printer. */
 export function counterLocationFleet(
   deps: CounterRegisterDeps,
   locationId: string,
@@ -92,16 +87,10 @@ export function counterLocationFleet(
   return deviceFleetStub(deps.env, deps.scope, locationId);
 }
 
-/**
- * Load everything the Café › Register screen needs in one round trip:
- * published menu sections/items/modifiers, active counter POS policy,
- * bound terminal readiness (Square or GMO stera), and open pickup queue.
- */
 export async function loadCounterRegisterSnapshot(
   deps: CounterRegisterDeps,
   requestedLocationId?: string | null,
 ): Promise<CounterRegisterResult<CounterRegisterSnapshot>> {
-  // The catalog and the menus; neither read holds the shop's orders.
   const [commerce, foodService, marks, queue, library] = await Promise.all([
     deps.client.readMerchantCatalog(deps.merchantId),
     deps.client.readFoodServiceSnapshot(deps.merchantId),
@@ -156,7 +145,6 @@ export async function loadCounterRegisterSnapshot(
     policy?.catalogScope.kind === "published_menu"
       ? policy.catalogScope.menuId
       : CAFE_MENU_ID;
-  // A failed photo read leaves the keys without photos.
   const commerceBase = deps.env.COMMERCE_BASE_URL;
   const photos: ProductPhotoMap =
     library.ok && commerceBase !== undefined
@@ -375,8 +363,6 @@ export async function collectCounterSalePayment(
     });
   }
 
-  // For GMO stera LAN gateway terminals, dispatch the payment request through
-  // the location's DeviceFleetActor (which enforces single-terminal exclusivity).
   if (
     collected.value.session.kind === "gateway_terminal_checkout" &&
     binding.value.provider === "gmo_stera"
@@ -438,7 +424,6 @@ export async function reconcileCounterSale(
   return buildCounterSaleView(deps, reconciled.value);
 }
 
-/** The Square Point of Sale app's answer, as the Register's callback page read it. */
 export type CounterSaleHandoffResult = Readonly<{
   paymentAttemptId: string;
   handoffReference: string;
@@ -448,11 +433,6 @@ export type CounterSaleHandoffResult = Readonly<{
   errorCode: string | null;
 }>;
 
-/**
- * Hands the Square Point of Sale app's answer to Commerce, which reads the
- * order and the payment from Square before it places the order (Plan 90
- * Phase 3B). A refused answer changes nothing.
- */
 export async function recordCounterSaleHandoffResult(
   deps: CounterRegisterDeps,
   input: Readonly<{ checkoutId: string; result: CounterSaleHandoffResult }>,
@@ -811,7 +791,6 @@ async function resolvePlacedCounterSale(
   });
 }
 
-/** The merchant revision that a command names; it reads no order. */
 async function readMerchantRevision(
   deps: CounterRegisterDeps,
 ): Promise<CounterRegisterResult<number>> {
@@ -819,7 +798,6 @@ async function readMerchantRevision(
   return read.ok ? ok(read.value.merchantRevision) : commerceFail(read.error);
 }
 
-/** The order of a counter sale, with its payment and pickup fulfillment. */
 async function readSaleRecords(
   deps: CounterRegisterDeps,
   orderId: string,
@@ -948,7 +926,6 @@ function refundStateOf(
   return "none";
 }
 
-/** What the Register shows: the catalog and the food-service menus. */
 type RegisterCatalog = Readonly<{
   commerce: CommerceMerchantCatalogV1;
   foodService: CommerceFoodServiceSnapshotV1;
@@ -1102,7 +1079,6 @@ async function readRegisterTerminal(
   );
 }
 
-/** The counter's terminal; `block` says why it cannot take a card now. */
 function describeAssignedTerminal(
   assignment: TerminalAssignment,
   block: CounterCardBlock | null,
@@ -1142,10 +1118,6 @@ function emptyTerminal(blockedReason: string): CounterRegisterTerminal {
   };
 }
 
-/**
- * True when the sale records the end of a terminal collection: the payment
- * for a capture, the decline for a decline or a cancel.
- */
 export function counterSaleRecordsCollection(
   sale: CommerceCounterSaleV1,
   record: Readonly<{

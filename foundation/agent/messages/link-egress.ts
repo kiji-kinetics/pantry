@@ -18,7 +18,6 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-/** Cloudflare's resolver, reached over DoH so no ambient DNS config applies. */
 const DOH_ENDPOINT = "https://cloudflare-dns.com/dns-query";
 const DOH_TIMEOUT_MS = 5_000;
 const MESSAGE_LINK_FETCH_ENDPOINT = "http://container/v1/fetch";
@@ -26,7 +25,6 @@ const MAX_FETCH_REQUEST_BYTES = 16 * 1024;
 const MAX_FETCH_ENVELOPE_BYTES = 7 * 1024 * 1024;
 const MAX_HEADER_VALUE_BYTES = 8 * 1024;
 
-/** A DoH answer type we can turn into an address. */
 const RECORD_A = 1;
 const RECORD_AAAA = 28;
 
@@ -75,13 +73,6 @@ export function createWorkerMessageLinkEgress(
   };
 }
 
-/**
- * The name of the link-fetch Actor that serves the organisations of one
- * region. A Durable Object stays in the region where Cloudflare creates it,
- * and a location hint counts only on the first call of a name. So the name
- * holds the hint, and each hint has its own object next to the Sessions that
- * call it. The Actor stores nothing of an organisation.
- */
 function messageLinkFetchObjectName(
   placement: Pick<OrganisationPlacement, "locationHint">,
 ): string {
@@ -97,8 +88,6 @@ async function resolveHostname(
     throw new Error("message_link_deadline_expired");
   }
 
-  // A literal address needs no lookup, and asking a resolver for one would
-  // invite an answer that disagrees with what was written.
   if (isAddressLiteral(hostname)) {
     return [stripBrackets(hostname)];
   }
@@ -168,9 +157,6 @@ async function fetchValidatedLink(
     }
 
     if (!response.ok) {
-      // The service reserves 413 for a response that exceeded maxBytes. Its
-      // separate request envelope limit is also 413, so retain request_failed
-      // for an oversized request body instead of misreporting it as page data.
       if (response.status === 413 && requestBytes <= MAX_FETCH_REQUEST_BYTES) {
         throw new LinkTransferLimitError();
       }
@@ -205,10 +191,6 @@ async function fetchValidatedLink(
   return reconstructResponse(parsed.value);
 }
 
-/**
- * Parses the only response shape accepted from the fetch service. The service
- * response is already bounded before this function is called.
- */
 export function parseMessageLinkFetchResponse(
   rawBody: string,
 ): Result<MessageLinkFetchResponse, MessageLinkFetchResponseError> {
@@ -329,7 +311,6 @@ async function resolveRecord(
         signal: timeout.signal,
       });
     } catch {
-      // A resolver that did not answer is not evidence that a name is safe.
       return [];
     }
 
@@ -454,6 +435,4 @@ function stripBrackets(hostname: string): string {
     : hostname;
 }
 
-function ignoreCancelFailure(): void {
-  // The body is already abandoned; a failed cancel changes nothing.
-}
+function ignoreCancelFailure(): void {}

@@ -43,7 +43,6 @@ export type ActorPlacementAdmissionError = {
   readonly code: "registry_placement_conflict";
 };
 
-/** Reservation and publication queries validate this captured fence atomically. */
 export function actorExecutionAdmission(
   scope: OrganisationExecutionScope,
 ): VariantBy<ActorPlacementAdmission, "kind", "execution"> {
@@ -216,8 +215,6 @@ function actorPlacementDirectoryAdmissionPredicate(
   }
 }
 
-/** Regional writes depend on the local fence. Copy targets remain reserved
- * until the global coordinator publishes the verified placement. */
 export function actorPlacementAdmissionPredicate(
   admission: ActorPlacementAdmission,
 ): { readonly sql: string; readonly bindings: readonly (string | number)[] } {

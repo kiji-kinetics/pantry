@@ -36,14 +36,6 @@ import {
   resolveCommerceCatalogForLocation,
 } from "./product-workflows";
 
-/**
- * Plan 107 phase 1B: compiles and runs a Tier-1 headless simulation directly
- * from Kiji Pantry sales, stock, waste and Plan 106 sell-out analytics.
- *
- * Strictly read-only toward Commerce: mutates zero stock, zero orders, and
- * dispatches zero physical hardware. Emits zero buyer PII or raw `order_id`.
- */
-
 export type AnalyticsScenarioError = Readonly<{
   code:
     | "analytics_scenario_invalid"
@@ -54,10 +46,6 @@ export type AnalyticsScenarioError = Readonly<{
 
 const DAY_MS = 86_400_000;
 
-/**
- * Resolves the UTC epoch millisecond matching `YYYY-MM-DDT00:00:00` in an IANA
- * timezone (including DST transitions) using `localClock`.
- */
 function localMidnightUtcMs(localDate: string, timeZone: string): number {
   const approx = Date.parse(`${localDate}T00:00:00.000Z`);
   let guess = approx;
@@ -144,7 +132,6 @@ export async function runAnalyticsScenario(
   }
   const merchantId = binding.value.merchantId;
 
-  // Determine exact query window in UTC.
   const lookbackDays = request.lookbackDays ?? 28;
   let windowStartIso: string;
   let windowEndIso: string;
@@ -269,7 +256,6 @@ export async function runAnalyticsScenario(
     }
   }
 
-  // Convert D1 kitchen_product_workflow bindings using live Commerce catalog data.
   const productWorkflows: ProductWorkflowBindingInput[] = workflowBindings.map(
     (bindingRow) => {
       const live = catalogByAnyItemId.get(bindingRow.inventoryItemId);
@@ -290,7 +276,6 @@ export async function runAnalyticsScenario(
     },
   );
 
-  // Plan 106 opt-in uncensored demand using Plan 106's exact `lostPiecesOf`.
   const sellOutLostDemand: SellOutLostDemandInput[] = [];
   if (
     request.includeUncensoredDemand &&
@@ -344,13 +329,11 @@ export async function runAnalyticsScenario(
     }
   }
 
-  // Opening stock snapshot from live Commerce inventory positions.
   const openingStock = resolvedCatalog.catalogProducts.map((item) => ({
     inventoryItemId: item.inventoryItemId,
     availablePieces: item.availablePieces,
   }));
 
-  // Production targets from bake_stock_level when mode is production_plan.
   const productionTargets = bakeLevels.map((level) => {
     const live = catalogByAnyItemId.get(level.inventoryItemId);
     return {
@@ -361,7 +344,6 @@ export async function runAnalyticsScenario(
     };
   });
 
-  // Measured waste calibration from Plan 86 Costs overview.
   const waste = overviewResult.ok ? overviewResult.value.measuredWaste : null;
   const orderCount =
     timeline === null
@@ -406,7 +388,6 @@ export async function runAnalyticsScenario(
     variantCatalog: resolvedCatalog.variantCatalog,
   });
 
-  // Run each linked applied workflow through the Tier-1 recorded engine.
   const summaryStore = r2PhysicsSummaryStore(env, scope.organisationId);
   const linkedRuns: AnalyticsScenarioRunResponse["linkedRuns"][number][] = [];
   let totalVerifiedNativeTasks = 0;

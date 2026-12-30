@@ -1,15 +1,4 @@
 import { collectingExecutionHost } from "./collecting-execution-host.mjs";
-// Two weak-clamp transfers fail. A shared baker handles each rejected tray,
-// and each arm return runs from the failed physical state. Two fresh processes
-// continue saves taken during handling and return. Their final state must equal
-// the uninterrupted run, including the native checkpoint and material totals.
-// The inputs of the continued run then play again in one fresh host
-// (Refactor 16, step 8): each recovery waits for its failure, each pause that
-// a fresh host continued from is released, and the run ends in the same state.
-// Last, the controller refuses the first recovery once. The failed recovery
-// releases the baker and the shelf place, a person starts it again, and the run
-// ends with the same orders, trays and material as the reference
-// (Refactor 18, D1).
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -125,8 +114,6 @@ const compiled = value(
     ),
   ),
 );
-// The baker is unavailable when the first transfer fails. The failed world
-// must keep integrating while factory time reaches the baker's return.
 const scenario = {
   ...compiled,
   resources: [
@@ -235,11 +222,6 @@ function encode(text) {
 function decode(bytes) {
   return this.decoder.decode(bytes);
 }
-/**
- * A controller with a host over it. `refusals` recovery starts are answered as
- * a controller that cannot plan the arm's return: the reply only stands in
- * for the controller, and the engine decides what the refusal does.
- */
 async function createHost(name, refusals = 0) {
   const physics =
     runtime === undefined
@@ -367,8 +349,6 @@ async function rejectAlteredRecovery(document, name) {
     ["claim", changedClaim],
     ["phase", changedStage],
   ]) {
-    // Recompute the document digest, so the state decoder must reject the
-    // invalid claim or phase instead of only detecting changed bytes.
     const altered = await E.storedDocument(state, bundle, document.artifacts);
     const opened = await E.openResumable(altered, backend, [bundle]);
     assert.equal(opened.ok, false, "An altered recovery cannot resume");
@@ -558,12 +538,6 @@ function isOpenOrder(order) {
 function hasUnresolvedContents(stock) {
   return stock.product === "portioned-tray" && stock.remaining === 1;
 }
-/**
- * The first recovery fails before the baker removes the tray. The baker and
- * the shelf place are free again, and the same command id does not start a
- * second recovery. A new command starts the next attempt, and the run ends as
- * the reference with one more failed recovery in its history.
- */
 async function retriedRecovery(reference) {
   const host = await createHost("retried-0", 1);
   try {
@@ -592,8 +566,6 @@ async function retriedRecovery(reference) {
     assert.equal(state.cells[0].hold.kind, "unresolved");
     const baker = state.resources.find((resource) => resource.id === "baker");
     assert.deepEqual(baker.allocations, [], "the baker is free again");
-    // The failed transfer keeps its own place on the rack until a recovery
-    // ends; the failed recovery gave back its place on the shelf.
     assert.ok(
       noReservations(state.storages.find(isRejectShelf)),
       "no shelf place is held",
@@ -602,9 +574,7 @@ async function retriedRecovery(reference) {
     assert.ok(E.parseHostView(view).ok);
     assert.equal(view.recoveries[0].kind, "recovery-failed");
     assert.equal(view.recoveries[0].contents.kind, "available");
-    // The failed recovery opens from a save, and the save can retry it.
     await checkpoint(host, "retried-failed");
-    // The command of the failed recovery stays one command.
     await commanded(host, first, "accepted");
     assert.equal(
       (await runState(host)).tasks.find((task) => task.id === failed.id).kind,
@@ -652,7 +622,6 @@ async function retriedRecovery(reference) {
     await host.physics.destroy();
   }
 }
-/** The inputs of a saved run, played again in one fresh host. */
 async function replayed(document) {
   const host = await createHost("replayed");
   try {

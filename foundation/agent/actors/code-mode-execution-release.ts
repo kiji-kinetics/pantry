@@ -12,24 +12,7 @@ import {
   type CodeModeExecutionRecord,
 } from "./code-mode-execution-record";
 
-/**
- * An execution whose turn ended before its script settled: the turn was
- * cancelled, failed, or could not resume. No script continues under it. Its
- * reservation is released at both owners, and its record leaves the open
- * states, so that it holds no allowance and blocks no relocation.
- *
- * A release decides the reservation only. An effect that the script
- * dispatched keeps its own receipt and its own reconciliation.
- */
-
-/** What an owner holds for the reservation after the release. */
-type ReleasedReservationState =
-  /** This release cancelled the live reservation. */
-  | "cancelled"
-  /** The owner holds no reservation for the execution. */
-  | "absent"
-  /** The reservation had ended before the release: its ledger state. */
-  | (string & {});
+type ReleasedReservationState = "cancelled" | "absent" | (string & {});
 
 export type CodeModeExecutionRelease = StrictUnion<
   | {
@@ -37,11 +20,9 @@ export type CodeModeExecutionRelease = StrictUnion<
       readonly organisation: ReleasedReservationState;
       readonly platform: ReleasedReservationState;
     }
-  /** An owner did not answer or did not accept a lease. The record stays open. */
   | { readonly kind: "deferred"; readonly reason: string }
 >;
 
-/** The cancellation of a reservation at one of its owners. */
 export type CodeModeReservationCancel = (
   input: CodeModeOrganisationCancelInput,
 ) => Promise<Result<unknown, CodeModeBudgetError | { readonly code: string }>>;
@@ -52,11 +33,6 @@ type OpenExecutionRow = Record<string, SqlStorageValue> & {
 
 const EXECUTION_KIND = "code_mode_execution.v1";
 
-/**
- * The open executions that no active turn owns. `activeExecutionId` is the
- * execution of the turn that the Session holds, or `null` when it holds none.
- * A record that does not parse stays open: it needs an operator.
- */
 export function readEndedCodeModeExecutions(
   sql: SqlStorage,
   activeExecutionId: string | null,
@@ -79,7 +55,6 @@ export function readEndedCodeModeExecutions(
   return ended;
 }
 
-/** Cancels the reservation of an ended execution at both of its owners. */
 export async function releaseCodeModeReservation(input: {
   readonly record: CodeModeExecutionRecord;
   readonly organisation: CodeModeReservationCancel;
@@ -101,11 +76,6 @@ export async function releaseCodeModeReservation(input: {
   };
 }
 
-/**
- * Closes the record of a released execution. It returns `false` when the
- * record changed since the release began: a settlement or another release
- * decided it.
- */
 export function markCodeModeExecutionReleased(
   sql: SqlStorage,
   record: CodeModeExecutionRecord,
@@ -142,7 +112,6 @@ async function cancelAtOwner(
   record: CodeModeExecutionRecord,
   now: number,
 ): Promise<OwnerRelease> {
-  // An owner holds one lease. During a handoff it is either of two.
   for (const leaseId of heldLeases(record)) {
     let cancelled: Awaited<ReturnType<CodeModeReservationCancel>>;
     try {
@@ -161,7 +130,6 @@ async function cancelAtOwner(
     const error = cancelled.error;
     if (error.code === "code_mode_reservation_not_found")
       return { kind: "ended", state: "absent" };
-    // The reservation settled, expired, or was cancelled before this release.
     if (error.code === "code_mode_reservation_invalid_transition")
       return {
         kind: "ended",

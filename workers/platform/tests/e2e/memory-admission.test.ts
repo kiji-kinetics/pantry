@@ -94,15 +94,11 @@ it(
 );
 
 async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
-  // The account authority admits the owner and a second administrator. Each
-  // control request and each turn authority below passes the real account
-  // check.
   const { organisationId, organisation, author, reviewer, route, paths } =
     await installMemoryFixture();
   const { chat: CHAT, projects: PROJECTS } = paths;
   const authorScope = { organisationId, userId: author.userId };
 
-  // One conversation shared with the reviewer through a Project, one private.
   const projectId = newProjectId();
   expect(
     await postJson(author, PROJECTS, {
@@ -178,10 +174,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   });
   let commands = 0;
   const nextCommandId = (): string => `memory_admission_${(commands += 1)}`;
-  // An agent's candidate from the shared conversation carries that
-  // conversation's label. This journey sets scopes and labels that the
-  // agent's tool does not, so the Actor command stands in for it. The
-  // `memory-teaching` journey covers the tool.
   const agentCandidate = async (
     proposed: MemoryContent,
     flowLabel: unknown = sharedEntry.inputLabel,
@@ -226,7 +218,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     await decide("accept", memoryId);
     return memoryId;
   };
-  // Memory the author cannot inspect is accepted through the Actor command.
   const acceptedByActor = async (
     proposed: MemoryContent,
     flowLabel: unknown,
@@ -288,8 +279,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     organisationId,
   );
   if (!snapshot.ok) throw new Error(snapshot.error.code);
-  // The reader a turn about the primary supplier receives. The destination is
-  // the conversation's whole current audience.
   const conversationDestination = (
     person: Member,
     conversationId: ConversationId,
@@ -325,14 +314,7 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     person: Member,
     conversationId: ConversationId,
     memoryReader: TurnMemoryReader,
-    /** The assignment and Session the context is for, when not the first. */
     turn?: Readonly<{ assignmentId: AssignmentId; sessionId: SessionId }>,
-    /**
-     * "background" gives the read the long wait of a mail turn, so that a slow
-     * runner does not turn what a read finds into a missed deadline (a CI run
-     * of 30 November 2026 missed the 250 ms wait). "interactive" keeps the
-     * product's short wait, for the cases that prove the deadline.
-     */
     wait: "interactive" | "background" = "background",
   ) => {
     const identities = await deriveDirectCaseIdentities(
@@ -411,9 +393,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   const prompt = (context: Awaited<ReturnType<typeof assemble>>) =>
     renderModelContext(context.modelContext, QUESTION, 100_000);
 
-  // The author's private turn. Both accepted, applicable, current revisions
-  // reach the model, ahead of the conversation's own history. The other
-  // supplier's fact, the unreviewed candidate and the expired fact do not.
   const privateTurn = await assemble(
     author,
     privateConversationId,
@@ -433,8 +412,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(privatePrompt.text.endsWith(QUESTION)).toBe(true);
   expect(privatePrompt.memory).toHaveLength(2);
 
-  // The recorded bundle binds the exact revisions. It restores unchanged, and
-  // neither the outcome nor an item can be altered under the same digest.
   const recorded: {
     bundle: {
       memory: { revisions: { revision: number }[] };
@@ -460,9 +437,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   firstItem.boundedExcerpt = `${firstItem.boundedExcerpt} Or later.`;
   expect(await restoreSessionTurnContext(reworded)).toBeNull();
 
-  // The same question in the shared conversation. The reviewer would receive
-  // the reply and cannot receive the author's private Memory, so it is not
-  // offered. Nothing in the bundle or the prompt says that one was withheld.
   const sharedTurn = await assemble(
     author,
     sharedConversationId,
@@ -476,7 +450,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(prompt(sharedTurn).text).toContain(SHARED_FACT);
   expect(prompt(sharedTurn).text).not.toContain(PRIVATE_FACT);
   expect(prompt(sharedTurn).text).not.toContain(MEMORY_LIMITATION_NOTICE);
-  // The reviewer's own turn there admits the shared Memory too.
   const reviewerTurn = await assemble(
     reviewer,
     sharedConversationId,
@@ -484,16 +457,12 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   );
   expect(admittedIds(reviewerTurn)).toEqual([shared]);
 
-  // A turn with no verified subject reads nothing and records `none`.
   const unscoped = await assemble(
     author,
     privateConversationId,
     turnMemoryReaderWithoutSubjects(),
   );
   expect(unscoped.bundle.memory).toEqual({ kind: "none" });
-  // A bundle accepted before Memory admission has no Memory outcome. Its
-  // stored form has no such key, and it still verifies under the digest it
-  // had then. A bundle that does record an outcome cannot have it stripped.
   const { memory: _recordedOutcome, ...beforeAdmission } = unscoped.bundle;
   const historical: { bundle: object } = JSON.parse(
     JSON.stringify({
@@ -510,8 +479,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   delete stripped.bundle.memory;
   expect(await restoreSessionTurnContext(stripped)).toBeNull();
 
-  // A dependency known to be gone excludes its Memory. The rest of the read
-  // stands, because that is a fact about one record and not a failed lookup.
   const orphaned = await agentCandidate({
     ...content(
       "The primary supplier delivers before 07:00.",
@@ -560,8 +527,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(withOrphan.bundle.memory).toMatchObject({ kind: "admitted" });
   expect(admittedIds(withOrphan)).toEqual([shared, privateMemory].sort());
 
-  // Validity is read on the turn's own date. In January only the January
-  // fact held.
   const januaryTurn = await assemble(
     author,
     privateConversationId,
@@ -569,9 +534,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   );
   expect(admittedIds(januaryTurn)).toEqual([expired]);
 
-  // A read that outlives its deadline, or fails, is unavailable. That is not
-  // a finding that nothing applies, and the model is told so. The late result
-  // changes nothing.
   const real = reader(author, privateConversationId);
   const late = await assemble(
     author,
@@ -594,8 +556,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   );
   expect(late.modelContext.memoryLimitation).toBe("unavailable");
   expect(prompt(late).text).toContain(MEMORY_LIMITATION_NOTICE);
-  // That turn restores with the outcome it recorded. A restore reads no
-  // Memory again, and the next new turn reads Memory as it stands then.
   const restoredLate = await restoreSessionTurnContext(
     JSON.parse(
       JSON.stringify({
@@ -610,8 +570,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   const afterLate = await assemble(author, privateConversationId, real);
   expect(afterLate.bundle.memory).toMatchObject({ kind: "admitted" });
   expect(admittedIds(afterLate)).toEqual(admittedIds(privateTurn));
-  // So is a read that fails, a reader that reports a failed lookup, and a
-  // destination check that could not decide. None of them becomes `none`.
   const unavailable = { kind: "unavailable", reason: "read_failed" };
   const failed = await assemble(author, privateConversationId, {
     read: () => Promise.reject(new Error("memory store offline")),
@@ -629,7 +587,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     }),
   );
   expect(undecided.bundle.memory).toEqual(unavailable);
-  // Whereas a destination known to refuse every label yields `none`.
   const refused = await assemble(
     author,
     privateConversationId,
@@ -638,19 +595,12 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     }),
   );
   expect(refused.bundle.memory).toEqual({ kind: "none" });
-  // Persisted Memory that fails verification is a fault. The turn does not
-  // proceed as if nothing applied.
   expect(
     await prepare(author, privateConversationId, {
       read: async () => ({ kind: "invalid_state" }),
     }),
   ).toEqual({ ok: false, error: { code: "memory_state_invalid" } });
 
-  // More hidden Memory than one read page holds. None of it may reach this
-  // conversation, so it neither crowds out a permitted revision nor shows up
-  // as a limitation. The store reads in applicability order and every hidden
-  // revision is filed under the supplier, so the Memory filed under the skill
-  // is read only after all of them.
   const purchasing: MemoryContent["applicability"] = {
     kind: "skill",
     skillId: "skill_memory_purchasing",
@@ -695,9 +645,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(prompt(amongHidden).text).not.toContain(MEMORY_LIMITATION_NOTICE);
   expect(prompt(amongHidden).text).not.toContain("Hidden note");
 
-  // Each attempt at a transient turn keeps its own record. A second attempt
-  // adds one beside the first, the same attempt is reused unchanged, and a
-  // recorded attempt cannot be rewritten.
   const sessionActor = await resolveActiveSessionActor({
     env,
     namespace: env.SESSION,
@@ -754,10 +701,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     },
   });
 
-  // An operator reads what became of Memory for each turn through the
-  // execution read of the Case. A mail turn keeps no turn record: its Session
-  // records the context of each run, with what the prompt carried. The runs
-  // below are recorded that way in the Session of each chat's own assignment.
   const chatTurnOf = async (conversationId: ConversationId) => {
     const row = await fixtureDatabase()
       .prepare(
@@ -830,8 +773,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     };
   };
 
-  // The private chat. One turn's read misses its deadline. Another turn's
-  // read misses its deadline, and the turn runs again and is given Memory.
   const privateChat = await chatTurnOf(privateConversationId);
   const lateRun = await assemble(
     author,
@@ -862,24 +803,16 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(privateRead.turns).toHaveLength(privateRead.open.length);
   const memoryOf = (turnId: string) =>
     privateRead.open.find((turn) => turn.turnId === turnId)?.memory;
-  // The read missed its deadline. The turn says so, and does not say that
-  // no Memory applies.
   expect(memoryOf(lateTurnId)).toEqual({
     kind: "unavailable",
     reason: "deadline",
   });
-  // A turn that ran two times shows its later run. The count of the
-  // revisions that run was given is all the read holds of them.
   expect(memoryOf(retriedTurnId)).toEqual({ kind: "admitted", revisions: 2 });
-  // The chat's own turn has a turn record. It named no verified subject, so
-  // its read completed and found nothing.
   expect(
     privateRead.open
       .filter((turn) => turn.state !== "unrecorded")
       .map((turn) => turn.memory),
   ).toEqual([{ kind: "none" }]);
-  // A turn with no turn record has no start. Its one recorded link is the
-  // assignment that its context record names.
   const contextTurns = privateRead.open.filter(
     (turn) => turn.state === "unrecorded",
   );
@@ -892,8 +825,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
       "assignment:assignment",
     ]);
   }
-  // No Memory identity and no Memory text is in the read, or in the detail
-  // of the turn that was given Memory.
   const retried = contextTurns.find((turn) => turn.turnId === retriedTurnId);
   if (retried === undefined) throw new Error("retried turn missing");
   const retriedDetail = await readCaseExecutionDetail(
@@ -912,11 +843,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   for (const hidden of [shared, privateMemory, SHARED_FACT, PRIVATE_FACT])
     expect(privateText).not.toContain(hidden);
 
-  // The shared chat. A turn there is given the shared Memory and the
-  // author's private Memory, as a turn whose reply goes to the author alone.
-  // The author reads its result. The reviewer may read the chat and may not
-  // read the private Memory: the reviewer gets that turn withheld, with its
-  // kind and no result, below an assignment that is open to both.
   const sharedChat = await chatTurnOf(sharedConversationId);
   const bothRun = await assemble(
     author,
@@ -951,14 +877,9 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(openNodes(reviewerRead.read, "assignment")).toEqual(
     openNodes(authorRead.read, "assignment"),
   );
-  // The chat's own turn stays open to the reviewer, with its result.
   expect(reviewerRead.open.map((turn) => turn.memory)).toEqual([
     { kind: "none" },
   ]);
-  // The Activity timeline summarises the same reads. The author's event for
-  // the shared chat counts the turn's two Memory revisions. The reviewer's
-  // event counts none of them: the turn is one withheld record, and the
-  // timeline says nothing more of it.
   const timelineWindow = {
     from: Date.now() - 6 * 86_400_000,
     to: Date.now() + 60_000,
@@ -1015,9 +936,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     },
   };
 
-  // The reviewer proposes a shared replacement for the accepted revision.
-  // Turns keep the accepted revision while the replacement is under review,
-  // and carry the replacement alone once it is accepted.
   const proposedReplacement = await command(reviewer, {
     commandId: nextCommandId(),
     expectedRevision: 1,
@@ -1054,7 +972,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(prompt(afterReplacement).text).toContain(REPLACEMENT_FACT);
   expect(prompt(afterReplacement).text).not.toContain(SHARED_FACT);
 
-  // Revocation ends use on the next turn.
   await decide("revoke", shared, 2);
   const afterRevocation = await assemble(
     author,
@@ -1063,10 +980,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   );
   expect(afterRevocation.bundle.memory).toEqual({ kind: "none" });
   expect(prompt(afterRevocation).text).not.toContain(REPLACEMENT_FACT);
-  // The turn recorded while the first revision was in force still restores
-  // with that revision, though it was replaced and the Memory then revoked.
-  // The record of a turn keeps what the turn used. Nothing newer takes its
-  // place, and the record gives the revision no standing for a new turn.
   const restoredEarlier = await restoreSessionTurnContext(
     JSON.parse(
       JSON.stringify({
@@ -1081,9 +994,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
     revisions: [{ memoryId: shared, revision: 1 }],
   });
 
-  // More accepted Memory than the token limit holds. The turn keeps what
-  // fits, records which revisions and why, and tells the model some is
-  // missing. It does not record `none`.
   const long: string[] = [];
   for (const index of [1, 2, 3, 4])
     long.push(
@@ -1107,8 +1017,6 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   expect(admittedIds(crowded).length).toBeLessThan(long.length);
   expect(crowded.modelContext.memoryLimitation).toBe("limited");
   expect(prompt(crowded).text).toContain(MEMORY_LIMITATION_NOTICE);
-  // The prompt's own byte budget can omit more. The notice and the request
-  // still render, and the render reports exactly what reached the model.
   const squeezed = renderModelContext(crowded.modelContext, QUESTION, 2_600);
   expect(squeezed.memoryOmittedForBytes).toBe(true);
   expect(squeezed.memory.length).toBeLessThan(admittedIds(crowded).length);

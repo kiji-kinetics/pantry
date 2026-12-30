@@ -1,14 +1,3 @@
-// The counter stock level of a fresh product (Plan 200 wave 3) on the
-// production Worker and Commerce. An operator and a viewer read the Bakes page
-// and cannot set a level. The owner sets a level on the page with a deadline
-// and a limit, and the same values again write nothing. A level with no parts,
-// a tray above the level, a level above the limit and a page that read an
-// older level are refused in words. The Portal chat agent changes the level
-// with the product and the pieces alone: the change waits on a card for the
-// admin who asked, and each other part of the level stays. It removes the
-// limit and keeps the deadline. A new level without its parts gets the words
-// that name them. Only the model answers from a script. The artifact is
-// `output/operations/bake-level.json`.
 import { http } from "msw";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -43,7 +32,6 @@ const TRAY = 12;
 const LEVEL = 48;
 const OPERATION = "bake_level.set";
 
-/** One sale takes the counter from 48 pieces to 6. */
 const COUNTER_DAY: Readonly<{
   openingStock: number;
   events: readonly DayEvent[];
@@ -90,7 +78,6 @@ async function bakeLevelJourney(): Promise<void> {
     (product) => product.inventoryItemId !== inventoryItemId,
   );
   if (other === undefined) throw new Error("The shop counts one product");
-  /** The level of the financier, as an operator reads it on the Bakes page. */
   const level = async () =>
     (await readBoard(organisationId, operator.session)).levels.find(
       (each) => each.inventoryItemId === inventoryItemId,
@@ -103,12 +90,10 @@ async function bakeLevelJourney(): Promise<void> {
     workflowId: null,
     kitchenLocation: null,
     expectedRevision: null,
-    // 16:00 on the day before, and at most 60 pieces in one day.
     decideByMinute: -480,
     limitPieces: 60,
   };
 
-  // 1. An operator and a viewer read the page and cannot set a level.
   for (const person of [operator, viewer])
     expect(
       (await setLevel(organisationId, person.session, levelChange(whole))).body,
@@ -116,8 +101,6 @@ async function bakeLevelJourney(): Promise<void> {
   expect(opening.access).toMatchObject({ mayEditLevels: false });
   expect(await level()).toBeUndefined();
 
-  // 2. The product and the pieces alone do not make a new level: the refusal
-  //    names each part that is missing, in both languages.
   const noParts = await setLevel(
     organisationId,
     owner.session,
@@ -130,8 +113,6 @@ async function bakeLevelJourney(): Promise<void> {
     detail: { missing: ["productName", "piecesPerGroup", "baker"] },
   });
 
-  // 3. The owner sets the level on the page. The same values again write
-  //    nothing.
   const set = await setLevel(organisationId, owner.session, levelChange(whole));
   expect(set.status, JSON.stringify(set.body)).toBe(200);
   expect(set.body).toMatchObject({
@@ -155,8 +136,6 @@ async function bakeLevelJourney(): Promise<void> {
     outcome: { revision: 1, changed: false },
   });
 
-  // 4. A level below one tray, a level above the limit, a page that read an
-  //    older level and a second "new" level are refused. Nothing changes.
   const refusals = {
     belowOneTray: await setLevel(
       organisationId,
@@ -193,10 +172,6 @@ async function bakeLevelJourney(): Promise<void> {
   });
   expect(await level()).toEqual(first);
 
-  // 5. The admin asks the agent for 36 pieces. The agent has no right yet: it
-  //    asks once. It then names the product and the pieces alone. Nothing
-  //    changes before the card, an operator gets no card, and the card shows
-  //    the two values only.
   scripts.LOWERLEVEL = {
     tool: "bake_level_set",
     args: () => piecesAlone(inventoryItemId, 36),
@@ -223,7 +198,6 @@ async function bakeLevelJourney(): Promise<void> {
   expect(lowered.body).toMatchObject({
     outcome: { baseLevelPieces: 36, revision: 2, changed: true },
   });
-  // Each other part of the level is as the owner set it.
   expect(await level()).toMatchObject({
     levelPieces: 36,
     piecesPerGroup: TRAY,
@@ -233,12 +207,9 @@ async function bakeLevelJourney(): Promise<void> {
     limitPieces: 60,
     revision: 2,
   });
-  // The page asks for whole trays up to the new level: 6 on the counter.
   await shop.runUntil("low");
   expect(await level()).toMatchObject({ counterPieces: 6, toBakePieces: 36 });
 
-  // 6. The agent removes the limit. The card shows that part, and the
-  //    deadline and the pieces stay.
   scripts.NOLIMIT = {
     tool: "bake_level_set",
     args: () => ({
@@ -263,9 +234,6 @@ async function bakeLevelJourney(): Promise<void> {
     revision: 3,
   });
 
-  // 7. The agent asks for the level of a product that has none, with the
-  //    pieces alone. It gets the words that name the missing parts, and no
-  //    card waits.
   scripts.NEWLEVEL = {
     tool: "bake_level_set",
     args: () => piecesAlone(other.inventoryItemId, 24),
@@ -279,8 +247,6 @@ async function bakeLevelJourney(): Promise<void> {
     (await readBoard(organisationId, operator.session)).levels,
   ).toHaveLength(1);
 
-  // 8. Each change has one line, and a refused step says that nothing
-  //    changed. A refused role leaves no line.
   const lines = {
     page: await activityCounts(fixture, "page"),
     agent: await activityCounts(fixture, "agent"),

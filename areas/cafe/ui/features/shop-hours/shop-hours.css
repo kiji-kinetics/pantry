@@ -1,9 +1,3 @@
-/* The Hours & roster page (Plan 102). The open hours use the apricot accent
-   of the charts, on each time line, and a time when the shop is open and
-   nobody works uses its line colour. A shift is a bar in the ink, with the
-   paper as its text: dark on a light page and cream on a dark page, so that
-   it stands off the open hours (owner, 7 December 2026). Every other colour
-   is a theme token. */
 .shop-hours {
   --shop-hours-open: var(--pantry-chart-accent);
   --shop-hours-open-tint: color-mix(
@@ -25,16 +19,12 @@
     var(--pantry-ink-strong)
   );
   display: grid;
-  /* One column as wide as the page: beside the open chat the page is
-     narrow, and the week grid and the tables scroll inside their cards. */
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
   color: var(--pantry-ink);
 }
 
-/* On a dark page the full accent is too light for the light ink, so the
-   open hours are a dark apricot with an apricot edge (4.9:1 for the text). */
 :root[data-portal-theme="dark"] .shop-hours {
   --shop-hours-open: color-mix(
     in oklab,
@@ -56,8 +46,6 @@
 .shop-hours button {
   font: inherit;
 }
-
-/* ----- the bar: the view, the week and the save ----- */
 
 .shop-hours-bar {
   display: flex;
@@ -84,7 +72,6 @@
   place-items: center;
   width: 40px;
   height: 40px;
-  /* The 16px side padding of a plain button pushes the icon off the centre. */
   padding: 0;
   border: 0;
   border-radius: var(--pantry-radius-control);
@@ -110,8 +97,6 @@
   gap: 4px;
   margin-inline-start: auto;
 }
-
-/* ----- text ----- */
 
 .shop-hours-note {
   margin: 0;
@@ -161,10 +146,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ----- the cards ----- */
-
-/* The card shadow lifts a card off the page, where the page and the card
-   have the same colour (Paper light). */
 .shop-hours-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -211,8 +192,6 @@
   white-space: nowrap;
 }
 
-/* ----- the week: the people down, the days across ----- */
-
 .shop-hours-grid {
   display: grid;
   grid-template-columns: 150px repeat(7, minmax(96px, 1fr)) 56px;
@@ -255,7 +234,6 @@
   font-weight: 600;
 }
 
-/* The name and the role of a person, or the name of the shop row. */
 .shop-hours-who {
   display: grid;
   align-content: center;
@@ -303,7 +281,6 @@ button.shop-hours-who[data-on] {
   padding: 5px 3px;
 }
 
-/* The shop hours of a day, a shift, or the place of a new shift. */
 .shop-hours-pill {
   display: flex;
   align-items: center;
@@ -364,7 +341,6 @@ button.shop-hours-pill {
   outline-offset: 2px;
 }
 
-/* A time when the shop is open and nobody works. */
 .shop-hours-gap {
   padding: 1px 4px;
   border: 1.5px dashed var(--shop-hours-gap);
@@ -374,7 +350,6 @@ button.shop-hours-pill {
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   text-align: center;
-  /* A narrow day puts the time on a second line. */
   text-wrap: balance;
 }
 
@@ -426,8 +401,6 @@ button.shop-hours-pill {
   font-size: 12px;
 }
 
-/* ----- one day: the time lines ----- */
-
 .shop-hours-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -470,7 +443,6 @@ button.shop-hours-pill {
   min-width: 760px;
 }
 
-/* One line: the person, the time line, and the hours at the right. */
 .shop-hours-line {
   display: grid;
   grid-template-columns: 150px 1fr 56px;
@@ -510,11 +482,9 @@ button.shop-hours-pill {
     transparent 1px,
     transparent calc(100% / var(--shop-hours-lines, 15))
   );
-  /* A drag of a bar does not scroll the page on a touch screen. */
   touch-action: pan-y;
 }
 
-/* The open hours behind the lane of a person. */
 .shop-hours-tint {
   position: absolute;
   top: 0;
@@ -523,7 +493,6 @@ button.shop-hours-pill {
   pointer-events: none;
 }
 
-/* The shop is open and nobody works. */
 .shop-hours-hatch {
   position: absolute;
   top: 0;
@@ -536,7 +505,6 @@ button.shop-hours-pill {
   pointer-events: none;
 }
 
-/* The open hours or a shift as a bar that a person drags. */
 .shop-hours-bar-item {
   position: absolute;
   top: 8px;
@@ -564,7 +532,6 @@ button.shop-hours-bar-item[data-dragging] {
   cursor: grabbing;
 }
 
-/* Each end of a bar changes that end only. */
 button.shop-hours-bar-item::before,
 button.shop-hours-bar-item::after {
   position: absolute;
@@ -605,7 +572,6 @@ button.shop-hours-bar-item[data-kind="shift"]:hover {
     inset -3px 0 0 var(--shop-hours-open);
 }
 
-/* An empty lane adds a shift; a closed day opens its hours. */
 .shop-hours-lane-add {
   position: absolute;
   inset: 8px 0;
@@ -633,7 +599,6 @@ button.shop-hours-bar-item[data-kind="shift"]:hover {
   color: var(--pantry-ink-muted);
 }
 
-/* The time of now, on the line of today. */
 .shop-hours-now {
   position: absolute;
   top: 0;
@@ -644,8 +609,6 @@ button.shop-hours-bar-item[data-kind="shift"]:hover {
   background: var(--pantry-ink-strong);
   pointer-events: none;
 }
-
-/* ----- the editor under a cell or a bar ----- */
 
 .shop-hours-pop {
   display: grid;
@@ -696,7 +659,6 @@ button.shop-hours-bar-item[data-kind="shift"]:hover {
   box-sizing: border-box;
 }
 
-/* A short choice in an editor, such as "Open to close". */
 .pantry-button.shop-hours-chip {
   min-height: 32px;
   padding: 0 12px;
@@ -711,8 +673,6 @@ button.shop-hours-bar-item[data-kind="shift"]:hover {
 .shop-hours-time-select {
   font-variant-numeric: tabular-nums;
 }
-
-/* ----- the special days ----- */
 
 .shop-hours-table {
   width: 100%;

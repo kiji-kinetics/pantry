@@ -89,42 +89,24 @@ import type {
 
 export type { MemoryAccessError } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 
-/**
- * A signed-in person whose live authority may read accepted Case context. It
- * says nothing yet about any one Memory: every revision's label and every
- * cited record is still checked against this person. The Evals boundary
- * reviews its records for the same person the same way.
- */
 export type MemoryViewer = RecordScope &
   Readonly<{
     scope: AuthorizedConversationScope;
     authority: Variant<RequestAuthority, "control">;
   }>;
 
-/** One cited record as its owner recorded it. */
 type CitedRecord = Readonly<{
   label: FlowLabel;
   contentKind: string;
   authorPersonId: string | null;
 }>;
 
-/**
- * Why a cited record did not resolve. `missing` is a known fact about the
- * record: it is gone or no longer has the cited content. `unreadable` is a
- * failed lookup, which establishes nothing about the record.
- */
 type CitedRecordError = Readonly<{
   code: "invalid" | "missing" | "unreadable" | "unsupported";
 }>;
 
-/** How many accepted revisions one Actor read returns. */
 export const TURN_MEMORY_PAGE = 32;
 
-/**
- * Every Memory this person may inspect in full. A Memory with any revision or
- * cited record hidden from them is absent, so the list's length, order and
- * head revisions reveal nothing about what was withheld.
- */
 export async function readMemoryViews(
   env: Env,
   scope: AuthorizedConversationScope,
@@ -136,7 +118,6 @@ export async function readMemoryViews(
     : memoryViewsOf(viewer);
 }
 
-/** The Memories of a person whose right to read them is already known. */
 export async function memoryViewsOf(
   viewer: MemoryViewer,
 ): Promise<Result<readonly MemoryView[], MemoryAccessError>> {
@@ -147,7 +128,6 @@ export async function memoryViewsOf(
   const review = createReviewMemo();
   const views = await reviewTogether(stored.value, async (serialized) => {
     const memory = await restoreSerializedMemory(organisationId, serialized);
-    // A record that fails verification is withheld like a hidden one.
     return memory !== null && (await viewerMayInspect(viewer, memory, review))
       ? memoryView(memory)
       : null;
@@ -155,13 +135,6 @@ export async function memoryViewsOf(
   return { ok: true, value: views };
 }
 
-/**
- * How many Memories wait for this person's decision: those whose newest
- * revision is a candidate and that the person may inspect in full. It is a
- * count over the list that `readMemoryViews` returns for the same person, so
- * it reveals nothing that the list withholds. Null is a failed read, which
- * decides nothing.
- */
 export async function countMemoriesToReview(
   viewer: MemoryViewer,
   organisation: BrainOrganisationStub,
@@ -185,12 +158,6 @@ export async function countMemoriesToReview(
   return waiting.length;
 }
 
-/**
- * The answers of one review, each read live one time. A list asks the same
- * question for many records: whether this person may read one label, and
- * what one cited record holds now. An answer lives no longer than the read
- * that asked for it, so it is never carried from one request to another.
- */
 export type ReviewMemo = Readonly<{
   labels: Map<string, Promise<boolean>>;
   records: Map<string, ReturnType<typeof citedRecord>>;
@@ -217,13 +184,8 @@ function askOnce<Answer>(
   return answer;
 }
 
-/** How many records of one list are reviewed at the same time. */
 const REVIEW_GROUP = 8;
 
-/**
- * Reviews the records of one list in their order, a group at a time, and
- * keeps those that pass. The reviews of one group share their waits.
- */
 export async function reviewTogether<Stored, View>(
   stored: readonly Stored[],
   review: (record: Stored) => Promise<View | null>,
@@ -234,21 +196,6 @@ export async function reviewTogether<Stored, View>(
   return views;
 }
 
-/**
- * The accepted Memory offered to one turn, read through the applicability
- * index. Each Memory contributes at most its accepted revision, and only when
- * that revision applies to the turn, holds today, has every record its
- * validity depends on, and may be received by the turn's destination
- * audience. A candidate or an earlier revision, hidden or not, neither adds
- * nor removes anything here.
- *
- * A known fact excludes a revision: it has expired, a dependency is gone, or
- * the destination is denied. A Memory the destination cannot receive is
- * therefore indistinguishable from one that does not exist. A lookup that
- * fails decides nothing, so the whole read is unavailable. The assembler
- * still admits each revision against the turn's own authority, and the
- * completed turn still passes its delivery check.
- */
 export function createTurnMemoryReader(
   input: TurnMemoryReaderInput,
 ): TurnMemoryReader {
@@ -270,10 +217,6 @@ async function readTurnMemory(
     records: new Map(),
   };
   let after: AcceptedMemoryCursor | null = null;
-  // Every applicable revision is examined. The limit applies only to those
-  // this turn may be shown, so a hidden one neither takes a place nor is
-  // counted as omitted. The store bounds how many there can be, and the
-  // assembler bounds how long this may take.
   for (;;) {
     const page: Awaited<ReturnType<typeof organisation.readAcceptedMemories>> =
       await organisation.readAcceptedMemories({
@@ -315,22 +258,11 @@ type OfferedRevision =
   | Readonly<{ kind: "unavailable"; candidate?: never }>
   | Readonly<{ kind: "invalid_state"; candidate?: never }>;
 
-/**
- * What one read has already decided. Many revisions share a label or cite the
- * same record, and each decision holds for the whole read, so it is made once.
- */
 type TurnMemoryDecisions = Readonly<{
   labels: Map<string, "offer" | "excluded" | "unavailable">;
   records: Map<string, "resolved" | "excluded" | "unavailable">;
 }>;
 
-/**
- * Decides one accepted revision for one turn. A known fact excludes it. A
- * lookup that fails makes the read unavailable, and a stored revision that
- * fails verification makes it invalid. The label is decided before any cited
- * record is read, so a revision this turn may not be shown costs no lookup
- * in another Actor.
- */
 async function offerRevision(
   input: Parameters<typeof createTurnMemoryReader>[0],
   request: TurnMemoryReadRequest,
@@ -350,7 +282,6 @@ async function offerRevision(
   );
 }
 
-/** The checks every revision passes before a turn is offered it. */
 async function offerStoredRevision(
   input: Parameters<typeof createTurnMemoryReader>[0],
   request: TurnMemoryReadRequest,
@@ -404,14 +335,6 @@ async function offerStoredRevision(
   };
 }
 
-/**
- * The Memory reader for one eval task. Without a candidate it reads what an
- * ordinary turn with the same subjects reads. With one, the named Memory
- * contributes that candidate revision in place of its accepted revision,
- * under every check an accepted revision passes. The substitution exists in
- * this read alone: the applicability index, every ordinary reader and every
- * later turn still see the accepted revision.
- */
 export function createEvalTurnMemoryReader(
   input: EvalTurnMemoryReaderInput,
 ): TurnMemoryReader {
@@ -438,12 +361,8 @@ async function readEvalTurnMemory(
   const revision = memory?.revisions.find(
     (entry) => entry.revision === named.revision,
   );
-  // The run names a candidate under review. Once a person has decided it,
-  // there is no such configuration left to try.
   if (revision === undefined || revision.kind !== "candidate")
     return { kind: "unavailable" };
-  // Under this configuration the Memory says what its candidate says, so
-  // its accepted revision is not shown beside it.
   const others = accepted.candidates.filter(
     (entry) => entry.memoryId !== named.memoryId,
   );
@@ -464,9 +383,6 @@ async function readEvalTurnMemory(
   );
   switch (offered.kind) {
     case "excluded":
-      // The candidate applies to this turn and may not be shown to it. A
-      // turn without it would try some other configuration than the one the
-      // task names, so the read does not complete.
       input.onCandidateDecided?.(false);
       return { kind: "unavailable" };
     case "unavailable":
@@ -474,23 +390,12 @@ async function readEvalTurnMemory(
       return { kind: offered.kind };
     case "offered":
       input.onCandidateDecided?.(true);
-      // The candidate comes first, so a size limit omits other Memory
-      // before it.
       return { ...accepted, candidates: [offered.candidate, ...others] };
     default:
       return assertNever(offered);
   }
 }
 
-/**
- * Whether Memory a turn was shown may still be relied on. Each revision must
- * still be the accepted revision of its Memory, its validity must cover
- * today, and every record it depends on must still stand. One that was
- * revoked or replaced, that has run out, or whose evidence is gone has
- * changed. A lookup that fails is unavailable, which is no finding either
- * way. The label is not decided here: each surface checks it with the flow
- * the turn recorded.
- */
 export async function readShownMemoryStanding(
   input: RecordScope &
     Readonly<{ revisions: readonly ShownMemoryRevision[]; now: number }>,
@@ -531,7 +436,6 @@ export async function readShownMemoryStanding(
   return "in_force";
 }
 
-/** Whether `now` falls on a calendar date the rule covers, in its own zone. */
 function validityHolds(validity: MemoryValidity, now: number): boolean {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: validity.timezone,
@@ -551,11 +455,6 @@ function memoryExcerpt(statement: string, validity: MemoryValidity): string {
   return `${statement} (holds from ${validity.effectiveFrom}${until}, ${validity.timezone})`;
 }
 
-/**
- * Applies one command for the signed-in person. The request supplies only the
- * command: the principal comes from the live session, and a proposal's label
- * is joined here from its submission context and every record it cites.
- */
 export async function commandMemoryAsOperator(
   env: Env,
   scope: AuthorizedConversationScope,
@@ -566,8 +465,6 @@ export async function commandMemoryAsOperator(
   const viewer = await resolveMemoryViewer(env, scope);
   if (viewer === null) return failure("memory_unavailable");
   const organisation = await organisationActor(viewer);
-  // A person changes only a Memory they may inspect in full, so a command
-  // cannot confirm that a hidden one exists.
   let memory: Memory | null = null;
   if (command.memoryId !== null) {
     memory = await inspectableMemory(viewer, organisation, command.memoryId);
@@ -589,7 +486,6 @@ export async function commandMemoryAsOperator(
     flowLabel: flowLabel === null ? null : canonicalFlowLabel(flowLabel),
   });
   if (result.ok) return result;
-  // An Actor placement or initialization failure says nothing about Memory.
   return failure(
     isMemoryCommandErrorCode(result.error.code)
       ? result.error.code
@@ -610,10 +506,6 @@ function isMemoryCommandErrorCode(
   );
 }
 
-/**
- * `execution` is the scope the request already resolved for this
- * Organisation. Without one, the scope is resolved here.
- */
 export async function resolveMemoryViewer(
   env: Env,
   scope: AuthorizedConversationScope,
@@ -625,14 +517,11 @@ export async function resolveMemoryViewer(
       : ({ ok: true, value: execution } as const);
   if (!resolved.ok) return null;
   const db = resolved.value.database;
-  // The live authority and the current policy do not depend on each other.
   const [authority, policy] = await Promise.all([
     readChatControlAuthority(db, scope),
     readCurrentOrganisationPolicySnapshot(db, scope.organisationId),
   ]);
   if (authority === null || !policy.ok) return null;
-  // The gate of the request, the turn authority and the capability ask the
-  // account the same question. This read asks it one time.
   const accountAccess = organisationAccessOfOneRead(
     resolved.value.accountAccess,
   );
@@ -675,10 +564,6 @@ export async function resolveMemoryViewer(
     : null;
 }
 
-/**
- * The Organisation Actor at the placement of the execution that reads or
- * writes a Memory for a turn.
- */
 function placedOrganisationActor(
   input: Readonly<{
     env: Env;
@@ -694,10 +579,6 @@ function placedOrganisationActor(
   });
 }
 
-/**
- * A viewer holds the scope of its own request, so the Actor is reserved under
- * that scope and the directory is not read again.
- */
 export function organisationActor(
   viewer: MemoryViewer,
 ): Promise<BrainOrganisationStub> {
@@ -708,10 +589,6 @@ export function organisationActor(
   });
 }
 
-/**
- * The Memory this person may inspect in full, or null. Null covers a Memory
- * that does not exist and one with anything hidden from them.
- */
 export async function inspectableMemory(
   viewer: MemoryViewer,
   organisation: BrainOrganisationStub,
@@ -750,25 +627,17 @@ function viewerMayInspect(
   );
 }
 
-/** What one reviewed revision carries that decides who may inspect it. */
 type ReviewedRevision = Readonly<{
   flowLabel: FlowLabel;
   evidence: readonly MemoryEvidence[];
   dependsOn: readonly MemoryEvidence[];
 }>;
 
-/**
- * Whether this person may inspect every one of `revisions` now: each stored
- * label, and each cited record as it stands today.
- */
 export async function viewerMayInspectRevisions(
   viewer: MemoryViewer,
   revisions: readonly ReviewedRevision[],
   memo: ReviewMemo = createReviewMemo(),
 ): Promise<boolean> {
-  // Every check must pass, and none depends on another, so they share their
-  // waits. The stored label was joined when the revision was proposed. Each
-  // cited record must also still exist and still be readable by this person.
   const checks = await Promise.all(
     revisions.flatMap((revision) => [
       mayReadOnce(viewer, memo, revision.flowLabel),
@@ -803,10 +672,6 @@ function mayReadOnce(
   );
 }
 
-/**
- * Whether `label` may be shown to this person now: the Portal rule of
- * Plan 27C, which `memberMaySee` holds.
- */
 export async function viewerMayRead(
   viewer: MemoryViewer,
   label: FlowLabel,
@@ -822,8 +687,6 @@ async function proposalLabel(
   let joined: FlowLabel;
   switch (command.submission) {
     case "own_input": {
-      // A private submission carries the person's own live ingress label,
-      // whatever the Memory it revises.
       const author = await createCurrentSourceFlowLabel({
         kind: "ingress",
         db: viewer.execution.database,
@@ -834,9 +697,6 @@ async function proposalLabel(
       break;
     }
     case "shared_review": {
-      // The person chose to edit the candidate under review, or to propose a
-      // replacement for the accepted revision. Their words go to that
-      // revision's audience, and every restriction it carries stays.
       const head = memory?.revisions.at(-1);
       if (head === undefined) return failure("memory_invalid");
       const inherited =
@@ -853,10 +713,6 @@ async function proposalLabel(
   return joinCitedEvidence(viewer, joined, command.content.evidence);
 }
 
-/**
- * Joins the label of every record a person cites onto `base`. Each record
- * must exist and be readable by that person now.
- */
 export async function joinCitedEvidence(
   viewer: MemoryViewer,
   base: FlowLabel,
@@ -866,10 +722,8 @@ export async function joinCitedEvidence(
   for (const evidence of cites) {
     const cited = await citedRecord(viewer, evidence);
     if (!cited.ok) return failure(citedRecordFailure(cited.error));
-    // Citing a record the author cannot read would launder its restrictions.
     if (!(await viewerMayRead(viewer, cited.value.label)))
       return failure("memory_unavailable");
-    // Only a readable record's kind is disclosed by this refusal.
     if (
       evidence.kind === "operator_instruction" &&
       (cited.value.contentKind !== "user_message" ||
@@ -883,15 +737,6 @@ export async function joinCitedEvidence(
   return { ok: true, value: joined };
 }
 
-/**
- * One cited record, read from the record's owner with its recorded label.
- * A record whose complete provenance this boundary cannot establish is
- * refused instead of being given a reconstructed label.
- */
-/**
- * `caseActors` holds the Case Actors that one review already resolved, so
- * records of one Case share its resolution.
- */
 export async function citedRecord(
   scope: RecordScope,
   evidence: MemoryEvidence,
@@ -922,7 +767,6 @@ export async function citedRecord(
         return citedFailure(
           source.error.code === "source_missing" ? "missing" : "unreadable",
         );
-      // A rewritten entry no longer supports what was cited.
       if (source.value.contentDigest !== evidence.digest)
         return citedFailure("missing");
       const label = await FlowLabel.restore(source.value.inputLabel);
@@ -946,16 +790,6 @@ export async function citedRecord(
   }
 }
 
-/**
- * The agent's candidate from one reviewed reply correction.
- *
- * The label joins what the learning turn observed with the correction's own
- * label, so the candidate carries every source the corrected draft drew on.
- * The command identity is derived from the exact correction, so a repeated
- * run proposes nothing new: the same statement returns the first receipt,
- * and a different one is refused and the first candidate stands. An agent
- * cannot decide a candidate.
- */
 export async function proposeMemoryFromCorrection(
   input: MemoryCorrectionProposal,
 ): Promise<MemoryCorrectionProposalResult> {
@@ -993,8 +827,6 @@ export async function proposeMemoryFromCorrection(
         statement: input.statement,
         applicability: input.applicability,
         validity: {
-          // The agent knows no local calendar. The reviewer sets the zone and
-          // dates when they edit or replace the candidate.
           timezone: "UTC",
           effectiveFrom: new Date(input.now).toISOString().slice(0, 10),
           effectiveUntil: null,
@@ -1017,7 +849,6 @@ export async function proposeMemoryFromCorrection(
     };
   if (proposed.error.code !== "memory_command_conflict")
     return { ok: false, error: { code: "memory_unavailable" } };
-  // An earlier run proposed another wording. That candidate stands.
   const first = await organisation.readMemoryCommandReceipt({
     organisationId: input.organisationId,
     commandId,
@@ -1034,7 +865,6 @@ export async function proposeMemoryFromCorrection(
     : { ok: false, error: { code: "memory_unavailable" } };
 }
 
-/** The Case entry that holds a person's message, as a Memory cites it. */
 type InstructionEvidence = Readonly<{
   kind: "operator_instruction";
   caseId: string;
@@ -1042,22 +872,6 @@ type InstructionEvidence = Readonly<{
   digest: string;
 }>;
 
-/**
- * The agent's candidate from one instruction that a person gave in a Portal
- * conversation.
- *
- * The candidate cites the Case entry that holds the person's message, and it
- * applies to Portal chats. The entry must be a message that a person's
- * authority admitted: the agent cannot cite its own words or a record. The
- * label joins what the turn observed with the label recorded with that
- * entry, so the candidate reaches no one who could not read the message, and
- * a turn is offered it only where that label may go. The validity depends on
- * the entry, so a message that is erased or rewritten ends what it supports.
- *
- * The command identity is derived from the entry and the statement. A
- * repeated tool call with the same words returns the first candidate, and one
- * message can support several statements. An agent cannot decide a candidate.
- */
 export async function proposeMemoryFromInstruction(
   input: Readonly<{
     env: Env;
@@ -1091,7 +905,6 @@ export async function proposeMemoryFromInstruction(
     }>
   >
 > {
-  // The agent proposes from the Case that it works in, and from no other.
   if (input.instruction.caseId !== input.agent.caseId)
     return { ok: false, error: { code: "memory_evidence_invalid" } };
   const cited = await citedRecord(input, input.instruction);
@@ -1133,8 +946,6 @@ export async function proposeMemoryFromInstruction(
         statement: input.statement,
         applicability: { kind: "portal_chat" },
         validity: {
-          // The agent knows no local calendar. The reviewer sets the zone and
-          // dates when they edit or replace the candidate.
           timezone: "UTC",
           effectiveFrom: new Date(input.now).toISOString().slice(0, 10),
           effectiveUntil: null,
@@ -1160,7 +971,6 @@ export async function proposeMemoryFromInstruction(
     case "memory_capacity_exceeded":
       return { ok: false, error: { code: proposed.error.code } };
     case "memory_command_conflict": {
-      // The same words were proposed on an earlier day. That candidate stands.
       const first = await organisation.readMemoryCommandReceipt({
         organisationId: input.organisationId,
         commandId,
@@ -1181,12 +991,6 @@ export async function proposeMemoryFromInstruction(
   }
 }
 
-/**
- * A reviewed edit of a mail reply draft, as its Connector recorded it. The
- * Connector keeps a record only for an edit whose whole history it holds, so
- * an edit made in Gmail, or built on one, is not there to cite. The label is
- * the proposal's own binding: every source the draft drew on.
- */
 async function citedCorrection(
   scope: RecordScope,
   evidence: Variant<MemoryEvidence, "proposal_correction">,
@@ -1240,7 +1044,6 @@ function citedFailure(
   return { ok: false, error: { code } };
 }
 
-// A person learns only that a record they cited is not available to them.
 function citedRecordFailure(
   error: CitedRecordError,
 ): MemoryAccessError["code"] {
@@ -1265,7 +1068,6 @@ function memoryView(memory: Memory): MemoryView {
   };
 }
 
-// Labels stay on the server; a viewer receives the reviewed content only.
 function revisionView(revision: MemoryRevision): MemoryRevisionView {
   const { flowLabel: _flowLabel, ...view } = revision;
   return view;

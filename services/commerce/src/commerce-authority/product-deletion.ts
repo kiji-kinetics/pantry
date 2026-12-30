@@ -1,6 +1,3 @@
-// Removes a product that was never sold. The order, checkout and price records
-// hold a variant in JSON, so no foreign key protects them: each refusal below
-// is the protection.
 import {
   productDeleteBlock,
   type DeleteCommerceProductV1,
@@ -122,7 +119,6 @@ export function planProductDeletion(
   };
 }
 
-/** The finished goods that have no consumer left after this product goes. */
 function itemsOnlyThisProductConsumes(
   database: CommerceDatabase,
   merchantId: string,
@@ -161,7 +157,6 @@ function openRecordRefusal(
   const exists = (sql: string, ...bindings: readonly string[]): boolean =>
     database.prepare(sql).get(merchantId, ...bindings) !== undefined;
   for (const variantId of variantIds) {
-    // An order older than 180 days moves to R2; its accepted checkout stays.
     if (
       exists(
         `SELECT 1 FROM buyer_checkout
@@ -247,8 +242,6 @@ export function productDeletionMutation(
     })),
     write: (database) => {
       writeDeletion(database, plan, retiredItems);
-      // Automated collection members change with the catalog, under the
-      // same receipt.
       collections.refreshAutomated(command.merchantId);
     },
   };

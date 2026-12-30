@@ -133,10 +133,6 @@ export type StoredReceiptV1 = Readonly<{
   fulfillment: "pickup" | "shipping";
   savedAt: string;
   lines: readonly StoredReceiptLineV1[];
-  /**
-   * What the guest typed, for the order page on this device only: the order
-   * that the shop answers never holds it. A kiosk keeps none.
-   */
   buyer?: Readonly<{
     contact: BuyerContactDraft;
     address?: ShippingAddressDraft;
@@ -157,9 +153,7 @@ export function saveOrderReceipt(receipt: StoredReceiptV1): void {
       receiptStorageKey(receipt.checkoutId),
       JSON.stringify(receipt),
     );
-  } catch {
-    // The order page degrades to totals-only when storage is unavailable.
-  }
+  } catch {}
 }
 
 export function readOrderReceipt(
@@ -439,9 +433,7 @@ export function saveStoredCheckoutContext(
         basket: storedBasket(context.basket),
       }),
     );
-  } catch {
-    // The in-memory checkout keeps working when storage is unavailable.
-  }
+  } catch {}
 }
 
 function storedCartReference(cart: BuyerCartState): StoredCartReference {
@@ -494,9 +486,7 @@ export function clearStoredCheckoutContext(shop: StorageShop): void {
   if (isCheckoutPreview()) return;
   try {
     window.sessionStorage.removeItem(checkoutStorageKey(shop));
-  } catch {
-    // Nothing to clear when storage is unavailable.
-  }
+  } catch {}
 }
 
 export function readStoredCheckoutRecovery(
@@ -605,10 +595,6 @@ export function restoredBasket(
   return restoredShippingBasket(stored, catalog, contactPolicy) ?? fallback;
 }
 
-/**
- * A stored basket apart from its discount code and its gift, which can be
- * absent. A code or a gift that the engine would refuse does not come back.
- */
 function storedBasketParts(stored: unknown):
   | Readonly<{
       fields: Readonly<Record<string, unknown>>;
@@ -892,7 +878,6 @@ export function readCafeLanguage(): Language {
   return readSavedCafeLanguage() ?? DEFAULT_LANGUAGE;
 }
 
-/** The language that the guest chose on this browser, if any (Plan 103 D7). */
 export function readSavedCafeLanguage(): Language | undefined {
   try {
     const stored = window.localStorage.getItem(CAFE_LANGUAGE_STORAGE_KEY);
@@ -905,17 +890,13 @@ export function readSavedCafeLanguage(): Language | undefined {
 export function saveCafeLanguage(language: Language): void {
   try {
     window.localStorage.setItem(CAFE_LANGUAGE_STORAGE_KEY, language);
-  } catch {
-    // The selected language remains active until the page is reloaded.
-  }
+  } catch {}
 }
 
 export function saveOrderStatusUrl(shop: StorageShop, returnUrl: string): void {
   try {
     window.localStorage.setItem(orderStatusStorageKey(shop), returnUrl);
-  } catch {
-    // The return URL remains usable when browser storage is unavailable.
-  }
+  } catch {}
 }
 
 export function readOrderStatusUrl(shop: StorageShop): string | undefined {
@@ -944,7 +925,5 @@ export function readOrderStatusUrl(shop: StorageShop): string | undefined {
 export function clearOrderStatusUrl(shop: StorageShop): void {
   try {
     window.localStorage.removeItem(orderStatusStorageKey(shop));
-  } catch {
-    // The URL fragment is still cleared when browser storage is unavailable.
-  }
+  } catch {}
 }

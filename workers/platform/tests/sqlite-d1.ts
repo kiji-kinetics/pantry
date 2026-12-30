@@ -11,20 +11,12 @@ import type { ActorRegistryId } from "@kiji-kinetics/actor-runtime/actors/actor-
 import { readRegistryEntryById } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import { resolveActorExecutionAdmission } from "@kiji-kinetics/actor-runtime/actors/actor-placement-admission";
 
-/**
- * The SQL of the one-database schema that holds both deployed baselines.
- * `0001_current_schema.sql` is the only name.
- */
 export function readMigration(name: string): string {
   if (name !== "0001_current_schema.sql")
     throw new Error(`unknown migration ${name}`);
   return singleDatabaseSchema();
 }
 
-/**
- * A D1 database over in-memory SQLite with both baselines applied. Pass a
- * DatabaseSync to keep direct access to the underlying SQLite handle.
- */
 export function createMigratedDatabase(
   sqlite: DatabaseSync = new DatabaseSync(":memory:"),
 ): SingleDatabase {
@@ -32,12 +24,7 @@ export function createMigratedDatabase(
   return d1Database(sqlite);
 }
 
-/**
- * D1 over an existing SQLite handle. It holds both schemas, so it serves as
- * the global database and as every Organisation's database.
- */
 export function d1Database(sqlite: DatabaseSync): SingleDatabase {
-  // The adapter implements the subset of D1 the platform uses.
   return singleDatabase(
     new SqliteD1Database(sqlite) as unknown as SingleDatabase,
   );
@@ -102,7 +89,6 @@ export class SqliteD1Database {
     return null;
   }
 
-  /** As in D1, a batch is one transaction and batches run one at a time. */
   batch<T = unknown>(statements: SqliteD1Statement[]): Promise<D1Result<T>[]> {
     const batch = this.batches.then(this.runBatch.bind(this, statements));
     this.batches = batch.catch(ignoreEarlierBatchFailure);
@@ -127,7 +113,6 @@ export class SqliteD1Database {
   }
 }
 
-/** A failed batch reports to its own caller and does not block the next. */
 function ignoreEarlierBatchFailure(): void {}
 
 export class SqliteD1Statement {
@@ -145,7 +130,6 @@ export class SqliteD1Statement {
     return new SqliteD1Statement(this.database, this.query, values);
   }
 
-  /** As in D1, a batched statement that reads rows returns them. */
   async batchResult<T>(): Promise<D1Result<T>> {
     return !schemaStatement(this.query) && this.statement.columns().length > 0
       ? this.all<T>()
@@ -235,7 +219,6 @@ function sqliteInputValue(value: unknown): SQLInputValue {
   throw new TypeError("unsupported SQLite fixture binding");
 }
 
-/** D1 accepts a complete migration fragment, including several trigger definitions. */
 function schemaStatement(query: string): boolean {
   return /^\s*(CREATE|ALTER|DROP|PRAGMA)\b/i.test(query);
 }

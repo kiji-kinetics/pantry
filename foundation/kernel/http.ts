@@ -13,10 +13,6 @@ export type JsonObject = Record<string, unknown>;
 export type JsonBodyError =
   { code: "invalid_json" } | { code: "object_required" };
 
-/**
- * At most `limit` bytes of a request body, or null when it is longer. A
- * declared length over the limit is refused before any byte is read.
- */
 export async function readBoundedBytes(
   request: Request,
   limit: number,
@@ -46,7 +42,6 @@ export async function readBoundedBytes(
   return body;
 }
 
-/** A request body as text, or null when it is longer than `limit` bytes. */
 export async function readBoundedText(
   request: Request,
   limit: number,
@@ -114,7 +109,6 @@ export async function readJsonObject(
   return { ok: true, value: parsed };
 }
 
-/** A request to the Worker on this machine: localhost, 127.0.0.1 or [::1]. */
 export function isLocalDebugRequest(request: Request): boolean {
   const hostname = new URL(request.url).hostname;
   return (

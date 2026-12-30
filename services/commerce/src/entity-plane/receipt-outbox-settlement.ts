@@ -303,7 +303,6 @@ function signObservationDelivery(
   delivery: Omit<EntityPlaneDelivery, "signer">,
   signer: CommerceSigner,
 ): EntityPlaneDelivery {
-  // Reader validation normalizes field order before verifying the signed JSON bytes.
   const unsigned: EntityPlaneDelivery = {
     schemaVersion: delivery.schemaVersion,
     deliveryId: delivery.deliveryId,

@@ -47,7 +47,6 @@ export const OnePasswordIntegrationPanel = React.lazy(
   loadOnePasswordIntegrationPanel,
 );
 
-/** The element that takes focus when the dialog moves between its two views. */
 export const GMAIL_VIEW_FOCUS_ID = "gmail-mailbox-view";
 
 export function renderSetupFeedback(feedback: SetupFeedback): React.ReactNode {
@@ -132,11 +131,6 @@ export function integrationLifecycleStatus(
   }
 }
 
-/**
- * Providers whose connection is repaired by running their authorization
- * again. Each of them accepts a reconnect from the platform's existing-account
- * start route; WhatsApp numbers repair from their own card instead.
- */
 export function reconnectableProvider(
   value: string,
 ): Exclude<Provider, "whatsapp"> | null {

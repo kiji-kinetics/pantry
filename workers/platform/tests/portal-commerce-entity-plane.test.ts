@@ -1,4 +1,3 @@
-// The portal owns its browser-only React runtime; the platform test harness renders it through the app-local package.
 // @ts-expect-error React runtime declarations are scoped to apps/portal.
 import React from "../../../apps/portal/node_modules/react";
 // @ts-expect-error React DOM runtime declarations are scoped to apps/portal.

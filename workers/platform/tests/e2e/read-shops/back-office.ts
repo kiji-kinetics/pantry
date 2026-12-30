@@ -1,6 +1,3 @@
-// The office of a shop, for the questions about its pages: the books and a
-// month that does not close, a trial shift in the kitchen, a warm fridge at
-// night, what the agents remember, who works here and what each may do.
 import { expect } from "vitest";
 
 import { joinMember, type MemoryFixture } from "../memory-support";

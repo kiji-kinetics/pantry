@@ -109,7 +109,6 @@ async function reconcilePayoutEvent(
     event.occurredAt < previousAt ||
     event.observation.kind === payout.stateKind
   ) {
-    // A late earlier event is retained without regressing current provider evidence.
     await markPayoutEvent(db, organisationId, event, "applied");
     return "applied";
   }
@@ -157,8 +156,6 @@ async function reconcilePayoutEvent(
     lastObservationId: marker,
     evidenceRef: event.evidenceRef,
   });
-  // The first CAS fences both resources. D1 executes the batch atomically; the
-  // marker makes dependent writes impossible when a concurrent payout wins.
   const results = await db.batch([
     db
       .prepare(

@@ -174,7 +174,6 @@ function decidedOutcome(
   return null;
 }
 
-/** Cross-record checks run only at restore admission, before a controller opens. */
 export function validateState(run: RunState): void {
   const definition = run.definition.scenario;
   const now = run.position.time;
@@ -310,7 +309,6 @@ export function validateState(run: RunState): void {
         const guard = stepGuard(step);
         if (task.kind === "skipped") {
           requireValue(guard !== null);
-          // A decision inside a skipped branch passes on why that branch skipped.
           const gate =
             guard === null
               ? undefined
@@ -414,7 +412,6 @@ export function validateState(run: RunState): void {
             allocation.units === 1
           )
             heldHuman = true;
-        // A failed recovery released its human (Refactor 18, D1).
         requireValue(
           heldHuman ===
             (task.kind === "recovering" &&
@@ -737,7 +734,6 @@ function validateWaitingHistory(
             );
             break;
           case "prerequisite":
-            // A declared dependency can refer to an arrival that is still due.
             requireValue(
               tasks.has(blocker.task) ||
                 (dependencies.get(wait.task) ?? []).includes(blocker.task),
@@ -777,7 +773,6 @@ function validateWaitingHistory(
   if (latest !== null) requireValue(sameJson(latest, taskWaits(run.tasks)));
 }
 
-/** Earlier saved bundles have no snapshots. Partial or contradictory history fails. */
 function validateStorageHistory(run: RunState): void {
   const latest = new Map<string, StorageContents>();
   const carriers = index(run.carriers);

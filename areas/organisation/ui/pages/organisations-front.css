@@ -1,11 +1,3 @@
-/* The parts of the Organisations page around the list. They take a little of
-   kiji.sh: the wheat and the sparrow of its hero, thin display type and small
-   apricot marks. Colours come from the theme, so each theme and dark mode
-   keep their own look. */
-
-/* The greeting: the theme's surface, with the drawing in the theme's ink. */
-/* The text starts at the top, so the greeting does not move when the list
-   is ready and the page's action appears under it. */
 .organisations-greeting {
   position: relative;
   display: flex;
@@ -46,7 +38,6 @@
   margin-top: 14px;
 }
 
-/* The drawing is a mask, so it takes the ink of the theme. */
 .organisations-greeting-ink {
   position: absolute;
   right: 28px;
@@ -75,7 +66,6 @@
   }
 }
 
-/* A section name with the small apricot mark of kiji.sh. */
 .organisations-section {
   margin-top: 28px;
 }
@@ -98,7 +88,6 @@
   content: "";
 }
 
-/* The way back to the last page. */
 .organisations-resume {
   display: flex;
   align-items: center;
@@ -143,7 +132,6 @@
   color: var(--ink-2);
 }
 
-/* The example shop: the demo, apart from the person's own organisations. */
 .organisations-example {
   display: flex;
   align-items: center;

@@ -1,5 +1,3 @@
-/* A number between a minus key and a plus key (`StepperField`). Each key is
-   a 48px target, and the number is large enough to read at arm's length. */
 .pantry-stepper {
   display: inline-flex;
   align-items: center;

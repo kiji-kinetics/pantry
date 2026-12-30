@@ -11,18 +11,13 @@ import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
-/** The order queue's calls to the Platform. */
-
-/** A read ends after this, so that a lost connection holds no read open. */
 const READ_LIMIT_MS = 10_000;
-/** A move ends after this, so that its order is not hidden for longer. */
 const MOVE_LIMIT_MS = 15_000;
 
 function queuePath(organisationId: string): string {
   return controlPath(organisationId, "commerce/order-queue");
 }
 
-/** The page's signal socket. */
 export function orderQueueSocketPath(organisationId: string): string {
   return `${queuePath(organisationId)}/socket`;
 }
@@ -44,10 +39,6 @@ export async function readOrderQueue(
   return entries;
 }
 
-/**
- * Starts an order, marks it ready or hands it over, through the operation
- * `order_queue.advance` (FND-12).
- */
 export async function advanceOrder(
   organisationId: string,
   input: OrderQueueAdvanceInput,
@@ -62,7 +53,6 @@ export async function advanceOrder(
   );
 }
 
-/** A signal that ends with `signal`, and at the latest after `limitMs`. */
 function endsWithin(signal: AbortSignal, limitMs: number): AbortSignal {
   const limit = AbortSignal.timeout(limitMs);
   const ended = new AbortController();
@@ -88,11 +78,6 @@ export async function readSoldOutItems(
   return items;
 }
 
-/**
- * Marks an item as sold out until midnight, or puts it back on sale, through
- * the operation `sold_out.mark` (FND-12). The shop's own time zone ends the
- * mark; the zone of this device counts only for a shop with no hours yet.
- */
 export function writeSoldOut(
   organisationId: string,
   item: SoldOutItem,

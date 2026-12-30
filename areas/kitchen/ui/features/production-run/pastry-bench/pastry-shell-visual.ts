@@ -33,11 +33,6 @@ function rgbCss(
   return `rgb(${lerpChannel(a[0], b[0], k)}, ${lerpChannel(a[1], b[1], k)}, ${lerpChannel(a[2], b[2], k)})`;
 }
 
-/**
- * Draws a 256×256 procedural patisserie pastry texture transitioning smoothly
- * from floured Normandy butter dough (`browning = 0`) through glossy egg-wash
- * (`glaze > 0`) to caramelized golden-amber Maillard puff crust (`browning = 1`).
- */
 function drawPastryCrustCanvas(
   ctx: CanvasRenderingContext2D,
   browning: number,
@@ -81,7 +76,6 @@ function drawPastryCrustCanvas(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  // Fluted rim conduction toast halo + flaky butter / Maillard speckles
   if (b > 0.12) {
     ctx.strokeStyle = `rgba(104, 46, 10, ${(b * 0.34).toFixed(3)})`;
     ctx.lineWidth = 10;
@@ -89,7 +83,6 @@ function drawPastryCrustCanvas(
     ctx.arc(128, 128, 98, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Subtle diamond score lines across the puffed pie lid dome
     ctx.strokeStyle = `rgba(248, 206, 128, ${(b * 0.28).toFixed(3)})`;
     ctx.lineWidth = 2;
     for (const offset of [-26, 0, 26]) {
@@ -156,12 +149,6 @@ export class PastryShellTextureController {
   }
 }
 
-/**
- * Updates a Three.js `BufferGeometry` from a MuJoCo 4.0.0 `flexcomp` 2D shell
- * (`dim === 2`) or 3D solid (`dim === 3`) mesh (`mjData.flexvert_xpos` Z-up ->
- * Three.js Y-up), adding smooth laminated puff dome lift (`puffLiftMm`) to 2D
- * pie shells inside the 12 cm fluted tin while preserving the crimped rim seal.
- */
 export function updateDeformablePastryBufferGeometry(
   geometry: THREE.BufferGeometry,
   state: DeformablePastryBufferState,
@@ -235,7 +222,6 @@ export function updateDeformablePastryBufferGeometry(
         const u = 1 - (r / 0.056) ** 2;
         domeLift = liftM * u ** 1.12;
       } else if (r <= 0.068) {
-        // Flaky puff-edge lamination expansion along the crimped fluted collar
         const rimFactor = 1 - Math.abs(r - 0.061) / 0.009;
         domeLift = liftM * 0.18 * Math.max(0, rimFactor);
       }
@@ -253,11 +239,6 @@ export function updateDeformablePastryBufferGeometry(
   geometry.computeBoundingSphere();
 }
 
-/**
- * Canonical 9×9 (81-vertex / 128-triangle) crimped 12 cm pie shell mesh matching
- * `pastry_sheet` (`<flexcomp type="grid" dim="2" count="9 9 1" spacing="0.020">`)
- * in local tin coordinates, used by Kitchen 3D factory & oven stations.
- */
 export function createCanonicalCrimpedPastryFlexMesh(): ApplianceFlexMesh {
   return pastrySheetFlexMesh((x, y, r, theta) => {
     if (r < 0.054) {
@@ -268,16 +249,11 @@ export function createCanonicalCrimpedPastryFlexMesh(): ApplianceFlexMesh {
       const flute = 0.0012 * Math.cos(theta * 16);
       return [x, y, 0.0285 + flute];
     }
-    // Trimmed / tucked skirt around the 12 cm fluted tin rim
     const clampScale = 0.065 / r;
     return [x * clampScale, y * clampScale, 0.0265];
   });
 }
 
-/**
- * The 9×9 `pastry_sheet` grid of 17.5 mm cells in local tin coordinates;
- * `place` gives each vertex from its grid point and its polar position.
- */
 function pastrySheetFlexMesh(
   place: (
     x: number,
@@ -350,10 +326,6 @@ function quantizeStep(value: number, step = 0.05): number {
   return Math.round(clamp01(value) / step) * step;
 }
 
-/**
- * Canonical 9×9 (81-vertex / 128-triangle) shortcrust base draped into a 12 cm
- * fluted pie tin cavity before puff-lid sealing (`line-tins` / `fill-pies`).
- */
 function createCanonicalLinedCavityFlexMesh(drapeScale = 1): ApplianceFlexMesh {
   const depth = 0.0225 * clamp01(drapeScale);
   return pastrySheetFlexMesh((x, y, r, theta) => {
@@ -386,7 +358,6 @@ function createProgressiveShellGeometry(
     puffLiftMm,
   );
 
-  // Per-vertex Maillard radial gradient (floured shortcrust -> egg-wash -> golden puff crust)
   const vCount = canonical.vertexCount;
   const colors = new Float32Array(vCount * 3);
   const b = clamp01(browning);
@@ -420,13 +391,6 @@ function createProgressiveShellGeometry(
   return geometry;
 }
 
-/**
- * Builds a tray with three 12 cm fluted aluminium pie tins
- * topped with the 81-vertex / 128-triangle deformed pastry shell for Pantry
- * Kitchen's 3D factory & Maruzen oven stations. Each returned group owns its
- * geometries and materials so `FactoryStations` can safely dispose and rebuild
- * carrier contents across timeline scrubs.
- */
 export function buildPieCarrierGroup(
   carrier: string,
   store: string,
@@ -493,7 +457,6 @@ export function buildPieCarrierGroup(
     triangleCount: stage === "clean" ? 0 : 128,
   };
 
-  // Preserve the tin diameters on the smaller 400 × 300 mm oven sheet.
   const inOven = store === "oven-pie-tray" || store === "oven-pie-trays";
   const trayGeo = new RoundedBoxGeometry(
     inOven ? 0.4 : 0.46,

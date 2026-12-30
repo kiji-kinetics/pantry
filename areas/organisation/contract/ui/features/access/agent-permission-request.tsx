@@ -1,13 +1,3 @@
-/**
- * Opens a permission request that an agent turn made: from the link that a
- * Slack thread holds, or in place in a paused Portal chat. Allow turns each
- * item's capability on and adds each item's grant through the same Access
- * mutations as the Access page, then records the decision. A Slack request
- * then continues in its thread; a Portal chat continues its paused run. An
- * item is a capability or the read of one record type. Deny stops the
- * request. A member who cannot decide sees who must, and in a chat gets a
- * link to send them.
- */
 import React from "react";
 import { Building2 } from "lucide-react";
 import {
@@ -34,10 +24,6 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 type MemberRole = AgentPermissionRequestView["requesterRole"];
 
-/**
- * The words of an agent's permission request. The held answer prompt of the
- * Access page shows the same result titles, so it reads them here.
- */
 export const PERMISSION_DECISION_MESSAGES = defineMessages({
   en: {
     close: "Close",
@@ -52,7 +38,6 @@ export const PERMISSION_DECISION_MESSAGES = defineMessages({
       `${agent} would like to ${labels}`,
     askedInChat: (thisChat: boolean, role: string) =>
       `Asked in ${thisChat ? "this chat" : "a Portal chat"} for the ${role} role.`,
-    /** The sentence around the link to the Slack thread. */
     askedInSlack: {
       before: "Asked in a ",
       link: "Slack thread",
@@ -83,7 +68,6 @@ export const PERMISSION_DECISION_MESSAGES = defineMessages({
     continue: "Continue",
     cannotDoStep: "The agent cannot do this step. Stop the response to end it.",
     expired: "This request is older than seven days.",
-    /** The sentence around the link that a member sends. */
     sendLink: {
       before: "An owner or admin must allow this. Send them ",
       link: "this link",
@@ -94,7 +78,6 @@ export const PERMISSION_DECISION_MESSAGES = defineMessages({
     unreadable: "The request could not be read.",
     unreadableRefresh: "The request could not be read. Refresh and try again.",
     unanswered: "The request could not be answered. Try again.",
-    /** Joins the last two labels: "a and b". */
     and: " and ",
     separator: ", ",
   },
@@ -167,29 +150,15 @@ type Props = Readonly<{
   access: Pick<AccessRouteTransport, "read" | "mutate">;
   open?: boolean;
   onClose: () => void;
-  /** Runs after the decision is recorded; a chat continues or stops here. */
   onDecided: (decision: AgentPermissionDecision) => unknown;
-  /** A paused Portal chat that waits for this request. */
   chat?: ChatRun;
-  /**
-   * The language of the text: the caller passes `useLanguage()`. A contract
-   * reads no Portal state.
-   */
   language: Language;
-  /**
-   * The name of a member role, for a language other than English: the
-   * caller passes `roleName` of `@kiji-kinetics/control-api/texts/role-names`. English
-   * names the role by its value.
-   */
   roleName: (role: MemberRole, language: Language) => string;
 }>;
 
-/** The paused run of a Portal chat whose agent made the request. */
 export type ChatRun = Readonly<{
-  /** Run the paused step again; fails while the request is not allowed. */
   resume: () => Promise<void>;
   stop: () => Promise<void>;
-  /** The Portal link that opens this request for an owner or admin. */
   requestUrl: string;
 }>;
 
@@ -314,7 +283,6 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
     language,
     view.items.map((item) => CAPABILITY_TEXTS.in(language, item.label)),
   );
-  // Who gets the grants is said once when every item goes to the same subject.
   const subject = sharedGrantSubject(view);
   const grants =
     subject === null
@@ -475,11 +443,6 @@ function decisionFor(
   };
 }
 
-/**
- * The choices in a paused Portal chat. After an allow, or once an owner or
- * admin allowed the request from its link, the run continues. A member who
- * cannot decide sends the link and checks again.
- */
 function chatDecisionFor(
   messages: Messages,
   view: AgentPermissionRequestView,
@@ -568,11 +531,6 @@ function stopRun(run: ChatRun): Promise<void> {
   return run.stop();
 }
 
-/**
- * Turn on each item's capability that is off, then add the role grant for
- * each item that the requester still lacks. The server checks the result
- * again.
- */
 async function allowRequest(
   props: Props,
   language: Language,
@@ -637,10 +595,6 @@ function itemGrant(item: AgentPermissionRequestView["items"][number]) {
   return { subjectRef: item.grant.subjectRef, target: item.grant.target };
 }
 
-/**
- * The workspace as the party that a permission request asks: the right tile
- * of every prompt's header, beside the tile of who asks.
- */
 export function workspaceParty(name: string) {
   return {
     name,
@@ -648,11 +602,6 @@ export function workspaceParty(name: string) {
   };
 }
 
-/**
- * "a", "a and b", "a, b and c", each label once, and in lower case inside an
- * English sentence. A read for a Slack channel and the same read for a role
- * share one label.
- */
 function joinLabels(
   messages: Messages,
   language: Language,
@@ -670,6 +619,4 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-function ignoreSelection(): void {
-  // Every item is required, so the selection cannot change.
-}
+function ignoreSelection(): void {}

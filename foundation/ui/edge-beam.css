@@ -1,4 +1,3 @@
-/* The strip at the foot of the window that holds the edge beam. */
 .edge-beam {
   position: fixed;
   z-index: 39;

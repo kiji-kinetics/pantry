@@ -14,13 +14,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 
-/**
- * The drawer fields of an auto-layout stack and of an element in one
- * (Plan 40B phase 5, slice 8). A stack's direction, gap, padding and
- * alignment are separate props, so two people who change two of them both
- * keep their change.
- */
-
 type StackElement = Variant<MenuBoardElement, "stack">;
 
 const MESSAGES = defineMessages({
@@ -150,7 +143,6 @@ export function StackChildFields(props: Readonly<{
     .filter((candidate) => candidate.placement.frameId === "stack" && candidate.placement.stackId === placement.stackId)
     .sort((first, second) => first.placement.order - second.placement.order || first.id.localeCompare(second.id));
   const index = siblings.findIndex((candidate) => candidate.id === element.id);
-  /** Swaps this element with its neighbour, as one edit. */
   const move = (step: -1 | 1): void => {
     const other = siblings[index + step];
     if (other === undefined || other.placement.frameId !== "stack") return;
@@ -203,10 +195,6 @@ export function StackChildFields(props: Readonly<{
   </div>;
 }
 
-/**
- * Each element's rect as the board's own shape draws it: the stored rects,
- * with the elements of each stack placed.
- */
 function canvasRects(elements: readonly MenuBoardElement[]) {
   const same = { width: 1, height: 1 };
   return menuBoardCanvasRects(elements, same, same);

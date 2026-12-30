@@ -1,8 +1,3 @@
-// The shop's opening hours on its order pages (Plan 102). The catalog
-// carries the hours, and the commerce engine refuses a pickup outside them
-// (`shop_closed`), so the page says when the shop opens again and sends no
-// order while it is closed. A shop that set no hours shows what it showed
-// before.
 import {
   addShopDays,
   shopMinuteText,
@@ -17,7 +12,6 @@ import { CAFE_INTERFACE_COPY } from "./cafe-copy.ts";
 
 export type ShopHoursNotice = Readonly<{ open: boolean; text: string }>;
 
-/** What the page says about the hours now; undefined with no hours. */
 export function shopHoursNotice(
   hours: ShopHours | undefined,
   now: number,
@@ -38,10 +32,6 @@ export function shopHoursNotice(
   };
 }
 
-/**
- * The engine's refusal of a pickup while the shop is closed, in the words of
- * the page; undefined for every other error.
- */
 export function shopClosedError(
   error: CommerceClientError,
   hours: ShopHours | undefined,
@@ -50,7 +40,6 @@ export function shopClosedError(
 ): string | undefined {
   if (error.kind !== "rejected" || error.error.code !== "shop_closed")
     return undefined;
-  // The catalog's hours name the shop's today; without them the day is named.
   const today =
     hours === undefined ? undefined : shopOpenState(hours, now).today.date;
   return closedText(error.error.nextOpening, today, language);
@@ -69,7 +58,6 @@ function closedText(
         .replace("{time}", shopMinuteText(nextOpening.minute));
 }
 
-/** Today, tomorrow, a weekday in the next week, or a date after it. */
 function openingDay(
   date: string,
   today: string | undefined,

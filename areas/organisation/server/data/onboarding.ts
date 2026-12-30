@@ -264,8 +264,6 @@ export async function selectSetupTemplates(input: {
   };
   const guard = capabilityPolicyAdmission(admission);
   const [accepted] = await session.batch([
-    // A setup save starts the setup again: the Organisation is configuring
-    // until its next activation.
     prepareOrganisationLifecycleMove(session, {
       organisationId: input.scope.organisationId,
       event: "save_setup",
@@ -549,7 +547,6 @@ async function resolveCommunicationDestination(input: {
 export async function evaluateAndStoreReadiness(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
-  /** The placement that the caller holds (Refactor 15, refactor 5). */
   readonly fence: LifecycleFence;
   readonly now: number;
   readonly runtimeAdmission: RuntimeAdmissionStatus;
@@ -723,11 +720,6 @@ export function ensureCurrentReadiness(input: {
   });
 }
 
-/**
- * `ensureCurrentReadiness` for a caller that can defer its two signals. Only
- * an Organisation that is being configured can hold a stale assessment, so
- * the signals are read for that lifecycle alone.
- */
 export async function ensureCurrentReadinessFromSignals(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -773,17 +765,6 @@ export async function ensureCurrentReadinessFromSignals(input: {
     : current;
 }
 
-/**
- * The stored assessment is a cache of `collectReadinessBlockers`. It used to
- * refresh only when the runtime-admission or commerce-sync signal disagreed
- * with it, so a configuration change the gate did not sample — connecting
- * Slack, choosing a channel, saving setup snapshots — left cleared blockers
- * on screen indefinitely. Staleness is now decided by recollecting the
- * blockers (a handful of indexed reads) and comparing; a new assessment
- * version is stored only on real drift. Signals reporting "unknown" cannot
- * vote: their codes are ignored on both sides, so an unknown probe neither
- * clears nor re-adds them.
- */
 async function readinessAssessmentStale(
   input: {
     readonly db: OrganisationDatabase;
@@ -1382,13 +1363,6 @@ async function latestSetupSnapshots(
   return { policy, cue };
 }
 
-/**
- * Reports the readiness of any non-default approval-authentication branch a
- * organisation policy selects for an action class. The default Google OIDC step-up
- * produces no report and a non-default selection never blocks ordinary organisation
- * readiness; the report is informational until the selected branch's
- * verifier can be satisfied.
- */
 function resolveApprovalAuthenticationReadiness(
   policyBody: unknown,
 ): readonly ApprovalAuthenticationReadiness[] {
@@ -1535,11 +1509,6 @@ async function nextReadinessVersion(
   return typeof row?.version === "number" ? row.version + 1 : 1;
 }
 
-/**
- * Records that a person opened a setup stage in the Portal: one
- * `onboarding_stage_viewed` event, at the current projection revision. It
- * changes no state.
- */
 export async function recordOnboardingStageViewed(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1568,10 +1537,6 @@ export async function recordOnboardingStageViewed(input: {
   return { ok: true, value: null };
 }
 
-/**
- * Ends the readiness assessment of an Organisation. A change of its
- * configuration, such as a membership change, invalidates it.
- */
 export function prepareReadinessAssessmentDeletion(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -1663,8 +1628,6 @@ function setConfiguringStatement(
   capabilityProfile: CapabilityProfile,
   now: number,
 ): D1PreparedStatement {
-  // A new assessment keeps a configuring Organisation configuring; it never
-  // moves an Organisation that left configuring meanwhile (Refactor 15).
   return prepareOrganisationLifecycleMove(db, {
     organisationId,
     event: "assess_readiness",
@@ -1682,7 +1645,6 @@ function setConfiguringStatement(
   });
 }
 
-/** The blockers that an assessment row stores as JSON. Throws on a bad row. */
 export function parsePersistedReadinessBlockers(
   raw: unknown,
 ): readonly ReadinessBlocker[] {
@@ -1852,10 +1814,6 @@ function invalidSelection(): Result<
   return { ok: false, error: { code: "invalid_setup_selection" } };
 }
 
-/**
- * Moves the communication destination of an Organisation to another Slack
- * account, when the default account changes.
- */
 export function prepareCommunicationDestinationAccount(
   db: Pick<OrganisationDatabase, "prepare">,
   input: Readonly<{

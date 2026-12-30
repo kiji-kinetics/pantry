@@ -1,5 +1,3 @@
-// Plan 78: generated once from the ts-rs bindings of the Rust contracts.
-// TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -12,23 +10,12 @@ import { identityTextSchema } from "./commerce-fields.ts";
 import { currencyCodeTextSchema, normalizedTextSchema } from "./fields.ts";
 import type { CommerceMerchantId } from "./identifiers.ts";
 
-/**
- * One item a counter may sell, and how much of it per line.
- *
- * A counter basket is entered by hand under time pressure, so the quantity
- * ceiling is part of the published policy rather than a UI convention.
- */
 const pointOfSaleItemPolicySchema = StrictObject({
   variantId: normalizedTextSchema,
   maxQuantityPerLine: PositiveInteger,
 });
 type PointOfSaleItemPolicy = Static<typeof pointOfSaleItemPolicySchema>;
 
-/**
- * What catalog surface a counter rings up from: either an explicit list of
- * `supportedItems` variants, or the location's published café menu with
- * modifiers, serving hours, and sold-out enforcement.
- */
 const pointOfSaleCatalogScopeSchema = Type.Union([
   StrictObject({ kind: Type.Literal("supported_items") }),
   StrictObject({
@@ -41,11 +28,6 @@ export type PointOfSaleCatalogScope = Static<
   typeof pointOfSaleCatalogScopeSchema
 >;
 
-// The after-sale, presentation and lifecycle rules of a counter policy are
-// the checkout profile readers' rules (`parseCheckoutAfterSalePolicy`,
-// `parseCheckoutPresentationPolicy` and the client's
-// `parseCheckoutProfileLifecycle`).
-// Every refund waits for a merchant approval.
 const refundGovernanceSchema = StrictObject({
   kind: Type.Literal("approval_required"),
 });
@@ -64,10 +46,6 @@ const presentationPolicySchema = StrictObject({
   supportContact: identityTextSchema,
 });
 
-/**
- * A lifecycle timestamp: any text that `Date.parse` reads, returned as an
- * ISO 8601 UTC timestamp (`requireTimestamp` in checkout-profile.ts).
- */
 const lifecycleTimestampSchema = Type.Codec(
   Type.Refine(
     normalizedTextSchema,
@@ -105,11 +83,6 @@ const lifecycleSchema = Type.Union([
   ),
 ]);
 
-/**
- * The published configuration one Pantry location sells under at the counter.
- * Every field is required: a counter policy that is missing its tax rate or
- * item list is not a partial policy, it is an unsellable one.
- */
 const pointOfSaleConfigurationSchema = Type.Refine(
   StrictObject({
     configurationId: normalizedTextSchema,

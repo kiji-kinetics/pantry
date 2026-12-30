@@ -1,8 +1,3 @@
-// The books are a record of the owner and the admins (Plan 110). An answer
-// that read them does not go to a public Slack channel, where each member
-// reads: it waits for a person who may read the books. An operator neither
-// sees nor decides the request. After an admin allows it, the answer posts
-// one time.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
@@ -62,11 +57,7 @@ it(
     await activateOrganisation();
     await givePortalHandles(ORGANISATION_ID);
     await discoverSlackChannel("public_channel", Date.now() - 60_000);
-    // The person who asks in Slack is an admin, so the read gate lets the
-    // turn read the books.
     await setSlackActorRole("admin");
-    // The owner turns the capability on and grants it to the admins, as the
-    // Access page does.
     const enabled = await writeOrganisationCapabilityPolicy({
       scope: await requireOrganisationExecutionScope(env, ORGANISATION_ID),
       write: {
@@ -146,9 +137,6 @@ it(
         String(call.body.markdown_text ?? call.body.text ?? ""),
       );
 
-    // 1. An admin asks about the books in a public channel. The turn reads
-    //    them, and its answer waits: the thread gets a notice with no word of
-    //    the answer.
     const asked = await exports.default.fetch(
       await signedSlackRequest(
         slackEnvelope({
@@ -171,16 +159,12 @@ it(
     const requestId = /heldOutput=([0-9a-f]{32})/u.exec(card)?.[1];
     if (requestId === undefined) throw new Error("Held output link missing");
 
-    // 2. An operator may not read the books, so the request does not exist
-    //    for that person: no row in the list, no view and no decision.
     expect(await pendingOf(operator)).toEqual([]);
     expect((await readHeld(operator, requestId)).status).toBe(404);
     expect((await decide(operator, requestId, "allow")).status).toBe(404);
     expect(await heldStatus(requestId)).toBe("pending");
     expect(posts()).toHaveLength(1);
 
-    // 3. The owner may read the books, and sees why the answer waits and
-    //    where it goes: the label of the channel, with one `#`.
     expect((await pendingOf(owner)).map((held) => held.requestId)).toEqual([
       requestId,
     ]);
@@ -195,7 +179,6 @@ it(
       answer: ANSWER,
     });
 
-    // 4. Allow posts the answer one time.
     const decision = await decide(
       { personId: "person_owner", session: fixture.ownerSession },
       requestId,
@@ -218,11 +201,6 @@ it(
   },
 );
 
-/**
- * A model that reads the overview of the books in the thread with the
- * marker, finds the tool first when the turn does not offer it, and then
- * answers with an amount of the books.
- */
 function booksModel() {
   const recorded = { output: "", requests: 0 };
   const reply = async ({

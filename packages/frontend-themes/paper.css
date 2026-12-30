@@ -1,17 +1,4 @@
-/* Paper: the default Portal theme. White, beige and black, after the colors
-   of the shop (shop.kiji.sh, the `--pat-*` tokens of the storefront). A white
-   canvas, light beige cards, deeper beige fills for strips and selected rows,
-   warm black actions, and a warm rule on secondary buttons. The neutrals share
-   one warm hue; only the status colors (success, info, warning, danger) have
-   their own. */
 :root[data-pantry-theme="paper"] {
-  /* Warm grays. The owner asked on 2 December 2026 for a canvas close to
-     white, so the four lightest steps are lighter and less cream than the
-     shop's: 50 is the cream text on black #FEFEFD, 100 the rail #F9F8F6, 150
-     the rail hover #F3F2EF and 200 the rail's selected row #EDEBE7. The beige
-     steps below hold the cards. The shop's values stay at 300
-     the rule #DCD7CF, 350 #CFC9C0, 450 the edge #8C857B,
-     600 the muted text #5E5850, 650 #4A453E, and 800 the ink #1E1B18. */
   --pantry-gray-50: oklch(0.997 0.001 106);
   --pantry-gray-100: oklch(0.979 0.003 85);
   --pantry-gray-150: oklch(0.961 0.004 91);
@@ -29,19 +16,6 @@
   --pantry-gray-750: oklch(0.27 0.009 70);
   --pantry-gray-800: oklch(0.224 0.007 67);
 
-  /* Beige: what stands on the canvas. The owner asked on 7 December 2026 for
-     more contrast between the page and its boxes, so the canvas is white and
-     a card is a light cream beige. A first card at 1.10:1 looked dark and
-     dirty to the owner. On 10 December 2026 the cards were still "a bit too
-     beige", and the owner chose one shade lighter and less yellow from three
-     mocks: a card is #FCFAF6, 1.04:1 on the canvas, and its edge and shadow
-     keep it off the page. A strip inside a card (#F6F3ED, 1.06:1 on the
-     card) and a selected row (#F0EDE6, 1.12:1) step down from the card.
-     Also on 10 December the owner found a field edge that was darker than
-     the card edges odd, and chose one outline for both: a field is a deeper
-     beige fill (#EDE9E1, 1.21:1 on the canvas) with the card edge, and the
-     edge is lighter (#E4DFD7, 1.33:1). The fill, not the edge, shows a field;
-     a focus ring still marks the field in use. */
   --pantry-beige-paper: oklch(0.985 0.006 90);
   --pantry-beige-surface: oklch(0.965 0.008 88);
   --pantry-beige-selected: oklch(0.946 0.009 85);
@@ -54,8 +28,6 @@
   --pantry-surface: var(--pantry-beige-surface);
   --pantry-border: var(--pantry-beige-border);
   --pantry-hairline: var(--pantry-gray-500);
-  /* A field or a stepper has the card edge and a deeper fill (see the beige
-     steps above). */
   --pantry-control-border: var(--pantry-beige-border);
   --pantry-control-fill: var(--pantry-beige-control);
   --pantry-control-fill-hover: var(--pantry-beige-control-hover);
@@ -67,13 +39,9 @@
   --pantry-ink-hover: var(--pantry-gray-800);
 
   --pantry-primary: var(--pantry-gray-800);
-  /* A hover keeps the button black; it only lifts the black a little. */
   --pantry-primary-hover: var(--pantry-gray-750);
   --pantry-on-primary: var(--pantry-gray-50);
   --pantry-primary-border: var(--pantry-gray-800);
-  /* The dithered dot cloud of intercom.com, drawn by
-     scripts/frontend-themes/paper-dots.py. It follows the ink, so it turns
-     light in dark mode. The page picks one of three clouds on each load. */
   --pantry-texture: url("./paper-dots-1.png");
   --pantry-texture-ink: color-mix(in oklch, var(--pantry-ink) 85%, transparent);
   --pantry-hover: var(--pantry-beige-surface);
@@ -89,7 +57,6 @@
   --pantry-disabled-text: var(--pantry-gray-450);
 
   --pantry-success-text: oklch(0.44 0.09 155);
-  /* A notice keeps its step below the beige card (1.09:1 or more). */
   --pantry-success-surface: oklch(0.945 0.035 150);
   --pantry-info-text: oklch(0.45 0.075 225);
   --pantry-info-surface: oklch(0.945 0.024 225);
@@ -97,15 +64,11 @@
   --pantry-warning-surface: oklch(0.94 0.05 85);
   --pantry-danger-text: oklch(0.526 0.2 28);
   --pantry-danger-surface: oklch(0.945 0.03 30);
-  /* With no hue to spare, the accent category is the dark chip and the
-     neutral category the light one. */
   --pantry-category-accent-text: var(--pantry-gray-50);
   --pantry-category-accent-surface: var(--pantry-gray-750);
   --pantry-category-neutral-text: var(--pantry-gray-800);
   --pantry-category-neutral-surface: var(--pantry-beige-selected);
 
-  /* The rail is one step deeper than the canvas and a little deeper than a
-     card; the selected row is a cream fill. */
   --pantry-sidebar: var(--pantry-gray-100);
   --pantry-sidebar-hover: var(--pantry-gray-150);
   --pantry-sidebar-selected: var(--pantry-gray-200);
@@ -119,9 +82,6 @@
     0 8px 24px color-mix(in oklch, var(--pantry-shadow-color) 4%, transparent);
 }
 
-/* A control with no focus style of its own shows the browser ring, which is
-   blue. Paper draws it in the focus color. The rule has no specificity, so
-   every component focus style still wins. */
 :where(:root[data-pantry-theme="paper"]) :where(:focus-visible) {
   outline: 2px solid var(--pantry-focus);
   outline-offset: 2px;
@@ -136,11 +96,6 @@
 }
 
 :root[data-pantry-theme="paper"][data-portal-theme="dark"] {
-  /* Black: the ink of the light mode as a surface, with cream text. The chat,
-     rail, canvas and cards step up from L 0.2 to 0.29, in the ink's hue. The
-     owner asked on 7 December 2026 for a less dark black with more contrast:
-     each step is larger, so a card stands off the canvas (1.18:1) and a rule
-     off a card (1.52:1). */
   --pantry-black-chat: oklch(0.2 0.005 67);
   --pantry-black-rail: oklch(0.215 0.005 67);
   --pantry-black-canvas: oklch(0.235 0.006 67);
@@ -156,7 +111,6 @@
   --pantry-surface: var(--pantry-black-surface);
   --pantry-border: var(--pantry-black-border);
   --pantry-hairline: var(--pantry-gray-450);
-  /* Paper dark keeps the outlined fields: each field keeps its own fill. */
   --pantry-control-border: var(--pantry-gray-450);
   --pantry-control-fill: initial;
   --pantry-control-fill-hover: initial;
@@ -176,7 +130,6 @@
   --pantry-selected: var(--pantry-black-selected);
   --pantry-on-selected: var(--pantry-gray-50);
   --pantry-link: var(--pantry-gray-50);
-  /* A black ring would vanish on the dark canvas, so it turns cream. */
   --pantry-focus: var(--pantry-gray-50);
   --pantry-accent: var(--pantry-gray-50);
   --pantry-accent-soft: var(--pantry-black-ring);
@@ -186,7 +139,6 @@
   --pantry-disabled-text: var(--pantry-gray-450);
 
   --pantry-success-text: oklch(0.84 0.09 155);
-  /* The notice surfaces keep their step above the lighter paper. */
   --pantry-success-surface: oklch(0.375 0.04 155);
   --pantry-info-text: oklch(0.85 0.07 225);
   --pantry-info-surface: oklch(0.375 0.04 225);

@@ -139,14 +139,14 @@ export async function answerOperation(
     return { kind: "phrase_refused" };
   if (given.answer === "refuse") {
     // A refusal holds for the step, whatever its values are now.
-    const refused = await answerOperationDecision(scope, {
-      decisionId: decision.decisionId,
-      digest: decision.digest,
-      allow: false,
-      userId: member.userId,
-      factor,
-      now,
-    });
+    const refused =
+      decision.state === "waiting"
+        ? await answerOperationDecision(scope, decision, "denied", {
+            userId: member.userId,
+            factor,
+            now,
+          })
+        : null;
     if (refused === null)
       return { kind: "answered", operation, answer: { kind: "not_waiting" } };
     await settleActivity(
@@ -196,17 +196,12 @@ function endOf(answer: AllowAnswer): OperationEnd | "values_changed" | null {
       return "values_changed";
     case "refused":
     case "stopped":
+    case "unavailable":
       return "refused";
     // The step waits still, or another answer came first.
     case "not_waiting":
     case "not_checked":
       return null;
-    case "unavailable":
-    case "invalid":
-    case "forbidden":
-    case "conflict":
-    case "staged":
-      return "refused";
     default:
       return assertNever(answer);
   }

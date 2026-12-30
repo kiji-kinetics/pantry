@@ -1,8 +1,3 @@
-/**
- * The commerce exception inbox: the shape that the Agent operations page and
- * the Platform read. It names no commerce package, so the foundation can read
- * it until the commerce area gives a port (Refactor 17, steps A1.7 and A1.8).
- */
 export type MissingTrackingException = Readonly<{
   kind: "missing_tracking";
   exceptionId: string;

@@ -1,7 +1,3 @@
-// Example answers for the Kitchen preview pages (kitchen-preview.tsx). One
-// pâtisserie: its supplies, recipes, products, cost plan, stock, production
-// requests and bakes. Every value is sample data.
-
 import type { RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import { shopPhoto } from "../demo/shop-photo";
 
@@ -60,7 +56,6 @@ const SUPPLIES: readonly Supply[] = [
     pack: { quantity: 1, unit: "kilogram", priceMinor: 380 },
     onHand: 5_500,
   },
-  // A part: a recipe makes it, so it has no pack price.
   {
     id: "item_almond_cream",
     name: "Almond cream",
@@ -93,16 +88,12 @@ type Product = Readonly<{
   priceMinor: number;
   recipeId: string;
   dailyUnits: number;
-  /** Grams of each supply in one batch. */
   inputs: readonly (readonly [string, number])[];
   batchYield: number;
-  /** A shop photo; a product with none shows its gradient. */
   photo?: string;
-  /** The steps of the recipe; `@{id}` names an ingredient. */
   method?: readonly Readonly<{ text: string; detail?: string }>[];
 }>;
 
-/** A photo of the shop's menu, served from the storefront's own files. */
 const PRODUCTS: readonly Product[] = [
   {
     id: "product_financier",
@@ -214,7 +205,6 @@ function recipe(product: Product): PreviewRecipe {
 
 let merchantRevision = 174;
 
-/** The recipes of the preview; a save of the Recipes page changes them. */
 const RECIPES: PreviewRecipe[] = [
   ...PRODUCTS.map(recipe),
   {
@@ -256,10 +246,6 @@ const RECIPES: PreviewRecipe[] = [
   },
 ];
 
-/**
- * Saves a recipe write of the Recipes page in the preview: the next read has
- * the new revision. The preview checks nothing; the engine does that.
- */
 export function saveRecipeInPreview(write: RecipeWrite): unknown {
   const index = RECIPES.findIndex(
     (candidate) => candidate.recipeId === write.recipe.recipeId,
@@ -404,7 +390,6 @@ export function costsOverview(): unknown {
       })),
     },
     lots: [],
-    // Plan 108 phase 3: the options of a product that a café menu sells.
     options: [
       {
         productId: "product_financier",
@@ -654,10 +639,6 @@ function bakeId(index: number): string {
   return `bake_${String(index).padStart(24, "0")}`;
 }
 
-/**
- * The level fields of a preview level: one level on every weekday, with no
- * deadline and no limit (Plan 106). The demo has its own, with weekday levels.
- */
 export function oneLevel(levelPieces: number) {
   return {
     levelPieces,

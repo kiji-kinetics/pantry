@@ -1,10 +1,3 @@
-// Plan 77 step 3: pausing the food service plugin stops the café's menu at
-// checkout, not only its kitchen routes. While it is paused a buyer sees no
-// menu, a new menu line is refused, a latte quoted before the pause cannot
-// be refreshed, and tea from the catalog still sells;
-// after a resume the latte is on the menu again and sells. Set
-// FOOD_SERVICE_PAUSE_ARTIFACT_DIR to keep the run's evidence; the file
-// repeats byte for byte for the same commit.
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
@@ -46,7 +39,6 @@ async function foodServicePause(): Promise<void> {
     await staff.createTea();
     expect(latteEntry(await catalogFor(buyer))?.availability).toBe("available");
 
-    // Kai quotes a latte before the pause.
     const kai = await Buyer.start(buyer, "pause_kai");
     const kaiQuote = await kai.quote([LATTE]);
 
@@ -73,13 +65,11 @@ async function foodServicePause(): Promise<void> {
 
     const revision = await staff.revision();
     expect(await staff.pause(revision)).toMatchObject({ outcome: "applied" });
-    // Kai's quote cannot be refreshed while the menu is paused.
     const refreshed = await kai.refresh(kaiQuote, [LATTE]).then(
       () => "refreshed",
       (error: unknown) => String(error),
     );
     expect(refreshed).toContain('"field":"checkout.menu"');
-    // No menu shows, a menu line is refused, and tea still sells.
     const paused = await catalogFor(buyer);
     expect(paused.menus).toEqual([]);
     const refused = await (
@@ -94,7 +84,6 @@ async function foodServicePause(): Promise<void> {
     ).buyLines([catalogLine(SMALL_SENCHA)]);
     expect(tea).toMatch(/^order_/u);
 
-    // After a resume the latte is on the menu again and sells.
     expect(await staff.resume(revision + 1)).toMatchObject({
       outcome: "applied",
     });

@@ -31,35 +31,24 @@ import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
 import { chatCaseCitations } from "./case-citations";
 import { sideCaseCitesCase } from "./side-cases";
 
-// The erase of the Actors of a Portal chat: its Sessions with their archive
-// objects, and its Case unless a record cites it. The delete of a chat and
-// the move of a chat to cold storage share it (Plan 112). Each step repeats
-// safely, and a step that finds the placement changed stops with a
-// conflict, so a later request or pass finishes it.
-
-/** One Session of a chat and the archive objects of its history. */
 export type SessionCleanup = Readonly<{
   sessionId: SessionId;
   objectKeys: readonly string[];
 }>;
 
-/** A step of the erase. A conflict stops it; a later attempt finishes it. */
 export type ChatErasureStep<T> = Result<
   T,
   { readonly code: "chat_delete_conflict" }
 >;
 
-/** The SQL condition that the placement of the scope is still active. */
 export const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
-/** The values of `ACTIVE_PLACEMENT` for one scope. */
 export function placementBindings(
   execution: OrganisationExecutionScope,
 ): readonly (string | number)[] {
   return organisationPlacementPredicate(execution).bindings;
 }
 
-/** The stored inventory of the Sessions of a chat. */
 export function parseCleanupInventory(raw: unknown): readonly SessionCleanup[] {
   if (!Array.isArray(raw)) throw new Error("chat_delete_inventory_invalid");
   const entries: SessionCleanup[] = [];
@@ -81,12 +70,6 @@ function isObjectKey(raw: unknown): raw is string {
   return typeof raw === "string" && raw.length > 0;
 }
 
-/**
- * Erases one Session of the chat, retires its registry row and removes its
- * database (Plan 112). The row erase alone keeps the tables, about 80% of
- * the stored bytes. A retired row means that an earlier attempt erased the
- * content, so a repeat only removes the database again.
- */
 export async function eraseChatSession(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -167,13 +150,6 @@ async function eraseSessionContent(
   return { ok: true, value: undefined };
 }
 
-/**
- * The search rows of a chat Case go when its Actors go: by the delete of
- * the chat, by its expiry and by its cold move (Plan 112). The text of an
- * erased Case then leaves the search of later turns, also when a record
- * cites the Case and keeps its journal. A cold chat keeps its earlier turns
- * in its history object, which its next turn inherits.
- */
 export function prepareChatCaseProjectionErasure(
   execution: OrganisationExecutionScope,
   caseId: string,
@@ -186,12 +162,6 @@ export function prepareChatCaseProjectionErasure(
   );
 }
 
-/**
- * Empties the Case of an erased chat and removes its database, unless a
- * record cites the Case (Plan 112): a Memory, a started side Case or an
- * approval that waits. A cited Case keeps its journal, so that a Memory
- * still opens its evidence. A chat with no turn has no Case Actor.
- */
 export async function releaseChatCase(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -200,9 +170,6 @@ export async function releaseChatCase(
   if (caseId === null) return { ok: true, value: undefined };
   const parsed = parseCaseId(caseId);
   if (!parsed.ok) throw new Error(parsed.error.code);
-  // The record of the agent's own actions in the chat goes with the chat, and
-  // so do the steps that it asked for, with their input, and the events that it
-  // watches. This holds also when a record cites the Case and keeps its journal.
   await execution.database.batch([
     deleteCaseActivityStatement(
       execution.database,
@@ -252,11 +219,6 @@ export async function releaseChatCase(
   return { ok: true, value: undefined };
 }
 
-/**
- * Whether the Case of a chat waits for an approval that a person can still
- * decide. Such a Case keeps its Actors: the cold move (Plan 112) leaves the
- * chat as it is.
- */
 export async function chatCaseWaitsForApproval(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -268,7 +230,6 @@ export async function chatCaseWaitsForApproval(
     : caseWaitsForApproval(env, entry);
 }
 
-/** The registry row of a chat Case, or null when the Case has no Actor. */
 async function readChatCaseEntry(
   execution: OrganisationExecutionScope,
   caseId: string,
@@ -304,7 +265,6 @@ async function caseWaitsForApproval(
     : { ok: false, error: { code: "chat_delete_conflict" } };
 }
 
-/** The retired row of an erased Actor; an active row retires here. */
 async function retireErasedActor(
   execution: OrganisationExecutionScope,
   entry: ActorRegistryEntry,
@@ -323,7 +283,6 @@ async function retireErasedActor(
       placementGuard: organisationPlacementPredicate(execution),
     });
     if (!retired.ok) {
-      // A placement that changed wrote nothing: a later attempt finishes.
       if (!(await execution.isActive()))
         return { ok: false, error: { code: "chat_delete_conflict" } };
       throw new Error(retired.error.code);
@@ -335,10 +294,6 @@ async function retireErasedActor(
   return { ok: true, value: current };
 }
 
-/**
- * The Sessions of a chat Case and the archive objects of each, as the erase
- * of the chat finds them. A chat with no turn has none.
- */
 export async function chatSessionInventory(
   env: Env,
   execution: OrganisationExecutionScope,

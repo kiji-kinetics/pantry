@@ -12,8 +12,6 @@
   font-weight: 400;
   font-display: swap;
 }
-/* Sampled from the supplied video. These colors belong to the reference page;
-   Trace continues to inherit Portal's semantic colors in production. */
 :root:has(.trace-preview) {
   font-family: "Geist", var(--pantry-font-sans);
   --ground: #f3f3f3;

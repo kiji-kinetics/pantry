@@ -55,7 +55,6 @@ describe("MVP cue engine", function cueEngineSuite() {
       version: 1,
       createdAt: 1_000,
       subscriptions: [
-        // An old snapshot can name a cue that nothing tells any more.
         {
           ...subscriptionFixture(organisationId),
           subscriptionId: "commerce-order-unshipped-main",
@@ -398,7 +397,6 @@ const rejectMatchedCueFloodDelivery: CueMatchedDelivery<{
   readonly kind: "forbidden";
 }> = rejectMatchedCueFlood;
 
-// The flood journeys read no cue source, so settling has nothing to record.
 const settleCueFloodDelivery: CueSettlement<{
   readonly kind: "forbidden";
 }> = async () => {};

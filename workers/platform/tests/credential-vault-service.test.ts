@@ -308,8 +308,6 @@ async function rejectsRootMaterialMismatch(): Promise<void> {
 
   await requireStoredSecret(fixture, handle);
 
-  // The right version label bound to the wrong bytes: a restore that recreated
-  // v1 from the wrong source. AES-GCM authentication must reject it.
   await expect(
     resolveVaultHandle({
       db: fixture.db,

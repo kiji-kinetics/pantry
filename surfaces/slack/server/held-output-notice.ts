@@ -3,19 +3,12 @@ import type { HeldOutputReason } from "@kiji-kinetics/authority/data/held-output
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { noticeCardBlocks } from "./notice-card";
 
-/**
- * The one card that a thread gets about a held answer or a held step. Its
- * texts name no source and no word of the answer. Its button holds the Portal
- * link. The decision updates the card, so no old button stays in the thread.
- */
-
 const HELD_OUTPUT_NOTICE = /^delivery_held_([0-9a-f]{32})$/u;
 const HELD_OUTPUT_END = /^delivery_held_end_([0-9a-f]{32})$/u;
 const HELD_EFFECT_NOTICE = /^delivery_permission_([0-9a-f]{32})$/u;
 const HELD_EFFECT_DECISION =
   /^delivery_permission_(?:allowed|denied)_([0-9a-f]{32})$/u;
 
-/** The request of a held card's notice, or null for other deliveries. */
 export function heldNoticeRequestId(deliveryId: string): string | null {
   return (
     HELD_OUTPUT_NOTICE.exec(deliveryId)?.[1] ??
@@ -24,7 +17,6 @@ export function heldNoticeRequestId(deliveryId: string): string | null {
   );
 }
 
-/** The notice that a decision updates, or null for other deliveries. */
 export function heldNoticeOfDecision(deliveryId: string): string | null {
   const answer = HELD_OUTPUT_END.exec(deliveryId)?.[1];
   if (answer !== undefined) return `delivery_held_${answer}`;
@@ -32,7 +24,6 @@ export function heldNoticeOfDecision(deliveryId: string): string | null {
   return step === undefined ? null : `delivery_permission_${step}`;
 }
 
-/** The blocks of a held card that waits for its decision. */
 export function heldCardBlocks(
   text: string,
   portalUrl: string | null,
@@ -49,7 +40,6 @@ export function heldCardBlocks(
   );
 }
 
-/** Where a person decides one held answer. */
 export function heldOutputPortalUrl(
   env: Env,
   address: Readonly<{ organisationHandle: string; workspaceHandle: string }>,

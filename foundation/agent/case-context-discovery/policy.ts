@@ -27,7 +27,6 @@ export type CaseContextDiscoveryPolicy =
       limits: TypeSafeUsageLimits;
     }>;
 
-/** The pinned TypeSafe authority of the policy (Plan 88 D6). */
 export type CaseContextDiscoveryRoute =
   | Readonly<{
       provider: "typesafe";

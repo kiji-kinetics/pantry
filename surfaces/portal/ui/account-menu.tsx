@@ -47,7 +47,6 @@ const DOCS_ORIGIN = (
   import.meta.env.VITE_DOCS_ORIGIN || "http://docs.localhost:3005"
 ).replace(/\/$/, "");
 
-/** Permission requests have the picture of the page that lists them. */
 const PermissionRequestsIcon = workspaceNavigationIcon("access");
 
 export type PortalFrameIdentity =
@@ -58,11 +57,8 @@ export type PortalFrameIdentity =
       readonly usagePercent?: number;
       readonly usageSource?: UsageSource;
       readonly logout: () => Promise<void>;
-      /** Opens the voice dialog of the workspace. */
       readonly voiceControl?: { readonly open: () => void };
-      /** The workspace's waiting permission requests, in a drawer. */
       readonly permissionRequests?: {
-        /** Requests that wait for this person's decision; null for none. */
         readonly count: number | null;
         readonly open: () => void;
       };
@@ -71,12 +67,6 @@ export type PortalFrameIdentity =
 
 type ReadyIdentity = Variant<PortalFrameIdentity, "ready">;
 
-/**
- * The account menu. In the top bar its trigger is the avatar; at the foot of
- * the sidebar the name follows the avatar, and the menu opens upward with the
- * width of the foot. The menu names the person and the usage, then holds the
- * actions: permission requests, the docs, the language and sign out.
- */
 export function AccountMenu(props: {
   readonly identity: PortalFrameIdentity;
   readonly placement: "topbar" | "sidebar";
@@ -198,7 +188,6 @@ export function AccountMenu(props: {
   }
 }
 
-/** The avatar with the usage ring and the mark for waiting requests. */
 function AccountAvatar(props: {
   readonly identity: ReadyIdentity;
 }): React.ReactNode {
@@ -267,7 +256,6 @@ function waitingRequestsLabel(
   return count === null ? "" : messages.requestsWait(count);
 }
 
-/** What the closed drawer's toggle says waits inside: the account's requests. */
 export function useWaitingRequestsText(
   identity: PortalFrameIdentity,
 ): string | null {
@@ -277,7 +265,6 @@ export function useWaitingRequestsText(
   return count === null ? null : permissionRequestsWaiting(count, language);
 }
 
-/** The permission requests that wait for the person, as one phrase. */
 export function permissionRequestsWaiting(
   count: number,
   language: Language,
@@ -331,7 +318,6 @@ function closeDetailsOnEscape(
   summary?.focus();
 }
 
-/** Close the account menu, then open what its entry names. */
 function openFromMenu(
   open: () => void,
   event: React.MouseEvent<HTMLButtonElement>,

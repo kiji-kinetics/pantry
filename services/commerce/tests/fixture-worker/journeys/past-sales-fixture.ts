@@ -1,16 +1,6 @@
-// Past sales for journeys: copies of one real sale, so that a journey can
-// have thousands of orders without ringing each one up. The engine's
-// journeys call it directly; Platform journeys post the fixture Worker's
-// `past_sales` scenario.
 import type { CommerceDatabase } from "../../../src/database.ts";
 import { refreshCommerceRelationshipRelation } from "../../../src/entity-plane/commerce-relationship-relation.ts";
 
-/**
- * Copies of one sale's order, payment and fulfillment, each with its own id
- * and time, as the merchant's past sales. Each copy has its rows in the
- * entity index, and the relationship index has the copies' relationships, as
- * a real sale writes them.
- */
 export function copyPastSales(
   database: CommerceDatabase,
   merchantId: string,
@@ -50,8 +40,6 @@ export function copyPastSales(
        ?2
      FROM fulfillment WHERE merchant_id = ?3 AND order_id = ?4`,
   );
-  // The order keeps its id in the index; its payments and fulfillments get
-  // the copy's prefix, as above.
   const indexed = database.prepare(
     `INSERT INTO commerce_entity_relation_index (
        merchant_id, entity_origin, entity_type, entity_id, revision, updated_at,

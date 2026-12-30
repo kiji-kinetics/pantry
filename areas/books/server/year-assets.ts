@@ -1,7 +1,3 @@
-// The fixed assets of a business year as the return sheets show them (Plan
-// 113): each asset with the write-off limit of the year and what the books
-// posted. The corporate return and the return of a sole proprietor read the
-// same rows. It writes nothing.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import type {
   LedgerBooks,
@@ -25,11 +21,6 @@ function classNameJa(classCode: string | null): string {
   );
 }
 
-/**
- * The asset rows of a year, and the write-off that the books posted above
- * the limits. A row also carries the accounts, the retirement, the rate of
- * the life and the months of use, which the blue return statements read.
- */
 export async function readYearAssets(
   ledger: LedgerClient,
   booksId: string,

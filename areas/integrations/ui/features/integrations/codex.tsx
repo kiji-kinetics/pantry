@@ -18,7 +18,6 @@ const CHATGPT = AI_SOURCES.codex_subscription.name;
 
 const MESSAGES = defineMessages({
   en: {
-    /** The sign-in step; with `approve`, the step also approves the access. */
     signInWithPlan: (approve: boolean) =>
       `Sign in with the ChatGPT account that pays for Kiji Pantry${approve ? ", then approve the access." : "."}`,
     connectChatGpt: "Connect ChatGPT",
@@ -134,14 +133,12 @@ type CodexMessages = (typeof MESSAGES)["en"];
 
 type CodexConnectionProps = Readonly<{
   connection: OrganisationCodexConnection;
-  /** The saved source is ChatGPT, so agents need this account. */
   inUse: boolean;
   canConnect: boolean;
   busy: boolean;
   actions: IntegrationsPageActions;
 }>;
 
-/** The setup of the ChatGPT account, under its row in the account list. */
 export function CodexConnectionPanel(
   props: CodexConnectionProps,
 ): React.ReactNode {
@@ -228,10 +225,6 @@ type CodexAuthorizationAttempt = Variant<
   "authorizing"
 >["attempt"];
 
-/**
- * The device sign-in as three numbered steps. One action copies the code and
- * opens OpenAI together, so the usual path is one press and one paste.
- */
 function CodexSignIn(props: {
   readonly attempt: CodexAuthorizationAttempt;
   readonly canConnect: boolean;
@@ -244,7 +237,6 @@ function CodexSignIn(props: {
   const code = props.attempt.userCode;
   const copied = copyStatus === "copied";
   const ref = React.useRef<HTMLDivElement>(null);
-  // The sign-in is taller than the button it replaces; it is the task now.
   React.useEffect(revealCodexSignIn.bind(null, ref), []);
   React.useEffect(
     clearCodexCopyStatus.bind(null, copied, setCopyStatus),
@@ -322,12 +314,6 @@ function CodexSignIn(props: {
   );
 }
 
-/**
- * "Sign in with ChatGPT" (Plan 74B). OpenAI sends the browser to a loopback
- * address where nothing listens, so the person copies that address from the
- * address bar and pastes it here. Connect already opened OpenAI in a new
- * tab; the link opens it again.
- */
 function ChatGptPastedSignIn(props: {
   readonly attempt: CodexAuthorizationAttempt;
   readonly canConnect: boolean;
@@ -436,14 +422,12 @@ async function submitChatGptCallback(
   await actions.completeCodexAuthorization(attemptId, address.trim());
 }
 
-/** The result of the last copy of the one-time code, for a screen reader. */
 type CopyStatus = "copied" | "failed" | null;
 
 function revealCodexSignIn(ref: React.RefObject<HTMLDivElement | null>): void {
   ref.current?.scrollIntoView({ block: "nearest" });
 }
 
-/** "Copied" goes back to "Copy" after a moment, so a second copy reads true. */
 function clearCodexCopyStatus(
   copied: boolean,
   setCopyStatus: React.Dispatch<React.SetStateAction<CopyStatus>>,
@@ -453,7 +437,6 @@ function clearCodexCopyStatus(
   return window.clearTimeout.bind(window, timer);
 }
 
-/** The link opens OpenAI by itself; the copy runs beside it. */
 function copyCodexCodeOnOpen(
   code: string,
   setCopyStatus: React.Dispatch<React.SetStateAction<CopyStatus>>,
@@ -533,7 +516,6 @@ function renderCodexAllowance(
   );
 }
 
-/** The meter changes colour before the allowance runs out, not after. */
 function codexAllowanceLevel(percent: number): string {
   if (percent <= 10) return "is-critical";
   if (percent <= 25) return "is-low";

@@ -53,15 +53,9 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The optional Jev step of the setup (Plan 88 section 5). One choice turns on
- * the three Jev switches through Settings › Jev's own route. A switch that
- * cannot turn on says why, and the setup continues.
- */
 export type JevSetupResult = readonly Readonly<{
   feature: JevFeature;
   label: string;
-  /** Null when the switch is on; else the reason in one short sentence. */
   problem: string | null;
 }>[];
 
@@ -76,7 +70,6 @@ const FEATURES: readonly JevFeature[] = [
   "screen_relevance",
 ];
 
-/** Turns on each switch in turn. A refusal of one does not stop the others. */
 export async function turnOnJevFeatures(
   organisationId: string,
 ): Promise<JevSetupResult> {
@@ -98,7 +91,6 @@ export async function turnOnJevFeatures(
   return result;
 }
 
-/** Settings › Jev of the new organisation, or the organisation's start page. */
 export function jevSettingsPath(
   organisationHandle: string,
   workspaceHandle: string | null,

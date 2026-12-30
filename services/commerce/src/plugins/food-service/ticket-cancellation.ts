@@ -1,6 +1,3 @@
-// A made-to-order order that staff cancel before its preparation ends cancels
-// its preparation tickets too (Refactor 15, refactor 7, decision 1). The
-// core's cancellation plans the move here and writes it in its own commit.
 import {
   parsePreparationTicket,
   type CommerceAggregateObservationV1,
@@ -29,12 +26,6 @@ type TicketCancellationPlan =
       error: CommerceInvalidTransition<"preparation_ticket">;
     }>;
 
-/**
- * The order's tickets, each moved to `cancelled`. A ticket that staff
- * already completed refuses the move: its stock was used. With
- * `completed: "keep"`, a completed ticket stays as it is: an order that is
- * refunded in full closes also after its drink was made.
- */
 export function planOrderTicketCancellation(
   database: CommerceDatabase,
   merchantId: string,
@@ -76,7 +67,6 @@ export function cancelledTicketObservation(
   });
 }
 
-/** Appends the cancelled revision; a second write of it fails. */
 export function writeCancelledTicket(
   database: CommerceDatabase,
   merchantId: string,

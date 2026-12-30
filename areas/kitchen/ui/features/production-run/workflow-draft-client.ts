@@ -26,29 +26,18 @@ export type DraftConnectionView = Readonly<{
 }>;
 
 type Listener = Readonly<{
-  /** The first sync filled the replica, or a later one changed it. */
   changed(): void;
   view(view: DraftConnectionView): void;
-  /** A person applied a revision. The page reads it again. */
   revisionChanged(): void;
 }>;
 
-/**
- * The page's view of one recipe's draft room. Edits reach the replica first, and
- * `flush` sends what the room has not acknowledged, so an edit made without a
- * connection arrives after the reconnect. It uses the acknowledged delta flow of
- * the other shared drafts.
- */
 export class WorkflowDraftClient {
   readonly doc = WorkflowDraftDoc.createReplica();
   readonly #listener: Listener;
-  /** The socket's failure is the message that the page shows. */
   readonly #socket: DocumentSocket<string, DraftClientMessage>;
   #access: "read" | "edit" = "read";
-  /** Local edits so far, and how many of them the room acknowledged. */
   #revision = 0;
   #acknowledgedRevision = 0;
-  /** What the room holds. A delete moves no state vector, so it cannot say what is unsaved. */
   #roomVector: DraftEncoding<"state_vector"> | null = null;
   #pending: Readonly<{
     id: string;
@@ -85,7 +74,6 @@ export class WorkflowDraftClient {
     this.#presence();
   }
 
-  /** Call after each local edit. It sends what the room has not acknowledged. */
   flush(): void {
     this.#revision++;
     if (this.#socket.kind === "connected" && this.#pending === null) {
@@ -256,7 +244,6 @@ function statusOf(
   }
 }
 
-/** The words of the draft connection in the Portal's language. */
 function draftWords(): (typeof GRAPH_MESSAGES)["en"]["draftConnection"] {
   return GRAPH_MESSAGES[portalLanguage()].draftConnection;
 }

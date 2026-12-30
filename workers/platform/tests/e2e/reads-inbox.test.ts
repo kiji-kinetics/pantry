@@ -1,10 +1,3 @@
-// What an agent reads of the Inbox (FND-12). In the morning a supplier and a
-// new customer have written to the shop's mailbox, and a customer has written
-// on WhatsApp. The mailbox agent drafted a reply to each mail. The owner asks
-// the agent who waits, half of the time in Japanese, and gets the list of the
-// Inbox page. A second mailbox is connected and nobody set it up: the agent
-// says that no agent works there, and the question makes no agent. A member
-// who may not open the mail or the chats gets none of their words.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -40,7 +33,6 @@ it(
   "answers who waits in the Inbox and what each mailbox agent does, to a person who may open the mail and the chats",
   { timeout: 300_000 },
   async (): Promise<void> => {
-    // The WhatsApp number of the shop, with one chat and a drafted reply.
     const whatsapp = await installFixture({
       customerText: CHAT_TEXT,
       reply: "Yes, we moved your pickup to 4 pm.",
@@ -61,7 +53,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. The mailboxes. One has an agent, and the other never had one.
     const boxes = await agent.ask(fixture, owner, {
       question: "Does the email agent read our mail?",
       tool: "mailboxes_read",
@@ -96,11 +87,8 @@ it(
     });
     expect(rules.found.slice(0, 3)).toContain("mail_rules_read");
     expect(rules.answer).toMatchObject({ state: "none", rules: [] });
-    // Neither question made an agent for the mailbox that has none.
     expect(await actorsOf(quiet)).toBe(0);
 
-    // 2. Who waits? Before the owner opens the chats to themselves, the
-    //    answer has the mail only, and it says that the chats are closed.
     const mailOnly = await agent.ask(fixture, owner, {
       question: "誰が返事を待っていますか？",
       tool: "inbox_conversations_read",
@@ -144,7 +132,6 @@ it(
       waitsForPerson: true,
       draftId: PROPOSAL_ID,
     });
-    // The mail of the answer is the mail of the page: the same drafts.
     const page = await inboxOnPage(owner);
     if (page.email.kind !== "read") throw new Error("No mail on the page");
     const drafted = conversations.filter(({ channel }) => channel === "email");
@@ -173,7 +160,6 @@ it(
     const since = conversations.map((one) => String(one.since));
     expect(since).toEqual([...since].sort());
 
-    // 3. Which supplier wrote? The link is the link of the page.
     const linked = await sendAs(
       owner,
       `${base}/agent-mailboxes/${mail.account}/sender-links`,
@@ -197,7 +183,6 @@ it(
     });
     expect(stranger.body).toMatchObject({ view: { supplierId: null } });
 
-    // 4. The numbers, and the email that an agent wrote to a supplier.
     const numbers = await agent.ask(fixture, owner, {
       question: "WhatsAppでエージェントはお客様に自動で答えますか？",
       tool: "whatsapp_accounts_read",
@@ -235,8 +220,6 @@ it(
       more: false,
     });
 
-    // 5. A member with no right to the mail and the chats: the same questions
-    //    give no name, no subject and no word of a customer.
     const closed = await readOnPage(viewer, "inbox_conversations.read", {
       show: "all",
     });
@@ -288,7 +271,6 @@ it(
   },
 );
 
-/** How many agents the registry holds for one mailbox. */
 async function actorsOf(accountId: string): Promise<number | undefined> {
   const row = await fixtureDatabase()
     .prepare(

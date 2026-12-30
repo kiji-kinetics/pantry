@@ -26,17 +26,6 @@ import {
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
-/**
- * An agent in a Slack thread can come back later.
- *
- * A person asks Pantry to check the dough in 40 minutes. The model calls
- * `schedule_follow_up` with a note and answers. An alarm before that time
- * starts nothing. At the time, the Connector starts one new turn in the same
- * thread, for the same person: the model gets the follow-up message, reads
- * the note in its own earlier call, and its answer reaches the thread. A
- * second alarm starts no second turn, and a replay of the scheduling call
- * schedules nothing more.
- */
 it(
   "comes back to a Slack thread once, at the time the agent scheduled",
   followUpJourney,
@@ -88,7 +77,6 @@ async function followUpJourney(test: TestContext): Promise<void> {
   expect(recorded.requests).toHaveLength(2);
   const scheduledAt = Date.now();
 
-  // The follow-up waits for its time: an alarm now starts no turn.
   const waiting = await runInDurableObject(connector, readFollowUps);
   expect(waiting).toHaveLength(1);
   const dueAt = waiting[0]?.dueAt ?? 0;
@@ -98,7 +86,6 @@ async function followUpJourney(test: TestContext): Promise<void> {
   expect(recorded.requests).toHaveLength(2);
   expect(slack.messages).toHaveLength(1);
 
-  // At its time, one turn runs in the same thread and answers there.
   await runInDurableObject(connector, makeFollowUpsDue);
   await runAlarmHandler(connector);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
@@ -112,14 +99,12 @@ async function followUpJourney(test: TestContext): Promise<void> {
   expect(recorded.requests).toHaveLength(3);
   const followUpRequest = JSON.stringify(recorded.requests[2]);
   expect(followUpRequest).toContain(SLACK_FOLLOW_UP_TEXT);
-  // The note reaches the model only from the thread's own history.
   expect(followUpRequest).toContain(NOTE);
   expect(slack.messages.map(threadAndText)).toEqual([
     { thread: ROOT_TS, text: ANSWERS.scheduled },
     { thread: ROOT_TS, text: ANSWERS.followedUp },
   ]);
 
-  // The alarm runs at least once: a second run starts no second turn.
   await runAlarmHandler(connector);
   expect(recorded.requests).toHaveLength(3);
   expect(slack.messages).toHaveLength(2);

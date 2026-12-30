@@ -22,13 +22,6 @@ import {
 import type { KitchenSchedulePreset } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The schedules that the server compiles with no open page: the presets of
- * `kitchen_schedule_run`. The recorded executor and a server MuJoCo job
- * (Plan 107, Phase 4) take the same scenario, so a summary that a job stores
- * has the key that the recorded executor reads.
- */
-
 export type CompiledScheduleSource = Readonly<{
   scenario: CompiledScenario;
   source: Readonly<Record<string, unknown>>;
@@ -39,7 +32,6 @@ type PresetOptions = Readonly<{
   includeNativeCell: boolean | null;
 }>;
 
-/** The fixed robot cells of the engine, with the fixture of each persistent cell. */
 const CURATED_FIXTURES = [
   { fixture: "rack", physicsCell: "separate", stored: "persistent-rack/1" },
   {
@@ -61,12 +53,6 @@ const CURATED_FIXTURES = [
 
 type CuratedFixture = (typeof CURATED_FIXTURES)[number];
 
-/**
- * A cell definition as the pinned browser bundle defines it. The model hash
- * comes from the rule of the engine (`workcellModelHash`), so it follows each
- * release of the model assets. A hand-written hash names the assets of one
- * release only: a summary of a later release never has its key.
- */
 async function pinnedCell(
   curated: CuratedFixture,
   cellId: string,
@@ -96,15 +82,12 @@ function refused<T>(message: string): Result<T, string> {
   return { ok: false, error: message };
 }
 
-/** One preset as a scenario, or the words of its refusal. */
 export async function compileSchedulePreset(
   preset: KitchenSchedulePreset,
   options: PresetOptions,
 ): Promise<Result<CompiledScheduleSource, string>> {
   switch (preset) {
     case "financier": {
-      // Load 0 uses 1 cavity as the QC sample, so N 8-cavity loads yield
-      // 8 * N - 1 packed financiers.
       const pieces = options.pieces ?? 16;
       const totalLoads = Math.max(1, Math.ceil((pieces + 1) / 8));
       const waves = Math.max(1, Math.ceil(totalLoads / 12));
@@ -186,20 +169,12 @@ export async function compileSchedulePreset(
   }
 }
 
-/** A cell configuration for the engine's `define` command. */
 export type CuratedCellConfiguration = Readonly<{
   fixture: CuratedFixture["fixture"];
   cell: string;
   robot: (typeof ROBOT_IDS)[number];
 }>;
 
-/**
- * The configuration of each cell of a scenario, for a server job (Plan 107,
- * D11). The server knows a cell by its model hash: one of the fixed robot
- * cells of the engine, with one of its robots and the default load. A cell of
- * another model is an error with the cell's name: no client sends a cell
- * definition to the server.
- */
 export async function curatedCellConfigurations(
   scenario: CompiledScenario,
 ): Promise<Result<readonly CuratedCellConfiguration[], string>> {

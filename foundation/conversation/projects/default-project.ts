@@ -11,8 +11,6 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 
 const BASE_PROJECT_NAME = "Base";
 
-// Provisioning can repeat. One identifier per Organisation makes every attempt
-// converge on the same Project instead of leaving a second one behind.
 export async function baseProjectId(
   organisationId: OrganisationId,
 ): Promise<ProjectId> {
@@ -24,9 +22,6 @@ export async function baseProjectId(
   return parsed.value;
 }
 
-// Base is an ordinary shared Project with empty content. The pointer, not the
-// name, makes it the default. Run after the organisation row exists, and after
-// the owner's membership when an owner is given.
 export function prepareBaseProject(
   database: OrganisationQuerySource,
   input: Readonly<{
@@ -37,7 +32,6 @@ export function prepareBaseProject(
   }>,
 ): D1PreparedStatement[] {
   const statements = [
-    // A replaced default is not recreated.
     database
       .prepare(
         `INSERT OR IGNORE INTO project (
@@ -93,10 +87,6 @@ function baseProjectRole(role: OnboardingControlRole): ProjectRole {
   }
 }
 
-// A member who joins the Organisation joins its default Project while that
-// reveals nothing: the Project holds no shared Case and no reference. After
-// that, an owner admits members through the disclosure-checked access command.
-// Run after the membership row is active.
 export function prepareBaseProjectMembership(
   database: OrganisationQuerySource,
   input: Readonly<{
@@ -138,7 +128,6 @@ export function prepareBaseProjectMembership(
   ];
 }
 
-// An Organisation role change carries over to a member who is in the default Project.
 export function prepareBaseProjectRoleChange(
   database: OrganisationQuerySource,
   input: Readonly<{
@@ -168,7 +157,6 @@ export function prepareBaseProjectRoleChange(
   ];
 }
 
-// Follows a membership statement in the same batch and applies only when it changed a row.
 function prepareBaseProjectAccessChange(
   database: OrganisationQuerySource,
   input: Readonly<{ organisationId: OrganisationId; now: number }>,
@@ -191,14 +179,6 @@ function prepareBaseProjectAccessChange(
   ];
 }
 
-// A member who leaves the Organisation leaves its shared Projects too, so
-// returning does not restore access to history added while they were away:
-// they are admitted again through the ordinary access command and its
-// disclosure review. Run after the membership row is revoked.
-//
-// A shared Project keeps an owner: where the leaver was the only one, the
-// remaining member with the highest role takes over. That member already reads
-// everything in the Project, so the succession discloses nothing.
 export function prepareProjectMembershipRevocation(
   database: OrganisationQuerySource,
   input: Readonly<{
@@ -263,10 +243,6 @@ export function prepareProjectMembershipRevocation(
   ];
 }
 
-/**
- * The delete of an archived Organisation removes the members of each of its
- * Projects, while the guard holds.
- */
 export function prepareOrganisationProjectMembersDeletion(
   database: OrganisationQuerySource,
   input: Readonly<{

@@ -18,14 +18,6 @@ import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rp
 import type { BakeCommandError } from "../bakes/rules";
 import { bakeWords as words } from "./texts";
 
-/**
- * The pause, the resume and the stop of a bake run (Plan 24 S4, KIT-02), as
- * operations (FND-12). The Organisation Actor runs each step, as it runs a
- * click on the Slack card of the run: the role check and the state rules of
- * the run are the same for each caller. No operation starts a run, settles a
- * hold or checks the pieces: a person does that on the Bakes page.
- */
-
 const runInput = Type.Object(
   { proposalId: Type.String({ pattern: "^bake_[a-f0-9]{24}$" }) },
   { additionalProperties: false },
@@ -35,9 +27,7 @@ type RunInput = Static<typeof runInput>;
 
 const runOutcome = Type.Object(
   {
-    /** False: the run had this state already, and nothing was sent. */
     changed: Type.Boolean(),
-    /** The cobots of the run, and how many of them hold its pause now. */
     cobots: Type.Integer({ minimum: 0 }),
     pausedByRun: Type.Integer({ minimum: 0 }),
   },
@@ -135,7 +125,6 @@ function organisationOf({ env, scope }: OperationCardContext<Env>) {
   });
 }
 
-/** The state of the run today. Null: the Bakes page gave no answer. */
 async function runState(
   context: OperationCardContext<Env>,
   { proposalId }: RunInput,
@@ -149,7 +138,6 @@ async function runState(
   return run.value === null ? refused("bake_run_missing") : run.value.state;
 }
 
-/** The refusal that the state of the run gives the step today. */
 function stateRefusal(
   action: RunAction,
   state: BakeRunState,
@@ -168,7 +156,6 @@ function stateRefusal(
   }
 }
 
-/** The card of a step: the state of the run before and after it. */
 function runCard(action: RunAction) {
   return async (
     context: OperationCardContext<Env>,
@@ -192,7 +179,6 @@ function runCard(action: RunAction) {
   };
 }
 
-/** The refusal of the run, by the code that its state rule gave. */
 function runRefusal(error: BakeCommandError): OperationRefused<RunRefusal> {
   const code = error.run ?? error.code;
   return refused(
@@ -200,11 +186,6 @@ function runRefusal(error: BakeCommandError): OperationRefused<RunRefusal> {
   );
 }
 
-/**
- * One step of a run. A step with no decision of a person is the request of
- * the agent, and the run takes only a pause from it. Each other step ran
- * after a press: on the page, or on the card of the person who asked.
- */
 function runStep(action: RunAction) {
   return async (
     context: OperationContext<Env>,
@@ -213,7 +194,6 @@ function runStep(action: RunAction) {
     const { scope, actor } = context;
     const before = await runState(context, input);
     if (before === null) return { kind: "unavailable" };
-    // A proposal with no run: the command names the exact reason.
     const organisation = await organisationOf(context);
     const done = await organisation.runBakeCommand({
       organisationId: scope.organisationId,
@@ -233,7 +213,6 @@ function runStep(action: RunAction) {
     });
     if (!done.ok) {
       if (!("message" in done.error)) return { kind: "unavailable" };
-      // A resume of a run that runs already is a second run of the same call.
       if (done.error.run === "bake_run_not_paused" && before === "running")
         return { kind: "done", outcome: await counted(context, input, false) };
       return runRefusal(done.error);
@@ -250,7 +229,6 @@ function runStep(action: RunAction) {
   };
 }
 
-/** The cobots of the run, from its record. */
 async function counted(
   context: OperationCardContext<Env>,
   { proposalId }: RunInput,
@@ -277,7 +255,6 @@ const subject = ({ proposalId }: RunInput) => ({
   id: proposalId,
 });
 
-// The input holds the id of a proposal, and no text.
 const content = {
   scope: "kitchen:bakes",
   reaches: "organisation",
@@ -303,8 +280,6 @@ export const bakeRunPause = defineOperation({
     readRole: "viewer",
   },
   content,
-  // A pause starts no machine and sends nothing more, and a resume takes it
-  // back. A pause must not wait for a press.
   level: 1,
   repeat: "value",
   undo: { kind: "operation", id: "bake_run.resume", input: sameRun },
@@ -341,7 +316,6 @@ export const bakeRunResume = defineOperation({
   subject,
   authority: CONTROL,
   content,
-  // Machines move after a resume.
   level: 2,
   repeat: "value",
   undo: { kind: "operation", id: "bake_run.pause", input: sameRun },
@@ -368,7 +342,6 @@ export const bakeRunStop = defineOperation({
   subject,
   authority: CONTROL,
   content,
-  // A stopped run does not start again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },

@@ -9,20 +9,6 @@ import type {
 import { upsertProductWorkflowForBakeLevel } from "../scenarios/product-workflows";
 import { levelNow, readDayLevels, type BakeDayLevel } from "./plan-records";
 
-/**
- * The records of Plan 24 S1: the stock level of each fresh product and the
- * bake proposals. The hand bakes are in `hand-records.ts`. This module is the
- * one writer of `bake_stock_level` and of `bake_proposal.state` (see
- * `bake-proposal.machine.ts`). The two partial unique indexes of
- * `bake_proposal` hold the rule "one active proposal and one waiting proposal
- * for each product"; each write here also checks it, so a second writer at the
- * same time loses its write and changes nothing.
- */
-
-/**
- * Who bakes the product of a level: the robots of a kitchen with a recipe
- * workflow, or a person by hand.
- */
 export type BakeLevelBaker =
   | Readonly<{ workflowId: string; kitchenLocation: string }>
   | Readonly<{ workflowId: null; kitchenLocation: null }>;
@@ -30,16 +16,11 @@ export type BakeLevelBaker =
 type BakeStockLevelFields = Readonly<{
   inventoryItemId: string;
   productName: string;
-  /** The level of today: the weekday's level (Plan 106) or the one level. */
   levelPieces: number;
-  /** The one level, which each weekday without its own level keeps. */
   baseLevelPieces: number;
-  /** The levels of single weekdays (Plan 106 phase 2). */
   dayLevels: readonly BakeDayLevel[];
   piecesPerGroup: number;
-  /** Plan 106 D8: minutes from 00:00 of the sale day; negative is the day before. */
   decideByMinute: number | null;
-  /** Plan 106 D12: the most pieces that the shop can make in one day. */
   limitPieces: number | null;
   revision: number;
   setBy: string;
@@ -48,7 +29,6 @@ type BakeStockLevelFields = Readonly<{
 
 export type BakeStockLevel = BakeStockLevelFields & BakeLevelBaker;
 
-/** A level whose product the robots of a kitchen bake. */
 export type RobotStockLevel = Extract<BakeStockLevel, { workflowId: string }>;
 
 export function isRobotLevel(level: BakeStockLevel): level is RobotStockLevel {
@@ -61,7 +41,6 @@ export type {
   BakeProposal,
 } from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
 
-/** What a new proposal holds before it has a state. */
 export type BakeProposalDraft = Omit<
   BakeProposal,
   "state" | "openedAt" | "announcedAt" | "decision" | "endedAt" | "endReason"
@@ -201,10 +180,6 @@ function proposalFromRow(row: ProposalRow): BakeProposal {
   };
 }
 
-/**
- * Every level of the Organisation. `now` picks the level of today for a
- * product with weekday levels.
- */
 export async function listBakeStockLevels(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -242,10 +217,6 @@ export async function readBakeStockLevel(
   return row === null ? null : levelFromRow(row, days, now);
 }
 
-/**
- * The levels of the items whose stock a delivery changed. A delivery that
- * names no item with a level reads one empty answer and writes nothing.
- */
 export async function readBakeStockLevelsOf(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -262,7 +233,6 @@ export async function readBakeStockLevelsOf(
     )
     .bind(organisationId, ...ids)
     .all<LevelRow>();
-  // A delivery that names no item with a level reads no weekday levels.
   if (rows.results.length === 0) return [];
   const days = await readDayLevels(
     db,
@@ -272,17 +242,12 @@ export async function readBakeStockLevelsOf(
   return rows.results.map((row) => levelFromRow(row, days, now));
 }
 
-/**
- * What a person sets: each part of the one level. The weekday levels have
- * their own write.
- */
 export type BakeStockLevelWrite = Omit<
   BakeStockLevelFields,
   "revision" | "setBy" | "setAt" | "baseLevelPieces" | "dayLevels"
 > &
   BakeLevelBaker;
 
-/** True when the level has each value of the write already. */
 export function holdsLevel(
   current: BakeStockLevel,
   level: BakeStockLevelWrite,
@@ -298,11 +263,6 @@ export function holdsLevel(
   );
 }
 
-/**
- * Sets one level. `expectedRevision` is the revision that the person saw, or
- * null for a new level; a level that changed since then stays as it is. The
- * same values again write nothing.
- */
 export async function writeBakeStockLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -426,7 +386,6 @@ export async function listBakeProposals(
   return rows.results.map(proposalFromRow);
 }
 
-/** The active and the waiting proposal of one product, if any. */
 export async function readProductProposals(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -449,11 +408,6 @@ export async function readProductProposals(
   };
 }
 
-/**
- * Adds a proposal. It opens when the product has no active proposal, and it
- * waits when the product has one. Null when the product already has an active
- * and a waiting proposal: then nothing is written.
- */
 export async function insertBakeProposal(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -506,7 +460,6 @@ export async function insertBakeProposal(
       )
       .run();
   } catch (error) {
-    // Another writer took the product's place between the read and the write.
     if (isUniqueConstraintError(error)) return null;
     throw error;
   }
@@ -529,7 +482,6 @@ export type BakeDecisionWrite = Readonly<{
   at: number;
 }>;
 
-/** Decides an open proposal. False when it was not open: nothing changed. */
 export async function writeBakeDecision(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -556,7 +508,6 @@ export async function writeBakeDecision(
   return (result.meta.changes ?? 0) > 0;
 }
 
-/** Ends an approved proposal. False when it was not approved. */
 export async function writeBakeEnd(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -580,11 +531,6 @@ export type BakeOpenRefresh = Readonly<{
   oven: Readonly<{ deviceId: string; name: string }> | null;
 }>;
 
-/**
- * Opens the waiting proposal of a product when it has no active one. The
- * recipe revision and the oven are read again at this time, because the
- * proposal waited. Null when no proposal opened.
- */
 export async function openWaitingBakeProposal(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -623,11 +569,6 @@ export async function openWaitingBakeProposal(
   return readBakeProposal(db, organisationId, proposalId);
 }
 
-/** Records that the proposal's Case and Slack card exist. */
-/**
- * The proposal's card went out. `cardTs` is the Slack message of the card,
- * the root of the thread where its bake run posts (Plan 24 S6).
- */
 export async function markBakeProposalAnnounced(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -644,7 +585,6 @@ export async function markBakeProposalAnnounced(
     .run();
 }
 
-/** The Slack message of the proposal's card, or null with no card. */
 export async function readBakeProposalCardTs(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

@@ -174,11 +174,6 @@ export function reduceCheckoutProfilesState(
   }
 }
 
-/**
- * The editor's copy of a profile. A draft of the old `external_provider`
- * kind opens as a route for each method of its binding (Plan 98); a
- * published revision shows as it is.
- */
 export function createProfileDraft(
   profile: CheckoutProfile,
   paymentBindings: readonly CheckoutPaymentBinding[] = [],
@@ -208,9 +203,6 @@ export function profileReadiness(
     config.cartPolicy.maximumTotalQuantity >= config.cartPolicy.maximumLines;
   const referencesReady = requiredPolicyReferences(config).every(nonEmptyText);
   const currencyReady = /^[A-Z]{3}$/u.test(config.currencyPolicy.currency);
-  // A saved draft names a binding for each method that it offers, and each
-  // binding takes its method. A binding that does not take payments now is
-  // refused at publication and flagged in review, not here.
   const routes = checkoutPaymentRoutes(config.paymentPolicy, paymentBindings);
   const paymentReady =
     config.paymentPolicy.kind === "method_routes" &&

@@ -1,15 +1,3 @@
-// The money that reaches a café's bank from Square, on a fake that only
-// answers calls. The café reads a window: each payout has its amount, its day
-// at the bank and the first and last sale that it pays out; a refund or a fee
-// does not move those, and a payout that Square sent before the window counts
-// by its arrival. A second read asks for the sales no more, and shows that the
-// bank returned a payout. Square goes down: the kept payouts stay and the page
-// can say so. Square refuses a connection without the permission, and a sales
-// read that fails is read on the next read. The second journey reads every
-// entry of a payout once, page by page, and keeps a sum for each type (Plan
-// 110 phase 3): charges, refunds, fees, a chargeback held and given back, a
-// payout below zero and a type that the books do not know. Set
-// BANK_PAYOUTS_ARTIFACT_DIR to keep the evidence; it repeats byte for byte.
 import { expect, it } from "vitest";
 
 import {
@@ -51,7 +39,6 @@ it(
       const read = async (query = window): Promise<Read> =>
         readPayouts(backend, SERVICE_TOKEN, query);
 
-      // 1. An app may read this with orders:read only, and a window is of days.
       const catalogKey = await installApp(backend.admin, "catalog_reader", [
         "catalog:read",
       ]);
@@ -68,7 +55,6 @@ it(
       }).toEqual({ refused: 403, notDays: 422, backwards: 422 });
       expect(square.payoutReads).toBe(0);
 
-      // 2. The window's payouts, the latest day at the bank first.
       const first = await readPayouts(backend, ordersKey, window);
       expect(first.status).toBe(200);
       expect(first.body.sources).toEqual([
@@ -92,7 +78,6 @@ it(
           status: "arrived",
           arrivalDate: date(-8),
           sentAt: iso(-9),
-          // The fee before these sales and the refund after them do not count.
           sales: { from: iso(-10), to: iso(-9.5) },
         },
         {
@@ -107,7 +92,6 @@ it(
       ]);
       evidence.firstRead = first.body;
 
-      // 3. A second read asks for no sales again. The bank returned a payout.
       square.status("sq_week", "FAILED");
       const salesReads = square.salesReads;
       const second = await read();
@@ -120,7 +104,6 @@ it(
       });
       evidence.returnedPayout = { status: "failed", salesReadsAgain: 0 };
 
-      // 4. Square stops answering. Its kept payouts stay, and the read says so.
       square.down = true;
       const outage = await read();
       square.down = false;
@@ -133,7 +116,6 @@ it(
       );
       evidence.squareDown = outage.body.sources;
 
-      // 5. A connection without PAYOUTS_READ: the exact state that the page needs.
       square.scope = false;
       const noScope = await read();
       square.scope = true;
@@ -143,8 +125,6 @@ it(
       expect(noScope.body.payouts).toHaveLength(first.body.payouts.length);
       evidence.squareWithoutPermission = noScope.body.sources;
 
-      // 6. A sales read that fails leaves the payout without sales until the
-      //    next read finds them. A later read does not hold this payout twice.
       square.add({
         id: "sq_new",
         amount: 9_900,
@@ -200,7 +180,6 @@ it(
     const square = new SquareBank([
       {
         id: "sq_mixed",
-        // 9,675 + 4,837 − 1,935 − 100 − 5,000 + 5,000
         amount: 12_477,
         status: "PAID",
         arrivalDay: -2,
@@ -216,7 +195,6 @@ it(
       },
       {
         id: "sq_below_zero",
-        // 967 − 2,903: Square takes money back from the bank.
         amount: -1_936,
         status: "PAID",
         arrivalDay: -3,
@@ -251,7 +229,6 @@ it(
         `${window}&entries=1`,
       );
       expect(first.status).toBe(200);
-      // Six entries in pages of two: three calls for the first payout.
       expect(square.salesReads).toBe(3 + 1 + 1);
       const byId = (id: string) =>
         first.body.payouts.find((payout) => payout.payoutId === id);
@@ -279,7 +256,6 @@ it(
           sum("other", "SQUARE_CAPITAL_PAYMENT", 1, -500, 0),
         ],
       });
-      // The nets of each payout add up to its amount.
       for (const payout of first.body.payouts)
         expect(
           (payout.entries ?? []).reduce(
@@ -288,8 +264,6 @@ it(
           ),
         ).toBe((payout.amount as { amountMinor: number }).amountMinor);
 
-      // A second read reads no entry again, and a reader that does not ask
-      // for the entries gets none.
       const reads = square.salesReads;
       const again = await readPayouts(
         backend,
@@ -384,16 +358,13 @@ type SquarePayout = {
   readonly entries: readonly Readonly<{
     type: string;
     day: number;
-    /** The gross and the fee in yen; 1,000 and 0 when not given. */
     gross?: number;
     fee?: number;
   }>[];
 };
 
-/** Square answers this many entries in a page, fewer than the limit asked. */
 const ENTRY_PAGE = 2;
 
-/** Square's payouts of one location, listed as Square lists them. */
 class SquareBank {
   readonly #payouts: SquarePayout[];
 
@@ -527,7 +498,6 @@ class SquareBank {
   }
 }
 
-/** The payouts of the first journey. */
 const FIRST_PAYOUTS: readonly SquarePayout[] = [
   {
     id: "sq_week",

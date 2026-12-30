@@ -1,9 +1,3 @@
-// The options of a product in Costs & margins (Plan 108 phase 3). An option
-// changes the price of an item and its stock: oat milk for +¥100 uses 210 ml
-// less whole milk and 210 ml more oat milk. For each option, this module
-// gives the price change without the included tax and the channel fee, the
-// cost change of its stock lines at each item's effective cost per base unit,
-// and the change of the product's contribution.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -20,7 +14,6 @@ const text = Type.String({ minLength: 1 });
 const costOptionAdjustmentSchema = Type.Object({
   kind: Type.Union([Type.Literal("add"), Type.Literal("reduce")]),
   inventoryItemId: text,
-  /** The quantity in the item's base unit, for example 210 (ml). */
   quantity: Type.Number({ exclusiveMinimum: 0 }),
   unit: Type.Union([
     Type.Literal("each"),
@@ -31,7 +24,6 @@ const costOptionAdjustmentSchema = Type.Object({
   ]),
 });
 
-/** The groups of one product, at the revisions that its live menu entries pin. */
 export const costProductOptionsSchema = Type.Object({
   productId: text,
   groups: Type.Array(
@@ -53,7 +45,6 @@ export const costProductOptionsSchema = Type.Object({
 
 export type CostProductOptions = Static<typeof costProductOptionsSchema>;
 
-/** One stock line of an option; `costMinor` is null without cost terms. */
 type CalculatedOptionLine = Readonly<{
   kind: "add" | "reduce";
   inventoryItemId: string;
@@ -69,19 +60,13 @@ export type CalculatedProductOption = Readonly<{
   optionId: string;
   name: string;
   priceDeltaMinor: number;
-  /** The price change without the included tax and the channel fee. */
   netPriceDeltaMinor: number;
-  /** The add lines minus the reduce lines, at their known costs. */
   costDeltaMinor: number;
   contributionDeltaMinor: number;
   lines: readonly CalculatedOptionLine[];
   missingCostItemIds: readonly string[];
 }>;
 
-/**
- * The options of one product, with the same assumptions and supply costs as
- * the product's margin in `calculation`. None when the product has none.
- */
 export function calculateProductOptions(
   options: readonly CostProductOptions[] | undefined,
   productId: string,

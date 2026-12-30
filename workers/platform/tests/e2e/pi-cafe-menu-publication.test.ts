@@ -1,14 +1,3 @@
-// Plan 81 slice 4: an agent edits the shared menu draft in the room that
-// people use, and asks for its publication with the operation
-// `cafe_menu.publish` (FND-12). Nothing goes live before an owner or an admin
-// allows the card, which names what goes on the menu. A request for a stale
-// draft revision and one with an item that the café cannot sell are refused
-// in words that the agent can act on, and no card waits for them. A card is
-// for one revision of the draft: a draft that changed after the request is
-// not published, and the agent asks again. When the shop published a menu
-// after the card was made, the card shows the new values, and the person
-// answers again. A publication of the agent keeps the serving hours that a
-// person set.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -92,7 +81,6 @@ it("publishes an agent's menu only after an owner allows the card of that draft 
   );
   await givePortalHandles(ORGANISATION_ID);
   await discoverSlackChannel("public_channel", Date.now() - 60_000);
-  // An edit answers with its record, so the agent also reads the draft.
   for (const capabilityId of [
     "commerce.menu_draft.read",
     "commerce.menu_draft.edit",
@@ -131,8 +119,6 @@ it("publishes an agent's menu only after an owner allows the card of that draft 
   const person = { session };
   const cards = () => waitingOperations(organisation, person);
 
-  // Turn 1: the agent edits the draft. Two requests are refused in words it
-  // can act on, and no card waits for them. The third waits for the owner.
   await sendListingMessage(
     "app_mention",
     "EvPiMenuFirst",
@@ -149,8 +135,6 @@ it("publishes an agent's menu only after an owner allows the card of that draft 
   ]);
   expect(await liveMenu()).toEqual(liveBefore);
 
-  // The card names what the publication puts on the menu. The name of an
-  // item is text of a person, so the card in the thread shows no name.
   const [first, ...others] = await cards();
   expect(others).toEqual([]);
   expect(first).toMatchObject({
@@ -173,7 +157,6 @@ it("publishes an agent's menu only after an owner allows the card of that draft 
   expect(inThread.blocks).toContain("Items on the menu");
   expect(inThread.blocks).not.toContain("Sesame cookie");
 
-  // Turn 2: a later draft edit from another thread, while the card waits.
   await sendListingMessage(
     "app_mention",
     "EvPiMenuLater",
@@ -190,16 +173,12 @@ it("publishes an agent's menu only after an owner allows the card of that draft 
     ),
   ).toEqual(["Sesame cookie", "Hojicha latte"]);
 
-  // The owner allows the first card. It is for the draft that the agent
-  // read, and the draft changed: nothing goes live.
   const late = await decideOperation(organisation, person, first, "allow");
   expect(late.status, JSON.stringify(late.body)).toBe(409);
   expect(late.body).toMatchObject({ error: "menu_draft_changed" });
   expect(await liveMenu()).toEqual(liveBefore);
   expect(await cards()).toEqual([]);
 
-  // Turn 3: the agent asks for the newer draft, and the owner allows its
-  // card. The menu that buyers see is that draft.
   await sendListingMessage(
     "message",
     "EvPiMenuSecond",
@@ -225,15 +204,10 @@ it("publishes an agent's menu only after an owner allows the card of that draft 
     script.cookieItemId,
   );
   expect(live.entries).toHaveLength(2);
-  // A second answer to the same card changes nothing.
   const again = await decideOperation(organisation, person, second, "allow");
   expect(again.status).toBe(409);
   expect((await liveMenu())?.revision).toBe(live.revision);
 
-  // Turn 4: the agent asks one more time. Before the owner answers the card,
-  // the owner publishes from the Menu Designer page with serving hours. The
-  // card still shows the menu that its publication makes, so the answer of
-  // the owner publishes the draft again. The serving hours of the owner stay.
   await sendListingMessage(
     "message",
     "EvPiMenuThird",
@@ -273,8 +247,6 @@ it("publishes an agent's menu only after an owner allows the card of that draft 
   expect(afterAgent?.validity).toEqual({ kind: "schedule", ...SERVING_HOURS });
 }, 120_000);
 
-// A private channel is private content (Plan 27C): the edit asks the person
-// on one card, and the shared menu stays as it is until the person allows it.
 it("asks a person on one card before content of a private channel enters the shared menu", async () => {
   const fixture = await installSlackActorFixture();
   const slack = slackSimulator();
@@ -319,10 +291,7 @@ it("asks a person on one card before content of a private channel enters the sha
     );
     return response.text();
   };
-  // No edit ran, so the Organisation still has no draft to read.
   expect(await draftText()).not.toContain("Secret menu");
-  // The person allows the one card, and the server runs the edit. Nobody
-  // asks the agent again.
   const shop = { organisationId: ORGANISATION_ID };
   const [card, ...others] = await waitingOperations(shop, { session });
   expect(others).toEqual([]);
@@ -340,7 +309,6 @@ it("asks a person on one card before content of a private channel enters the sha
   expect(allowed.body).toMatchObject({ outcome: { changed: true } });
   expect(await draftText()).toContain("Secret menu");
   expect(await waitingOperations(shop, { session })).toEqual([]);
-  // The agent learns the end of the card and answers in the thread.
   await expect
     .poll(() => slack.messages.at(-1)?.text, { timeout: 20_000 })
     .toContain(LISTING_OUTCOME_REPLY);
@@ -423,7 +391,6 @@ function itemIdNamed(toolText: string, displayName: string): string {
   throw new Error(`No item ${displayName} in ${toolText}`);
 }
 
-/** The agent asks for the publication of one revision of the draft. */
 function publishCall(documentRevision: number, callId: string): Response {
   return openRouterToolCall(
     "cafe_menu_publish",
@@ -482,13 +449,11 @@ async function respond(
         }),
         "pi_menu_add_not_sold",
       );
-    // An edit answers with its record. The read gives the two new items.
     case 5:
       return menuDraftReadCall("pi_menu_read");
     case 6:
       script.cookieItemId = itemIdNamed(last, "Sesame cookie");
       script.notSoldItemId = itemIdNamed(last, "Not sold here");
-      // One revision behind what the read returned.
       return publishCall(revisionIn(last) - 1, "pi_menu_propose_stale");
     case 7: {
       expect(last).toContain("The menu draft changed after it was read");
@@ -510,7 +475,6 @@ async function respond(
       expect(last).toContain("a person with the admin role or higher");
       return openRouterText("PI_MENU_AWAITING_APPROVAL", "pi_menu_waiting");
     case 11:
-      // The later thread is a new Session, with its own discovery.
       return openRouterToolCall(
         "tool_search",
         { query: "menu_draft_edit cafe_menu_publish", limit: 2 },

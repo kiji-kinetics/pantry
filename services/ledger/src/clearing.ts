@@ -1,8 +1,3 @@
-// The open items of the books (Plan 110, 1A point 1; migration step 6). A
-// link joins a clearing line to the line that it clears, with an amount, a
-// date and the actor; no link ever changes. The open amount of a line is its
-// amount less its links whose two entries are both live, so the reversal of
-// a payment opens the bill again. No row stores an open amount.
 import type {
   LedgerClearing,
   LedgerOpenItem,
@@ -41,10 +36,8 @@ CREATE INDEX ledger_clearing_cleared_line ON ledger_clearing (cleared_entry_id, 
 CREATE INDEX ledger_clearing_request ON ledger_clearing (request_key);
 `;
 
-/** At most this many open lines in one page, the oldest first. */
 const OPEN_ITEM_LIMIT = 500;
 
-/** A link counts while neither of its two entries is reversed. */
 const LIVE_LINK = `NOT EXISTS (SELECT 1 FROM ledger_entry r
   WHERE r.reverses_entry_id IN (c.clearing_entry_id, c.cleared_entry_id))`;
 
@@ -73,13 +66,6 @@ type LineFacts = Readonly<{
   bookDate: string;
 }>;
 
-/**
- * Adds the links of one call, inside the transaction of its caller. A repeat
- * of the same call answers its links; a different call under its key is
- * refused. Both lines of a link have one account and sub-account and
- * opposite sides, both entries are live, and the live links of each line
- * never exceed its amount.
- */
 export function linkClearings(
   sql: SqlStorage,
   input: LinkLedgerClearing,
@@ -183,7 +169,6 @@ export function linkClearings(
   };
 }
 
-/** The links whose clearing line is a line of the entry, for the export. */
 export function entryClearings(
   sql: SqlStorage,
   entryId: string,
@@ -195,13 +180,6 @@ export function entryClearings(
   ).map(clearingOf);
 }
 
-/**
- * Each line of an account (and a sub-account) of a live entry on or before
- * the date, with its open amount above 0: its amount less its live links of
- * that date or before. The oldest come first; `after` (`<entry id>:<line
- * no>`) starts the page after that line. Undefined when `after` names no
- * line.
- */
 export function openItems(
   sql: SqlStorage,
   query: LedgerOpenItemQuery & Readonly<{ date: string }>,
@@ -299,7 +277,6 @@ function lineFacts(
       };
 }
 
-/** A live entry: it reverses nothing, and nothing reverses it. */
 function entryIsLive(sql: SqlStorage, entryId: string): boolean {
   return (
     sqlRows(
@@ -310,7 +287,6 @@ function entryIsLive(sql: SqlStorage, entryId: string): boolean {
   );
 }
 
-/** The sum of the live links of a line, at either end. */
 function liveLinkedAmount(
   sql: SqlStorage,
   entryId: string,

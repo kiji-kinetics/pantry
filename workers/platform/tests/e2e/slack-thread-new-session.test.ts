@@ -24,23 +24,6 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 
-/**
- * An open Slack thread keeps the agent's earlier answers when its next
- * message starts a new Session (spec FND-03, spec FND-04, spec FND-05).
- *
- * A thread gets two answers from Kiji AI. An admin then changes the AI
- * account to the organisation's Gemini key. The change raises the
- * configuration version, so the next message of the thread starts a new
- * Session on the Gemini route. Its model request holds the two earlier
- * answers of the agent, and the thread gets the Gemini answer. The admin then
- * replaces the key, which starts one more Session: its request holds the
- * answers of both earlier Sessions.
- *
- * An operator then writes in the same thread. Another role is another
- * partition, not a later revision: the request of that Session holds the messages of the
- * thread's people, and it does not hold the answers that the agent gave to
- * the admin.
- */
 it(
   "keeps the agent's earlier answers in an open Slack thread after a change of the AI account",
   slackThreadNewSessionJourney,
@@ -74,7 +57,6 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
       answerOnKijiAi.bind(null, kijiAi),
     ),
   );
-  /** One mention in the thread, and the texts of the thread after it. */
   async function askInThread(
     step: number,
     question: string,
@@ -109,7 +91,6 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
     return slack.messages.map(textOf);
   }
 
-  // The thread starts on Kiji AI and gets two answers.
   expect(await askInThread(1, "how many croissants are left?")).toEqual([
     CROISSANTS,
   ]);
@@ -119,7 +100,6 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
   ]);
   expect(kijiAi.requests).toHaveLength(2);
 
-  // The admin changes the AI account to the organisation's Gemini key.
   expect(
     await changeAiAccount(
       admin,
@@ -132,8 +112,6 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
     ),
   ).toMatchObject({ status: 200, body: { selection: GEMINI_SOURCE } });
 
-  // The next message gets its answer from Gemini, in a new Session. The
-  // request holds what the agent said before the change.
   gemini.answers.push(geminiAnswer(BAKE_MORE));
   expect(await askInThread(3, "should we bake more of them?")).toEqual([
     CROISSANTS,
@@ -147,8 +125,6 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
   expect(afterSourceChange).toContain(BAGUETTES);
   expect(afterSourceChange).toContain("how many croissants are left?");
 
-  // The admin replaces the key. The thread moves to one more Session, and
-  // its request holds the answers of both earlier Sessions.
   expect(
     await changeAiAccount(
       admin,
@@ -174,8 +150,6 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
   expect(afterKeyChange).toContain(BAKE_MORE);
   expect(kijiAi.requests).toHaveLength(2);
 
-  // An operator joins the thread. The Session of that role reads the
-  // messages of the people, and not the answers that the admin's turns got.
   await linkOperatorToSlack();
   gemini.answers.push(geminiAnswer(OPERATOR_ANSWER));
   expect(
@@ -209,10 +183,6 @@ async function slackThreadNewSessionJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * An operator of the Organisation with a verified Slack identity in the
- * workspace of the thread, and the grant to read the Case context.
- */
 async function linkOperatorToSlack(): Promise<void> {
   const operator = await joinMember(
     ORGANISATION_ID,

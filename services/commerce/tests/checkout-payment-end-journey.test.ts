@@ -1,28 +1,3 @@
-// Plan 98: a payment that nobody may pay any more ends at its provider, and a
-// payment that the provider did not make stops nobody. KOMOJU only records
-// calls and answers them. Cards and the other methods go to the café's own
-// KOMOJU account.
-//
-// 1. Aya leaves card fields open. At the quote's end KOMOJU ends the card
-//    session first, and then her tins go back: her late press is refused.
-// 2. Dai starts a voucher in one tab, and KOMOJU is slow. In another tab he
-//    takes his card and pays. The voucher that KOMOJU then makes is cancelled,
-//    also when the first cancel gets no answer.
-// 3. KOMOJU refuses Emi's details: the checkout is open at once, with her tins,
-//    and the next try works. KOMOJU does not answer Fay: she takes her card.
-// 4. The answer to the cancel of Gen's voucher is lost. He takes his card, and
-//    the voucher is no failed payment.
-// 5. Hana's ended voucher is paid at the store after all while her card fields
-//    are open. Staff get the money, the card ends, and she cannot pay again.
-// 6. Three vouchers reach their deadline, days after their quotes. KOMOJU does
-//    not answer the end of Ken's: a minute later it does, and only then the tin
-//    goes back. Lea paid, and one read is lost: a minute later the order is
-//    there. Mio pays in the last second, and the read after it is lost: the
-//    payment is no decline. For Neo, KOMOJU is away for a day and then loses
-//    one more answer: the end of the voucher is still asked again.
-// 7. KOMOJU loses the end and the read of Ren's voucher in turn. After the
-//    first day, the next lost end gives the tin back, and late money is a
-//    staff item.
 import { expect, it } from "vitest";
 
 import {
@@ -39,10 +14,6 @@ import {
 import { merchantId, required } from "./journey-support.ts";
 import { DAY, HOUR, MINUTE, available, later, sales } from "./komoju-desk.ts";
 
-/**
- * Runs the alarm at each time that it asks for, until the next one is the end of
- * a voucher, and goes there. How long that took.
- */
 async function untilDue(
   cafe: CheckoutCafe,
   run: () => Promise<string | null>,
@@ -78,20 +49,17 @@ it(
       const pickup = later(cafe, 5 * DAY);
       const stock = await available(cafe);
 
-      // 1. Aya.
       const aya = await buyerCheckout(cafe, "aya", 1, pickup);
       const ayaCard = await startedMethod(cafe, aya, "card");
       cafe.advance(20 * MINUTE);
       await backend.runDueWork();
       expect(komoju.sessionStatus(ayaCard.reference)).toBe("cancelled");
       expect(await available(cafe)).toBe(stock);
-      // She entered no card, so she does not read that one was declined.
       expect(await readPayment(cafe, aya)).toMatchObject({
         state: "ended",
         reason: "expired",
       });
 
-      // 2. Dai, two times: the second time, the cancel gets no answer at first.
       for (const lost of [0, 1]) {
         const dai = await buyerCheckout(cafe, `dai${lost}`, 1, pickup);
         komoju.duringNextPayment = async () => {
@@ -112,7 +80,6 @@ it(
       expect(await available(cafe)).toBe(stock - 2);
       expect((await sales(cafe)).orders).toHaveLength(2);
 
-      // 3. Emi and Fay.
       const emi = await buyerCheckout(cafe, "emi", 1, pickup);
       komoju.refuseNextPayment = true;
       expect(await startMethod(cafe, emi, "konbini")).toMatchObject({
@@ -148,7 +115,6 @@ it(
       ).toMatchObject({ state: "cancelled" });
       await startedMethod(cafe, fay, "card");
 
-      // 4. Gen.
       const gen = await buyerCheckout(cafe, "gen", 1, pickup);
       const genVoucher = await startedMethod(cafe, gen, "konbini");
       const before = (await failures()).length;
@@ -162,7 +128,6 @@ it(
       await startedMethod(cafe, gen, "card");
       expect(await failures()).toHaveLength(before);
 
-      // 5. Hana.
       const hana = await buyerCheckout(cafe, "hana", 1, pickup);
       const held = await available(cafe);
       const hanaVoucher = await startedMethod(cafe, hana, "konbini");
@@ -182,7 +147,6 @@ it(
       await backend.runDueWork();
       expect(await available(cafe)).toBe(held + 1 + 2);
 
-      // 6. Ken, Lea and Mio. Emi's voucher ended before.
       cafe.advance(4 * DAY);
       await backend.runDueWork();
       for (const fault of ["end", "read", "paid", "away"] as const) {
@@ -241,7 +205,6 @@ it(
         );
       }
 
-      // 7. Ren.
       const tins = await available(cafe);
       const ren = await buyerCheckout(cafe, "ren", 1, later(cafe, 20 * DAY));
       const renVoucher = await startedMethod(cafe, ren, "konbini");

@@ -33,7 +33,6 @@ describe("PDF text extraction", function pdfExtractionSuite() {
   });
 
   it("reads hex strings and array-shown text", async function readsHexAndArrays() {
-    // <48656c6c6f> is "Hello"; the TJ array shows two runs.
     const pdf = await pdfWith("BT <48656c6c6f> Tj T* [(wor) (ld)] TJ ET", {
       deflate: false,
     });
@@ -76,8 +75,6 @@ describe("PDF text extraction", function pdfExtractionSuite() {
   });
 
   it("reports no extractable text for a scanned page", async function refusesImageOnly() {
-    // A DCTDecode stream is a photograph, not text; decoding it as text would
-    // be nonsense, so the stream is skipped entirely.
     const pdf = await pdfWith("ÿØÿà jpeg bytes", {
       deflate: false,
       filter: "/DCTDecode",
@@ -90,8 +87,6 @@ describe("PDF text extraction", function pdfExtractionSuite() {
   });
 
   it("refuses text that does not read as text", async function refusesIllegible() {
-    // A subset font with a custom CMap yields byte values with no standard
-    // meaning. Emitting them would look like a successful extraction.
     const gibberish = Array.from(
       { length: 40 },
       function control(_unused, index) {
@@ -118,10 +113,8 @@ describe("PDF text extraction", function pdfExtractionSuite() {
   });
 
   it("honours only the text-showing operators", function honoursOperators() {
-    // A string that is never shown produces no text.
     expect(extractTextOperators("BT (never shown) 0 g ET")).toBe("\n");
     expect(extractTextOperators("BT (shown) Tj ET")).toBe("shown\n");
-    // Comments are skipped rather than read as content.
     expect(extractTextOperators("% (commented) Tj\nBT (real) Tj ET")).toBe(
       "real\n",
     );

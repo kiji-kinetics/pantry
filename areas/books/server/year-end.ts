@@ -1,10 +1,3 @@
-// The year end of the books (Plan 113 phase 2): the business years, the
-// Year sheet of one year with its statements and its checks, and the year
-// close. The engine keeps the year and gives the statements; Books runs the
-// checks (`year-checks.ts`) and sends the close with the proof: the two
-// figures that the person saw, and each check with the items that the
-// person accepted. The engine closes nothing when a month is open, a draft
-// waits, a check is open or a figure differs from the books.
 import {
   ledgerBusinessYear,
   ledgerLocalDate,
@@ -34,7 +27,6 @@ import { bindBooks, bindBooksYear } from "./year-books";
 import { readConsumptionMethodEffect } from "./returns";
 import { yearCheckItems } from "./year-checks";
 
-/** Each business year of the books, the newest first. */
 export async function readBooksYears(
   scope: BooksScope,
 ): Promise<BooksResult<BooksYearList>> {
@@ -43,10 +35,6 @@ export async function readBooksYears(
   return fromLedger(await bound.value.ledger.listYears(bound.value.booksId));
 }
 
-/**
- * The list of dates: the next dates of the choices that change tax and of
- * the returns, from today on the clock of the books. It writes nothing.
- */
 export async function readBooksDates(
   scope: BooksScope,
   now: number,
@@ -56,7 +44,6 @@ export async function readBooksDates(
   const { books, timeZone } = bound.value.state;
   const today = ledgerLocalDate(new Date(now).toISOString(), timeZone);
   const current = ledgerBusinessYear(books, today.slice(0, 7));
-  // The choice of the method for the next period, in the yen of this year.
   const effect = await readConsumptionMethodEffect(scope, current.year);
   if (!effect.ok) return effect;
   return {
@@ -79,7 +66,6 @@ export async function readBooksDates(
   };
 }
 
-/** The Year sheet of one business year; it writes nothing. */
 export async function readBooksYear(
   scope: BooksScope,
   year: string,
@@ -93,7 +79,6 @@ export async function readBooksYear(
   ]);
   if (!statements.ok) return { ok: false, error: failure(statements) };
   if (!writeOff.ok) return { ok: false, error: failure(writeOff) };
-  // A closed year keeps its proof; its checks do not run again.
   const checks =
     read.state === "closed"
       ? { ok: true as const, value: [] }
@@ -111,12 +96,6 @@ export async function readBooksYear(
   };
 }
 
-/**
- * Closes a business year for the person. The checks run again here: an
- * item that blocks, or that the person did not accept, leaves its check
- * open, and the engine then refuses the close (`year_checks_open`). The
- * proof keeps each check with the items that the person accepted.
- */
 export async function closeBooksYear(
   scope: BooksScope,
   input: Readonly<{
@@ -149,7 +128,6 @@ export async function closeBooksYear(
           return {
             code: check,
             state: open.length === 0 ? ("ok" as const) : ("todo" as const),
-            // What the person accepted, or what is still open.
             detail: (open.length === 0 ? items : open)
               .map((each) => each.key)
               .join(" ")

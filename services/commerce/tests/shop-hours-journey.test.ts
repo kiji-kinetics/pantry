@@ -1,15 +1,3 @@
-// Plan 102: the shop's opening hours on its QR order page. Pantry sends the
-// hours of the café: weekdays 08:00 to 18:00, Saturday 09:00 to 17:00, closed
-// on Sunday, and closed on Saturday 15 August for Obon. The catalog carries
-// them. A buyer who asks for a pickup after 18:00 on Friday is refused with
-// the next opening, Monday at 08:00. A buyer who got a quote at 17:59 still
-// pays, and a lost answer of a checkout from 17:59 answers the same
-// checkout. The same hours again write nothing. When Pantry opens the shop
-// late on that Friday, the refused buyer orders. With order ahead on (Plan
-// 104), a buyer orders on Friday evening for Monday morning, while the shop
-// is closed now: the hours count at the chosen time, and the closed holiday
-// offers no pickup time. Set SHOP_HOURS_ARTIFACT_DIR to keep the run's
-// evidence; the file repeats byte for byte for the same commit.
 import type {
   CommerceAdminClient,
   CommerceStorefrontClient,
@@ -53,7 +41,6 @@ const CAFE_HOURS: ShopHours = {
   timeZone: "Asia/Tokyo",
   week: [WEEKDAY, WEEKDAY, WEEKDAY, WEEKDAY, WEEKDAY, SATURDAY, SUNDAY],
   specialDays: [
-    // Yesterday: it changes nothing that a buyer can still do.
     { date: "2026-08-13", ...SUNDAY, reason: "Staff training" },
     { date: "2026-08-15", ...SATURDAY, closed: true, reason: "Obon" },
   ],
@@ -64,7 +51,6 @@ const NIGHT_MARKET = {
   closesAtMinute: 22 * 60,
   reason: "Night market",
 };
-// Friday 14 August 2026 in Tokyo, nine hours ahead of UTC.
 const FRIDAY_1759 = Date.parse("2026-08-14T08:59:00.000Z");
 const FRIDAY_1800 = Date.parse("2026-08-14T09:00:00.000Z");
 
@@ -80,7 +66,6 @@ it(
   orderAheadJourney,
 );
 
-// Friday 14 August 2026, 21:00 in Tokyo. The shop is closed.
 const FRIDAY_2100 = Date.parse("2026-08-14T12:00:00.000Z");
 const SATURDAY_1000 = "2026-08-15T01:00:00.000Z";
 const MONDAY_0800 = "2026-08-16T23:00:00.000Z";
@@ -93,8 +78,6 @@ async function orderAheadJourney(): Promise<void> {
   const { admin, buyer } = backend;
   const evidence: Evidence = { merchantId };
   try {
-    // The menu serves Monday to Saturday from 08:00 to 18:00, and the shop
-    // takes orders up to three days ahead.
     expect(
       await republishCafeMenu(admin, "monday_to_saturday", {
         kind: "schedule",
@@ -126,8 +109,6 @@ async function orderAheadJourney(): Promise<void> {
     );
     await required(admin.setShopHours(merchantId, { hours: CAFE_HOURS }));
 
-    // Saturday is Obon: the menu serves, but the shop is closed, so the page
-    // offers Monday only.
     const times = await pickupTimes(buyer);
     expect(times.days.map((day) => day.date)).toEqual(["2026-08-17"]);
     expect(times.days[0]?.slots[0]?.at).toBe(MONDAY_0800);
@@ -177,7 +158,6 @@ async function shopHoursJourney(): Promise<void> {
   const { admin, buyer } = backend;
   const evidence: Evidence = { merchantId };
   try {
-    // A shop with no hours takes every pickup, as before.
     expect((await catalogFor(buyer)).shopHours).toBeUndefined();
     expect((await readHours(admin)).revision).toBe(0);
 
@@ -195,14 +175,11 @@ async function shopHoursJourney(): Promise<void> {
     ]);
     expect((await catalogFor(buyer)).shopHours).toEqual(stored.hours);
 
-    // At 17:59 Cai gets a quote, and Eri's checkout answer is lost.
     const cai = await Buyer.start(buyer, "cai_at_1759");
     const caiQuote = await cai.quote([LATTE]);
     const eri = await RetryingBuyer.start(buyer, "eri_at_1759");
     const eriCheckout = await eri.checkout();
 
-    // At 18:00 the shop closes. Ben is refused, with Monday's opening:
-    // Saturday is Obon and Sunday is closed.
     clock = FRIDAY_1800;
     const ben = await Buyer.start(buyer, "ben_at_1800");
     const refused = await ben.tryQuote([LATTE]);
@@ -213,19 +190,16 @@ async function shopHoursJourney(): Promise<void> {
         nextOpening: { date: "2026-08-17", minute: 8 * 60 },
       },
     });
-    // The checkouts from 17:59 stay the shop's own.
     const eriRetry = await eri.checkout();
     expect(eriRetry.checkoutId).toBe(eriCheckout.checkoutId);
     const caiOrder = await cai.pay(caiQuote);
     expect(caiOrder.length).toBeGreaterThan(0);
 
-    // Pantry sends the same hours again: nothing is written.
     const again = await required(
       admin.setShopHours(merchantId, { hours: CAFE_HOURS }),
     );
     expect(again).toEqual({ ...first, outcome: "unchanged" });
 
-    // Hours that are not hours are refused, and the stored hours stay.
     const invalid = await admin.setShopHours(merchantId, {
       hours: {
         ...CAFE_HOURS,
@@ -235,7 +209,6 @@ async function shopHoursJourney(): Promise<void> {
     expect(invalid.ok).toBe(false);
     expect((await readHours(admin)).revision).toBe(1);
 
-    // Pantry opens the shop late tonight. Ben orders.
     const lateFriday: ShopHours = {
       ...CAFE_HOURS,
       specialDays: [...CAFE_HOURS.specialDays, NIGHT_MARKET].sort(
@@ -276,7 +249,6 @@ async function readHours(admin: CommerceAdminClient) {
   return required(admin.readShopHours(merchantId));
 }
 
-/** A buyer who sends the same checkout request again, as after a lost answer. */
 class RetryingBuyer {
   readonly #client: CommerceStorefrontClient;
   readonly #token: string;
@@ -331,7 +303,6 @@ class RetryingBuyer {
         },
       },
     );
-    // A refusal here would be an error of the journey, so it shows its code.
     if (!result.ok) throw new Error(JSON.stringify(rejectionOf(result)));
     return result.value;
   }

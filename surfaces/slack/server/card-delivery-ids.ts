@@ -1,14 +1,7 @@
-/**
- * The delivery ids of one Slack card: one notice that posts the card, and
- * updates that change the same message (`chat.update`). The Connector keeps
- * one receipt for each id, so each update names what it shows, for example
- * the state of a proposal.
- */
 type CardDeliveryIds = Readonly<{
   notice(subjectId: string): string;
   update(subjectId: string, shows?: string): string;
   isCard(deliveryId: string): boolean;
-  /** The notice that an update changes, if this delivery is an update. */
   noticeOfUpdate(deliveryId: string): string | null;
 }>;
 

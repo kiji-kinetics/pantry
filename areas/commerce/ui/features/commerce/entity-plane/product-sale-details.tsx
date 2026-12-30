@@ -27,17 +27,9 @@ type PhotoWork = Readonly<
   { kind: "idle" } | { kind: "saving" } | { kind: "failed"; message: string }
 >;
 type Attempt = Readonly<{ key: string; fingerprint: string }>;
-/** Where focus goes once a change ends, because saving disables the buttons. */
 type FocusTarget =
   Readonly<{ mediaId: string; control: "earlier" | "later" }> | "add" | null;
 
-/**
- * What a buyer sees for one product: its photos, its description and its
- * price. The commerce graph has no attributes for a product, so this reads the
- * same stock overview as the Products page. It shows nothing while it reads
- * and nothing when the product is not on sale. An owner or admin adds,
- * reorders and removes the photos here.
- */
 export function ProductSaleDetails(
   props: Readonly<{
     organisationId: string;
@@ -96,7 +88,6 @@ export function ProductSaleDetails(
     run: (idempotencyKey: string) => Promise<unknown>,
     fingerprint: string,
   ): Promise<boolean> {
-    // The same change keeps one key, so a retry after a lost answer replays.
     if (attempt.current?.fingerprint !== fingerprint)
       attempt.current = { key: `portal-${crypto.randomUUID()}`, fingerprint };
     setWork({ kind: "saving" });
@@ -107,7 +98,6 @@ export function ProductSaleDetails(
     } catch (error) {
       failure = error;
     }
-    // A refusal for an older view shows the newer photos with the message.
     if (failure === null || staleChange(failure))
       show(
         await readSaleDetails(props.organisationId, props.productId).catch(
@@ -348,7 +338,6 @@ function photoPath(organisationId: string, action: "add"): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/products/photos/${action}`;
 }
 
-/** The code of a refusal: of the route of a new photo, or of the operation. */
 function refusalCode(error: unknown): unknown {
   return error instanceof ControlApiError &&
     typeof error.details === "object" &&

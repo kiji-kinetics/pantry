@@ -37,27 +37,15 @@ import type { CostsSheetChange } from "../actors/costs-sheet-draft";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
 import { sheetCellName, type SheetRecordNames } from "./costs-sheet-cells";
 
-/**
- * The shared draft of Costs & margins (KIT-04), as operations (FND-12): the
- * cells of one request of a person, and the undo of one such change. Both run
- * in the room that people edit (FND-10), and each change that writes has a
- * record that its undo reads. The draft saves nothing: a person presses Save
- * changes, or a save operation saves a part of it.
- */
-
-/** One call holds at most this many cells. */
 const SHEET_CHANGES_LIMIT = 100;
-/** A card of more cells than this gives the number of the others. */
 const MAX_FACT_CHANGES = 8;
 
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceSupplyCostSave,
-  // The page lets an operator write a draft cell.
   role: "operator",
   readRole: "viewer",
 } as const;
 
-// A cell can hold a formula, and each member reads the draft.
 const CONTENT = {
   scope: "costs-sheet:shop",
   reaches: "organisation",
@@ -72,13 +60,8 @@ const ACCESS_ENDED = {
   },
 } as const;
 
-/** A cell with no draft value: the page shows the value that is saved. */
 const SAVED_VALUE = { en: "Saved value", ja: "保存済みの値" } as const;
 
-/**
- * The value of a cell on a card, after the name of its record. The name is
- * text of a person, so it is in the value and not in the label.
- */
 function valueOf(subject: string | null, value: string | null): Words | string {
   if (subject === null) return value ?? SAVED_VALUE;
   return value === null
@@ -89,7 +72,6 @@ function valueOf(subject: string | null, value: string | null): Words | string {
     : `${subject} · ${value}`;
 }
 
-/** The names of the products, the items and the recipes of the shop of now. */
 function recordNames(shop: OperationShop | null): SheetRecordNames {
   const resources = shop?.snapshot.commerce.resources;
   const item = (id: string) =>
@@ -144,10 +126,6 @@ type EditRefusal = keyof typeof EDIT_REFUSALS;
 type UndoRefusal =
   "sheet_edit_missing" | "sheet_undo_blocked" | "sheet_access_ended";
 
-/**
- * The cells of the list as the sheet takes them: each key and each value
- * with no space around it. A cell is in the list one time.
- */
 function cellsOf(
   input: EditInput,
 ): readonly CostsSheetCellChange[] | OperationRefused<"sheet_edit_invalid"> {
@@ -196,17 +174,14 @@ async function changeSheet(
   });
 }
 
-/** A failure of the room that is no refusal of the change itself. */
 function notChanged(
   code: string,
 ): OperationRefused<"sheet_access_ended"> | Readonly<{ kind: "unavailable" }> {
   switch (code) {
     case "access_revoked":
       return refused("sheet_access_ended");
-    // The change is in the sheet, and the room gave no answer for it.
     case "stored_access_ended":
       throw new Error("The costs sheet did not confirm the change");
-    // The room refused before a write.
     default:
       return { kind: "unavailable" };
   }
@@ -260,7 +235,6 @@ export const costsSheetEdit = defineOperation({
   subject: () => ({ type: "costs_sheet", id: "costs-sheet" }),
   authority: AUTHORITY,
   content: CONTENT,
-  // A draft: a person saves it, and the undo gives each cell back.
   level: 1,
   repeat: "value",
   undo: {
@@ -379,11 +353,9 @@ export const costsSheetEditUndo = defineOperation({
   },
   subject: () => ({ type: "costs_sheet", id: "costs-sheet" }),
   authority: AUTHORITY,
-  // An id. The undo writes only what the draft held before.
   content: { ...CONTENT, readers: "asker" },
   level: 1,
   repeat: "value",
-  // The undo of an undo makes the first change again.
   undo: {
     kind: "operation",
     id: "costs_sheet.edit_undo",
@@ -423,7 +395,6 @@ export const costsSheetEditUndo = defineOperation({
     switch (changed.error.code) {
       case "edit_missing":
         return refused("sheet_edit_missing");
-      // The draft of today with the change taken back breaks a rule.
       case "invalid_document_shape":
       case "collection_limit":
       case "state_too_large":

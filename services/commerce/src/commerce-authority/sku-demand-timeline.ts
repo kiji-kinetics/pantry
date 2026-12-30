@@ -1,9 +1,3 @@
-// Per-SKU demand timeline of one location (Plan 107 phase 1A, spec section 14;
-// also serves Plan 106 phase 2 D6 per-product weekday curves). Scans orders
-// newest first (`scanNewestFirst`), matches locations by the Plan 106 rule,
-// buckets in local time (`buckets` mode, up to 57 days) or emits anonymized
-// second offsets (`exact` mode, up to 48 hours). Writes nothing and holds no
-// `orderId` or customer data.
 import type {
   CommerceDemandChannel,
   CommerceResourcesV1,
@@ -26,10 +20,8 @@ import { ORDER_PLACED_AT_SQL } from "./order-times.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 const HOUR_MS = 60 * 60_000;
-/** 8 weeks plus a day for a DST change, matching `sell-out-report.ts`. */
 const MAX_BUCKETS_WINDOW_MS = (8 * 7 + 1) * DAY_MS;
 const MAX_EXACT_WINDOW_MS = 48 * HOUR_MS;
-/** The rows that one scan looks at, the most recent first. */
 const ORDER_SCAN_LIMIT = 60_000;
 
 export type SkuDemandTimelineQuery =
@@ -49,7 +41,6 @@ export type SkuDemandTimelineQuery =
       end: string;
     }>;
 
-/** The query of `GET …/reports/sku-demand-timeline`, or null when invalid. */
 export function parseSkuDemandTimelineQuery(
   params: URLSearchParams,
 ): SkuDemandTimelineQuery | null {
@@ -280,7 +271,6 @@ export function readSkuDemandTimeline(
   };
 }
 
-/** Positive whole pieces per variant inside one order (so `orders` counts distinct orders). */
 function variantUnitsInOrder(json: string): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
   for (const line of orderLines(json)) {

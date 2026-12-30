@@ -2,15 +2,8 @@ import { isRecord } from "@kiji-kinetics/std";
 import { isAiCurrency, type AiCurrency } from "./ai-balance";
 import { parseChatHistoryRule, type ChatHistoryRule } from "./chat";
 
-/**
- * Settings › Billing (Plan 95 step 6): the plan, the payment state in
- * Pantry's own Stripe account, and the free and paid Jev use of the month.
- * Only the owner and an admin read it. Pantry keeps no card data, so the view
- * has none.
- */
 export type BillingPaymentState = "none" | "active" | "past_due" | "canceled";
 
-/** The plans that a shop can buy. */
 export const PAID_PLAN_IDS = ["starter", "growth", "pro"] as const;
 export type PaidPlanId = (typeof PAID_PLAN_IDS)[number];
 
@@ -18,7 +11,6 @@ export function isPaidPlanId(value: unknown): value is PaidPlanId {
   return PAID_PLAN_IDS.some((id) => id === value);
 }
 
-/** The amounts of credits that a shop can buy. */
 export const CREDIT_PACK_IDS = ["small", "medium", "large"] as const;
 export type CreditPackId = (typeof CREDIT_PACK_IDS)[number];
 
@@ -26,7 +18,6 @@ export function isCreditPackId(value: unknown): value is CreditPackId {
   return CREDIT_PACK_IDS.some((id) => id === value);
 }
 
-/** What the owner buys on the Stripe page. */
 export type BillingPurchase = Readonly<{ currency: AiCurrency }> &
   (
     | Readonly<{ kind: "plan"; planId: PaidPlanId }>
@@ -35,21 +26,14 @@ export type BillingPurchase = Readonly<{ currency: AiCurrency }> &
 
 const BUYER_RIGHTS = ["all", "credits", "none"] as const;
 
-/** What the shop bought and can buy (BIL-01). Money is in whole yen or cents. */
 export type BillingSales = Readonly<{
-  /** The one currency of the shop, or null before its first payment. */
   currency: AiCurrency | null;
-  /** What the person who reads may buy: the owner all, an admin with the right only credits. */
   mayBuy: (typeof BUYER_RIGHTS)[number];
-  /** The plan that the shop pays, or null. */
   subscription: Readonly<{
     planId: PaidPlanId;
     paymentState: Exclude<BillingPaymentState, "none">;
-    /** The end of the month that runs. */
     periodEnd: number;
-    /** False: the plan ends at `periodEnd`. */
     renews: boolean;
-    /** Another person paid. A new owner must change the card. */
     cardOfOther: boolean;
   }> | null;
   plans: readonly Readonly<{
@@ -61,7 +45,6 @@ export type BillingSales = Readonly<{
     id: CreditPackId;
     priceMinor: Readonly<Record<AiCurrency, number>>;
   }>[];
-  /** Credits end this many days after the payment. */
   creditDays: number;
 }>;
 
@@ -69,34 +52,22 @@ export type BillingView = Readonly<{
   plan: Readonly<{
     id: string;
     name: string;
-    /** The free Jev use of each UTC month, as TypeSafe cost. */
     freeJevUseMicrousd: number;
-    /** The highest monthly spending limit, in US cents. */
     highestSpendingLimitMinor: number;
-    /**
-     * How long a Portal chat with no message stays (Plan 112), as Kiji staff
-     * set it for the plan. Null keeps each chat.
-     */
     chatHistory: ChatHistoryRule | null;
   }>;
-  /** The plans and the credits, or null while the shop can buy none. */
   sales: BillingSales | null;
-  /** Whether this deployment bills paid Jev use through Stripe. When false, its payment setup is closed. */
   open: boolean;
   paymentState: BillingPaymentState;
-  /** Null when the Organisation's own TypeSafe key pays for Jev. */
   freeUse: Readonly<{
     usedMicrousd: number;
     limitMicrousd: number;
-    /** The first millisecond of the next UTC month. */
     resetsAt: number;
   }> | null;
   paidUse: Readonly<{
     enabled: boolean;
-    /** The charge of the month so far, in US cents. */
     spentMinor: number;
     spendingLimitMinor: number;
-    /** Paid use is on and at its limit: Jev stops until the next month. */
     limitReached: boolean;
   }>;
 }>;
@@ -233,7 +204,6 @@ function parsePrices(raw: unknown): Readonly<Record<AiCurrency, number>> {
   return { JPY: raw.JPY, USD: raw.USD };
 }
 
-/** A rule, or null for a plan that keeps each chat. */
 function isChatHistory(value: unknown): boolean {
   return value === null || parseChatHistoryRule(value) !== null;
 }

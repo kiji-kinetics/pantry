@@ -24,15 +24,7 @@ export {
   CAFE_STOREFRONT_ID,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
-/**
- * What the Menu Designer page reads of the café menu: the products that the
- * café can sell, for the item picker, the revision of the published menu, and
- * the address of the shop's café on Commerce's hosted page. The publication
- * itself is the operation `cafe_menu.publish` (FND-12). The second route sets
- * the shop name of that address.
- */
 export type CommerceMenuPublicationControlRoute = Readonly<{
-  /** `commerceShopName` sets the address of the shop's QR order page. */
   kind: "commerceMenuPublication" | "commerceShopName";
   organisationIdRaw: string;
 }>;
@@ -93,7 +85,6 @@ async function readCafeMenuOptions(
   if (read.kind === "storefront_missing")
     return controlError("cafe_storefront_missing", 409);
   const { published, stock } = read;
-  // A failed photo read leaves the products without photos.
   const base = env.COMMERCE_BASE_URL;
   const photos =
     library.ok && base !== undefined
@@ -113,15 +104,10 @@ async function readCafeMenuOptions(
         ? null
         : { revision: published.revision, entries: published.entries.length },
     hours: cafeServingHours(stock),
-    // Plan 108 phase 3: the items that an option's stock effect can name.
     stockItems: menuStockItems(stock.commerce.resources.inventoryItems),
   });
 }
 
-/**
- * The shop name and the order page address around it, for the Menu Designer page;
- * null when this deployment serves no order page domain.
- */
 function shopNameAddress(
   env: Env,
   name: string | null,
@@ -132,11 +118,6 @@ function shopNameAddress(
   return { name, prefix, suffix };
 }
 
-/**
- * Takes a shop name for the shop's café storefront. Commerce refuses a
- * name of the wrong form, a reserved name, another shop's name and one name
- * too many; the shop's screens then show the new address in their QR code.
- */
 async function setShopName(
   request: Request,
   env: Env,
@@ -187,7 +168,6 @@ async function setShopName(
   });
 }
 
-/** A lost signal costs the screens a later read, never the publication. */
 function ignoreSignalFailure(): number {
   return 0;
 }

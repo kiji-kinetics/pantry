@@ -10,38 +10,24 @@ import {
 } from "./pi-durable-code-receipt";
 import { parseCodeModeExecutionProjection } from "./code-mode-execution-projection";
 
-/** An admitted execution that a runtime lease can hold. */
 export type RecoverableCodeModeExecution = {
   readonly executionId: string;
   readonly effectId: string;
-  /** The lease that the Session Actor accepted before the interruption. */
   readonly binding: CodeModeLeaseBinding;
-  /** The deadline of the first admission. Recovery never moves it. */
   readonly executionDeadlineAt: number;
 };
 
-/**
- * What a recovered Session Actor may do with the Code Mode call that its lost
- * process left unfinished. Each state carries only what its action needs.
- */
 export type CodeModeRecovery = StrictUnion<
-  /** No Code Mode call is unfinished. */
   | { readonly kind: "no_execution" }
-  /**
-   * Reauthorize, bind the reservation to the new lease, and replay the
-   * journal. A script that stopped before its admission has no reservation.
-   */
   | {
       readonly kind: "resumable_script";
       readonly execution: RecoverableCodeModeExecution | null;
     }
-  /** Reconcile the original operation. Do not repeat an uncertain write. */
   | {
       readonly kind: "awaiting_effect_evidence";
       readonly cause: "receipt_invalid" | "execution_record_invalid";
       readonly effectId: string | null;
     }
-  /** Settle the saved result under its recorded lease. Do not run the script. */
   | {
       readonly kind: "pending_settlement";
       readonly lease: {
@@ -49,12 +35,7 @@ export type CodeModeRecovery = StrictUnion<
         readonly leaseId: string;
       };
     }
-  /** Return the saved receipt. No effect and no charge follows. */
   | { readonly kind: "completed" }
-  /**
-   * Stop the script and settle known usage. The reservation still needs the
-   * new lease, because a settlement is accepted only under the current one.
-   */
   | {
       readonly kind: "terminal_failure";
       readonly failure: "deadline_expired";
@@ -67,11 +48,6 @@ type ReceiptRow = Record<string, SqlStorageValue> & {
   readonly content: string;
 };
 
-/**
- * Decides the recovery of the unfinished Code Mode call from what the lost
- * process stored: the receipt of the call, the admitted execution, and the
- * clock. It writes nothing.
- */
 export function classifyCodeModeRecovery(
   sql: SqlStorage,
   activeTurn: TurnLifecycle,
@@ -85,7 +61,6 @@ export function classifyCodeModeRecovery(
         }
       : null;
   const receipts = readUnfinishedReceipts(sql);
-  // A call that never began, and a call that kept its receipt, need nothing.
   const open = receipts.filter(needsRecovery);
   const receipt = open[0];
   if (receipt === undefined) {
@@ -93,7 +68,6 @@ export function classifyCodeModeRecovery(
       return receipts.some(isCompleted)
         ? { kind: "completed" }
         : { kind: "no_execution" };
-    // An execution that holds the turn has a receipt until it settles.
     return active === null
       ? { kind: "no_execution" }
       : {
@@ -102,7 +76,6 @@ export function classifyCodeModeRecovery(
           effectId: active.effectId,
         };
   }
-  // A turn has one Code Mode call, so one receipt at most is open.
   if (receipt === null || open.length > 1)
     return {
       kind: "awaiting_effect_evidence",
@@ -169,10 +142,6 @@ function classifyAdmittedScript(
     : { kind: "resumable_script", execution };
 }
 
-/**
- * The execution whose reservation must hold the lease of the next runtime
- * generation before the harness task resumes, or `null` when none does.
- */
 export function codeModeRecoveryRebind(
   recovery: CodeModeRecovery,
 ): RecoverableCodeModeExecution | null {
@@ -190,11 +159,6 @@ export function codeModeRecoveryRebind(
   }
 }
 
-/**
- * The Session recovery action for a Code Mode decision. `resume_task` lets
- * the harness task run again: it replays, settles, or returns its receipt.
- * Every other action keeps the task stopped until evidence arrives.
- */
 export function codeModeRecoveryAction(
   recovery: CodeModeRecovery,
 ): SessionRecoveryAction {
@@ -217,7 +181,6 @@ export function codeModeRecoveryAction(
   }
 }
 
-/** The receipts of Code Mode calls whose harness task has not ended. */
 function readUnfinishedReceipts(
   sql: SqlStorage,
 ): (CodeModeReceiptPhase | null)[] {
@@ -236,7 +199,6 @@ function readUnfinishedReceipts(
 }
 
 function receiptPhase(row: ReceiptRow): CodeModeReceiptPhase | null {
-  // The receipt document stores every change as a complete value.
   return row.revision_kind === "base"
     ? parseCodeModeReceiptPhase(parseJsonOrNull(row.content))
     : null;

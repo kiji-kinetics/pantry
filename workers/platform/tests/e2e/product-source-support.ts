@@ -5,11 +5,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 
-/**
- * Pantry Commerce with one product, as a connected shop has it: the Commerce
- * merchant with the product at its first revision, and the Organisation's
- * commerce system. No grant reads its records.
- */
 export async function installProductSource(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -53,10 +48,6 @@ export async function installProductSource(
   expect(response.status, await response.text()).toBe(200);
 }
 
-/**
- * Adds one photo to a product, as the product page does. `tail` makes the
- * bytes of each photo distinct: Commerce names an image by its digest.
- */
 export async function addProductPhoto(
   input: Readonly<{
     organisationId: OrganisationId;

@@ -44,7 +44,6 @@ it("sends mail only to a reviewed route whose terms the Organisation accepted, u
           review.reviewExpiresAt,
           now - 1,
         );
-    // No acceptance.
     expect(await readGmailInferenceEligibility(input)).toEqual({
       kind: "blocked",
     });
@@ -54,14 +53,12 @@ it("sends mail only to a reviewed route whose terms the Organisation accepted, u
       evidenceReference: review.evidenceReference,
       reviewExpiresAt: review.reviewExpiresAt,
     });
-    // The review ended.
     expect(
       await readGmailInferenceEligibility({
         ...input,
         now: review.reviewExpiresAt,
       }),
     ).toEqual({ kind: "blocked" });
-    // An acceptance of a route that Kiji did not review.
     accept("qwen/qwen3.7-flash", review.evidenceReference);
     expect(
       await readGmailInferenceEligibility({
@@ -69,13 +66,11 @@ it("sends mail only to a reviewed route whose terms the Organisation accepted, u
         modelRoute: { ...review.route, model: "qwen/qwen3.7-flash" },
       }),
     ).toEqual({ kind: "blocked" });
-    // The person accepted other terms than the review names now.
     accept(review.route.model, "https://example.test/older-terms");
     expect(await readGmailInferenceEligibility(input)).toEqual({
       kind: "blocked",
     });
     accept(review.route.model, review.evidenceReference);
-    // The acceptance was withdrawn.
     sqlite.exec(`UPDATE gmail_inference_eligibility SET revoked_at = ${now}`);
     expect(await readGmailInferenceEligibility(input)).toEqual({
       kind: "blocked",

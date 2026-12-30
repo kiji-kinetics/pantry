@@ -294,7 +294,6 @@ function required<T, E>(result: Result<T, E>): T {
 export async function exerciseRegionalVaultRotation(): Promise<void> {
   if (!env.ORGANISATION_DB_WNAM || !env.ORGANISATION_DB_APAC)
     throw new Error("Missing regional stores");
-  // The two regional cells of the E2E placement profile.
   const databases = [env.ORGANISATION_DB_WNAM, env.ORGANISATION_DB_APAC].map(
     organisationHandle,
   );

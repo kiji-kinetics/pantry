@@ -252,21 +252,12 @@ function materializeUsage(
   };
 }
 
-/** The provider, API and model that wrote one assistant message. */
 type SignatureOrigin = Readonly<{
   provider: string;
   api: string;
   model: string;
 }>;
 
-/**
- * The accepted content of one assistant message. A block keeps the
- * provider's signature with the provider, API and model that wrote it, so a
- * new lineage gives it back to that model only (spec FND-04). Gemini 3 and
- * later refuse a function call of the current turn without its signature.
- * The value stays in the same history entry, so the labels of the entry
- * cover it.
- */
 export function materializeAssistantHistoryContent(
   content: readonly (TextContent | ThinkingContent | ToolCall)[],
   origin: SignatureOrigin,
@@ -322,7 +313,6 @@ function signatureContinuation(
       };
 }
 
-/** The signature of a block, only for the provider, API and model that wrote it. */
 function restoredSignature(
   continuation: HarnessOpaqueContinuation,
   model: Model<string>,

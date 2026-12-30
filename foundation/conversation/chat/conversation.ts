@@ -60,7 +60,6 @@ export type ChatMessage =
       readonly surfaceContext: ChatSurfaceState | null;
       readonly attachments: readonly ChatAttachmentPart[];
       readonly inputMode?: ChatInputMode;
-      /** The Portal page on the sender's screen at send time. */
       readonly surfaceObservation?: SurfaceObservationV2;
     }
   | {
@@ -91,13 +90,8 @@ export type ConversationWork =
   | {
       readonly kind: "awaiting_permission";
       readonly requestId: string;
-      /** The step that runs again, under a new lease, after a resume. */
       readonly step: number;
       readonly permission: ChatPermissionRequest;
-      /**
-       * The paused step. Its turn binding decides who may read the request. A
-       * pause saved before this field has none, and its read stays refused.
-       */
       readonly stream: ConversationStream | null;
       readonly lease?: never;
       readonly expiresAt?: never;
@@ -131,10 +125,6 @@ export type ConversationWork =
       readonly stream?: never;
     };
 
-// A failed turn can be retried and a queued message is sent later. Each runs
-// with the Project context bound when it was admitted, so a chat stays in its
-// Project while it holds either. A turn stopped at the storage limit cannot
-// run again and holds nothing.
 export function holdsAdmittedWork(
   work: ConversationWork,
   queuedInputs: number,
@@ -151,7 +141,6 @@ export type ConversationStream = {
   readonly turnId: string;
 };
 
-/** A documentation page that a chat read, as the chat record stores it. */
 export type ConversationDocument = {
   readonly url: string;
   readonly sha256: string;
@@ -176,7 +165,6 @@ export type Conversation = {
   readonly draftText: string;
   readonly draftUpdatedAt: number | null;
   readonly effort: ChatEffort | null;
-  /** Where the chat started; a chat whose first message carried no page has none (Plan 87). */
   readonly origin?: ChatOrigin;
 };
 
@@ -190,14 +178,11 @@ export type ChatCommand =
       readonly inputId?: never;
       readonly cancellationId?: never;
       readonly effort?: ChatEffort;
-      /** Sets the message as the chat's goal with this budget, before the turn starts. */
       readonly goalTokenBudget?: number;
       readonly browserContext: PageBrowserContext;
       readonly surfaceContext: ChatSurfaceState | null;
       readonly attachments: readonly ChatAttachmentPart[];
-      /** Present on a spoken command (Plan 82). */
       readonly inputMode?: ChatInputMode;
-      /** The Portal page on the sender's screen at send time. */
       readonly surfaceObservation?: SurfaceObservationV2;
     }
   | {
@@ -212,9 +197,7 @@ export type ChatCommand =
       readonly browserContext: PageBrowserContext;
       readonly surfaceContext: ChatSurfaceState | null;
       readonly attachments: readonly ChatAttachmentPart[];
-      /** Present on a spoken command (Plan 82). */
       readonly inputMode?: ChatInputMode;
-      /** The Portal page on the sender's screen at send time. */
       readonly surfaceObservation?: SurfaceObservationV2;
     }
   | {
@@ -228,9 +211,7 @@ export type ChatCommand =
       readonly browserContext: PageBrowserContext;
       readonly surfaceContext: ChatSurfaceState | null;
       readonly attachments: readonly ChatAttachmentPart[];
-      /** Present on a spoken command (Plan 82). */
       readonly inputMode?: ChatInputMode;
-      /** The Portal page on the sender's screen at send time. */
       readonly surfaceObservation?: SurfaceObservationV2;
     }
   | {
@@ -245,7 +226,6 @@ export type ChatCommand =
       readonly surfaceContext?: never;
     }
   | {
-      /** Send a message that waits in the queue now, into the running turn. */
       readonly kind: "steer_queued";
       readonly conversationId: ConversationId;
       readonly inputId: string;
@@ -304,8 +284,6 @@ export function parseChatCommand(raw: unknown): Result<ChatCommand, string> {
   if (
     !isChatId(raw.requestId) ||
     !isChatModelId(raw.model) ||
-    // Only Pantry starts the turn of an approval card or of an event watch. A
-    // person may retry one that failed, as any other turn.
     (raw.kind !== "retry" && isPantryTurnRequest(raw.requestId))
   )
     return { ok: false, error: "chat_request_invalid" };
@@ -334,7 +312,6 @@ export function parseChatCommand(raw: unknown): Result<ChatCommand, string> {
       ? {}
       : { surfaceObservation: screen.observation };
   const surfaceContext = screen.state;
-  // The browser context and the screen are optional keys of a message.
   const browserKeyCount =
     (Object.hasOwn(raw, "browserContext") ? 1 : 0) +
     (surfaceObservation === undefined ? 0 : 1);
@@ -470,11 +447,6 @@ export function parseChatCommand(raw: unknown): Result<ChatCommand, string> {
   };
 }
 
-/**
- * The one screen observation of a message, and the page state that it
- * carries for the code of its area. Null when the state breaks its
- * contract.
- */
 function commandScreen(
   observation: SurfaceObservationV2 | undefined,
   browser: PageBrowserContext,
@@ -488,7 +460,6 @@ function commandScreen(
       : admitSurfaceState(observation, browser);
   if (admitted === null) return null;
   if (admitted === undefined) return { observation: undefined, state: null };
-  // A message carries the mark of a page, not what the page shows.
   const mark = { ...admitted, view: [] };
   return { observation: mark, state: surfaceStateOf(mark) };
 }
@@ -786,7 +757,6 @@ export function inputModeFromParts(
   return {};
 }
 
-// The page state travels inside the screen observation (Plan 87).
 function surfaceContextFromParts(
   parts: Variant<ChatTimelineEvent, "user">["parts"],
 ): ChatSurfaceState | null {
@@ -893,18 +863,6 @@ function parseConversationStream(raw: unknown): ConversationStream | null {
   };
 }
 
-/**
- * The JSON action of a model answer. The answer holds all the text that the
- * model wrote in the turn, so text from before a tool call can come first;
- * the action is then the first object from which the rest of the answer
- * parses.
- */
-/**
- * The action of a turn that a steering message joined (Plan 71). The turn
- * answered the first message, then went on after the steer, so its answer
- * holds one reply object for each part. Each one is a real answer: join
- * them. Any other content is read as one action.
- */
 export function parseSteeredChatModelAction(
   text: string,
 ): Result<ChatModelAction, string> {
@@ -942,7 +900,6 @@ function chatActionJson(text: string): unknown {
   return undefined;
 }
 
-/** Text with no attempt at a JSON action, which an invalid action has. */
 function isProseAnswer(text: string): boolean {
   const trimmed = text.trim();
   return (
@@ -977,8 +934,6 @@ export function parseChatModelAction(
 ): Result<ChatModelAction, string> {
   const raw = chatActionJson(text);
   if (raw === undefined) {
-    // A prose answer is the reply. A new step has no record of this one, so
-    // asking again would repeat every tool that this step called.
     if (isProseAnswer(text))
       return { ok: true, value: { kind: "reply", text: text.trim() } };
     return {
@@ -1004,8 +959,6 @@ export function parseChatModelAction(
         return { ok: true, value: { kind: "reply", text: raw.text } };
       break;
     case "read_documentation": {
-      // An invalid URL falls through: the next model step receives a
-      // validation result.
       const url = documentationUrl(raw.url);
       if (url !== null)
         return { ok: true, value: { kind: "read_documentation", url } };
@@ -1019,11 +972,6 @@ export function parseChatModelAction(
   };
 }
 
-/**
- * A documentation URL in the form a chat reads it: HTTPS with no
- * credentials, port or query, and without its fragment. Null for any other
- * value.
- */
 function documentationUrl(raw: unknown): string | null {
   if (typeof raw !== "string" || raw.length > 2048) return null;
   try {
@@ -1046,11 +994,6 @@ function documentationUrl(raw: unknown): string | null {
 const WRITTEN_LINK = /https:\/\/[^\s<>"'`]+/gu;
 const LINK_TRAILER = /[.,;:!?)\]}]+$/u;
 
-/**
- * The documentation links that people wrote in this chat. A chat reads
- * documentation only from these, so the model cannot compose a URL and carry
- * text to a host in its path.
- */
 export function personDocumentationLinks(
   messages: readonly ChatMessage[],
 ): readonly string[] {

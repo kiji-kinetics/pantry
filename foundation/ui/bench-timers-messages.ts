@@ -1,10 +1,8 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/** The words of the bench timers: the button of a step, and the strip. */
 export const BENCH_TIMER_MESSAGES = defineMessages({
   en: {
     timers: "Timers",
-    /** `of` is what the timer is for: "step 8". */
     start: (time: string, of: string) => `Start a ${time} timer for ${of}`,
     left: (clock: string, of: string) => `${clock} left for ${of}`,
     cancelOf: (of: string) => `Cancel the timer of ${of}`,

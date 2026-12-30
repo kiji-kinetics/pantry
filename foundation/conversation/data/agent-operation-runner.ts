@@ -32,12 +32,6 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { OperatorExecutionOrigin } from "../chat/turn-access";
 
-/**
- * Whether a refusal came from resolving published-resource evidence.
- *
- * The two error families are disjoint by code, so one runner can return either
- * and each surface can still answer with the response it owes.
- */
 export function isPublishedResourceBoundaryError(
   error: AgentOperationsError | PublishedResourceBoundaryError,
 ): error is PublishedResourceBoundaryError {
@@ -54,7 +48,6 @@ export function isPublishedResourceBoundaryError(
   }
 }
 
-/** The operator and the authority that originated the command. */
 type AgentOperationActor = Readonly<{
   userId: string;
   personId: string;
@@ -62,7 +55,6 @@ type AgentOperationActor = Readonly<{
   origin: OperatorExecutionOrigin;
 }>;
 
-/** Executes operator configuration commands for both Portal and Slack. */
 export async function runAgentOperation(
   input: Readonly<{
     env: Env;
@@ -71,7 +63,6 @@ export async function runAgentOperation(
     actor: AgentOperationActor;
     operationId: string;
     now: number;
-    /** Batched with D1 effects; written after successful Case dispatch for manual runs. */
     trailing?: readonly D1PreparedStatement[];
   }>,
 ): Promise<
@@ -121,8 +112,6 @@ export async function runAgentOperation(
   if (!dispatched.ok) {
     return dispatched;
   }
-  // Case dispatch uses the stable operation ID, so a retry can safely complete
-  // these receipt writes after an interruption.
   if (!(await isAgentOperationAuthorized(input.env, input.scope, input.actor)))
     return { ok: false, error: { code: "unavailable" } };
   await input.scope.database.batch([...trailing]);

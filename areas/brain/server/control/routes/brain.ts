@@ -41,15 +41,6 @@ export function matchBrainRoute(pathname: string): BrainRoute | null {
   }
 }
 
-/**
- * What waits for this person's decision. The Portal shows the sum beside the
- * Brain entry of its navigation, on every page.
- *
- * A number is source-derived content, so each one counts only records that
- * this person may inspect in full, under the checks of the two lists. A
- * person who cannot decide, or who may read no Case context, receives the
- * summary of an Organisation with no records.
- */
 export async function handleBrainRoute(
   request: Request,
   env: Env,
@@ -66,8 +57,6 @@ export async function handleBrainRoute(
       false,
     );
     if (!authorized.ok) return authorized.response;
-    // The two command routes require this role, so nothing waits for the
-    // decision of a person below it.
     if (!roleMayConfigure(authorized.membership.role))
       return summaryResponse(EMPTY_BRAIN_SUMMARY);
     const viewer = await resolveMemoryViewer(
@@ -80,8 +69,6 @@ export async function handleBrainRoute(
     );
     if (viewer === null) return summaryResponse(EMPTY_BRAIN_SUMMARY);
     const organisation = await organisationActor(viewer);
-    // One review answers a question about a label or a cited record one
-    // time for both counts.
     const review = createReviewMemo();
     const [memoriesToReview, evalsToReview] = await Promise.all([
       countMemoriesToReview(viewer, organisation, review),

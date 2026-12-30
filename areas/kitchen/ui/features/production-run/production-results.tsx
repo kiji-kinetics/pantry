@@ -35,11 +35,6 @@ const MAX_SIX_HOUR_MEASUREMENT_BYTES = 1024 * 1024;
 
 type Band = MeasuredSixHourMetricComparison["shopBandStatus"];
 
-/*
- * The words of the Results panel (Plan 101). Product names, metric labels,
- * reasons and the basis of each metric come from the engine and stay as
- * they are.
- */
 const MESSAGES = defineMessages({
   en: {
     retained: "This retained build does not expose order and material results.",
@@ -233,7 +228,6 @@ const MESSAGES = defineMessages({
 
 type Words = (typeof MESSAGES)["en"];
 
-/** The words of a band: inside or outside the assumed range, or unavailable. */
 function bandLabel(band: Band): string {
   const language = portalLanguage();
   return band === "unavailable"
@@ -735,14 +729,12 @@ class SixHourMeasuredShiftPanel extends React.Component<
   }
 }
 
-/** A shop value with its unit; a long time reads in hours and minutes. */
 function measuredText(measurement: Measurement, unit: string): string {
   return measurement.kind === "unavailable"
     ? measurementText(measurement)
     : quantityText(measurement.value, unit);
 }
 
-/** Simulated minus shop; a value that rounds to zero has no sign. */
 function signedText(error: number, unit: string): string {
   const text = quantityText(error, unit);
   return error > 0 && text !== quantityText(0, unit) ? `+${text}` : text;
@@ -759,14 +751,9 @@ function quantityText(value: number, unit: string): string {
       ? `${sign}${String(hours)} h ${String(minutes)} min`
       : `${sign}${String(minutes)} min ${String(total % 60)} s`;
   }
-  // -0.001 rounds to -0, which toFixed writes as "-0.00".
   return `${(rounded === 0 ? 0 : rounded).toFixed(2)} ${unit}`;
 }
 
-/**
- * The shift's start as the file writes it, in the shop's own date and time and
- * not moved to this browser's time zone.
- */
 function startText(messages: Words, start: string): string {
   const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/u.exec(start);
   if (parts === null) return start === "" ? messages.notGiven : start;

@@ -216,8 +216,6 @@ export function writeExecutionRequest(
   input: ExecutionRequestedSessionCommit,
 ): void {
   const effectId = input.event.body.request.effectId;
-  // The record keeps the runtime generation of the lease and the deadline of
-  // this first admission. A later generation rebinds the lease, not the deadline.
   const requestEnvelope = encodeCodeModeExecutionRecord(
     admittedCodeModeExecutionRecord(input.reserve),
   );
@@ -437,7 +435,6 @@ export async function parseContextBundle(
   ];
   if (
     !isRecord(value) ||
-    // A bundle accepted before Memory admission has no Memory outcome.
     !(
       hasExactKeys(value, bundleKeys) ||
       hasExactKeys(value, [...bundleKeys, "memory"])
@@ -485,7 +482,6 @@ export async function parseContextBundle(
     disposition,
   };
   if (value.memory === undefined)
-    // No Memory outcome, so no Memory item either.
     return items.some(isMemoryItem) ? null : historical;
   const memory = parseContextMemoryOutcome(value.memory, items);
   return memory === null ? null : { ...historical, memory };
@@ -495,10 +491,6 @@ function isMemoryItem(item: ContextBundle["items"][number]): boolean {
   return item.source.kind === "memory";
 }
 
-/**
- * The recorded Memory outcome. Its revisions must be exactly the bundle's
- * Memory items, so neither can be changed without the other.
- */
 function parseContextMemoryOutcome(
   value: unknown,
   items: readonly ContextBundle["items"][number][],
@@ -827,7 +819,6 @@ export function parseStoredTurnContext(raw: unknown): {
     hasExactKeys(raw, ["bundle", "projectContext", "memoryRendering"])
   ) {
     const memoryRendering = parseMemoryRendering(raw.memoryRendering);
-    // A transient turn records its rendering and inherits no project.
     return memoryRendering === null || raw.projectContext !== null
       ? null
       : { bundle: raw.bundle, projectContext: null, memoryRendering };
@@ -844,7 +835,6 @@ export function parseStoredTurnContext(raw: unknown): {
       ? null
       : { bundle: raw.bundle, projectContext, memoryRendering: null };
   }
-  // Normalize turn-context records written before project inheritance at the storage boundary.
   return { bundle: raw, projectContext: null, memoryRendering: null };
 }
 

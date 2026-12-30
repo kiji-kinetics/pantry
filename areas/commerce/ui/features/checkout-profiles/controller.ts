@@ -47,7 +47,6 @@ export type CreateDraftCommand = Readonly<{
   source: PublishedCheckoutProfileSummary;
   checkoutProfileId: string;
   name: string;
-  /** The bindings that turn an old one-binding revision into routes. */
   paymentBindings: readonly CheckoutPaymentBinding[];
 }>;
 

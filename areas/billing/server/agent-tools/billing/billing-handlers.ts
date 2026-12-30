@@ -5,12 +5,6 @@ import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/membe
 import { readBillingView } from "../../views/billing-view";
 import { BillingRequestError } from "./services";
 
-/**
- * The billing state for the agent: the view that Settings › Billing reads.
- * The person who asked must be the owner or an admin now, as on the page. The
- * value enters the turn under a label that only the owner and the admins
- * read.
- */
 export function readBillingAccountForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<BillingView> {

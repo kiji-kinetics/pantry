@@ -1,7 +1,3 @@
-// Kiji AI runs on Google Vertex AI (default) and Cloudflare Workers AI (cheap
-// models) as an internal host detail of the Kiji AI provider, with zero
-// OpenRouter traffic when configured (FND-04). The classifier layer also
-// supports `gemini-decision-2` on Vertex AI beside TypeSafe Jev (ORG-02).
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -246,7 +242,6 @@ async function kijiAiHostsJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. Kiji AI on Google Vertex AI (default model `google/gemini-4-hydrogen`).
   const vertexEnv = {
     ...env,
     VERTEX_API_KEY: VERTEX_KEY,
@@ -294,7 +289,6 @@ async function kijiAiHostsJourney({ task }: TestContext): Promise<void> {
     viaExit: true,
   });
 
-  // 1b. Kiji AI on Google Gemini Developer API when `GEMINI_API_KEY` is set without `VERTEX_API_KEY`.
   const geminiEnv = {
     ...env,
     VERTEX_API_KEY: "",
@@ -343,7 +337,6 @@ async function kijiAiHostsJourney({ task }: TestContext): Promise<void> {
     viaExit: true,
   });
 
-  // 2. Kiji AI on Cloudflare Workers AI (`@cf/google/gemma-4-26b-a4b-it`).
   const cfEnv = {
     ...env,
     CLOUDFLARE_ACCOUNT_ID: CF_ACCOUNT_ID,
@@ -400,7 +393,6 @@ async function kijiAiHostsJourney({ task }: TestContext): Promise<void> {
     }),
   ).toBe(28);
 
-  // 3. Selectable `gemini-decision-2` classifier backend on Vertex AI.
   const emptySql = {
     exec: () => ({ toArray: () => [] }),
   } as unknown as SqlStorage;
@@ -462,7 +454,7 @@ async function kijiAiHostsJourney({ task }: TestContext): Promise<void> {
       usage: {
         inputTokens: 1_000,
         outputTokens: 0,
-        costMicrousd: 100, // $0.10 / 1M input tokens
+        costMicrousd: 100,
       },
     },
   });
@@ -512,7 +504,6 @@ async function kijiAiHostsJourney({ task }: TestContext): Promise<void> {
     body: { model: "gemini-decision-2" },
   });
 
-  // 4. Selectable `gemini-decision-2` classifier backend on Gemini Developer API (no Vertex key).
   const geminiClassifierCredential = await resolveTypeSafeCredential({
     sql: emptySql,
     db: scope.database,

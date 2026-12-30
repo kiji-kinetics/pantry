@@ -7,7 +7,6 @@ import {
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { identifier } from "./bakery-surface-text.ts";
 
-/** Every command names one live continuation and its reviewed control state. */
 export type BakeryProductionTarget = Readonly<{
   runId: string;
   executionId: string;
@@ -46,10 +45,6 @@ export type BakeryProductionReview = Readonly<{
   control: BakeryProductionControl;
   expiresAt: number;
 }>;
-/**
- * A confirmed control that the page could not apply, or a proposal that
- * expired before a person confirmed it. The agent reads it from the surface.
- */
 export type BakeryControlRefusal = Readonly<{
   digest: string;
   message: string;
@@ -220,7 +215,6 @@ const PERSISTENT_KEYS = [
 export function parseBakeryPersistentSurface(
   raw: unknown,
 ): BakeryPersistentSurface | null {
-  // A capture of a page before step 7 of Refactor 18 has no refusal field.
   if (
     !isRecord(raw) ||
     !(
@@ -279,7 +273,6 @@ export function parseBakeryPersistentSurface(
   }
 }
 
-/** Saved evidence has no execution target or command authority. */
 export type BakeryProductionSnapshotSurface = Readonly<{
   kind: "persistent-snapshot";
   snapshotId: string;

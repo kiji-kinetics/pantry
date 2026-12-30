@@ -164,10 +164,6 @@ const QUERY_TEXT = defineMessages({
   },
 });
 
-/**
- * The status of a native operation as a person reads it. The status itself
- * stays English, because the tray cards compare it.
- */
 export function nativeStatusLabel(status: string): string {
   const language = portalLanguage();
   if (language === "en") return status;
@@ -323,8 +319,6 @@ export function nativeOperationStatus(
   const hold = data.run.nativeHolds.find(
     holdForOperation.bind(null, operation.id),
   );
-  // The status is English: the tray cards compare it. `nativeStatusLabel`
-  // gives the words that a person reads.
   if (hold?.kind === "failed") return QUERY_TEXT.en.recoveryRequired;
   if (hold?.kind === "awaiting-evidence") return QUERY_TEXT.en.awaitingResult;
   const task = nativeTaskFor(data.run, operation.id);
@@ -419,8 +413,6 @@ export async function readPresetExample(
   if (parsed.kind === "rejected") throw new Error(parsed.message);
   return parsed.recording;
 }
-// A tray's first skill runs in the browser from a prepared fixture; recorded
-// oven and rack cycles replay only.
 export function browserRoot(root: ProductionWorkcell): boolean {
   const kind = root.attempt.input.kind;
   return kind === "transfer" || kind === "native-cycle";
@@ -433,7 +425,6 @@ export function hasResult(
     operation.attempt.kind !== "awaiting-evidence"
   );
 }
-// Rehearsal cards sit in rows by tray and columns by step.
 export function isRoot(operation: ProductionWorkcell): boolean {
   return operation.step === 1;
 }
@@ -464,7 +455,6 @@ export function byTrayStep(
 export function otherId(excluded: string, id: string): boolean {
   return id !== excluded;
 }
-// Names the skill a tray step runs, from its plan or its bound request.
 export function cardTitle(
   procedure: ProductionWorkcells["procedure"],
   operation: ProductionWorkcell,
@@ -533,7 +523,6 @@ export function batchTitle(run: Run, batch: Batch): string {
     : QUERY_TEXT[portalLanguage()].batchTrays(batch.id, batch.trays);
 }
 
-/** The notice that a newly prepared workspace shows, in either language. */
 export function isDefaultProductionNotice(notice: string): boolean {
   return Object.values(PRODUCTION_TEXT).some(
     (text) =>

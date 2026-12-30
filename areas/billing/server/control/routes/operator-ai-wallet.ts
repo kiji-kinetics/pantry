@@ -13,11 +13,6 @@ import {
   parseWalletOpening,
 } from "../../wallet/open-wallet";
 
-/**
- * Kiji staff open the wallet of a shop from before the sale: `PUT { currency
- * }`. Before that, the shop uses Kiji AI for free and nothing stops it. A newer
- * shop gets its wallet by itself (`wallet/shop-wallet.ts`).
- */
 export type OperatorAiWalletRoute = Readonly<{
   kind: "operatorAiWallet";
   organisationIdRaw: string;

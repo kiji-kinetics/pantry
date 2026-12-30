@@ -14,7 +14,6 @@ export type StreamingTextProps = {
   readonly text: string;
   readonly streaming?: boolean;
   readonly className?: string;
-  /** Inline content placed at the end of the last paragraph, such as citations. */
   readonly trailing?: React.ReactNode;
 };
 
@@ -329,7 +328,6 @@ function renderInlineMarkdown(
   return parts.map(renderInlinePart.bind(null, streaming));
 }
 
-// Keep an arriving emphasis/code run in its final element as its closing marker arrives.
 function completeInlineTail(text: string): string {
   const markers = text.match(/\*\*|`/gu) ?? [];
   let open: "**" | "`" | null = null;

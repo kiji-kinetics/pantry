@@ -11,33 +11,19 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./canvas-agents.css";
 
-/**
- * Agents on the free canvas (Plan 40B phase 7, slice 2). Each agent that
- * edits the board shows in its own colour, apart from the colours of
- * people: an outline around the elements that it acts on, a cursor at the
- * corner of its real target, and a name tag with an AI mark and the action.
- * A create, a move or a resize also shows the size. Nothing moves between
- * targets: Plan 40C allows no invented pointer travel or clicks.
- */
-
-/** One agent's action on the canvas, with the rects that it names. */
 export type CanvasAgentMark = Readonly<{
   key: string;
-  /** The agent's Session: one request of a person. */
   sessionId: string;
   name: string;
   color: CollaborationAgentColorKey;
   action: CollaborationAgentAction;
-  /** The rect of the main target; null when the board itself is the target. */
   target: MenuBoardRect | null;
-  /** The rect of each named element that shows on the canvas. */
   outlines: readonly Readonly<{ elementId: string; rect: MenuBoardRect }>[];
   label: string;
 }>;
 
 const MESSAGES = defineMessages({
   en: {
-    /** What an agent does to its target, as the tag on the canvas says it. */
     actions: {
       create: (target: string) => `placing ${target}`,
       move: (target: string) => `moving ${target}`,
@@ -51,7 +37,6 @@ const MESSAGES = defineMessages({
       CollaborationAgentAction["kind"],
       (target: string) => string
     >,
-    /** A target with no name of its own. */
     targets: {
       text: "a text",
       element: "an element",
@@ -59,7 +44,6 @@ const MESSAGES = defineMessages({
       menu: "the menu",
     },
     generating: "Generating …",
-    /** The agents' actions, in words, for a screen reader. */
     status: (marks: readonly Readonly<{ name: string; label: string }>[]) =>
       marks.map((mark) => `${mark.name}, AI agent: ${mark.label}.`).join(" "),
   },
@@ -99,10 +83,6 @@ const CURSORS: Readonly<Record<CollaborationAgentAction["kind"], LucideIcon>> = 
   history: MousePointer2,
 };
 
-/**
- * The marks of the agents that act on this board now. An activity from a
- * room that sends no action (a server from before phase 7) has none.
- */
 export function canvasAgentMarks(
   activities: readonly CollaborationAgentActivity[],
   elements: readonly MenuBoardElement[],
@@ -119,8 +99,6 @@ export function canvasAgentMarks(
       return rect === undefined ? [] : [{ elementId, rect }];
     });
     const main = action.elementIds[0];
-    // The element's own rect where it shows; a new element shows its
-    // proposed rect until the edit lands.
     const target = (main === undefined ? undefined : rects.get(main)) ??
       (action.kind === "create" ? action.rect : null);
     if (target === null && action.elementIds.length > 0) return [];
@@ -144,7 +122,6 @@ function targetName(
   names: Readonly<Record<MenuBoardElement["kind"], string>>,
   targets: (typeof MESSAGES)["en"]["targets"],
 ): string {
-  // A new element that the model still writes has no ID yet.
   if (action.elementIds.length === 0 && action.kind === "create")
     return action.field === "text" ? targets.text : targets.element;
   if (action.elementIds.length === 0) return action.field === "title" ? targets.menuName : targets.menu;
@@ -173,13 +150,6 @@ function elementDetail(element: MenuBoardElement): string {
   }
 }
 
-/**
- * The agents' outlines, cursors and name tags, on the canvas overlay. While
- * an edit is pending, a dashed ghost box stands at the rect that the edit
- * proposes (slice 3), with the text that the model writes so far (slice 4).
- * A mark that goes away while it is pending fades out; the element stays
- * where it was.
- */
 export function CanvasAgents(props: Readonly<{
   marks: readonly CanvasAgentMark[];
   scale: number;
@@ -207,10 +177,6 @@ export function CanvasAgents(props: Readonly<{
     </div>);
 }
 
-/**
- * The box at the rect that a pending edit proposes: a new element before
- * it exists, or the place where a move or a resize puts its element.
- */
 function GhostBox(props: Readonly<{ mark: CanvasAgentMark; inverse: number }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const { mark } = props;
@@ -234,7 +200,6 @@ function GhostBox(props: Readonly<{ mark: CanvasAgentMark; inverse: number }>): 
   </div>;
 }
 
-/** A pending create, move or resize shows its proposed rect. */
 function ghostRect(mark: CanvasAgentMark): MenuBoardRect | null {
   const action = mark.action;
   if (action.state !== "pending" || action.rect === null) return null;
@@ -244,10 +209,6 @@ function ghostRect(mark: CanvasAgentMark): MenuBoardRect | null {
   return target !== null && sameRect(target, action.rect) ? null : action.rect;
 }
 
-/**
- * The text of a text edit while the model writes it, over its element. The
- * accepted value of the edit replaces it when the edit lands.
- */
 function DraftText(props: Readonly<{ mark: CanvasAgentMark; inverse: number }>): React.ReactNode {
   const { mark } = props;
   const text = mark.action.text;
@@ -270,7 +231,6 @@ function DraftLetters(props: Readonly<{ text: string }>): React.ReactNode {
   </p>;
 }
 
-/** A readable size in board units for the draft text of a box. */
 function textSize(rect: MenuBoardRect): number {
   return Math.round(Math.max(18, Math.min(44, rect.height * 0.32)));
 }
@@ -280,18 +240,11 @@ function sameRect(first: MenuBoardRect, second: MenuBoardRect): boolean {
     first.width === second.width && first.height === second.height;
 }
 
-/** How long a mark that went away while it was pending takes to fade. */
 const LEAVE_MS = 320;
 
-/**
- * The marks that went away while they were pending, for their fade. A mark
- * that gives its place to the same agent's next mark does not fade: the
- * real edit takes the place of its draft.
- */
 function useLeavingMarks(marks: readonly CanvasAgentMark[]): readonly CanvasAgentMark[] {
   const [leaving, setLeaving] = React.useState<readonly CanvasAgentMark[]>([]);
   const last = React.useRef<readonly CanvasAgentMark[]>([]);
-  // A fade ends on its own timer: a later frame does not cut it short.
   const timers = React.useRef(new Set<ReturnType<typeof setTimeout>>());
   React.useEffect(() => () => {
     for (const timer of timers.current) clearTimeout(timer);
@@ -313,17 +266,10 @@ function useLeavingMarks(marks: readonly CanvasAgentMark[]): readonly CanvasAgen
       setLeaving((before) => before.filter((mark) => !gone.includes(mark)));
     }, LEAVE_MS);
     timers.current.add(timer);
-    // The signature names every change of the marks that matters here.
   }, [signature]);
   return leaving;
 }
 
-/**
- * When an agent's move or resize lands, its element goes from its real old
- * rect to its real new rect in about 240 ms; with reduced motion it moves
- * at once. This is the only motion on the canvas (Plan 40C): no pointer
- * travels between targets. The person's own drag never animates.
- */
 export function useAgentMotion(
   root: React.RefObject<HTMLElement | null>,
   marks: readonly CanvasAgentMark[],
@@ -381,10 +327,6 @@ function AgentCursor(props: Readonly<{ mark: CanvasAgentMark; inverse: number }>
   </div>;
 }
 
-/**
- * Where the cursor stands: at the far corner of a box that grows or changes
- * size, at the start of a text, and at the top-left corner otherwise.
- */
 function cursorPoint(action: CollaborationAgentAction, target: MenuBoardRect | null): Readonly<{ x: number; y: number }> {
   if (target === null) return { x: 0, y: 0 };
   const rect = action.kind === "resize" && action.rect !== null ? action.rect : target;
@@ -415,12 +357,10 @@ function rectStyle(rect: MenuBoardRect, inverse: number): React.CSSProperties {
   } as React.CSSProperties;
 }
 
-/** The agents that act on one element, for its row in the layers list. */
 export function agentsOnElement(marks: readonly CanvasAgentMark[], elementId: string): CanvasAgentMark[] {
   return marks.filter((mark) => mark.action.elementIds.includes(elementId));
 }
 
-/** The agents' actions, in words, for a screen reader. */
 export function CanvasAgentStatus(props: Readonly<{ marks: readonly CanvasAgentMark[] }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   return <p className="visually-hidden" role="status">

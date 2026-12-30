@@ -62,7 +62,6 @@ export type ConversationScope = {
 export type ConversationMetadata =
   ActiveConversationMetadata | ArchivedConversationMetadata;
 
-/** A chat in a list: the summary without the personal metadata. */
 type DirectoryChat = Readonly<{
   id: ConversationId;
   title: string;
@@ -73,11 +72,8 @@ type DirectoryChat = Readonly<{
   placement: ChatPlacement;
   updatedAt: number;
   sharing: ConversationSharing;
-  /** The chat that proposed this side Case (Plan 74); null for any other chat. */
   parentConversationId: ConversationId | null;
-  /** Where the chat started (Plan 87); null when its first message carried no page. */
   origin: ChatOrigin | null;
-  /** When the expiry deletes this old chat (Plan 112); null for a chat that stays. */
   deleteAt: number | null;
 }>;
 
@@ -95,7 +91,6 @@ const NO_CURSORS: ChatDirectoryCursors = {
   old: null,
 };
 
-/** The rule that makes a chat old and deletes it, at the time of the read. */
 export type ChatListExpiry = Readonly<{
   retention: ChatRetention;
   now: number;
@@ -109,7 +104,6 @@ type ConversationDirectory = Readonly<{
   nextOldCursor: string | null;
   active: readonly ActiveDirectoryChat[];
   archived: readonly ArchivedDirectoryChat[];
-  /** The old chats that the person did not archive, soonest delete first. */
   old: readonly ActiveDirectoryChat[];
 }>;
 
@@ -125,15 +119,12 @@ export type StoredConversation = {
   readonly conversation: Conversation;
   readonly metadata: ConversationMetadata;
   readonly placement: ChatPlacement;
-  // Whether the reader takes context from the chat's Project: only under their
-  // own access to it, and never for a canvas chat.
   readonly inheritsProject: boolean;
 };
 
 export type ConversationMetadataAction =
   | { readonly kind: "pin" }
   | { readonly kind: "unpin" }
-  /** Plan 112: the chat stays current. It restores and pins in one change. */
   | { readonly kind: "keep" }
   | { readonly kind: "archive"; readonly expectedRevision: number }
   | { readonly kind: "restore"; readonly expectedRevision: number };
@@ -228,7 +219,6 @@ type ConversationSummaryRow = ConversationPlacementRow & {
   readonly access_kind: unknown;
   readonly member_role: unknown;
   readonly state_json: unknown;
-  /** 1 when the chat is old under the expiry rule (Plan 112). */
   readonly expiring?: unknown;
 };
 
@@ -279,8 +269,6 @@ function parseStoredConversationRow(
     ),
     revision: row.revision,
     sharing: parseConversationSharing(row),
-    // A permission wait past its 24 hours reads as the failure it is
-    // (Refactor 15, refactor 9).
     conversation: expirePermissionWait(
       personalizeConversation(
         parseConversation(JSON.parse(row.state_json)),
@@ -348,7 +336,6 @@ type ConversationSaveOutcome =
       readonly limit: number;
     };
 
-// Terminal metadata must still fit when a completed answer exceeds the budget.
 const CONVERSATION_PROJECTION_BYTES = 960_000;
 const CONVERSATION_STORAGE_BYTES = 1_000_000;
 
@@ -357,7 +344,6 @@ export async function saveConversation(
   userId: UserId,
   conversation: Conversation,
   revision: number,
-  // Only a new chat reads this. Without one it joins the Organisation's default Project.
   initialDestination: ChatDestination | null = null,
 ): Promise<ConversationSaveOutcome> {
   const outcome = await writeConversation(
@@ -387,7 +373,6 @@ async function writeConversation(
     organisationId: execution.organisationId,
     userId,
   };
-  // Each write checks the captured placement fence in its SQL predicate.
   const normalized = normalizeConversationTimeline(conversation);
   const state = serializeConversation(normalized);
   const bytes = new TextEncoder().encode(state).byteLength;
@@ -404,8 +389,6 @@ async function writeConversation(
   if (revision === 0) {
     const actorIdentity = initialConversationCaseIdentity(scope, normalized.id);
     const caseId = await conversationCaseId(actorIdentity);
-    // The Project its first input was admitted under stays the chat's Project.
-    // A fork carries its source's snapshots and starts in the default instead.
     const admitted =
       normalized.lineage.kind === "fork"
         ? undefined
@@ -565,7 +548,6 @@ export async function reconcileRevokedConversationRun(
     signalChat(execution, { kind: "conversation", conversationId: id });
 }
 
-/** The revoked run settles and the read follows it, in one round trip. */
 export async function reconcileAndReadConversation(
   execution: OrganisationExecutionScope,
   scope: ConversationScope,
@@ -629,15 +611,12 @@ function prepareRevokedRunReconciliation(
     authority.kind === "reader"
       ? authority.id
       : authority.pending.conversationId;
-  // Actor recovery may discard its revoked contributor's unfinished projection.
-  // Reader-triggered reconciliation still requires current conversation visibility.
   const visibility =
     authority.kind === "reader"
       ? "conversation_id IN (SELECT conversation_id FROM visible_conversation)"
       : "active_user_id = ?";
   const visibilityBindings = authority.kind === "reader" ? [] : [userId];
   const db = execution.database;
-  // Discard unaccepted projections so the remaining members can still read accepted history.
   return db
     .prepare(
       `${VISIBLE_CONVERSATIONS_SQL}
@@ -746,11 +725,6 @@ function personalizeConversation(
   };
 }
 
-/**
- * One page of the chat list. A search gives the normalized `title`; the
- * page then holds only the chats whose title holds it. With an expiry rule,
- * an old chat leaves the current list for the old list (Plan 112).
- */
 export async function listConversationDirectory(
   db: D1Database,
   scope: ConversationScope,
@@ -774,12 +748,6 @@ export async function listConversationDirectory(
   );
 }
 
-/**
- * The move of a chat to its new Case when it goes cold (Plan 112): the chat
- * presents the Case that inherits its history. The revision changes, so a
- * request that read the old Case fails; the time of the last message stays.
- * Applies only when the statement before it in the batch changed one row.
- */
 export function prepareColdChatCaseSwitch(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -805,10 +773,6 @@ export function prepareColdChatCaseSwitch(
     );
 }
 
-/**
- * When the expiry deletes this chat, or null when the chat is not old: it
- * is recent, kept or busy, or no rule applies (Plan 112).
- */
 export async function readChatDeleteAt(
   db: OrganisationDatabase,
   scope: ConversationScope,
@@ -833,11 +797,6 @@ export async function readChatDeleteAt(
     : chatExpiryDates(row.last_activity_at, expiry.retention).deleteAt;
 }
 
-/**
- * The titles of the chats that present these Cases, for the chats this
- * person can open, as the chat list shows them. A chat whose history
- * evidence is unavailable gives no title.
- */
 export async function listVisibleChatTitles(
   db: D1Database,
   scope: ConversationScope,
@@ -919,10 +878,6 @@ export async function updateConversationMetadata(
   return { ok: true, summary: changedSummary(updated, now) };
 }
 
-/**
- * The summary of a chat that a person just changed. It shows no delete date:
- * a Keep pins the chat, and the next list read checks each other change.
- */
 function changedSummary(
   stored: StoredConversation,
   now: number,
@@ -1156,13 +1111,11 @@ async function updateConversationProjection(
   return { kind: "saved" };
 }
 
-/** The chat `v` is old: the expiry rule may delete it (Plan 112). */
 const OLD_CHAT_SQL = `EXISTS (SELECT 1 FROM portal_conversation c
   WHERE c.organisation_id = v.organisation_id
     AND c.conversation_id = v.conversation_id
     AND c.last_activity_at <= ? AND ${CHAT_MAY_EXPIRE_SQL})`;
 
-/** A `(time, id)` cursor: one null value for the first page. */
 const AFTER_SQL = (column: string, direction: "<" | ">"): string =>
   `(? IS NULL OR v.${column} ${direction} ? OR (v.${column} = ? AND v.conversation_id > ?))`;
 
@@ -1174,7 +1127,6 @@ async function listConversationRows(
   cursors: ChatDirectoryCursors,
   expiry: ChatListExpiry,
 ): Promise<readonly ConversationSummaryRow[]> {
-  // With no rule, no chat is old: no `last_activity_at` is below zero.
   const oldCutoff =
     expiry === null ? -1 : oldChatCutoff(expiry.retention, expiry.now);
   const page =
@@ -1294,10 +1246,7 @@ async function executeMetadataUpdate(
   ]);
   if (mutation?.meta.changes !== 1)
     return { ok: false, code: "chat_metadata_conflict" };
-  // A pin or an archive is the user's own state: their pages hear it.
   signalChat(execution, { kind: "user", userId });
-  // A pin of any member keeps a shared chat for each member (Plan 112), so
-  // the pages of the chat read its delete date again.
   if (
     stored.sharing.visibility === "shared" &&
     (action.kind === "pin" || action.kind === "unpin" || action.kind === "keep")
@@ -1416,7 +1365,6 @@ function parseConversationSummary(
         ? chatThreadActivity(history.conversation.work.kind)
         : "failed",
     placement: parseConversationPlacement(row),
-    // The time of the last turn in the thread: the chat list sorts on it.
     updatedAt:
       typeof row.last_activity_at === "number" ? row.last_activity_at : 0,
     parentConversationId:

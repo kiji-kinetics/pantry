@@ -31,26 +31,14 @@ import { presentJevDraftCommand } from "@kiji-kinetics/area-integrations-contrac
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * How one configuration command is presented to an operator.
- *
- * Every field is required, which is the parity guarantee: a command that the
- * Portal can submit but that nobody wrote a Slack action label for will not
- * compile, so the two surfaces cannot drift apart silently.
- */
 type ConfigurationCommandPresentation = Readonly<{
-  /** What this change is, in the operator's terms. */
   summary: string;
-  /** The button or reply that accepts it. Names the change, never "Confirm". */
   actionLabel: string;
-  /** What actually changes as a result, including what does not. */
   consequence: string;
-  /** The Portal section holding the same control. */
   portalSection:
     "overview" | "instructions" | "tools" | "triggers" | "limits" | "pricing";
 }>;
 
-/** Presents staged changes; agent-operation coverage is checked exhaustively. */
 export function presentConfigurationCommand(
   draft: OperatorDraftCommand,
 ): ConfigurationCommandPresentation {
@@ -84,7 +72,6 @@ export function presentConfigurationCommand(
     : presentAgentOperation(draft.operation);
 }
 
-/** A reversal of a ledger entry, or a correction: its reversal and the corrected entry. */
 function presentLedgerReversal(
   reversal: LedgerEntryReverseDraft,
 ): ConfigurationCommandPresentation {
@@ -107,7 +94,6 @@ function presentLedgerReversal(
   };
 }
 
-/** A new limit under which a receipt that a member adds posts by itself (D4). */
 function presentReceiptLimit(
   change: BooksReceiptLimitDraft,
 ): ConfigurationCommandPresentation {
@@ -124,10 +110,6 @@ function presentReceiptLimit(
   };
 }
 
-/**
- * The close of the shop's day: the cash that the person counted against the
- * cash that the drawer should hold, as the Close the day sheet shows it.
- */
 function presentShopDayClose(
   close: ShopDayCloseDraft,
 ): ConfigurationCommandPresentation {
@@ -154,7 +136,6 @@ function presentShopDayClose(
   };
 }
 
-/** The office rule of the receipt photos, with its names (Plan 110). */
 function presentOfficeRule(
   change: BooksOfficeRuleDraft,
 ): ConfigurationCommandPresentation {
@@ -170,7 +151,6 @@ function presentOfficeRule(
   };
 }
 
-/** The payment of open bills of one supplier (Plan 110 phase 3). */
 function presentBillPay(
   payment: BooksBillPayDraft,
 ): ConfigurationCommandPresentation {
@@ -195,7 +175,6 @@ function presentBillPay(
   };
 }
 
-/** The post of the payouts of a month (Plan 110 phase 3). */
 function presentPayoutsPost(
   payouts: BooksPayoutsDraft,
 ): ConfigurationCommandPresentation {
@@ -208,7 +187,6 @@ function presentPayoutsPost(
   };
 }
 
-/** A new fixed entry of the books (Plan 110 phase 6). */
 function presentFixedEntry(
   entry: BooksFixedEntryDraft,
 ): ConfigurationCommandPresentation {
@@ -237,7 +215,6 @@ function presentFixedEntry(
   };
 }
 
-/** The write-off rules of an asset in words, with the term of the law. */
 const ASSET_RULE_WORDS: Readonly<
   Record<BooksAssetDraft["choices"][number]["rule"], string>
 > = {
@@ -249,7 +226,6 @@ const ASSET_RULE_WORDS: Readonly<
   deferred: "a deferred asset, any amount in any year (繰延資産)",
 };
 
-/** A new fixed asset with its write-off rule (Plan 113). */
 function presentAsset(
   asset: BooksAssetDraft,
 ): ConfigurationCommandPresentation {
@@ -276,7 +252,6 @@ function presentAsset(
   };
 }
 
-/** The close of a business year with the figures that the agent read (Plan 113). */
 function presentYearClose(
   close: BooksYearCloseDraft,
 ): ConfigurationCommandPresentation {
@@ -294,10 +269,6 @@ function presentYearClose(
   };
 }
 
-/**
- * A minor-unit amount in English with the currency's symbol ("¥630"), or
- * with its code ("JPY 630").
- */
 function moneyText(
   minor: number,
   currency: string,
@@ -316,7 +287,6 @@ function moneyText(
   }
 }
 
-/** A hand bake names the product of the stock level and the pieces. */
 function shopDateText(date: string): string {
   return new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
@@ -339,7 +309,6 @@ function presentHandBake(
   };
 }
 
-/** The words about the change come from the diff. Only the reason is the agent's. */
 function presentWorkflowChange(
   command: WorkflowChangeCommand,
 ): ConfigurationCommandPresentation {
@@ -358,7 +327,6 @@ function presentWorkflowChange(
   };
 }
 
-/** A device change names the device that a person confirmed. */
 function presentDeviceCommand(
   command: DeviceDraftCommand,
 ): ConfigurationCommandPresentation {
@@ -405,7 +373,6 @@ function presentDeviceCommand(
       };
 }
 
-/** An allowance names the offer and the band, because both bear the risk. */
 function presentOfferPriceAllowance(
   command: OfferPriceAllowanceCommand,
 ): ConfigurationCommandPresentation {
@@ -440,7 +407,6 @@ function presentOfferPriceAllowance(
   };
 }
 
-/** The price a preview names, formatted at the currency's own exponent. */
 function allowanceReference(
   command: Variant<OfferPriceAllowanceCommand, "set_offer_price_allowance">,
 ): string {
@@ -614,13 +580,6 @@ function presentAgentOperation(
   }
 }
 
-/**
- * The three stable Slack message shapes.
- *
- * Text only: Slack delivery in this runtime posts one message per turn with no
- * interactive components, so a preview names its action in words and the
- * operator confirms by replying with it.
- */
 export type SlackConfigurationMessage =
   | Readonly<{ kind: "summary"; text: string }>
   | Readonly<{
@@ -631,7 +590,6 @@ export type SlackConfigurationMessage =
     }>
   | Readonly<{ kind: "receipt"; text: string }>;
 
-/** The current setup, with the Portal link for anything not shown here. */
 export function renderConfigurationSummary(
   input: Readonly<{
     snapshot: AgentOperationsSnapshot;
@@ -678,7 +636,6 @@ export function renderConfigurationSummary(
   return { kind: "summary", text: lines.join("\n") };
 }
 
-/** What a change would do, and the exact words that accept it. */
 export function renderConfigurationPreview(
   draft: OperatorConfigurationDraft,
 ): SlackConfigurationMessage {
@@ -698,7 +655,6 @@ export function renderConfigurationPreview(
   };
 }
 
-/** What happened, with where to see it. */
 export function renderConfigurationReceipt(
   input: Readonly<{
     draft: OperatorConfigurationDraft;
@@ -718,13 +674,6 @@ export function renderConfigurationReceipt(
   };
 }
 
-/**
- * Whether a bare reply accepts the pending draft.
- *
- * Matching the action's own words means an operator cannot accept a change by
- * saying "yes" to a message they did not read. Case and surrounding
- * punctuation are ignored; the words are not.
- */
 export function replyAcceptsDraft(
   reply: string,
   draft: OperatorConfigurationDraft,
@@ -734,12 +683,6 @@ export function replyAcceptsDraft(
   return normalizeReply(reply) === normalizeReply(expected);
 }
 
-/**
- * The preview code an operator's reply carried, if any.
- *
- * Recovered from what they actually typed rather than read back from the
- * draft, so confirmation can be checked against the change they saw.
- */
 export function replyPreviewCode(reply: string): string | null {
   const words = normalizeReply(reply).split(" ");
   const last = words[words.length - 1];
@@ -748,7 +691,6 @@ export function replyPreviewCode(reply: string): string | null {
     : null;
 }
 
-/** Whether a bare reply withdraws the pending draft. */
 export function replyCancelsDraft(reply: string): boolean {
   return normalizeReply(reply) === "cancel";
 }
@@ -777,12 +719,6 @@ function describeSchedule(
   }
 }
 
-/**
- * The opening of a long body, so the operator sees what they are approving.
- *
- * A change to instructions or a skill is a change to what the agent will do;
- * approving it from a one-line label alone is approving something unread.
- */
 function excerpt(body: string): string {
   const collapsed = body.replace(/\s+/gu, " ").trim();
   return collapsed.length <= 280 ? collapsed : `${collapsed.slice(0, 277)}...`;

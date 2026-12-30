@@ -1,11 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 
-/**
- * The text of the Vault: the page, its forms, the 1Password storage and the
- * Integrations card. The files of the feature share it, because the page and
- * the card say the same things about 1Password.
- */
 export const VAULT_MESSAGES = defineMessages({
   en: {
     tabs: {
@@ -74,7 +69,6 @@ export const VAULT_MESSAGES = defineMessages({
     username: "Username",
     password: "Password",
     savedOn: (date: string) => `Saved ${date}`,
-    /** Where a saved login fills in: one host, or the websites listed above. */
     loginSecretNote: (host: string | null) =>
       `Never shown to agents or people. Only filled on ${host ?? "the websites above"}.`,
     contact: {
@@ -94,7 +88,6 @@ export const VAULT_MESSAGES = defineMessages({
     discardDetail: "Your changes will be lost.",
     keepEditing: "Keep editing",
     discardChanges: "Discard changes",
-    // The login and contact forms.
     originInvalid:
       "Enter a website that starts with https, such as shop.example.com.",
     originMissing: "Enter the website where agents sign in.",
@@ -107,7 +100,6 @@ export const VAULT_MESSAGES = defineMessages({
     usernameOrEmail: "Username or email",
     hidePassword: "Hide password",
     showPassword: "Show password",
-    /** The note under a sign-in form: the first host, and if more follow. */
     formSecretNote: (host: string | null, more: boolean) =>
       `Never shown to agents. ${
         host === null
@@ -131,7 +123,6 @@ export const VAULT_MESSAGES = defineMessages({
     postalCode: "Postal code",
     country: "Country",
     taxExample: "Such as T1234567890123.",
-    // Where the items live: Kiji Vault or 1Password.
     storedInKijiVault: "Stored in Kiji Vault",
     storedInOnePassword: "Stored in 1Password · ",
     onePasswordSilent:
@@ -186,18 +177,12 @@ export const VAULT_MESSAGES = defineMessages({
       store_connected: "1Password connected",
       store_disconnected: "1Password disconnected",
     },
-    // The 1Password card on Integrations.
     agentsNeverSeePassword:
       "Agents use the items through Kiji Pantry and never see a password.",
     vaultKeepsItemsIn: (vaultTitle: string) =>
       `The Vault keeps its items in the 1Password vault ${vaultTitle}.`,
     ownerManagesConnection: "An owner or admin manages this connection.",
     openVault: "Open the Vault",
-    /*
-     * The API keys tab. A key's kind, its fixed services and the names of the
-     * Organisation's model keys are the English values of `keys.ts`; the page
-     * finds each one here by that value.
-     */
     keys: {
       kinds: {
         api_key: "API key",
@@ -219,7 +204,6 @@ export const VAULT_MESSAGES = defineMessages({
         missing: "Not stored",
       },
     },
-    // What a person reads when a Vault change fails.
     errors: {
       unexpectedResponse: "The server returned an unexpected Vault response.",
       revisionConflict:
@@ -465,12 +449,10 @@ export const VAULT_MESSAGES = defineMessages({
 
 export type VaultMessages = (typeof VAULT_MESSAGES)["en"];
 
-/** The Vault text in the Portal's language, for code outside a component. */
 export function vaultMessages(): VaultMessages {
   return VAULT_MESSAGES[portalLanguage()];
 }
 
-/** A day of the Vault's history and items: "Oct 10, 2026" or "2026年10月10日". */
 export function formatVaultDate(at: number): string {
   return new Date(at).toLocaleDateString(portalLocale(), {
     year: "numeric",

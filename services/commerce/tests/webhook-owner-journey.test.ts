@@ -1,13 +1,3 @@
-// Pantry, installed on the café as an app, has its own webhook subscription
-// `pantry` beside the subscription of another installed app. The other app
-// adds, restarts and deletes its own subscription and changes its secret.
-// Every write of Pantry's subscription takes Pantry's installation or the
-// operator token: the other app, with every scope, is refused, also before
-// Pantry has subscribed, and changes nothing. Pantry restarts its subscription
-// after its endpoint was down for 57 hours and gets every order event once,
-// takes a new secret, and moves to a new address. Set
-// WEBHOOK_OWNER_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
 import {
   webhookTopicMatches,
   type CommerceAdminClient,
@@ -64,7 +54,6 @@ async function ownWebhookSubscriptions(): Promise<void> {
     const pantry = new HookDesk(pantryClient, PANTRY, TOPICS);
     const books = new HookDesk(others.otherApp, BOOKS, TOPICS);
 
-    // 1. Nobody else takes the id before Pantry subscribes.
     const start = (await required(admin.readEvents(merchantId))).nextCursor;
     const before = await eachCaller(others, (caller) => [
       ["add", add(caller, "early")],
@@ -72,15 +61,12 @@ async function ownWebhookSubscriptions(): Promise<void> {
     expect(before).toEqual(allRefused(others, ["add"]));
     expect(await operator.list()).toEqual([]);
 
-    // 2. Pantry and the other app subscribe.
     endpoints.secrets.set(
       PANTRY_URL,
       await pantry.subscribe(PANTRY, PANTRY_URL),
     );
     endpoints.secrets.set(BOOKS_URL, await books.subscribe(BOOKS, BOOKS_URL));
 
-    // 3. Both endpoints are down for 57 hours, so both subscriptions fail.
-    // Nobody else restarts, changes or deletes Pantry's.
     endpoints.downUntil.set(PANTRY_URL, clock + 57 * HOUR);
     endpoints.downUntil.set(BOOKS_URL, clock + 57 * HOUR);
     const order = async (name: string) =>
@@ -124,11 +110,9 @@ async function ownWebhookSubscriptions(): Promise<void> {
     );
     expect(await operator.subscription(PANTRY)).toEqual(failing);
 
-    // 4. Pantry restarts its own, and gets every order event once.
     expect(await pantry.restart(PANTRY, revision)).toMatchObject({
       outcome: "applied",
     });
-    // 5. The other app restarts its own, too.
     const booksFailing = await books.subscription(BOOKS);
     expect(await books.restart(BOOKS, booksFailing.revision)).toMatchObject({
       outcome: "applied",
@@ -156,7 +140,6 @@ async function ownWebhookSubscriptions(): Promise<void> {
           .sort(),
       ).toEqual(orderEvents);
 
-    // 6. Pantry takes a new secret, and so does the other app for its own.
     const pantryRotated = await pantry.rotate(
       PANTRY,
       (await pantry.subscription(PANTRY)).revision,
@@ -171,8 +154,6 @@ async function ownWebhookSubscriptions(): Promise<void> {
     for (const url of [PANTRY_URL, BOOKS_URL])
       expect(endpoints.all(url).at(-1)?.status).toBe(200);
 
-    // 7. Pantry moves to a new address: it deletes its subscription and adds
-    // it again. The operator can change it, and the other app deletes its own.
     const moved = await pantry.subscription(PANTRY);
     expect(await pantry.remove(PANTRY, moved.revision)).toMatchObject({
       outcome: "applied",
@@ -215,14 +196,12 @@ async function ownWebhookSubscriptions(): Promise<void> {
   }
 }
 
-/** An add with the id of Pantry's subscription. */
 function add(
   caller: CommerceAdminClient,
   attempt: string,
 ): Promise<CommerceClientResult<unknown>> {
   return caller.createWebhookSubscription({
     merchantId,
-    // With "first", the key that Pantry's own add has.
     idempotencyKey: `pantry_subscribe_pantry_${attempt}`,
     subscriptionId: PANTRY,
     url: PANTRY_URL,

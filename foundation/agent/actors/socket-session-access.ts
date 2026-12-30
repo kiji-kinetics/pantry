@@ -10,11 +10,6 @@ import type { ControlSessionId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * The membership behind a socket's control session, read again now. A check
- * that could not run is `unavailable`, not a refusal: the account check or a
- * read failed, and a later check can pass.
- */
 type SocketSessionAccess =
   | Readonly<{ kind: "member"; membership: ActiveOrganisationMembership }>
   | Readonly<{ kind: "refused" }>
@@ -29,10 +24,6 @@ type SocketSessionCheck = Readonly<{
   requiredRole: ControlRole;
 }>;
 
-/**
- * `refused` when the session ended, belongs to another user, or no longer
- * holds `requiredRole` for `action` in the scope's Organisation.
- */
 export async function socketSessionAccess(
   input: SocketSessionCheck,
 ): Promise<SocketSessionAccess> {
@@ -62,7 +53,6 @@ export async function socketSessionAccess(
   }
 }
 
-/** The membership, or `null` when the check refused it or could not run. */
 export async function socketSessionMembership(
   input: SocketSessionCheck,
 ): Promise<ActiveOrganisationMembership | null> {

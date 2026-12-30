@@ -19,11 +19,6 @@ import {
   parseWhatsAppPhoneNumberId,
 } from "@kiji-kinetics/connections/whatsapp/identifiers";
 
-/**
- * Typed identifiers for test fixtures. A fixture with an invalid identifier is
- * a broken test, not a case under test, so these throw instead of returning a
- * Result.
- */
 function required<T>(parsed: Result<T, unknown>, raw: string): T {
   if (!parsed.ok) throw new Error(`invalid test identifier: ${raw}`);
   return parsed.value;

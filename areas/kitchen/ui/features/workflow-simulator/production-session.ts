@@ -44,15 +44,12 @@ export type ProductionDraftIdentity =
   | Readonly<{ kind: "new" | "uncertain"; id: string; definition?: never }>
   | Readonly<{ kind: "saved"; definition: ProductionScenario; id?: never }>;
 
-// A financier run starts from the procedure's inputs or, as Financier + robot,
-// from one batch of one tray on the same applied timings.
 export type FinancierPreset = "procedure" | "one-batch";
 
 export type ProductionSession = Readonly<{
   procedure: ProductionProcedure;
   financierPreset: FinancierPreset;
   data: ProductionData;
-  // Reasons a converted rehearsal cannot run or change until started anew.
   readOnly: readonly string[];
   cursor: PlaybackUpdate;
   selection: Selection;
@@ -68,25 +65,13 @@ export type ProductionSession = Readonly<{
   identity: ProductionDraftIdentity;
   sourceProcedure: CompiledProcedure | null;
   preview: ProductionReady | null;
-  /** The one review that waits for a decision, or none. */
   review: ProductionReview;
-  // A pinned run the current run is compared against, kept until replaced.
   baseline: RunSummary | null;
-  /** What the session does now: a file read, an open, a save or a preparation. */
   activity: ProductionActivity;
   notice: string;
-  /** The life of the workspace's scene; the scene controller writes it. */
   scene: SceneLife;
 }>;
 
-/**
- * The session as the page leaves it: on the way back, and when another
- * procedure takes its place. An activity in flight ends with the view,
- * because its result finds no production to change; a session that stayed
- * busy would refuse every control at the next open. A save of a new
- * definition may have reached the server, so its identity is uncertain. A
- * preparation that failed runs again at the next open.
- */
 export function leftProductionSession(
   session: ProductionSession,
 ): ProductionSession {
@@ -102,7 +87,6 @@ export function leftProductionSession(
   };
 }
 
-/** The data and the notice of a session that prepares its production. */
 export function preparationAgain(): Pick<ProductionSession, "data" | "notice"> {
   return {
     data: { kind: "loading" },

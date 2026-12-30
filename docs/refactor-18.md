@@ -5,23 +5,23 @@ Status: implemented and released. The owner accepted the recommendation of
 each decision (D1 to D6) on 2026-12-03. Every step is done and in production.
 Production runs steps 1 to 4, 5A, 7, 8, 9, 15, 17 and 22 since the release of
 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and step 5B
-([step 5B](evidence/refactor-18/step-5b.md)) since the release of 2026-12-05
-15:03 UTC (`dev` at `27c797261`) ([step 9](evidence/refactor-18/step-9.md),
-[step 17](evidence/refactor-18/step-17.md),
-[step 22](evidence/refactor-18/step-22.md)). Steps 6, 10, 11 to 14, 16 and 18
+(step 5B) since the release of 2026-12-05
+15:03 UTC (`dev` at `27c797261`) (step 9,
+step 17,
+step 22). Steps 6, 10, 11 to 14, 16 and 18
 to 21 run in production since the release of 2026-12-06 (`dev` at
 `568874eba`, a Platform deploy with no D1 change)
-([step 6](evidence/refactor-18/step-6.md),
-[step 10](evidence/refactor-18/step-10.md),
-[step 11](evidence/refactor-18/step-11.md),
-[step 12](evidence/refactor-18/step-12.md),
-[step 13](evidence/refactor-18/step-13.md),
-[step 14](evidence/refactor-18/step-14.md),
-[step 16](evidence/refactor-18/step-16.md),
-[step 18](evidence/refactor-18/step-18.md),
-[step 19](evidence/refactor-18/step-19.md),
-[step 20](evidence/refactor-18/step-20.md),
-[step 21](evidence/refactor-18/step-21.md)). The Rust steps 11 to 13 run in
+(step 6,
+step 10,
+step 11,
+step 12,
+step 13,
+step 14,
+step 16,
+step 18,
+step 19,
+step 20,
+step 21). The Rust steps 11 to 13 run in
 the new browser runtime `68daa49e` and execution bundle `7f350ff5`, which are
 in R2; the execution bundle `9341f01e` of step 21 was never needed. The
 read-only production count of D2 is 0 (2026-12-06). D7 is decided on
@@ -413,7 +413,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 Done when: a browser journey changes a label during the scene import and the scene
 shows it. A journey with two cells saves at an inspection and opens the save again.
 
-Done on 2026-12-03 ([evidence](evidence/refactor-18/step-1.md)):
+Done on 2026-12-03 (evidence):
 
 - `scene-controller.ts` builds the scene from the latest frame. A probe delays the
   scene import and changes the language during it. Before: the scene kept the old
@@ -458,7 +458,7 @@ the controller has after the start.
 Done when: the two-cell journeys and the fault journeys give the same results. The
 artifact lists each old write site and its event.
 
-Done on 2026-12-04 ([evidence](evidence/refactor-18/step-2.md)):
+Done on 2026-12-04 (evidence):
 
 - `CellPhase` in `state.ts` has seven phases: `idle`, `held`, `dispatched`,
   `started`, `running`, `ended` and `faulted`. Each phase holds only its own
@@ -505,7 +505,7 @@ Done on 2026-12-04 ([evidence](evidence/refactor-18/step-2.md)):
 Done when: a journey makes the host fail and then disposes it, and no cell stays
 open.
 
-As built (2026-12-04, [evidence](evidence/refactor-18/step-3.md)): `Session` has
+As built (2026-12-04, evidence): `Session` has
 three states, empty, live and faulted. "Busy" is the queue of the host, not a
 state. The journey `host-session` covers each refusal that the session adds.
 
@@ -516,7 +516,7 @@ D1 decides the behaviour. The step also replaces the fixed attempt numbers 1 and
 
 Done when: the recovery fault journey ends in the state that D1 names.
 
-As built (2026-12-04, [evidence](evidence/refactor-18/step-4.md)): a failed
+As built (2026-12-04, evidence): a failed
 recovery releases what the recovery held (the human in place, a worker who has
 not finished, the place on the destination). The failed task keeps its own held
 claims, and the carrier stays in the cell. A new `recover` command then starts
@@ -550,7 +550,7 @@ the planner, so 5B runs as written. The job does not depend on the planner.
 Done when: a browser journey presses Run and sees Stop before the first progress
 message. A journey with a hung worker starts the next job on a new worker.
 
-As built for 5A (2026-12-04, [evidence](evidence/refactor-18/step-5a.md)): each
+As built for 5A (2026-12-04, evidence): each
 job names its owner, and `stop(owner)` ends only the job of that owner. A view
 gives its job back when it closes, starts a new import, unmounts, or when the
 production page replaces it. The route stops only its own production run. A job
@@ -559,7 +559,7 @@ of one, or the worker of an older appliance bundle. The journey
 `engine-jobs-browser` makes a worker stop answering, and the next job runs on a
 new worker.
 
-As built for 5B (2026-12-05, [evidence](evidence/refactor-18/step-5b.md)):
+As built for 5B (2026-12-05, evidence):
 `production-run/run-job.ts` holds `RunJob` and `stepRunJob`.
 `BrowserProductionRun` keeps the job beside its engine jobs: Run makes it
 "starting" at once, and the run's own loop ends it, also after a Stop
@@ -587,7 +587,7 @@ D8 (B) keeps the robot rehearsal on the planner, so the step runs as written.
 Done when: the production authoring journeys pass. A journey edits the draft
 during a file read, and Run works after the read ends.
 
-As built for 6 (2026-12-06, [evidence](evidence/refactor-18/step-6.md)): three
+As built for 6 (2026-12-06, evidence): three
 commits. `production-activity.ts` holds the activity with its token, and
 `productionBusy` is the one busy rule. `production-review.ts` holds the one
 review; a rack layout review waits while another review waits. No component
@@ -613,7 +613,7 @@ the held save, and opens the copy.
 Done when: a chat journey confirms a control while the page saves, and the agent
 gets the refusal. A person without the right stays refused.
 
-As built for 7 (2026-12-05, [evidence](evidence/refactor-18/step-7.md)):
+As built for 7 (2026-12-05, evidence):
 `run-session.ts` holds the session, one transition function and the owner of
 the worker, the save and the upload. A control returns at once, refused or
 started. A refusal keeps the proposal, and the agent reads it in the new
@@ -635,7 +635,7 @@ during a held save and lets a proposal expire.
 Done when: the recipe browser journeys pass. A journey fails a pastry bench run,
 changes the recipe, and the agent reads one recipe with its own run.
 
-As built for 8 (2026-12-05, [evidence](evidence/refactor-18/step-8.md)):
+As built for 8 (2026-12-05, evidence):
 `shared/recipe-run.ts` holds `RecipeRunStatus` and its one reducer. The plan's
 states and `loading`, because the pastry bench solves a run in a worker before
 it plays it. The siphon now uses `RecipePlayback`; its copy of the playback is
@@ -660,7 +660,7 @@ no run of the old one.
 Done when: the scene journeys pass. A journey disposes a scene during its load,
 and the count of live textures returns to its start.
 
-As built for 9 (2026-12-05, [evidence](evidence/refactor-18/step-9.md)):
+As built for 9 (2026-12-05, evidence):
 `areas/kitchen/ui/features/scene/` holds `SceneLife`, `StationScene`, the one
 dispose rule and `SceneHost`, and the 12 station scenes extend `StationScene`.
 `SceneController` reports each change of the life, so the production session
@@ -693,7 +693,7 @@ forwarders and the functions of F48 do not wait.
 Done when: the undo journey, the floor plan journeys and the chat journeys pass.
 `route.tsx` is below 2,200 lines, and the ratchet is updated.
 
-As built for 10a (2026-12-06, [evidence](evidence/refactor-18/step-10.md)): the
+As built for 10a (2026-12-06, evidence): the
 agent executor is `surface-executor.ts`, and the route gives it a host object.
 `floor-plan-commands.ts` is the one floor-plan command function for the person
 and the agent; the reducer no longer answers for a floor-plan command.
@@ -741,7 +741,7 @@ the waypoints, the espresso recipe and the pours stay where they are.
 Done when: the sample comparison of each native journey is equal before and
 after.
 
-As built for 11 (2026-12-06, [evidence](evidence/refactor-18/step-11.md)):
+As built for 11 (2026-12-06, evidence):
 `PhaseKind` and `Grip` in `transfer.rs`, one step table for the espresso cell,
 the grip and the drain clock in the pour-over phases, `Reply::Failed`, the
 three gauntlet modules in `gauntlet/`, and no function without a caller. The
@@ -768,7 +768,7 @@ Done when: a journey refuses a `prepare` on a busy cell, and the next segment
 number follows the last one. The sample comparison is equal for the other
 journeys.
 
-As built for 12, part 1 (2026-12-06, [evidence](evidence/refactor-18/step-12.md)):
+As built for 12, part 1 (2026-12-06, evidence):
 the oven journeys refuse a removal on each paused operation, and the next
 segment follows the last one (12 refusals); the other journeys keep equal
 samples. The station shell was already one `StationHost` (2026-12-04), and
@@ -806,7 +806,7 @@ share the release of step 12.
 Done when: the gantry bake journey passes with new recordings, and a restore in
 the middle of a phase continues in that phase.
 
-As built for 13, part 1 (2026-12-06, [evidence](evidence/refactor-18/step-13.md)):
+As built for 13, part 1 (2026-12-06, evidence):
 the gantry phase is a plan index with a typed task, the oven receipt fires in
 the bake phase and not on a label, the checkpoint is an envelope, a restore
 checks that its fields agree, and a failed advance rolls back. The
@@ -831,7 +831,7 @@ The step follows step 22. Then only the robot rehearsal calls the planner, and
 
 Done when: about 10 files import `schedule.ts`, and the financier journeys pass.
 
-As built for 14 (2026-12-06, [evidence](evidence/refactor-18/step-14.md)): a
+As built for 14 (2026-12-06, evidence): a
 codemod pointed each import at the module that defines the name. `schedule.ts`
 has no re-export and exports the planner only. `continuationPrefix` moved to
 `production-workcells.ts`. 5 source files import `schedule.ts` (59 before), and
@@ -859,7 +859,7 @@ reports from two calls with the same run and the same demand.
 Done when: the six recipe browser journeys give the same samples. A journey steps
 a failed run again and still reads "failed".
 
-As built for 16A (2026-12-06, [evidence](evidence/refactor-18/step-16.md)):
+As built for 16A (2026-12-06, evidence):
 `recipes/recipe-playback.ts` advances the steps of each of the six models and
 keeps the end, and it holds the one copy of `clamp`, `smoothstep`, `lerp` and
 `lerpVec3`. The new `recipe-model-ends` journey gives equal sample digests
@@ -880,7 +880,7 @@ Start from `tea-process.ts`. The five recipe files import it.
 
 Done when: the digest of each compiled scenario is equal before and after.
 
-Done on 2026-12-05 ([evidence](evidence/refactor-18/step-17.md)):
+Done on 2026-12-05 (evidence):
 
 - `packages/production-simulation/src/recipes/bakery/scenario-builder.ts` holds
   the shared quantity, duration, identifier, holder, material, carrier,
@@ -906,7 +906,7 @@ Done on 2026-12-05 ([evidence](evidence/refactor-18/step-17.md)):
 Done when: the seven appliance reports are equal before and after. The appliance
 fault journey continues from the last accepted checkpoint.
 
-As built (2026-12-06, [evidence](evidence/refactor-18/step-18.md)): the chain
+As built (2026-12-06, evidence): the chain
 of an appliance is `fresh`, `ready` or `faulted`, and a rejected attempt never
 becomes its head. A new check in `recipe-appliance-wasm` rejects a mixer task
 and fails on the old code. A production workcell is `bound`, `completed` or
@@ -932,7 +932,7 @@ Done when: each of the two route files only parses the request, checks
 authorization, calls one domain function and maps its result. A journey abandons a
 save, and the artifact shows where its objects go.
 
-As built (2026-12-06, [evidence](evidence/refactor-18/step-19.md)):
+As built (2026-12-06, evidence):
 `bakery/saved-run.ts` holds the saved-run functions, `SavedRunState` and its
 moves; the two route files parse, authorize, call one function and map its
 result. Publication copies the artifacts to the run and removes the staging
@@ -953,7 +953,7 @@ are. The lifecycle rule of D4 is on the archive bucket since the release of
 Done when: the chat journeys for the surface tools pass, and the tool list is
 equal before and after.
 
-As built (2026-12-06, [evidence](evidence/refactor-18/step-20.md)): the
+As built (2026-12-06, evidence): the
 machine `bakery_surface_effect` names the five states of a surface effect, and
 each write of its state takes its target from the machine. Its store selects
 its rows in the shared `actor_outbox` with the new `rows` field of a machine
@@ -970,7 +970,7 @@ before and after.
 Done when: the worker refuses a malformed `define` request through the schema,
 and stored cell definitions parse to the same values.
 
-As built (2026-12-06, [evidence](evidence/refactor-18/step-21.md)):
+As built (2026-12-06, evidence):
 `bakery-cell-definition.ts` holds the fixture table and the schemas of the
 stations and of a cell configuration; the bakery model, the cell adapter and
 the replay read a cell with it. Each host request is a schema in
@@ -1108,7 +1108,7 @@ The owner accepted the recommendation of each decision on 2026-12-03.
     and a purge entry.
   - Production had no saved run on 2026-12-06 and on 2026-12-09 (see D2), so
     the measurement ran on local saves of the same engine
-    ([evidence](evidence/refactor-18/d7-measurement.md)): 102 saves of 8
+    (evidence): 102 saves of 8
     journeys. The largest save (`oven-financier`) has 95 artifacts and
     85.7 MB; each artifact is 2.41 MB at most. The one finished server job in
     production has 10 artifacts and 15.8 MB.

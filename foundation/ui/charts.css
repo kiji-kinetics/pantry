@@ -1,13 +1,7 @@
-/* The charts of the Portal (`charts.tsx`). The colors mix in oklab: a mix
-   with a gray in oklch turns toward red. */
 :root {
   --pantry-chart-track: color-mix(in oklab, var(--ink) 9%, var(--paper));
-  /* The green of a meter that is full or ahead, and the amber of a mark that
-     waits for a person: the pastel state colours of the theme
-     (packages/frontend-themes/pastels.css). */
   --pantry-chart-ok: var(--pantry-state-ok);
   --pantry-chart-warn: var(--pantry-state-warn);
-  /* The light step of the accent: a second part beside a filled one. */
   --pantry-chart-accent-soft: color-mix(
     in oklab,
     var(--pantry-chart-accent) 45%,
@@ -15,7 +9,6 @@
   );
 }
 
-/* ----- the card ----- */
 .pantry-chart-card {
   display: grid;
   align-content: start;
@@ -51,7 +44,6 @@
   margin: 0 0 -6px;
 }
 
-/* A link in the facts of a card is part of its sentence. */
 .pantry-chart-card > header p .pantry-button,
 .pantry-chart-line .pantry-button {
   min-height: 0;
@@ -132,7 +124,6 @@
   background: var(--ink);
 }
 
-/* ----- text inside a chart ----- */
 .pantry-chart-tick {
   fill: var(--ink-3);
   font-family: inherit;
@@ -153,7 +144,6 @@
   stroke-width: 4px;
 }
 
-/* ----- ring ----- */
 .pantry-ring {
   position: relative;
   display: inline-block;
@@ -170,7 +160,6 @@
   border-radius: 50%;
 }
 
-/* The picture fills the ring, whatever its own shape is. */
 .pantry-ring .pantry-ring-inside > * {
   display: block;
   width: 100%;
@@ -180,7 +169,6 @@
   object-fit: cover;
 }
 
-/* ----- level bar ----- */
 .pantry-level-bar {
   position: relative;
   display: block;
@@ -218,7 +206,6 @@
   background: var(--ink);
 }
 
-/* ----- share bar ----- */
 .pantry-share-bar {
   display: grid;
   gap: 6px;
@@ -279,12 +266,10 @@
   font-weight: 500;
 }
 
-/* The empty rest of the whole. */
 .pantry-share-bar [data-free] {
   background: var(--pantry-chart-track);
 }
 
-/* One row for each name, with its figure at the end. */
 .pantry-share-bar[data-legend="rows"] > p {
   display: grid;
   gap: 6px;
@@ -297,16 +282,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ----- the color of a state (packages/frontend-themes/pastels.css) ----- */
 .pantry-share-bar [data-tone],
 .pantry-state-strip [data-tone],
 .pantry-state-dots [data-tone] {
   background: var(--pantry-state-color);
 }
 
-/* A dot or a frame that asks for work is strong enough to see from across
-   the room: 3 to 1 against its card. Green and gray stay pale: they ask for
-   nothing. */
 .pantry-state-dots,
 .pantry-state-photos {
   --pantry-mark-busy: color-mix(
@@ -384,7 +365,6 @@
   --pantry-state-color: var(--pantry-state-bad-line);
 }
 
-/* ----- state strip ----- */
 .pantry-state-strip {
   display: flex;
   gap: 2px;
@@ -398,7 +378,6 @@
   border-radius: 2px;
 }
 
-/* ----- state dots ----- */
 .pantry-state-dots {
   display: flex;
   flex-wrap: wrap;
@@ -406,7 +385,6 @@
   min-width: 0;
 }
 
-/* The sizes are `DOTS` in charts.tsx. */
 .pantry-state-dots > i {
   width: 10px;
   height: 10px;
@@ -419,7 +397,6 @@
   border-radius: 4px;
 }
 
-/* A place with no thing in it. */
 .pantry-state-dots > [data-tone="none"] {
   --pantry-state-color: var(--pantry-chart-track);
 }
@@ -435,14 +412,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ----- state photos ----- */
 .pantry-state-photos {
   display: flex;
   gap: 6px;
   min-width: 0;
 }
 
-/* The frame of the state is inside the 36 pixels of the photo. */
 .pantry-state-photos > span {
   flex: none;
   padding: 2px;
@@ -454,13 +429,10 @@
   --product-thumb-size: 32px;
 }
 
-/* ----- the strip of tiles ----- */
-/* The strip reads its own width: the page can have a sidebar beside it. */
 .pantry-glance-frame {
   container-type: inline-size;
 }
 
-/* Two tiles beside each other; a last tile with no partner takes the row. */
 .pantry-glance {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -480,7 +452,6 @@
   grid-column: 1 / -1;
 }
 
-/* With room, the tiles are one row. */
 @container (min-width: 760px) {
   .pantry-glance {
     grid-auto-columns: minmax(0, 1fr);
@@ -514,7 +485,6 @@
   }
 }
 
-/* One thing of this part is late now. */
 .pantry-glance-tile[data-tone="bad"] > a {
   border-color: var(--pantry-state-bad-line);
   background: color-mix(in oklab, var(--pantry-state-bad) 26%, var(--paper));
@@ -524,7 +494,6 @@
   color: var(--pantry-state-bad-text);
 }
 
-/* Old numbers step back, and the line says when they came. */
 .pantry-glance-tile[data-tone="old"] .pantry-glance-figure > strong {
   color: var(--ink-3);
 }
@@ -541,7 +510,6 @@
   white-space: nowrap;
 }
 
-/* The one large number of the Portal: a person reads it from a distance. */
 .pantry-glance-figure {
   display: flex;
   align-items: baseline;
@@ -550,7 +518,6 @@
   white-space: nowrap;
 }
 
-/* The figure is smaller in a narrow tile, so that an amount stays inside. */
 .pantry-glance-figure > strong {
   font-size: clamp(24px, 19cqi, 32px);
   font-weight: 500;
@@ -573,13 +540,11 @@
   overflow: hidden;
 }
 
-/* The line takes a second row before it loses a word. */
 .pantry-glance-note {
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.35;
   overflow-wrap: anywhere;
-  /* A Japanese line breaks between phrases where the browser can. */
   word-break: auto-phrase;
 }
 
@@ -591,13 +556,11 @@
   color: var(--pantry-state-bad-text);
 }
 
-/* ----- sparkline ----- */
 .pantry-sparkline {
   display: block;
   flex: none;
 }
 
-/* A line needs more ink than a segment of a bar. */
 .pantry-sparkline[data-tone="muted"] {
   --pantry-state-color: var(--ink-3);
 }
@@ -616,7 +579,6 @@
   font-size: 11px;
 }
 
-/* ----- day bars ----- */
 .pantry-day-bars {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -661,12 +623,10 @@
   font-weight: 500;
 }
 
-/* ----- demand bars ----- */
 .pantry-demand-sold {
   fill: var(--pantry-chart-accent);
 }
 
-/* The pieces lost after a sell-out: demand that the shop did not meet. */
 .pantry-demand-lost {
   fill: var(--pantry-chart-accent-soft);
   stroke: var(--pantry-chart-accent-line);
@@ -679,7 +639,6 @@
   stroke-linecap: round;
 }
 
-/* ----- mix chart ----- */
 .pantry-mix-tile[data-shade="ghost"] {
   fill: var(--pantry-chart-track);
   opacity: 0.6;
@@ -709,8 +668,6 @@
   opacity: 0.8;
 }
 
-/* The text on the accent is dark, except on a dark accent such as the
-   black of Paper: there it is cream. */
 .pantry-mix-label[data-shade="0"],
 .pantry-mix-value[data-shade="0"] {
   fill: oklch(

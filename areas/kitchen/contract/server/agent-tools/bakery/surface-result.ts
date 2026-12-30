@@ -10,10 +10,6 @@ import type {
 } from "../../saved-bakery-runs";
 import type { HarnessBakerySurfaceToolResult } from "../kitchen/services";
 
-// The result of a Kitchen surface tool, as the Kitchen and the Register tools
-// read it: the receipt of the page, and if the command succeeded. A part of
-// the Kitchen contract.
-
 function readBakerySurfaceReceiptId(value: unknown): string {
   const parsed = parseBakerySurfaceToolResult(value);
   if (parsed === null) {
@@ -26,17 +22,12 @@ function bakerySurfaceToolSucceeded(value: unknown): boolean {
   const parsed = parseBakerySurfaceToolResult(value);
   return (
     parsed !== null &&
-    // A Costs view command answers with the page it now shows (Plan 87).
     (parsed.receipt.outcome.kind === "page_completed" ||
       (parsed.receipt.outcome.kind === "completed" &&
         parsed.receipt.outcome.result.kind === "succeeded"))
   );
 }
 
-/**
- * True when the delivery to the page began and no receipt came back: nobody
- * knows if the page ran the command.
- */
 function bakerySurfaceOutcomeUnknown(value: unknown): boolean {
   const outcome = parseBakerySurfaceToolResult(value)?.receipt.outcome;
   return (
@@ -45,10 +36,6 @@ function bakerySurfaceOutcomeUnknown(value: unknown): boolean {
   );
 }
 
-/**
- * How each tool that sends a command to a page reads its value: the receipt
- * of the page, if the command succeeded, and if its outcome is not known.
- */
 export const BAKERY_SURFACE_RESULT = {
   readReceipt: readBakerySurfaceReceiptId,
   succeeded: bakerySurfaceToolSucceeded,

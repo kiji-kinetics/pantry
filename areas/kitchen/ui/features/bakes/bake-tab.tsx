@@ -30,16 +30,6 @@ import { newHandRecordId } from "./requests";
 import { useHandBakes, type HandBakes } from "./use-hand-bakes";
 import "./bake-tab.css";
 
-/**
- * The Today tab (Plan 24): a person bakes with no robot. One row for each
- * product with a stock level says how many pieces to bake. `Baked` records the
- * bake at once; the row then shows the count with − and +, and Undo. The
- * Platform computes the number and keeps the records: a row reads as baked
- * only from a record that the Platform gave. The name of a product opens its
- * level, and an admin adds a product here.
- */
-
-/** Undo takes no press this soon after the row turned to baked. */
 const DOUBLE_TAP_MS = 500;
 
 type Pressed = Readonly<{ recordId: string; pieces: number; at: number }>;
@@ -48,18 +38,11 @@ export function BakeTab(
   props: Readonly<{
     organisationId: string;
     board: BakeBoard;
-    /** When the board arrived, in the time of this screen. */
     arrivedAt: number;
-    /** The last read failed, so the board is an old one. */
     stale: boolean;
     reload: () => Promise<void>;
-    /** Opens the level of a product in a side drawer, or a new one. */
     openLevel: (level: BakeStockLevelView | "new") => void;
     openProposal: (proposalId: string) => void;
-    /**
-     * The address of the recipe card of a product at a size, or null for a
-     * product with no recipe.
-     */
     recipeCard: (inventoryItemId: string, pieces: number) => string | null;
   }>,
 ): React.ReactNode {
@@ -80,8 +63,6 @@ export function BakeTab(
   const [listed, setListed] = React.useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  // The time of the Platform, so that a screen with a wrong clock reads the
-  // age of a record right.
   const now = board.readAt + (Date.now() - props.arrivedAt);
   useRowClock(nextRowChange(hand.records, now), now);
 
@@ -229,7 +210,6 @@ export function BakeTab(
   );
 }
 
-/** Renders again when the next row changes by itself. */
 function useRowClock(at: number | null, now: number): void {
   const [, tick] = React.useReducer((count: number) => count + 1, 0);
   const wait = at === null ? null : Math.max(250, at - now + 50);
@@ -240,7 +220,6 @@ function useRowClock(at: number | null, now: number): void {
   }, [wait]);
 }
 
-/** The pieces of the bake of a row: what it bakes now, or one tray. */
 function bakeSize(level: BakeStockLevelView, view: BakeRowView): number {
   switch (view.kind) {
     case "todo":
@@ -262,7 +241,6 @@ function recordOf(view: BakeRowView): string | null {
   return view.kind === "unknown" ? view.write.recordId : null;
 }
 
-/** Why the last write of the row failed, in the words of the Platform. */
 function problemOf(
   view: BakeRowView,
   pressed: Pressed | undefined,
@@ -276,7 +254,6 @@ function problemOf(
     pressed === undefined ? null : refusalOf(pressed.recordId, hand);
   switch (view.kind) {
     case "baked":
-      // A press that came after the bake on the row was refused for it.
       return (
         refusalOf(view.record.recordId, hand) ??
         (pressed !== undefined && view.record.changedAt < pressed.at + 2_000
@@ -290,7 +267,6 @@ function problemOf(
   }
 }
 
-/** A refusal changed nothing. A lost answer has the row that says so. */
 function refusalOf(recordId: string, hand: HandBakes): string | null {
   const problem = hand.problem(recordId);
   return problem === null || problem.unknown ? null : problem.text;
@@ -306,7 +282,6 @@ type RowProps = Readonly<{
   chooseTray: () => void;
   openLevel: () => void;
   openProposal: (proposalId: string) => void;
-  /** The recipe card at the size of the bake of the row, or null. */
   recipeCard: string | null;
 }>;
 
@@ -357,11 +332,6 @@ function BakeRow(props: RowProps): React.ReactNode {
   );
 }
 
-/**
- * Keeps the focus in a row or a list after a press: when the button that a
- * person pressed goes away with a change of `shown`, the first element inside
- * that matches the selector `target` takes the focus.
- */
 function useKeptFocus<Element extends HTMLElement>(
   shown: string,
   target: string,
@@ -382,8 +352,6 @@ function useKeptFocus<Element extends HTMLElement>(
     onBlur: (event: React.FocusEvent<Element>) => {
       const left = event.target;
       const to = event.relatedTarget;
-      // A button that React takes away also loses the focus: then it is no
-      // longer in the document, and the row keeps its claim.
       queueMicrotask(() => {
         if (left.isConnected && !(to !== null && row.current?.contains(to)))
           inside.current = false;
@@ -421,7 +389,6 @@ function detailText({ level, view, hand }: RowProps, text: BakesText): string {
   }
 }
 
-/** What a recorded bake says: a write that runs, or its count and its waste. */
 function bakedText(
   record: BakeHandRecordView,
   hand: HandBakes,
@@ -524,14 +491,12 @@ function RowControls(props: RowProps): React.ReactNode {
   }
 }
 
-/** − count + and Undo of one recorded bake, in its row or in the list of today. */
 function BakedControls(
   props: Readonly<{
     record: BakeHandRecordView;
     name: string;
     hand: HandBakes;
     mayBake: boolean;
-    /** Keeps a record of the list of today there while it changes. */
     keep: (() => void) | null;
   }>,
 ): React.ReactNode {
@@ -574,7 +539,6 @@ function BakedControls(
         disabled={busy}
         focusableWhenDisabled
         onClick={() => {
-          // Undo stands where Baked stood, so a double tap reaches it.
           if (Date.now() - shownAt.current <= DOUBLE_TAP_MS) return;
           keep?.();
           hand.undo(record);
@@ -586,7 +550,6 @@ function BakedControls(
   );
 }
 
-/** One bake of today that no row shows. */
 function TodayRecord(
   props: Readonly<{
     record: BakeHandRecordView;

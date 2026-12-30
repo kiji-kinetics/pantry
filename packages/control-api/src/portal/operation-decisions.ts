@@ -8,11 +8,9 @@ import {
   type PendingOperationFact,
 } from "../pending-decisions.ts";
 
-/** The cards of the operations that the agent asked for in a chat (FND-12). */
 export function parseOperationDecisions(
   raw: unknown,
 ): readonly OperationDecisionView[] {
-  // A server without these cards sends none.
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw invalid();
   return raw.map((entry: unknown) => {

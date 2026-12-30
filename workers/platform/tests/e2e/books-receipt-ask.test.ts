@@ -1,18 +1,3 @@
-// Plan 110 phase 7: Sous Chef asks for a missing receipt one time. A shop
-// has a bank account and a card; the admin makes the Slack-linked operator
-// the holder of the card on the Close sheet. A card file with one line that
-// has no entry asks the holder in the app's direct message; a bank file
-// with one such line asks the admins in the operations channel. The same
-// card file again, and a bank file that overlaps the first with one new line
-// that a rule posts, ask nothing more. The holder answers in the direct
-// message, "No receipt, paid to … for …": Sous Chef (the fake model of the
-// chat journeys) reads the lines that it asked the holder about, and stages
-// the expense on the line's row. The owner confirms the row on the Books
-// page: the line matches its entry, which takes 少額特例 with no receipt.
-// When the holder asks the same in the public operations channel, the
-// answer that names their card line waits: only the holder reads it.
-// Slack is a fake that only records and answers. The artifact is
-// `output/plan-110/receipt-ask.json`.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
@@ -75,8 +60,6 @@ it(
     const shop: Shop = { organisationId: ORGANISATION_ID };
     const owner: Person = { session: fixture.ownerSession };
     await activateOrganisation();
-    // The owner lets operators put an expense in the books and read the
-    // lines that Sous Chef asked them about, as the Access page does.
     await allowOperators([
       CAPABILITY_KEYS.booksEntryPropose,
       CAPABILITY_KEYS.booksLedgerRead,
@@ -111,8 +94,6 @@ it(
       ),
     );
 
-    // 1. The admin names the bank account and the card, and makes the
-    //    Slack-linked operator the holder of the card.
     for (const account of [
       { kind: "bank", name: "みずほ銀行 普通" },
       { kind: "card", name: "三井住友カード", closingDay: 15 },
@@ -141,8 +122,6 @@ it(
         ?.holder,
     ).toEqual({ userId: SLACK_ACTOR_USER_ID, name: "E2E Slack Actor" });
 
-    // 2. The card file: one line with no entry asks the holder, in the
-    //    app's direct message (the user id as the channel).
     const cardFile = csv([
       ["利用日", "利用店名", "利用金額"],
       [on(5), "ハナヤ サクラ", "3300"],
@@ -168,8 +147,6 @@ it(
       channel: "direct_message",
     });
 
-    // 3. The bank file: a line with no entry has no payer, so the admins
-    //    are asked in the operations channel, by name.
     const bankFile = csv([
       ["日付", "摘要", "お引出し", "お預入れ", "残高"],
       [on(8), "振込 カ)キヨスミセイソウ", "16500", "", "483500"],
@@ -182,7 +159,6 @@ it(
     expect(channelAsk.text).toContain("E2E Slack Owner");
     expect(channelAsk.text).toContain("キヨスミセイソウ");
     expect(channelAsk.text).toContain("¥16,500");
-    // ¥16,500 is not under the small-amount limit.
     expect(channelAsk.text).not.toContain("少額特例");
     expect(bank.statement.lines[0]!.ask).toMatchObject({
       kind: "asked",
@@ -190,8 +166,6 @@ it(
       channel: "operations",
     });
 
-    // 4. The same card file again, and a bank file that overlaps the first
-    //    with a new line that a rule posts (a bank fee): nothing more.
     const again = await upload(shop, owner, "card-1", statementMonth, cardFile);
     expect(again.added).toBe(0);
     const overlap = await upload(
@@ -209,10 +183,6 @@ it(
     expect(overlap.matched).toBe(1);
     expect(asks()).toHaveLength(2);
 
-    // 5. The holder answers in the direct message and mentions the app, as
-    //    the question says (a Slack turn starts on a mention). Sous Chef reads the lines
-    //    that it asked them about (only the card line) and stages the
-    //    expense with no receipt on the line's row.
     const reply = await exports.default.fetch(
       await signedSlackRequest(
         slackEnvelopeFor({
@@ -260,10 +230,6 @@ it(
       documentIds: [],
     });
 
-    // 6. The holder asks for the same lines in the public operations
-    //    channel. Sous Chef reads them, but its answer names the holder's
-    //    card line, so it waits: the channel gets a notice with no word of
-    //    the line.
     await discoverSlackChannel("public_channel", Date.now() - 60_000);
     const inChannel = await exports.default.fetch(
       await signedSlackRequest(
@@ -296,8 +262,6 @@ it(
     expect(channelNotice).not.toContain("ハナヤ");
     expect(channelNotice).not.toContain("3,300");
 
-    // 7. The owner confirms the row: the line matches its entry, and the
-    //    expense with no receipt takes 少額特例 (under ¥10,000).
     const confirmed = await books(
       shop,
       owner,
@@ -342,7 +306,6 @@ it(
       amount: 3_300,
       invoiceState: "small_amount",
     });
-    // Nothing asked again after the answer and the confirm.
     expect(asks()).toHaveLength(2);
 
     await writeArtifact("plan-110/receipt-ask.json", {
@@ -366,7 +329,6 @@ it(
   },
 );
 
-/** The owner enables each capability and grants it to operators. */
 async function allowOperators(
   capabilities: readonly (typeof CAPABILITY_KEYS)[
     "booksEntryPropose" | "booksLedgerRead"][],
@@ -412,14 +374,12 @@ async function allowOperators(
   if (!published.ok) throw new Error(published.error.code);
 }
 
-/** A CSV file in UTF-8 with a byte order mark. */
 function csv(rows: readonly (readonly string[])[]): Uint8Array {
   const line = (row: readonly string[]) =>
     row.map((cell) => `"${cell}"`).join(",");
   return new TextEncoder().encode(`﻿${rows.map(line).join("\r\n")}\r\n`);
 }
 
-/** Uploads a statement file as the Close sheet does, and reads the answer. */
 async function upload(
   shop: Shop,
   person: Person,
@@ -444,13 +404,6 @@ async function upload(
   return parsed.value;
 }
 
-/**
- * A model that answers the holder's reply: it reads view open_lines, then
- * stages the expense with no receipt on the line that the read names, and
- * finds each tool first when the turn does not offer it. In the channel
- * thread it reads the lines and answers with the card line. It keeps the
- * tool outputs.
- */
 function askModel() {
   const outputs: { read?: string; propose?: string; channelRead?: string } = {};
   const recorded = { requests: 0 };
@@ -507,7 +460,6 @@ function askModel() {
   });
 }
 
-/** Reads view open_lines, or finds the read first when the turn lacks it. */
 function readLinesOr(
   body: Record<string, unknown>,
   last: string | null,
@@ -533,7 +485,6 @@ function readLinesOr(
   );
 }
 
-/** Finds a tool that the turn does not offer yet. */
 function searchTool(
   body: Record<string, unknown>,
   last: string | null,

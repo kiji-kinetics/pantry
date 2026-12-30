@@ -46,7 +46,6 @@ export async function configureSandboxTerminal(
   );
 }
 
-/** Asks Square for a code that pairs a physical Terminal (production). */
 export async function startTerminalPairing(
   organisationId: string,
   request: TerminalPairingRequest,
@@ -61,7 +60,6 @@ export async function startTerminalPairing(
   return parsePairingEnvelope(raw);
 }
 
-/** The pairing code as Square has it now. */
 export async function readTerminalPairing(
   organisationId: string,
   deviceCodeId: string,
@@ -75,7 +73,6 @@ export async function readTerminalPairing(
   );
 }
 
-/** Gives the counter the device that Square paired with the code. */
 export async function activateTerminalPairing(
   organisationId: string,
   deviceCodeId: string,
@@ -95,10 +92,6 @@ export async function activateTerminalPairing(
   );
 }
 
-/**
- * Let the Square Point of Sale app on the counter iPad take the counter's
- * payments on a Square Reader (Plan 90 Phase 3B).
- */
 export async function assignSquarePosApp(
   organisationId: string,
   selection: Readonly<{
@@ -118,13 +111,6 @@ export async function assignSquarePosApp(
   );
 }
 
-/**
- * Stop a counter taking further payments.
- *
- * The platform refuses while a collection is still unresolved, and that refusal
- * is surfaced rather than retried: the operator has to settle the payment
- * before the counter can be stood down.
- */
 export async function retireTerminalCounter(
   organisationId: string,
   counter: TerminalCounterReadback,

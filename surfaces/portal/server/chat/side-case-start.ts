@@ -1,9 +1,3 @@
-/**
- * Starting a side Case (Plan 74): a person turns an open proposal into a new
- * chat. The new chat is private to that person, starts in the source chat's
- * Project when they may work there, and runs the proposal's brief as their
- * first message. It gets no history of the source chat.
- */
 import {
   parseConversationId,
   type ConversationId,
@@ -60,21 +54,13 @@ type SideCaseStartResult =
   | Readonly<{ kind: "rejected"; code: SideCaseStartRefusal }>;
 
 export type SideCaseStartRefusal =
-  /** The person may not receive the proposal: it answers as a missing one. */
   | "side_case_not_found"
-  /** Another person started it, or a person dismissed it. */
   | "side_case_closed"
   | "side_case_expired"
   | "side_case_model_unavailable"
   | "side_case_capacity"
-  /** The start met a concurrent change; the same start may run again. */
   | "side_case_conflict";
 
-/**
- * Starts the proposal as a new chat of this person. A repeated start by the
- * same person finishes or returns the first start: the new chat's identity
- * is named by the Organisation, the person and the proposal.
- */
 export async function startSideCase(
   env: Env,
   input: Readonly<{
@@ -183,8 +169,6 @@ export async function startSideCase(
     if (!moved.ok && moved.error === "side_case_placement_conflict")
       return { kind: "rejected", code: "side_case_conflict" };
   }
-  // The brief runs as the first turn. A repeated start schedules the same
-  // turn, which runs once.
   await scheduleConversationExecution(env, {
     placement,
     scope,
@@ -198,7 +182,6 @@ export async function startSideCase(
   );
   if (settled?.status !== "started")
     return { kind: "rejected", code: "side_case_conflict" };
-  // The card shows on every page that has the source chat open.
   signalChat(placement, {
     kind: "conversation",
     conversationId: source.conversation.id,
@@ -224,11 +207,6 @@ function startRefusal(
   }
 }
 
-/**
- * Writes the new chat with the brief as the person's first message. The chat
- * is filed in the source chat's Project when the person may read it there,
- * and in the Organisation's default Project otherwise.
- */
 async function writeSideCaseConversation(
   env: Env,
   input: Readonly<{
@@ -252,7 +230,6 @@ async function writeSideCaseConversation(
     source.conversation,
   );
   const model = selected.ok ? selected.value : route.value;
-  // The source chat's effort fits only the source chat's model.
   const effort =
     model.model === source.conversation.modelRoute.model
       ? source.conversation.effort
@@ -293,7 +270,6 @@ async function writeSideCaseConversation(
       storedProjectPlacement(source),
     ),
   );
-  // A Project that this person cannot read takes no new chat of theirs.
   const bound = inSourceProject(inSource)
     ? inSource
     : await bindAdmittedProjectContext(
@@ -316,7 +292,6 @@ function inSourceProject(conversation: Conversation): boolean {
   return false;
 }
 
-/** The new chat of one person for one proposal. */
 async function sideCaseConversationId(
   scope: ConversationScope,
   proposalId: string,

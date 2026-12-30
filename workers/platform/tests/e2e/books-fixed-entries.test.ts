@@ -1,19 +1,3 @@
-// Plan 110 phase 6: the fixed entries of the books. An admin adds the rent of
-// the shop with its contract file (a form with a PDF), a phone subscription
-// that ends with last month, and a loan with the CSV of its bank's repayment
-// schedule (返済予定表, Japanese headers and amounts with commas). A CSV whose
-// principal does not sum to the drop of its balance is refused. The admin
-// posts last month, which has ended: the journal has the three entries with
-// the right accounts, the rent with its tax, its T-number and its contract,
-// and the loan payment split into 借入金 and 支払利息 by the row of that
-// month. A second post writes nothing, and this month, which has not ended,
-// is refused. An operator can read, add or post none of it. The admin asks
-// the chat agent for the shop's insurance: the card adds nothing until the
-// admin confirms it, and an operator cannot confirm it. The shop then has two
-// bank accounts: the card names the second as the one that pays, the
-// insurance posts on it, and its line on the statement of that bank matches.
-// The engine journey proves the end, the closed month and the export
-// (ledger-engine.test.ts).
 import { expect, it } from "vitest";
 import {
   ledgerPreviousMonth,
@@ -83,7 +67,6 @@ it(
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-    // 1. The rent, with its contract as a PDF in the form.
     const rent = await addFixedEntryWithContract(fixture, admin, {
       kind: "rent",
       memo: "Rent of the shop",
@@ -102,7 +85,6 @@ it(
       invoiceState: "qualified",
     });
 
-    // 2. A phone line that ends with last month, as JSON with no file.
     const phoneKey = crypto.randomUUID();
     const phoneRequest = {
       kind: "subscription",
@@ -132,9 +114,6 @@ it(
     );
     expect(phoneAgain.body).toEqual(phone.body);
 
-    // 3. The loan from the bank's CSV: three payments, one in each month.
-    //    A CSV whose principal does not sum to the drop of its balance is
-    //    refused.
     const scheduleCsv = [
       "返済日,元金,利息,残高",
       `${firstMonth.replace("-", "/")}/27,"100,000","5,000","1,900,000"`,
@@ -176,7 +155,6 @@ it(
     expect(loanEntry.value.schedule).toHaveLength(3);
     expect(loanEntry.value.endMonth).toBe(thisMonth);
 
-    // 4. An operator reads, adds and posts none of it.
     const operatorRead = await books(
       fixture,
       operator,
@@ -201,7 +179,6 @@ it(
     for (const refused of [operatorRead, operatorAdd, operatorPost])
       expect([403, 404]).toContain(refused.status);
 
-    // 5. The admin posts last month: one entry for each contract.
     const before = (await month(fixture, admin, lastMonth)).entries.length;
     const first = await postMonth(fixture, admin, lastMonth);
     expect(first).toEqual({ month: lastMonth, posted: 3, inBooks: 0 });
@@ -258,7 +235,6 @@ it(
     expect(after.entries).toHaveLength(before + 3);
     expect(row(after, "loans_payable")?.closing).toBe(1_900_000);
 
-    // 6. A second post writes nothing; this month has not ended.
     const second = await postMonth(fixture, admin, lastMonth);
     expect(second).toEqual({ month: lastMonth, posted: 0, inBooks: 3 });
     expect((await month(fixture, admin, lastMonth)).entries).toHaveLength(
@@ -273,9 +249,6 @@ it(
     );
     expect(early.body).toMatchObject({ error: "period_not_ended" });
 
-    // 7. The shop names two bank accounts. The admin asks the agent for
-    //    the insurance of the shop, paid from the second. The card adds
-    //    nothing until the admin confirms it; an operator cannot.
     for (const name of ["みずほ銀行 普通", "りそな銀行 普通"]) {
       const named = await books(fixture, admin, "POST", "/statement-accounts", {
         kind: "bank",
@@ -305,7 +278,6 @@ it(
     expect(lastScriptedOutput(journey, "ADDINSURANCE")).toContain(
       "operation_staged",
     );
-    // The agent gets the card without the text of a person.
     expect(lastScriptedOutput(journey, "ADDINSURANCE")).not.toContain(
       "りそな銀行",
     );
@@ -336,7 +308,6 @@ it(
       ]),
     );
     expect(await memos(fixture, admin)).not.toContain("Shop insurance");
-    // An operator cannot answer the card of the admin.
     expect(
       (await decideOperation(fixture, operator, card, "allow")).status,
     ).toBe(404);
@@ -361,8 +332,6 @@ it(
       "Shop insurance",
     ]);
 
-    // 8. Last month posts the insurance on the second bank account, and its
-    //    line on the statement of that bank matches it.
     const third = await postMonth(fixture, admin, lastMonth);
     expect(third).toEqual({ month: lastMonth, posted: 1, inBooks: 3 });
     const moved = await books(

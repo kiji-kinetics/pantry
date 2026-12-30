@@ -16,19 +16,10 @@ import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/**
- * How the Portal continues a saved run (Refactor 16, step 8). The Portal
- * runs one engine: the build that it pins. A save of that build restores
- * its checkpoints. A save of another build gives its inputs to the engine,
- * which runs them again to the place where the save stopped.
- */
-
-/** Whether another engine build made this save. */
 function savedByAnotherBuild(save: OvenSave, bundleId: string): boolean {
   return save.document.bundle.id !== bundleId;
 }
 
-/** The origin of the `begin` request for a saved run. */
 export async function continuationOrigin(save: OvenSave, bundleId: string) {
   return savedByAnotherBuild(save, bundleId)
     ? ({ kind: "replay", document: save.document } as const)
@@ -39,7 +30,6 @@ export async function continuationOrigin(save: OvenSave, bundleId: string) {
       } as const);
 }
 
-/** The notices of a saved run that continues on the present engine. */
 const CONTINUATION = defineMessages({
   en: {
     ready: "Ready for review.",
@@ -85,7 +75,6 @@ const CONTINUATION = defineMessages({
   },
 });
 
-/** Whether the source is a save that an earlier engine build made. */
 function earlierSave(source: OvenRunSource): boolean {
   return (
     source.kind === "snapshot" &&
@@ -93,21 +82,13 @@ function earlierSave(source: OvenRunSource): boolean {
   );
 }
 
-/** The text of the review page, before a person starts or continues a run. */
 export function reviewNotice(source: OvenRunSource): string {
   const words = CONTINUATION[portalLanguage()];
   return earlierSave(source) ? words.earlier : words.ready;
 }
 
-/** What the page shows about the replay of a save (Refactor 18, F25). */
 export type ReplayView = "none" | "replaying" | "attention";
 
-/**
- * The page asks for attention before a save of another build continues.
- * It shows the replay while the inputs of that save run again. After the
- * replay, it asks for attention until the person reviews how the run
- * compares with the saved recording. No text of a notice decides it.
- */
 export function replayView(
   source: OvenRunSource,
   started: boolean,
@@ -119,7 +100,6 @@ export function replayView(
   return replay !== null && !reviewed ? "attention" : "none";
 }
 
-/** The text of the replay banner, in the language of the page now. */
 export function replayText(
   source: OvenRunSource,
   replay: ReplayReport | null,
@@ -127,7 +107,6 @@ export function replayText(
   return replay === null ? reviewNotice(source) : replayNotice(replay);
 }
 
-/** The replay report of a host reply, or null for a run with no replay. */
 export function replayOf(reply: unknown): ReplayReport | null {
   if (!isRecord(reply)) return null;
   try {
@@ -137,11 +116,6 @@ export function replayOf(reply: unknown): ReplayReport | null {
   }
 }
 
-/**
- * The cells as the engine defines them, when the reply gives them. The
- * engine defines a cell of another build again, and the scenes of the page
- * must show the cell that runs.
- */
 export function definedCells(reply: unknown): readonly PersistentCell[] | null {
   if (!isRecord(reply) || !Array.isArray(reply.cells)) return null;
   const cells = [];
@@ -158,7 +132,6 @@ function seconds(microseconds: number): string {
   return `${(microseconds / 1_000_000).toFixed(1)} s`;
 }
 
-/** What the page says while the saved inputs run again, and after. */
 export function replayNotice(report: ReplayReport): string {
   const words = CONTINUATION[portalLanguage()];
   if (report.state === "replaying")

@@ -133,11 +133,6 @@ export async function compileTurnAuthority(
     readonly action: OrganisationAdmissionAction;
     readonly organisationId: OrganisationId;
     readonly requestAuthority: RequestAuthority;
-    /**
-     * The policy version that the caller pinned. A caller that is still
-     * loading the policy gives the pending load, and the reads below share
-     * its wait.
-     */
     readonly policy:
       | Pick<PinnedSessionPolicy, "version">
       | Promise<Pick<PinnedSessionPolicy, "version">>;
@@ -253,12 +248,6 @@ export async function compileTurnAuthority(
   };
 }
 
-/**
- * The capability ids that the active grants and the current policy give a
- * request authority now. It reads no live membership: a permission decision
- * uses it to check that an allow took effect, and the turn that continues the
- * request checks the live authority again before it runs.
- */
 export async function currentGrantedCapabilityIds(
   input: Readonly<{
     readonly db: OrganisationDatabase;
@@ -353,8 +342,6 @@ export async function resolveEffectiveGrantSetForAuthorityPartition(
       },
     };
   }
-  // The grants and the policy are read beside the live authority check. They
-  // are used only after that check passed.
   const records = Promise.all([
     listAccessGrants({
       db: input.db,
@@ -495,7 +482,6 @@ export async function resolveEffectiveGrantSetForAuthorityPartition(
   };
 }
 
-/** A refused live authority never consults the grants read beside it. */
 function ignoreUnusedRecords(): void {}
 
 export async function authorizeCapabilityUse(
@@ -537,11 +523,6 @@ export async function authorizeCapabilityUse(
     : current;
 }
 
-/**
- * Decide a capability request against an authority that the caller resolved
- * earlier in the same Actor call. It reads nothing, so the answer is as
- * current as that resolution.
- */
 export function authorizeCapabilityUseWithAuthority(
   current: CurrentEffectiveGrantAuthority,
   request: CapabilityAuthorizationRequest,
@@ -783,20 +764,6 @@ export function authorityPartitionKeyMatchesRequest(
   return JSON.stringify(key) === JSON.stringify(expected);
 }
 
-/**
- * Whether a Case entry that names the partition `entryPartitionDigest`
- * replays into `partition`: the entry's partition is `partition` itself, or
- * `partition` at the membership revision of the authority that wrote it.
- *
- * A change of the Organisation's configuration raises the revision of each
- * Slack authority, so an open thread moves to a new partition and a new
- * Session. The requester, the grants, the capabilities and the policy version
- * stay, so the entries of the earlier partition replay, each with its flow
- * label. A change of any of these is a new partition that the earlier entries
- * do not reach: a narrowed grant must not see what the wider grant read. A
- * mailbox, a WhatsApp line, a workflow and a Portal chat replay into their
- * own partition only.
- */
 export async function isPartitionAtOtherRevision(
   entryPartitionDigest: Sha256Digest,
   writtenUnder: RequestAuthority,
@@ -817,10 +784,6 @@ export async function isPartitionAtOtherRevision(
   );
 }
 
-/**
- * The digest of `partition` at another membership revision, or null when
- * the partition is not a Slack partition of the kind `writerKind`.
- */
 export async function partitionDigestAtRevision(
   partition: AuthorityPartition,
   writerKind: RequestAuthority["kind"],

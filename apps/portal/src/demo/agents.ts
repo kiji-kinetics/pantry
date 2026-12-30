@@ -11,8 +11,6 @@ import { DAY, HOUR } from "./clock";
 import { demoText } from "./language";
 import { ORGANISATION_ID } from "./workspace";
 
-/* The agents, their schedules and what they know, in the demo shop. */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -310,7 +308,6 @@ function operations(): AgentOperationsSnapshot {
   };
 }
 
-/** The record that a memory or an eval of `id` comes from. */
 export function evidenceOf(id: string) {
   return {
     kind: "operator_instruction",
@@ -340,10 +337,6 @@ export function acceptedAt(id: string, at: number) {
   } as const;
 }
 
-/**
- * A memory in use. With `candidate`, the agent proposed a new text for it
- * some hours ago, and that text waits for a review.
- */
 function memory(
   id: string,
   statement: string,
@@ -391,7 +384,6 @@ function memory(
   };
 }
 
-/** A memory that the agent proposed and that nobody reviewed yet. */
 function proposedMemory(
   id: string,
   statement: string,

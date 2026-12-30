@@ -67,9 +67,6 @@ import type {
   TurnStateInvalidError,
 } from "./types";
 
-/**
- * Harness checkpoint restore, publication and finalization for accepted turns.
- */
 export class SessionCheckpoints {
   constructor(private readonly shared: SessionShared) {}
 
@@ -91,9 +88,6 @@ export class SessionCheckpoints {
       | TurnStateInvalidError
     >
   > {
-    // The caller verified the checkpoint's receipt in the statement that also
-    // read the placement fence, and has not waited since. Local admission can
-    // still close in between, so it is read again here.
     if (!input.execution.isLocallyOpen())
       return {
         ok: false,
@@ -195,29 +189,13 @@ export class SessionCheckpoints {
     return restored;
   }
 
-  /**
-   * Complete the turn of the accepted checkpoint, then publish the
-   * checkpoint. The caller has read the placement fence and has not waited
-   * since: the turn itself after its harness returned, the recovery alarm in
-   * its admission.
-   *
-   * The checkpoint and its payload are in this Session's storage when the
-   * turn completes, so neither the final stream record nor the turn's call
-   * waits for the archive write. A failed archive write does not fail the
-   * completed turn. The alarm repeats it, and the next turn waits for it.
-   */
   async finalizeAcceptedSessionCheckpoint(input: {
     execution: SessionExecutionAdmission;
     requestingOrganisationId: OrganisationId;
-    /**
-     * The turn that accepted the checkpoint in this call, or the recovery
-     * alarm that resumes a finalization an earlier call began.
-     */
     caller:
       | {
           readonly kind: "turn";
           readonly requestId: RequestId;
-          /** The receipt check that read the fence after the harness returned. */
           readonly receiptCheck: FencedWorkspaceReceiptCheck | null;
         }
       | { readonly kind: "recovery" };
@@ -269,10 +247,6 @@ export class SessionCheckpoints {
         input.caller.kind === "turn" ? input.caller.requestId : newRequestId(),
       requestingOrganisationId: input.requestingOrganisationId,
     };
-    // The receipt statement reads the placement fence together with the
-    // receipt. A turn read it after its harness returned and has used only
-    // this Session's storage since. The recovery alarm reads it here. Every
-    // write of the completion follows it without a further wait.
     let phaseStartedAt = Date.now();
     const completionReceipt = checkpointReceipt(committed.value);
     const verified =
@@ -294,7 +268,6 @@ export class SessionCheckpoints {
       phaseStartedAt,
     );
     if (!verified.ok) {
-      // A placement that is no longer active ends the step as a closed fence did.
       if (verified.error.code === "organisation_placement_conflict")
         return {
           ok: false,
@@ -359,10 +332,6 @@ export class SessionCheckpoints {
       phaseStartedAt,
     );
     if (!slept.ok) return slept;
-    // The turn is complete, and the archive write starts now. The Case
-    // posts the answer when the turn's call returns, so that call does not
-    // wait for the write. The next turn waits for it before it restores the
-    // checkpoint. The recovery alarm has no caller to answer and waits here.
     if (publication.kind === "upload_pending") {
       const publishing = this.publishAcceptedCheckpoint({
         execution: input.execution,
@@ -407,18 +376,8 @@ export class SessionCheckpoints {
     };
   }
 
-  /**
-   * Write this Session's unpublished checkpoint to the archive and mark it
-   * published. One publication runs at a time, and a second caller gets the
-   * running one. A failed publication has set the alarm that repeats it when
-   * the result arrives. The result never rejects.
-   */
   publishAcceptedCheckpoint(input: {
     execution: SessionExecutionAdmission;
-    /**
-     * "first" when the caller accepted the checkpoint in the same call.
-     * "resumed" when an earlier call may have written it already.
-     */
     attempt: "first" | "resumed";
     trace: {
       readonly requestId: RequestId;
@@ -436,7 +395,6 @@ export class SessionCheckpoints {
     return work;
   }
 
-  /** A failed archive write is left to the alarm. */
   private async deferFailedCheckpointPublication(
     trace: {
       readonly requestId: RequestId;
@@ -499,8 +457,6 @@ export class SessionCheckpoints {
       phaseStartedAt,
     );
     if (!uploaded.ok) return uploaded;
-    // The upload is the last wait before the mark, so the placement fence is
-    // read after it. The mark follows that read without a further wait.
     phaseStartedAt = Date.now();
     const active = await input.execution.isActive();
     traceSessionTurnCompletion(
@@ -617,7 +573,6 @@ export class SessionCheckpoints {
   }
 }
 
-/** The RPC methods of this module. The Actor class has one method for each. */
 export type SessionCheckpointsRpc = Pick<
   SessionCheckpoints,
   | "completeCanonicalCheckpointAndStream"

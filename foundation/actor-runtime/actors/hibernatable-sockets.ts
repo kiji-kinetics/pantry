@@ -5,50 +5,21 @@ import {
   SOCKET_PRESENCE_EXPIRY_MS,
 } from "@kiji-kinetics/std";
 
-/**
- * Sockets that an Actor accepts through the hibernation API.
- *
- * The runtime keeps such a socket open while the Actor leaves memory, and it
- * starts the Actor again for the next event on the socket. An idle open socket
- * therefore costs no Actor time. Everything a socket needs after a wake lives
- * in its attachment; nothing lives only in the memory of one activation.
- */
-
-/** The runtime refuses a larger serialized attachment. */
 const ATTACHMENT_LIMIT_BYTES = 16_384;
 
-/** The time between sweeps while any socket is open. */
 export const SOCKET_SWEEP_INTERVAL_MS = 300_000;
 
-/**
- * A client pings every 30 s. A socket silent for longer than this lost its
- * client, and a sweep closes it. While two people share a room, sweeps run
- * this often, so a dropped client leaves the room's presence in time.
- */
 export const SOCKET_SILENCE_LIMIT_MS = SOCKET_PRESENCE_EXPIRY_MS;
 
-/**
- * The Actor no longer serves its sockets: the Organisation moved, or its
- * state is erased. A client reconnects, and its next socket reaches the
- * Actor that serves the Organisation now.
- */
 export const SOCKET_MOVED = { code: 1012, reason: "organisation_moved" };
 
-/** Answers a client's ping without a wake and without a charge. */
 export function installSocketAutoResponse(ctx: DurableObjectState): void {
-  // A runtime without the hibernation API (an Actor built outside workerd)
-  // serves no sockets, so it needs no answer.
   if (typeof WebSocketRequestResponsePair !== "function") return;
   ctx.setWebSocketAutoResponse(
     new WebSocketRequestResponsePair(SOCKET_PING, SOCKET_PONG),
   );
 }
 
-/**
- * The tag that names the sockets of one resource. A tag holds at most 256
- * characters and a resource key may hold as many, so the tag holds a digest;
- * the attachment keeps the full key.
- */
 export async function socketRouteTag(
   kind: string,
   key: string,
@@ -58,10 +29,6 @@ export async function socketRouteTag(
 
 const acceptedServers = new WeakMap<Response, WebSocket>();
 
-/**
- * Accepts a socket under `tags` with its attachment, or returns `null` when
- * the attachment is larger than the runtime keeps.
- */
 export function acceptSocket(
   ctx: DurableObjectState,
   tags: string | readonly string[],
@@ -77,7 +44,6 @@ export function acceptSocket(
   try {
     pair[1].serializeAttachment(attachment);
   } catch {
-    // An accepted socket without its attachment would serve no one.
     closeSocket(pair[1], 1011, "attachment_refused");
     return null;
   }
@@ -86,15 +52,10 @@ export function acceptSocket(
   return response;
 }
 
-/** Whether `response` carries a socket that this module accepted. */
 export function acceptedSocket(response: Response): boolean {
   return acceptedServers.has(response);
 }
 
-/**
- * Closes the server end of an accepted socket whose upgrade response the
- * Actor replaced with a refusal, so that no socket stays open without a client.
- */
 export function closeAcceptedSocket(response: Response, reason: string): void {
   const server = acceptedServers.get(response);
   if (server === undefined) return;
@@ -102,7 +63,6 @@ export function closeAcceptedSocket(response: Response, reason: string): void {
   closeSocket(server, 1011, reason);
 }
 
-/** Closes `socket`, which may be closed already. */
 export function closeSocket(
   socket: WebSocket,
   code: number,
@@ -110,18 +70,14 @@ export function closeSocket(
 ): void {
   try {
     socket.close(code, reason);
-  } catch {
-    // The socket is closed already.
-  }
+  } catch {}
 }
 
-/** Closes every socket of the Actor, so that each client reconnects. */
 export function closeAllSockets(ctx: DurableObjectState): void {
   for (const socket of ctx.getWebSockets())
     closeSocket(socket, SOCKET_MOVED.code, SOCKET_MOVED.reason);
 }
 
-/** The open sockets under `tag`, or every open socket of the Actor. */
 export function openSockets(
   ctx: DurableObjectState,
   tag?: string,
@@ -133,7 +89,6 @@ function isOpen(socket: WebSocket): boolean {
   return socket.readyState === WebSocket.OPEN;
 }
 
-/** The last time that the client sent a message or a ping. */
 export function socketLastSeenAt(
   ctx: DurableObjectState,
   socket: WebSocket,
@@ -152,7 +107,6 @@ export function createSocketSweepSchema(sql: SqlStorage): void {
   );
 }
 
-/** Keeps a sweep due no later than `interval` after `now`. */
 export function scheduleSocketSweep(
   sql: SqlStorage,
   now: number,
@@ -174,10 +128,6 @@ export function readSocketSweepDueAt(sql: SqlStorage): number | null {
   return row === undefined ? null : row.due_at;
 }
 
-/**
- * Sets the next sweep after a sweep ran, `interval` after `now`, or ends
- * sweeps when `interval` is null because no socket is open.
- */
 export function finishSocketSweep(
   sql: SqlStorage,
   now: number,

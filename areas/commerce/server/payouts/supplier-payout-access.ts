@@ -14,21 +14,10 @@ import {
 } from "@kiji-kinetics/control/worker/authorization";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/**
- * Who may read what a merchant pays its suppliers.
- *
- * Payout figures are Pantry's own records. Their label comes from the
- * `commerce.supplier_payout.read` grants that the reader's authority
- * selects: each grant's subject is a reader, and the organisation must have
- * enabled payout reads. Each surface checks the label against where its
- * answer goes, so a grant to a person or a role admits that person's own
- * read, and only a grant to a channel admits an answer in that channel.
- */
 export async function supplierPayoutLabel(
   input: Readonly<{
     db: OrganisationDatabase;
     organisationId: OrganisationId;
-    /** The active grants that the reader's request authority selects. */
     grants: readonly AccessGrant[];
   }>,
 ): Promise<FlowLabel | null> {
@@ -51,14 +40,6 @@ export async function supplierPayoutLabel(
   return label.ok ? label.value : null;
 }
 
-/**
- * Whether this person may see supplier payout figures.
- *
- * The answer reaches only the person who asks, so a payout read grant to that
- * person or to their role admits it, and the organisation must have enabled
- * payout reads. The role says who may open the page; the grant says who may
- * see the figures on it. The payout pages and the agent's read ask here.
- */
 export async function mayReadSupplierPayouts(
   reader: Pick<
     MemberReader,

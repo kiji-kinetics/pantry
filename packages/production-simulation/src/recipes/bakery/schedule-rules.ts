@@ -1,6 +1,3 @@
-// The rules that the schedule planner and the floor view of an engine run
-// share: the order of the batches, the manual task rules and the reason that a
-// batch waits. A rule here decides no start; it names what a run shows.
 import type { ProductionManualTask } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import type { Settings, StationId } from "@kiji-kinetics/bakery-model/bakery";
 import { assertNever, compareCodePoints } from "@kiji-kinetics/std";
@@ -26,7 +23,6 @@ import type {
   Work,
 } from "./schedule-types.ts";
 
-/** Why a batch waits, as a wait interval shows it. */
 export type WaitCause = Pick<Wait, "reason" | "label">;
 
 export function isBakingStep(step: Step): boolean {
@@ -40,7 +36,6 @@ export function batchStep(batch: BatchProcedure, index: number): Step {
   return step;
 }
 
-/** The order in which waiting batches get a station, a baker and the oven. */
 export function priority(a: Work, b: Work): number {
   return (
     a.batch.deadline - b.batch.deadline ||
@@ -116,7 +111,6 @@ export function notCompletedTask(
   return !completed.has(id);
 }
 
-/** How many batches a station holds at one time. */
 export function stationCapacity(
   resource: StationResource,
   settings: Settings,
@@ -126,7 +120,6 @@ export function stationCapacity(
     : resource.capacity;
 }
 
-/** A manual rule holds its task until its start time and its prerequisites. */
 export function manualWait(
   manual: ProductionManualTask | null,
   time: number,
@@ -146,7 +139,6 @@ export function manualWait(
   return null;
 }
 
-/** A tray group cannot enter an oven that bakes, unloads, closed or is out. */
 export function ovenEntryWait(
   oven: OvenState,
   run: Pick<Run, "settings" | "variant">,
@@ -162,7 +154,6 @@ export function ovenEntryWait(
   return null;
 }
 
-/** A loaded batch waits for the bake cycle that it shares. */
 export function loadedOvenWait(
   run: Pick<Run, "settings" | "variant">,
   time: number,
@@ -192,7 +183,6 @@ export function stationFullWait(
   };
 }
 
-/** No baker can take an attended step now. */
 export function workerWait(
   step: Step,
   manual: ProductionManualTask | null,
@@ -205,8 +195,6 @@ export function workerWait(
       label: `Assigned baker ${step.operation.workerId} is busy`,
     };
   const assigned = manual?.workerId ?? null;
-  // Kept from the planner: a manual rule with no assigned baker gives the
-  // reason "outage" while no baker is absent. Refactor 18 changes no result.
   const reason: WaitCause["reason"] =
     manual !== null && manual.workerId === absent ? "outage" : "worker";
   if (assigned === null) return { reason, label: "All workers are busy" };
@@ -218,11 +206,6 @@ export function workerWait(
   return { reason, label: `Assigned baker ${assigned} is busy` };
 }
 
-/**
- * How well a baker at `position` fits a task at `target` on an edited floor
- * plan: the baker's zone, then a preferred station, then the shorter way. The
- * highest score gets the task; the earlier baker wins an equal score.
- */
 export function bakerScore(
   baker: HumanId,
   position: Point,
@@ -238,11 +221,9 @@ export function bakerScore(
   return score;
 }
 
-/** What a run shows as it goes. The planner and the floor view fill it. */
 export type RunLedger = Readonly<{
   intervals: Interval[];
   completions: { batch: string; time: number }[];
-  /** The batches that hold a place at each station. */
   reservations: Map<StationId, Set<string>>;
   checkpoints: Set<number>;
   cycles: OvenCycle[];
@@ -264,7 +245,6 @@ export function runLedger(): RunLedger {
   };
 }
 
-/** A batch ends its step at `at`: the next step waits, or the batch is done. */
 export function advanceWork(
   ledger: RunLedger,
   item: Work,
@@ -283,7 +263,6 @@ export function advanceWork(
   }
 }
 
-/** The loaded batches bake as one cycle until `end`; returns the oven state. */
 export function startBakeCycle(
   ledger: RunLedger,
   loaded: readonly Work[],
@@ -321,7 +300,6 @@ export function startBakeCycle(
   return { kind: "baking", end };
 }
 
-/** A baker carries this batch out of the oven. */
 export function unloadingOven(item: Work): boolean {
   return (
     item.state.kind === "running" &&

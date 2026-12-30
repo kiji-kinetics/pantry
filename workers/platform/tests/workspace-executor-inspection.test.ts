@@ -6,8 +6,6 @@ import {
 } from "@kiji-kinetics/agent/workspace-executor-container";
 import { WORKSPACE_EXECUTOR_ATTACHMENT_ID } from "./workspace-executor-fixtures";
 
-/** The preparation response is bound to the exact identity and limits. */
-
 const SHA = "a".repeat(64);
 const OTHER_SHA = "b".repeat(64);
 

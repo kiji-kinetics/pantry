@@ -1,6 +1,3 @@
-// Plan 87 J4: the Kitchen sends its state on the v2 screen envelope, for its
-// commands. The server checks the state, the prompt names the tool that reads
-// the workspace, and a message keeps one screen part.
 import { sampleSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/floor-shift";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -36,14 +33,6 @@ declare module "vitest" {
 
 const BROWSER = "browser-j4";
 
-/**
- * Plan 87 J4. A Kitchen message carries one observation whose state is the
- * Kitchen's current state, captured by the Portal's own Kitchen code. The
- * model learns that the person is on the Kitchen and which tool reads the
- * workspace, and gets no state. A state that names another surface session is
- * refused. A chat shared with a Project leaves the Kitchen out, as every
- * page that not every member may open.
- */
 it(
   "carries the Kitchen state on the v2 screen envelope, and keeps it out of the prompt",
   { timeout: 300_000 },
@@ -61,7 +50,6 @@ it(
     );
     const context = kitchen.context;
 
-    // A new tab on the Kitchen, with the chip on.
     const privateChat = newConversationId();
     await createConversation(author, privateChat, route);
     const sent = await send(author, paths.chat, privateChat, route.model, {
@@ -75,7 +63,6 @@ it(
     expect(privateInput).toContain(
       "The current request carries Workflow simulator from the operator's screen",
     );
-    // The agent asks the browser for the workspace when the request needs it.
     expect(privateInput).toContain("read it with bakery_surface_inspect");
     expect(privateInput).not.toContain(context.surfaceSessionId);
     expect(privateInput).not.toContain(kitchen.digest);
@@ -83,7 +70,6 @@ it(
     expect(screenPartKinds(storedPrivate)).toEqual(["surface_observation"]);
     const storedObservation = storedPrivate.find(isObservationPart);
     expect(storedObservation?.observation.state).toEqual(context);
-    // The observation lists what the agent may do on the Kitchen now.
     expect(storedObservation?.observation.commands).toEqual(
       context.supportedCommands,
     );
@@ -101,7 +87,6 @@ it(
       page: "workflow-simulator",
     });
 
-    // A state that names another surface session than the message.
     const mismatched = await send(
       author,
       paths.chat,
@@ -137,7 +122,6 @@ it(
     );
     expect(notKitchen.status).toBe(422);
 
-    // A chat shared with a Project: the Kitchen is not on the shared list.
     const shared = await sharedConversation(
       author,
       route,
@@ -170,8 +154,6 @@ it(
   },
 );
 
-/** The Kitchen page as a new tab sends it: the state, and no view. */
-/** A new chat of the owner, shared with a Project that has a viewer. */
 async function sharedConversation(
   author: Member,
   route: Parameters<typeof createConversation>[2],
@@ -253,7 +235,6 @@ async function latestUserParts(author: Member, conversationId: ConversationId) {
   return message?.kind === "user" ? message.parts : [];
 }
 
-/** The kinds of the parts that hold a page or a Kitchen view. */
 function screenPartKinds(parts: StoredParts): readonly string[] {
   return parts
     .map((part) => part.kind as string)

@@ -52,7 +52,6 @@ export function publicConversation(
       text: conversation.draftText,
       updatedAt: conversation.draftUpdatedAt,
     },
-    // The input of a follow-up turn is Pantry's, so the queue does not show it.
     pendingInputs: conversation.pendingInputs.filter(
       (input) => pantryTurnNotice(input.requestId) === null,
     ),
@@ -67,10 +66,6 @@ function isPublicTimelineEvent(
   return event.kind !== "context" || event.contextDetails !== undefined;
 }
 
-/**
- * The mark of the page that went with a message: its name, never its view.
- * The view stays on the server, because a shared chat has other readers.
- */
 function screenParts(
   parts: readonly ChatInputPart[],
 ): readonly unknown[] {
@@ -87,9 +82,6 @@ function screenParts(
   return [];
 }
 
-// A message keeps the page that went with it, but its public form does not.
-// The input of an approval card's follow-up turn is a note, not a message of
-// the person.
 function publicMessage(message: ChatMessage): ChatMessage {
   const notice =
     message.kind === "user" ? pantryTurnNotice(message.id) : null;
@@ -101,7 +93,6 @@ function publicMessage(message: ChatMessage): ChatMessage {
   return rest;
 }
 
-/** The mark of a spoken command, which the Portal shows on the message. */
 function voiceParts(parts: readonly ChatInputPart[]): readonly ChatInputPart[] {
   return parts.filter((part) => part.kind === "voice");
 }
@@ -118,7 +109,6 @@ function publicTimelineEvent(event: ChatTimelineEvent): unknown {
       return {
         ...base,
         kind: event.kind,
-        // A follow-up turn keeps its place as a turn; its text is the note.
         text: pantryTurnNotice(event.requestId) ?? event.text,
         parts: [
           ...attachmentParts(event.parts),

@@ -214,7 +214,6 @@ function parseEntityPlaneExportPresetEvidence(
   };
 }
 
-/** Preserve the existing JavaScript canonical digest format and normalized evidence. */
 export function parseCommerceExportPresetDigestPayload(
   input: unknown,
 ): ContractDecodeResult<string> {

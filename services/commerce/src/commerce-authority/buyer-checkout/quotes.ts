@@ -131,8 +131,6 @@ export function buyerPickupCheckoutRefreshRequestDigest(
       command.checkoutRevision,
       command.quoteDigest,
       command.lines,
-      // Only a refresh that changes the pickup time or the codes names them,
-      // so the digest of every other refresh stays as it was.
       ...(command.pickupAt === undefined ? [] : [command.pickupAt]),
       ...namedDiscountCodes(command),
       ...namedGiftChange(command),
@@ -166,17 +164,12 @@ function namedDiscountCodes({
   return discountCodes === undefined ? [] : [{ discountCodes }];
 }
 
-/** A refresh that changes the gift names it; null takes the gift away. */
 function namedGiftChange({
   orderDetails,
 }: Readonly<{ orderDetails?: OrderDetails | null }>): readonly object[] {
   return orderDetails === undefined ? [] : [{ orderDetails }];
 }
 
-/**
- * The gift of a refreshed quote: what the refresh names (null: not a gift),
- * else what the quote has. The planner checks it against the design again.
- */
 export function refreshedOrderDetails(
   command: Readonly<{ orderDetails?: OrderDetails | null }>,
   checkout: Checkout,

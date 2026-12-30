@@ -161,7 +161,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** An edit a reviewer is writing. Saving it makes a new version to review. */
 export type MemoryDraft = Readonly<{
   memoryId: string;
   statement: string;
@@ -172,7 +171,6 @@ export type MemoryDraft = Readonly<{
 
 export type MemoryDecisionKind = "accept" | "reject" | "revoke";
 
-/** What a reviewer does with one Memory, and what the page holds meanwhile. */
 export type MemoryReviewProps = Readonly<{
   canManage: boolean;
   busyMemoryId: string | null;
@@ -186,16 +184,13 @@ export type MemoryReviewProps = Readonly<{
   onConfirmRevoke: (memoryId: string | null) => void;
 }>;
 
-/** Where a row of the Knowledge list leads, and what a click on it does. */
 export type KnowledgeLinks = Readonly<{
   memoryHref: (memoryId: string | null) => string;
   onSelectMemory: (memoryId: string | null) => void;
   evalHref: (evalId: string) => string;
   onOpenEval: (evalId: string) => void;
-  /** The page that owns agents, or null when none is known. */
   agentsHref: string | null;
   onOpenAgents: () => void;
-  /** The Skills view, where a playbook is read and edited. */
   skillsHref: string;
   onOpenSkills: () => void;
 }>;
@@ -204,13 +199,10 @@ type KnowledgeViewProps = MemoryReviewProps &
   KnowledgeLinks &
   Readonly<{
     memories: readonly MemoryView[];
-    /** The Evals this person may read, or null when they were not read. */
     evals: readonly EvalView[] | null;
     playbooks: readonly Skill[];
     agents: readonly AgentDefinition[];
-    /** The Memory of the address. It can name one this person cannot read. */
     selectedMemoryId: string | null;
-    /** The state that the list is limited to, or null for all. */
     state: KnowledgeState | null;
     stateHref: (state: KnowledgeState | null) => string;
     onState: (state: KnowledgeState | null) => void;
@@ -218,11 +210,9 @@ type KnowledgeViewProps = MemoryReviewProps &
     onSeen: (key: string, changedAt: number | null) => void;
     caseHref: (caseId: string) => string;
     onOpenCase: (caseId: string) => void;
-    /** The chat in which a person teaches a fact, or null when none is known. */
     teach: TeachLink | null;
   }>;
 
-/** The Portal chat, where a person tells the agent a rule to remember. */
 export type TeachLink = Readonly<{
   chatHref: string;
   onOpenChat: () => void;
@@ -231,10 +221,6 @@ export type TeachLink = Readonly<{
 export const MEMORY_DETAIL_TITLE_ID = "brain-memory-detail-title";
 const TEACH_PANEL_ID = "brain-teach";
 
-/**
- * How a person teaches the agent: in the chat, in their own words. The agent
- * proposes the memory, and it waits in this view for a review.
- */
 function TeachPanel(props: { readonly teach: TeachLink }): React.ReactNode {
   const messages = useMessages(MESSAGES);
   return (
@@ -265,7 +251,6 @@ function TeachPanel(props: { readonly teach: TeachLink }): React.ReactNode {
   );
 }
 
-/** The name under which the "New" mark remembers one record. */
 function knowledgeRowKey(row: Pick<KnowledgeRow, "kind" | "id">): string {
   return `${row.kind}:${row.id}`;
 }
@@ -285,7 +270,6 @@ const STATE_FILTERS: readonly (KnowledgeState | null)[] = [
   "not_in_use",
 ];
 
-/** The rows of every kind, each kind in the order of its review. */
 function knowledgeRows(
   props: Pick<
     KnowledgeViewProps,
@@ -302,7 +286,6 @@ function knowledgeRows(
   };
 }
 
-/** Brings one kind of the lists to the top and puts the keyboard on it. */
 function goToKind(kind: KnowledgeKind): void {
   const heading = document.getElementById(kindHeadingId(kind));
   if (heading === null) return;
@@ -315,15 +298,10 @@ function goToKind(kind: KnowledgeKind): void {
   heading.focus({ preventScroll: true });
 }
 
-/**
- * What the agents know. A row of the kinds with their counts, and each kind
- * as a list of rows. A row opens its record in place of the lists.
- */
 export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const [search, setSearch] = React.useState("");
   const [teaching, setTeaching] = React.useState(false);
-  // Only a person who may decide a memory can teach one in the chat.
   const teach = props.canManage ? props.teach : null;
   const all = knowledgeRows(props);
   const filtered = props.state !== null || search.trim().length > 0;
@@ -354,7 +332,6 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
           (memory) => memory.memoryId === props.selectedMemoryId,
         ) ?? null);
 
-  // The record on screen is no longer new to this browser.
   const { onSeen } = props;
   const selectedChangedAt = selected === null ? null : lastChangedAt(selected);
   React.useEffect(() => {
@@ -365,8 +342,6 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
       );
   }, [onSeen, props.selectedMemoryId, selectedChangedAt]);
 
-  // A kind link leads to a kind of the lists. When a record is open, the
-  // lists come back first, and the page then goes to the kind.
   const goNext = React.useRef<KnowledgeKind | null>(null);
   React.useLayoutEffect(() => {
     if (goNext.current === null || recordOpen) return;
@@ -485,7 +460,6 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
                     id={`${kindHeadingId(kind)}-list`}
                     aria-labelledby={kindHeadingId(kind)}
                   >
-                    {/* The row of kinds above the lists holds the count. */}
                     <h3
                       className="brain-kind-heading"
                       id={kindHeadingId(kind)}
@@ -525,17 +499,11 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
   );
 }
 
-/**
- * Records as rows: the title with its marks, one line with the scope and the
- * time of the last change, and an arrow when the row opens something.
- */
 export function KnowledgeRows(props: {
   readonly label: string;
   readonly rows: readonly KnowledgeRow[];
   readonly seen: SeenRecords;
-  /** A list of several kinds names the kind of each row. */
   readonly showKind: boolean;
-  /** A status that the heading of the list already says: its chip is left out. */
   readonly impliedStatus?: string;
   readonly links: KnowledgeLinks;
   readonly onSeen: (key: string, changedAt: number | null) => void;
@@ -646,7 +614,6 @@ function KnowledgeRowLink(props: {
       onClick={(event) => {
         if (!isPrimaryNavigationClick(event)) return;
         event.preventDefault();
-        // An Eval opens on its own view, so its row is seen here.
         if (row.kind === "evals")
           props.onSeen(knowledgeRowKey(row), row.changedAt);
         openRow(row, props.links);
@@ -747,8 +714,6 @@ function MemoryDetail(
       ) : (
         <MemoryForm {...props} draft={draft} />
       )}
-      {/* The header states the version in use and any proposed replacement.
-        Only versions before them are history, so a new memory shows none. */}
       {earlier.length > 0 ? (
         <details className="brain-memory-history">
           <summary>{messages.earlierVersions(earlier.length)}</summary>

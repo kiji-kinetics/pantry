@@ -255,9 +255,7 @@ export function renderSupplyLotCostCell(
 
 export function CostsLotsDrawer(
   props: Readonly<{
-    /** The products of the workbook, for the photo of a "used in" row. */
     products: CostsOverview["products"];
-    /** The planned units a day of each product, to rank the "used in" rows by spend. */
     dailyUnitsByProduct: ReadonlyMap<string, number>;
     open: boolean;
     item: SupplyCostItem | null;
@@ -266,13 +264,11 @@ export function CostsLotsDrawer(
     projected: ProjectedCostsSheet;
     dirtyLots: ReadonlySet<string>;
     presence: CostsPresenceIndex;
-    /** The people of the workbook, for their pointers over the drawer. */
     participants: readonly CostsSheetPresence[];
     focusedCell: FocusedCellLike;
     canEdit: boolean;
     currency: string;
     currencySymbol: string;
-    /** Stock levels with this ingredient open. */
     stockHref: string;
     organisationId?: string;
     onMarketIndicatorChanged?: () => Promise<void> | void;
@@ -347,7 +343,6 @@ export function CostsLotsDrawer(
         )
       : null;
 
-  // The products that spend the most on this item first (Plan 109).
   const impactSpend = (
     impact: Readonly<{ productId: string; unitCostMinor: number }>,
   ): number =>
@@ -376,8 +371,6 @@ export function CostsLotsDrawer(
         </span>
       }
     >
-      {/* The drawer is a modal dialog above the page and its pointers: the
-          pointers on the cells of the drawer show in the dialog itself. */}
       <SheetPointers
         participants={props.participants}
         colorBySession={props.presence.colorBySession}

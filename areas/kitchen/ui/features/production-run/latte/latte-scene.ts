@@ -63,9 +63,6 @@ const ROBOT_BASE_ZUP: Vec3 = LATTE_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
 const ARM = fr10PoseArm(ROBOT_BASE_ZUP, LATTE_GEOMETRY.gripperTipOffsetM);
 
-/**
- * Draws the procedural 512x512 espresso crema + multi-leaf Rosetta & Heart latte art canvas.
- */
 function drawLatteArtCanvas(
   ctx: CanvasRenderingContext2D,
   artProgress: number,
@@ -74,7 +71,6 @@ function drawLatteArtCanvas(
   const cx = size / 2;
   const cy = size / 2;
 
-  // 1. Rich hazelnut-amber tiger-striped espresso crema base.
   const grad = ctx.createRadialGradient(cx - 18, cy - 18, 16, cx, cy, 250);
   grad.addColorStop(0, "#d4883e");
   grad.addColorStop(0.5, "#b36222");
@@ -83,7 +79,6 @@ function drawLatteArtCanvas(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Tiger-stripe crema mottling.
   for (let i = 0; i < 260; i++) {
     const angle = i * 1.6180339 * Math.PI * 2;
     const radius = 24 + ((i * 67) % 196);
@@ -102,7 +97,6 @@ function drawLatteArtCanvas(
 
   if (artProgress <= 0.01) return;
 
-  // 2. Monk's head / warm crema halo as steamed milk sinks under the crema (0.01 .. 0.30).
   const haloAlpha = Math.min(1, artProgress / 0.28) * 0.32;
   const haloGrad = ctx.createRadialGradient(cx, cy + 16, 12, cx, cy, 185);
   haloGrad.addColorStop(0, `rgba(248, 236, 218, ${haloAlpha})`);
@@ -115,13 +109,11 @@ function drawLatteArtCanvas(
 
   if (artProgress <= 0.2) return;
 
-  // 3. Multi-leaf Rosetta microfoam feathers (0.20 .. 0.85) + pull-through heart crown (0.80 .. 1.0).
   const rosettaProgress = Math.min(1, (artProgress - 0.2) / 0.65);
   const leafPairs = 7;
   const activePairs = Math.ceil(rosettaProgress * leafPairs);
 
   ctx.save();
-  // Base bulb of the Rosetta
   const baseRadius = 56 * Math.min(1, rosettaProgress * 1.5);
   const baseGrad = ctx.createRadialGradient(
     cx,
@@ -139,7 +131,6 @@ function drawLatteArtCanvas(
   ctx.arc(cx, cy + 58, baseRadius * 1.25, 0, Math.PI * 2);
   ctx.fill();
 
-  // Symmetrical undulating Rosetta leaves climbing from bottom (+Y) to top (-Y)
   for (let i = 0; i < activePairs; i++) {
     const pairFrac = i / (leafPairs - 1);
     const pairAppear = Math.min(
@@ -166,7 +157,6 @@ function drawLatteArtCanvas(
       );
       ctx.stroke();
 
-      // Thin golden-brown crema contrast separation line between leaves
       ctx.strokeStyle = "rgba(134, 62, 20, 0.52)";
       ctx.lineWidth = 3.2;
       ctx.beginPath();
@@ -181,7 +171,6 @@ function drawLatteArtCanvas(
     }
   }
 
-  // Top heart crown & central pull-through stem (0.76 .. 1.0)
   if (artProgress > 0.74) {
     const crownAlpha = Math.min(1, (artProgress - 0.74) / 0.26);
     ctx.fillStyle = `rgba(255, 252, 246, ${0.96 * crownAlpha})`;
@@ -199,7 +188,6 @@ function drawLatteArtCanvas(
       ctx.fill();
     }
 
-    // Center pull-through stem cutting cleanly down the Rosetta spine
     ctx.strokeStyle = `rgba(255, 253, 248, ${0.96 * crownAlpha})`;
     ctx.lineWidth = 6.5;
     ctx.lineCap = "round";
@@ -260,12 +248,6 @@ function interpolateLatteSample(
   };
 }
 
-/**
- * Interactive 3D Caffe Latte station scene:
- * La Marzocco Linea Classic S / Eagle One + FAIRINO FR10 Cobot + 600 mL stainless
- * milk pitcher + 240 mL porcelain latte bowl + dynamic Rosetta latte art.
- */
-
 const PLAYBACK: StationPlayback<LatteSample> = {
   durationMs: INTERPOLATION_MS,
   interpolate: interpolateLatteSample,
@@ -289,7 +271,6 @@ export class LatteScene extends StationScene<
   private readonly rightFinger = new THREE.Group();
   private pivots: readonly Fr10Pivot[] = [];
 
-  // Latte bowl & Rosetta art canvas
   private readonly cupGroup = new THREE.Group();
   private readonly cupLiquidBody: THREE.Mesh<
     THREE.CylinderGeometry,
@@ -311,7 +292,6 @@ export class LatteScene extends StationScene<
   private readonly artTexture: THREE.CanvasTexture;
   private lastArtBucket = -1;
 
-  // 600 mL Stainless-steel milk pitcher & spinning whirlpool microfoam
   private readonly pitcherGroup = new THREE.Group();
   private readonly pitcherMilkBody: THREE.Mesh<
     THREE.CylinderGeometry,
@@ -324,7 +304,6 @@ export class LatteScene extends StationScene<
   private readonly pitcherVortexGroup = new THREE.Group();
   private readonly steamPlumeGroup = new THREE.Group();
 
-  // Espresso dual spout streams & steamed milk free-pour stream
   private readonly spoutStreams: readonly THREE.Mesh<
     THREE.TubeGeometry,
     THREE.MeshPhysicalMaterial
@@ -384,7 +363,6 @@ export class LatteScene extends StationScene<
     this.zUpRoot.add(this.robot, this.gripper);
     this.scene.add(hemi, keyLight, rimLight, this.zUpRoot, this.model);
 
-    // Initialize 512x512 Rosetta latte art canvas texture
     this.artCanvas.width = 512;
     this.artCanvas.height = 512;
     const ctx = this.artCanvas.getContext("2d");
@@ -407,7 +385,6 @@ export class LatteScene extends StationScene<
     this.pitcherMilkTop = pitcher.milkTop;
     this.model.add(this.pitcherGroup);
 
-    // Dual portafilter espresso streams
     this.spoutStreams = (
       [
         {
@@ -447,7 +424,6 @@ export class LatteScene extends StationScene<
       return mesh;
     });
 
-    // Glossy white steamed milk free-pour stream from pitcher spout to cup center
     const milkCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.022, 0.068, 0),
       new THREE.Vector3(0.011, 0.046, 0),
@@ -513,7 +489,6 @@ export class LatteScene extends StationScene<
     );
     coasterRing.position.set(serviceX, serviceY, cupDeckTopZ + 0.0045);
 
-    // Counter-sunk stainless pitcher rinser grate under the 600 mL milk pitcher (`mx = 0.28, my = -0.355`).
     const rinserX = this.appliance === "linea" ? 0.28 : 0.25;
     const rinserY = this.appliance === "linea" ? -0.355 : -0.335;
     const rinserTray = new THREE.Mesh(
@@ -535,7 +510,6 @@ export class LatteScene extends StationScene<
     );
     rinserStar.position.set(rinserX, rinserY, cupDeckTopZ + 0.008);
 
-    // Stainless knock-box on the left side of the counter
     const knockBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.136, 0.146, 0.088),
       new THREE.MeshStandardMaterial({
@@ -555,7 +529,6 @@ export class LatteScene extends StationScene<
     );
     knockBar.position.set(-0.36, -0.34, 0.086);
 
-    // Pedestal for FAIRINO FR10
     const pedestalMat = new THREE.MeshStandardMaterial({
       color: 0x4c545b,
       roughness: 0.44,
@@ -667,10 +640,6 @@ export class LatteScene extends StationScene<
     enableShadows(this.gripper);
   }
 
-  /**
-   * Wide-mouth 240 mL Italian porcelain Caffe Latte bowl (`outerRadius = 0.043 m`)
-   * so the Rosetta latte art is broad and clearly visible from Station, Pour, and Overhead views.
-   */
   private buildPorcelainLatteBowl(): Readonly<{
     liquidBody: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
     artDisc: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
@@ -781,10 +750,6 @@ export class LatteScene extends StationScene<
     return { liquidBody, artDisc, meniscusRing, steamWisps };
   }
 
-  /**
-   * Sculpted 600 mL brushed stainless-steel barista milk pitcher with V-spout on `-X`,
-   * strap handle on `+X`, expanding creamy milk interior, spinning whirlpool rings, and steam plume.
-   */
   private buildStainlessMilkPitcher(): Readonly<{
     milkBody: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshPhysicalMaterial>;
     milkTop: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
@@ -815,14 +780,12 @@ export class LatteScene extends StationScene<
     bodyMesh.castShadow = true;
     bodyMesh.receiveShadow = true;
 
-    // Protruding V-spout on `-X` lip (`[-0.044, 0.053, 0]`) for precision latte art pouring
     const spoutLip = new THREE.Mesh(
       new THREE.ConeGeometry(0.011, 0.018, 16, 1, true).rotateZ(Math.PI * 0.72),
       stainlessMat,
     );
     spoutLip.position.set(-0.038, 0.05, 0);
 
-    // Welded stainless strap handle on `+X`
     const handleCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.037, 0.042, 0),
       new THREE.Vector3(0.06, 0.04, 0),
@@ -836,7 +799,6 @@ export class LatteScene extends StationScene<
     );
     handleMesh.castShadow = true;
 
-    // Creamy whole milk & microfoam interior
     const milkBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.0345, 0.037, 1, 40),
       new THREE.MeshPhysicalMaterial({
@@ -855,7 +817,6 @@ export class LatteScene extends StationScene<
       }),
     );
 
-    // Whirlpool vortex rings on the milk surface
     for (const r of [0.01, 0.019, 0.027]) {
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(r, r + 0.0022, 28, 1, 0, Math.PI * 1.45).rotateX(
@@ -871,7 +832,6 @@ export class LatteScene extends StationScene<
       this.pitcherVortexGroup.add(ring);
     }
 
-    // Pressurized steam plume jet inside the pitcher when steaming
     for (let i = 0; i < 3; i++) {
       const cone = new THREE.Mesh(
         new THREE.ConeGeometry(0.008 + i * 0.005, 0.048, 20),
@@ -942,7 +902,6 @@ export class LatteScene extends StationScene<
   protected show(sample: LatteSample, now: number): void {
     const prefix = this.appliance === "linea" ? "lcs" : "eo";
 
-    // 1. Actuate steam wand (negative X swings forward out toward pitcher) & steam valve/lever
     const rightWand = this.model.getObjectByName(`${prefix}_right_steam_wand`);
     if (rightWand) {
       rightWand.rotation.x = -THREE.MathUtils.degToRad(
@@ -958,7 +917,6 @@ export class LatteScene extends StationScene<
         : 0;
     }
 
-    // 2. Position & update the 240 mL porcelain Caffe Latte bowl
     const { cup } = sample;
     this.cupGroup.position.set(cup.posZUp[0], cup.posZUp[2], -cup.posZUp[1]);
     const hasCupLiquid =
@@ -980,7 +938,6 @@ export class LatteScene extends StationScene<
       this.cupArtDisc.position.y = topY + 0.0004;
       this.cupMeniscusRing.position.y = topY + 0.0006;
 
-      // Refresh Rosetta latte art canvas texture when artProgress advances
       const bucket = Math.round(cup.latteArtProgress * 60);
       if (bucket !== this.lastArtBucket) {
         this.lastArtBucket = bucket;
@@ -1009,7 +966,6 @@ export class LatteScene extends StationScene<
       }
     }
 
-    // 3. Dual portafilter espresso streams during `espresso-shot`
     const dispensingEspresso =
       sample.phase === "espresso-shot" && sample.espresso.brewPressureBar > 2;
     const spoutBaseY = this.appliance === "linea" ? 0.285 : 0.246;
@@ -1028,7 +984,6 @@ export class LatteScene extends StationScene<
       }
     }
 
-    // 4. Position & update the 600 mL stainless milk pitcher + whirlpool microfoam
     const { pitcher } = sample;
     this.pitcherGroup.position.set(
       pitcher.posZUp[0],
@@ -1059,14 +1014,12 @@ export class LatteScene extends StationScene<
         (now * 0.001 * pitcher.vortexRadPerS) % (Math.PI * 2);
     }
 
-    // Steam plume inside pitcher when steam valve is open
     this.steamPlumeGroup.visible = sample.espresso.steamValveOpen;
     if (sample.espresso.steamValveOpen) {
       const pulse = 0.92 + Math.sin(now * 0.025) * 0.12;
       this.steamPlumeGroup.scale.set(pulse, 1, pulse);
     }
 
-    // 5. Glossy white steamed milk free-pour stream anchored to pitcher's tilted `-X` V-spout
     const pouringMilk = pitcher.pouringRateGS > 0.5;
     this.milkPourStream.visible = pouringMilk;
     if (pouringMilk) {
@@ -1085,7 +1038,6 @@ export class LatteScene extends StationScene<
       this.milkPourStream.scale.set(1, pourHeight / 0.068, 1);
     }
 
-    // 6. Solve FAIRINO FR10 exact 6-DOF inverse kinematics & flush parallel gripper
     reachFr10Pose(
       ARM,
       this.pivots,

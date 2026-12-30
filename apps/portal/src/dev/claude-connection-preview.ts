@@ -1,10 +1,3 @@
-/**
- * Dev-only stand-in for the Claude connection route on the Integrations
- * preview. `?claude=disconnected | authorizing | connected` sets the first
- * read. Connect starts a sign-in whose window opens the real Claude page;
- * any pasted `code#state` value then connects. Paste `expired#…` or
- * `refused#…` to see the sign-in end. Nothing is saved.
- */
 import { isRecord } from "@kiji-kinetics/std";
 
 type PreviewConnection =
@@ -29,8 +22,6 @@ const CONNECTED: PreviewConnection = {
 
 export function installClaudeConnectionPreview(): void {
   const scenario = new URLSearchParams(window.location.search).get("claude");
-  // The control client sends this token with every change. The path keeps
-  // it away from a real local session on the same origin.
   document.cookie = `pantry_csrf=preview; path=${window.location.pathname}; SameSite=Strict`;
   const state: {
     connection: PreviewConnection;
@@ -65,7 +56,6 @@ async function previewFetch(
     window.location.origin,
   );
   if (url.pathname !== ROUTE) return fetchOriginal(input, init);
-  // A short wait, so the busy states show.
   await new Promise((resolve) => window.setTimeout(resolve, 400));
   const method = init?.method ?? "GET";
   if (method === "GET") return Response.json({ ok: true, ...state });

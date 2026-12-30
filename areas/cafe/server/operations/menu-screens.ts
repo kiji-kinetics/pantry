@@ -29,13 +29,6 @@ import {
 } from "../data/screen-pairing";
 import { boardCommand } from "./menu-boards";
 
-/**
- * The screens that play a menu board (CAFE-01), as operations (FND-12): a
- * TV or a tablet of the shop. A person pairs a screen with the code that it
- * shows. The board and the languages of a screen change what guests see at
- * once.
- */
-
 const RECORD_ID = "^[A-Za-z0-9_-]{1,128}$";
 const SCREEN_NAME_LIMIT = 80;
 
@@ -71,7 +64,6 @@ type Shop = Readonly<{
   boards: readonly MenuBoardSummary[];
 }>;
 
-/** The screens and the boards of now. Null: the shop did not answer. */
 async function readShop(context: OperationCardContext<Env>): Promise<Shop | null> {
   const [screens, boards] = await Promise.all([
     boardCommand(context, { kind: "list_screens" }),
@@ -82,14 +74,12 @@ async function readShop(context: OperationCardContext<Env>): Promise<Shop | null
     : null;
 }
 
-/** The shop for a card. An error: a card with no read shows nothing. */
 async function openShop(context: OperationCardContext<Env>): Promise<Shop> {
   const shop = await readShop(context);
   if (shop === null) throw new Error("The screens could not be read");
   return shop;
 }
 
-// The name of a screen is text of a person, so it is the value of the line.
 function screenFact(screen: MenuScreenSummary): OperationFact {
   return { label: LABELS.screen, before: null, after: screen.name, written: true };
 }
@@ -102,10 +92,6 @@ function languagesText(languages: readonly MenuLanguage[]): Words | string {
   return languages.length === 0 ? SOURCE_LANGUAGE : languages.join(", ");
 }
 
-/**
- * What each change of one screen has: an operator makes it, and its input
- * holds ids and no text.
- */
 const SCREEN_STEP = {
   subject: ({ screenId: id }: Readonly<{ screenId: string }>) => ({
     type: "menu_screen",
@@ -129,7 +115,6 @@ type AssignRefusal = "menu_screen_missing" | "menu_board_missing";
 type Assigned = Readonly<{
   screenId: string;
   boardId: string;
-  /** The board that the screen showed before: the undo gives it back. */
   previousBoardId: string;
   changed: boolean;
 }>;
@@ -146,7 +131,6 @@ export const menuScreenAssign = defineOperation({
       screenId,
       boardId,
       previousBoardId: boardId,
-      /** False: the screen showed this board already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -156,7 +140,6 @@ export const menuScreenAssign = defineOperation({
     menu_board_missing: BOARD_MISSING,
   },
   ...SCREEN_STEP,
-  // Guests see the other board at once.
   level: 2,
   repeat: "value",
   undo: {
@@ -217,7 +200,6 @@ export const menuScreenAssign = defineOperation({
           changed,
         },
       }) as const;
-    // The screen has the board: nothing is written, and no screen reads again.
     if (screen.boardId === board) return done(false);
     const assigned = await boardCommand(context, {
       kind: "assign_screen",
@@ -255,7 +237,6 @@ export const menuScreenLanguagesSet = defineOperation({
       screenId,
       languages: languagesSchema,
       previousLanguages: languagesSchema,
-      /** False: the screen had these languages already. */
       changed: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -275,7 +256,6 @@ export const menuScreenLanguagesSet = defineOperation({
     },
   },
   ...SCREEN_STEP,
-  // Guests read the screen in another language at once.
   level: 2,
   repeat: "value",
   undo: {
@@ -357,14 +337,12 @@ export const menuScreenRemove = defineOperation({
   outcome: Type.Object(
     {
       screenId,
-      /** False: the shop had no such screen. */
       removed: Type.Boolean(),
     },
     { additionalProperties: false },
   ),
   refusals: { menu_screen_missing: SCREEN_MISSING },
   ...SCREEN_STEP,
-  // The screen goes dark for guests, and a person must pair it again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -414,7 +392,6 @@ export const menuScreenRemove = defineOperation({
     });
     if (removed.ok)
       return { kind: "done", outcome: { screenId: id, removed: true } };
-    // A second run finds the screen gone: the first run removed it.
     return removed.error.code === "menu_screen_missing"
       ? { kind: "done", outcome: { screenId: id, removed: false } }
       : { kind: "unavailable" };
@@ -486,8 +463,6 @@ export const menuScreenPair = defineOperation({
   },
   subject: () => ({ type: "menu_screen", id: null }),
   authority: { capability: null, role: "operator", readRole: "viewer" },
-  // The code of a screen is a secret of the room in which it stands: a person
-  // reads it there. No chat and no agent gets it.
   humanOnly: "secret",
   content: {
     scope: "cafe:menu-screens",
@@ -520,11 +495,6 @@ export const menuScreenPair = defineOperation({
     en: () => "The screen is paired.",
     ja: () => "画面をペアリングしました。",
   },
-  /**
-   * The Actor keeps the new screen first; the pairing then takes its token,
-   * one time. A code that another member took meanwhile leaves the new screen
-   * removed.
-   */
   run: async (
     context: OperationContext<Env>,
     input,
@@ -535,7 +505,6 @@ export const menuScreenPair = defineOperation({
     const code = input.code.trim().toUpperCase();
     const name = input.name.trim();
     const board = input.boardId;
-    // The screen of this call: a second run finds it and pairs nothing.
     const id = `screen_${(await sha256Hex(`${scope.organisationId}:${context.key}`)).slice(0, 20)}`;
     const shop = await readShop(context);
     if (shop === null) return { kind: "unavailable" };

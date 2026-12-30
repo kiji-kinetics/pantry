@@ -57,7 +57,6 @@ export function containsInternalModelProtocol(text: string): boolean {
   );
 }
 
-/** Where a marker of the internal model protocol may start at the text's end. */
 export function trailingInternalModelProtocolStart(text: string): number {
   let candidateStart = text.length;
 
@@ -151,7 +150,6 @@ function compareEntityPosition(
   return right.end - left.end;
 }
 
-/** A direct message with one person; sensitive values may reach its owner. */
 export function isSlackDirectMessage(channelId: ChannelId): boolean {
   return channelId.startsWith("D");
 }

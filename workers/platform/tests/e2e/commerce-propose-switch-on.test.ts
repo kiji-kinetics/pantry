@@ -23,14 +23,6 @@ it(
   proposeSwitchOnJourney,
 );
 
-/**
- * An owner proposes to publish a catalogue listing while "Propose governed
- * commerce actions" is switched off. A listing names an offer, which has no
- * published target to grant, so the prompt can only switch the capability
- * on; the owner's role already holds the grant. The Portal then sends the
- * same proposal again with the same idempotency key, and it waits for
- * approval.
- */
 async function proposeSwitchOnJourney({ task }: TestContext): Promise<void> {
   const fixture = await installSlackActorFixture();
   const session = await installEffectAuthority(
@@ -46,7 +38,6 @@ async function proposeSwitchOnJourney({ task }: TestContext): Promise<void> {
   }));
   const off = await accessCapability(session);
 
-  // 1. The proposal answers with the switch, and no grant.
   const refused = await propose(session, listingProposalRequest(), "listing");
   expect(refused.status).toBe(403);
   expect(refused.body).toMatchObject({
@@ -55,7 +46,6 @@ async function proposeSwitchOnJourney({ task }: TestContext): Promise<void> {
     permission: { capabilityId: PROPOSE, mode: "disabled", grant: null },
   });
 
-  // 2. Allow switches the capability on, as the prompt does.
   await accessMutation(session, `/capabilities/${PROPOSE}`, (revision) => ({
     expectedRevision: revision,
     capabilityRevision: off.revision,
@@ -63,7 +53,6 @@ async function proposeSwitchOnJourney({ task }: TestContext): Promise<void> {
     mode: "enabled",
   }));
 
-  // 3. The same request, with the same key, now waits for approval.
   const proposed = await propose(session, listingProposalRequest(), "listing");
   expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
   expect(proposed.body).toMatchObject({

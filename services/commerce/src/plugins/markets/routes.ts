@@ -1,5 +1,3 @@
-// The routes of the markets built-in plugin (Plan 77 step 3). The core's
-// route table takes them from this plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -27,14 +25,9 @@ export const MARKETS_ROUTES: readonly RouteDefinition<MarketsRoute>[] = [
   ),
 ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const MARKETS_BUYER_ROUTE_KINDS =
   [] as const satisfies readonly MarketsRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const MARKETS_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<MarketsRoute["kind"], (typeof MARKETS_BUYER_ROUTE_KINDS)[number]>,

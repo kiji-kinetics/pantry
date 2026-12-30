@@ -27,23 +27,13 @@ export type AuthorizedConversation = Readonly<{
     | Readonly<{ kind: "active"; userId: UserId }>;
 }>;
 
-// A chat inherits from its Project only when the requester can read that Project.
-// A canvas chat belongs to its document's audience and inherits from none.
 const PROJECT_READABLE_SQL = `(c.access_kind <> 'workspace_canvas'
       AND ((p.access_kind = 'personal' AND p.user_id = r.user_id) OR pm.user_id IS NOT NULL))`;
 
-// Bind organisation and requesting user once. Directory rows personalize an authorized transcript.
-// A chat's Project and its revision are read from its Case's association.
 export const VISIBLE_CONVERSATIONS_SQL = visibleConversationsSql(
   "SELECT ? AS organisation_id, ? AS user_id",
 );
 
-/**
- * The conversations that each row of `requesterSql` may see. The rows have
- * the columns `organisation_id` and `user_id`; with several requesters, the
- * result has one row for each requester and conversation, and
- * `requesterColumn` names the requester of each row (`requester_user_id`).
- */
 export function visibleConversationsSql(
   requesterSql: string,
   options: Readonly<{ requesterColumn?: boolean }> = {},
@@ -134,7 +124,6 @@ export async function authorizeConversation(
   };
 }
 
-/** Resolve only a currently visible chat's persisted Case association. */
 export async function readConversationCaseId(
   db: OrganisationDatabase,
   scope: ConversationScope,
@@ -190,7 +179,6 @@ export async function conversationCaseIdentity(
   );
 }
 
-/** The access checks that the label of a native chat source asks for. */
 export const NATIVE_CHAT_SOURCE_ACCESS: NativeChatSourceAccess = {
   authorizeProject,
   authorizeConversation,

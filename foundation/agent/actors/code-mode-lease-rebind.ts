@@ -15,7 +15,6 @@ import { SessionExecutionAdmission } from "./session-execution-admission";
 
 const CONFIRMED = Symbol("code_mode_lease_rebind_confirmed");
 
-/** A rebind whose intended lease the Session Actor has stored. */
 export type PreparedCodeModeLeaseRebind = {
   readonly executionId: string;
   readonly organisationId: OrganisationId;
@@ -24,11 +23,6 @@ export type PreparedCodeModeLeaseRebind = {
   readonly next: CodeModeLeaseBinding;
 };
 
-/**
- * A rebind that the platform governor and the Organisation Actor both hold.
- * Only `confirmCodeModeLeaseRebind` creates one, so the Session Actor cannot
- * adopt a lease that an owner did not confirm.
- */
 export type ConfirmedCodeModeLeaseRebind = {
   readonly executionId: string;
   readonly binding: CodeModeLeaseBinding;
@@ -37,7 +31,6 @@ export type ConfirmedCodeModeLeaseRebind = {
 
 type CodeModeLeaseRebindPreparation = StrictUnion<
   | { readonly kind: "prepared"; readonly rebind: PreparedCodeModeLeaseRebind }
-  /** The intended lease already holds the execution. */
   | { readonly kind: "bound" }
   | { readonly kind: "refused"; readonly reason: string }
 >;
@@ -47,17 +40,10 @@ type CodeModeLeaseRebindConfirmation = StrictUnion<
       readonly kind: "confirmed";
       readonly rebind: ConfirmedCodeModeLeaseRebind;
     }
-  /** An owner cannot confirm now. Repeat the same rebind later. */
   | { readonly kind: "deferred"; readonly reason: string }
-  /** An owner will not confirm this rebind. The execution cannot continue. */
   | { readonly kind: "refused"; readonly reason: string }
 >;
 
-/**
- * Stores the intended lease before any owner is asked. From this point the
- * execution is not executable under either lease until the intended one is
- * adopted. Repeating the call with the same lease changes nothing.
- */
 export function prepareCodeModeLeaseRebind(
   sql: SqlStorage,
   input: {
@@ -116,12 +102,6 @@ export function prepareCodeModeLeaseRebind(
   };
 }
 
-/**
- * Asks each owner of the reservation to hold the intended lease. Each owner
- * answers the same request the same way, so a repeat after a partial handoff
- * completes it. The platform governor comes first: it refuses during an
- * admission freeze, before any owner has changed.
- */
 export async function confirmCodeModeLeaseRebind(input: {
   readonly env: Env;
   readonly storage: DurableObjectStorage;
@@ -179,10 +159,6 @@ export async function confirmCodeModeLeaseRebind(input: {
   };
 }
 
-/**
- * Makes the confirmed lease the one that the Session Actor accepts. Call it
- * in the transaction that commits the runtime generation of that lease.
- */
 export function adoptCodeModeLeaseRebind(
   sql: SqlStorage,
   input: {
@@ -219,9 +195,6 @@ function ownerRefusal(
   owner: "platform" | "organisation",
   code: string,
 ): CodeModeLeaseRebindConfirmation {
-  // An operator's hold on admission ends. Every other answer of an owner is
-  // final for this execution: its reservation is gone, or another lease
-  // holds it.
   return code === "code_mode_platform_disabled" ||
     code === "code_mode_remote_placement_disabled"
     ? { kind: "deferred", reason: `${owner}:${code}` }

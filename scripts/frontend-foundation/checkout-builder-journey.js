@@ -1,5 +1,3 @@
-// The checkout builder of the Menu Designer (Plan 170 phase 3), on the café
-// preview page of the Portal. Its preview is the real shop page in a frame.
 async function checkoutBuilderJourney(page) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Checkout", exact: true }).click();
@@ -23,7 +21,6 @@ async function checkoutBuilderJourney(page) {
     return { backgroundColor, borderRadius };
   });
 
-  // White text does not show on a pale colour, so it cannot go live.
   await page.getByLabel("Own colour", { exact: true }).fill("#ffe08a");
   await page.getByText("too light for white text").waitFor();
   const paleRefused = await publish.isDisabled();

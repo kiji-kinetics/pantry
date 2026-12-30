@@ -15,8 +15,6 @@ import {
   type DemoShop,
 } from "./shop";
 
-/* The Bakes page of the demo shop: robots bake financiers, people the rest. */
-
 const TEXT = demoText(
   defineMessages({
     en: {

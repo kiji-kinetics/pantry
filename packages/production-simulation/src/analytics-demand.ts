@@ -19,18 +19,6 @@ import {
   type LogicalTime,
 } from "./time.ts";
 
-/**
- * Pure analytics-to-simulation demand compiler (Plan 107 phase 1B).
- *
- * Converts anonymized per-SKU Commerce demand timelines, optional Plan 106
- * uncensored lost-piece estimates, production plan targets, live opening stock,
- * and measured reject/waste rates into deterministic arrival schedules, opening
- * stock snapshots, calibrated reject schedules, and an explicit list of
- * unmodelled SKUs (so shop demand is never silently dropped).
- *
- * Stores zero buyer PII and zero `order_id` values.
- */
-
 type AnalyticsDemandMode =
   | "historical_day"
   | "weekday_curve"
@@ -54,7 +42,6 @@ type VariantCatalogEntryInput = Readonly<{
 export type SellOutLostDemandInput = Readonly<{
   variantId: string;
   lostPieces: number;
-  /** Optional local-minute offsets (from midnight) where sell-out occurred. */
   soldOutStartMinutes?: readonly number[];
 }>;
 
@@ -81,17 +68,11 @@ type CompileAnalyticsDemandInput = Readonly<{
   mode: AnalyticsDemandMode;
   locationId: string;
   timeZone: string;
-  /** Local minute of day when the simulated shift begins (default 360 = 06:00). */
   shiftStartMinute?: number;
-  /** Horizon in seconds from shift start (default 28_800 = 8 hours). */
   shiftHorizonSeconds?: number;
-  /** Target weekday (0 = Sunday .. 6 = Saturday) when mode is "weekday_curve". */
   targetWeekday?: number;
-  /** Demand multiplier percentage (100 = baseline, e.g. Plan 86 weekDemandPct). */
   demandScalePct?: number;
-  /** Plan 107 D3 opt-in toggle: false = observed sales only. */
   includeUncensoredDemand?: boolean;
-  /** Deterministic seed for calibrated reject schedules. */
   seed?: number;
   skuDemandTimeline: CommerceSkuDemandTimelineV1 | null;
   sellOutLostDemand?: readonly SellOutLostDemandInput[];
@@ -143,7 +124,6 @@ type AnalyticsWasteCalibration = Readonly<{
   sampleDays: number;
   orderCount: number;
   provenance: Provenance;
-  /** Deterministic accept/reject schedule indexed by inspection sequence. */
   deterministicRejectSchedule: readonly boolean[];
 }>;
 
@@ -181,7 +161,6 @@ function snapLogicalTime(offsetSeconds: number, horizonSeconds: number): Logical
   return parsed.ok ? parsed.value : ZERO_TIME;
 }
 
-/** Deterministic 32-bit mulberry32 PRNG for reproducible reject schedules. */
 function seededNext(state: number): [number, number] {
   let t = (state + 0x6d2b79f5) | 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -208,7 +187,6 @@ function buildRejectSchedule(
   return schedule;
 }
 
-/** Resolves the calibrated inspection outcome for a given inspection index. */
 export function deterministicInspectionOutcome(
   schedule: readonly boolean[],
   index: number,
@@ -326,11 +304,6 @@ function distributeLostPieces(
   return mergeArrivals(events);
 }
 
-/**
- * Compiles Commerce demand, optional Plan 106 uncensored lost demand, live
- * opening stock, production targets, and measured waste into a deterministic
- * analytics demand bundle ready to drive Tier-1 or Tier-2 engine runs.
- */
 export function compileAnalyticsDemand(
   input: CompileAnalyticsDemandInput,
 ): CompiledAnalyticsDemand {
@@ -401,7 +374,6 @@ export function compileAnalyticsDemand(
     ),
   };
 
-  // Accumulate observed piece events per linked inventoryItemId and unmodelled variantId.
   const linkedPieceEvents = new Map<string, AnalyticsArrivalEvent[]>();
   const linkedObservedUnits = new Map<string, number>();
   const linkedUncensoredUnits = new Map<string, number>();
@@ -551,7 +523,6 @@ export function compileAnalyticsDemand(
     }
   }
 
-  // Plan 106 opt-in uncensored demand (D3): always labelled "assumed".
   if (includeUncensoredDemand && input.sellOutLostDemand !== undefined) {
     for (const lost of input.sellOutLostDemand) {
       const scaledLost = Math.round(lost.lostPieces * scaleFactor);
@@ -660,11 +631,6 @@ function scaleQuantity(
   return total;
 }
 
-/**
- * Applies compiled analytics arrivals for a linked product onto a lowered
- * workflow scenario, returning a new CompiledScenario ready for `admitScenario`
- * and `runRecordedSchedule`. Keeps the base scenario untouched.
- */
 export function applyAnalyticsDemandToScenario(
   baseScenario: CompiledScenario,
   demand: CompiledAnalyticsDemand,
@@ -673,7 +639,6 @@ export function applyAnalyticsDemandToScenario(
   const targetWorkflow = baseScenario.workflows[0];
   if (targetWorkflow === undefined) return baseScenario;
 
-  // Collapse arrivals with the same timestamp into a single explicit arrival.
   const byTime = new Map<LogicalTime, number>();
   for (const ev of linked.arrivals) {
     byTime.set(ev.time, (byTime.get(ev.time) ?? 0) + ev.quantity);
@@ -682,11 +647,6 @@ export function applyAnalyticsDemandToScenario(
     .sort(([a], [b]) => a - b)
     .map(([time, quantity]) => ({ time, quantity }));
 
-  // Preserve base scenario structure; replace arrival sources when analytics
-  // produced at least one batch arrival. For coupled multi-workflow scenarios
-  // (those with cross-workflow dependencies, e.g. prep + bake loads), scale
-  // every coupled arrival source and replicate intra-wave dependencies across
-  // each requested wave so downstream consumers match upstream prep batches.
   const isCoupledWaveScenario =
     baseScenario.arrivals.length > 1 && baseScenario.dependencies.length > 0;
   const arrivalSources: ArrivalSource[] =
@@ -712,9 +672,6 @@ export function applyAnalyticsDemandToScenario(
             },
           ];
 
-  // Compute how many primary workflow runs analytics requested relative to the
-  // base scenario so finite demo ingredient lots and intermediate storages
-  // scale instead of artificially stalling higher-demand what-if replays.
   const basePrimaryCount =
     baseScenario.arrivals[0]?.kind === "explicit"
       ? Math.max(
@@ -734,7 +691,6 @@ export function applyAnalyticsDemandToScenario(
       ? Math.ceil(requestedPrimaryCount / basePrimaryCount)
       : 1;
 
-  // Replicate intra-wave dependencies for additional waves in coupled scenarios.
   const dependencies = [...baseScenario.dependencies];
   if (isCoupledWaveScenario && requestedPrimaryCount > basePrimaryCount) {
     const existingKeys = new Set(
@@ -759,8 +715,6 @@ export function applyAnalyticsDemandToScenario(
     }
   }
 
-  // Scale base ingredient lots and material storages proportionally when
-  // analytics requests more batches than the base scenario provisioned.
   const openingLots: InitialLot[] = baseScenario.stock.map((lot) =>
     stockScaleFactor <= 1
       ? lot
@@ -784,8 +738,6 @@ export function applyAnalyticsDemandToScenario(
           };
         });
 
-  // Snapshot live opening stock into an optional read-only lot when the base
-  // scenario already defines matching storage/product capacity.
   if (linked.openingStockPieces > 0) {
     const pieceQty = normalizeQuantity({
       amount: linked.openingStockPieces,

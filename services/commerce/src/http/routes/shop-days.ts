@@ -5,10 +5,6 @@ import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import type { HttpRouteContext } from "../context.ts";
 import { jsonResponse } from "../responses.ts";
 
-/**
- * The shop days (Plan 110 phase 2): the day that is open now, one close, or
- * the closes of a range of local dates. The reads write nothing.
- */
 export function shopDayReadRoute(
   ctx: HttpRouteContext,
   url: URL,

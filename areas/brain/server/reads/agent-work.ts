@@ -36,16 +36,9 @@ import {
   readScheduleRunsDay,
 } from "../case-execution/timeline";
 
-/** The Activity list shows 30 Cases of a window, and 40 runs of schedules. */
 const CASES = 40;
 const STEPS = 40;
 
-/**
- * What the agents did in a window, as Activity shows it to this person: the
- * chats, Slack threads, mailboxes, WhatsApp chats and schedules that the
- * person may open. Each Case keeps its own readers, so the answer belongs to
- * the person who asked.
- */
 export const agentWorkRead = defineRead({
   id: "agent_work.read",
   title: { en: "Work of the agents", ja: "エージェントの作業" },
@@ -70,7 +63,6 @@ export const agentWorkRead = defineRead({
         caseId: RECORD_ID,
         origin: CODE_WORD,
         title: orNull(writtenText("outside", 200)),
-        /** The schedule that started it, with the name of its agent. */
         schedule: orNull(
           Type.Object({
             scheduleId: RECORD_ID,
@@ -162,7 +154,6 @@ function workOf(
   };
 }
 
-/** The steps of one Case, as its page shows them to this person. */
 export const agentWorkStepsRead = defineRead({
   id: "agent_work_steps.read",
   title: { en: "Steps of one Case", ja: "作業の手順" },
@@ -199,7 +190,6 @@ export const agentWorkStepsRead = defineRead({
           "effect",
           "delivery",
         ]),
-        /** The tool, the role of the agent or the title of the step. */
         what: orNull(writtenText("outside", 200)),
         state: orNull(CODE_WORD),
         at: orNull(ISO_TIME),
@@ -234,7 +224,6 @@ export const agentWorkStepsRead = defineRead({
   },
 });
 
-/** What one step of a Case read and wrote. */
 export const agentWorkStepRead = defineRead({
   id: "agent_work_step.read",
   title: { en: "One step of a Case", ja: "作業の手順の内容" },
@@ -350,7 +339,6 @@ function stepOf(node: OpenCaseExecutionNode) {
   }
 }
 
-/** A list names no Case, so a refusal is the permission of the person. */
 function listFailure({ code }: CaseExecutionReadError) {
   return code === "case_execution_not_found"
     ? { kind: "closed" as const, capability: CONTEXT_CASE_READ_CAPABILITY }

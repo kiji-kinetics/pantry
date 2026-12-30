@@ -17,51 +17,6 @@ import {
 import { useMessages } from "./language";
 import "./select.css";
 
-// The Portal dropdown: the Base UI Select parts
-// (https://base-ui.com/react/components/select) with the Portal styles in
-// select.css. It is the one dropdown of the Portal; `pnpm lint:portal-select`
-// refuses a raw <select> and a direct @base-ui/react/select import.
-//
-//   <Select.Root items={ITEMS} value={value} onValueChange={choose}>
-//     <Select.Trigger aria-label="Layout">
-//       <Select.Value placeholder="Choose a layout" />
-//     </Select.Trigger>
-//     <Select.Popup>
-//       {ITEMS.map((item) => (
-//         <Select.Item key={item.value} value={item.value}>
-//           {item.label}
-//         </Select.Item>
-//       ))}
-//     </Select.Popup>
-//   </Select.Root>
-//
-// The parts keep the Base UI names and props. Trigger adds the caret, and
-// Popup adds the Portal, Positioner, List and scroll arrows, so that no page
-// places them itself. `<Select.ItemsPopup items={ITEMS} />` is the Popup of a
-// plain list of the same items. Pass `items` (value and label pairs) to Root, so that
-// Value shows the label of the chosen item, not its value. Browser journeys
-// find a trigger by its role and name or by
-// `.pantry-select-trigger[data-name="…"]` (the Root's name), read its value in
-// `data-value`, and find an item by `.pantry-select-item[data-value="…"]`.
-//
-// A long list that a person finds by name is `<Select.Search>`: the same
-// trigger and popup, with a search field above the list. It is one part,
-// because it has no item markup of its own:
-//
-//   <Select.Search
-//     items={ITEMS}
-//     value={value}
-//     onValueChange={choose}
-//     aria-label="Product"
-//     placeholder="Choose a product"
-//     searchPlaceholder="Search products…"
-//     emptyLabel="No product has this name."
-//   />
-//
-// In a form, give `name` and `defaultValue` in place of `value`: the form
-// submits the chosen value. An item with `disabled` stays in the list with
-// the "Unavailable" note, and nobody can choose it.
-
 const SelectName = React.createContext<string | undefined>(undefined);
 
 function Root<Value, Multiple extends boolean | undefined = false>(
@@ -76,12 +31,6 @@ function Root<Value, Multiple extends boolean | undefined = false>(
   );
 }
 
-/**
- * `size="sm"` is for dense panels. `variant="ghost"` is for a toolbar or a
- * table cell: no box until hover, and a smaller caret. `variant="swatch"` is
- * a round 28px button that shows only its children (a colour or a picture of
- * the value) and no caret; name the value in its `aria-label`.
- */
 function Trigger({
   className,
   size = "default",
@@ -207,10 +156,6 @@ function Item({
   );
 }
 
-/**
- * The popup of a plain list: one item for each value and label pair, the
- * same pairs that Root takes as `items`.
- */
 function ItemsPopup(
   props: Readonly<{
     items: readonly Readonly<{ value: string; label: React.ReactNode }>[];
@@ -266,16 +211,9 @@ function Separator({
 type SearchItem = Readonly<{
   value: string;
   label: string;
-  /** Shown with the "Unavailable" note, never chosen. */
   disabled?: boolean;
 }>;
 
-/**
- * The dropdown of a long list: the trigger shows the label of the value, and
- * the popup has a search field above the items. The list shows the items
- * whose label contains the typed text. Give `value` and `onValueChange`, or
- * `defaultValue` alone; with `name`, a form submits the chosen value.
- */
 function Search({
   items,
   value,
@@ -300,24 +238,19 @@ function Search({
   value?: string | null;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
-  /** The text of the trigger when no value is chosen. */
   placeholder: string;
   searchPlaceholder: string;
-  /** The text of the list when no label contains the typed text. */
   emptyLabel: string;
   className?: string;
   size?: "sm" | "default";
   variant?: "default" | "ghost";
   disabled?: boolean;
-  /** The id of the trigger, for a <label htmlFor>. */
   id?: string;
   name?: string;
   invalid?: boolean;
-  /** A quiet part under the list, such as how to find a missing item. */
   footer?: React.ReactNode;
   "aria-label"?: string;
   "aria-describedby"?: string;
-  /** In a cell of a `SheetGrid`: the place of the trigger and its keys. */
   cell?: Readonly<{
     row: number;
     column: string;

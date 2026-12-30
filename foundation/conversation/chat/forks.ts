@@ -280,7 +280,6 @@ export async function bindCompletedChatHistory(
   };
 }
 
-/** The largest prepared fork: its history and its conversation, in bytes. */
 const FORK_HISTORY_BYTES = 1_800_000;
 
 export async function forkChat(
@@ -529,7 +528,6 @@ export async function forkChat(
     };
   } catch (error) {
     const code = error instanceof Error ? error.message : "chat_fork_failed";
-    // A transport/storage interruption preserves the receipt for the same retry.
     if (!code.startsWith("chat_") && !code.startsWith("attachment_"))
       throw error;
     await db
@@ -566,8 +564,6 @@ export async function materializeForkHistory(
   bindings: readonly ChatHistoryBinding[],
   inherited: ChatForkHistory,
 ): Promise<ChatForkHistory> {
-  // Each finished turn is read together, and the turns of one Session share
-  // one Actor resolution, so a long chat waits for one Actor wake.
   const actors = new Map<
     string,
     Promise<Result<SessionActorStub, ActorResolutionError>>
@@ -633,13 +629,6 @@ function turnFlowBindings(turn: ChatForkHistory): ChatForkHistory["bindings"] {
   return turn.bindings;
 }
 
-/**
- * The history that a Case inherits: the copy of the fork that it continues,
- * or the earlier turns of its chat after the chat went cold (Plan 112). One
- * D1 batch, and one archive read for a cold chat. The history of a cold
- * fork holds the chat that the fork copied, so its source stays `fork`,
- * and a turn needs the Case context read as before the move.
- */
 export async function readInheritedChatHistory(
   env: Env,
   placement: OrganisationExecutionScope,
@@ -685,7 +674,6 @@ export async function readInheritedChatHistory(
   };
 }
 
-/** The history object of a cold chat, checked against its stored digest. */
 async function readColdChatHistoryObject(
   env: Pick<Env, "ARCHIVE">,
   row: unknown,
@@ -887,9 +875,7 @@ export async function listDerivedChats(
         title: row.title,
         sourceMessageId: row.sourceMessageId,
       });
-    } catch {
-      // A derived title is disclosed only while its inherited history is readable.
-    }
+    } catch {}
   }
   return visible;
 }
@@ -901,15 +887,6 @@ export async function authorizeForkHistoryAccess(
   destination: import("./disclosure-evidence").DisclosureDestination = {
     kind: "current",
   },
-  /**
-   * `own_private_chat`: the history is the person's own private chat, with
-   * no inherited history, and its turns read only its own Case, so the
-   * person reads it with no grant of the Case context read (Plan 90 D9).
-   * `earlier_turns`: the history is the earlier turns of the chat that the
-   * turn continues, after the chat went cold (Plan 112). A person who may
-   * write in the chat read them while it was warm, with no such grant.
-   * Each binding still meets the flow check.
-   */
   caseRead: "grant" | "own_private_chat" | "earlier_turns" = "grant",
 ): Promise<readonly string[]> {
   const organisationId = placement.organisationId;
@@ -988,7 +965,6 @@ export async function authorizeChatForkRead(
   authority: Variant<RequestAuthority, "control">,
 ): Promise<void> {
   if (conversation.lineage.kind === "original") return;
-  // `authorizeSideCaseChatRead` checks a side Case; this check would pass it.
   if (conversation.lineage.kind === "side_case")
     throw new Error("chat_lineage_unsupported");
   const identity = await deriveDirectCaseIdentities(

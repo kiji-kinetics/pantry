@@ -1,6 +1,3 @@
-// The Worker of the shop Mac journey (Plan 82 Phase 1B). Every /v1 request uses
-// production routing, through the Plan 81 fixture Worker, which also builds the
-// Organisation and signs a person in.
 import kitchen from "../plan-81/kitchen-worker";
 import { CAPABILITY_KEYS } from "../../foundation/authority/authorization/capability-catalogue";
 import { createAccessGrant } from "../../foundation/authority/data/access-grants";
@@ -16,13 +13,8 @@ export {
   CodeModePlatformGovernorActor,
 } from "../plan-81/kitchen-worker";
 
-/**
- * This fixture has no shop catalogue, so these names stand in for its products.
- * voice-control.test.ts covers the names that the catalogue gives.
- */
 const SHOP_TERMS = ["Kouign-amann", "Financier", "Canelé"];
 
-/** The stand-in for Workers AI: the provider process records each call and answers. */
 const FIXTURE_WORKERS_AI: NonNullable<Env["AI"]> = {
   async run(_model, inputs) {
     const response = await fetch("https://shop-voice-fixture.internal/ai", {
@@ -36,7 +28,6 @@ const FIXTURE_WORKERS_AI: NonNullable<Env["AI"]> = {
   },
 };
 
-/** Owners may let the agent stage a setup change, for a spoken approval's card. */
 async function allowProposals(
   env: Env,
   seeded: Readonly<{ organisationId: OrganisationId }>,
@@ -63,7 +54,6 @@ async function allowProposals(
   return seeded;
 }
 
-/** The full Portal reads the receipt of the activation that the fixture names. */
 async function recordActivation(
   env: Env,
   seeded: Readonly<{ organisationId: OrganisationId }>,
@@ -110,7 +100,6 @@ export default {
           await recordActivation(env, await response.json()),
         ),
       );
-    // The Mac's prompt and the Portal's text check read the same names (Plan 82C D1).
     const readsVocabulary =
       url.pathname === "/v1/voice-macs/vocabulary" ||
       /^\/v1\/control\/organisations\/[^/]+\/voice\/vocabulary$/u.test(
@@ -120,11 +109,6 @@ export default {
   },
 };
 
-/**
- * A shop with no catalogue answers with the agent's names only, and a failed
- * source answers 503. Both get the stand-in product names after them. A refusal
- * such as `voice_disabled` stays as it is.
- */
 async function withShopTerms(response: Response): Promise<Response> {
   if (response.status === 503) return Response.json({ terms: SHOP_TERMS });
   if (!response.ok) return response;

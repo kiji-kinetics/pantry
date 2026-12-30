@@ -4,33 +4,17 @@ import { pkceChallenge } from "@kiji-kinetics/connections/provider-adapters/auth
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 
-// "Sign in with ChatGPT" for agents of other companies (Plan 74B): OpenAI's
-// public route that lets the ChatGPT plan pay for requests to
-// api.openai.com. pi-ai 1.1.0 implements it for a local CLI and keeps it
-// internal, so Pantry owns its own copy. Each token request takes the
-// `providerFetch` of the model exit Worker (Plan 73).
 const AUTHORIZE_URL = "https://auth.openai.com/api/accounts/authorize";
 const TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token";
 const RESOURCE = "https://api.openai.com/v1";
-/** The first sign-in registers a client; OpenAI returns its issued id. */
 const DYNAMIC_CLIENT_ID = "dynamic_agent_client";
 const AGENT_NAME = "Kiji Sous Chef";
 const DIRECT_TOKEN_SCOPE = "chatgpt.tokens.use.direct";
 const SCOPE = `openid profile email offline_access resource.invoke ${DIRECT_TOKEN_SCOPE}`;
-/**
- * OpenAI accepts a loopback callback only. Nothing listens there: the
- * person copies the address of the page that does not load into Portal.
- */
 const CHATGPT_AGENT_REDIRECT_URI = "http://127.0.0.1:1455/auth/callback";
 const JWT_AUTH_CLAIM = "https://api.openai.com/auth";
 const MAX_PASTED_ADDRESS_LENGTH = 8_192;
 
-/**
- * One open sign-in. `clientId` is the issued client of an earlier sign-in
- * of this organisation, or null for the first one. `hostId` names Pantry's
- * deployment for this organisation and stays the same across sign-ins.
- * `authorizationUrl` is the address that the person opens.
- */
 export type ChatGptAgentSignIn = Readonly<{
   authorizationUrl: string;
   state: string;
@@ -40,19 +24,16 @@ export type ChatGptAgentSignIn = Readonly<{
   hostId: string;
 }>;
 
-/** The tokens of one sign-in and the client that OpenAI issued for it. */
 export type ChatGptAgentProfile = Readonly<{
   clientId: string;
   hostId: string;
   idToken: string;
   accessToken: string;
   refreshToken: string;
-  /** When the access token expires, in Unix milliseconds. */
   expiresAt: number;
   scopes: readonly string[];
 }>;
 
-/** What an earlier sign-in of the organisation lets a new one reuse. */
 export type ChatGptAgentReuse = Pick<
   ChatGptAgentProfile,
   "clientId" | "hostId" | "idToken"
@@ -72,7 +53,6 @@ type ChatGptAgentTokenError = Readonly<{
     | "chatgpt_oauth_scope_missing";
 }>;
 
-/** Start a sign-in and build the address that the person opens. */
 export async function startChatGptAgentSignIn(
   reuse: ChatGptAgentReuse | null,
 ): Promise<Readonly<{ signIn: ChatGptAgentSignIn }>> {
@@ -86,7 +66,6 @@ export async function startChatGptAgentSignIn(
   const url = new URL(AUTHORIZE_URL);
   url.search = new URLSearchParams({
     client_id: signIn.clientId ?? DYNAMIC_CLIENT_ID,
-    // A known client skips the account and consent screens.
     ...(reuse === null
       ? { agent_name_hint: AGENT_NAME }
       : { id_token_hint: reuse.idToken }),
@@ -103,10 +82,6 @@ export async function startChatGptAgentSignIn(
   return { signIn: { ...signIn, authorizationUrl: url.toString() } };
 }
 
-/**
- * The code and the client in the address that the person pasted. The
- * address must be the callback of this sign-in, with its state.
- */
 export function parseChatGptAgentCallback(
   pasted: unknown,
   signIn: ChatGptAgentSignIn,
@@ -134,8 +109,6 @@ export function parseChatGptAgentCallback(
     return { ok: false, error: { code: "chatgpt_sign_in_denied" } };
   const code = url.searchParams.get("code");
   if (code === null || code.length === 0) return invalid;
-  // A new registration names its client. A later sign-in may omit it, and
-  // must not name another one.
   const named = url.searchParams.get("client_id")?.trim() || null;
   const clientId = named ?? signIn.clientId;
   if (clientId === null) return invalid;
@@ -144,7 +117,6 @@ export function parseChatGptAgentCallback(
   return { ok: true, value: { code, clientId } };
 }
 
-/** Exchange the code once, for the client that OpenAI issued. */
 export async function exchangeChatGptAgentCode(
   providerFetch: typeof fetch,
   signIn: ChatGptAgentSignIn,
@@ -159,9 +131,6 @@ export async function exchangeChatGptAgentCode(
     resource: RESOURCE,
   });
   if (!tokens.ok) return tokens;
-  // The ID token must answer this sign-in. It came straight from OpenAI's
-  // token endpoint over TLS, so Pantry reads its claims without a signature
-  // check, as pi-ai does.
   const idToken = tokens.value.idToken;
   if (idToken === null || jwtClaims(idToken)?.nonce !== signIn.nonce)
     return unavailable();
@@ -179,11 +148,6 @@ export async function exchangeChatGptAgentCode(
   };
 }
 
-/**
- * Exchange the refresh token once. OpenAI rotates the refresh token, so the
- * caller must hold the connection's refresh lease and must never repeat an
- * exchange whose answer it did not read.
- */
 export async function refreshChatGptAgentProfile(
   providerFetch: typeof fetch,
   profile: ChatGptAgentProfile,
@@ -208,7 +172,6 @@ export async function refreshChatGptAgentProfile(
   };
 }
 
-/** The ChatGPT plan that the ID token names, if it names one. */
 export function chatGptAgentPlanType(
   profile: ChatGptAgentProfile,
 ): string | null {
@@ -309,12 +272,10 @@ async function requestTokens(
     status = response.status;
     raw = parseJsonOrNull(await response.text());
   } catch {
-    // Token response bodies hold credentials. Do not expose or log them.
     return unavailable();
   } finally {
     deadline.end();
   }
-  // OpenAI answers a used, expired or revoked grant with a 4xx OAuth error.
   if (
     status >= 400 &&
     status < 500 &&

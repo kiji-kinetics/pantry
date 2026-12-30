@@ -105,7 +105,6 @@ function vaultAad(
   return textEncoder.encode(`${organisationId}:${handle}:${keyVersion}`);
 }
 
-/** Standard base64, as a Result for the vault's parsers. */
 export function parseBase64(
   value: string,
 ): Result<Uint8Array, { readonly code: "invalid_base64" }> {

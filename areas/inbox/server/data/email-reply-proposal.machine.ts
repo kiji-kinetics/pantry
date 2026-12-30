@@ -1,13 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One version of an email reply proposal (Refactor 15). The Case owns the
- * lifecycle in `case_email_proposal`; the Portal queue's
- * `email_reply_proposal` row is a copy that the projection moves only by a
- * move that this machine allows, and only forward in version order. No move
- * returns to an earlier state, so a stored state orders the writes of one
- * version.
- */
 export const EMAIL_REPLY_PROPOSAL_MACHINE = {
   name: "email_reply_proposal",
   owner: "areas/inbox/server/actors/case-inbox/email-proposals.ts",

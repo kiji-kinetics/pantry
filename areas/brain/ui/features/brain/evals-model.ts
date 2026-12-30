@@ -23,7 +23,6 @@ import { TIMELINE_MESSAGES } from "@kiji-kinetics/area-brain-contract/ui/feature
 import { brainMessages } from "./brain-messages";
 import { endedLabel } from "./model";
 
-/** The words of an Eval, its runs and their results. */
 const MESSAGES = defineMessages({
   en: {
     reviewed: "Reviewed",
@@ -159,7 +158,6 @@ export function outcomeLabel(outcome: EvalReplyOutcome): string {
   return messages().outcome[outcome];
 }
 
-/** One criterion in words a reviewer can check. */
 export function criterionLabel(criterion: EvalCriterion): string {
   switch (criterion.kind) {
     case "outcome":
@@ -173,9 +171,7 @@ export function criterionLabel(criterion: EvalCriterion): string {
   }
 }
 
-/** When the scenario's message arrives, in the scenario's own time zone. */
 export function arrivalLabel(message: EvalScenario["message"]): string {
-  // English keeps the day before the month, as in "Tue 13 Oct 2026".
   const local = new Intl.DateTimeFormat(
     portalLanguage() === "en" ? "en-GB" : portalLocale(),
     {
@@ -208,7 +204,6 @@ export function configurationLabel(kind: EvalConfiguration["kind"]): string {
   return messages().configuration[kind];
 }
 
-/** How one task ended, as a chip. Only an assessed task passes or fails. */
 export function taskStatus(task: EvalTaskResult | null): StatusChipStatus {
   const words = messages();
   if (task === null) return { kind: "neutral", label: words.notRun };
@@ -232,7 +227,6 @@ export function taskStatus(task: EvalTaskResult | null): StatusChipStatus {
   }
 }
 
-/** Why a task has no verdict, or null when it has one. */
 export function taskNote(task: EvalTaskResult | null): string | null {
   if (task === null) return null;
   const words = messages();
@@ -286,7 +280,6 @@ export function progressLabel(run: EvalRunProgress): string {
   return messages().progress(done, run.tasks.length);
 }
 
-/** One sentence on how a configuration did on one route. */
 export function verdictSentence(
   run: EvalRunResult,
   configuration: EvalConfiguration["kind"],

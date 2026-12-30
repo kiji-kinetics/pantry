@@ -5,8 +5,6 @@ import { createLocalProxyProcess } from "./local-proxy.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const siteLinkColor = "1;38;5;214";
-// The shop link opens the live pâtisserie site. The local café and store
-// routes still run for the browser journeys, so they are left off the list.
 const localSites = [
   { label: "Shop", url: "https://shop.kiji.sh" },
   { label: "Portal", url: "https://localhost:3003" },

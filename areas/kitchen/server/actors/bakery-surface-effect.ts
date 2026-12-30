@@ -65,11 +65,6 @@ const SURFACE_SIMULATION_TTL_MS = 150_000;
 const SURFACE_EFFECT_POLL_MS = 50;
 const SURFACE_EFFECT_RETRY_MS = 1_000;
 const SURFACE_EFFECT_RECOVERY_LIMIT = 32;
-/**
- * A settled or uncertain effect whose Portal projection fails this many
- * times is quarantined. The retries back off from 1 s to 15 minutes, so the
- * last one comes about 45 minutes after the first failure.
- */
 const SURFACE_EFFECT_REPAIR_ATTEMPTS = 12;
 const SURFACE_EFFECT_MAX_BACKOFF_MS = 15 * 60_000;
 const SURFACE_TIMELINE_PAGE_LIMIT = 100;
@@ -77,11 +72,6 @@ const SURFACE_TIMELINE_PAGE_LIMIT = 100;
 type SurfaceEffectState = MachineState<typeof BAKERY_SURFACE_EFFECT_MACHINE>;
 type SurfaceEffectEvent = MachineEvent<typeof BAKERY_SURFACE_EFFECT_MACHINE>;
 
-/**
- * The Session alarm pass that recovers surface effects
- * (`reconcileBakerySurfaceEffects`), as the machine's `due` exits name it.
- */
-/** The rows of `actor_outbox` that hold surface effects. */
 const SURFACE_ROWS = BAKERY_SURFACE_EFFECT_MACHINE.store.rows;
 
 const SURFACE_EFFECT_PASS = {
@@ -89,10 +79,6 @@ const SURFACE_EFFECT_PASS = {
   initial: "dispatching",
 } as const satisfies Readonly<{ name: string; initial: SurfaceEffectState }>;
 
-/**
- * The state after `event`, or null when the machine refuses the move. Every
- * write of `state_kind` below goes through it.
- */
 function surfaceMove(
   from: SurfaceEffectState,
   event: SurfaceEffectEvent,
@@ -188,7 +174,6 @@ export type BakerySurfaceEffectDispatch = Readonly<{
   receipt: BakerySurfaceReceiptV1;
 }>;
 
-/** The Session defines the answer, because its RPC method returns it. */
 export type BakerySurfaceEffectSettlement = PageEffectSettlement;
 
 export async function resumeBakerySurfaceEffect(input: {
@@ -223,7 +208,6 @@ export async function resumeBakerySurfaceEffect(input: {
     stored.request.effect.command.kind !== input.commandKind
   )
     throw new Error("surface_effect_conflict");
-  // Accepted call IDs are immutable; recovery retains the originally dispatched target.
   return {
     kind: "dispatched",
     result: await dispatchBakerySurfaceEffect({
@@ -241,12 +225,6 @@ export async function resumeBakerySurfaceEffect(input: {
   };
 }
 
-/**
- * Rebind receipt collection after the canonical recovery transition fences
- * the old lease. Only a dispatching effect waits for a receipt. A row that
- * does not parse keeps the fenced lease: recovery quarantines it, and it
- * cannot stop the turn from resuming.
- */
 export function rebindBakerySurfaceRecovery(
   sql: SqlStorage,
   previous: HarnessTurnLease,
@@ -303,10 +281,6 @@ export async function dispatchBakerySurfaceEffect(input: {
   readonly callId: string;
   readonly command: BakerySurfaceEffectV1["command"];
   readonly now?: number;
-  /**
-   * Tells the user's chat pages that the effect waits, so the browser reads
-   * it at once (Plan 87 phase 3). The browser's poll stays the fallback.
-   */
   readonly announce?: () => void;
 }): Promise<BakerySurfaceEffectDispatch> {
   const now = input.now ?? Date.now();
@@ -430,7 +404,6 @@ export async function settleBakerySurfaceEffect(input: {
   readonly db: OrganisationDatabase;
   readonly storage: DurableObjectStorage;
   readonly organisationId: OrganisationId;
-  /** The receipt as the page sent it. This function parses it first. */
   readonly receipt: unknown;
   readonly now?: () => number;
 }): Promise<BakerySurfaceEffectSettlement> {
@@ -505,8 +478,6 @@ export async function reconcileBakerySurfaceEffects(input: {
   readonly now?: number;
 }): Promise<void> {
   const now = input.now ?? Date.now();
-  // A quarantined effect is terminal and never a candidate. A row whose
-  // repair failed waits for its backoff, so it cannot hold the page.
   const candidates = input.storage.sql
     .exec<SurfaceOutboxRow>(
       `SELECT effect_id AS effectId, organisation_id AS organisationId,
@@ -585,8 +556,6 @@ export async function reconcileBakerySurfaceEffects(input: {
       await publishSurfaceDelivery(input.db, stored.request);
       markSurfacePublished(input.storage.sql, row.effectId, now);
     } catch {
-      // A live dispatch retries until its deadline ends it. A settled or
-      // uncertain effect counts the failed repair and backs off.
       if (row.stateKind === "dispatching")
         retryAt = Math.min(retryAt ?? Infinity, now + SURFACE_EFFECT_RETRY_MS);
       else
@@ -1251,22 +1220,10 @@ function markSurfaceProjectionComplete(
   );
 }
 
-/**
- * The time a surface effect is due for recovery: at once, or after the
- * backoff of its failed repairs (1 s, doubled, at most 15 minutes).
- */
 const SURFACE_REPAIR_DUE = `(CASE WHEN recovery_attempts = 0 THEN 0
   ELSE updated_at + min(${SURFACE_EFFECT_MAX_BACKOFF_MS},
     ${SURFACE_EFFECT_RETRY_MS} << (recovery_attempts - 1)) END)`;
 
-/**
- * Moves a surface effect that recovery cannot use to the terminal
- * `quarantined` state. A dispatching effect reads as uncertain, so
- * a turn that waits for it ends; a settled or uncertain effect keeps its
- * evidence. The write compares the state that recovery read. A page delivery
- * that still waits as dispatching ends as uncertain too, with its timeline
- * event, so the page is not offered it again.
- */
 async function quarantineSurfaceEffect(
   sql: SqlStorage,
   db: OrganisationDatabase,
@@ -1302,11 +1259,6 @@ async function quarantineSurfaceEffect(
   await endQuarantinedSurfaceDelivery(db, row, now);
 }
 
-/**
- * Ends the page delivery of a quarantined effect as uncertain when it still
- * waits as dispatching. The Session's quarantine stands when D1 refuses: a
- * delivery whose deadline passed is no longer offered to the page.
- */
 async function endQuarantinedSurfaceDelivery(
   db: OrganisationDatabase,
   row: SurfaceOutboxRow,
@@ -1345,10 +1297,6 @@ async function endQuarantinedSurfaceDelivery(
   }
 }
 
-/**
- * Counts one failed repair of a settled or uncertain effect. The row moves to
- * the end of the recovery order, and the last allowed failure quarantines it.
- */
 async function recordSurfaceRepairFailure(
   sql: SqlStorage,
   db: OrganisationDatabase,
@@ -1379,7 +1327,6 @@ async function recordSurfaceRepairFailure(
   );
 }
 
-/** The earliest time that a settled or uncertain effect may retry its repair. */
 function nextSurfaceRepairAt(sql: SqlStorage): number | null {
   const row = sql
     .exec<{ dueAt: number | null }>(
@@ -1523,9 +1470,6 @@ function projectionMatchesState(
   );
 }
 
-// A standalone attempt adopts its browser request, then its preview (+2). A
-// scheduled first step also adopts one before its candidate (+2); a
-// continuation's request is already bound, so only the candidate changes it.
 function simulationEpoch(
   command: Variant<BakerySurfaceEffectV1["command"], "simulate_workcell">,
   epoch: number,
@@ -1536,7 +1480,6 @@ function simulationEpoch(
     : epoch === target + 2;
 }
 
-/** The page, the record, the tab and the filter that the agent asked for. */
 function showsOpenedPage(
   { page, recordId, tab, filter = "" }: PortalNavigationCommand,
   { surface, record, place }: SurfaceObservationV2,
@@ -1545,15 +1488,10 @@ function showsOpenedPage(
     surface === page &&
     (recordId === undefined || record?.id === recordId) &&
     (tab === undefined || place?.tab === tab) &&
-    // An empty filter shows everything, and a page can keep a named filter.
     (filter === "" || place?.filter === filter)
   );
 }
 
-/**
- * A page command's receipt names the page instance that the command targeted
- * and shows it as the browser captured it after the command (Plan 87).
- */
 function pageReceiptIsValid(
   command: SurfacePageCommandV1,
   receipt: BakerySurfaceReceiptV1,
@@ -1566,10 +1504,8 @@ function pageReceiptIsValid(
   const captured =
     observation.capturedAt >= deadlineAt - SURFACE_EFFECT_TTL_MS &&
     observation.capturedAt <= now + SURFACE_EFFECT_TTL_MS;
-  // A navigation names no page instance: it answers with the page it opened.
   if (command.surface === PORTAL_SURFACE)
     return captured && showsOpenedPage(command.command, observation);
-  // A read of the screen names the page by its instance alone.
   return (
     captured &&
     (command.surface === SCREEN_SURFACE ||
@@ -1863,8 +1799,6 @@ async function validReceiptForStoredCommand(
         ) &&
         sameJson(context.active.pendingEdit.edits, effect.command.edits)
       );
-    // A shift run recalculates from 06:00: a new draft revision, playback
-    // reset and paused, and no proposal left to apply.
     case "run_shift":
       return (
         result.output.kind === "surface" &&
@@ -1882,8 +1816,6 @@ async function validReceiptForStoredCommand(
         context.active.selection.kind === effect.command.selection.kind &&
         context.active.selection.id === effect.command.selection.id
       );
-    // Rotate 90° snaps to a quarter turn and turns once; the run follows the
-    // new layout.
     case "rotate_equipment": {
       const applianceId = effect.command.applianceId;
       const rotated =
@@ -1969,7 +1901,6 @@ async function validReceiptForStoredCommand(
             : true)
       );
     }
-    // Compare shifts resets playback to 06:00 on the chosen run.
     case "compare_shift":
       return (
         result.output.kind === "surface" &&
@@ -1997,8 +1928,6 @@ async function validReceiptForStoredCommand(
         sameJson(result.output.manifest, context.active.scenarioSaveProposal)
       );
     case "simulate_workcell":
-      // A scheduled step's result waits as a production candidate for the
-      // exact operation; a first step adopts a new browser request first.
       if (effect.command.schemaVersion === 2)
         return (
           result.output.kind === "simulation" &&
@@ -2056,8 +1985,6 @@ async function validReceiptForStoredCommand(
           context.active.faults,
         )
       );
-    // Draft edits and previews keep the run and its epoch; each changes the
-    // draft the digest named.
     case "edit_production":
       if (effect.command.edit.kind === "prepare_replacement") {
         const active = context.active;
@@ -2092,9 +2019,6 @@ async function validReceiptForStoredCommand(
         context.active.draft.preview.planFingerprint !==
           context.active.planFingerprint
       );
-    // Applying starts the previewed run on the next epoch. Over accepted
-    // results, the operator's replacement review of that preview opens
-    // instead, and the run stays on its epoch.
     case "apply_production": {
       const active = context.active;
       if (
@@ -2122,7 +2046,6 @@ async function validReceiptForStoredCommand(
         replacement.currentResults > 0
       );
     }
-    // The catalog opens the financier production run.
     case "start_production":
       return (
         result.output.kind === "surface" && context.active.kind === "production"
@@ -2156,8 +2079,6 @@ async function validReceiptForStoredCommand(
   }
 }
 
-// A baker or prerequisite change shows on its tray; the other edits show as a
-// changed plan fingerprint.
 function rehearsalEditVisible(
   edit: Exclude<
     BakeryRehearsalEdit,
@@ -2194,8 +2115,6 @@ function rehearsalEditVisible(
   }
 }
 
-// Each draft edit shows on the tray or task it changes; discarding shows the
-// applied run as the draft's preview.
 function productionEditVisible(
   edit: Exclude<BakeryProductionEdit, { kind: "prepare_replacement" }>,
   draft: BakerySurfaceProductionDraft,

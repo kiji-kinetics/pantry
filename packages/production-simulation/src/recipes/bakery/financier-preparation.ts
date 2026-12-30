@@ -60,7 +60,6 @@ type Preparation = Readonly<{
   revision: number;
   evidence: "assumed";
   flavour: FinancierFlavour;
-  /** Weighing order: the shared base, then the flavour's mix-ins. */
   order: readonly Ingredient[];
   ingredients: Readonly<Partial<Record<Ingredient, MaterialQuantity>>>;
   brownedButter: MaterialQuantity;
@@ -124,8 +123,6 @@ function parsePreparation(raw: unknown): Preparation {
     clean: duration(durations.clean),
     "put-away": duration(durations["put-away"]),
   };
-  // Synthetic quantities balance exactly. Measured discrepancies need a later
-  // observation boundary; they cannot silently become an assumed process loss.
   d.requireValue(r.measurementDifferenceMg === 0);
   const travel = duration(r.travelSeconds);
   const arrivals = d.array(r.arrivalsSeconds, arrival);
@@ -559,11 +556,6 @@ function preparationArrival(time: LogicalTime) {
   return { time, quantity: 1 };
 }
 
-/**
- * Admits a synthetic preparation fragment once, then uses the shared engine.
- * Quantities are integer milligrams. All process values are explicit assumptions.
- * It creates intermediate batter, with no bake result or saleable output.
- */
 export async function compileFinancierPreparation(
   raw: unknown,
 ): Promise<Result<CompiledScenario, FinancierPreparationProblem>> {

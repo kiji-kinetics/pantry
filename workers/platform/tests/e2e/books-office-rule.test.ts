@@ -1,15 +1,3 @@
-// Plan 110: the office rule of the receipt photos (事務処理規程). With no
-// rule, a receipt photo stays the original only within about 7 business days
-// of its date: the photo of a receipt of three weeks ago is a copy, and the
-// photo of today's receipt is the original. The owner asks the chat agent for
-// the rule; the card names the business and the two people, nothing changes
-// until a person confirms it, and an operator cannot confirm it or adopt the
-// rule on the page. After the owner confirms, the rule is a document of the
-// books whose text names them, and its first day is today in Tokyo. The rule
-// does not reach back: the photo of three weeks ago stays a copy. A new
-// version from the Documents sheet keeps the first day, and the same names
-// again keep no new version. The engine journey proves the business cycle
-// with a fixed clock (ledger-engine.test.ts).
 import { expect, it } from "vitest";
 import { parseLedgerDocumentList } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksDocumentView } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -20,9 +8,13 @@ import {
   books,
   booksDate,
   confirm,
+  confirmOlderCard,
   documentFile,
   draftOf,
+  month,
   photo,
+  postedEntry,
+  setUpBooks,
   view,
 } from "./books-support";
 import {
@@ -91,9 +83,6 @@ it(
     const before = await view(fixture, owner);
     expect(before.state === "set_up" && before.officeRule).toBeNull();
 
-    // 1. With no rule, the photo of a receipt of three weeks ago (more than
-    //    7 business days) is a copy; the photo of today's receipt is the
-    //    original. Both photos are large enough.
     const photoOf = async (bookDate: string, salt: number, memo: string) => {
       const row = draftOf(
         (
@@ -126,7 +115,6 @@ it(
       today: "original",
     });
 
-    // 2. An operator cannot adopt the rule on the page.
     const byOperator = await books(
       fixture,
       operator,
@@ -136,9 +124,6 @@ it(
     );
     expect(byOperator.status).not.toBe(200);
 
-    // 3. The owner asks the agent for the rule. The card names the business
-    //    and the two people; nothing changes until a person confirms it, and
-    //    the operator cannot confirm it.
     const journey = installScriptedModel({
       ADOPTRULE: {
         tool: "ledger_office_rule_adopt",
@@ -182,11 +167,19 @@ it(
     expect(cardConfirmed.body).toMatchObject({ outcome: { changed: true } });
     await agentKnowsTheEnd(owner, chat);
 
-    // 4. The rule is a document of the books from today in Tokyo. Its text
-    //    names the business and the two people, and the input period of
-    //    the business cycle. The rule does not reach back.
     const adopted = await ruleOf(fixture, owner);
     expect(adopted?.fromDate).toBe(today);
+    const sameNames = await books(
+      fixture,
+      owner,
+      "POST",
+      "/office-rule",
+      NAMES,
+    );
+    expect(sameNames.body).toMatchObject({
+      documentId: adopted?.documentId,
+      changed: false,
+    });
     const firstText = await ruleText(fixture, owner, adopted?.documentId);
     const startLine = `この規程は、${year}年${month}月${day}日から施行する。`;
     for (const line of [
@@ -202,9 +195,6 @@ it(
     expect(await markOf(fixture, owner, oldPhoto)).toBe("copy late");
     expect(await markOf(fixture, owner, todayPhoto)).toBe("original");
 
-    // 5. A new version from the Documents sheet, with a new person for the
-    //    photos, keeps the first day. The same names again keep no third
-    //    version. Both versions are documents of the books.
     const newNames = { ...NAMES, operator: "Mio Kato" };
     const revised = await books(
       fixture,
@@ -262,7 +252,6 @@ it(
   },
 );
 
-/** The mark of a document and its reasons, as one string. */
 async function markOf(
   fixture: MemoryFixture,
   person: Member,
@@ -274,14 +263,12 @@ async function markOf(
   return [parsed.value.mark, ...parsed.value.copyReasons].join(" ");
 }
 
-/** The office rule that the Books page shows. */
 async function ruleOf(fixture: MemoryFixture, person: Member) {
   const books = await view(fixture, person);
   if (books.state !== "set_up") throw new Error("The books are not set up.");
   return books.officeRule;
 }
 
-/** The text of a version of the rule, as the page downloads it. */
 async function ruleText(
   fixture: MemoryFixture,
   person: Member,
@@ -297,3 +284,62 @@ async function ruleText(
     await file.arrayBuffer(),
   );
 }
+
+it(
+  "finishes a card from before the operations one time when the first answer of the books is lost",
+  { timeout: 120_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const owner = fixture.author;
+    await setUpBooks({ ...fixture, owner });
+    const today = booksDate();
+    const posted = await books(fixture, owner, "POST", "/entries", {
+      bookDate: today,
+      memo: "Rent",
+      counterparty: "Tsubame Estate",
+      lines: [
+        { accountCode: "rent", side: "debit", amount: 150_000 },
+        { accountCode: "ordinary_deposits", side: "credit", amount: 150_000 },
+      ],
+    });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(200);
+    const entry = await postedEntry(fixture, owner, posted.body);
+
+    const settled = {
+      ok: true,
+      value: { draft: { state: "settled", receiptCode: "accepted" } },
+    };
+    const entries = async () =>
+      (await month(fixture, owner, today.slice(0, 7))).entries.length;
+    const before = await entries();
+    const reverseAgain = await confirmOlderCard(
+      fixture,
+      owner,
+      {
+        family: "ledger_entry_reverse",
+        reversal: {
+          entryId: entry.entryId,
+          entryBookDate: today,
+          entryMemo: "Rent",
+          entryTotalText: "¥150,000",
+          reason: "Paid twice by mistake",
+        },
+      },
+      "/reverse",
+    );
+    expect(await entries()).toBe(before + 1);
+    expect(await reverseAgain()).toMatchObject(settled);
+    expect(await entries()).toBe(before + 1);
+
+    const adoptAgain = await confirmOlderCard(
+      fixture,
+      owner,
+      { family: "books_office_rule", change: { ...NAMES, revision: false } },
+      "/documents",
+    );
+    const adopted = await ruleOf(fixture, owner);
+    expect(adopted?.fromDate).toBe(today);
+    expect(await adoptAgain()).toMatchObject(settled);
+    expect(await ruleOf(fixture, owner)).toEqual(adopted);
+  },
+);

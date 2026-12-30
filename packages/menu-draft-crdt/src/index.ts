@@ -106,16 +106,11 @@ const MENU_STATE_LIMIT = 768 * 1024;
 export const MENU_UPDATE_LIMIT = MENU_STATE_LIMIT;
 export const MENU_STATE_VECTOR_LIMIT = 64 * 1024;
 
-/** The text fields of a menu item that a translation can have. */
 type MenuItemTextField = "displayName" | "description";
 const ITEM_TEXT_FIELDS: readonly MenuItemTextField[] = ["displayName", "description"];
 const TITLE_FIELDS: readonly "title"[] = ["title"];
 const NAME_FIELDS: readonly "name"[] = ["name"];
 
-/**
- * A read gives `translations` only for a record that has a translation in
- * one of the menu's languages.
- */
 export type MenuSection = Readonly<{
   id: string;
   title: string;
@@ -129,17 +124,9 @@ export type MenuItem = Readonly<{
   displayName: string;
   description: string;
   placement: MenuItemPlacement;
-  /**
-   * Plan 108: the item's option groups, in order. A read gives them only
-   * when the draft holds options (`optionGroups`).
-   */
   optionGroupIds?: readonly string[];
   translations?: MenuTranslations<MenuItemTextField>;
 }>;
-/**
- * `sourceLanguage` is the language in which people write the menu; absent
- * until a person names it. `languages` are its translations (Plan 103).
- */
 export type MenuDraftSnapshot = Readonly<{
   title: string;
   sourceLanguage?: MenuLanguage | null;
@@ -147,14 +134,9 @@ export type MenuDraftSnapshot = Readonly<{
   translations?: MenuTranslations<"title">;
   sections: readonly MenuSection[];
   items: readonly MenuItem[];
-  /**
-   * Plan 108: the option groups, after the first option edit or the import
-   * of the live options. A draft without them publishes the live options.
-   */
   optionGroups?: readonly MenuOptionGroup[];
 }>;
 
-/** One source text of a menu, which a translation translates. */
 export type MenuTextTarget =
   | Readonly<{ kind: "menu_title" }>
   | Readonly<{ kind: "section_title"; sectionId: string }>
@@ -163,14 +145,12 @@ export type MenuTextTarget =
   | Readonly<{ kind: "option_group_name"; groupId: string }>
   | Readonly<{ kind: "option_name"; groupId: string; optionId: string }>;
 
-/** A translation to write; an empty text deletes the translation. */
 export type MenuTranslationWrite = Readonly<{
   target: MenuTextTarget;
   language: MenuLanguage;
   text: string;
 }>;
 
-/** A source text of the menu with its translation in each menu language. */
 export type MenuText = Readonly<{
   target: MenuTextTarget;
   source: string;
@@ -180,7 +160,6 @@ export type MenuPresenceSelection =
   | Readonly<{ kind: "section"; sectionId: string }>
   | Readonly<{ kind: "item"; itemId: string }>;
 
-/** The document's own failures, beside the failures of an encoding. */
 const FAILURES = [
   "invalid_document_shape",
   "collection_limit",
@@ -244,8 +223,6 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     items.sort(compareMenuItems);
     const menu = this.doc.getMap("menu");
     const { sourceLanguage, languages } = readMenuLanguages(menu);
-    // A menu in one language reads as before Plan 103: no language keys. A
-    // draft without options reads as before Plan 108: no option keys.
     const options = optionsInDraft(menu);
     const groups = this.doc.getMap("optionGroups");
     return {
@@ -264,11 +241,6 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     };
   }
 
-  /**
-   * Names the source language and the translation languages. A change of
-   * the source language moves each text (see `swapSourceLanguage`); a
-   * removed language loses its translations.
-   */
   setLanguages(
     sourceLanguage: MenuLanguage,
     languages: readonly MenuLanguage[],
@@ -279,7 +251,6 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     return this.mutate(setMenuLanguages.bind(null, sourceLanguage, languages));
   }
 
-  /** Writes translations in one change; each language must be on the menu. */
   translate(
     writes: readonly MenuTranslationWrite[],
     by: MenuTranslationAuthor,
@@ -287,10 +258,6 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     return this.mutate(writeMenuTranslations.bind(null, writes, by));
   }
 
-  /**
-   * A person checks a translation: it then counts as the person's, and as
-   * current for the source text as it is now.
-   */
   confirmTranslation(
     target: MenuTextTarget,
     language: MenuLanguage,
@@ -328,7 +295,6 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     return this.mutate(deleteMenuItem.bind(null, itemId));
   }
 
-  /** Plan 108: a new option group, with no options yet. */
   addOptionGroup(group: MenuOptionGroupInput): MenuDraftCrdtResult<MenuDraftUpdate> {
     return this.mutate(addOptionGroup.bind(null, group));
   }
@@ -337,7 +303,6 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     return this.mutate(editOptionGroup.bind(null, groupId, change));
   }
 
-  /** Deletes a group and its link from every item. */
   deleteOptionGroup(groupId: string): MenuDraftCrdtResult<MenuDraftUpdate> {
     return this.mutate(deleteOptionGroup.bind(null, groupId));
   }
@@ -354,12 +319,10 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     return this.mutate(deleteOption.bind(null, groupId, optionId));
   }
 
-  /** The option groups of an item, in the order that a guest sees them. */
   setItemOptionGroups(itemId: string, groupIds: readonly string[]): MenuDraftCrdtResult<MenuDraftUpdate> {
     return this.mutate(setItemOptionGroups.bind(null, itemId, groupIds));
   }
 
-  /** Plan 108 phase 3: the whole stock effect of an option; [] means none. */
   setOptionStock(
     groupId: string,
     optionId: string,
@@ -368,16 +331,10 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     return this.mutate(setOptionStock.bind(null, groupId, optionId, stock));
   }
 
-  /**
-   * Plan 108: the live options of the shop, in one change: the import of D4
-   * into a draft that has no options yet, or the one-time stock fill of a
-   * draft of phase 2. Null when it changes nothing.
-   */
   takeLiveOptions(live: MenuOptionImport): MenuDraftCrdtResult<MenuDraftUpdate | null> {
     return this.mutateIfChanged(takeLiveOptions.bind(null, live));
   }
 
-  /** Whether the draft waits for the live options; else no read of them is necessary. */
   needsLiveOptions(): boolean {
     return needsLiveOptions(this.doc.getMap("menu"));
   }
@@ -452,7 +409,6 @@ function deleteMenuItem(itemId: string, doc: Y.Doc): MenuDraftCrdtResult<null> {
   return success(null);
 }
 
-/** The check of the content. The shared document checks the roots first. */
 function validateDocument(doc: Y.Doc): MenuDraftCrdtResult<null> {
   const menu = doc.getMap("menu");
   if (!validText(menu.get("title")) || !validMenuMap(menu)) return failure("invalid_document_shape");
@@ -470,12 +426,6 @@ function validateDocument(doc: Y.Doc): MenuDraftCrdtResult<null> {
   return checkDocumentSize(doc, ENCODING_LIMITS);
 }
 
-/**
- * The menu map: its title, its languages when an owner named them, and the
- * title's translations. A translation key for a language that the menu no
- * longer has stays valid: two people can change the languages and a
- * translation at the same time.
- */
 function validMenuMap(menu: Y.Map<unknown>): boolean {
   const source = menu.get("sourceLanguage");
   if (source !== undefined && !isStoredMenuLanguage(source)) return false;
@@ -583,7 +533,6 @@ function withSectionTranslations(
     : section;
 }
 
-/** `{ translations }` when a record has one, else nothing. */
 function withTranslations<Field extends string>(
   translations: MenuTranslations<Field>,
 ): Readonly<{ translations?: MenuTranslations<Field> }> {
@@ -601,7 +550,6 @@ function withItemTranslations(
     : item;
 }
 
-/** An item with the groups that it links and that the draft still holds. */
 function withOptionGroupIds(doc: Y.Doc, groups: Y.Map<unknown>, item: MenuItem): MenuItem {
   const record = doc.getMap("items").get(item.id);
   return record instanceof Y.Map
@@ -609,7 +557,6 @@ function withOptionGroupIds(doc: Y.Doc, groups: Y.Map<unknown>, item: MenuItem):
     : item;
 }
 
-/** Each translatable record of the document with its text fields. */
 function translatableRecords(
   doc: Y.Doc,
 ): readonly Readonly<{ record: Y.Map<unknown>; fields: readonly string[] }>[] {
@@ -660,7 +607,6 @@ function writeSourceText(record: Y.Map<unknown>, field: string, text: string): v
   else record.set(field, text);
 }
 
-/** The record and field of a target, or null when the menu has no such text. */
 function targetField(
   doc: Y.Doc,
   target: MenuTextTarget,
@@ -740,10 +686,6 @@ function confirmMenuTranslation(
   return success(null);
 }
 
-/**
- * Every source text of a read menu with its translations: the title, then
- * each section title, then each item's name and description.
- */
 export function menuTexts(draft: MenuDraftSnapshot): readonly MenuText[] {
   const texts: MenuText[] = [
     { target: { kind: "menu_title" }, source: draft.title, translations: byLanguage(draft.translations, "title") },
@@ -767,7 +709,6 @@ export function menuTexts(draft: MenuDraftSnapshot): readonly MenuText[] {
       translations: byLanguage(item.translations, "description"),
     });
   }
-  // Plan 108: the option group names and the option names, after the items.
   for (const group of draft.optionGroups ?? []) {
     texts.push({
       target: { kind: "option_group_name", groupId: group.id },
@@ -797,11 +738,6 @@ function byLanguage<Field extends string>(
   return result;
 }
 
-/**
- * For each translation language, how many texts a reader sees in the source
- * language: a translation is missing or outdated. An empty text counts for
- * no language.
- */
 export function sourceTextCounts(
   draft: MenuDraftSnapshot,
 ): Readonly<Partial<Record<MenuLanguage, number>>> {

@@ -40,9 +40,6 @@ type Rejection = Variant<CaseProjectResult, "rejected">["code"];
 type StoredCasePlacement = CaseProjectView &
   Readonly<{ filedAt: number; conversationId: ConversationId | null }>;
 
-// The caller is an administrator of the Organisation: the route requires it.
-// That is the authority over a Case its source admitted. A Case that a chat
-// presents is read under that chat's own access instead.
 export async function readCaseProject(
   execution: OrganisationExecutionScope,
   scope: ProjectAccessScope,
@@ -62,9 +59,6 @@ export async function readCaseProject(
   return casePlacementView(stored);
 }
 
-// Files a Case in another Project. The Case, its Actor and its source binding
-// stay the same; only the association and its revision change. A move grants
-// the handling agent nothing.
 export async function moveCase(
   execution: OrganisationExecutionScope,
   userId: UserId,
@@ -97,12 +91,8 @@ export async function moveCase(
   const toDefault =
     (await readDefaultProjectId(db, scope.organisationId)) ===
     command.projectId;
-  // What the actor must hold over the Case, checked again in the statement
-  // that accepts the move.
   let holds: Readonly<{ sql: string; bindings: readonly (string | number)[] }>;
   if (stored.conversationId === null) {
-    // A Case its source admitted moves into a shared Project its mover may
-    // edit, or back to the default. A personal Project would hide it.
     if (
       !toDefault &&
       (destination === null ||
@@ -123,11 +113,8 @@ export async function moveCase(
     );
     const chat = await authorizeConversation(db, scope, stored.conversationId);
     if (chat === null) return rejected("case_not_found");
-    // A canvas chat belongs to its document and stays where it was filed.
     if (chat.access.kind === "workspace_canvas")
       return rejected("case_destination_unavailable");
-    // Moving a shared chat changes who reads it. That takes the sharing
-    // command and its disclosure review.
     if (chat.access.kind === "shared")
       return rejected("case_move_requires_audience_review");
     if (chat.execution.kind === "active") return rejected("case_running");
@@ -141,8 +128,6 @@ export async function moveCase(
       return rejected("case_work_unfinished");
     if (!toDefault && destination === null)
       return rejected("case_destination_unavailable");
-    // The chat's revision fences the state read above: a turn that fails or
-    // a message queued since then refuses the move as a conflict.
     holds = {
       sql: `EXISTS (SELECT 1 FROM portal_conversation c
           WHERE c.organisation_id = cp.organisation_id AND c.case_id = cp.case_id
@@ -205,7 +190,6 @@ export async function moveCase(
          WHERE organisation_id = ? AND case_id = ? AND ${RECEIPT_OPEN}`,
       )
       .bind(command.projectId, now, scope.organisationId, caseId, ...open),
-    // A chat's readers fetch it again under its new Project.
     db
       .prepare(
         `UPDATE portal_conversation SET revision = revision + 1
@@ -245,9 +229,6 @@ export async function moveCase(
   );
 }
 
-// The Cases filed in a Project that this reader may know of: the chats they
-// can open and, as an administrator, the Cases a source admitted. Another
-// member's private chat is absent, from the list and from its length.
 export async function listProjectCases(
   execution: OrganisationExecutionScope,
   scope: ProjectAccessScope,
@@ -275,7 +256,6 @@ export async function listProjectCases(
     .all<Record<string, unknown>>();
   const entries: ProjectCaseEntry[] = [];
   for (const row of rows.results) entries.push(parsePlacementRow(row));
-  // Recheck after the query so a concurrent revocation cannot return the list.
   return (await authorizeProject(db, scope, projectId, "read")) === null
     ? null
     : entries;
@@ -343,8 +323,6 @@ async function readReceipt(
   if (row === null) return null;
   if (row.command_digest !== digest || typeof row.case_id !== "string")
     return rejected("case_operation_conflict");
-  // The receipt answers that the move was accepted. Where the Case is now is
-  // read live: it may have moved again since.
   const current = await execution.database
     .prepare(
       `SELECT cp.case_id, cp.project_id, cp.revision, cp.origin_kind, cp.updated_at, NULL AS conversation_id

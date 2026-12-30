@@ -1,6 +1,3 @@
-// What the Kitchen journeys in Slack share: the Organisation of the Slack
-// fixture made active, the role of the Slack person, a browser's upload of
-// physics summaries, and the value of a tool output.
 import { exports } from "cloudflare:workers";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { commerceHeaders } from "./commerce-support";

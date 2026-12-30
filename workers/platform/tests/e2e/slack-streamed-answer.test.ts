@@ -32,9 +32,6 @@ it(
   "keeps the partial answer when the person stops the stream, and posts nothing more",
   keepsPartialAnswerAfterStop,
 );
-// Last: a refused delivery leaves a retry alarm pending at teardown. A second
-// such case in this file crashes the runtime, so the case that withholds the
-// whole answer has its own file.
 it(
   "stops a streamed answer with a notice when the requester's authority changes mid-answer",
   withholdsRestAfterMidAnswerChange,
@@ -48,7 +45,6 @@ async function streamsWholeAnswer(): Promise<void> {
   network.use(model.handler, slack.handler);
   await askInSlack("Ev57STREAMWHOLE");
 
-  // The thread shows the first part while the model still writes.
   await expect
     .poll(() => slack.methods().includes("chat.startStream"), {
       timeout: 20_000,
@@ -103,8 +99,6 @@ async function withholdsRestAfterMidAnswerChange(): Promise<void> {
     })
     .toBe(true);
 
-  // The thread keeps the parts released before the change, then a notice.
-  // The rest of the answer never reaches Slack.
   const shown = slack.streamedText();
   expect(shown.length).toBeGreaterThan(0);
   expect(shown.length).toBeLessThan(ANSWER.length);
@@ -134,8 +128,6 @@ async function postsFullAnswerAfterLostAppend(): Promise<void> {
     .toBe(true);
   const methods = slack.methods();
   const appends = methods.filter((method) => method === "chat.appendStream");
-  // The append whose answer was lost is the only one. Its text is not sent
-  // again in the stream.
   expect(appends).toHaveLength(1);
   const stop = slack.calls.find((call) => call.method === "chat.stopStream");
   expect(String(stop?.body.markdown_text)).toContain("could not finish");
@@ -154,8 +146,6 @@ async function postsFullAnswerAfterLostAppend(): Promise<void> {
 async function holdsTokenAfterReleasedBearer(): Promise<void> {
   const fixture = await installSlackActorFixture();
   const slack = slackStreamSimulator();
-  // The first part is long enough to leave at once and ends with "Bearer".
-  // The token comes in the next part.
   const token = "eyJhbGciOiJIUzI1NiJ9AbCdEfGhIjKlMnOp";
   const model = slowModel([
     `${ANSWER_PARTS.slice(0, 4).join("")}Send this header with the request: Authorization: Bearer\n`,
@@ -201,6 +191,5 @@ async function keepsPartialAnswerAfterStop(): Promise<void> {
       { timeout: 20_000 },
     )
     .toEqual([slack.streamTs()]);
-  // The refused append is the last call: no stop, no notice, no full post.
   expect(slack.methods()).toEqual(["chat.startStream", "chat.appendStream"]);
 }

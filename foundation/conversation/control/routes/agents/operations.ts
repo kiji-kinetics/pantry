@@ -24,13 +24,6 @@ import {
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * Operator-initiated manual agent run (plan 30 phase 4). Follows the
- * handleCaseCommand precedent: control authority, human principal, and the
- * direct-case path — plus the same assignment pin the cue and schedule paths
- * record, so lineage, grants, and the governance budget cap are identical.
- * Replay protection comes from the surrounding control-mutation boundary.
- */
 export async function handleAgentOperationRevisions(
   request: Request,
   env: Env,
@@ -109,8 +102,6 @@ export async function handleAgentOperations(
   if (admitted instanceof Response) return admitted;
   const { boundary, scope, user: identity } = admitted;
   const now = Date.now();
-  // The same runner a confirmed Slack draft uses, so the two surfaces cannot
-  // carry out a command differently.
   const applied = await runAgentOperation({
     env,
     scope: authorized.executionScope,

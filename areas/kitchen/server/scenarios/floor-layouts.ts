@@ -10,14 +10,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * Plan 107 (Phase 2): Tenant floor layouts backed by regional D1
- * (`kitchen_floor_layout`) and content-addressed R2 (`bakery-layouts/<orgId>/<digest>`).
- * Registered in `KITCHEN_PURGE_ENTRIES` and `PURGE_R2_PREFIXES`.
- */
-
-// Each refusal that the Simulator shows has its Japanese in
-// `KITCHEN_SCENARIO_TEXTS` (Plan 101). The mark changes no text.
 const kitchenScenarioText = KITCHEN_SCENARIO_TEXTS.text;
 
 const MAX_FLOOR_LAYOUT_BYTES = 512 * 1024;
@@ -116,7 +108,6 @@ export async function readFloorLayout(
   return { summary: mapSummary(row), document: parsed.value };
 }
 
-/** A save. `changed` false: the store had this document, and no revision is new. */
 export type SavedFloorLayout = StoredFloorLayout &
   Readonly<{ changed: boolean }>;
 
@@ -130,12 +121,6 @@ export type FloorLayoutDeleteError = Readonly<{
   message: string;
 }>;
 
-/**
- * Deletes one floor layout at the revision that the caller saw: its row and
- * the body of its current revision. A layout that a saved scenario names is
- * refused, with the titles of those scenarios, so no scenario points at a
- * floor that is gone. A job that checked the layout keeps its recording.
- */
 export async function deleteFloorLayout(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
@@ -227,8 +212,6 @@ export async function deleteFloorLayout(
       },
     };
   }
-  // The body is addressed by its digest, and the digest covers the layout id,
-  // so no other layout names it.
   await env.ARCHIVE.delete(
     bakeryLayoutPrefix(organisationId) + row.current_digest,
   );
@@ -361,7 +344,6 @@ export async function saveFloorLayout(
     };
   }
 
-  // The same document again writes nothing: no revision is new.
   if (existing.current_digest === digest)
     return {
       ok: true,

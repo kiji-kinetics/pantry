@@ -1,19 +1,3 @@
-// Pantry calls Commerce as an installed app (Plan 76 phase 2). Each request
-// carries Pantry's installation token for the request's merchant. The token is
-// derived from the operator token and the organisation that Pantry acts for,
-// so a request for another organisation's merchant is refused. A merchant
-// with no Pantry installation yet gets one on its first request, and one whose
-// installation lacks a newer scope gets it again; Commerce refuses that
-// install unless the merchant belongs to the same organisation.
-//
-// An operator's install after a revoke gives the installation a random nonce
-// (Refactor 15), so the derived token stays refused. When Commerce refuses
-// it, Pantry reads the token of its active installation for the same
-// organisation and keeps it in memory. A revoked installation has no token,
-// so an uninstall keeps Pantry out; Pantry never installs itself again.
-//
-// The operator token stays for the routes that only the operator may call:
-// merchant provisioning and the payment authorities.
 import { isRecord } from "@kiji-kinetics/std";
 import {
   COMMERCE_API_SCOPES,
@@ -25,20 +9,14 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { PANTRY_COMMERCE_APP_ID } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 
-/**
- * Whom a Platform client acts for: the operator (provisioning and payment
- * authorities only) or one organisation, through Pantry's installation.
- */
 export type CommerceCaller =
   | Readonly<{ kind: "operator" }>
   | Readonly<{
       kind: "organisation";
       organisationId: string;
-      /** The member who acts, named on each receipt (Plan 80 step 3). */
       actor?: string;
     }>;
 
-/** The client settings for `caller`, or null when Commerce is not configured. */
 export function commerceClientConfig(
   env: Readonly<{
     COMMERCE_BASE_URL?: string;
@@ -81,11 +59,6 @@ type CommerceFetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
-/**
- * The credential and fetch for a client that acts for one organisation, and
- * the member who acts, when one does (Plan 80 step 3): Commerce names them
- * on each receipt.
- */
 export function pantryCommerceAccess(
   operatorToken: string,
   organisationId: string,
@@ -105,7 +78,6 @@ export function pantryCommerceAccess(
         merchantId,
         externalReference: organisationId,
       }),
-    // The clients send string or byte bodies, which can be sent again.
     fetch: async (input, init) => {
       const retry = input instanceof Request ? input.clone() : input;
       const response = await commerceFetch(input, init);
@@ -148,7 +120,6 @@ export function pantryCommerceAccess(
   };
 }
 
-/** A client of Commerce for `caller`, or null when Commerce is not configured. */
 export function createCommerceClient(
   env: Parameters<typeof commerceClientConfig>[0],
   fetcher: typeof fetch | undefined,
@@ -177,10 +148,6 @@ export function createCommerceEntityPlaneClient(
   }
 }
 
-/**
- * Installs Pantry on a merchant that Platform just provisioned, so its first
- * command needs no install round trip. Needs an operator client.
- */
 export async function installPantryCommerceApp(
   operator: CommerceAdminClient,
   organisationId: string,
@@ -198,10 +165,6 @@ export async function installPantryCommerceApp(
   return installed.ok;
 }
 
-/**
- * The tokens of installations made again after a revoke, by organisation and
- * merchant, for this isolate. A refused token is read again from Commerce.
- */
 const INSTALLATION_TOKENS = new Map<string, string>();
 const MAX_INSTALLATION_TOKENS = 256;
 
@@ -218,11 +181,6 @@ function readInstallationToken(
   );
 }
 
-/**
- * The token of Pantry's active installation on `merchant` for
- * `organisationId`, from the operator read; null when there is none, such as
- * after an uninstall, or when this Commerce has no such read.
- */
 async function readActiveInstallationToken(
   commerceFetch: CommerceFetch,
   origin: string,
@@ -258,7 +216,6 @@ async function readActiveInstallationToken(
   return body.token;
 }
 
-/** Whether Commerce refused the token itself, not a missing installation. */
 async function refusedToken(response: Response): Promise<boolean> {
   if (response.status !== 401) return false;
   try {
@@ -291,10 +248,6 @@ function withBearerToken(
   return [input, { ...init, headers }];
 }
 
-/**
- * Whether Pantry's installation is missing, or lacks a scope that a newer
- * Commerce added (Plan 80 step 3): installing again grants every scope.
- */
 async function needsInstall(response: Response): Promise<boolean> {
   try {
     const body: unknown = await response.clone().json();

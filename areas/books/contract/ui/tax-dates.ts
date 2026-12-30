@@ -1,9 +1,3 @@
-// The list of dates of the Books page (Plan 113, design 3). The choices that
-// change tax have fixed dates, and so have the returns. This file gives the
-// next ones from the calendar of the books and the rule table: each count of
-// months and each day of a year is a row there, with its source. The list is
-// calculated on read; it sends no message and stores nothing. A date that
-// has passed is not in the list.
 import { Type, type Static } from "typebox";
 
 import {
@@ -24,7 +18,6 @@ import {
 import { JP_TAX_RULES_2026 } from "./tax-rules-jp-2026.ts";
 import { taxRuleOn } from "./tax-rules.ts";
 
-/** The dates of the list; each has its row of the rule table. */
 export const BOOKS_TAX_DATES = [
   "blue_return_application",
   "director_pay_change",
@@ -41,7 +34,6 @@ export const BOOKS_TAX_DATES = [
 ] as const;
 type BooksTaxDateCode = (typeof BOOKS_TAX_DATES)[number];
 
-/** The row of the rule table that gives each date. */
 const DATE_RULES: Readonly<Record<BooksTaxDateCode, string>> = {
   blue_return_application: "corporate.blue_return.application_months",
   director_pay_change: "corporate.director_pay.change_window_months",
@@ -57,12 +49,6 @@ const DATE_RULES: Readonly<Record<BooksTaxDateCode, string>> = {
   depreciable_assets_return: "local.depreciable_assets.return_due_day",
 };
 
-/**
- * One date of the list. `year` is the business year that it belongs to, or
- * null for a date of the calendar year. `effect` is the yen that the choice
- * moves in the shop's books, where the books give a number; a negative
- * number is less tax.
- */
 const booksTaxDateSchema = StrictObject({
   code: literalUnion(BOOKS_TAX_DATES),
   date: ledgerDateSchema,
@@ -74,7 +60,6 @@ export type BooksTaxDate = Static<typeof booksTaxDateSchema>;
 
 const booksTaxDatesViewSchema = StrictObject({
   today: ledgerDateSchema,
-  /** The dates from today on, the next one first. */
   dates: Type.Array(booksTaxDateSchema),
 });
 export type BooksTaxDatesView = Static<typeof booksTaxDatesViewSchema>;
@@ -89,11 +74,6 @@ function monthAfter(month: string, count: number): string {
   return next;
 }
 
-/**
- * A due date on a Saturday or a Sunday moves to the Monday after it
- * (国税通則法 第10条第2項). A public holiday also moves it; the list does
- * not know the holidays.
- */
 function onWeekday(date: string): string {
   const day = new Date(`${date}T00:00:00Z`);
   const weekday = day.getUTCDay();
@@ -104,29 +84,14 @@ function onWeekday(date: string): string {
 
 type DateFacts = Readonly<{
   form: LedgerBooksForm;
-  /** True when the shop pays no consumption tax: it has no return. */
   exempt: boolean;
-  /**
-   * The month that the business began (the first month of the books when
-   * it began with them): the start of a new company.
-   */
   firstMonth: string;
-  /** The business year of today, and the year before it when the books have one. */
   current: LedgerBusinessYear;
   previous: LedgerBusinessYear | null;
   today: string;
-  /**
-   * The yen that the other method of the consumption tax would move in the
-   * books of this year so far, or null: the effect of the choice.
-   */
   methodEffect: number | null;
 }>;
 
-/**
- * The dates from today on, the next one first. A count of months runs from
- * the first day of a period, so its last day is the last day of a month: two
- * months after a year end of 31 March is 31 May.
- */
 export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
   const { form, current, previous, today } = facts;
   const dates: BooksTaxDate[] = [];
@@ -150,7 +115,6 @@ export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
       ruleKey: DATE_RULES[code],
     });
   };
-  /** A date that is `months` months from the first day of `month`. */
   const monthsFrom = (
     code: BooksTaxDateCode,
     ruleDate: string,
@@ -161,7 +125,6 @@ export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
     if (months !== undefined)
       add(code, ledgerLastDay(monthAfter(month, months - 1)), year);
   };
-  /** A day of each calendar year, such as 15 March: this year and the next. */
   const dayOfYear = (code: BooksTaxDateCode): void => {
     for (const offset of [0, 1]) {
       const calendarYear = Number(today.slice(0, 4)) + offset;
@@ -175,9 +138,6 @@ export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
   const start = ledgerBusinessStart(current);
   const yearStart = `${start}-01`;
   if (form === "company") {
-    // The first year of the books: the application comes three months from
-    // the start, or on the day before the first year end when that is
-    // earlier.
     if (start === facts.firstMonth) {
       const months = value("blue_return_application", yearStart);
       if (months !== undefined) {
@@ -208,8 +168,6 @@ export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
     dayOfYear("income_return");
     if (!facts.exempt) dayOfYear("sole_consumption_return");
   }
-  // The choice of the consumption tax method of the next period: the notice
-  // goes to the tax office before that period starts.
   add(
     "consumption_method_choice",
     ledgerLastDay(current.lastMonth),

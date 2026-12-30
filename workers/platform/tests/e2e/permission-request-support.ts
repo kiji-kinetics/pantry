@@ -12,7 +12,6 @@ import {
 } from "./access-route-support";
 import { commerceHeaders } from "./commerce-support";
 
-/** The permission request that a Slack notice links to. */
 export function requestIdIn(
   messages: readonly Record<string, string>[],
 ): string {
@@ -40,7 +39,6 @@ export async function readRequest(
   return body;
 }
 
-/** The requests that wait, as the Portal's pending list reads them. */
 export async function readPendingRequests(
   organisationId: string,
   session: IssuedControlSession,
@@ -71,11 +69,6 @@ export function decide(
   );
 }
 
-/**
- * Allow as the Portal prompt does: turn on each item's capability that is
- * off, read the request again, add the grant of each item that is not
- * granted, then decide.
- */
 export async function allowAsPortal(
   organisationId: string,
   session: IssuedControlSession,
@@ -121,11 +114,6 @@ function requestItem(raw: unknown): RequestItem {
   };
 }
 
-/**
- * The notice links to the Portal by the Organisation's and its default
- * workspace's handles. The Slack fixture's identifiers are not valid handles,
- * so a journey gives them handles, as onboarding does.
- */
 export async function givePortalHandles(
   organisationId: OrganisationId,
 ): Promise<void> {

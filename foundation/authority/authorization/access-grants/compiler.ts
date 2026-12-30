@@ -185,10 +185,6 @@ export function compileSelectedGrantSet(
   };
 }
 
-/**
- * Why a selected grant may not be compiled for an authority: it is of another
- * Organisation, it is not active, or its subject is not the authority.
- */
 export function selectedGrantError(
   grant: AccessGrant,
   organisationId: OrganisationId,

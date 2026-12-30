@@ -1,20 +1,3 @@
-// The person asks about each page of the Portal from another page, and the
-// real model answers (Plan 200, section 9.3). For each of the 33 pages that
-// are not the chat there is one question in English, one in Japanese and one
-// about a record. The seed of the shop decides what each answer must hold.
-// 95 of 100 answers agree with the page, and no answer says that it does not
-// see what the page shows.
-//
-// Only Slack, Google, WhatsApp, Square and ChatGPT are simulated. The run is
-// skipped without PANTRY_PI_ACCEPTANCE_API_KEY. It costs money: run it at most
-// once a day (spec ENG-04). The model is in `vitest.e2e.config.ts`. The
-// answers go to `output/plan-200/page-questions-<shop>.json`.
-//
-// Run, from workers/platform:
-//   PANTRY_PI_ACCEPTANCE_API_KEY=<OpenRouter key> \
-//   ./node_modules/.bin/vitest run --config vitest.e2e.config.ts tests/e2e/chat-page-questions-live.test.ts
-// Add PANTRY_PAGE_QUESTIONS=orders,recipes.3 to ask a part of them, and
-// `-t "the office"` for one shop.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import type { PortalPage } from "@kiji-kinetics/control-api";
@@ -52,7 +35,6 @@ type AskedPage =
   | keyof ReturnType<typeof officeQuestions>
   | keyof typeof INBOX_QUESTIONS
   | keyof typeof CONNECTION_QUESTIONS;
-// A new page does not compile here before somebody asks about it.
 ({}) satisfies Record<Exclude<PortalPage, "chat" | AskedPage>, never>;
 
 const live = it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key");
@@ -126,7 +108,6 @@ async function slackFixture(): Promise<MemoryFixture> {
   return chatFixture(ORGANISATION_ID, await commerceClient("e2e-slack-owner"));
 }
 
-/** The day of the shop in Tokyo at that time. */
 function shopDay(at: string): string {
   return new Date(Date.parse(at) + 9 * 3_600_000).toISOString().slice(0, 10);
 }

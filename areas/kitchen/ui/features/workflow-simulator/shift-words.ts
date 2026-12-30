@@ -16,14 +16,6 @@ import {
   machineAttention,
 } from "@kiji-kinetics/production-simulation/simulator/demo";
 
-/*
- * The words of the bakery shift model in the Portal's language (Plan 101).
- * The model names its stations, steps and sub-steps in English, and the agent
- * and the journeys read that English. The Simulator shows the same values
- * through this file: English gives the model's own words, and Japanese gives
- * the words below. A value that the catalogue lacks keeps the model's words.
- */
-
 type Substep = ReturnType<typeof plan61ASubstepAt>;
 type SubstepText = Pick<
   Substep,
@@ -203,12 +195,10 @@ const CUSTOMER_WORDS = defineMessages({
   },
 });
 
-/** The words of the customers of the café in the scene, and of the scene. */
 export function customerWords(): (typeof CUSTOMER_WORDS)["en"] {
   return CUSTOMER_WORDS[portalLanguage()];
 }
 
-/** What a customer in the room does, in the page language. */
 export function customerStatusText(
   status: CustomerStatus,
   channelLabel: string,
@@ -230,23 +220,19 @@ function shiftWords(): (typeof SHIFT_WORDS)["en"] {
   return SHIFT_WORDS[portalLanguage()];
 }
 
-/** The name of a station of the bakery shift. */
 export function stationName(id: StationId): string {
   return shiftWords().stations?.[id] ?? stationLabel(id);
 }
 
-/** "Batch A", or "Tray A" for a run of trays. */
 export function batchName(run: Pick<Run, "unit">, id: string): string {
   if (portalLanguage() === "en") return workName(run, id);
   return run.unit === "tray" ? `天板${id}` : shiftWords().batch(id);
 }
 
-/** What a batch or a task does at a time. */
 export function describeStep(snapshot: BatchSnapshot): string {
   return shiftWords().describe?.(snapshot) ?? describe(snapshot);
 }
 
-/** The sub-step of a task at a time, with its words. */
 export function substepAt(
   task: Parameters<typeof plan61ASubstepAt>[0],
   time: number,
@@ -254,7 +240,6 @@ export function substepAt(
   return substepWords(plan61ASubstepAt(task, time));
 }
 
-/** A sub-step of the plan with its words in the Portal's language. */
 export function substepWords<
   Step extends Readonly<{ id: string } & SubstepText>,
 >(substep: Step): Step {
@@ -262,7 +247,6 @@ export function substepWords<
   return text === undefined ? substep : { ...substep, ...text };
 }
 
-/** Only what departs from a quiet station, or null when nothing does. */
 export function stationAttention(
   run: Run,
   id: StationId,
@@ -285,7 +269,6 @@ export function stationAttention(
     : null;
 }
 
-/** A station label's detail: what it holds, and a queue only when one waits. */
 export function stationLines(run: Run, id: StationId, time: number): string[] {
   const words = shiftWords();
   const status = machineAt(run, id, time);
@@ -298,17 +281,14 @@ export function stationLines(run: Run, id: StationId, time: number): string[] {
   return lines;
 }
 
-/** The size of a batch and when it is due. */
 export function batchSize(quantity: number, due: string): string {
   return shiftWords().pieces(quantity, due);
 }
 
-/** A worker with no task in hand. */
 export function freeWord(): string {
   return shiftWords().free;
 }
 
-/** A duration in minutes and seconds: "4m 30s", or "4分30秒". */
 export function durationText(seconds: number): string {
   return portalLanguage() === "en"
     ? duration(seconds)
@@ -320,7 +300,6 @@ export function durationJapanese(seconds: number): string {
   return `${Math.floor(rounded / 60)}分${rounded % 60}秒`;
 }
 
-/** `describe` of the model, in Japanese; null where the model's words stay. */
 function describeJapanese(snapshot: BatchSnapshot): string | null {
   const station = (id: StationId): string =>
     SHIFT_WORDS.ja.stations?.[id] ?? stationLabel(id);

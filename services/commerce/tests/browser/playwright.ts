@@ -1,8 +1,3 @@
-// Playwright for the browser journeys. It is no dependency of the workspace:
-// PLAYWRIGHT_MODULE names an installed one, and without it the journeys read
-// services/commerce/output/tools (git-ignored), where this makes one:
-//   npm install --prefix services/commerce/output/tools playwright@1.64.1
-//   services/commerce/output/tools/node_modules/.bin/playwright install chromium webkit
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 

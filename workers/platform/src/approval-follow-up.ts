@@ -2,11 +2,6 @@ import { startWhereAsked } from "@kiji-kinetics/conversation/actors/case/approva
 import type { CaseParts } from "@kiji-kinetics/conversation/actors/case/parts";
 import type { EventWakeStarter } from "@kiji-kinetics/operations/event-watch";
 
-/**
- * Starts the turn that tells an agent what became of its card: the approval
- * card of a commerce change, or the card of an operation. Each surface loads
- * on first use.
- */
 export const startApprovalFollowUp: CaseParts["approvalFollowUp"]["start"] =
   startWhereAsked({
     thread: async (...call) =>
@@ -19,7 +14,6 @@ export const startApprovalFollowUp: CaseParts["approvalFollowUp"]["start"] =
       ).startConversationApprovalFollowUp(...call),
   });
 
-/** Starts the turn that tells an agent about an event that its chat watches. */
 export const startEventWake: EventWakeStarter = startWhereAsked({
   thread: async (...call) =>
     (

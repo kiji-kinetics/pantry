@@ -16,11 +16,6 @@ import { requireOrganisationId } from "./test-ids";
 const ORGANISATION = requireOrganisationId("organisation_parity");
 const PORTAL = "https://portal.example/agents/agent_urk";
 
-/**
- * Every configuration command, once. The union is exhaustive over
- * `AgentOperationInput["kind"]`, so a new command with no entry here fails to
- * compile rather than shipping with a Portal control and no Slack route.
- */
 const EVERY_COMMAND: Readonly<
   Record<AgentOperationInput["kind"], AgentOperationInput>
 > = {
@@ -145,8 +140,6 @@ const EVERY_COMMAND: Readonly<
 
 describe("configuration surface parity", () => {
   it("shows the values that carry the risk, not just a label", () => {
-    // Approving a change to instructions or access from a one-line label is
-    // approving something unread.
     const publish = presentConfigurationCommand(
       operation({
         kind: "publish_agent_definition_revision",
@@ -192,18 +185,13 @@ describe("configuration surface parity", () => {
     );
     const code = previewCode(draft.commandDigest);
     expect(replyAcceptsDraft(`Activate update ${code}`, draft)).toBe(true);
-    // Case and punctuation are noise; the words and the code are not.
     expect(
       replyAcceptsDraft(`  activate update ${code.toLowerCase()}! `, draft),
     ).toBe(true);
     expect(replyAcceptsDraft("yes", draft)).toBe(false);
     expect(replyAcceptsDraft("ok do it", draft)).toBe(false);
-    // The right action without the code cannot accept: an operator replying
-    // to a preview they scrolled past would otherwise approve its replacement.
     expect(replyAcceptsDraft("Activate update", draft)).toBe(false);
-    // Nor the right action with another preview's code.
     expect(replyAcceptsDraft("Activate update ABC123", draft)).toBe(false);
-    // Nor the label of a different pending change.
     expect(replyAcceptsDraft(`Publish instructions ${code}`, draft)).toBe(
       false,
     );
@@ -212,7 +200,6 @@ describe("configuration surface parity", () => {
   });
 
   it("gives two changes of the same shape different codes", () => {
-    // Both render "Save limits"; only the code tells them apart.
     const budget = pendingDraft(
       operation(EVERY_COMMAND.configure_installation_governance),
     );
@@ -320,7 +307,6 @@ function pendingDraft(
   };
 }
 
-/** Every command in this file is agent configuration; the draft tags it. */
 function operation(command: AgentOperationInput): OperatorDraftCommand {
   return { family: "agent_operation", operation: command };
 }

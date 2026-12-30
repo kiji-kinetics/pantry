@@ -6,7 +6,6 @@ import type {
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
-/** The choices of a financier bake that the recipe form and the scenario form share. */
 export const FINANCIER_BAKE_CHOICES = defineMessages({
   en: {
     modeLabel: "Maruzen MBCO-4ME bake mode",

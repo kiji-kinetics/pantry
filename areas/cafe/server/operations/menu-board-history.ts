@@ -32,18 +32,9 @@ import {
 } from "./menu-board-edits";
 import { boardCommand } from "./menu-boards";
 
-/**
- * The versions and the translations of a menu board (CAFE-01), as operations
- * (FND-12). A restore and a translation are changes of the draft in the room
- * that people edit (FND-10): each has a record, and `menu_board.edit_undo`
- * takes it back. A saved version changes no draft.
- */
-
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 const VERSION_NAME_LIMIT = 80;
-/** One call writes at most this many translations. */
 const TRANSLATION_LIMIT = 200;
-/** A card of more translations than this gives the number of the others. */
 const MAX_FACT_TRANSLATIONS = 8;
 
 const boardId = Type.String({ pattern: RECORD_ID });
@@ -75,7 +66,6 @@ const VERSION_MISSING = {
 
 type BoardNow = Readonly<{ title: string; documentRevision: number }>;
 
-/** The board of now, or null when the shop has no such active board. */
 async function readBoard(
   context: OperationCardContext<Env>,
   id: string,
@@ -85,7 +75,6 @@ async function readBoard(
   return listed.value.boards.find((each) => each.boardId === id) ?? null;
 }
 
-// The title of a board is text of a person, so it is the value of the line.
 function boardFact(board: BoardNow): OperationFact {
   return { label: LABELS.board, before: null, after: board.title, written: true };
 }
@@ -119,7 +108,6 @@ export const menuBoardVersionSave = defineOperation({
       boardId,
       versionId: Type.String({ pattern: RECORD_ID }),
       documentRevision: Type.Integer({ minimum: 1 }),
-      /** False: an earlier run of this call saved the version. */
       saved: Type.Boolean(),
     },
     { additionalProperties: false },
@@ -145,13 +133,11 @@ export const menuBoardVersionSave = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The name goes into a list that each member reads.
   content: {
     scope: "menu-board:versions",
     reaches: "organisation",
     readers: "every_member",
   },
-  // No step takes a version away again.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -222,7 +208,6 @@ export const menuBoardVersionSave = defineOperation({
 
 const draftChangeSchema = Type.Object(
   {
-    /** The record of the change: menu_board_edit_undo takes it. */
     edit: Type.String({ pattern: DRAFT_EDIT_ID_PATTERN }),
     changed: Type.Boolean(),
     revision: Type.Integer({ minimum: 1 }),
@@ -263,13 +248,11 @@ export const menuBoardVersionRestore = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // Ids: the draft gets only what the board kept before.
   content: {
     scope: "menu-board:draft",
     reaches: "organisation",
     readers: "asker",
   },
-  // A change of the draft with a record: the undo takes it back.
   level: 1,
   repeat: "value",
   undo: {
@@ -298,7 +281,6 @@ export const menuBoardVersionRestore = defineOperation({
       facts: [
         boardFact(board),
         { label: LABELS.version, before: null, after: VERSION_KIND[version.kind] },
-        // The name of a version is text of a person.
         ...(version.label === ""
           ? []
           : [
@@ -361,7 +343,6 @@ type TranslationRefusal =
   | "menu_board_translation_invalid"
   | "menu_board_access_ended";
 
-/** The refusal of the room for a restore. */
 function restoreRefusal(
   error: RoomError,
 ): OperationRefused<RestoreRefusal> | Readonly<{ kind: "unavailable" }> {
@@ -374,7 +355,6 @@ function restoreRefusal(
   }
 }
 
-/** The refusal of the room for a list of translations. */
 function translationRefusal(
   error: RoomError,
 ): OperationRefused<TranslationRefusal> | Readonly<{ kind: "unavailable" }> {
@@ -392,7 +372,6 @@ function translationRefusal(
   }
 }
 
-/** Each text prop of a board element that a translation can name. */
 const BOARD_TEXT_PROPS = [
   ...new Set(Object.values(MENU_BOARD_TEXT_PROPS).flat()),
 ];
@@ -466,7 +445,6 @@ export const menuBoardTranslationWrite = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The texts go into a draft that each member reads.
   content: {
     scope: "menu-board:draft",
     reaches: "organisation",
@@ -515,7 +493,6 @@ export const menuBoardTranslationWrite = defineOperation({
   },
 });
 
-/** One line for each translation: its language, and its text as the value. */
 export function translationFacts(
   translations: readonly Readonly<{ language: string; text: string }>[],
 ): readonly OperationFact[] {

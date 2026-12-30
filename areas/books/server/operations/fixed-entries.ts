@@ -51,13 +51,6 @@ import {
   type SetUpBooks,
 } from "./parts";
 
-/**
- * The fixed entries of the books (Plan 110 phase 6, BKS-01), as operations
- * (FND-12): a new contract that the books post each month, its end, and the
- * post of the fixed entries of a month that has ended. A contract file goes
- * through the form of the Books page, which keeps its own route.
- */
-
 type Step = OperationCardContext<Env>;
 
 const FIXED_ENTRY_ID = Type.String({ pattern: "^fix_[0-9a-f]{32}$" });
@@ -102,7 +95,6 @@ const addInput = Type.Object(
 
 type AddInput = Static<typeof addInput>;
 
-/** The request of the Books page from the input: a null field is absent there. */
 function requestOf(input: AddInput): BooksFixedEntryRequest {
   return {
     kind: input.kind,
@@ -124,7 +116,6 @@ function requestOf(input: AddInput): BooksFixedEntryRequest {
   };
 }
 
-/** The checks of a new fixed entry that need no read of the books. */
 function addFault(input: AddInput): BooksRefusalCode | null {
   if (!parseBooksFixedEntryRequest(requestOf(input)).ok)
     return "books_request_invalid";
@@ -143,7 +134,6 @@ function addFault(input: AddInput): BooksRefusalCode | null {
     : "books_schedule_invalid";
 }
 
-/** The line of the bank that pays, as text of a person, or the refusal. */
 function bankFact(
   books: SetUpBooks,
   code: string | null,
@@ -187,10 +177,7 @@ export const booksFixedEntryAdd = defineOperation({
     capability: CAPABILITY_KEYS.booksSettingsChange,
     ...BOOKS_ROLES,
   },
-  // The name of the contract and the payee are text of a person.
   content: { ...JOURNAL_TEXT, scope: "books:settings" },
-  // Each later month posts from it, and the end of a fixed entry does not
-  // take an entry back that posted.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -271,7 +258,6 @@ const endInput = Type.Object(
 const endOutcome = Type.Object(
   {
     fixedEntryId: FIXED_ENTRY_ID,
-    /** The last month that posts; null when the fixed entry never posts. */
     endMonth: orNull(BOOK_MONTH),
   },
   { additionalProperties: false },
@@ -293,9 +279,7 @@ export const booksFixedEntryEnd = defineOperation({
     capability: CAPABILITY_KEYS.booksSettingsChange,
     ...BOOKS_ROLES,
   },
-  // An id and a month: the input holds no text.
   content: { ...JOURNAL_FACTS, scope: "books:settings" },
-  // No step starts an ended fixed entry again.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },

@@ -40,7 +40,6 @@ import {
 import { buildSpannerGroup } from "./physics-spanner-visuals.ts";
 import { floorPlanText } from "./floor-plan-messages.ts";
 
-// The Robot cell's instances, by their role in its two skills.
 const RACK = COLD_CELL.skills["table-to-rack"];
 const OVEN = COLD_CELL.skills["table-to-oven"];
 
@@ -93,7 +92,6 @@ export function samplePhysics(
     tool: interpolatePose(first.tool, next.tool, fraction),
     jaw: interpolatePose(first.jaw, next.jaw, fraction),
     tray: interpolatePose(first.tray, next.tray, fraction),
-    // A composed workcell: each carrier slot, and its articulated door.
     ...(carriers === undefined ? {} : { carriers }),
     ...(first.door === undefined
       ? {}
@@ -107,7 +105,6 @@ export function samplePhysics(
   };
 }
 
-/** Every index read by the binary search above is within the recording. */
 function sampleAt(
   samples: readonly PhysicsSample[],
   index: number,
@@ -158,16 +155,11 @@ export function setPhysicsPose(
   object.quaternion.set(pose[4], pose[5], pose[6], pose[3]);
 }
 
-/** A joint of a robot visual: the node that turns, and its axis. */
 export type RobotPivot = Readonly<{
   object: THREE.Object3D;
   axis: THREE.Vector3;
 }>;
 
-/**
- * Puts the display model of a robot into the group of its base, in a root
- * of the physics frame (Z up), and gives the pivot of each joint.
- */
 export function mountRobotVisual(
   base: THREE.Group,
   scene: THREE.Group,
@@ -181,13 +173,11 @@ export function mountRobotVisual(
     pivots.push({ object, axis: new THREE.Vector3(...joint.axis) });
   }
   enableModelShadows(scene);
-  // The GLB already uses Y-up, so undo that conversion inside the physics root.
   scene.rotation.x = Math.PI / 2;
   base.add(scene);
   return pivots;
 }
 
-/** Turns each joint of a mounted robot to its angle of a sample. */
 export function turnRobotJoints(
   pivots: readonly RobotPivot[],
   joints: JointAngles,
@@ -199,7 +189,6 @@ export function turnRobotJoints(
   }
 }
 
-/** Only this root converts Z-up physics into Three.js Y-up. */
 export class PhysicsModel {
   private replay: PhysicsSceneReplay;
   get recording(): PhysicsSceneReplay {
@@ -329,7 +318,6 @@ export class PhysicsModel {
       else parent = this.root;
       parent.add(mesh);
       if (item.body === "world") {
-        // World geometry belongs to the instance whose fixture names it.
         const resource = instanceForFixture("world", item.name);
         if (resource === RACK.destination)
           this.rackPositions.set(mesh, mesh.position.clone());
@@ -343,7 +331,6 @@ export class PhysicsModel {
     this.update(0);
   }
 
-  /** Live samples may change. Scene mappings remain those parsed at startup. */
   setPersistentMotion(motion: PersistentPhysicsMotion): void {
     const previous = this.replay;
     if (
@@ -761,7 +748,6 @@ export class PhysicsModel {
     this.root.updateMatrixWorld(true);
   }
 
-  /** Outline the recorded geometry. Contact points and force directions are absent. */
   showContactShapes(names: ReadonlySet<string>): number {
     for (const outline of this.contactOutlines.values())
       outline.visible = false;

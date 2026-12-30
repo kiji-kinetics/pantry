@@ -1,7 +1,3 @@
-/**
- * Kitchen shapes that the platform's control routes and the Portal share:
- * recipes, costs and margins, inventory receipts and production.
- */
 export {
   COST_COLUMN_LETTERS,
   COST_FORMULA_COLUMNS,

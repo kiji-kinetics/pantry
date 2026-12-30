@@ -363,7 +363,6 @@ export function parseCommerceMutationReceipt(
     return identityRefusal("receipt.signer.signature");
   const target = parseCommerceMutationTarget(receipt.target);
   if (!target.ok) return target;
-  // The browser Rust boundary returns serde Value maps in code-point key order.
   const normalized: unknown = JSON.parse(
     canonicalJsonByCodePoint({
       commandId,

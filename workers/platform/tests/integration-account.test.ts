@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
@@ -86,7 +85,6 @@ function integrationAccountLifecycleSuite(): void {
 
 async function revokedAuthorityRecoveryTest(): Promise<void> {
   const db = createMigratedDatabase();
-  // Finalizing a non-Slack account must not depend on Slack's storage.
   await db.prepare("DROP TABLE slack_organisation_connection").run();
   const owner = await upsertUser({
     db,

@@ -28,13 +28,7 @@ import {
   setStaffShifts,
 } from "../data/staff-roster";
 
-/**
- * The shifts and the people of the roster (Plan 102 phase 2), as operations
- * (FND-12).
- */
-
 const DATE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
-/** As many as one save of the page holds. */
 const MAX_DAYS = 2_000;
 
 const shiftsSchema = Type.Array(
@@ -68,7 +62,6 @@ const inputSchema = Type.Object(
 
 type RosterDay = Static<typeof inputSchema>["days"][number];
 
-/** What the store of the roster answers to a save that it does not take. */
 const SAVE_REFUSALS = {
   staff_roster_changed: {
     status: 409,
@@ -116,7 +109,6 @@ export const rosterShiftsSet = defineOperation({
       days: Type.Integer({ minimum: 1 }),
       shifts: Type.Integer({ minimum: 0 }),
       firstDate: Type.String({ pattern: DATE }),
-      /** The shifts before the change, in the order of the days. */
       replaced: Type.Array(shiftsSchema),
     },
     { additionalProperties: false },
@@ -150,14 +142,12 @@ export const rosterShiftsSet = defineOperation({
     role: "operator",
     readRole: "operator",
   },
-  // Ids, dates and minutes: the input holds no text.
   content: { scope: "roster:cafe", reaches: "organisation", readers: "asker" },
   level: 1,
   repeat: "value",
   undo: {
     kind: "operation",
     id: "roster.shifts_set",
-    // The days as they were, if nobody changed them since.
     input: ({ days }, { replaced }) => ({
       days: days.map(({ personId, date, shifts }, index) => ({
         personId,
@@ -177,7 +167,6 @@ export const rosterShiftsSet = defineOperation({
     );
     const facts = [
       ...shown.map((day, index): OperationFact => {
-        // The name of a person is text, so it is in the values of the card.
         const name = today[index]?.name ?? "?";
         return {
           label: { en: day.date, ja: day.date },
@@ -234,7 +223,6 @@ export const rosterShiftsSet = defineOperation({
   },
 });
 
-/** A card of more days than this gives the number of the others. */
 const MAX_FACT_DAYS = 40;
 
 function shiftsText(name: string, shifts: DayShifts): OperationFact["before"] {
@@ -260,14 +248,11 @@ function firstDate(days: readonly RosterDay[]): string {
   return days.map((day) => day.date).sort()[0] ?? "";
 }
 
-/** The Monday of a date: the week that the roster page shows. */
 function weekStart(date: string): string {
   return addShopDays(date, -shopWeekday(date));
 }
 
-/** As many people as one save of the page holds. */
 const MAX_PEOPLE = 200;
-/** A card of more people than this gives the number of the others. */
 const MAX_FACT_PEOPLE = 20;
 
 const peopleSchema = Type.Object(
@@ -275,7 +260,6 @@ const peopleSchema = Type.Object(
     people: Type.Array(
       Type.Object(
         {
-          // Null: a new person. Pantry makes the id.
           personId: orNull(Type.String({ pattern: STAFF_PERSON_ID_PATTERN })),
           before: orNull(staffDetailsSchema),
           after: staffDetailsSchema,
@@ -307,7 +291,6 @@ export const rosterPeopleSet = defineOperation({
   outcome: Type.Object(
     {
       changed: Type.Boolean(),
-      /** The id of each person, in the order of the call. */
       personIds: Type.Array(Type.String({ pattern: STAFF_PERSON_ID_PATTERN }), {
         maxItems: MAX_PEOPLE,
       }),
@@ -348,14 +331,11 @@ export const rosterPeopleSet = defineOperation({
     role: "operator",
     readRole: "operator",
   },
-  // A name and a role are text that the people of the roster page read.
   content: {
     scope: "roster:cafe",
     reaches: "organisation",
     readers: "every_member",
   },
-  // An archive removes the later shifts of the person, and no step gives
-  // them back.
   level: 2,
   repeat: "key",
   undo: { kind: "final" },
@@ -365,7 +345,6 @@ export const rosterPeopleSet = defineOperation({
     const shown = people.slice(0, MAX_FACT_PEOPLE);
     const facts = shown.flatMap(({ personId, after }): OperationFact[] => {
       const person = personId === null ? undefined : stored.get(personId);
-      // A name and a role are text, so they are in the values of the card.
       const line: OperationFact = {
         label:
           person === undefined ? PEOPLE_LABELS.added : PEOPLE_LABELS.person,
@@ -417,8 +396,6 @@ export const rosterPeopleSet = defineOperation({
     { scope, actor, now, key }: OperationContext<Env>,
     { people },
   ) => {
-    // A new person has the id of the call, so a second run of the call
-    // finds that person and writes nothing.
     const named = await Promise.all(
       people.map(async (change, index) => ({
         ...change,
@@ -460,7 +437,6 @@ function personText({
     : text;
 }
 
-/** `staff_` and a UUID from the key of the call and the place in its list. */
 async function newPersonId(key: string, index: number): Promise<string> {
   const hex = await sha256Hex(`${key}|${String(index)}`);
   return `staff_${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;

@@ -39,10 +39,6 @@ export type CueMutationAuthorization<TContext> = (
   message: CueQueueMessage,
 ) => Promise<CueMutationAuthorizationOutcome>;
 
-/**
- * Tells the cue's source that the queue is done with it: delivered, ignored
- * or dropped. A source that sends cues again stops sending this one.
- */
 export type CueSettlement<TContext> = (
   context: TContext,
   message: CueQueueMessage,
@@ -186,7 +182,6 @@ async function ackSettled<TContext>(
   try {
     await input.settle(input.deliveryContext, cue);
   } catch (error) {
-    // The source sends the cue again later; its claim answers as a duplicate.
     traceWarn("cue_queue.settle_failed", {
       requestId: cue.requestId,
       organisation_id: cue.event.organisationId,

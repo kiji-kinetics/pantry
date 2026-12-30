@@ -2,15 +2,6 @@ import React from "react";
 import { CrmTable, type CrmTableProps } from "./crm-table";
 import "./sheet-grid.css";
 
-/*
- * A spreadsheet on the shared table: dense cells that fill their column, an
- * edit field inside each cell, and the keys of a spreadsheet between cells. A
- * cell is a `.sheet-cell`; its control carries `data-sheet-row` and
- * `data-sheet-col`, and the moves stay inside the table of the cell. The
- * Costs & margins workbook and the recipe sheets of Kitchen use it.
- */
-
-/** A `CrmTable` drawn as a spreadsheet. */
 export function SheetGrid<Row>(props: CrmTableProps<Row>): React.ReactNode {
   return (
     <CrmTable
@@ -24,12 +15,6 @@ export function SheetGrid<Row>(props: CrmTableProps<Row>): React.ReactNode {
   );
 }
 
-/**
- * A cell that the arrow keys reach and that nobody types in: a computed
- * value, a bar or a share. `sheetKey` names the cell the same way on each
- * screen, such as the id of its record and its column, for the presence of
- * other people: the row index changes with a search, the key does not.
- */
 export function readonlySheetCell(
   rowIndex: number,
   column: string,
@@ -55,15 +40,6 @@ export function readonlySheetCell(
 
 type SheetCellElement = HTMLInputElement | HTMLButtonElement | HTMLElement;
 
-/**
- * Handles Excel-style 2D keyboard navigation across spreadsheet cells:
- * - ArrowUp / Shift+Enter: move up one row in the same column
- * - ArrowDown / Enter: move down one row in the same column
- * - ArrowLeft: move left one column in the same row (unless the caret can move left inside the cell's text)
- * - ArrowRight: move right one column in the same row (unless the caret can move right inside the cell's text)
- * - A key of an input method's conversion (Japanese) does nothing here
- * - Tab / Shift+Tab: move right/left and wrap to the next/previous row at row boundaries
- */
 export function handleSheetKeyDown(
   event: React.KeyboardEvent<SheetCellElement>,
   rowIndex: number,
@@ -74,8 +50,6 @@ export function handleSheetKeyDown(
   if (altKey || ctrlKey || metaKey) {
     return;
   }
-  // A key of an input method (Japanese kana to kanji) belongs to the
-  // conversion: Enter confirms the word and the arrows choose a candidate.
   if (event.nativeEvent.isComposing || event.keyCode === 229) {
     return;
   }
@@ -134,11 +108,6 @@ export function handleSheetKeyDown(
   }
 }
 
-/**
- * Whether Left or Right moves the caret in the text of a cell: inside the
- * text, yes; at its start or its end, or with all of it selected, the key
- * moves to the next cell.
- */
 function shouldKeepCaretInInput(
   input: HTMLInputElement,
   key: "ArrowLeft" | "ArrowRight",
@@ -150,7 +119,6 @@ function shouldKeepCaretInInput(
     if (start === null || end === null) {
       return false;
     }
-    // When the entire cell text is selected, arrow keys navigate to the adjacent cell
     if (start === 0 && end === val.length && val.length > 0) {
       return false;
     }
@@ -209,25 +177,14 @@ function findFocusableCell(
   return target;
 }
 
-/**
- * The text that a person typed in a cell or a sheet bar, with no space at the
- * ends. The full-width forms of a Japanese input method become plain ones:
- * １，２００ is 1,200, ＝ is = and －５ is -5.
- */
 export function typedCellText(raw: string): string {
   return raw.normalize("NFKC").trim();
 }
 
-/**
- * Selects all text in an input without throwing on input types (such as
- * `number` in some browsers) that do not support selection ranges.
- */
 export function selectInputSafely(input: HTMLInputElement): void {
   try {
     input.select();
-  } catch {
-    // number inputs do not support select() in some browsers
-  }
+  } catch {}
 }
 
 function activateSheetCell(target: HTMLElement): void {
@@ -273,7 +230,6 @@ function focusHorizontalNeighbor(
   const startColIdx = columns.indexOf(colKey);
   if (startColIdx === -1) return false;
 
-  // Search along the current row first
   for (
     let c = startColIdx + deltaCol;
     deltaCol < 0 ? c >= 0 : c < columns.length;
@@ -293,7 +249,6 @@ function focusHorizontalNeighbor(
     return false;
   }
 
-  // Wrap to next/previous row when Tab / Shift+Tab hits row edge
   for (
     let r = rowIndex + deltaCol;
     deltaCol < 0 ? r >= 0 : r <= maxRow;
@@ -319,22 +274,13 @@ function focusHorizontalNeighbor(
   return false;
 }
 
-/**
- * When the user clicks anywhere inside a full-cell `.sheet-cell` (e.g. on
- * the currency prefix, percent suffix, a bar, or cell whitespace), focus
- * and select the cell's inner control.
- */
 export function handleSheetCellMouseDown(
   event: React.MouseEvent<HTMLElement>,
 ): void {
   const clicked = event.target;
-  // A select's popup renders in a portal, but its React events still reach
-  // the cell: a press on an option must not take the focus back.
   if (!(clicked instanceof Element) || !event.currentTarget.contains(clicked)) {
     return;
   }
-  // A press on a control of the cell is the control's own: the text or the
-  // caret of a select is a part of its button, and the press opens its list.
   if (clicked.closest("input, button") !== null) {
     return;
   }

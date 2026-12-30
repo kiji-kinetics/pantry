@@ -1,8 +1,3 @@
-// The barrier that every multi-cell journey checks on each drive reply
-// (Refactor 16 step 3). Each cell computes alone to the shared 64 ms grid. A
-// cell with an operation receives no command until it ends. A resting cell
-// can receive one at any event of another cell, so it never passes the first
-// tick that a cell with an operation has not reported yet.
 import assert from "node:assert/strict";
 
 const TICK_MICROSECONDS = 2000;
@@ -16,7 +11,6 @@ function reportsEvents(cell) {
   );
 }
 
-/** Asserts the barrier on the cells of one execution view. */
 export function assertSharedBarrier(view) {
   const grid =
     (Math.floor(view.time / GRID_MICROSECONDS) + 1) * GRID_MICROSECONDS;

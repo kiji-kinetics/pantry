@@ -21,7 +21,6 @@ import {
 const STEPS = 10;
 const BLOCKERS = 20;
 
-/** The shop itself: its name, its plan and how far its setup is. */
 export const organisationRead = defineRead({
   id: "organisation.read",
   title: { en: "The organisation", ja: "組織" },
@@ -42,11 +41,9 @@ export const organisationRead = defineRead({
     environment: oneOf(["development", "production"]),
     state: oneOf(["configuring", "activating", "active", "archived"]),
     createdAt: ISO_TIME,
-    /** What the agents may do outside Pantry after a person agrees. */
     profile: oneOf(["read_and_propose", "approved_provider_writes"]),
     setup: Type.Object({
       ready: Type.Boolean(),
-      /** Null before the first check. */
       checkedAt: orNull(ISO_TIME),
       nextStep: writtenText("pantry", 200),
       steps: Type.Array(
@@ -133,7 +130,6 @@ function stepView(step: OnboardingProjection["steps"][number]) {
   };
 }
 
-/** How much one run of an agent may use. */
 export const aiBudgetRead = defineRead({
   id: "ai_budget.read",
   title: { en: "AI limits of a run", ja: "AIの上限" },

@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-// Prints what production runs: for each production Worker the live version,
-// the commit of its release stamp (scripts/release-stamp.mjs) and how many
-// commits `origin/dev` is ahead of it. It only reads: Cloudflare through
-// `wrangler deployments status` and `wrangler versions view`, git through a
-// fetch of `origin/dev`.
-//
-//   node scripts/production-versions.mjs [--json]
 import { execFile, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -32,8 +25,6 @@ if (unknown.length > 0)
 
 const dev = readOriginDev();
 const names = Object.values(WORKER_NAMES).map((worker) => worker.production);
-// The first read alone: it renews an expired Wrangler sign-in one time. The
-// other reads then run together.
 const first = await readWorker(names[0]);
 const rest = await Promise.all(names.slice(1).map(readWorker));
 const workers = [first, ...rest];
@@ -54,7 +45,6 @@ if (options.includes("--json")) {
     );
 }
 
-/** The live deployment of one Worker, with the stamp of each version. */
 async function readWorker(name) {
   try {
     const deployment = await wrangler(["deployments", "status"], name);
@@ -104,7 +94,6 @@ function firstErrorLine(text) {
   );
 }
 
-/** The tip of `origin/dev`, fetched now when the remote answers. */
 function readOriginDev() {
   const fetched = git(["fetch", "--quiet", "origin", "dev"]).status === 0;
   const tip = git(["rev-parse", "refs/remotes/origin/dev"]);
@@ -112,7 +101,6 @@ function readOriginDev() {
   return { commit: tip.stdout.trim(), fetched };
 }
 
-/** How far `origin/dev` is from a commit of a stamp. */
 function devDistance(commit) {
   if (git(["cat-file", "-e", `${commit}^{commit}`]).status !== 0)
     return { known: false };
@@ -121,7 +109,6 @@ function devDistance(commit) {
     .stdout.trim()
     .split(/\s+/u)
     .map(Number);
-  // `behind` counts the commits of the release that origin/dev lacks.
   return { known: true, ahead, notOnDev: behind };
 }
 

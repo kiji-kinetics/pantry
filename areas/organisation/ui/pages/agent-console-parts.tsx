@@ -19,13 +19,6 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 import { Select } from "@kiji-kinetics/ui/select";
 
-/*
- * The parts that the pages of agents share: the words of their setup
- * (permissions, signals, schedules, states) and the feedback of a save. The
- * Agents page, an agent's page, the Skills view and the operational areas use
- * them (Plan 101).
- */
-
 type Weekdays = Readonly<Record<ScheduleWeekday, string>>;
 
 export const AGENT_MESSAGES = defineMessages({
@@ -41,9 +34,7 @@ export const AGENT_MESSAGES = defineMessages({
       inventory_low_stock: "Low stock",
     },
     cueSource: { commerce: "Commerce" } as Readonly<Record<string, string>>,
-    /** A signal trigger: "On low stock". */
     onCue: (event: string) => `On ${event.toLowerCase()}`,
-    /** The source of a signal trigger: " · from commerce". */
     fromSource: (source: string) => ` · from ${source.toLowerCase()}`,
     lifecycle: {
       active: "Active",
@@ -53,7 +44,6 @@ export const AGENT_MESSAGES = defineMessages({
     },
     notActive: "Not active",
     operationalArea: "Operational area",
-    /** The tabs of the Agents page after "Agents". */
     activity: "Activity",
     schedules: "Schedules",
     activate: (name: string) => `Activate ${name}`,
@@ -63,9 +53,7 @@ export const AGENT_MESSAGES = defineMessages({
     edit: "Edit",
     hourlyAt: (minute: string) => `Hourly at :${minute}`,
     dailyAt: (time: string) => `Daily at ${time}`,
-    /** A weekly run on the Agents page: "Mon at 07:00". */
     weekdayAt: (day: string, time: string) => `${day} at ${time}`,
-    /** A weekly run on an agent's page: "Weekly on Monday at 07:00". */
     weeklyOn: (day: string, time: string) => `Weekly on ${day} at ${time}`,
     inTimezone: (schedule: string, timezone: string) =>
       `${schedule} (${timezone})`,
@@ -145,7 +133,6 @@ export const AGENT_MESSAGES = defineMessages({
 
 type AgentMessages = (typeof AGENT_MESSAGES)["en"];
 
-/** The messages for code outside a component, such as a row's labels. */
 export function agentMessages(): AgentMessages {
   return AGENT_MESSAGES[portalLanguage()];
 }
@@ -165,12 +152,10 @@ const CAPABILITY_VALUES: readonly KnownCapability[] = [
 
 const CUE_VALUES: readonly KnownCue[] = ["inventory_low_stock"];
 
-/** The permissions that a new agent can request, in the person's language. */
 export function agentCapabilities(): readonly CapabilityChoice[] {
   return CAPABILITY_VALUES.map(buildCapabilityChoice);
 }
 
-/** The signals that can start an agent, in the person's language. */
 export function cueChoices(): readonly CapabilityChoice[] {
   const messages = agentMessages();
   return CUE_VALUES.map((value) => ({ value, label: messages.cue[value] }));
@@ -190,12 +175,10 @@ export function buildCapabilityChoice(value: string): CapabilityChoice {
   return { value, label: capabilityLabel(value) };
 }
 
-/** A signal trigger as a phrase: "On low stock". */
 export function cueTriggerLabel(binding: CueBinding): string {
   return agentMessages().onCue(cueEventLabel(binding.cueEventType));
 }
 
-/** A signal trigger with its source: "On low stock · from commerce". */
 export function cueTriggerWithSource(binding: CueBinding): string {
   const messages = agentMessages();
   return `${cueTriggerLabel(binding)}${messages.fromSource(
@@ -204,7 +187,6 @@ export function cueTriggerWithSource(binding: CueBinding): string {
   )}`;
 }
 
-/** A schedule with its timezone: "Daily at 06:30 (Asia/Tokyo)". */
 export function scheduleTriggerLabel(binding: ScheduleBinding): string {
   const messages = agentMessages();
   switch (binding.spec.cadence) {
@@ -230,7 +212,6 @@ export function scheduleTriggerLabel(binding: ScheduleBinding): string {
   }
 }
 
-/** A schedule without its timezone: "Weekly on Monday at 07:00". */
 export function scheduleSpecLabel(spec: ScheduleBinding["spec"]): string {
   const messages = agentMessages();
   switch (spec.cadence) {
@@ -345,7 +326,6 @@ export function lifecycleChip(
   }
 }
 
-/** One choice of a `Select`. */
 export type ChoiceItem = Readonly<{ value: string; label: string }>;
 
 export function renderChoiceItem(item: ChoiceItem): React.ReactNode {
@@ -356,7 +336,6 @@ export function renderChoiceItem(item: ChoiceItem): React.ReactNode {
   );
 }
 
-/** The choice of an active operational area: the form field `areaId`. */
 export function ActiveAreaField(props: {
   readonly areas: readonly OperationalArea[];
 }): React.ReactNode {

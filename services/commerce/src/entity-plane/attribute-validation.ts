@@ -35,8 +35,6 @@ export function validateListEntryAttributes(
   );
 }
 
-// Each value matches its definition's revision, scope, sensitivity and kind,
-// at most once, and every required definition has a value.
 function validateAttributes(
   definitions: readonly Readonly<{
     attributeId: string;

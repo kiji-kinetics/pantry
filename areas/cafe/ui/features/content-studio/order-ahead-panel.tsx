@@ -22,12 +22,6 @@ import {
   type OrderAheadPolicy,
 } from "./order-ahead-requests";
 
-/**
- * Order ahead (Plan 104) on the Menu items sheet: a buyer chooses a pickup
- * time on the order page. An admin changes the settings. Staff pause order
- * ahead until the shop's next midnight. The serving hours of the menu are the
- * pickup hours, so this panel has no hours of its own.
- */
 const MESSAGES = defineMessages({
   en: {
     heading: "Order ahead",
@@ -104,17 +98,14 @@ const MESSAGES = defineMessages({
 
 type Policy = OrderAheadPolicy;
 
-/** The panel has one write at a time. */
 const WRITE = "order-ahead";
 
-/** The closing times that the select offers, on the hour. */
 const CUTOFF_HOURS = Array.from(
   { length: 12 },
   (_, index) => `${index + 12}:00`,
 );
 const NO_CUTOFF = "none";
 
-/** The parts that an admin saves; the pause has its own button. */
 function sameSettings(left: Policy, right: Policy): boolean {
   return (
     left.state === right.state &&
@@ -128,7 +119,6 @@ function sameSettings(left: Policy, right: Policy): boolean {
 export function OrderAheadPanel(
   props: Readonly<{
     organisationId: string;
-    /** Changes when the shop published its menu, so the panel reads again. */
     publication: string;
   }>,
 ): React.ReactNode {
@@ -143,15 +133,12 @@ export function OrderAheadPanel(
   });
   const [edit, setEdit] = React.useState<Policy | null>(null);
   const [saved, setSaved] = React.useState(false);
-  // The read after each write shows what the shop holds now, also after a
-  // refusal: the page then shows what another person saved.
   const write = useMutation(
     (change: OrderAheadChange, idempotencyKey: string) =>
       changeOrderAheadSettings(organisationId, change, idempotencyKey),
     reload,
   );
 
-  // A page that could not read the settings shows no half form.
   if (read.kind !== "ready") return null;
   const settings = read.value;
   const state = write.state(WRITE);
@@ -170,7 +157,6 @@ export function OrderAheadPanel(
     const kept =
       outcome.kind === "failed" &&
       orderAheadRefusal(outcome.error)?.code !== "order_ahead_changed";
-    // A refused value stays in the form, so that the person can correct it.
     if (!kept) setEdit(null);
     setSaved(outcome.kind === "done");
   };

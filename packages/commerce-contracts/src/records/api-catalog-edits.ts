@@ -1,7 +1,3 @@
-// Plan 78 step 2: the catalog edit commands that
-// packages/commerce-client reads in src/catalog-edits.ts. Each
-// schema follows its hand-written reader: exact keys, and changes that name
-// at least one field that the record lets staff change.
 import { Type, type Static, type TSchema } from "typebox";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import {
@@ -29,7 +25,6 @@ const catalogEditBaseSchema = ReadonlyOpenObject({
   requestedAt: utcTimestampSchema,
 });
 
-/** `requireChanges`: the allowed fields only, and at least one of them. */
 function changesOf<Properties extends Record<string, TSchema>>(
   properties: Properties,
 ) {
@@ -48,10 +43,8 @@ function noChangeError(): string {
   return "changes must name at least one field";
 }
 
-/** `requireBoundedOrEmpty`: empty, or text of at most 255 characters. */
 const textOrEmpty = Type.Union([Type.Literal(""), boundedTextSchema(255)]);
 
-/** `requireTags`: at most 250 different tags. */
 const tagsSchema = Type.Refine(
   ImmutableArray(boundedTextSchema(255), { maxItems: 250 }),
   hasDistinctItems,
@@ -66,7 +59,6 @@ function tagsError(): string {
   return "changes.tags must be distinct";
 }
 
-/** `requireHandle`: lowercase words joined by hyphens. */
 const handleSchema = Type.String({
   pattern: "^(?=.{1,255}$)[a-z0-9]+(?:-[a-z0-9]+)*$",
 });
@@ -92,7 +84,6 @@ export type CommerceProductChangesV1 = Static<
 
 const optionSchema = ReadonlyOpenObject({ name: text, value: text });
 
-/** At most three options with different names. */
 const optionsSchema = Type.Refine(
   ImmutableArray(optionSchema, { maxItems: 3 }),
   hasDistinctOptionNames,
@@ -171,7 +162,6 @@ export type UpdateCommerceProductV1 = Static<
   typeof updateCommerceProductV1Schema
 >;
 
-/** Removes a product that was never sold, with its variants and offers. */
 const deleteCommerceProductV1Schema = Type.Intersect(
   [
     catalogEditBaseSchema,
@@ -214,7 +204,6 @@ const updateCommerceOfferV1Schema = Type.Intersect(
 );
 export type UpdateCommerceOfferV1 = Static<typeof updateCommerceOfferV1Schema>;
 
-/** Changes the tax rule of a storefront; the storefront gets a new revision. */
 const updateCommerceStorefrontTaxV1Schema = Type.Intersect(
   [
     catalogEditBaseSchema,
@@ -228,7 +217,6 @@ const updateCommerceStorefrontTaxV1Schema = Type.Intersect(
   exactKeys,
 );
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseUpdateCommerceStorefrontTaxV1 = wireRecordParser(
   updateCommerceStorefrontTaxV1Schema,
 );

@@ -58,13 +58,6 @@ import {
 } from "./parts";
 import type { BooksRefusalCode } from "@kiji-kinetics/area-books-contract/ui/refusals";
 
-/**
- * The entries of the journal (Plan 110, BKS-01), as operations (FND-12): a
- * manual entry, the reversal of an entry and its correction. The books never
- * change or delete a posted entry: a reversal is a new entry with each line
- * on the other side, and both stay in the journal.
- */
-
 const T_NUMBER = Type.String({ pattern: BOOKS_T_NUMBER_PATTERN });
 
 type Step = OperationCardContext<Env>;
@@ -74,10 +67,8 @@ const postInput = Type.Object(
   {
     bookDate: BOOK_DATE,
     memo: memoText(),
-    /** The T-number of the seller of a purchase, from its paper. */
     registrationNumber: orNull(T_NUMBER),
     lines: linesInput,
-    /** The open lines that a payment clears, each with the amount that it pays. */
     clears: orNull(
       Type.Array(
         Type.Object(
@@ -95,7 +86,6 @@ const postInput = Type.Object(
   { additionalProperties: false },
 );
 
-/** The lines on a card with their total, or the refusal of a code. */
 function linesOnCard(
   books: SetUpBooks,
   lines: readonly LedgerLineInput[],
@@ -167,10 +157,6 @@ export const ledgerEntryPost = defineOperation({
   },
 });
 
-/**
- * The entry that a reversal or a correction names, when it is live. Null:
- * the books gave no answer.
- */
 async function liveEntry(
   context: Step,
   entryId: string,
@@ -259,21 +245,12 @@ const correctInput = Type.Object(
     reason: memoText(),
     bookDate: BOOK_DATE,
     memo: memoText(),
-    /**
-     * `keep`: the T-number of the entry stays. `clear`: a misread number
-     * goes. Else the corrected number.
-     */
     registrationNumber: Type.Union([
       Type.Literal("keep"),
       Type.Literal("clear"),
       T_NUMBER,
     ]),
     lines: linesInput,
-    /**
-     * True: a line with no tax category takes the tax category, the invoice
-     * state and the tax of the entry's line in the same place. False: each
-     * line is as the person edited it.
-     */
     keepEntryTax: Type.Boolean(),
   },
   { additionalProperties: false },
@@ -281,14 +258,6 @@ const correctInput = Type.Object(
 
 type CorrectInput = Static<typeof correctInput>;
 
-/**
- * The lines of a correction with the tax of the entry that it replaces. The
- * agent names the accounts and the amounts only: the n-th line on an
- * account, sub-account and side takes the tax category and the invoice
- * state of the entry's n-th line there, and its tax amount when the amount
- * is the same. Else the defaults of the account would turn 8% into 10% and
- * drop 適格 or 経過措置. The counterparty and the T-number stay by the engine.
- */
 function withEntryTax(
   entry: LedgerEntry,
   lines: readonly LedgerLineInput[],

@@ -22,13 +22,6 @@ import {
 } from "./text-selection.ts";
 import type { YjsEncodingFailure, YjsEncodingLimits } from "./yjs-encoding.ts";
 
-/**
- * A shared document of one plain text, such as a product description or a
- * mail reply (Refactor 17, step A2.6). The root name is also the name of the
- * text in a change.
- */
-
-/** What a listener gets: the text after a change, and the update of a local one. */
 export type PlainTextChange<Root extends string, Update> = Readonly<
   Record<Root, string>
 > &
@@ -47,19 +40,12 @@ type PlainTextDocSpec<
   TooLong extends string,
 > = Readonly<{
   schema: Schema;
-  /** The name of the one text root. */
   root: Root;
   limits: YjsEncodingLimits;
-  /** The most UTF-16 code units of the text. */
   textLimit: number;
-  /** The failure of a text over the limit. */
   tooLongFailure: TooLong;
 }>;
 
-/**
- * True when each struct of a state or an update is plain text in one of the
- * roots: no format, no embed, no map entry and no nested type.
- */
 export function hasOnlyPlainTextStructs(
   bytes: Uint8Array,
   roots: readonly string[],
@@ -133,7 +119,6 @@ export function definePlainTextDoc<
     return state.ok ? sharedDocSuccess(null) : state;
   }
 
-  /** The text under the name of the root, as a change carries it. */
   function named(text: string): Record<Root, string> {
     return { [root]: text } as Record<Root, string>;
   }

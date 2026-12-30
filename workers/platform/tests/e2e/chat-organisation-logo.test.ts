@@ -1,7 +1,3 @@
-// The Portal chat agent sets and removes the organisation's logo from an
-// image that the owner attaches, through the owner's own check (Portal round
-// 9). An admin who asks the agent is refused, as the Logos dialog refuses an
-// admin. Only the model answers from a script.
 import { exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -61,9 +57,6 @@ it(
     const image = png(7);
     const digest = await sha256Hex(image);
 
-    // 1. The owner attaches an image and asks. The tool is not in the
-    //    agent's catalogue: a prompt asks first, and after the allow the
-    //    logo is the attached image.
     await chatThrough(fixture, owner, "SETLOGO", image);
     expect(lastOutput(journey, "SETLOGO")).toContain("The logo is set");
     expect(await organisationLogo(owner, organisationId)).toBe(digest);
@@ -76,16 +69,12 @@ it(
       digest,
     );
 
-    // 2. Refused: an admin asks the agent with another image. The tool runs
-    //    through the admin's own check, and the logo stays.
     await chatThrough(fixture, admin, "ADMINLOGO", png(8));
     expect(lastOutput(journey, "ADMINLOGO")).toContain(
       "Only the owner changes a logo",
     );
     expect(await organisationLogo(owner, organisationId)).toBe(digest);
 
-    // 3. The owner asks to remove it: no new prompt, and the colour tile
-    //    comes back.
     const removal = await startChat(fixture, owner, "REMOVELOGO", null);
     await finished(owner, removal);
     expect(lastOutput(journey, "REMOVELOGO")).toContain("The logo is gone");
@@ -101,7 +90,6 @@ it(
   },
 );
 
-/** A small, valid PNG whose last byte after IEND is `seed`. */
 function png(seed: number): Uint8Array {
   const bytes = Uint8Array.from(
     atob(
@@ -112,7 +100,6 @@ function png(seed: number): Uint8Array {
   return Uint8Array.from([...bytes, seed]);
 }
 
-/** Starts a chat with one message, with the image attached when given. */
 async function startChat(
   fixture: MemoryFixture,
   person: Member,
@@ -170,7 +157,6 @@ async function chatThrough(
   await finished(person, conversationId);
 }
 
-/** The organisation's logo digest in the person's session. */
 async function organisationLogo(
   person: Member,
   organisationId: string,

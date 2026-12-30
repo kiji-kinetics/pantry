@@ -43,14 +43,6 @@ import {
   type HealthTimeline,
 } from "./store";
 
-/**
- * Device alerts (Plan 85). One incident makes one Slack card, and the end of
- * the incident updates that card. The record here is the incident. The
- * Connector keeps the delivery receipts; no agent turn takes part, so the
- * delivery names the incident as its Case identity, as the paid placement
- * receipt does.
- */
-
 export const DEVICE_ALERT_KINDS = [
   "gateway_offline",
   "task_connection_lost",
@@ -62,27 +54,15 @@ export const DEVICE_ALERT_KINDS = [
 type DeviceAlertKind = (typeof DEVICE_ALERT_KINDS)[number];
 
 export const DEFAULT_OFFLINE_DELAY_MINUTES = 5;
-/**
- * A warning reaches Slack only when it stands this long, so a Wi-Fi sensor
- * that drops and returns makes no card.
- */
 export const WARNING_DELAY_MS = 5 * 60_000;
-/** A send that failed goes again after this time. */
 const DELIVERY_RETRY_MS = 60_000;
-/** A card about something older than this says when it was. */
 const LATE_MS = 60_000;
-/** One delivery reads at most this many incidents. */
 const DELIVERY_BATCH = 50;
 
 function randomAlertId(): string {
   return `dalert_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 }
 
-/**
- * When an offline gateway reaches Slack: the delay of the Devices page, and
- * the opening hours of the shop (Plan 102). Each is null until a person
- * saves it.
- */
 export type DeviceAlertTimes = Readonly<{
   setting: DeviceAlertSetting | null;
   hours: ShopHours | null;
@@ -101,10 +81,6 @@ export async function readDeviceAlertTimes(
   };
 }
 
-/**
- * Whether an offline gateway should reach Slack at `now`. A shop with no
- * saved hours gets the alert at each hour.
- */
 export function isWithinShopHours(
   times: DeviceAlertTimes,
   now: number,
@@ -119,22 +95,15 @@ export function offlineDelayMs(times: DeviceAlertTimes): number {
   );
 }
 
-/** One incident: when it started, and when and how it ended. */
 type DeviceAlert = Readonly<{
   alertId: string;
-  /** The gateway or the device. */
   subjectId: string;
   kind: DeviceAlertKind;
   text: string;
   openedAt: number;
-  /** Null while the incident goes on. */
   closed: Readonly<{ at: number; text: string | null }> | null;
 }>;
 
-/**
- * The incidents that were open at a time of the window, the newest first: of
- * one gateway or device, or of all of them.
- */
 export async function listDeviceAlerts(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -213,11 +182,6 @@ async function openAlert(
   await openAlertStatement(db, input).run();
 }
 
-/**
- * Ends the open incident of one subject and kind. `closedText` replaces the
- * text of the card's update when the incident did not end as it expected.
- * `untold: "drop"` says that an incident with no card yet needs none.
- */
 function closeAlertStatement(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -258,11 +222,6 @@ async function closeAlert(
   await closeAlertStatement(db, input).run();
 }
 
-/**
- * Opens or closes the alerts of one gateway from its connection. A lost
- * connection during a task reaches Slack at once. An offline gateway with no
- * task reaches Slack after the delay, and only during shop hours.
- */
 export async function syncGatewayAlerts(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -318,17 +277,6 @@ function taskCountText(count: number): string {
   return count === 1 ? "1 device has a task" : `${count} devices have tasks`;
 }
 
-/**
- * Opens and closes the alerts of devices from what their health did, and sends
- * the cards. Returns when the delivery must run again, as
- * `deliverDeviceAlerts` does.
- *
- * A device that takes tasks: its fault reaches Slack at once, and only when
- * it has an assigned task (Plan 85). A device that takes none, such as a
- * sensor: its fault reaches Slack at once and at each hour, and its warning
- * after `WARNING_DELAY_MS` (Plan 150). A problem that a gateway tells late,
- * after an outage, keeps its own times.
- */
 export async function syncDeviceHealthAlerts(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -352,8 +300,6 @@ export async function syncDeviceHealthAlerts(
         ? taskAlertStatements(db, organisationId, timeline)
         : await watchAlertStatements(db, organisationId, timeline, clock)),
     );
-  // One batch, so that a delivery at the same moment reads an incident that
-  // began and ended in the outage as one that is over.
   if (statements.length > 0) await db.batch(statements);
   return deliverDeviceAlerts(env, scope, now);
 }
@@ -392,26 +338,15 @@ function healthLevel(device: DeviceRecord): number {
   return device.health === "warning" ? WATCH_ALERT_LEVEL.device_warning : 0;
 }
 
-/** The clock of the shop. Only the card of an old incident reads it. */
 type ShopClock = Readonly<{ now: number; read: () => Promise<CardClock> }>;
 
-/** An incident that is open while the health of its device is read. */
 type OpenWatchAlert = Readonly<{
   kind: WatchAlert["kind"];
   text: string;
   openedAt: number;
-  /** Its card went out. */
   told: boolean;
 }>;
 
-/**
- * Keeps the one open alert of a device that takes no task in step with its
- * health. A change of the fault code is a new incident with a new card: a low
- * battery that becomes silence must reach the shop again.
- *
- * The texts are final here. Slack's Connector refuses a card that comes again
- * with other words, so the delivery adds none.
- */
 async function watchAlertStatements(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -443,7 +378,6 @@ async function watchAlertStatements(
   let previous = timeline.before;
   for (const { device, at } of timeline.changes) {
     const wanted = watchAlertOf(device);
-    // The text of an incident that was told late ends with its start.
     const stands = open.filter(
       (alert) =>
         alert.kind === wanted?.kind && alert.text.startsWith(wanted.text),
@@ -490,15 +424,10 @@ function isLate(at: number, clock: ShopClock): boolean {
   return clock.now - at >= LATE_MS;
 }
 
-/**
- * The words for the end of an incident: the update of its card, or the one
- * card of an incident that ended before a card went out.
- */
 async function watchClosedText(
   input: Readonly<{
     alert: OpenWatchAlert;
     closedAt: number;
-    /** The device with the problem, and after it. */
     previous: DeviceRecord;
     device: DeviceRecord;
   }>,
@@ -511,9 +440,6 @@ async function watchClosedText(
     return was.pastText(
       lastedWords(await clock.read(), alert.openedAt, closedAt),
     );
-  // The device reports its worst state only. A state that gave way to a worse
-  // or an equal one did not end for certain, so its card says only that the
-  // report changed.
   if (healthLevel(device) >= WATCH_ALERT_LEVEL[alert.kind])
     return `${device.name} reports a different problem now.`;
   return isLate(closedAt, clock)
@@ -521,10 +447,6 @@ async function watchClosedText(
     : was.closedText;
 }
 
-/**
- * Ends each health alert of the devices that a person removed, so that no
- * card stays open for a device that Pantry no longer hears.
- */
 export async function closeRemovedDeviceAlerts(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -598,11 +520,9 @@ type AlertRow = Readonly<{
   update_delivered_at: number | null;
 }>;
 
-/** What an incident needs in Slack now. */
 type AlertStep =
   | Readonly<{ kind: "notice" }>
   | Readonly<{ kind: "update" }>
-  /** One card for a sensor's problem that is over: nobody heard of it. */
   | Readonly<{ kind: "past" }>
   | Readonly<{ kind: "none" }>
   | Readonly<{ kind: "wait"; until: number }>;
@@ -619,13 +539,6 @@ function alertStep(alert: AlertRow, now: number): AlertStep {
     : { kind: "none" };
 }
 
-/**
- * Sends each notice and update that is due, and tells the chats that watch the
- * alarms (FND-12) at the same moment. Returns when to run again: after a send
- * that failed, when the wait of a warning ends, or at once when more incidents
- * wait. Null means that no work remains. A notice comes first: an update with
- * no delivered notice would post a second card.
- */
 export async function deliverDeviceAlerts(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -659,8 +572,6 @@ export async function deliverDeviceAlerts(
       settled = true;
     } else due.push({ alert, part: step.kind });
   }
-  // One call for all alarms of this moment: a watch then gets one turn for
-  // them. A send that fails comes again, and wakes no watch again.
   await wakeWatches(
     env,
     scope,
@@ -668,7 +579,6 @@ export async function deliverDeviceAlerts(
     now,
   );
   for (const { alert, part } of due) {
-    // A shop with no Slack channel gets no card; its people see the page.
     const delivered =
       destination === null ||
       (await deliver(env, scope, destination, { alert, part, now }));
@@ -682,7 +592,6 @@ export async function deliverDeviceAlerts(
   return settled && rows.results.length === DELIVERY_BATCH ? now : again;
 }
 
-/** What an alarm that is due tells the watches: it opened, it ended, or both. */
 function alarmEvents(
   alert: AlertRow,
   part: keyof typeof SENT_COLUMNS,
@@ -703,7 +612,6 @@ function alarmEvents(
   ];
 }
 
-/** When the first card of an incident may go out. */
 function noticeDueAt(kind: DeviceAlertKind, openedAt: number): number {
   return kind === "device_warning" ? openedAt + WARNING_DELAY_MS : openedAt;
 }
@@ -712,7 +620,6 @@ function earliest(current: number | null, at: number): number {
   return current === null ? at : Math.min(current, at);
 }
 
-/** The columns that say that a part of an incident is in Slack. */
 const SENT_COLUMNS = {
   notice: "notice_delivered_at = ?1",
   update: "update_delivered_at = ?1",

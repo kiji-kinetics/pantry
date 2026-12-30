@@ -17,15 +17,6 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 
-/**
- * A tool never runs on an argument that Pi had to change the meaning of.
- *
- * The model asks to come back in 2.5 minutes, and then with no note at all.
- * Pi would run the first call with 2 minutes and the second with the note
- * "null". Pantry refuses both, so nothing is scheduled and the model reads why.
- * The call with whole minutes as text keeps its value, and it is the only
- * follow-up that the thread gets.
- */
 it(
   "refuses tool arguments that coercion would change, and runs the call that keeps its value",
   followUpArgumentsJourney,

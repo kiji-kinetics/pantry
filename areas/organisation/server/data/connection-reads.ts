@@ -1,9 +1,5 @@
 import type { OrganisationConnectionReads } from "@kiji-kinetics/connections/data/organisation-reads";
 
-// The reads of the Organisation records that a connection flow of the
-// connections module makes (Refactor 17). The Worker registers them
-// (`worker-ports.ts`). Each one is one D1 read and writes nothing.
-
 export const ORGANISATION_CONNECTION_READS: OrganisationConnectionReads = {
   async communicationDestinationIsConfigured(db, organisationId) {
     const configuredDestination = await db

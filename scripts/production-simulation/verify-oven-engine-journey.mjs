@@ -1,4 +1,3 @@
-// The production engine composes six physical operations and restores inside each.
 import {
   beginRun,
   evidenceWriter,
@@ -445,8 +444,6 @@ async function recoverCycles(initial, definition, nativeCell, interrupt, name) {
   return run;
 }
 async function verifyFailedRetrieval() {
-  // A cold program on the source table uses the existing rack transfer as its
-  // physical unload. This isolates the batch retrieval failure boundary.
   const rackCell = await prepareCell(runtime, "cold-cell-1");
   const weakCell = {
     ...rackCell,

@@ -4,7 +4,6 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 
-/** The pinned fields of an active agent installation, as stored. */
 type ActiveInstallationPinRecord = Readonly<{
   grantedCapabilitiesJson: string;
   agentDefinitionId: string;
@@ -12,13 +11,7 @@ type ActiveInstallationPinRecord = Readonly<{
   policyRevision: number;
 }>;
 
-/**
- * The agent installations that the pins read (Refactor 17). The agent
- * module owns the table, and the Worker registers its read
- * (`worker-ports.ts`).
- */
 export type AgentInstallationPinReads = Readonly<{
-  /** The pinned fields of an active installation, or null. One D1 read. */
   readActiveInstallationPinRecord(
     db: OrganisationDatabase,
     organisationId: OrganisationId,

@@ -1,8 +1,3 @@
-// An agent finds each read with the words of a person (FND-12). A turn does
-// not carry the reads in its first request, so the search is the only way to
-// one. For each read, three plain questions in English and three in Japanese
-// go through the search over the whole tool list, and the read must be in the
-// answer that the agent gets. The artifact has the place of each one.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { rankTools } from "@kiji-kinetics/agent-tools/catalog/tool-search";
@@ -11,7 +6,6 @@ import { TOOLS } from "../../src/agent-tools/registry";
 import { READS } from "../../src/reads";
 import { ACTIVITY_QUESTIONS, READ_QUESTIONS } from "./read-questions/index";
 
-/** The matches that `tool_search` gives when the agent names no limit. */
 const ANSWERED = 8;
 
 it("finds each read from three plain questions in English and three in Japanese", async (): Promise<void> => {

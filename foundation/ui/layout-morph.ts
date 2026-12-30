@@ -1,54 +1,24 @@
-/**
- * A shared layout morph: two elements that show one thing, such as a modal
- * card and the toast that it minimizes into, become one surface that moves
- * and resizes from the first box to the second. This is the FLIP technique
- * (First, Last, Invert, Play): the caller lays out both ends, and the morph
- * plays the change between them.
- *
- * Neither element moves. A surface in the top layer, above a modal dialog,
- * takes the first box and animates its position, size and corner radius to
- * the second. A copy of the old content fades out with a 4px blur while a
- * copy of the new content fades in from one, and both copies scale with the
- * surface, so the change reads as one card. The caller hides both ends while
- * the surface plays and shows the second end when the promise settles. The
- * surface takes no pointer or focus, and screen readers skip it.
- *
- * The dimmed page behind a modal can fade out or in with the move. With
- * reduced motion the caller does not morph; `prefersReducedMotion` tells it
- * to fade instead.
- */
 import "./layout-morph.css";
 import { themeSpring } from "./theme-spring";
 
 export type MorphEnd = Readonly<{
   rect: DOMRectReadOnly;
-  /** The end's corner radius, such as "24px". */
   radius: string;
-  /** The element whose look the surface shows at this end; it is copied. */
   content: HTMLElement;
-  /** Classes for the copy's wrapper, for content styled by its ancestor. */
   context?: string;
 }>;
 
-/** A hidden tab can hold the animations; the morph ends after this anyway. */
 const SETTLE_MARGIN_MS = 250;
 
 export function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** A morph that shows its first end and waits for `play`. */
 type LayoutMorph = Readonly<{
-  /** Moves to `to`, then removes the surface. */
   play: (to: MorphEnd) => Promise<void>;
-  /** Removes the surface at once. */
   cancel: () => void;
 }>;
 
-/**
- * Shows a copy of the first end in the top layer at once, so that the caller
- * can hide that end and lay out the second end with no empty frame between.
- */
 export function holdLayoutMorph(
   from: MorphEnd,
   backdropFade: "in" | "out" | null,
@@ -84,8 +54,6 @@ export function holdLayoutMorph(
   };
   const play = (to: MorphEnd): Promise<void> => {
     if (removed) return Promise.resolve();
-    // A modal that opened after the surface sits above it; show the
-    // surface again to put it on top.
     if (topLayer) {
       root.hidePopover();
       root.showPopover();
@@ -99,8 +67,6 @@ export function holdLayoutMorph(
         ...move,
         fill: "both",
       }),
-      // Each copy keeps its own width and scales with the surface, so its
-      // text does not wrap again on each frame.
       outgoing.animate(
         [
           { transform: "scale(1)" },
@@ -170,7 +136,6 @@ function boxStyle(end: MorphEnd): Keyframe & Partial<CSSStyleDeclaration> {
   };
 }
 
-/** A copy of one end's content at that end's width, anchored top left. */
 function layer(end: MorphEnd): HTMLDivElement {
   const wrapper = document.createElement("div");
   wrapper.className =
@@ -179,7 +144,6 @@ function layer(end: MorphEnd): HTMLDivElement {
       : `layout-morph-layer ${end.context}`;
   wrapper.style.width = `${end.rect.width}px`;
   const copy = end.content.cloneNode(true) as HTMLElement;
-  // The copy must not take the ids that labels and descriptions point to.
   copy.removeAttribute("id");
   for (const element of copy.querySelectorAll("[id]"))
     element.removeAttribute("id");
@@ -188,8 +152,6 @@ function layer(end: MorphEnd): HTMLDivElement {
   return wrapper;
 }
 
-/** The glide spring of the Portal theme. A caller with reduced motion does
- * not morph, so a zero duration takes the source value. */
 function morphTiming(): Readonly<{ duration: number; easing: string }> {
   const spring = themeSpring(document.documentElement, "glide");
   return spring.duration > 0 ? spring : { ...spring, duration: 390 };

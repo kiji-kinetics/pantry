@@ -1,5 +1,3 @@
-// Plan 42F F1c: rehearsal outages, injected failures, assumed recovery and a
-// pinned baseline on the production scheduler. Run with the Playwright CLI.
 const faultBase = globalThis.bakeryBase ?? "http://127.0.0.1:5188";
 const faultEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan42f-rehearsal-faults";
@@ -16,8 +14,6 @@ function faultRunStatus(page, text, timeout = 180000) {
     .filter({ hasText: text })
     .waitFor({ timeout });
 }
-// A Select's label text includes its chosen item, so match the label's
-// start. Base UI puts the Select's hidden input inside the label too.
 function faultField(page, label) {
   return page
     .locator(".production-faults label", {
@@ -59,8 +55,6 @@ async function verifyRehearsalFaultsBrowser(page) {
   if (same !== "Same outcome as the baseline.")
     throw new Error(`A fresh baseline must match: ${same}`);
 
-  // Tray B's arm (cell 2) is out from 60 s to 400 s: its staging, which
-  // started at 41 s, finishes; its transfer, due at 71 s, waits.
   await chooseOption(page, faultField(page, "Unavailable resource"), {
     label: "Robot arm · Cell 2",
   });
@@ -71,13 +65,10 @@ async function verifyRehearsalFaultsBrowser(page) {
   if (!/later than the baseline/.test(outage))
     throw new Error(`The outage must delay the run: ${outage}`);
 
-  // B's staging fails 10 s in; a 60 s recovery releases its baker and cell.
   await chooseOption(page, faultField(page, "Injected failure"), {
     label: "Tray B staging",
   });
   await faultNotice(page, "Failure injected.");
-  // The failed staging holds Baker 1, who also clears tray A, so both trays
-  // stay unfinished until a recovery releases the baker.
   const failed = await comparison(page).textContent();
   if (!/2 more unfinished trays\. 1 more failed task\./.test(failed))
     throw new Error(`The failure must be compared: ${failed}`);
@@ -96,7 +87,6 @@ async function verifyRehearsalFaultsBrowser(page) {
     fullPage: true,
   });
 
-  // A new browser chain takes the cell after B's recovery and the outage.
   await page
     .getByRole("button", { name: "Add browser tray chain", exact: true })
     .click();

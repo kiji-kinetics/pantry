@@ -16,15 +16,6 @@ import {
   todayScenario,
 } from "./today-preview-data";
 
-/*
- * The Portal frame with example data: the sidebar, the page title and the
- * tabs of the entry. The sidebar links and the tabs work.
- *   ?page=<page id>   the page that opens first, such as `orders` or `vault`
- *   ?theme=dark       the dark appearance
- *   ?scenario=late    Today with work in each block (today-preview-data.tsx)
- * Today shows its body. Each other page shows a placeholder: the preview of
- * the page shows its body.
- */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Shell preview is development-only.");
@@ -51,7 +42,6 @@ const WORKSPACE_CHOICE = {
   tile: { organisationId: "organisation_first", logoUrl: null },
 };
 
-/** The page of the address, so that a sidebar link or a tab opens it. */
 function pageOfAddress(pathname: string): {
   readonly page: WorkspaceDetailPage;
   readonly resourceId: string | null;

@@ -1,11 +1,3 @@
-// The fixed assets of the books (Plan 113 phase 2; migration step 10). An
-// asset keeps its cost and the terms of its write-off; the engine knows no
-// tax rule, so the method and each rate are data of the asset. The
-// write-off of a business year is an entry with the source `fixed_asset` and
-// `<asset id>.<year>`; what a year posted is the sum of its live entries, so
-// no row stores a book value. This module is the owner of the state of an
-// asset (fixed-asset.machine.ts): `in_use`, then `retired`. An asset never
-// goes away and its terms never change: the triggers refuse it.
 import {
   LEDGER_FIXED_ASSET_SOURCE,
   ledgerDepreciationRows,
@@ -26,7 +18,6 @@ import {
   sqlText,
 } from "./sql.ts";
 
-/** The columns of a fixed asset that never change after the add. */
 const TERMS = [
   "asset_id",
   "seq",
@@ -60,11 +51,6 @@ const TERMS = [
   "added_at",
 ] as const;
 
-/**
- * The table of the fixed assets. An asset keeps its terms; only its
- * retirement writes the state, the date, the entry and who retired it, one
- * time.
- */
 export const LEDGER_FIXED_ASSET_TABLE = `
 CREATE TABLE ledger_fixed_asset (
   asset_id TEXT PRIMARY KEY,
@@ -139,17 +125,12 @@ export function readFixedAsset(
   return row === undefined ? undefined : fixedAssetOf(row);
 }
 
-/** Each fixed asset in the order of its add, retired ones too. */
 export function listFixedAssets(sql: SqlStorage): LedgerFixedAsset[] {
   return sqlRows(sql, "SELECT * FROM ledger_fixed_asset ORDER BY seq").map(
     fixedAssetOf,
   );
 }
 
-/**
- * Inserts a new fixed asset, inside the transaction of its caller, after the
- * caller checked its terms, its accounts and its documents.
- */
 export function insertFixedAsset(
   sql: SqlStorage,
   record: Readonly<{
@@ -206,7 +187,6 @@ export function insertFixedAsset(
   return readFixedAsset(sql, record.assetId)!;
 }
 
-/** Writes the retirement of an asset, inside the transaction of its caller. */
 export function markFixedAssetRetired(
   sql: SqlStorage,
   retirement: Readonly<{
@@ -231,11 +211,6 @@ export function markFixedAssetRetired(
   return readFixedAsset(sql, retirement.assetId)!;
 }
 
-/**
- * The live write-off entries of an asset: for each business year, the entry
- * and the amount of its debit lines. A correction of an entry keeps its
- * source, so the replacement counts and the first entry does not.
- */
 export function postedWriteOffs(
   sql: SqlStorage,
   assetId: string,
@@ -266,10 +241,6 @@ export function postedWriteOffs(
   return posted;
 }
 
-/**
- * The write-off of an asset in each business year of `years` from its year
- * of use on, with what each year posted.
- */
 export function assetWriteOffRows(
   sql: SqlStorage,
   asset: LedgerFixedAsset,

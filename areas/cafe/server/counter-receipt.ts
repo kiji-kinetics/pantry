@@ -9,23 +9,10 @@ import {
   type ReceiptLine,
 } from "@kiji-kinetics/control-api";
 
-/**
- * The 80 mm receipt of one counter sale (Plan 90 Phase 5), as lines that the
- * shop gateway encodes for its printer. Commerce's order record is the only
- * source of the figures: the lines and their totals include the consumption
- * tax, and the tax of each line comes from the order.
- *
- * A Japanese simplified Qualified Invoice (適格簡易請求書) needs the seller's
- * registration number, the date, the items, the total for each tax rate and
- * the tax or the rate. The rate of a line is the one that its tax and price
- * give, rounded to a known rate; items at the reduced rate (8 %) carry a mark.
- */
-
 export type CounterReceiptLine = Readonly<{
   title: string;
   quantity: number;
   modifiers: readonly string[];
-  /** The price of the line, tax included when `taxIncluded`. */
   lineTotalMinor: number;
   taxMinor: number;
 }>;
@@ -40,7 +27,6 @@ type CounterReceiptTender =
 
 type CounterReceiptInput = Readonly<{
   shopName: string;
-  /** "ja" for a Japanese receipt, any other locale for an English one. */
   locale: string;
   issuedAt: string;
   timeZone: string;
@@ -50,7 +36,6 @@ type CounterReceiptInput = Readonly<{
   lines: readonly CounterReceiptLine[];
   totalMinor: number;
   taxIncluded: boolean;
-  /** The counter policy's rate, the first guess for a line's rate. */
   configuredRateBasisPoints: number | null;
   invoiceRegistrationNumber: string | null;
   tender: CounterReceiptTender;

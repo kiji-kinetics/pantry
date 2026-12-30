@@ -77,8 +77,6 @@ async function continuationJourney(context: TestContext): Promise<void> {
   expect(await (await chat(session, null)).text()).toContain(
     "goal was replaced",
   );
-  // The stop notice completes the request, so it is a fork boundary like the
-  // first reply.
   expect(await (await chat(session, null)).json()).toMatchObject({
     conversation: {
       forkableResponseIds: [expect.any(String), expect.any(String)],
@@ -88,7 +86,6 @@ async function continuationJourney(context: TestContext): Promise<void> {
     ok: true,
     value: { goal: { goalId: "replacement_goal", tokensUsed: 0 } },
   });
-  // Replaying completed untracked work cannot bypass a newly installed goal.
   expect(
     await owner.bindGoalExecution({
       ...identity,

@@ -1,5 +1,3 @@
-// The parsers of the admin commands that admin-client.ts sends and the engine
-// reads.
 import {
   parseAdjustOfferPriceCommandRecord,
   parseBeginCheckoutPaymentCommandRecord,

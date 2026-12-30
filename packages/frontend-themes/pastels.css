@@ -1,10 +1,4 @@
-/* The pastel colours that every theme shares: the colours of agents, of a
-   state and of an identity tile. These are the defaults. A theme changes
-   one with the same variable in its own block, which has the higher
-   specificity. */
 :root {
-  /* An agent: the fill of its tags, the line around what it edits, and the
-     ink of the text on the fill. Lavender, mint and butter. */
   --pantry-agent-violet-fill: #dcd6fa;
   --pantry-agent-violet-line: #b9aef2;
   --pantry-agent-violet-ink: #3d2c8f;
@@ -15,18 +9,10 @@
   --pantry-agent-gold-line: #ecca7e;
   --pantry-agent-gold-ink: #6b4a00;
 
-  /* The main colour of a chart: apricot for a filled bar or tile, and a
-     stronger step for a line. It is not a state: green stays the colour of
-     success (owner, 3 December 2026). */
   --pantry-chart-accent: #f2c3a2;
   --pantry-chart-accent-line: #b4582a;
-  /* The second series of a chart, beside the apricot: lavender. It is not a
-     state and not an agent. */
   --pantry-chart-second: #cbc3f4;
 
-  /* A state: a pastel for a filled segment, a stronger step of the same hue
-     for a thin line or a dot, and a step dark enough for a word. Mint, sky,
-     butter and coral. */
   --pantry-state-ok: #93d2b7;
   --pantry-state-busy: #a6c8ec;
   --pantry-state-warn: #ecca7e;
@@ -40,9 +26,6 @@
   --pantry-state-warn-text: #94690f;
   --pantry-state-bad-text: #c2564d;
 
-  /* An organisation tile with no logo: a pastel fill and the ink of its
-     initials, in eight families. An organisation and its workspaces share
-     one family (IdentityTile). */
   --pantry-identity-rose-fill: #ffdbe0;
   --pantry-identity-rose-ink: #7b3744;
   --pantry-identity-apricot-fill: #fde0cc;
@@ -61,8 +44,6 @@
   --pantry-identity-orchid-ink: #6f3a64;
 }
 
-/* On a dark page the pastel itself is the word, a chart line takes a
-   lighter apricot, and an identity tile is a dark fill with pastel ink. */
 :root[data-portal-theme="dark"] {
   --pantry-chart-accent-line: #e8a77c;
   --pantry-state-ok-text: var(--pantry-state-ok);

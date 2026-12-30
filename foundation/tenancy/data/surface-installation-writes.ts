@@ -1,6 +1,3 @@
-// The writes of the table `surface_installation` that other modules put into
-// their own batch (Refactor 17: only the owner of a table writes it). Each
-// statement keeps the text and the values of the site that it came from.
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
@@ -8,7 +5,6 @@ import type {
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 
-/** Adds the installation of an account, or replaces the one that it has. */
 export function prepareSurfaceInstallationUpsert(
   db: Database,
   input: Readonly<{
@@ -45,7 +41,6 @@ export function prepareSurfaceInstallationUpsert(
     );
 }
 
-/** Deletes the installation of a disabled account of the Organisation. */
 export function prepareDisabledAccountInstallationDelete(
   db: Database,
   input: Readonly<{ organisationId: string; integrationAccountId: string }>,
@@ -58,7 +53,6 @@ export function prepareDisabledAccountInstallationDelete(
     .bind(input.organisationId, input.integrationAccountId);
 }
 
-/** Deletes the installation of a removed account. */
 export function prepareRemovedAccountInstallationDelete(
   db: Database,
   integrationAccountId: string,

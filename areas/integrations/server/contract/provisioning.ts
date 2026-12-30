@@ -107,11 +107,6 @@ export async function finishProviderCompletion(
   };
 }
 
-/**
- * The end of a provider connection after its phases: the account becomes
- * active, the new credential replaces the old one, and the attempt completes
- * with this manifest evidence.
- */
 export async function finalizeProviderConnection(
   input: CompleteProviderInput,
   authorization: ProviderOAuthAttempt,

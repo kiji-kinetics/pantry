@@ -1,5 +1,3 @@
-// The routes of the purchasing built-in plugin (Plan 77 step 3). The core's
-// route table takes them from this plugin's index.ts.
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 
 import { routeFor, type RouteDefinition } from "../../route-definitions.ts";
@@ -23,14 +21,9 @@ export const PURCHASING_ROUTES: readonly RouteDefinition<PurchasingRoute>[] = [
   ),
 ];
 
-/** The routes a storefront buyer calls without the service token. */
 export const PURCHASING_BUYER_ROUTE_KINDS =
   [] as const satisfies readonly PurchasingRoute["kind"][];
 
-/**
- * The scope each admin route needs; "operator" routes take only the operator
- * token.
- */
 export const PURCHASING_ROUTE_ACCESS: Readonly<
   Record<
     Exclude<

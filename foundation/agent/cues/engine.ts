@@ -37,11 +37,6 @@ type PublishedCommerceSelector = CommerceTypeParts["publishedSelector"];
 type CommerceEntityPlaneObservationV1 =
   CommerceTypeParts["entityPlaneObservation"];
 
-/**
- * The parser of the observation of an entity plane cue. It throws when the
- * value is not one. Commerce owns the observation, and the Worker registers
- * the parser (`worker-ports.ts`).
- */
 export const entityPlaneObservationParser = definePort<
   (raw: unknown) => CommerceEntityPlaneObservationV1
 >("entity_plane_observation_parser");
@@ -106,7 +101,6 @@ export type CommerceCueEvent =
   CommerceInventoryLowStockCueEvent | CommerceEntityPlaneCueEvent;
 
 export type CommerceCueEventType = CommerceCueEvent["eventType"];
-/** Each cue that a module of the shop tells. A new kind needs its producer. */
 const COMMERCE_CUE_EVENT_TYPES: ReadonlySet<string> = new Set([
   "inventory_low_stock",
   "entity_plane_changed",
@@ -289,7 +283,6 @@ export function parseCueSnapshot(
   const subscriptions: TierOneCueSubscription[] = [];
 
   for (const value of raw.subscriptions) {
-    // A stored snapshot can still name a kind that nothing tells any more.
     if (isRecord(value) && !isCommerceCueEventType(value.eventType)) continue;
     const subscription = parseTierOneCueSubscription(value);
 
@@ -329,12 +322,6 @@ export async function compileAndStoreCueSnapshot(input: {
   return snapshot;
 }
 
-/**
- * The refresh of a scheduled run: it writes the snapshot only when the
- * subscriptions differ from the stored ones. A KV write costs ten times a KV
- * read, and each shop's run repeats every few minutes. A stale read can skip
- * one write; the next run makes it.
- */
 export async function refreshCueSnapshot(input: {
   db: OrganisationDatabase;
   kv: KVNamespace;
@@ -1078,7 +1065,6 @@ function parseCueSubscriptionMatch(
   }
 }
 
-/** If a module tells this cue. A rule for any other cue would never run. */
 export function isToldCue(source: string, eventType: string): boolean {
   return parseCueSubscriptionMatch(source, eventType).ok;
 }

@@ -1,11 +1,3 @@
-// Plan 40B phase 5, slice 3: the item-row component and its variants. Every
-// item of a section repeats one item row. The owner sets the board's default
-// row and gives the drinks section its own row. Sous Chef then reads the
-// board, an unknown row is refused in words that it can act on, and it gives
-// the pastries section the price-first row. The next release carries the rows
-// to the TV. A section that keeps the board's default has no row key in the
-// release. `pi-menu-board-together` proves that people and Sous Chef converge
-// and that a viewer's change is refused.
 import { expect, it, type TestContext } from "vitest";
 import type {
   MenuBoardElement,
@@ -75,8 +67,6 @@ it(
     );
     script.products = journey.products;
 
-    // Turn 1: Sous Chef makes two sections, each with one item. The owner
-    // publishes the menu and a three-column board, and pairs a TV.
     await sendListingMessage(
       "app_mention",
       "EvRowsMenu",
@@ -109,8 +99,6 @@ it(
       script.pastriesElementId = sectionOf(ownerPeer.read(), PASTRIES).id;
       expect(drinks.kind === "section" && drinks.row).toBeUndefined();
 
-      // The owner sets the board's default row and gives the drinks section
-      // its own.
       await ownerPeer.submit(
         "owner-default",
         ownerPeer.doc.setStyle({ itemRow: "leader" }),
@@ -120,7 +108,6 @@ it(
         ownerPeer.doc.updateElement(drinks.id, { row: "stacked" }),
       );
 
-      // Turn 2: Sous Chef gives the pastries their own row.
       await sendListingMessage(
         "message",
         "EvRowsPastries",
@@ -139,15 +126,12 @@ it(
       expect(rowOf(merged, DRINKS)).toBe("stacked");
       expect(rowOf(merged, PASTRIES)).toBe("price_first");
 
-      // The TV keeps the first release until the owner publishes.
       expect((await feed(token)).release?.releaseRevision).toBe(first);
       const second = await publishBoard(journey.owner, script.boardId, first);
       const shown = await feed(token);
       expect(shown.release?.releaseRevision).toBe(second);
       expect(shown.release?.style?.itemRow).toBe("leader");
       expect(shown.release?.elements).toEqual(merged.elements);
-      // A section with its own row carries the key; the release is the
-      // same JSON that the TV parses.
       const raw = await rawFeed(token);
       const rawSections =
         isRecord(raw.release) && Array.isArray(raw.release.elements)
@@ -156,8 +140,6 @@ it(
                 isRecord(element) && element.kind === "section",
             )
           : [];
-      // The "Menu" section keeps the board's default: its element has no
-      // row key, so it reads as it did before phase 5.
       expect(
         rawSections
           .map((section: Record<string, unknown>) =>
@@ -216,7 +198,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         menuDraftEditArgs({ kind: "add_section", title: "Pastries" }),
         "rw_pastries",
       );
-    // An edit answers with its record. The read gives the new sections.
     case 4:
       return menuDraftReadCall("rw_sections");
     case 5:
@@ -273,7 +254,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       const read: unknown = JSON.parse(last);
       const board =
         isRecord(read) && Array.isArray(read.boards) ? read.boards[0] : null;
-      // The read shows the owner's rows.
       expect(board).toMatchObject({ style: { itemRow: "leader" } });
       expect(JSON.stringify(board)).toContain('"row":"stacked"');
       return openRouterToolCall(
@@ -290,8 +270,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "rw_row",
       );
     case 13:
-      // The answer names the section. The room holds its row: the owner's
-      // editor shows it.
       expect(JSON.parse(last)).toMatchObject({
         kind: "operation_done",
         outcome: { changed: true, elements: [script.pastriesElementId] },
@@ -302,7 +280,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   }
 }
 
-/** Ids in the draft are the menu sections that the board binds to. */
 function sectionIdOf(toolText: string, title: string): string {
   const parsed: unknown = JSON.parse(toolText);
   const sections =
@@ -358,11 +335,6 @@ function rowOf(
   return element.kind === "section" ? (element.row ?? null) : null;
 }
 
-/**
- * The menu draft lists two items with the same order key in the order of
- * their IDs, in the result of menu_draft_read and of menu_board_read; the
- * evidence lists them by name, so that it repeats.
- */
 function sortDraftItems(text: string): string {
   let parsed: unknown;
   try {

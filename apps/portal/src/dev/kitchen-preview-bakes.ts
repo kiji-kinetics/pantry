@@ -5,21 +5,6 @@ import {
 } from "@kiji-kinetics/kitchen-control-api";
 import { oneLevel } from "./kitchen-preview-data";
 
-/*
- * The Bakes page of a shop with no robots, for the Kitchen preview:
- * `?page=bakes&scenario=hand`. It answers as the Platform does, and it can
- * hold an answer, lose one, or refuse a write as sold:
- *   window.bakePreview.mode =
- *     "answer" | "hold" | "lose" | "offline" | "down" | "sold"
- *   window.bakePreview.release()   gives each held answer
- *   window.bakePreview.age(ms)     makes each record older
- *   window.bakePreview.other(name, pieces)   another person corrects a bake
- *   window.bakePreview.writes      each write that the page sent
- * `lose` keeps the write and gives no answer; `offline` keeps nothing; `down`
- * answers no read and no write. A correction or an undo with an old revision
- * is refused, as the Platform does.
- * `?role=viewer` reads the page as a viewer.
- */
 type PreviewWrite = Readonly<{ recordId: string; input: HandBakeInput }>;
 
 type BakePreview = {
@@ -89,7 +74,6 @@ export function installBakePreview(): void {
   window.bakePreview = preview;
 }
 
-/** The answer to a read or a write of the Bakes page, or null for another. */
 export async function bakePreviewAnswer(
   path: string,
   body: unknown,
@@ -105,8 +89,6 @@ export async function bakePreviewAnswer(
   preview.writes.push({ recordId, input });
   if (down || preview.mode === "offline")
     throw new TypeError("Failed to fetch");
-  // The refusals are the sentences of the Platform (`BAKE_TEXTS`), so that
-  // 日本語 shows their Japanese.
   const known = records.get(recordId);
   if (preview.mode === "sold") {
     const product =
@@ -145,10 +127,6 @@ export async function bakePreviewAnswer(
   return { status: 200, body: { ok: true, changed: true, record } };
 }
 
-/**
- * The Platform's record of a write, or null for an old revision. The same
- * write again changes nothing.
- */
 function write(
   recordId: string,
   input: HandBakeInput,

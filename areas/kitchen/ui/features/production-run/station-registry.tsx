@@ -79,7 +79,6 @@ export type StationWorker = Readonly<{
 
 type RecordedObservation = Exclude<PhysicsView, { kind: "unavailable" }>;
 
-/** Live runtime state of any registered Portal station cell. */
 export type LiveStationState = Readonly<{
   kind: "station";
   fixture: StationFixture;
@@ -128,11 +127,6 @@ function registerStation<Cell extends PersistentStationCell, Setup, Sample>(
   >;
 }
 
-/**
- * Portal registry for persistent station cells. Adding a new station registers
- * its initial state, live observation reader, drive cadence, 3D/KPI view, and
- * source description here so `OvenWorkspace` needs zero station-specific code.
- */
 const PORTAL_STATIONS: Readonly<
   Record<
     StationFixture,

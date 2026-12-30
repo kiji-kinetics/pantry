@@ -1,6 +1,3 @@
-/* The surface of a shared layout morph (layout-morph.ts). The root fills the
-   window in the top layer and lets every pointer through; the surface takes
-   the look that the card and the toast share. */
 .layout-morph {
   position: fixed;
   inset: 0;
@@ -20,7 +17,6 @@
   background: transparent;
 }
 
-/* The same dimmed page as a permission prompt's ::backdrop. */
 .layout-morph-backdrop {
   position: absolute;
   inset: 0;
@@ -43,7 +39,6 @@
   inset-block-start: 0;
   inset-inline-start: 0;
   transform-origin: top left;
-  /* Overrides of the context classes, such as a dialog's own size rules. */
   max-width: none;
   max-height: none;
   overflow: visible;

@@ -234,7 +234,6 @@ export function parseCommerceEntityPlaneObservation(
 function normalizedObservation(
   value: CommerceEntityPlaneObservationV1,
 ): ContractDecodeResult<CommerceEntityPlaneObservationV1> {
-  // Delivery signatures use the JSON bytes of the Rust-normalized observation.
   const normalized: unknown = JSON.parse(canonicalJsonByCodePoint(value));
   return parseContract(
     commerceEntityPlaneObservationV1Schema,

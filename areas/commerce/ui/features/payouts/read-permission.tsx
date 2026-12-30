@@ -1,9 +1,3 @@
-/**
- * Lets an owner or admin allow supplier payout reads for their own role, in
- * place on the Suppliers page. Allow turns the capability on and grants it
- * to the role through the same Access mutations as the Access page; nothing
- * else changes. A Slack channel still needs a grant of its own.
- */
 import React from "react";
 import { Users } from "lucide-react";
 
@@ -34,10 +28,6 @@ const PAYOUT_READ = {
   capabilityVersion: 1,
 } as const;
 
-/**
- * The subject labels of the Access page's grant dialog. The search and the
- * match of the role read these English labels of the Access settings.
- */
 const ROLE_SUBJECT: Readonly<Record<PayoutReadRole, string>> = {
   owner: "Owner role",
   admin: "Admin role",
@@ -50,7 +40,6 @@ export function PayoutReadPermission(props: {
   readonly access: PayoutReadAccess;
   readonly open: boolean;
   readonly onClose: () => void;
-  /** Runs after the role may read payouts. */
   readonly onAllowed: () => void;
 }): React.ReactNode {
   const language = useLanguage();
@@ -118,10 +107,6 @@ export function PayoutReadPermission(props: {
   );
 }
 
-/**
- * Turns payout reads on and grants them to the role. Returns an error
- * message, or null when the role may read payouts.
- */
 async function allowPayoutReads(
   access: PayoutReadAccess,
   organisationId: string,

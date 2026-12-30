@@ -1,13 +1,3 @@
-// Plan 76A step 1, product media: staff upload two images (a PNG twice, so
-// one object), make media records, and give the tea one image for every
-// variant plus one for each leaf. The buyer catalog lists each variant's
-// images in order, and a browser fetches them without a session, with a
-// revalidation. Wrong types, oversize uploads and unknown digests are
-// refused. An image still shown cannot be deleted; the last record of some
-// bytes removes them from the bucket. An archived product's images are no
-// longer served.
-// Set MEDIA_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
 import {
   MEDIA_MAX_BYTES,
   PATISSERIE_ITEMS,
@@ -33,7 +23,6 @@ import {
   type Evidence,
 } from "./journey-support.ts";
 
-// A 1×1 PNG and a 1×1 WebP.
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
@@ -46,10 +35,6 @@ it(
   productMedia,
 );
 
-// The photo setup of a shop: each of the 24 menu items has a photo file among
-// the storefront's files. A product with no photo gets its file, and a buyer
-// then sees it; a product that has a photo keeps it on a second run with
-// another file; a product that does not exist is named, and the others go on.
 it(
   "gives a product with no photo its file from the shop's own photos, and keeps a photo that is there",
   { timeout: 60_000 },
@@ -88,7 +73,6 @@ async function photoSetup(): Promise<void> {
       "product_not_in_the_shop",
     ]);
 
-    // A buyer sees the photo on every variant, with the file's own bytes.
     const listings = teaListings(await catalogFor(buyer));
     expect(listings.map((listing) => listing.media.map((media) => media.altText))).toEqual([
       ["Hazelnut financier"],
@@ -102,7 +86,6 @@ async function photoSetup(): Promise<void> {
     expect([served.status, served.headers.get("content-type")]).toEqual([200, "image/webp"]);
     expect(Buffer.from(await served.arrayBuffer()).equals(Buffer.from(hazelnut.bytes))).toBe(true);
 
-    // A second run with another file changes nothing for the tea.
     const second = await required(
       attachFirstProductPhotos(admin, merchantId, [{ ...pear, productId: PRODUCT }]),
     );
@@ -123,7 +106,6 @@ async function productMedia(): Promise<void> {
     const staff = new MediaStaff(admin);
     await staff.createTea();
 
-    // Uploads: a PNG twice is one object; wrong or oversize bytes are refused.
     const png = await required(admin.uploadMedia(merchantId, PNG, "image/png"));
     expect(await required(admin.uploadMedia(merchantId, PNG, "image/png"))).toEqual(png);
     const webp = await required(admin.uploadMedia(merchantId, WEBP, "image/webp"));
@@ -138,7 +120,6 @@ async function productMedia(): Promise<void> {
       `merchants/${merchantId}/media/${webp.sha256}`,
     ]);
 
-    // Records. A digest that was never uploaded is refused.
     expect(await staff.create("media_tin", png.sha256, "A tea tin")).toMatchObject({
       outcome: "applied",
       receipt: { commandKind: "create_media", resource: { kind: "media", id: "media_tin" } },
@@ -150,7 +131,6 @@ async function productMedia(): Promise<void> {
       rejectedWith({ code: "resource_not_found" }),
     );
 
-    // The tin for every variant, then one image for each leaf.
     const layout: CommerceProductMediaItemV1[] = [
       { mediaId: "media_tin", variantIds: [] },
       { mediaId: "media_sencha", variantIds: ["variant_tea_small_sencha", "variant_tea_large_sencha"] },
@@ -170,7 +150,6 @@ async function productMedia(): Promise<void> {
       outcome: "applied",
     });
 
-    // The buyer catalog shows each variant's images in the product's order.
     const listings = teaListings(await catalogFor(buyer));
     const shown = listings.map((listing) => [
       listing.variantId,
@@ -183,7 +162,6 @@ async function productMedia(): Promise<void> {
       ["variant_tea_small_sencha", ["A tea tin", "Sencha leaves, 100 g"]],
     ]);
 
-    // A browser loads an image with no session, then revalidates it.
     const senchaUrl = listings[3]?.media[1]?.url;
     if (senchaUrl === undefined) throw new Error("The catalog has no sencha image");
     const first = await fetch(senchaUrl);
@@ -195,11 +173,8 @@ async function productMedia(): Promise<void> {
     expect(Buffer.from(await first.arrayBuffer()).equals(PNG)).toBe(true);
     const again = await fetch(senchaUrl, { headers: { "if-none-match": `"${png.sha256}"` } });
     expect(again.status).toBe(304);
-    // An image no product shows is not served.
     expect((await fetch(senchaUrl.replace("media_sencha", "media_unused"))).status).toBe(404);
 
-    // An image still shown cannot be deleted. After it comes off the product,
-    // its record goes, but the bytes stay while the tin record names them.
     expect(await staff.delete("media_sencha", 2)).toMatchObject(
       rejectedWith({ field: "media.products" }),
     );
@@ -207,12 +182,10 @@ async function productMedia(): Promise<void> {
     expect(await staff.delete("media_sencha", 2)).toMatchObject({ outcome: "applied" });
     expect(bucket.deletes).toEqual([]);
     expect((await fetch(senchaUrl)).status).toBe(404);
-    // The last record of the PNG takes it out of the bucket.
     await staff.setMedia(2, [layout[2]].filter((item) => item !== undefined));
     await staff.delete("media_tin", 1);
     expect(bucket.deletes).toEqual([`merchants/${merchantId}/media/${png.sha256}`]);
 
-    // An archived product's images are no longer served.
     const hojichaUrl = teaListings(await catalogFor(buyer))[0]?.media[0]?.url;
     if (hojichaUrl === undefined) throw new Error("The catalog has no hojicha image");
     expect((await fetch(hojichaUrl)).status).toBe(200);
@@ -245,7 +218,6 @@ async function uploadStatus(
   return result.error.kind === "http" ? result.error.status : 0;
 }
 
-/** A fake R2 bucket: it only keeps and returns what it is given. */
 class MemoryBucket implements MediaStore {
   readonly objects = new Map<string, StoredMedia & { bytes: Uint8Array<ArrayBuffer> }>();
   readonly puts: string[] = [];

@@ -1,29 +1,4 @@
 async (page) => {
-  // The agent runs the Kitchen shift in a browser, against a local
-  // Worker with its own D1 (Plan 81).
-  //
-  // The owner opens the Financier morning shift: 3 batches, 3 late. The owner
-  // asks the chat to run the shift with two batches and to step and play it.
-  // The agent runs it through the page's own Apply changes path: the page
-  // shows 2 late and Batches 2, the clock moves and keeps moving, and the
-  // chat shows the receipt of the run. Then the owner types a Workers value
-  // without applying it and asks for a re-run. The page refuses the agent's
-  // run as it must: the typed value and the run stay as they were, and the
-  // chat shows the refusal.
-  //
-  // A model answer in prose is the answer: the shift runs one time. One message
-  // can still take two model steps after an invalid action. The second step
-  // must see the draft that the first step's run left, so an unchanged draft
-  // is not refused. A draft that the owner changes while the agent works is
-  // refused.
-  //
-  // Then the agent opens a financier production run from the shift and
-  // applies a reviewed draft to a new run. With --robot-review, it first
-  // simulates and accepts one robot step, and its apply opens the owner's
-  // replacement review instead.
-  //
-  // Setup: POST /test/setup. The model provider is simulated; it only
-  // answers with the next tool call of a fixed script.
   const WORKER = "http://127.0.0.1:8881";
   const PORTAL = "http://127.0.0.1:3181";
   const RUN =
@@ -133,10 +108,7 @@ async (page) => {
           await trigger.click();
       }
     }
-    // The chat folds each step into a group of its page, and each step's
-    // receipt into the step. The owner opens both.
     async chatText() {
-      // An answered message folds its steps under one line.
       await this.expand(/^Worked for/u);
       await this.expand(/^Kitchen.*steps?$/su);
       await this.expand(
@@ -159,7 +131,6 @@ async (page) => {
       if ((await toggle.getAttribute("aria-expanded")) !== "true")
         await toggle.click();
     }
-    // The cooling rack's outline on the Floor plan, as width over height.
     async rackShape() {
       await this.openDock("Floor plan");
       const outline = this.owner.locator('[data-footprint="cool"]').first();
@@ -167,18 +138,14 @@ async (page) => {
       const box = await outline.boundingBox();
       return box === null ? null : box.width / box.height;
     }
-    // An answer of the agent, or the refusal it relays from Kitchen.
     async answer(text, timeout) {
       const refusals = this.owner.getByText(/^Kitchen refused the run:/u);
       const before = await refusals.count();
       const answered = this.owner.getByText(text, { exact: true });
       await answered.or(refusals.nth(before)).first().waitFor({ timeout });
-      // A finished answer and its streaming copy can both show for a moment.
       if (!(await answered.first().isVisible()))
         throw new Error(await refusals.nth(before).innerText());
     }
-    // 9. With no result in the run, the agent's apply starts the reviewed
-    // draft as a new run at once, as the Apply button does.
     async applyWithoutResults() {
       const page = this.owner;
       await this.ask(APPLY);
@@ -209,9 +176,6 @@ async (page) => {
       );
       await this.capture("10-preview-applied");
     }
-    // 9. The agent simulates one robot step in browser MuJoCo and accepts
-    // it. Over that accepted result, its apply opens the Apply button's
-    // replacement review, and the run waits for the owner's confirmation.
     async reviewOverAcceptedResult() {
       const page = this.owner;
       await this.ask(SIMULATE);
@@ -260,8 +224,6 @@ async (page) => {
       );
       await this.capture("11-replacement-confirmed");
     }
-    // Send only to an idle chat; a message sent while a turn closes queues
-    // as steering instead.
     async ask(text) {
       await this.owner
         .getByRole("button", { name: "Send message", exact: true })
@@ -270,7 +232,6 @@ async (page) => {
       await composer.fill(text);
       await composer.press("Enter");
     }
-    // A message that waits in the queue while the agent works.
     async queue(text) {
       const composer = this.owner.getByPlaceholder(/^Ask anything/u);
       await composer.fill(text);
@@ -284,14 +245,11 @@ async (page) => {
         .get(`${WORKER}/test/model`)
         .then((response) => response.json());
     }
-    // 3. The agent runs from its observation and answers in prose. The chat
-    // shows that answer, and the one message runs the shift one time.
     async answerInProse() {
       await this.ask(IN_PROSE);
       await this.owner
         .getByText(PROSE_ANSWER, { exact: true })
         .waitFor({ timeout: 120_000 });
-      // A second step would start after the answer, so wait for an idle chat.
       await this.owner
         .getByRole("button", { name: "Send message", exact: true })
         .waitFor({ timeout: 60_000 });
@@ -307,9 +265,6 @@ async (page) => {
       );
       await this.capture("03-prose-answer-one-run");
     }
-    // 4. One message, two model steps: the agent reads the draft, runs it and
-    // gives an invalid action, so the chat asks again. The second step reads
-    // the draft again, so its run passes with no refusal.
     async runInTwoSteps() {
       const page = this.owner;
       await this.ask(OBSERVED);
@@ -349,9 +304,6 @@ async (page) => {
       );
       await this.capture("04-two-steps-no-refusal");
     }
-    // 4b. The owner queues a second message while the agent runs the shift.
-    // That message was sent before the run. When it starts, the agent reads
-    // the draft that the first run left, so the page accepts it.
     async runQueued() {
       const page = this.owner;
       await this.ask(QUEUE_FIRST);
@@ -380,8 +332,6 @@ async (page) => {
       );
       await this.capture("04b-queued-message-fresh-draft");
     }
-    // 5. The owner changes an input after the agent read the draft and before
-    // the run reaches the page. That draft is old, so the page refuses it.
     async runWhileEdited() {
       const page = this.owner;
       await this.ask(WHILE_EDITED);
@@ -420,7 +370,6 @@ async (page) => {
         `${PORTAL}/kitchen-chat-preview.html?organisation=${this.fixtures.organisationId}&preferenceUser=${owner.userId}`,
       );
 
-      // 1. The owner sees the Financier morning shift before the agent acts.
       await page
         .getByRole("button", { name: /Play shift/u })
         .first()
@@ -439,7 +388,6 @@ async (page) => {
       );
       await this.capture("01-before");
 
-      // 2. The agent runs the shift with two batches, steps it and plays it.
       await this.ask(RUN);
       await page
         .getByText(RUN_ANSWER, { exact: true })
@@ -489,8 +437,6 @@ async (page) => {
       await this.runQueued();
       await this.runWhileEdited();
 
-      // 6. The owner's typed value is still not applied. The agent reads the
-      // draft and re-runs: the page refuses, and the value and the run stay.
       await this.ask(RERUN);
       await page
         .getByText(`Kitchen refused the run: ${UNAPPLIED}`, {
@@ -517,8 +463,6 @@ async (page) => {
       );
       await this.capture("06-refused-rerun");
 
-      // 7. The agent selects the cooling station, turns its rack and compares
-      // the oven outage, as the Details chip, Rotate 90° and Compare shifts do.
       const before = await this.rackShape();
       await this.ask(LAYOUT);
       await page
@@ -572,9 +516,6 @@ async (page) => {
       );
       await this.capture("08-rack-turned");
 
-      // 7b. The owner controls the room floor plan, store interior palette,
-      // corridor door, equipment coordinates, free angle and undo/reset, while
-      // a non-admin member stays refused.
       await this.ask(FLOOR_PLAN);
       await this.answer(FLOOR_PLAN_ANSWER, 120_000);
       await this.capture("08b-floor-plan-2d-fujii");
@@ -740,8 +681,6 @@ async (page) => {
             `${WORKER}/v1/control/organisations/${this.fixtures.organisationId}/chat/surface-effects?${effectsQuery}`,
           )
           .then((res) => res.json());
-        // An operator may read the effects of their own browser (FND-05);
-        // the refused request left none for the member or the owner.
         this.check(
           "A non-admin member stays refused and the room stays Asakusabashi",
           canvasAnswered &&
@@ -770,9 +709,6 @@ async (page) => {
         await memberContext.close();
       }
 
-      // 8. The agent opens a financier production run from the shift, as the
-      // recipe catalog does, then simulates one robot step in browser MuJoCo
-      // and accepts its result.
       await this.ask(OPEN);
       await this.answer(OPEN_ANSWER, 120_000);
       const runInBrowser = page.getByRole("button", {

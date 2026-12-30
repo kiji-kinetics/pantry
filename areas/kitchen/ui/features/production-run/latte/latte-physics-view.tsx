@@ -14,7 +14,6 @@ import {
 import { LatteScene, type LatteCameraPreset } from "./latte-scene";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import "../oven-workspace.css";
-// The station readout uses the pour-over styles, so this view loads them itself.
 import type { RecipeFrames } from "../shared/playback-controller";
 import { LiveText } from "../shared/live";
 import type { LiveSource } from "../shared/live-value";
@@ -134,7 +133,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The Japanese names of the stages of the run bar, by stage id. */
 const STAGE_NAMES: StageNames = {
   espresso: "カップを置いて 9 bar で抽出",
   stretch: "ピッチャーを持ってスチーミング",
@@ -153,7 +151,6 @@ function latteSteps(m: Messages): readonly RecipeStep[] {
   ];
 }
 
-/** The messages of the Portal's language, for the readouts outside React. */
 function messages(): Messages {
   return MESSAGES[portalLanguage()];
 }
@@ -171,9 +168,7 @@ const PHASE_INDEX: Readonly<Record<LattePhase, number>> = {
   failed: -1,
 };
 
-/** The double espresso under the milk, in grams. */
 const ESPRESSO_BASE_G = 36;
-/** The milk in the pitcher before the steam, in °C. */
 const CHILLED_MILK_C = 4;
 
 function cameras(
@@ -191,7 +186,6 @@ function cameras(
 function LattePhysicsView(
   props: Readonly<{
     appliance: "linea" | "eagle-one";
-    /** The milk of the recipe and its target, for the bars of the readings. */
     milkG: number;
     targetMilkC: number;
     frames: LiveSource<RecipeFrames<LatteSample>>;
@@ -329,7 +323,6 @@ const LATTE_RUN: RecipeRun<LatteSample, LatteRecipeConfig> = {
   endS: () => 56,
 };
 
-/** The latte recipe has no scenario form: the recipe author sets it. */
 export function LatteWorkspace(
   props: Readonly<{ recipe: LatteRecipeConfig; close(): void }>,
 ): React.ReactNode {

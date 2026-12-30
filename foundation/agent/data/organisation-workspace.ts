@@ -52,9 +52,6 @@ export async function ensureOrganisationDefaultWorkspace(input: {
   readonly archive: R2Bucket;
   readonly now: number;
 }): Promise<Result<WorkspaceRevisionReceipt, OrganisationWorkspaceError>> {
-  // An established workspace answers in one wait: its receipt and the
-  // placement fence are read together. Anything else takes the stepwise path
-  // below, which reads the fence again before each of its steps.
   const [established, active] = await Promise.all([
     readEstablishedDefaultWorkspaceReceipt(
       input.scope.database,
@@ -319,10 +316,6 @@ function parseOrganisationWorkspaceBinding(
     : { ok: false, error: { code: "organisation_workspace_binding_corrupt" } };
 }
 
-/**
- * The first workspace of a new Organisation and its default pointer. The
- * creation batch of tenancy runs them through the lifecycle port.
- */
 export function prepareInitialOrganisationWorkspace(
   session: OrganisationDatabase | OrganisationDatabaseSession,
   input: Readonly<{

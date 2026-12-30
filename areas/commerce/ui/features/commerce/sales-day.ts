@@ -7,23 +7,10 @@ import {
 import type { PacePoint } from "@kiji-kinetics/ui/charts";
 import { dayAfter, weekdayAndHour } from "@kiji-kinetics/ui/index";
 
-/*
- * The sales of one day, from the sales timeline: the total so far, the
- * orders, and the pace against the same weekday last week. The "Sales
- * today" card of Today and the line of each shop on the Organisations page
- * read the same figures from here. The day is the shop's: `ShopClock` names
- * the zone of its midnight (`useShopTodaySales`).
- */
-
 const HOUR_MS = 60 * 60_000;
 
-/**
- * The clock of the shop's day: its start, and the IANA zone of the shop
- * hours, or null for the clock of the browser.
- */
 export type ShopClock = Readonly<{ dayStart: number; timeZone: string | null }>;
 
-/** The currency that took the most in these buckets; null for no bucket. */
 function mainCurrency(buckets: readonly SalesBucket[]): string | null {
   const totals = new Map<string, number>();
   for (const bucket of buckets)
@@ -38,7 +25,6 @@ function mainCurrency(buckets: readonly SalesBucket[]): string | null {
   return best;
 }
 
-/** The sales of one stretch of time. They count evenly through the stretch. */
 type Stretch = Readonly<{ start: number; end: number; amountMinor: number }>;
 
 function totalUntil(list: readonly Stretch[], at: number): number {
@@ -62,16 +48,10 @@ type Pace = Readonly<{
   before: readonly PacePoint[];
   projection: readonly PacePoint[];
   total: number;
-  /** Today against last week at this time of day, as a share; null for no base. */
   against: number | null;
-  /** The total at the end of the day at the pace of now; null for none. */
   projected: number | null;
 }>;
 
-/**
- * The pace of the day. `before` holds the sales of last week with each time
- * moved to today, so both days share one clock.
- */
 function paceOf(
   today: readonly Stretch[],
   before: readonly Stretch[],
@@ -128,19 +108,12 @@ function paceOf(
 }
 
 export type SalesDay = Readonly<{
-  /** The currency that took the most, today or else last week. */
   currency: string;
   pace: Pace;
-  /** The orders of today in that currency. */
   orders: number;
-  /** The same orders for each channel. */
   channels: OrdersByChannel;
 }>;
 
-/**
- * The buckets of the same weekday a week before the day of `clock`, from a
- * read that holds them.
- */
 export function sameDayLastWeek(
   buckets: readonly SalesBucket[],
   { dayStart, timeZone }: ShopClock,
@@ -153,11 +126,6 @@ export function sameDayLastWeek(
   });
 }
 
-/**
- * The sales of the day of `clock`, as `today` holds them at `readAt`,
- * against `lastWeek`: the buckets of the same weekday a week before. Null
- * for a day with no sale today or last week.
- */
 export function salesOfDay(
   today: SalesTimeline,
   readAt: number,
@@ -177,7 +145,6 @@ export function salesOfDay(
   const pace = paceOf(
     todayBuckets.map((bucket) => {
       const start = Date.parse(bucket.start);
-      // The half hour of now holds only what the shop sold so far.
       return {
         start,
         end: Math.max(start + 1, Math.min(start + bucketMs, now)),

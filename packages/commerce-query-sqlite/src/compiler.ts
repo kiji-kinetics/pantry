@@ -85,11 +85,6 @@ export type CommerceSqliteRelationshipTraversalCompileInput = Readonly<{
   remaining: number;
 }>;
 
-/**
- * Compiles one bounded, undirected adjacency step. The caller owns BFS state;
- * this statement owns relation-definition filtering, deterministic ordering,
- * and the one-hop bound.
- */
 export function compileCommerceRelationshipTraversalStepSql(
   input: CommerceSqliteRelationshipTraversalCompileInput,
 ): CommerceSqliteCompileResult {

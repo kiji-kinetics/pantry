@@ -1,6 +1,3 @@
-// Headless mode: the page draws the list, the next steps and the status. The
-// frame holds only the provider's fields or button and makes each call, so no
-// script of a provider runs on the page.
 import type { CheckoutMethod, MethodOption, Payer } from "../shared/methods.ts";
 import type {
   CheckoutStatus,
@@ -33,7 +30,6 @@ import { el, showRoot } from "./view.ts";
 const RETRY_MS = 3_000;
 const WATCH_MS = 6_000;
 const OFFLINE_MS = 10_000;
-/** A provider can leave a payment with no answer, such as a closed check. */
 const EXIT_AFTER_MS = 8_000;
 
 export function runHeadless(
@@ -65,23 +61,17 @@ export function runHeadless(
   let selected: Readonly<{ method: CheckoutMethod; payer: Payer }> | null =
     null;
   let part: ProviderPart | null = null;
-  /** The part of the selected method loads. `pay` waits for it. */
   let loading: Promise<void> = Promise.resolve();
-  /** The payment that is on the screen or that waits. */
   let attempt: string | null = null;
-  /** A payment is at the provider, so a second `pay` does nothing. */
   let busy = false;
   let exitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The order that the page got last: `contentOf`. */
   let seen = "";
-  /** A voucher or an app payment waits. Only `pay` replaces it. */
   let waits = false;
   let ended = false;
   let turn = 0;
   let following: Watch | null = null;
   let watching: Watch | null = null;
 
-  /** The provider gets the payment. The page can go on when it never answers. */
   function hold(): void {
     release();
     busy = true;
@@ -107,7 +97,6 @@ export function runHeadless(
     provider.replaceChildren();
   }
 
-  /** The checkout is placed, or it cannot be paid any more. */
   function end(payment: Payment): void {
     if (ended || (payment.state !== "placed" && payment.state !== "ended"))
       return;
@@ -134,7 +123,6 @@ export function runHeadless(
         fail("payment_ended");
         return showSelectedAgain();
       case "moved":
-        // Another tab pays with another payment.
         clear();
         return void resume();
     }
@@ -171,7 +159,6 @@ export function runHeadless(
     const own = turn;
     const outcome = await controller.ask(attempt).catch(() => null);
     if (own !== turn) return;
-    // The browser can lose the answer of a charge that was made.
     if (outcome === null) return follow(attempt, "submitted");
     if (outcome.kind !== "refused") return settle(outcome);
     release();
@@ -218,7 +205,6 @@ export function runHeadless(
       if ("changed" in started) {
         announce(started.changed);
         fail("order_changed");
-        // The new fields are for the order that the page draws now.
         return startsAtSelect(chosen.method) ? start(chosen) : undefined;
       }
       if ("closed" in started) {
@@ -252,7 +238,6 @@ export function runHeadless(
     const own = turn;
     const order = seen;
     await loading;
-    // The page presses for the order that it drew.
     if (own !== turn || order !== seen) return;
     if (busy || ended || selected === null) return;
     const submit = part?.submit;
@@ -266,8 +251,6 @@ export function runHeadless(
       if (own === turn) await onAnswer(answer);
       return;
     }
-    // A method with no fields starts at `pay`, because a start issues a
-    // voucher. Over a payment that waits, each method starts at `pay`.
     if (startsAtSelect(selected.method)) {
       if (part === null) fail("unavailable");
       return;
@@ -286,7 +269,6 @@ export function runHeadless(
     if (!offered.some(({ method }) => method === message.method))
       return fail("method_unavailable");
     controller.drop();
-    // A payment that waits stays until `pay`.
     const follower = waits ? following : null;
     if (follower !== null) following = null;
     clear();
@@ -298,7 +280,6 @@ export function runHeadless(
       : Promise.resolve();
   }
 
-  /** Gives the page the order and its methods, when it has not got them. */
   function announce(payment: Payable): void {
     offered = offeredMethods(payment, open.methods);
     if (contentOf(payment) === seen) return;
@@ -313,7 +294,6 @@ export function runHeadless(
     });
   }
 
-  /** The commands of the page that came before the checkout was read. */
   let early: PageCommand[] | null = [];
 
   async function resume(): Promise<void> {
@@ -333,7 +313,6 @@ export function runHeadless(
       if (payment.received || (back && early !== null))
         follow(paymentAttemptId, "submitted");
       else if (method === "card") {
-        // A reload can come after the buyer paid: only the provider knows.
         const outcome = await controller
           .ask(paymentAttemptId)
           .catch(() => null);
@@ -372,7 +351,6 @@ export function runHeadless(
     );
   }
 
-  /** Null: the engine does not answer this buyer. */
   async function firstRead(): Promise<Payment | null> {
     for (;;) {
       try {
@@ -391,7 +369,6 @@ export function runHeadless(
   };
 }
 
-/** The code that the page gets for a start that did not work. */
 function codeOf(error: unknown): string {
   if (!(error instanceof EngineError) || error.kind !== "refused")
     return "unavailable";

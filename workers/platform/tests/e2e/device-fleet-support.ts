@@ -29,16 +29,6 @@ import {
 import { fixtureDatabase } from "./organisation-database";
 import { activateOrganisation } from "./organisation-fixture";
 
-/**
- * A simulated shop gateway for Plan 85's journeys. It speaks the real protocol
- * over the real socket route, and it only reports and answers. Product code
- * produces every outcome that a journey asserts.
- */
-
-/**
- * A shop for a device journey: an owner, an operator (`staff`) and a viewer,
- * with a commerce fixture and the account platform's members.
- */
 export async function deviceShop(label: string) {
   const owner = await commerceClient(`${label}-owner-${crypto.randomUUID()}`);
   const staff = await commerceClient(`${label}-staff-${crypto.randomUUID()}`);
@@ -80,10 +70,6 @@ export function controlBase(organisationId: string): string {
   return `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}`;
 }
 
-/**
- * One command of the Devices page for a gateway or a device, as the page
- * sends it: an operation (FND-12). `base` is `controlBase(organisationId)`.
- */
 export function deviceCommand(
   base: string,
   session: IssuedControlSession,
@@ -101,7 +87,6 @@ export function deviceCommand(
   );
 }
 
-/** Turns the camera snapshots on or off, as the Devices page does. */
 export function setCameraSnapshots(
   base: string,
   session: IssuedControlSession,
@@ -112,7 +97,6 @@ export function setCameraSnapshots(
   });
 }
 
-/** Asks one camera for one image, as the Devices page does. */
 export function takeSnapshot(
   base: string,
   session: IssuedControlSession,
@@ -123,11 +107,6 @@ export function takeSnapshot(
   });
 }
 
-/**
- * The id of the image that Pantry asked this gateway for after its message
- * `before`. Only the gateway learns the id: the answer to a person or an
- * agent does not hold it.
- */
 export async function askedSnapshotId(
   gateway: SimulatedGateway,
   before: number,

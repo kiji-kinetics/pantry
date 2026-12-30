@@ -1,5 +1,3 @@
-// The customers built-in plugin (Plan 77 step 3). Code outside this
-// directory reaches the plugin only through this file.
 import type { CommerceCustomerCommandV1 } from "@kiji-kinetics/commerce-client";
 
 export * from "./customers.ts";
@@ -13,5 +11,4 @@ export {
 } from "./routes.ts";
 export { CUSTOMERS_COMMAND_EVENTS } from "./events.ts";
 
-/** The commands that this plugin commits through the ledger. */
 export type CustomersCommand = CommerceCustomerCommandV1;

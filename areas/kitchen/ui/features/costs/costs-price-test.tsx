@@ -47,14 +47,10 @@ import {
 import "./costs-price-test.css";
 
 type Props = Readonly<{
-  /** The saved overview: the identity changes only when the page reads it again. */
   overview: CostsOverview;
-  /** The input of the page's calculation, with the draft. */
   engine: CostsEngineInput;
   calculation: BakeryCostCalculation;
-  /** The draft cells: a change of a cell computes the test again. */
   cells: Readonly<Record<string, string>>;
-  /** The products that the category filter and the search show. */
   rows: readonly CalculatedProductMargin[];
   sensitivities: Readonly<Record<string, PriceSensitivity | null>>;
   selectedProductId: string | null;
@@ -64,7 +60,6 @@ type Props = Readonly<{
   onApplyChanges: (changes: readonly CostsSheetCellChange[]) => void;
 }>;
 
-/** The price test of the Prices stage (Plan 109, mock D). */
 export function CostsPriceTest(props: Props): React.ReactNode {
   const text = useMessages(COSTS_PRICE_TEST_MESSAGES);
   const currency = props.calculation.summary.currency;
@@ -87,8 +82,6 @@ export function CostsPriceTest(props: Props): React.ReactNode {
   const selectedSensitivity =
     selected === null ? "normal" : sensitivityOf(selected.productId);
 
-  // The tests read the latest engine input; they run again when the saved
-  // overview, a draft cell, the product or its sensitivity changes.
   const latest = React.useRef(props);
   latest.current = props;
   const curve = React.useMemo(
@@ -327,7 +320,6 @@ export function CostsPriceTest(props: Props): React.ReactNode {
       <PriceTestTable
         rows={testable}
         tests={
-          // The chart tests every step: its best price wins for its product.
           curve === null ? tests : new Map(tests).set(curve.productId, curve)
         }
         selectedProductId={selected?.productId ?? null}
@@ -346,7 +338,6 @@ export function CostsPriceTest(props: Props): React.ReactNode {
   );
 }
 
-/** The best price of each product, as a spreadsheet grid. */
 function PriceTestTable(
   props: Readonly<{
     rows: readonly CalculatedProductMargin[];
@@ -577,7 +568,6 @@ function PriceTestTable(
         ),
     },
   ];
-  // The plan with every product at its best price.
   const all = [...props.tests.values()];
   const sum = (value: (test: ProductPriceTest) => number): number =>
     all.reduce((total, test) => total + value(test), 0);

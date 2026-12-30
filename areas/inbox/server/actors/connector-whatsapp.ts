@@ -18,17 +18,6 @@ import type {
 
 export type { WhatsAppPauseReason } from "@kiji-kinetics/area-inbox-contract/server/whatsapp-operator-notices";
 
-/**
- * Phone-number-addressed Connector runtime. This is the only durable home for
- * an open WhatsApp support Case: the ordered active envelope, the debounce
- * clock, provider dedupe, policy counters, token reservations, ownership, and
- * proposal lifecycle all live here.
- *
- * Every text value stored here is application-encrypted and bounded to the
- * open Case. Rows outside the envelope and proposal tables hold identifiers,
- * digests, counters, and instants only.
- */
-
 const WHATSAPP_SERVICE_WINDOW_MS = 24 * 3_600_000;
 
 export type WhatsAppIngressLimits = {
@@ -121,7 +110,6 @@ export type WhatsAppProposalRow = {
   readonly nonceB64: string | null;
   readonly ciphertextB64: string | null;
   readonly state: WhatsAppProposalState;
-  /** The attempt that holds a `sending` version; null in every other state. */
   readonly sendAttemptId: string | null;
   readonly approvedBodyDigest: string | null;
   readonly sentMessageId: string | null;
@@ -249,11 +237,6 @@ export function readWhatsAppRuntime(
   };
 }
 
-/**
- * Enablement commits an activation floor. Only messages Meta stamped at or
- * after the floor are eligible, so enabling a number never pulls in chats
- * that happened before the owner turned it on.
- */
 export function activateWhatsAppRuntime(
   sql: SqlStorage,
   input: Readonly<{
@@ -335,11 +318,6 @@ export function updateWhatsAppRuntimePolicy(
     : { ok: true, value: snapshot };
 }
 
-/**
- * Disable, revoke, and organisation erasure all land here. Active content is
- * deleted in the same transaction as the state change, so a disabled number
- * never leaves a readable envelope or proposal body behind.
- */
 export function disableWhatsAppRuntime(
   sql: SqlStorage,
   input: Readonly<{ now: number }>,
@@ -358,11 +336,8 @@ export function disableWhatsAppRuntime(
   return { ok: true, value: null };
 }
 
-/** Deletes every envelope entry and proposal body and closes open Cases. */
 function purgeWhatsAppActiveContent(sql: SqlStorage, now: number): void {
   sql.exec("DELETE FROM connector_whatsapp_envelope");
-  // A version that is being sent is revoked too: its attempt then finds the
-  // row moved and records nothing, so no envelope comes back after the purge.
   for (const proposal of openWhatsAppProposals(sql, null))
     advanceWhatsAppProposal(sql, proposal, { event: "revoke" }, now);
   sql.exec(
@@ -380,11 +355,6 @@ function purgeWhatsAppActiveContent(sql: SqlStorage, now: number): void {
 
 type WhatsAppPauseOutcome = {
   readonly kind: "paused" | "already_paused";
-  /**
-   * The receipt this pause is owed a notice for, or null when an identical
-   * pause under the same published policy already produced one. Overflow
-   * notifies once, not once per message.
-   */
   readonly pendingNoticeKey: string | null;
 };
 
@@ -420,15 +390,6 @@ export function pauseWhatsAppRuntime(
   };
 }
 
-/**
- * Records one notice-worthy event and returns its key, or null when the same
- * event under the same published policy has already been raised. Republishing
- * the policy is the operator saying they have seen the last one, so it opens a
- * fresh notice.
- *
- * Not every notice pauses the account: a proposal that outlived its service
- * window is worth telling an operator about without stopping the number.
- */
 export function recordWhatsAppOperatorNotice(
   sql: SqlStorage,
   input: Readonly<{
@@ -446,10 +407,6 @@ export function recordWhatsAppOperatorNotice(
       )
       .toArray()[0] ?? null;
   if (existing !== null) {
-    // Deduplication is about not telling an operator the same thing twice —
-    // not about giving up after one failed attempt. A notice that was raised
-    // but never delivered stays claimable, so a transient Slack failure or a
-    // destination selected later still reaches someone.
     return existing.delivered_at === null ? noticeKey : null;
   }
   sql.exec(
@@ -465,7 +422,6 @@ export function recordWhatsAppOperatorNotice(
   return noticeKey;
 }
 
-/** One notice per published policy per reason, and per item where the reason names one. */
 function whatsAppNoticeKey(
   policyVersion: number,
   reason: WhatsAppPauseReason,
@@ -480,7 +436,6 @@ function whatsAppNoticeKey(
     case "send_indeterminate":
       return `notice_${policyVersion}_${reason.kind}_${reason.proposalId}`;
     case "daily_token_budget":
-      // One notice for each budget day: the pause ends with the day.
       return `notice_${policyVersion}_${reason.kind}_${reason.windowEndsAt}`;
     case "active_case_limit":
     case "hourly_message_limit":
@@ -566,7 +521,6 @@ export function resumeWhatsAppRuntime(
   }
   const updated = updateWhatsAppRuntimePolicy(sql, input);
   if (!updated.ok) return updated;
-  // A turn that a pause moved to its end runs at once after a resume.
   sql.exec(
     `UPDATE connector_whatsapp_case SET debounce_due_at = ?
       WHERE closed_at IS NULL AND debounce_due_at > ?`,
@@ -603,13 +557,6 @@ type WhatsAppAdmissionReservation =
     }
   | { readonly kind: "rejected"; readonly reason: WhatsAppPauseReason };
 
-/**
- * First half of admission: dedupe, enforce the published limits, resolve or
- * open the support conversationWindow, and push the debounce forward. The Case row is
- * created here so the caller can seal the message body under the exact Case
- * the commit will use, and so a concurrent message for the same customer
- * joins that conversationWindow instead of racing a second one into existence.
- */
 export function beginWhatsAppAdmission(
   sql: SqlStorage,
   input: Readonly<{
@@ -739,17 +686,6 @@ type WhatsAppAdmissionCommit =
   | { readonly kind: "duplicate" }
   | { readonly kind: "case_closed" };
 
-/**
- * Second half of admission: store the sealed body in the active envelope and
- * record the provider message id. Both are idempotent, so a Meta retry that
- * lands after the reservation still converges on one envelope entry.
- *
- * Sealing the body is an await, and the Actor yields there. An operator can
- * close the Case in that gap. Committing anyway would append content to a Case
- * whose close already deleted its envelope, leaving text nothing will ever
- * delete again — so the reservation is rechecked here and the message is left
- * for Meta to redeliver into a fresh Case.
- */
 export function commitWhatsAppAdmission(
   sql: SqlStorage,
   input: Readonly<{
@@ -791,11 +727,6 @@ export function commitWhatsAppAdmission(
   return { kind: "committed", sequence };
 }
 
-/**
- * Records a message the published limits refused, content-free, so it is not
- * lost. Meta has already been told the delivery succeeded and there is no
- * inbox to refetch from, so the only alternative to recording it is losing it.
- */
 export function deferWhatsAppMessage(
   sql: SqlStorage,
   input: Readonly<{
@@ -819,7 +750,6 @@ export function deferWhatsAppMessage(
   return { kind: "deferred" };
 }
 
-/** Records a non-text message content-free so an operator can see it exists. */
 export function recordWhatsAppUnsupportedMessage(
   sql: SqlStorage,
   input: Readonly<{
@@ -907,11 +837,6 @@ export function appendWhatsAppEnvelopeEntry(
   return sequence;
 }
 
-/**
- * Enforces the published envelope bounds and the 24-hour maximum by deleting
- * the oldest entries. Trimming is destructive on purpose: Pantry keeps only
- * what the open Case needs, and WhatsApp remains the durable message system.
- */
 function trimWhatsAppEnvelope(
   sql: SqlStorage,
   caseId: string,
@@ -1092,11 +1017,6 @@ function readOpenWhatsAppCaseForCustomer(
   return row === null ? null : parseCaseRow(row);
 }
 
-/**
- * The agent asked for a human. Agent work stops for this Case until an
- * operator either takes it over or returns it, so the request is a Case fact
- * rather than a fake human owner.
- */
 export function requestWhatsAppHandoff(
   sql: SqlStorage,
   caseId: string,
@@ -1115,11 +1035,6 @@ export function requestWhatsAppHandoff(
   return { kind: "requested" };
 }
 
-/**
- * The handoff reason is model output derived from customer text, so it is
- * active content: it is cleared with the rest of the Case rather than left in
- * storage after close, disable, or revoke.
- */
 export function clearWhatsAppHandoff(sql: SqlStorage, caseId: string): void {
   sql.exec(
     `UPDATE connector_whatsapp_case SET handoff_requested_at = NULL, handoff_reason = NULL
@@ -1202,15 +1117,6 @@ function nextWhatsAppConversationWindowSequence(
 
 const WHATSAPP_PROCESSING_LEASE_MS = 4 * 60_000;
 
-/**
- * Every future instant this Connector must wake for, not just the next
- * debounce. Content is bounded by time as well as by count and bytes, so an
- * account that goes quiet still has to wake to expire proposals, close Cases
- * whose service window has passed, and delete their envelopes — otherwise the
- * 24-hour bound is only enforced by the next customer message, which may never
- * come.
- */
-/** Creates the tables of WhatsApp, each change in its own transaction. */
 export function createWhatsAppChannelSchema(
   storage: DurableObjectStorage,
 ): void {
@@ -1220,7 +1126,6 @@ export function createWhatsAppChannelSchema(
   );
 }
 
-/** The due time of the WhatsApp sweep: debounces, windows and notices. */
 export function whatsAppAlarmDue(sql: SqlStorage): readonly AlarmReconciler[] {
   return [{ name: "whatsapp_sweep", nextDue: () => nextWhatsAppSweepAt(sql) }];
 }
@@ -1230,9 +1135,6 @@ export function nextWhatsAppSweepAt(sql: SqlStorage): number | null {
   if (runtime === null || runtime.disabledAt !== null) return null;
   const candidates: number[] = [];
   if (runtime.processing.kind === "paused") {
-    // A paused number runs no turn, so a due turn must not wake it: the wake
-    // would find nothing to claim and arm itself again at once. A pause for
-    // the daily budget wakes when its day ends.
     const pauseEndsAt = whatsAppPauseEndsAt(runtime.processing.reason);
     if (pauseEndsAt !== null) candidates.push(pauseEndsAt);
   } else {
@@ -1281,16 +1183,10 @@ export function nextWhatsAppSweepAt(sql: SqlStorage): number | null {
   return candidates.length === 0 ? null : Math.min(...candidates);
 }
 
-/** When a pause ends by itself, or null when only a person ends it. */
 function whatsAppPauseEndsAt(reason: WhatsAppPauseReason): number | null {
   return reason.kind === "daily_token_budget" ? reason.windowEndsAt : null;
 }
 
-/**
- * Ends a pause for the daily token budget once its UTC day has ended: the new
- * day has a new budget. The turns that waited for the pause are due then.
- * Returns true when it ended the pause.
- */
 export function endWhatsAppBudgetPause(sql: SqlStorage, now: number): boolean {
   const runtime = readWhatsAppRuntime(sql);
   if (
@@ -1311,10 +1207,6 @@ export function endWhatsAppBudgetPause(sql: SqlStorage, now: number): boolean {
   return true;
 }
 
-/**
- * Moves the next agent turn of a Case to `at`, with no attempt counted: the
- * turn did not fail, a pause stopped it.
- */
 export function deferWhatsAppTurn(
   sql: SqlStorage,
   caseId: string,
@@ -1332,11 +1224,6 @@ type WhatsAppSweep = {
   readonly recoveredProcessing: boolean;
 };
 
-/**
- * Time-driven cleanup. Closes every Case whose service window has passed —
- * deleting its envelope with it — and releases a processing claim whose turn
- * never reported back, so a crash mid-turn cannot strand the number.
- */
 export function sweepWhatsAppDeadlines(
   sql: SqlStorage,
   now: number,
@@ -1362,8 +1249,6 @@ export function sweepWhatsAppDeadlines(
     runtime.processing.kind === "processing" &&
     now >= runtime.processing.startedAt + WHATSAPP_PROCESSING_LEASE_MS
   ) {
-    // The turn that held this claim never reported back. Re-arm the Case so
-    // the next sweep runs it rather than leaving the number stuck.
     sql.exec(
       "UPDATE connector_whatsapp_case SET debounce_due_at = ? WHERE case_id = ? AND closed_at IS NULL",
       now,
@@ -1378,7 +1263,6 @@ export function sweepWhatsAppDeadlines(
   return { closedCaseIds: expired, recoveredProcessing };
 }
 
-/** The transition event of each terminal state of a disposed proposal. */
 export const WHATSAPP_DISPOSAL_EVENTS = {
   rejected: "reject",
   taken_over: "take_over",
@@ -1418,8 +1302,6 @@ function invalidateOpenWhatsAppProposalsForCase(
   caseId: string,
   now: number,
 ): void {
-  // A version that is being sent stays with its attempt; the attempt's lease
-  // ends it, as `send_indeterminate`, if the attempt never reports.
   for (const proposal of openWhatsAppProposals(sql, caseId))
     if (proposal.state === "awaiting_approval")
       advanceWhatsAppProposal(sql, proposal, { event: "expire" }, now);
@@ -1445,11 +1327,6 @@ type WhatsAppDebounceClaim =
     }
   | { readonly kind: "idle" };
 
-/**
- * Claims one quiet, due Case for an agent turn. A burst of quick messages
- * keeps pushing the debounce forward, so a customer typing three lines gets
- * one turn after the quiet period, not three.
- */
 export function claimDueWhatsAppCase(
   sql: SqlStorage,
   now: number,
@@ -1486,13 +1363,6 @@ export function claimDueWhatsAppCase(
   return { kind: "due", caseId, customerWaId: String(row.customer_wa_id) };
 }
 
-/**
- * Releases the processing claim after a turn. A pause raised *during* that
- * turn — an exhausted budget, or the send-indeterminate fence — outranks the
- * release: clearing it here would silently un-pause an account an operator
- * has just been told about, and leave their Resume button reporting that
- * nothing is paused.
- */
 export const WHATSAPP_MAX_TURN_ATTEMPTS = 3;
 
 type WhatsAppRearm =
@@ -1504,16 +1374,6 @@ type WhatsAppRearm =
   | { readonly kind: "exhausted"; readonly attempts: number }
   | { readonly kind: "unavailable" };
 
-/**
- * Puts a claimed Case back on the clock after a turn that produced no outcome.
- * Claiming clears `debounce_due_at`, and only a new inbound customer message
- * ever sets it again — so without this a transient failure (an unavailable
- * model route, a busy Case, a Worker restart) leaves an admitted message with
- * no proposal and nothing anywhere to surface it.
- *
- * Bounded: a Case that keeps failing stops retrying and becomes an operator
- * notice instead of an endless loop.
- */
 export function rearmWhatsAppDebounce(
   sql: SqlStorage,
   input: Readonly<{
@@ -1548,7 +1408,6 @@ export function rearmWhatsAppDebounce(
   return { kind: "rearmed", attempts, dueAt: input.retryAt };
 }
 
-/** A turn that produced an outcome clears the retry counter. */
 export function settleWhatsAppTurn(sql: SqlStorage, caseId: string): void {
   sql.exec(
     "UPDATE connector_whatsapp_case SET turn_attempts = 0 WHERE case_id = ?",
@@ -1556,8 +1415,6 @@ export function settleWhatsAppTurn(sql: SqlStorage, caseId: string): void {
   );
 }
 
-/** Notices raised but never delivered, oldest first. */
-/** First retry a minute out, doubling to an hourly floor for a destination nobody has configured. */
 const WHATSAPP_NOTICE_RETRY_BASE_MS = 60_000;
 const WHATSAPP_NOTICE_RETRY_CEILING_MS = 3_600_000;
 
@@ -1576,11 +1433,6 @@ export function undeliveredWhatsAppNoticeKeys(
     .map((row) => String(row.notice_key));
 }
 
-/**
- * Backs a notice off after a delivery attempt that did not land. The notice
- * stays undelivered and keeps its place in the queue — a destination
- * configured later still receives it.
- */
 export function deferWhatsAppNotice(
   sql: SqlStorage,
   noticeKey: string,
@@ -1726,7 +1578,6 @@ export function releaseWhatsAppReservation(
   );
 }
 
-/** Stores a new version that waits for approval; see `insertWhatsAppProposal`. */
 export function recordWhatsAppProposal(
   sql: SqlStorage,
   input: Parameters<typeof insertWhatsAppProposal>[1],
@@ -1748,10 +1599,6 @@ export function latestWhatsAppProposal(
   return row === null ? null : parseProposalRow(row);
 }
 
-/**
- * The versions that wait for approval or are being sent, of one Case, or of
- * every Case when `caseId` is null. The newest version comes first.
- */
 export function openWhatsAppProposals(
   sql: SqlStorage,
   caseId: string | null,
@@ -1780,16 +1627,6 @@ type WhatsAppSendClaim =
   | { readonly kind: "already_sent"; readonly whatsappMessageId: string }
   | { readonly kind: "unavailable"; readonly state: WhatsAppProposalState };
 
-/**
- * The serialization point for sending. A Durable Object is single-threaded but
- * yields at every `await`, so two approvals that both read a proposal as
- * `awaiting_approval` can both reach the provider call. This claim contains no
- * `await`: whichever approval runs it first stores the proposal as `sending`
- * with its own attempt id, and the other one finds it already taken, so the
- * customer cannot receive the same reply twice. The stored attempt outlives
- * the Actor instance: after a restart, the alarm ends an attempt that never
- * reported as `send_indeterminate`.
- */
 export function claimWhatsAppProposalForSend(
   sql: SqlStorage,
   input: Readonly<{
@@ -1831,12 +1668,6 @@ export function claimWhatsAppProposalForSend(
   };
 }
 
-/**
- * Sweeps proposals that outlived their approval TTL or their service window.
- * Expiry deletes the body and raises an operator notice, but does not pause
- * the account: one stale draft is not a reason to stop taking new customers.
- * A version that is being sent does not expire; its attempt's lease ends it.
- */
 export function expireWhatsAppProposals(
   sql: SqlStorage,
   now: number,

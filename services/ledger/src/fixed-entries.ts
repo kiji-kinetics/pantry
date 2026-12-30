@@ -1,11 +1,3 @@
-// The fixed entries of the books (Plan 110 phase 6; migration step 7). A
-// fixed entry is a contract that posts the same entry each month, such as
-// rent, or a loan whose repayment schedule splits each payment into its
-// principal and its interest. The engine knows no contract: a fixed entry
-// names its accounts, its amount and its days. This module is the owner of
-// the state of a fixed entry (fixed-entry.machine.ts): `active`, then
-// `ended` when a person ends it. A fixed entry never goes away, and its
-// terms and its schedule never change: the triggers refuse it.
 import {
   LEDGER_FIXED_ENTRY_SOURCE,
   ledgerPreviousMonth,
@@ -27,7 +19,6 @@ import {
   sqlText,
 } from "./sql.ts";
 
-/** The columns of a fixed entry that never change after the add. */
 const TERMS = [
   "fixed_entry_id",
   "seq",
@@ -53,11 +44,6 @@ const TERMS = [
   "added_at",
 ] as const;
 
-/**
- * The tables of step 7. A fixed entry keeps its terms; only its end
- * (`fixed-entry.machine.ts`) writes the state, the end month and who ended
- * it, one time. The rows of a schedule only come with their fixed entry.
- */
 export const LEDGER_FIXED_ENTRY_TABLES = `
 CREATE TABLE ledger_fixed_entry (
   fixed_entry_id TEXT PRIMARY KEY,
@@ -111,7 +97,6 @@ BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;
 ${immutableTriggers("ledger_fixed_entry_schedule")}
 `;
 
-/** A fixed entry with the digest of the request that added it. */
 export function fixedEntryOfKey(
   sql: SqlStorage,
   requestKey: string,
@@ -136,19 +121,12 @@ export function readFixedEntry(
   return row === undefined ? undefined : fixedEntryOf(sql, row);
 }
 
-/** Each fixed entry in the order of its add, ended ones too. */
 export function listFixedEntries(sql: SqlStorage): LedgerFixedEntry[] {
   return sqlRows(sql, "SELECT * FROM ledger_fixed_entry ORDER BY seq").map(
     (row) => fixedEntryOf(sql, row),
   );
 }
 
-/**
- * Inserts a new fixed entry and its schedule, inside the transaction of its
- * caller, after the caller checked its accounts and its documents. A
- * schedule ends in the month of its last row unless the request ends it
- * earlier.
- */
 export function insertFixedEntry(
   sql: SqlStorage,
   record: Readonly<{
@@ -212,13 +190,6 @@ export function insertFixedEntry(
   return readFixedEntry(sql, record.fixedEntryId)!;
 }
 
-/**
- * Ends a fixed entry from a month on, inside the transaction of its caller:
- * the end month is the month before. A repeat of the same end answers the
- * fixed entry and writes nothing. The end leaves no live entry of the fixed
- * entry in a month from the end on (`fixed_entry_posted`), and it never
- * moves a later end month: a fixed entry only ends earlier.
- */
 export function endFixedEntry(
   sql: SqlStorage,
   fixed: LedgerFixedEntry,
@@ -267,7 +238,6 @@ export function endFixedEntry(
   };
 }
 
-/** The months with a live entry of the fixed entry, the oldest first. */
 function liveMonths(sql: SqlStorage, fixedEntryId: string): string[] {
   const prefix = `${fixedEntryId}.`;
   return sqlRows(

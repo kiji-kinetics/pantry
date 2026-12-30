@@ -18,13 +18,6 @@ import { clockTime, orderTime, type OrderTime } from "./order-times";
 import type { OrderQueue } from "./use-order-queue";
 import "./kitchen-screen.css";
 
-/**
- * The full screen of the order queue (Plan 97): the tickets for a tablet where
- * staff make the orders. The oldest order is at the top left, and each ticket
- * has one button. It is a modal dialog over the page, so that nothing behind it
- * takes a tap or the focus. It shows the orders at once: the tap that opened
- * it lets the browser give the full screen and the sound.
- */
 export function KitchenScreen(
   props: Readonly<{ queue: OrderQueue; close: () => void }>,
 ): React.ReactNode {
@@ -43,11 +36,9 @@ export function KitchenScreen(
     return () => syncDialog(dialog, false);
   }, []);
 
-  // A browser gives no full screen to a dialog, so the screen inside takes it.
   const { start } = device;
   React.useEffect(() => start(screen.current), [start]);
 
-  // The screen sounds for a new order, also behind another tab.
   const { listenWhileHidden } = queue;
   React.useEffect(() => {
     listenWhileHidden(true);
@@ -219,13 +210,11 @@ function emptyText(queue: OrderQueue, messages: OrderQueueMessages): string {
   }
 }
 
-/** The IDs of the orders; the same array while the orders are the same. */
 function useStableIds(entries: readonly OrderQueueEntry[]): readonly string[] {
   const key = entries.map((entry) => entry.fulfillmentId).join(" ");
   return React.useMemo(() => (key === "" ? [] : key.split(" ")), [key]);
 }
 
-/** A ticket takes at most this many rows; a longer one then scrolls. */
 const MOST_ROWS = 4;
 
 function Ticket(
@@ -241,7 +230,6 @@ function Ticket(
   const { entry, time } = props;
   const ticket = React.useRef<HTMLLIElement>(null);
   const [rows, setRows] = React.useState(1);
-  // A ticket takes the rows that its lines need, also after the tablet turns.
   React.useLayoutEffect(() => {
     const element = ticket.current;
     if (element === null) return undefined;
@@ -276,7 +264,6 @@ function Ticket(
   );
 }
 
-/** The rows that a ticket needs, measured while it takes `rows` rows. */
 function rowsNeeded(ticket: HTMLElement, rows: number): number {
   const list = ticket.querySelector(".order-ticket-lines");
   const grid = ticket.parentElement;
@@ -287,7 +274,6 @@ function rowsNeeded(ticket: HTMLElement, rows: number): number {
   const gap = Number.parseFloat(getComputedStyle(grid).rowGap) || 0;
   const row = (ticket.offsetHeight - (rows - 1) * gap) / rows;
   const needed = ticket.offsetHeight - list.clientHeight + lines;
-  // A pixel of rounding does not take a whole row.
   const count = Math.ceil((needed - 1 + gap) / (row + gap));
   return Math.min(MOST_ROWS, Math.max(1, count));
 }

@@ -6,7 +6,6 @@ import { GRAPH_MESSAGES } from "./recipe-graph-messages";
 
 const COMPOSER_EXAMPLE_MS = 6000;
 
-/** The words go to the chat as a draft. A person reads them there and sends them. */
 export function AgentComposer(
   props: Readonly<{ chatPath: string; workflowId: string }>,
 ): React.ReactNode {

@@ -1,12 +1,3 @@
-// Discounts (Plan 190 phase 3) on the production Worker and Commerce. An owner
-// makes the code AUTUMN10 on the Discounts page, and a buyer of the café pays
-// 10% less. Staff read the discounts and cannot make one; a viewer reads
-// nothing. The Portal chat agent makes a code after one prompt, reads how many
-// orders used each code, and turns one off, each with one line of the
-// activity. Then the store of the receipts fails after the agent made a
-// discount: the change is certain, so the agent and the activity say that it
-// is done, and the shop has it one time. Only the model answers from a script.
-// The artifact is `output/plan-190/shop-discounts.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -42,7 +33,6 @@ const MERCHANT_ID = "merchant_shop_discounts";
 const BUYER_EMAIL = "buyer-private@example.test";
 const ORIGIN = "https://localhost";
 
-/** The fields of `discount_create`, with the ones that a script changes. */
 function discount(fields: Record<string, unknown>): Record<string, unknown> {
   return {
     title: "Agent offer",
@@ -149,7 +139,6 @@ async function shopDiscountsJourney(): Promise<void> {
     parseShopDiscounts((await send(url, person.session, "GET")).body);
   const create = (person: Member, body: Record<string, unknown>) =>
     operate(fixture, person, "discount.create", body);
-  /** What a buyer pays for one taro cookie: the total, or the refusal. */
   const total = async (
     key: string,
     discountCodes: readonly string[],
@@ -177,8 +166,6 @@ async function shopDiscountsJourney(): Promise<void> {
     }
   };
 
-  // 1. A new shop has no discount. A viewer reads nothing, and staff cannot
-  //    make one.
   expect(await read(staff)).toEqual([]);
   const viewerRead = await send(url, viewer.session, "GET");
   expect(viewerRead.body).toMatchObject({
@@ -200,8 +187,6 @@ async function shopDiscountsJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  // 2. The owner makes the code, and a buyer pays 10% less. The same code
-  //    again, and free shipping for one product, are refused.
   const full = await total("full", []);
   const made = await create(owner, autumn);
   expect(made.status, JSON.stringify(made.body)).toBe(200);
@@ -219,8 +204,6 @@ async function shopDiscountsJourney(): Promise<void> {
   if (typeof full !== "number") throw new Error(full);
   expect(withCode).toBe(full - Math.floor((full * 1_000 + 5_000) / 10_000));
 
-  // 3. The agent has no right to make a discount. It asks once, the owner
-  //    allows it, and the code works for its one use.
   await chatThrough(fixture, owner, "GETREADY");
   const makeChat = await chatThrough(
     fixture,
@@ -229,7 +212,6 @@ async function shopDiscountsJourney(): Promise<void> {
     "Read product records and make and turn off discounts",
   );
   expect(journey.outputs.MAKECODE).toContain("operation_staged");
-  // Nobody has the code before the owner confirms the card with its values.
   expect(await total("agent-early", ["AGENT100"])).toBe(
     "discount.code.unknown",
   );
@@ -243,21 +225,16 @@ async function shopDiscountsJourney(): Promise<void> {
     "second buyer": await total("agent-second", ["AGENT100"]),
   };
   expect(agentCode).toEqual({
-    // The café adds 10% tax to its prices, so 100 yen less makes 110 yen.
     "first buyer": full - 110,
     "second buyer": "discount.code.exhausted",
   });
 
-  // 4. Free shipping for one product and a code that the shop has are
-  //    refused, and nothing changes.
   await chatDirect(fixture, owner, "SHIPONE");
   expect(journey.outputs.SHIPONE).toContain("The shop refused that discount");
   await chatDirect(fixture, owner, "TAKENCODE");
   expect(journey.outputs.TAKENCODE).toContain("Another discount has that code");
   expect(await read(owner)).toHaveLength(2);
 
-  // 5. The agent reads how many orders used each code, and no buyer. It turns
-  //    the owner's code off, and the next buyer cannot use it.
   await chatDirect(fixture, owner, "READCODES");
   const agentRead = journey.outputs.READCODES?.replaceAll("\\", "") ?? "";
   expect(agentRead).toContain('"code":"AUTUMN10"');
@@ -305,7 +282,6 @@ async function shopDiscountsJourney(): Promise<void> {
       },
     ]),
   );
-  // Each change has one line, and a refused step says that nothing changed.
   const lines = await activityCounts(fixture, "agent");
   expect(lines).toEqual([
     { operation: "discount.create", status: "done", n: 1 },
@@ -313,9 +289,6 @@ async function shopDiscountsJourney(): Promise<void> {
     { operation: "discount.turn_off", status: "done", n: 1 },
   ]);
 
-  // 6. The store of the receipts fails after the shop made the agent's next
-  //    discount. The change is certain, so the answer says that it is done,
-  //    and nobody has a reason to ask a second time. The shop has it one time.
   const database = organisationDatabase(fixture.organisationId);
   await database
     .prepare(
@@ -326,7 +299,6 @@ async function shopDiscountsJourney(): Promise<void> {
   const withoutReceipt = await allowWaitingOperation(fixture, owner, lostChat);
   expect(withoutReceipt.status).toBe(200);
   await database.prepare("DROP TRIGGER journey_receipt_store_down").run();
-  // The activity says the same in a later chat, for the page and the agent.
   await chatDirect(fixture, owner, "MYACTIONS");
   const activity = linesIn(journey.outputs.MYACTIONS ?? "");
   expect(
@@ -347,7 +319,6 @@ async function shopDiscountsJourney(): Promise<void> {
     (await read(owner)).filter((each) => each.code === "WINTER5"),
   ).toHaveLength(1);
 
-  // 7. A discount that starts later: nobody is told that it works.
   const laterChat = await chatDirect(fixture, owner, "LATERCODE");
   const laterMade = await allowWaitingOperation(fixture, owner, laterChat);
   const later = (await read(owner)).find((each) => each.code === "SPRING20");
@@ -356,8 +327,6 @@ async function shopDiscountsJourney(): Promise<void> {
     outcome: { discountId: later?.discountId },
     said: { en: expect.stringContaining("starts at a later time") },
   });
-  // The agent got one turn for each of its four cards, and each change was
-  // certain, also the one without a receipt.
   expect(followUps).toEqual(
     Array.from({ length: 4 }, () =>
       expect.stringContaining("the change happened"),

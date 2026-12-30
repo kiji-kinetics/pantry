@@ -6,24 +6,11 @@ import {
   type CollaborationPointerPosition,
 } from "@kiji-kinetics/collaboration";
 
-/**
- * This page's own mouse pointer, for the other people of a room (FND-10,
- * Plan 111). It sends the place at most every 50 ms, not for a touch, and
- * only while a second person is in the room. It hides the pointer after 5 s
- * with no motion, when the pointer leaves the surface and when the window
- * loses the focus.
- */
-
-/** The element that a pointer is over, and its name on each screen. */
 type PointerAnchorTarget = Readonly<{
   anchor: CollaborationPointerAnchor;
   element: Element;
 }>;
 
-/**
- * Finds the named element under a pointer event, such as a sheet cell. With
- * one, the place is a share of that element; without, of the surface.
- */
 export type PointerAnchorFinder = (
   target: EventTarget | null,
 ) => PointerAnchorTarget | null;
@@ -34,12 +21,9 @@ export type TrackedPointer = Readonly<{
 }>;
 
 type PointerTrackerConfig = Readonly<{
-  /** Pointer events come from this element. */
   surface: HTMLElement;
   anchor?: PointerAnchorFinder;
-  /** A second participant is in the room. */
   hasCompany(): boolean;
-  /** Sends the pointer, or null to hide it. False when no socket is live. */
   send(pointer: TrackedPointer | null): boolean;
 }>;
 
@@ -49,7 +33,6 @@ export class PointerTracker {
   readonly #config: PointerTrackerConfig;
   #surface: HTMLElement;
   #pointer: TrackedPointer | null = null;
-  // The room holds a pointer of this page.
   #shown = false;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #idle: ReturnType<typeof setTimeout> | null = null;
@@ -66,7 +49,6 @@ export class PointerTracker {
     window.addEventListener("blur", this.#hide);
   }
 
-  /** Positions with no anchor go as shares of `element`, or of the surface. */
   setSurface(element: HTMLElement | null): void {
     this.#surface = element ?? this.#config.surface;
   }
@@ -80,7 +62,6 @@ export class PointerTracker {
     this.#send();
   }
 
-  /** The socket closed: the room holds no pointer of this page. */
   lost(): void {
     this.#clearTimers();
     this.#pointer = null;
@@ -108,8 +89,6 @@ export class PointerTracker {
   }
 
   #onMove(event: PointerEvent): void {
-    // Alone in the room, nobody would see the pointer: the page measures
-    // nothing. The next move after a second person joins sends it.
     if (event.pointerType === "touch" || !this.#config.hasCompany()) {
       return;
     }
@@ -136,8 +115,6 @@ export class PointerTracker {
   #send(): void {
     this.#timer = null;
     const pointer = this.#pointer;
-    // Alone in the room, nobody would see the pointer: no frame goes out.
-    // A hidden pointer goes out only when the room holds a shown one.
     if (pointer === null ? !this.#shown : !this.#config.hasCompany()) {
       return;
     }
@@ -147,11 +124,6 @@ export class PointerTracker {
   }
 }
 
-/**
- * The socket URL of a page that says what it reads: a pointer with an
- * anchor, or the signals of its protocol. The room sends each only to such a
- * socket.
- */
 export function withSocketFeatures(
   url: string,
   features: Readonly<{ pointerAnchors: boolean; signals: boolean }>,

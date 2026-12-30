@@ -34,7 +34,6 @@ import {
   commerceCardSummary,
 } from "./commerce-approval-card";
 
-/** A click on Approve or Decline, with the thread's Organisation and account. */
 type CommerceApprovalClick = Readonly<{
   decision: "approve" | "decline";
   organisationId: OrganisationId;
@@ -47,19 +46,8 @@ type CommerceApprovalClick = Readonly<{
   requestId: RequestId;
 }>;
 
-/** A Slack approval proves who clicked only for this long. */
 const SLACK_APPROVAL_WINDOW_MS = 60_000;
 
-/**
- * Decide a commerce change from its Slack card (Plan 56). Approve makes the
- * change, and Decline stops it.
- *
- * Only an owner or admin whose Slack user has a verified link may decide, and
- * only a change that moves no money: the ledger checks both again when it
- * signs. The commands are the Portal's own, with the Slack click as the proof
- * of who decided. The card then shows the state of the change in place of its
- * buttons; a refusal goes only to the person who clicked.
- */
 export async function decideCommerceActionFromSlack(
   env: Env,
   click: CommerceApprovalClick,
@@ -198,7 +186,6 @@ async function decide(
       now,
     });
     if (!caseActor.ok) return { kind: "refused", text: DECISION_FAILED };
-    // The Case reads the decision from the ledger (Refactor 15).
     const synced = await caseActor.value.syncCommerceApprovalWait({
       caseId: signed.value.caseId,
       actionNonce: click.actionNonce,
@@ -206,8 +193,6 @@ async function decide(
     if (!synced.ok) return { kind: "refused", text: DECISION_FAILED };
     action = signed.value;
   } else {
-    // A second click on a decided change: a Case whose earlier update was
-    // lost reads the decision now, so it does not stay waiting.
     await commerceActionApprovals.use().syncCaseApprovalWait(env, {
       organisationId: click.organisationId,
       caseId: action.caseId,
@@ -215,8 +200,6 @@ async function decide(
       now,
     });
   }
-  // A second click on a signed or unknown change finishes it, as the
-  // Portal's execute does; a decided change only reports its state.
   if (action.state !== "signed" && action.state !== "indeterminate")
     return { kind: "decided", entry: action };
   await commerceActionApprovals.use().executeCommerceAction({
@@ -235,7 +218,6 @@ async function decide(
   return { kind: "decided", entry: current.ok ? current.value : action };
 }
 
-/** Records the decline as the Portal does, with the click as its proof. */
 async function declineAction(
   env: Env,
   click: CommerceApprovalClick,
@@ -243,8 +225,6 @@ async function declineAction(
   principal: MerchantActionRejectionEvidence["principal"],
   now: number,
 ): Promise<DecisionOutcome> {
-  // A change that someone decided first keeps that decision. A Case whose
-  // earlier update was lost reads that decision now.
   if (
     existing.state !== "proposed" &&
     existing.state !== "approval_requested"
@@ -303,8 +283,6 @@ async function declineAction(
     actionNonce: click.actionNonce,
   });
   if (!synced.ok) return { kind: "refused", text: DECISION_FAILED };
-  // The decision stands even if its delivery waits: the click's answer below
-  // updates the card.
   await commerceActionApprovals.use().acceptAndDeliverCommerceOutcome({
     kind: "merchant_rejection",
     env,
@@ -315,7 +293,6 @@ async function declineAction(
   return { kind: "decided", entry: rejected.value };
 }
 
-/** Update the card for everyone in the thread: the state, and its controls. */
 async function replaceCard(
   env: Env,
   click: CommerceApprovalClick,
@@ -359,7 +336,6 @@ async function replaceCard(
   });
 }
 
-/** A message that only the person who clicked sees. */
 async function tellApprover(
   click: CommerceApprovalClick,
   text: string,

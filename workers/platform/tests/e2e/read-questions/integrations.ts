@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of Integrations, not the words of the read. */
 export const INTEGRATIONS_QUESTIONS = {
   "ai_models.read": {
     en: [

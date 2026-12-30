@@ -1,7 +1,3 @@
-// The identifier and label checks of the Kitchen surface wire values.
-// Moved from bakery-surface.ts (file-size ratchet), so that each surface
-// module checks a name with the same limits.
-
 const MAX_IDENTIFIER_LENGTH = 160;
 
 export const MAX_LABEL_LENGTH = 160;

@@ -14,13 +14,8 @@ import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { defineCommerceTool } from "./services";
 
-/** A context request that the model can correct. Its message reaches the model. */
 class CommerceContextRequestError extends ToolRequestError {}
 
-/**
- * The parameters as the catalog pinned them before this tool had a
- * definition here: an object schema with no properties names no `required`.
- */
 const PARAMETERS = {
   type: "object",
   properties: {
@@ -109,14 +104,8 @@ const PARAMETERS = {
   additionalProperties: false,
 } as const;
 
-/**
- * The scoped read of the commerce entity graph. Its result keeps the envelope
- * `{ ok, result | error }` that the accepted history holds, also for a
- * refused call.
- */
 export const commerceEntityContext = defineCommerceTool({
   name: "commerce_entity_context",
-  // A script receives the graph as a value, not as text.
   structuredOutput: commerceContextOutputSchema,
   description:
     "Read a bounded, scoped commerce entity subgraph for the current Case. " +
@@ -163,7 +152,6 @@ export const commerceEntityContext = defineCommerceTool({
       ? undefined
       : (request) => readEntityContext(request),
   result: {
-    // The executor gives the value that this tool's handler returned.
     success: (value) =>
       CommerceContextToolResult.success(value as CommerceGraphQueryResult),
     failure: (detail) => CommerceContextToolResult.failure(detail),
@@ -214,12 +202,6 @@ function parseEntityContextArgs(
   return parsed.value;
 }
 
-/**
- * The state of a record, such as an order's "fulfilled", is the `lifecycle`
- * attribute that the Portal lists show. A request that leaves it out of its
- * allowlist still gets it, so the agent can say what a person sees. The
- * sensitivity ceiling and the person's grants still apply to it.
- */
 const RECORD_LIFECYCLE_ATTRIBUTE_ID = "lifecycle";
 
 function withRecordLifecycle(

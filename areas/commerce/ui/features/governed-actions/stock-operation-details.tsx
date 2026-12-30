@@ -131,7 +131,6 @@ function facts(
   }
 }
 
-/** The exact stock or purchasing change that the approval signs. */
 export function StockOperationCard(input: {
   readonly details: StockOperationDetails;
 }): React.JSX.Element {

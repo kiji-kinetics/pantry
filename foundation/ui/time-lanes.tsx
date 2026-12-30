@@ -6,28 +6,13 @@ import { dayAfter as shiftDay, startOfDay } from "./local-day";
 import { portalLanguage, portalLocale } from "./language-state";
 import "./time-lanes.css";
 
-/**
- * Items of a day, a week or a month on a time axis, in sections of lanes. Each item is a bar
- * from its start to its end in the colour of whoever held it, its avatar, its
- * title and a short suffix. Time that waits for a person is hatched. A line
- * joins an item to the item that started it. The details of an item show in
- * a card on hover, focus or click.
- *
- * A drag, a sideways scroll or the arrow keys move the time window; a pinch,
- * Ctrl + wheel or plus and minus zoom it, from one hour to the whole period.
- * The caller holds the window, so it can offer a way back to the fitted period.
- */
-
-/** A window of time on the axis: its start and its end. */
 export type TimeRange = readonly [number, number];
 
 export type TimeLanesTone =
   "violet" | "blue" | "green" | "coral" | "red" | "grey";
 
 export type TimeLanesStep = Readonly<{
-  /** Null for a step that holds now. */
   at: number | null;
-  /** The words for a time that the record gives only as a day. */
   label?: string;
   text: string;
   tone: "info" | "wait" | "failed" | "done";
@@ -37,31 +22,20 @@ export type TimeLanesItem = Readonly<{
   id: string;
   section: string;
   start: number;
-  /** The last known time, or now for an item that is still open. */
   end: number;
   title: string;
-  /** A title the caller made up, which shows in a quieter style. */
   untitled: boolean;
   suffix: string | null;
   suffixTone: TimeLanesTone | null;
   tone: TimeLanesTone;
-  /** A letter in a rounded square, or a person in a circle. */
   avatar: Readonly<{
     tone: TimeLanesTone;
     letter: string | null;
-    /** A photo in place of the letter, such as the product of an order. */
     image?: string | undefined;
   }>;
-  /** Spans that wait for a person; they show hatched over the bar. */
   waits: readonly Readonly<{ from: number; to: number | null }>[];
-  /** The item that started this one, joined by a line. */
   parent: string | null;
-  /** A settled item draws quieter, so open work stands out. */
   muted: boolean;
-  /**
-   * A repeat in a series, such as the third hourly run: its label is the
-   * suffix alone, so the series fits one lane. Its card keeps the title.
-   */
   quiet?: boolean;
   card: Readonly<{
     meta: string;
@@ -74,7 +48,6 @@ export type TimeLanesItem = Readonly<{
 export type TimeLanesSection = Readonly<{
   key: string;
   name: string;
-  /** A section that needs a person; its name shows in the person colour. */
   emphasis: boolean;
 }>;
 
@@ -82,34 +55,24 @@ type TimeLanesProps = Readonly<{
   label: string;
   sections: readonly TimeLanesSection[];
   items: readonly TimeLanesItem[];
-  /** The period the axis may show. */
   bounds: TimeRange;
   now: number | null;
-  /** The window in view, or null to fit the period. */
   range: TimeRange | null;
   onRange: (range: TimeRange) => void;
   legend: React.ReactNode;
-  /** The card's words for a link, for a timeline that draws links. */
   linkWords?: Readonly<{ parent: string; child: string }>;
 }>;
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
 const DAY = 24 * HOUR;
-/** The narrowest window a zoom shows. The widest is the whole period. */
 const MIN_RANGE = HOUR;
-/** A period longer than this reads in dates, not in the hours of one day. */
 const ONE_DAY_LIMIT = 26 * HOUR;
-/** A window longer than this has a tick for each day, not for each hour. */
 const DAY_TICKS_FROM = 3 * DAY;
-/** The longest title in a week or a month; its card holds the whole title. */
 const WIDE_TITLE = 220;
 
-/** Where the plot starts, at the rule after the section names. */
 const LEFT = 156;
-/** The room a label keeps from the end of the period. */
 const LABEL_MARGIN = 12;
-/** Where a section name starts, with the key above on the same edge. */
 const SECTION_X = 16;
 const AXIS = 40;
 const LANE = 40;
@@ -202,7 +165,6 @@ function hhmm(at: number): string {
   });
 }
 
-/** A length of time in a few characters: "12 min", "2h 5m", "1d 3h". */
 export function duration(ms: number): string {
   const messages = MESSAGES[portalLanguage()];
   const minutes = Math.round(ms / MINUTE);
@@ -216,7 +178,6 @@ export function duration(ms: number): string {
   );
 }
 
-/** The time alone in a day; with its date in a longer period. */
 export function timeIn(bounds: TimeRange, at: number): string {
   if (bounds[1] - bounds[0] <= ONE_DAY_LIMIT) return hhmm(at);
   return `${monthDay(at)} ${hhmm(at)}`;
@@ -229,10 +190,6 @@ function monthDay(at: number): string {
   });
 }
 
-/**
- * "Mon 2": a language's own order would write "2 Mon" in English. Japanese
- * keeps its own order, "2日(月)".
- */
 function weekdayDay(at: number): string {
   const date = new Date(at);
   if (portalLanguage() === "ja")
@@ -244,26 +201,17 @@ function weekdayDay(at: number): string {
   return `${weekday} ${String(date.getDate())}`;
 }
 
-/** How much a timeline shows at one time. */
 type TimeSpan = "day" | "week" | "month";
 
-/** The period a timeline shows: its length, its start and its end. */
 export type TimePeriod = Readonly<{ span: TimeSpan; from: number; to: number }>;
 
-/** The period in view and the ways to change it. */
 export type PeriodControl = Readonly<{
   period: TimePeriod;
   onSpan: (span: TimeSpan) => void;
-  /** To the period before, or to the period after. */
   onStep: (by: -1 | 1) => void;
-  /**
-   * Opens the next longer span after `from`. It is null when a person chose
-   * the period, and at the month: the period then stays as it is.
-   */
   widen: ((from: TimeSpan) => void) | null;
 }>;
 
-/** The period of a length that holds a time. A week starts on Monday. */
 function periodOf(span: TimeSpan, at: number): TimePeriod {
   const day = startOfDay(at);
   const date = new Date(day);
@@ -283,18 +231,14 @@ function periodOf(span: TimeSpan, at: number): TimePeriod {
   }
 }
 
-/** The time now, if the period holds it. */
 export function nowIn(period: TimePeriod, now: number): number | null {
   return period.from <= now && now < period.to ? now : null;
 }
 
-/** The period the caller reads, which starts as the day of `at`. */
 export function usePeriod(
   at: number = Date.now(),
   span: TimeSpan = "day",
 ): PeriodControl {
-  // A step that comes back to the period of the first day shows that day, so
-  // that a shorter span then opens today and not the first day of a month.
   const [home] = React.useState(at);
   const [state, setState] = React.useState<
     Readonly<{ span: TimeSpan; at: number; chosen: boolean }>
@@ -333,20 +277,10 @@ export function usePeriod(
   const widens = !state.chosen && state.span !== "month";
   return React.useMemo(
     () => ({ period, onSpan, onStep, widen: widens ? widen : null }),
-    // The period is a new object on each render; its values name it.
     [period.span, period.from, period.to, onSpan, onStep, widen, widens],
   );
 }
 
-/**
- * Opens on a longer span when the day holds nothing, so that a quiet shop sees
- * its week or its month and not an empty page. `read` names the window that the
- * caller read, because an earlier read is not an answer about this period.
- *
- * It answers true when it opens the longer span now. The span changes before
- * the browser paints, so the empty shorter period never shows; a caller that
- * reads each period shows its loading state for this answer.
- */
 export function useWiderWhenEmpty(
   control: PeriodControl,
   read: Readonly<{ from: number; to: number }> | null,
@@ -362,11 +296,6 @@ export function useWiderWhenEmpty(
   return widen !== null;
 }
 
-/**
- * The words of a timeline: "this week", or "in October 2026" for another. In
- * Japanese they are a noun, "今週" or "2026年10月", that a sentence follows
- * with "の".
- */
 export function periodWords(period: TimePeriod): string {
   const messages = MESSAGES[portalLanguage()];
   if (nowIn(period, Date.now()) !== null) return messages.current[period.span];
@@ -380,7 +309,6 @@ export function periodWords(period: TimePeriod): string {
   }
 }
 
-/** "October 2026", "2026年10月". */
 function monthName(at: number): string {
   return new Date(at).toLocaleDateString(portalLocale(), {
     month: "long",
@@ -388,12 +316,9 @@ function monthName(at: number): string {
   });
 }
 
-/** The length to show, and the period with a step before and after it. */
 export function PeriodPicker(props: {
   readonly control: PeriodControl;
-  /** The time now, if the period holds it. */
   readonly now: number | null;
-  /** Lets the arrows pass today, for records that are still to come. */
   readonly future?: boolean;
 }): React.ReactNode {
   const { period, onSpan, onStep } = props.control;
@@ -440,7 +365,6 @@ export function PeriodPicker(props: {
   );
 }
 
-/** The way back to the whole period after a pan or a zoom. */
 export function FitPeriod(props: {
   readonly span: TimeSpan;
   readonly fitted: boolean;
@@ -460,7 +384,6 @@ export function FitPeriod(props: {
   );
 }
 
-/** The next local midnight, which a day of daylight saving keeps right. */
 function nextDay(day: number): number {
   return shiftDay(day, 1);
 }
@@ -495,10 +418,6 @@ function periodLabel(
   }
 }
 
-/**
- * The window in view after a pan or a zoom, for one period; null fits the
- * period. A window belongs to its period, so another period starts fitted.
- */
 export function usePeriodRange(
   period: TimePeriod,
 ): readonly [TimeRange | null, (range: TimeRange | null) => void] {
@@ -516,7 +435,6 @@ export function usePeriodRange(
   return [range, set];
 }
 
-/** The key above the lanes: each owner's avatar, and the link. */
 export function TimeLanesKey(props: {
   readonly owners: readonly Readonly<{
     tone: TimeLanesTone;
@@ -549,16 +467,12 @@ export function TimeLanesKey(props: {
   );
 }
 
-/* ---------- layout ---------- */
-
 type Placed = Readonly<{
   item: TimeLanesItem;
-  /** The title the label shows, which a week or a month may shorten. */
   title: string;
   mid: number;
   x0: number;
   x1: number;
-  /** Where the avatar, title and suffix start, and their width. */
   labelX: number;
   labelWidth: number;
   titleWidth: number;
@@ -568,7 +482,6 @@ type Geometry = Readonly<{
   width: number;
   height: number;
   tx: (at: number) => number;
-  /** The time at an x in the stage, for a pan or a zoom. */
   at: (x: number) => number;
   ticks: readonly number[];
   sections: readonly Readonly<{
@@ -590,10 +503,6 @@ function measure(text: string, font: string): number {
   return measureContext.measureText(text).width;
 }
 
-/**
- * The hours the items span, at least eight, inside a day's bounds. A week or a
- * month shows all of its days, so that the view reads as a calendar.
- */
 function fitRange(
   items: readonly TimeLanesItem[],
   bounds: TimeRange,
@@ -607,7 +516,6 @@ function fitRange(
     first = Math.min(first, item.start);
     last = Math.max(last, item.end);
   }
-  // Room after now for the titles of the items that are still open.
   if (now !== null) last = Math.max(last, now + 4 * HOUR);
   let start = Math.max(from, Math.floor((first - from) / HOUR) * HOUR + from);
   let end = Math.min(to, Math.ceil((last - from) / HOUR) * HOUR + from);
@@ -623,12 +531,9 @@ function fitRange(
   return [start, end];
 }
 
-/** Tick steps, in minutes, from the finest; a tick needs 64 px. */
 const TICK_STEPS = [15, 30, 60, 120, 180, 360] as const;
-/** Tick steps, in days, from the finest; a date needs 48 px. */
 const DAY_TICK_STEPS = [1, 2, 7] as const;
 
-/** The ticks of a window: at local times, so a clock change keeps them right. */
 function ticksOf(
   range: TimeRange,
   bounds: TimeRange,
@@ -660,7 +565,6 @@ function ticksOf(
   return ticks;
 }
 
-/** A tick's words: a date for a day, the time for an hour inside a day. */
 function tickLabel(at: number, range: TimeRange, bounds: TimeRange): string {
   const span = range[1] - range[0];
   if (span <= DAY_TICKS_FROM)
@@ -678,14 +582,11 @@ function layout(
 ): Geometry {
   const [start, end] = range;
   const plot = width - LEFT;
-  // Times outside the window fall outside the plot, which clips them.
   const tx = (at: number): number =>
     LEFT + ((at - start) / (end - start)) * plot;
   const at = (x: number): number => start + ((x - LEFT) / plot) * (end - start);
   const ticks = ticksOf(range, props.bounds, plot);
   const wide = props.bounds[1] - props.bounds[0] > ONE_DAY_LIMIT;
-  // A label flips before its bar at the edge of the fitted period, not of the
-  // view, so a pan moves the lanes and never repacks them.
   const rightEdge = tx(fit[1]) - LABEL_MARGIN;
   const leftEdge = tx(fit[0]);
   const placed: Placed[] = [];
@@ -696,8 +597,6 @@ function layout(
       .filter((item) => item.section === section.key)
       .sort((left, right) => left.start - right.start);
     if (items.length === 0) continue;
-    // Each lane keeps the right edge of what it holds; an item takes the
-    // first lane it fits in, label included.
     const lanes: number[] = [];
     const rows: { entry: Omit<Placed, "mid">; lane: number }[] = [];
     for (const item of items) {
@@ -713,13 +612,11 @@ function layout(
       const labelWidth = quiet
         ? suffixWidth
         : AVATAR + GAP + titleWidth + (suffixWidth === 0 ? 0 : 8 + suffixWidth);
-      // A label that would leave the timeline sits before its bar instead.
       const after = x1 + 6;
       const labelX =
         after + labelWidth <= rightEdge || x0 - 6 - labelWidth < leftEdge
           ? after
           : x0 - 6 - labelWidth;
-      // A mark with no label needs no room for one, so a series keeps its lane.
       const left = labelWidth === 0 ? x0 - 1 : Math.min(x0, labelX) - 6;
       const right =
         labelWidth === 0 ? x1 + 1 : Math.max(x1, labelX + labelWidth) + 14;
@@ -741,7 +638,6 @@ function layout(
       });
     sections.push({
       key: section.key,
-      // A long name stops before the rule, with room for its count.
       name: shorten(
         section.name,
         LEFT - SECTION_X - 14 - measure(String(items.length), SECTION_FONT),
@@ -757,15 +653,8 @@ function layout(
   return { width, height: top, tx, at, ticks, sections, placed };
 }
 
-/** How near two bars are, in px, for a link to run straight between them. */
 const STACKED = 24;
 
-/**
- * An Asana-style link from the item that started another: it leaves the
- * parent bar's edge, bends smoothly and enters the child from the left. Two
- * bars at nearly one time have no room for a bend, so the link runs from the
- * end of one bar to the end of the other.
- */
 function linkPath(
   parent: Placed,
   child: Placed,
@@ -795,8 +684,6 @@ function linkPath(
       ty,
     };
   }
-  // In one lane the link runs straight on from the end of the parent's
-  // label, so it never crosses that label.
   const after = Math.max(parent.x1, parent.labelX + parent.labelWidth) + 6;
   if (child.mid === parent.mid && after < child.x0 - 14) {
     const ty = child.mid;
@@ -827,14 +714,12 @@ function f(value: number): string {
   return value.toFixed(1);
 }
 
-/** The window moved by a time, held inside the bounds. */
 function pan(range: TimeRange, by: number, bounds: TimeRange): TimeRange {
   const span = range[1] - range[0];
   const from = Math.min(Math.max(range[0] + by, bounds[0]), bounds[1] - span);
   return [from, from + span];
 }
 
-/** The window at a new length, with the time `at` held where it was. */
 function zoom(
   range: TimeRange,
   at: number,
@@ -846,11 +731,8 @@ function zoom(
   return pan([at - share * span, at - share * span + span], 0, bounds);
 }
 
-/* ---------- drawing ---------- */
-
 type Shown = Readonly<{ id: string; pinned: boolean }>;
 
-/** Safari's trackpad pinch, which it does not send as a Ctrl + wheel. */
 type GestureEvent = Event & {
   readonly scale: number;
   readonly clientX: number;
@@ -868,7 +750,6 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
     width === 0 ? null : layout(props, Math.max(width, 560), range, fit);
   const [shown, setShown] = React.useState<Shown | null>(null);
   const [panning, setPanning] = React.useState(false);
-  // The handlers below outlive a render; they read the latest window here.
   const latest = React.useRef({
     range,
     geometry,
@@ -882,8 +763,6 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
     onRange: props.onRange,
   };
   const bounds = props.bounds;
-  // The frame scrolls sideways, so it clips a card below its last row. It
-  // grows to the bottom of an open card instead.
   const [cardBottom, setCardBottom] = React.useState(0);
   const byId = new Map(
     geometry?.placed.map((entry) => [entry.item.id, entry]) ?? [],
@@ -895,8 +774,6 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
       return parent === undefined ? [] : [{ parent, child }];
     }) ?? [];
   const active = shown === null ? undefined : byId.get(shown.id);
-  // A card closes a moment after the pointer leaves, so the pointer can
-  // reach it.
   const closing = React.useRef<number | null>(null);
   const keep = (): void => {
     if (closing.current !== null) window.clearTimeout(closing.current);
@@ -925,9 +802,6 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
         : { id, pinned: true },
     );
 
-  // Pan and zoom. A drag moves the window; a second finger, a pinch or a
-  // Ctrl + wheel zooms it around the pointer. A drag that moved swallows the
-  // click that ends it, so it does not pin the item under the pointer.
   const pointers = React.useRef(new Map<number, number>());
   const drag = React.useRef<{
     x: number;
@@ -963,8 +837,6 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
       const { geometry: shape, range: current } = latest.current;
       if (shape === null) return;
       const unit = event.deltaMode === 1 ? 16 : 1;
-      // A trackpad pinch sends many small deltas; a wheel notch sends one
-      // large one, which zooms by a quarter at most.
       if (event.ctrlKey) {
         event.preventDefault();
         setShown(null);
@@ -1106,7 +978,6 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
       props.onRange(zoom(range, middle, span * 1.25, bounds));
     }
   };
-  // A keyboard user who reaches an item outside the window brings it in.
   const reveal = (entry: Placed): void => {
     if (geometry === null) return;
     if (entry.x0 >= LEFT && entry.x0 <= geometry.width - 24) return;
@@ -1249,9 +1120,6 @@ function Backdrop(props: {
         )}
         {geometry.ticks.map((at) => {
           const x = geometry.tx(at);
-          // A tick label is about 36 px wide; the now pill covers 26 px each
-          // side. A label that the right edge would cut stays off. The rule
-          // and the card's edge draw the lines at the ends of the plot.
           const nearNow = nowX !== null && x > nowX - 72 && x < nowX + 32;
           const inside = x > LEFT + 1 && x < geometry.width - 1;
           return (
@@ -1405,7 +1273,6 @@ function Item(props: {
       <clipPath id={clip}>
         <rect x={x0} y={mid - BAR / 2} width={x1 - x0} height={BAR} rx={5} />
       </clipPath>
-      {/* Time that waits for a person is hatched, so it reads as idle. */}
       <pattern
         id={hatch}
         width={6}
@@ -1494,12 +1361,6 @@ function Item(props: {
   );
 }
 
-/**
- * The label as the plot shows it. A label that the left edge of the plot
- * would cut sticks to that edge and keeps its end, so it never reaches the
- * next item of its lane: the title shortens with an ellipsis, or goes, and
- * the label goes when even the avatar and the suffix do not fit.
- */
 function visibleLabel(entry: Placed): Readonly<{
   x: number;
   width: number;
@@ -1519,7 +1380,6 @@ function visibleLabel(entry: Placed): Readonly<{
       title: entry.title,
       titleWidth: entry.titleWidth,
     };
-  // The suffix and the 8 px before it; 0 when the item has no suffix.
   const suffixWidth = entry.labelWidth - AVATAR - GAP - entry.titleWidth;
   const room = end - edge - AVATAR - GAP - suffixWidth;
   if (room >= 36) {
@@ -1537,7 +1397,6 @@ function visibleLabel(entry: Placed): Readonly<{
   return { x: edge, width: bare, title: null, titleWidth: 0 };
 }
 
-/** The text cut to a width, with an ellipsis when it had to be cut. */
 function shorten(text: string, width: number, font: string): string {
   if (measure(text, font) <= width) return text;
   let low = 0;
@@ -1611,7 +1470,6 @@ function Avatar(props: {
   );
 }
 
-/** The details of one item, beside it. */
 function Card(props: {
   readonly entry: Placed;
   readonly geometry: Geometry;
@@ -1631,8 +1489,6 @@ function Card(props: {
   React.useLayoutEffect(() => {
     setHeight(card.current?.offsetHeight ?? 0);
   }, [entry]);
-  // Left of the item and its label when the timeline has room there, else
-  // under the item. The card never covers the item it describes.
   const start = Math.min(entry.x0, entry.labelX);
   const beside = start - 14 - CARD_WIDTH >= LEFT;
   const left = beside

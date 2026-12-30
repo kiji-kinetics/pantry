@@ -29,11 +29,6 @@ import {
 } from "./session-schemas.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-// The Plan 78 port of the Rust session reducer (actor.rs) and its JSON
-// boundary (actor/serialized.rs). Each function takes the decoded request and
-// returns its response, in serde's field order; foundation/agent/actor-wasm.ts
-// reads it.
-
 export const ADVANCE_SESSION_COMMAND_SCHEMA =
   "pantry.actor.advance-session-command.v1";
 export const RESTORE_SESSION_SCHEMA = "pantry.actor.restore-session.v1";
@@ -51,7 +46,6 @@ type SessionAdvanceValue = Readonly<{
 type SessionRestoreValue = Readonly<{ state: AgentSessionLifecycle }>;
 type HarnessCheckpointValidationValue = Readonly<{ valid: true }>;
 
-/** A Rust reducer or boundary error code. */
 class SessionRefusal extends Error {
   readonly code: string;
   constructor(code: string) {
@@ -145,14 +139,12 @@ export function validateHarnessCheckpointRestoreRecord(
   });
 }
 
-/** serde writes this byte form; it is the only digest input of a route. */
 function digestModelRouteSync(
   route: SessionContract["modelRoute"],
 ): string {
   return sha256HexSync(encodeModelRoute(route));
 }
 
-/** `checkpoint_` and the SHA-256 of the record's serde bytes. */
 function harnessCheckpointIdSync(
   record: HarnessCheckpointRecord,
 ): string {
@@ -173,11 +165,6 @@ function respond<T>(run: () => T): SessionBoundaryResponse<T> {
   }
 }
 
-/**
- * serde deserializes the whole request first, then the boundary checks the
- * schema version, then each Rust parser runs. All shape and parser failures
- * are `invalid_input`.
- */
 function decodeRequest(
   schema: TSchema,
   input: unknown,
@@ -204,11 +191,6 @@ type Schema = Readonly<{
   rule?: string;
 }>;
 
-/**
- * serde_json's view of the JSON: types, tags, unknown fields and strings.
- * `buffered` is true inside an internally tagged variant: serde reads that
- * content from a buffer, which also accepts a variant index as a tag.
- */
 function matchesShape(
   schemaInput: TSchema,
   value: unknown,
@@ -229,7 +211,6 @@ function matchesShape(
     case "null":
       return value === null;
     case "string":
-      // A literal outside a tag is a one-variant Rust enum.
       if (schema.const !== undefined)
         return (
           selectVariant({ anyOf: [schema] }, value, buffered) !== undefined
@@ -253,7 +234,6 @@ function matchesShape(
       if (!isRecord(value)) return false;
       const properties = schema.properties ?? {};
       const tag = tagOf(schema);
-      // serde ignores other fields of an internally tagged unit variant.
       const unit = tag !== undefined && Object.keys(properties).length === 1;
       if (!unit)
         for (const key of Object.keys(value))
@@ -261,7 +241,6 @@ function matchesShape(
       for (const key of schema.required ?? [])
         if (!Object.hasOwn(value, key)) return false;
       for (const [key, property] of Object.entries(properties)) {
-        // The union matched the tag already, by name or by variant index.
         if (key === tag?.key || !Object.hasOwn(value, key)) continue;
         if (
           !matchesShape(
@@ -280,15 +259,10 @@ function matchesShape(
 }
 
 type SelectedVariant = Readonly<{
-  /** Undefined for a unit enum: `name` is the variant. */
   schema: Schema | undefined;
   name?: unknown;
 }>;
 
-/**
- * serde picks an internally tagged variant by its tag, `null` for `None`,
- * and a unit enum by name, also in the `{"name": null}` form.
- */
 function selectVariant(
   schema: Schema,
   value: unknown,
@@ -331,7 +305,6 @@ function selectVariant(
   return undefined;
 }
 
-/** The names of a unit-only enum, or undefined for any other schema. */
 function unitNames(schema: Schema): readonly unknown[] | undefined {
   if (schema.enum !== undefined) return schema.enum;
   if (
@@ -355,7 +328,6 @@ function tagOf(schema: Schema): { key: string; value: unknown } | undefined {
 
 const INVALID: unique symbol = Symbol("invalid");
 
-/** The Rust parsers after the shape passes, in Rust declaration order. */
 function normalize(
   schemaInput: TSchema,
   value: unknown,
@@ -415,10 +387,8 @@ function normalize(
   }
 }
 
-// Unicode White_Space, as Rust str::trim removes it.
 const RUST_WHITESPACE =
   /^[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]|[\u0009-\u000d\u0020\u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]$/u;
-// Unicode Cc, as Rust char::is_control reports it.
 const RUST_CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
 const IDENTITY_TEXT = /^[A-Za-z0-9_.:-]+$/;
 const SHA256 = /^[0-9A-Fa-f]{64}$/;
@@ -470,12 +440,9 @@ function onlyWhitespace(value: string): boolean {
   );
 }
 
-/** serde_json refuses a lone surrogate in a string escape. */
 function wellFormed(value: string): boolean {
   return !/\p{Surrogate}/u.test(value);
 }
-
-// Reducer (actor.rs). Equality is Rust's structural equality of parsed values.
 
 function decideSessionCommand(
   current: AgentSessionLifecycle | null,
@@ -747,7 +714,6 @@ type LifecycleState<Kind extends AgentSessionLifecycle["kind"]> = Variant<
   Kind
 >["state"];
 
-/** A missing session is not initialized; any other state is the wrong one. */
 function expect<Kind extends AgentSessionLifecycle["kind"]>(
   current: AgentSessionLifecycle | null,
   kind: Kind,
@@ -1015,10 +981,6 @@ function decideTermination(
   };
 }
 
-/**
- * u64 checked_add. The boundary admits safe integers only, so the successor
- * is exact (2^53 at most) and never overflows, as in Rust for these values.
- */
 function successor(value: number): number {
   return value + 1;
 }
@@ -1313,7 +1275,6 @@ function resolvedLifecycle(
   }
 }
 
-/** Every contract field stays, and the event sequence moves on by one. */
 function contractAdvances(
   current: SessionContract,
   next: SessionContract,

@@ -7,11 +7,6 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationEnvironment } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { ProviderAttemptSupportReference } from "@kiji-kinetics/connections/data/connection-flow-parts";
 
-/**
- * The support references of a provider: a failed provider start becomes a
- * reference that a person can quote, and a working provider closes its open
- * references.
- */
 export async function recordProviderStartFailure(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -86,7 +81,6 @@ export function prepareResolveOpenSupportReferences(
     .bind(input.now, input.organisationId, input.provider);
 }
 
-/** The support reference of a provider attempt that failed. */
 export function prepareProviderAttemptSupportReference(
   session: Pick<OrganisationDatabaseSession, "prepare">,
   input: ProviderAttemptSupportReference,

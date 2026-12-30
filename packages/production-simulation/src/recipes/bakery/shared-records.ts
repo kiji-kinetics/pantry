@@ -1,6 +1,5 @@
 import { canonicalJson } from "@kiji-kinetics/std";
 
-/** A shared physical resource or product must have one consistent definition. */
 export function sharedRecipeRecords<T extends Readonly<{ id: string }>>(
   left: readonly T[],
   right: readonly T[],

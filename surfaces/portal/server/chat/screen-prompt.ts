@@ -5,12 +5,6 @@ import {
   type SurfaceRecord,
 } from "@kiji-kinetics/control-api";
 
-/**
- * Two facts for the model: where the chat started, which is a label and not
- * page content, and which page, if any, the current request carries from the
- * operator's screen. The page is a pointer: the agent reads what the page
- * shows with `page_read`, on the server and with the rights of the person.
- */
 export function screenContextLine(
   origin: ChatOrigin | undefined,
   observation: SurfaceObservationV2 | undefined,
@@ -26,7 +20,6 @@ export function screenContextLine(
   return `${started}${carries}`;
 }
 
-/** Where the person is, as the input of `page_read` names it. */
 function placeLine(observation: SurfaceObservationV2): string {
   const { surface, record, place } = observation;
   const input = {
@@ -42,10 +35,6 @@ function placeLine(observation: SurfaceObservationV2): string {
   return `The place on the page, as the input of page_read: ${JSON.stringify(input)}.${selected}${screenOnlyLine(observation)}`;
 }
 
-/**
- * What only the browser of the person has, and the tool that asks it. The
- * agent asks when the request needs it, so no message carries the content.
- */
 function screenOnlyLine({
   place,
   commands,
@@ -68,7 +57,6 @@ function pageName(title: string, record: SurfaceRecord | null): string {
   return record === null ? title : `${title}, ${record.label}`;
 }
 
-/** What the model reads of an observation: no browser identity or empty fields. */
 export function promptObservation(
   observation: SurfaceObservationV2,
 ): Readonly<Record<string, unknown>> {

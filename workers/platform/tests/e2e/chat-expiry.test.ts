@@ -87,8 +87,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. Kiji staff set the periods of the plan. A member without the
-  //    support role cannot, and a request below one week of notice fails.
   await grantSupportAdmin(author);
   const periods = { listDays: 30, oldDays: 30 };
   expect(
@@ -110,18 +108,10 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   const changedAt = setBody.plan.changedAt;
   if (typeof changedAt !== "number") throw new Error("Missing changedAt");
   expect(setBody.plan).toMatchObject({ planId: "beta", periods });
-  // The same periods again write nothing and keep the notice period.
   expect(
     await (await putRetention(author, { planId: "beta", periods })).json(),
   ).toMatchObject({ plan: { changedAt } });
 
-  // 2. Nine chats with a turn each. One is pinned, one cites a Memory, one
-  //    runs a turn that waits for the model, one is recent, the person keeps
-  //    one when it is old, and the agent keeps one when the person asks.
-  //    The author shares one chat with a Project of the reviewer, and only
-  //    the reviewer pins it: a pin of one member keeps a shared chat for
-  //    each member. One more chat holds two files; the shared chat holds the
-  //    same menu file, which R2 keeps once for each content.
   const shared = await sharedChat(fixture);
   await sendFiles(fixture, shared, "expiry_shared_files", [MENU_FILE]);
   const plain = await chatWithTurn(fixture, "expiry_plain");
@@ -169,10 +159,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   );
   await backdate(organisationId, [recent], 10 * DAY);
 
-  // 2b. The chat list shows the old chats apart, soonest delete first, each
-  //     with its date: the whole old period after the change of the rule.
-  //     Keep returns a chat to the list, pinned. The shared chat that the
-  //     reviewer pinned is current for the author and for the reviewer.
   const lists = await chatLists(fixture);
   expect(lists.rule).toEqual(periods);
   expect(lists.old.map((chat) => chat.id).sort()).toEqual(
@@ -202,7 +188,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     ]),
   );
 
-  // 3. In the notice period after the change, the pass deletes nothing.
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   const notice = await deleteExpiredChats(env, scope, changedAt + 29 * DAY);
   expect(notice).toEqual({
@@ -212,10 +197,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     receiptsRemoved: 0,
   });
 
-  // 4. After the notice period, the daily pass deletes the plain, the cited
-  //    and the filed chat. The pinned, the shared, the working and the
-  //    recent chats stay. The pass collects files before it deletes chats,
-  //    so each file is still there.
   const deleteAt = changedAt + 31 * DAY;
   await dailyPass(organisationId, deleteAt);
   const remaining = await chatIds(organisationId);
@@ -253,9 +234,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
       deleted_at: expect.any(Number),
     });
 
-  // 5. Each Session and the Case of the plain chat are retired and hold
-  //    almost nothing. The Case that the Memory cites stays, and the Memory
-  //    still opens its evidence.
   expect(await lifecycles(organisationId, plainActors.registryIds)).toEqual(
     plainActors.registryIds.map(() => "retired"),
   );
@@ -278,17 +256,11 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     expect(await env.ARCHIVE.head(key)).toBeNull();
   expect(ids(await list(author))).toEqual([memoryId]);
 
-  // 6. The working chat finishes its turn and is current again.
   held.release();
   await expect
     .poll(workKind.bind(null, author, working), { timeout: 25_000 })
     .toBe("ready");
 
-  // 6b. The next daily pass collects the files of the deleted chat: its own
-  //     file, the text prepared from it and its two pointers go. Nothing of
-  //     the menu file goes, as the shared chat still names it. The Actors of
-  //     the deleted chat are retired, so the collection asks only live
-  //     Actors, and the run ends `collected`.
   expect(await lifecycles(organisationId, filedActors.registryIds)).toEqual(
     filedActors.registryIds.map(() => "retired"),
   );
@@ -306,7 +278,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   expect(await missingKeys(collection.deleted)).toEqual(collection.deleted);
   expect(await missingKeys([files.menu, files.sharedPointer])).toEqual([]);
 
-  // 7. The next pass finds nothing and writes nothing.
   const meter = new WriteMeter();
   let second: Awaited<ReturnType<typeof deleteExpiredChats>> | null = null;
   const secondWrites = await meter.during(async () => {
@@ -320,9 +291,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   });
   expect(secondWrites).toEqual({});
 
-  // 8. Ninety days later the receipts of the first deletes go. The recent
-  //    chat and the finished working chat are now past their date too; the
-  //    pinned chat and the kept chats stay.
   const late = await deleteExpiredChats(env, scope, deleteAt + 91 * DAY);
   expect(late).toEqual({
     deleted: 2,
@@ -366,11 +334,6 @@ const MENU_FILE = new File(
   { type: "text/plain" },
 );
 
-/**
- * The model: it answers at once, or holds its answer until a release. On
- * the request to keep the chat it calls `keep_chat`, after a tool search
- * when the catalogue does not list the tool.
- */
 class HeldModel {
   #gate: Promise<void> | null = null;
   #open: (() => void) | null = null;
@@ -420,10 +383,6 @@ class HeldModel {
   }
 }
 
-/**
- * A chat of the author, shared with a new Project in which the reviewer is
- * an editor, with one turn. Both may read the chat history.
- */
 async function sharedChat(fixture: MemoryFixture): Promise<ConversationId> {
   const { author, reviewer, paths } = fixture;
   const projectId = newProjectId();
@@ -451,8 +410,6 @@ async function sharedChat(fixture: MemoryFixture): Promise<ConversationId> {
       })
     ).status,
   ).toBe(200);
-  // Each member of the Project may read the history of the chat, so its
-  // answers reach both.
   await grantChatHistoryRead(fixture.organisationId, [author, reviewer]);
   await publishOrganisationPolicy(fixture.organisationId);
   const id = newConversationId();
@@ -476,18 +433,14 @@ async function sharedChat(fixture: MemoryFixture): Promise<ConversationId> {
 }
 
 type ChatFiles = Readonly<{
-  /** The file that only the filed chat holds. */
   cutoff: string;
-  /** The prefix of the objects derived from the cutoff file. */
   cutoffDerived: string;
-  /** The file that both chats hold. */
   menu: string;
   filedPointers: readonly string[];
   sharedPointer: string;
   all: readonly string[];
 }>;
 
-/** The R2 keys of the chat files: one object for each content, one pointer for each chat. */
 async function chatFiles(
   organisationId: string,
   filed: ConversationId,

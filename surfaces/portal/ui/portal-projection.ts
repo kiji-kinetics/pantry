@@ -11,11 +11,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { portalMessages } from "./portal-messages";
 
-/**
- * The last page of each Organisation that this browser opened. It picks the
- * workspace that a link to the Organisation opens, and the Organisations page
- * offers the newest one as the way back.
- */
 const LAST_VISIT_STORAGE_PREFIX = "pantry.portal.last-visit:";
 
 export function isConfigurationConflict(error: unknown): boolean {
@@ -40,7 +35,6 @@ export function selectPreferredWorkspace(
 type LastVisit = Readonly<{
   workspaceHandle: string;
   page: PortalPage;
-  /** When the page opened. */
   at: number;
 }>;
 
@@ -84,10 +78,6 @@ export function readLastUsedWorkspaceHandle(
   return readLastVisit(organisationHandle)?.workspaceHandle ?? null;
 }
 
-/**
- * The way back on the Organisations page: the newest last page of the
- * person's Organisations, in a workspace that they can still open.
- */
 export function resumeLink(
   memberships: readonly Membership[],
 ): ResumeLink | null {
@@ -182,7 +172,6 @@ export function canManageOrganisation(role: ControlRole): boolean {
   return role === "owner" || role === "admin";
 }
 
-/** The role whose payout reads an owner or admin may allow in place. */
 export function payoutReadRole(role: ControlRole): "owner" | "admin" | null {
   return role === "owner" || role === "admin" ? role : null;
 }

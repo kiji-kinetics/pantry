@@ -4,13 +4,6 @@ import type {
 } from "@kiji-kinetics/area-commerce-contract/server/stock-positions";
 import type { CounterStockChange } from "./commands";
 
-/**
- * The counter pieces that Kitchen last saw for each inventory position that
- * Commerce counts in pieces (Plan 24 S1). The engine feed gives the stock of
- * a position after a change; a fall below a bake level also needs the stock
- * before it. The table is in the Organisation Actor, which runs the bake
- * commands one at a time.
- */
 export function createBakeCounterMemorySchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS bake_counter_memory (
     inventory_item_id TEXT NOT NULL,
@@ -22,13 +15,6 @@ export function createBakeCounterMemorySchema(sql: SqlStorage): void {
   carryReadCopyPieces(sql);
 }
 
-/**
- * An Actor from before Refactor 19 step 5 holds the read copy of the shop,
- * which the commerce schema drops after this. The pieces of each position in
- * `each` go into the memory first, so that the first change after the
- * upgrade still has the pieces before it. An Actor without the copy writes
- * nothing.
- */
 function carryReadCopyPieces(sql: SqlStorage): void {
   const copy = sql
     .exec(
@@ -59,12 +45,6 @@ type MemoryRow = Record<string, SqlStorageValue> & {
   readonly pieces: number;
 };
 
-/**
- * Keeps the pieces of each position in the delivery and answers each change
- * with the pieces before it. A position that the memory holds at the same or
- * a later revision changes nothing: a replayed or late delivery writes no
- * row. Null before is the first stock that Kitchen sees of a position.
- */
 export function rememberCounterPieces(
   sql: SqlStorage,
   positions: readonly InventoryPositionStock[],
@@ -105,7 +85,6 @@ export function rememberCounterPieces(
   return changes;
 }
 
-/** Pieces of a quantity counted in `each`; null for any other unit. */
 export function pieceCount(quantity: InventoryQuantity): number | null {
   return quantity.unit === "each"
     ? Math.floor(quantity.amount / 10 ** quantity.scale)

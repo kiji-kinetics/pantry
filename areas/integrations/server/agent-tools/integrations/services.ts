@@ -8,16 +8,11 @@ type IntegrationList = (
   request: HarnessIntegrationListRequest,
 ) => Promise<IntegrationDiscoveryView>;
 
-/**
- * What the agent reads of the shop's Google profile (Plan 105): the page of
- * a staff member, without the controls of an admin.
- */
 export type GoogleProfileToolRead = Omit<
   GoogleProfilePage,
   "ok" | "canManage" | "locations"
 >;
 
-/** What a turn gives to the integration tools. */
 export type IntegrationToolServices = {
   readonly listIntegrations: IntegrationList;
   readonly readGoogleProfile?: () => Promise<GoogleProfileToolRead>;

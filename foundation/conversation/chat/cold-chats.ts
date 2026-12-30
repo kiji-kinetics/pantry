@@ -34,32 +34,12 @@ import { conversationCaseId } from "./conversation-actor-identity";
 import { materializeForkHistory, readInheritedChatHistory } from "./forks";
 import { prepareColdChatCaseSwitch, readConversation } from "./store";
 
-/**
- * Cold chats (Plan 112). A Portal chat that stays, and that has no message
- * for `COLD_CHAT_DAYS`, goes cold: the daily pass writes the history that
- * its agent knows to one archive object, removes the Actors of its Case and
- * Sessions, and gives the chat a new Case. The timeline stays in the chat
- * row, so a person reads the chat as before. The next turn creates the new
- * Case, and its Session inherits the history, as the Session of a fork
- * inherits the history of its source. Most of the bytes of a chat are in its
- * Sessions, and an archive object costs almost nothing.
- */
-
-/** Days with no message before a chat that stays goes cold. */
 const COLD_CHAT_DAYS = 60;
 
-/** The most chats that one daily pass moves. More wait for the next day. */
 const COLD_PASS_LIMIT = 100;
 
-/** Days after a failed move before a pass tries the chat again. */
 const COLD_RETRY_DAYS = 7;
 
-/**
- * The chat is idle and its Actors are its own: no work runs or waits, no
- * delete is under way, no fork reads it now, and it is not a side Case or
- * the source of one, whose records name its Case. A workspace canvas chat
- * stays warm. Names the chat `c`.
- */
 const CHAT_IDLE_FOR_COLD_SQL = `c.access_kind <> 'workspace_canvas'
   AND ${CHAT_AT_REST_SQL}
   AND c.latest_sequence > 0
@@ -72,12 +52,6 @@ const CHAT_IDLE_FOR_COLD_SQL = `c.access_kind <> 'workspace_canvas'
     WHERE fork.organisation_id = c.organisation_id
       AND fork.source_conversation_id = c.conversation_id AND fork.status = 'preparing')`;
 
-/**
- * The chat has no move under way, and it had a message since its last move.
- * A move that failed waits `COLD_RETRY_DAYS` before a pass tries it again,
- * unless the chat had a message since. Names the chat `c`; its one value is
- * the time before which a failed move is tried again.
- */
 const CHAT_NOT_COLD_SQL = `NOT EXISTS (SELECT 1 FROM portal_chat_cold_history h
   WHERE h.organisation_id = c.organisation_id AND h.conversation_id = c.conversation_id
     AND (h.status IN ('preparing', 'erasing')
@@ -86,18 +60,10 @@ const CHAT_NOT_COLD_SQL = `NOT EXISTS (SELECT 1 FROM portal_chat_cold_history h
 
 export type ColdChatPass = Readonly<{
   moved: number;
-  /** Chats that changed, or whose Case waits for an approval, and stay. */
   kept: number;
-  /** Moves that failed. A failed history read leaves the chat warm. */
   failed: number;
 }>;
 
-/**
- * The daily step of the cold chats. It moves the chats of one Organisation
- * that have no message for `COLD_CHAT_DAYS`, oldest first, at most 100 in
- * one pass, and finishes each move that an earlier pass started. A pass
- * that finds nothing writes nothing.
- */
 export async function moveIdleChatsCold(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -141,23 +107,25 @@ async function listDailyChatCandidates(
   return rows.results.map(dailyChatCandidate);
 }
 
-type ColdMove = Readonly<{
+type ColdMoveFacts = Readonly<{
   conversationId: ConversationId;
-  /** The Case that inherits the history, and its Actor address. */
   caseId: string;
   actorIdentity: string;
-  /** The Case whose Actors the move removes. */
   sourceCaseId: string;
   expectedRevision: number;
-  status: "preparing" | "erasing";
-  objectKey: string | null;
-  cleanup: readonly SessionCleanup[] | null;
 }>;
 
-/**
- * Moves one chat, or finishes its move. The admission repeats the rule in
- * one statement, so a chat that changed after the pass read it stays.
- */
+type PreparingColdMove = ColdMoveFacts & Readonly<{ status: "preparing" }>;
+
+type ErasingColdMove = ColdMoveFacts &
+  Readonly<{
+    status: "erasing";
+    objectKey: string;
+    cleanup: readonly SessionCleanup[];
+  }>;
+
+type ColdMove = PreparingColdMove | ErasingColdMove;
+
 async function moveChatCold(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -165,38 +133,42 @@ async function moveChatCold(
   cutoff: number,
   now: number,
 ): Promise<keyof ColdChatPass> {
-  let move = await readUnfinishedColdMove(
+  let started = await readUnfinishedColdMove(
     execution.database,
     execution.organisationId,
     candidate.conversationId,
   );
-  if (move === null) {
+  if (started === null) {
     const waits = await chatCaseWaitsForApproval(
       env,
       execution,
       candidate.caseId,
     );
     if (!waits.ok || waits.value) return "kept";
-    move = await admitColdMove(env, execution, candidate, cutoff, now);
-    if (move === null) return "kept";
+    started = await admitColdMove(env, execution, candidate, cutoff, now);
+    if (started === null) return "kept";
   }
-  if (move.status === "preparing") {
-    let prepared: ChatErasureStep<ColdMove | null>;
+  let move: ErasingColdMove;
+  if (started.status === "preparing") {
+    let prepared: ChatErasureStep<ErasingColdMove | null>;
     try {
-      prepared = await prepareColdMove(env, execution, candidate.userId, move);
+      prepared = await prepareColdMove(
+        env,
+        execution,
+        candidate.userId,
+        started,
+      );
     } catch {
-      await failColdMove(execution, move);
+      await failColdMove(execution, started);
       return "failed";
     }
     if (!prepared.ok || prepared.value === null) return "kept";
     move = prepared.value;
-  }
+  } else move = started;
   try {
     const finished = await finishColdMove(env, execution, move);
     return finished.ok ? "moved" : "kept";
   } catch {
-    // The chat presents its new Case already; the next pass finishes the
-    // erase of the old Actors.
     return "failed";
   }
 }
@@ -211,8 +183,6 @@ async function admitColdMove(
   const db = execution.database;
   const actorIdentity = `${execution.organisationId}:portal-chat:${candidate.userId}:${candidate.conversationId}:cold:${candidate.revision}`;
   const caseId = await conversationCaseId(actorIdentity);
-  // A failed move of this chat ends with the next one, and its archive
-  // object goes with it.
   const failed = await db
     .prepare(
       "SELECT case_id, object_key FROM portal_chat_cold_history WHERE organisation_id = ? AND conversation_id = ? AND status = 'failed'",
@@ -270,17 +240,12 @@ async function admitColdMove(
   );
 }
 
-/**
- * Writes the history of the chat to the archive and gives the chat its new
- * Case, in one batch that repeats the rule. Null when the chat changed: the
- * move then ends, and the chat stays as it is.
- */
 async function prepareColdMove(
   env: Env,
   execution: OrganisationExecutionScope,
   ownerId: UserId,
-  move: ColdMove,
-): Promise<ChatErasureStep<ColdMove | null>> {
+  move: PreparingColdMove,
+): Promise<ChatErasureStep<ErasingColdMove | null>> {
   const db = execution.database;
   const organisationId = execution.organisationId;
   const scope = { organisationId, userId: ownerId };
@@ -315,8 +280,6 @@ async function prepareColdMove(
   const attachmentKeys = [
     ...new Set(chatForkAttachments(history).map(attachmentObjectKey)),
   ];
-  // The row names the object before it exists, so a delete of the chat
-  // removes it whatever step this move reached.
   const named = await db
     .prepare(
       `UPDATE portal_chat_cold_history SET object_key = ?, digest = ?, attachment_keys_json = ?, cleanup_json = ?
@@ -338,8 +301,6 @@ async function prepareColdMove(
     httpMetadata: { contentType: "application/json" },
   });
   const now = Date.now();
-  // Each statement repeats the condition of the switch, so that a chat that
-  // changed or went keeps its Project rows as they are.
   const [, switched, ,] = await db.batch([
     db
       .prepare(
@@ -412,14 +373,10 @@ async function prepareColdMove(
   };
 }
 
-/**
- * Erases the Actors of the old Case, and removes the history that the new
- * one replaces. The chat presents its new Case already.
- */
 async function finishColdMove(
   env: Env,
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: ErasingColdMove,
 ): Promise<ChatErasureStep<void>> {
   const erased = await eraseColdMoveSource(env, execution, move);
   if (!erased.ok) return erased;
@@ -464,25 +421,20 @@ async function finishColdMove(
 async function eraseColdMoveSource(
   env: Env,
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: ErasingColdMove,
 ): Promise<ChatErasureStep<void>> {
   await prepareChatCaseProjectionErasure(execution, move.sourceCaseId).run();
-  for (const session of move.cleanup ?? []) {
+  for (const session of move.cleanup) {
     const erased = await eraseChatSession(env, execution, session);
     if (!erased.ok) return erased;
   }
   return releaseChatCase(env, execution, move.sourceCaseId);
 }
 
-/**
- * A move whose chat changed ends: its archive object goes, and the Project
- * row that it gave the new Case. When a delete of the chat removed the row
- * of the move, `objectKey` names the object that this pass wrote.
- */
 async function abandonColdMove(
   env: Env,
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: PreparingColdMove,
   objectKey: string | null,
 ): Promise<void> {
   const db = execution.database;
@@ -521,19 +473,13 @@ async function abandonColdMove(
   ]);
 }
 
-/** The time before which a failed move is tried again. */
 function retryBefore(now: number): number {
   return now - COLD_RETRY_DAYS * DAY_MS;
 }
 
-/**
- * A move whose history read failed. The chat stays warm, and the row keeps
- * it from the next passes for `COLD_RETRY_DAYS`, or until the chat has a
- * new message.
- */
 async function failColdMove(
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: PreparingColdMove,
 ): Promise<void> {
   await execution.database
     .prepare(
@@ -548,11 +494,6 @@ async function failColdMove(
     .run();
 }
 
-/**
- * For the delete of a chat: finishes the erase of the old Actors of a move
- * under way, and removes the archive object of each history of the chat.
- * The rows go with the chat row.
- */
 export async function eraseColdChatHistories(
   env: Env,
   execution: OrganisationExecutionScope,
@@ -567,12 +508,11 @@ export async function eraseColdChatHistories(
     .all<Record<string, unknown>>();
   for (const raw of rows.results) {
     if (raw.status === "erasing") {
-      const erased = await eraseColdMoveSource(
-        env,
-        execution,
-        parseColdMove(raw),
-      );
-      if (!erased.ok) return erased;
+      const move = parseColdMove(raw);
+      if (move.status === "erasing") {
+        const erased = await eraseColdMoveSource(env, execution, move);
+        if (!erased.ok) return erased;
+      }
     }
     if (typeof raw.object_key === "string")
       await env.ARCHIVE.delete(raw.object_key);
@@ -596,37 +536,41 @@ async function readUnfinishedColdMove(
 }
 
 function parseColdMove(raw: Record<string, unknown>): ColdMove {
-  const status = raw.status;
   if (
     !isConversationId(raw.conversation_id) ||
     typeof raw.case_id !== "string" ||
     typeof raw.actor_identity !== "string" ||
     typeof raw.source_case_id !== "string" ||
-    !isPositiveInteger(raw.expected_revision) ||
-    (raw.object_key !== null && typeof raw.object_key !== "string") ||
-    typeof raw.cleanup_json !== "string"
+    !isPositiveInteger(raw.expected_revision)
   )
     throw new Error("chat_cold_history_invalid");
-  const cleanup: unknown = JSON.parse(raw.cleanup_json);
-  switch (status) {
+  const facts = {
+    conversationId: raw.conversation_id,
+    caseId: raw.case_id,
+    actorIdentity: raw.actor_identity,
+    sourceCaseId: raw.source_case_id,
+    expectedRevision: raw.expected_revision,
+  };
+  switch (raw.status) {
     case "preparing":
+      return { ...facts, status: raw.status };
     case "erasing":
+      if (
+        typeof raw.object_key !== "string" ||
+        typeof raw.cleanup_json !== "string"
+      )
+        throw new Error("chat_cold_history_invalid");
       return {
-        conversationId: raw.conversation_id,
-        caseId: raw.case_id,
-        actorIdentity: raw.actor_identity,
-        sourceCaseId: raw.source_case_id,
-        expectedRevision: raw.expected_revision,
-        status,
+        ...facts,
+        status: raw.status,
         objectKey: raw.object_key,
-        cleanup: cleanup === null ? null : parseCleanupInventory(cleanup),
+        cleanup: parseCleanupInventory(JSON.parse(raw.cleanup_json)),
       };
     default:
       throw new Error("chat_cold_history_invalid");
   }
 }
 
-/** Deletes an archive object that no other history of the chat names. */
 async function deleteUnnamedObject(
   env: Env,
   db: OrganisationDatabase,

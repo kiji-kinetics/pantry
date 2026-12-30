@@ -1,9 +1,3 @@
-// Plan 95 step 6, journey J6: paid Jev use through Pantry's own Stripe
-// account (docs/plan-95-pantry-own-accounts.md). The fake Stripe only records
-// each request and answers with an id or an address. The fake TypeSafe only
-// records and answers. Product code makes the customer and the Checkout,
-// keeps the billing account, admits or refuses each Jev call, counts the
-// tokens above the free use and sends the meter event.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
@@ -44,14 +38,11 @@ import {
 import { WriteMeter } from "./write-meter";
 import { toolValue } from "./tool-answer-support";
 
-// The values of vitest.e2e.config.ts.
 const BILLING_KEY = "sk_test_pantry_billing_e2e";
 const PRICE_ID = "price_pantryjeve2e";
 
 const HOUR_MS = 3_600_000;
-/** The input tokens that the free use of the month covers. */
 const FREE_TOKENS = 23_809_523;
-/** The measured input tokens of each mail call of the fake TypeSafe. */
 const MAIL_TOKENS = 60_000;
 const RETURN_PATH = "/portal/jev-billing/billing";
 
@@ -77,8 +68,6 @@ async function paidUseJourney(): Promise<void> {
     now: Date.now(),
   });
 
-  // Before payment setup: the owner and the admin read the state, and the
-  // Organisation has no billing account and no Stripe object.
   expect(await billing(organisationId, admin.session)).toEqual({
     plan: {
       id: "beta",
@@ -105,11 +94,9 @@ async function paidUseJourney(): Promise<void> {
   });
   expect(await billingAccountRows(organisationId)).toEqual([]);
 
-  // Denied: the owner cannot turn paid use on before payment is set up.
   const early = await paidUse(organisationId, owner.session, true, 6);
   expect(early.status).toBe(409);
   expect(await early.text()).toContain("jev_payment_setup_required");
-  // Denied: an admin cannot open Checkout or the payment page.
   for (const page of ["checkout", "portal"] as const)
     expect(
       (await paymentPage(organisationId, admin.session, page)).status,
@@ -117,8 +104,6 @@ async function paidUseJourney(): Promise<void> {
   expect(stripe.calls).toEqual([]);
   expect(await billingAccountRows(organisationId)).toEqual([]);
 
-  // The owner starts payment setup: one Stripe customer and one Checkout in
-  // subscription mode with the metered price. Stripe returns to the Portal.
   const checkout = await paymentPage(organisationId, owner.session, "checkout");
   expect(checkout.status, await checkout.clone().text()).toBe(200);
   expect(await checkout.json()).toEqual({
@@ -141,7 +126,6 @@ async function paidUseJourney(): Promise<void> {
     "line_items[0][price]": PRICE_ID,
     success_url: `${PUBLIC_ORIGIN}${RETURN_PATH}`,
   });
-  // A second click opens a new Checkout for the same customer.
   expect(
     (await paymentPage(organisationId, owner.session, "checkout")).status,
   ).toBe(200);
@@ -155,7 +139,6 @@ async function paidUseJourney(): Promise<void> {
     { stripe_customer_id: customerId, payment_state: "none" },
   ]);
 
-  // Denied: an event with a wrong signature changes nothing.
   const started = Math.floor(Date.now() / 1_000) - 100;
   const completed = await signedEvent("checkout.session.completed", started, {
     mode: "subscription",
@@ -170,8 +153,6 @@ async function paidUseJourney(): Promise<void> {
   expect((await billing(organisationId, owner.session)).paymentState).toBe(
     "none",
   );
-  // Stripe reports the finished Checkout: the payment state is active, and
-  // the owner turns on paid use with a limit of 6 cents.
   expect((await sendEvent(completed.body, completed.signature)).status).toBe(
     200,
   );
@@ -180,13 +161,10 @@ async function paidUseJourney(): Promise<void> {
   );
   const turnedOn = await paidUse(organisationId, owner.session, true, 6);
   expect(turnedOn.status, await turnedOn.clone().text()).toBe(200);
-  // Denied: a limit above the highest limit of the plan.
   expect(
     (await paidUse(organisationId, owner.session, true, 1_001)).status,
   ).toBe(422);
 
-  // A payment fails: the payment state is past_due. Free use continues: a
-  // call inside the free use runs.
   const failed = await signedEvent("invoice.payment_failed", started + 10, {
     customer: customerId,
   });
@@ -198,8 +176,6 @@ async function paidUseJourney(): Promise<void> {
   expect(free.status, await free.clone().text()).toBe(200);
   expect(typeSafe).toEqual([{ key: PANTRY_KEY, purpose: "mail" }]);
 
-  // Seed: other Jev use of this month. With the call above, the month is
-  // 4,000 tokens under the free use, so the next call needs paid use.
   await runInDurableObject(
     organisation,
     seedTokenUse.bind(
@@ -209,16 +185,12 @@ async function paidUseJourney(): Promise<void> {
       FREE_TOKENS - MAIL_TOKENS - 4_000,
     ),
   );
-  // Paid use is stopped while the payment state is past_due: the call fails
-  // before any TypeSafe request.
   const unfunded = await preview(organisationId, owner.session, accountId, [
     "m2",
   ]);
   expect(await unfunded.text()).toContain("paid_use_unfunded");
   expect(typeSafe).toHaveLength(1);
 
-  // The invoice is paid: the payment state is active again, and the same
-  // call runs as paid use.
   const paid = await signedEvent("invoice.paid", started + 20, {
     customer: customerId,
   });
@@ -232,9 +204,6 @@ async function paidUseJourney(): Promise<void> {
   expect(funded.status, await funded.clone().text()).toBe(200);
   expect(typeSafe).toHaveLength(2);
 
-  // The month is now 56,000 tokens above the free use: a charge of 1 cent.
-  // With the next call's reservation and the 5-cent hold, the charge passes
-  // the limit of 6 cents: the call stops before TypeSafe.
   const limited = await preview(organisationId, owner.session, accountId, [
     "m3",
   ]);
@@ -247,8 +216,6 @@ async function paidUseJourney(): Promise<void> {
     limitReached: true,
   });
 
-  // A replayed webhook writes nothing: not the newest event again, and not
-  // an older event that arrives late.
   const meter = new WriteMeter();
   expect(
     await meter.during(async () => {
@@ -260,9 +227,6 @@ async function paidUseJourney(): Promise<void> {
     "active",
   );
 
-  // The hour closes. The Actor seals it and sends one meter event: the
-  // 56,000 mail tokens above the free use, not the 120,000 mail tokens of
-  // the hour. No call so far sent a meter event.
   expect(meterEvents(stripe)).toEqual([]);
   const closedHour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS - 3 * HOUR_MS;
   await runInDurableObject(organisation, theHourClosed.bind(null, closedHour));
@@ -284,8 +248,6 @@ async function paidUseJourney(): Promise<void> {
     },
   ]);
 
-  // Fault: the Actor lost the receipt of its send and sends the hour again.
-  // The event has the same identifier, so Stripe keeps one event.
   await runInDurableObject(organisation, sendTheHourAgain);
   await runArmedAlarm(organisation);
   const repeated = meterEvents(stripe);
@@ -294,7 +256,6 @@ async function paidUseJourney(): Promise<void> {
   expect(repeated[1]?.idempotencyKey).toBe(repeated[0]?.idempotencyKey);
   expect(repeated[0]?.form.identifier).toMatch(/^jev_[a-f0-9]{64}$/u);
 
-  // The owner opens the payment page for the card and the invoices.
   const portal = await paymentPage(organisationId, owner.session, "portal");
   expect(await portal.json()).toEqual({
     ok: true,
@@ -328,8 +289,6 @@ it(
       },
     });
 
-    // The read asks first. After the allow, the agent gets the view that
-    // Settings › Billing shows to the owner.
     await scriptedChat(fixture, fixture.author, "READBILLING");
     const read = parseBillingView(
       toolValue(lastScriptedOutput(journey, "READBILLING")),
@@ -343,11 +302,8 @@ it(
       paidUse: { enabled: false },
     });
 
-    // The agent looks for a tool that changes billing. The search and every
-    // turn offer only the read.
     await scriptedChat(fixture, fixture.author, "FINDBILLING");
     const found = lastScriptedOutput(journey, "FINDBILLING");
-    // The search answers tool definitions; the model gets them as JSON text.
     const foundNames = [...found.matchAll(/name\\*":\\*"([a-z0-9_]+)/gu)].map(
       (match) => match[1] ?? "",
     );
@@ -405,10 +361,6 @@ async function billingAccountRows(
   return rows.results;
 }
 
-/**
- * Three hours pass for the Organisation Actor: the Jev use and the paid hold
- * of the journey are in a closed hour, and the alarm is set.
- */
 async function theHourClosed(
   closedHour: number,
   _actor: unknown,
@@ -423,7 +375,6 @@ async function theHourClosed(
   await state.storage.setAlarm(Date.now() + HOUR_MS);
 }
 
-/** Fault: the Actor lost the receipt of its send, and the record is due again. */
 async function sendTheHourAgain(
   _actor: unknown,
   state: DurableObjectState,

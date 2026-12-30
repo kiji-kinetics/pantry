@@ -1,16 +1,3 @@
-/**
- * Side Cases in Slack (Plan 74, Phase 2). An agent in a Slack thread proposes
- * separate work that it found. The proposal is one message in the thread
- * with a Start button. A person who starts it gets a new thread in the same
- * channel, or in the same DM, and that thread is a new Case whose first
- * message is the agent's brief. The agent never starts it.
- *
- * The title and the brief are model output of the proposing turn, so the
- * proposal keeps that turn's flow binding. Each post of them passes the
- * destination check of the channel, and each turn of the side Case admits the
- * binding as an observation, so every restriction of the proposing turn stays
- * with the new thread.
- */
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
@@ -43,10 +30,8 @@ import { FlowBinding } from "@kiji-kinetics/authority/policy/information-flow/in
 import { parseSlackUserId, type SlackUserId } from "./events";
 import type { SessionSideCase } from "@kiji-kinetics/agent/actors/session/conversation-port";
 
-/** The `action_id` of the Start button of a proposal message. */
 export const SLACK_SIDE_CASE_START_ACTION = "pantry_side_case_start";
 
-/** Added to the harness instructions of each turn of a Slack side Case. */
 const SLACK_SIDE_CASE_HARNESS_INSTRUCTION =
   "This thread started from a side Case proposal in another Slack thread. The first message is that proposal's brief. Do the work that the brief describes. Approvals and effects in the other thread do not authorize actions here.";
 
@@ -60,19 +45,15 @@ export type SlackSideCaseProposal = Readonly<{
   connectorId: string;
   workspaceId: string;
   channelId: string;
-  /** The root of the thread where the agent proposed it. */
   sourceThreadTs: string;
   requestedByPersonId: PersonId;
   title: string;
   brief: string;
   contentDigest: string;
-  /** The binding of the proposing turn when the agent made the proposal. */
   flowBinding: FlowBinding;
   status: SlackSideCaseStatus;
-  /** The person who started it, once a person clicked Start. */
   decidedByUserId: UserId | null;
   decidedBySlackUserId: SlackUserId | null;
-  /** The root of the new thread, once Pantry posted it. */
   destinationThreadTs: string | null;
   destinationCaseId: string | null;
   createdAt: number;
@@ -80,11 +61,6 @@ export type SlackSideCaseProposal = Readonly<{
   expiresAt: number;
 }>;
 
-/**
- * Stores one proposal of the agent. A repeated call of the same turn with the
- * same content returns the first proposal. A thread's Case holds at most
- * three open proposals; a fourth one is not stored.
- */
 export async function storeSlackSideCaseProposal(
   execution: OrganisationExecutionScope,
   input: Readonly<{
@@ -175,12 +151,6 @@ type SlackSideCaseClaim =
       code: "side_case_expired" | "side_case_started_by_another";
     }>;
 
-/**
- * Claims an open proposal for its starter. A claim by the same person again
- * returns the claimed proposal, so a second click finishes the first start.
- * One person starts a proposal, and only one time. When a start's lease ends
- * before it finishes, another person's click claims the proposal again.
- */
 export async function claimSlackSideCaseStart(
   execution: OrganisationExecutionScope,
   proposal: SlackSideCaseProposal,
@@ -218,10 +188,6 @@ export async function claimSlackSideCaseStart(
     : { ok: false, code: "side_case_started_by_another" };
 }
 
-/**
- * Records the new thread of a claimed proposal. The thread's root names the
- * new Case, so a repeated call with the same root changes nothing.
- */
 export async function recordSlackSideCaseDestination(
   execution: OrganisationExecutionScope,
   proposal: SlackSideCaseProposal,
@@ -250,7 +216,6 @@ export async function recordSlackSideCaseDestination(
   return recorded;
 }
 
-/** Marks a side Case started after its first work and its link are kept. */
 export async function settleSlackSideCaseStart(
   execution: OrganisationExecutionScope,
   proposal: SlackSideCaseProposal,
@@ -267,12 +232,6 @@ export async function settleSlackSideCaseStart(
     throw new Error("side_case_placement_conflict");
 }
 
-/**
- * Joins the proposing turn's label into this turn's context before
- * inference, so that every output of the side Case carries it. The turn's
- * authority is a person in the proposal's channel, and the label must allow
- * that channel now.
- */
 async function admitSlackSideCaseInformationFlow(
   storage: DurableObjectStorage,
   lease: HarnessTurnLease,
@@ -298,16 +257,11 @@ async function admitSlackSideCaseInformationFlow(
   await admitSideCaseObservation(storage, lease, proposal, authorizeCommit);
 }
 
-/** A Slack message: blocks, and the text of its notification. */
 export type SlackSideCaseMessage = Readonly<{
   text: string;
   blocks: readonly Record<string, unknown>[];
 }>;
 
-/**
- * The proposal in the parent thread. The title and the brief are model
- * output, so they are plain text: Slack makes no mention or link of them.
- */
 export function slackSideCaseProposalMessage(
   proposal: Pick<SlackSideCaseProposal, "proposalId" | "title" | "brief">,
 ): SlackSideCaseMessage {
@@ -335,7 +289,6 @@ export function slackSideCaseProposalMessage(
   };
 }
 
-/** The proposal after a person started it: no button, a link instead. */
 export function slackSideCaseStartedMessage(
   proposal: Pick<SlackSideCaseProposal, "title" | "brief">,
   starter: SlackUserId,
@@ -351,7 +304,6 @@ export function slackSideCaseStartedMessage(
   };
 }
 
-/** The first message of the new thread: the proposal and its source. */
 export function slackSideCaseThreadMessage(
   proposal: Pick<SlackSideCaseProposal, "title" | "brief">,
   starter: SlackUserId,
@@ -369,7 +321,6 @@ export function slackSideCaseThreadMessage(
   };
 }
 
-/** The line in the parent thread that links to the new thread. */
 export function slackSideCaseLinkMessage(
   proposal: Pick<SlackSideCaseProposal, "title">,
   starter: SlackUserId,
@@ -379,7 +330,6 @@ export function slackSideCaseLinkMessage(
   return { text: line, blocks: [{ type: "section", text: mrkdwn(line) }] };
 }
 
-/** Escapes the three characters that Slack reads as markup. */
 function escapeSlackText(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -399,10 +349,6 @@ function contextBlock(text: string): Record<string, unknown> {
   return { type: "context", elements: [mrkdwn(text)] };
 }
 
-/**
- * The side Case of a Slack thread, as a turn of its Session uses it: the
- * instruction of each turn and the admission of the proposal.
- */
 export async function slackThreadSideCase(
   raw: Record<string, unknown>,
 ): Promise<SessionSideCase> {
@@ -420,7 +366,6 @@ export async function slackThreadSideCase(
   };
 }
 
-/** A stored Slack proposal. A row of a Portal proposal is refused. */
 async function parseSlackProposalRow(
   raw: Record<string, unknown>,
 ): Promise<SlackSideCaseProposal> {
@@ -528,7 +473,6 @@ function isSlackUserId(value: unknown): value is SlackUserId {
   return typeof value === "string" && parseSlackUserId(value, "user").ok;
 }
 
-/** The value, null for a stored NULL, or undefined for an invalid value. */
 function nullable<T>(
   value: unknown,
   guard: (candidate: unknown) => candidate is T,

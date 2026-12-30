@@ -27,14 +27,11 @@ export class BakerySimulationContainer extends Container<Env> {
   }
 }
 
-/** What the job runner needs of the container of one job. */
 export type SimulationContainer = Readonly<{
-  /** One chunk request; the reply is a stream of JSON lines. */
   chunk(body: string, signal: AbortSignal): Promise<Response>;
   destroy(): Promise<void>;
 }>;
 
-/** The binding of the job containers: one container for each name. */
 type SimulationContainerNamespace = Readonly<{
   getByName(
     name: string,
@@ -45,12 +42,10 @@ type SimulationContainerNamespace = Readonly<{
   }>;
 }>;
 
-/** The part of the Worker environment that holds the job containers. */
 export type BakerySimulationEnv = Readonly<{
   BAKERY_SIMULATION?: SimulationContainerNamespace;
 }>;
 
-/** The container of a job, or null where the environment binds none. */
 export function simulationContainer(
   env: BakerySimulationEnv,
   scope: OrganisationExecutionScope,

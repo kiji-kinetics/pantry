@@ -3,9 +3,6 @@ import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 
-// Pi 1.1.0's copy-code OAuth protocol. This callback is hosted by Anthropic.
-// Each token request takes the `providerFetch` of the model exit Worker
-// (Plan 73).
 const CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e";
 const REDIRECT_URI = "https://platform.claude.com/oauth/code/callback";
 const TOKEN_URL = "https://platform.claude.com/v1/oauth/token";
@@ -139,7 +136,6 @@ async function requestClaudeTokens(
       },
     };
   } catch {
-    // Provider response bodies can contain credentials. Do not expose or log them.
     return { ok: false, error: { code: "claude_oauth_provider_unavailable" } };
   } finally {
     deadline.end();

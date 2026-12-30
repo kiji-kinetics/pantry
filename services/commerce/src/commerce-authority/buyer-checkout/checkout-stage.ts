@@ -26,9 +26,6 @@ import type {
 import { BuyerQuoteStage } from "./quote-stage.ts";
 import { namedOrderDetails } from "./quote-views.ts";
 
-/**
- * Stage 4 of a buyer checkout: pickup, draft and shipping checkouts from a cart.
- */
 export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
   createBuyerPickupCheckout(
     input: Readonly<{
@@ -50,12 +47,6 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
     return this.createPickupCheckout({ ...input, identityDigest, checkoutId });
   }
 
-  /**
-   * A buyer's new pickup outside the shop's opening hours (Plan 102): at the
-   * chosen pickup time (Plan 104), or now for an order as soon as possible.
-   * A repeat of a checkout that the shop took while it was open answers as
-   * before.
-   */
   #shopClosed(
     merchantId: string,
     checkoutId: string,
@@ -239,7 +230,6 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       : { kind: "created", checkout };
   }
 
-  // The buyer's cart that a new checkout names, at the revision it names.
   #checkoutCart(
     claims: BuyerCheckoutProfileClaims,
     command: Readonly<{ cartId: string; cartRevision: number }>,
@@ -265,7 +255,6 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       : cart;
   }
 
-  // The discount codes, market and stored value that a new checkout uses.
   #checkoutOffers(
     claims: BuyerCheckoutProfileClaims,
     command:

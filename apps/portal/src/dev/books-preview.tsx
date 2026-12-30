@@ -6,14 +6,6 @@ import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace
 import { BooksRoute } from "@kiji-kinetics/surface-portal/ui/page-code";
 import { PageHeadingActionsScope } from "@kiji-kinetics/ui/page-heading-actions";
 
-/*
- * The Books page inside the Portal frame, on the books of a real
- * Organisation: `?organisation=<id>` names an Organisation of the Worker
- * behind this origin, under the browser's own session. A journey with more
- * than one person on the page uses it (Plan 111). `&live=1` shows the
- * controls that need the server, such as the saves of the Returns sheet. The
- * page actions sit in the heading, as in the Portal shell.
- */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Books preview is development-only.");

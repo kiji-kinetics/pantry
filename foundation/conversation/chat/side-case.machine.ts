@@ -1,13 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One side Case proposal of a Portal chat or a Slack thread (Plan 74,
- * Refactor 15). `status` stores `open`, `starting`, `started` and
- * `dismissed`. Two moves are read-time rules and are not stored: `expire`
- * (an open proposal past `expires_at` reads as `expired`) and `release` (a
- * start whose lease ended reads as `open` again, so a person can start it
- * or dismiss it). The next claim or dismissal writes over a released start.
- */
 export const SIDE_CASE_MACHINE = {
   name: "side_case_proposal",
   owner: "foundation/conversation/chat/side-case-transition.ts",

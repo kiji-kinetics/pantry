@@ -1,5 +1,3 @@
-// The agent's proposals to save a bakery run, and the person's approvals.
-
 type Database = Pick<D1Database, "prepare">;
 
 type AgentProposalRow = Readonly<{
@@ -17,7 +15,6 @@ export type AgentApprovalRow = Readonly<{
   summaryJson: string | null;
 }>;
 
-/** The settled surface effect that proposed the save, or null. */
 export function readSettledAgentSaveProposal(
   db: Database,
   input: Readonly<{ effectId: string; organisationId: string; userId: string }>,
@@ -34,7 +31,6 @@ export function readSettledAgentSaveProposal(
     .first<AgentProposalRow>();
 }
 
-/** Records the approval once; a second approval of the effect changes nothing. */
 export async function insertAgentRunSaveApproval(
   db: Database,
   input: Readonly<{
@@ -66,7 +62,6 @@ export async function insertAgentRunSaveApproval(
     .run();
 }
 
-/** Marks an approved save as saved, with the saved run's summary. */
 export async function markAgentRunSaved(
   db: Database,
   input: Readonly<{

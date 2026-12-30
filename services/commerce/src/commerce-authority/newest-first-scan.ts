@@ -1,8 +1,3 @@
-// The reads of a time window (the sales timeline, the order times, the
-// product sales and the sell-outs) scan one merchant's rows newest first by
-// insertion, and stop at the first row that is older than the window. So a
-// read stays small however long the merchant has sold. The scan reads pages,
-// so it holds at most one page of rows beyond the window.
 import type { CommerceDatabase } from "../database.ts";
 
 const PAGE_ROWS = 500;
@@ -10,18 +5,10 @@ const PAGE_ROWS = 500;
 type ScannedRow<Row> = Row & Readonly<{ scanRowid: number }>;
 
 export type NewestFirstScan<Row> = Readonly<{
-  /** The rows of the window, newest first. */
   rows: readonly Row[];
-  /** True when the scan read `limit` rows before it passed the window's start. */
   truncated: boolean;
 }>;
 
-/**
- * Reads one merchant's rows of `table` (as `alias`), newest first, and keeps
- * the rows whose time `at(row)` (epoch milliseconds) is in `[start, end)`.
- * `columns` may name the alias. The scan ends at the first row older than
- * `start`, or after `limit` rows.
- */
 export function scanNewestFirst<Row extends object>(
   database: CommerceDatabase,
   query: Readonly<{

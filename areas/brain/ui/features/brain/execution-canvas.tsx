@@ -81,7 +81,6 @@ function stateMark(node: CaseExecutionNode, language: Language): StateMark {
     : nodeStatus(node, language).kind;
 }
 
-/** A state has its own shape, so that colour is not its only sign. */
 function stateMarkIcon(mark: StateMark): LucideIcon {
   switch (mark) {
     case "success":
@@ -101,7 +100,6 @@ function stateMarkIcon(mark: StateMark): LucideIcon {
   }
 }
 
-/** What each state mark means, in words. */
 function legend(
   language: Language,
 ): readonly Readonly<{ mark: StateMark; label: string }>[] {
@@ -120,10 +118,6 @@ function legend(
   ];
 }
 
-/**
- * What each state mark of the canvas means, in words. It sits in the canvas,
- * at the lower left, beside the zoom tools.
- */
 function ExecutionLegend(): React.ReactNode {
   const language = useLanguage();
   return (
@@ -143,20 +137,13 @@ function ExecutionLegend(): React.ReactNode {
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 1.5;
-/** A first view keeps the text of a record easy to read. */
 const MIN_FIRST_ZOOM = 0.85;
 
 function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom * 100) / 100));
 }
 
-/**
- * The records of one Case on a canvas. The canvas scrolls like a page, so
- * the wheel, the keyboard and a touch screen move it. A drag on its
- * background moves it too.
- */
 export function ExecutionCanvas(props: {
-  /** The records of one Case. Another Case sets the first view again. */
   readonly execution: CaseExecution;
   readonly selectedId: string | null;
   readonly onSelect: (node: CaseExecutionNode) => void;
@@ -165,7 +152,6 @@ export function ExecutionCanvas(props: {
   const language = useLanguage();
   const { execution } = props;
   const { caseId } = execution;
-  // The stacks that the person opened, for this Case.
   const [unfolded, setUnfolded] = React.useState<{
     caseId: string;
     keys: ReadonlySet<string>;
@@ -180,7 +166,6 @@ export function ExecutionCanvas(props: {
     if (!keys.delete(key)) keys.add(key);
     setUnfolded({ caseId, keys });
   };
-  // A selected record is never left inside a fold.
   const hiddenIn =
     props.selectedId === null ? undefined : layout.foldOf.get(props.selectedId);
   React.useEffect(() => {
@@ -225,9 +210,6 @@ export function ExecutionCanvas(props: {
     [layout.height, layout.width],
   );
 
-  // The first view of a Case shows as much as stays readable, with its first
-  // record in the middle of the height. Later pages of the same Case do not
-  // move the view.
   const fitFirst = React.useRef(fit);
   fitFirst.current = fit;
   const firstView = React.useRef<string | null>(null);
@@ -250,8 +232,6 @@ export function ExecutionCanvas(props: {
     });
   }, [caseId, firstY, zoom]);
 
-  // The wheel with the Control or the Command key changes the zoom, as in a
-  // map. A plain wheel scrolls.
   React.useEffect(() => {
     const view = scroller.current;
     if (view === null) return;
@@ -309,7 +289,6 @@ export function ExecutionCanvas(props: {
         aria-label={messages.graph}
         tabIndex={0}
         onPointerDown={(event) => {
-          // A record takes its own click. The background starts a drag.
           if (event.button !== 0 || event.target instanceof HTMLButtonElement)
             return;
           if ((event.target as Element).closest("button") !== null) return;
@@ -375,8 +354,6 @@ export function ExecutionCanvas(props: {
                 </div>
               ),
             )}
-            {/* The links are drawn for the eye. The detail of a record lists
-                the same links in words. */}
             <svg
               className="brain-canvas-edges"
               width={layout.width}
@@ -458,10 +435,6 @@ function foldLabel(
   return messages.moreOfKind(fold.hidden, kindLabel(fold.kind, language));
 }
 
-/**
- * The line under a box's title: its state, and its kind when the title does
- * not say it. A withheld box shows "Withheld" as its title and its kind here.
- */
 function nodeMeta(node: CaseExecutionNode, language: Language): string {
   if (node.access === "withheld") return kindLabel(node.kind, language);
   const state = nodeStatus(node, language).label;

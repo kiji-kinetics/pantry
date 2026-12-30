@@ -114,8 +114,6 @@ import {
   isValidTerminatedTransition,
 } from "./transitions";
 
-// A complete accepted checkpoint can finalize after its execution lease is fenced.
-// Unfinished calls retain receipt evidence and require reconciliation.
 export function recoverInterruptedSessionInTransaction(
   sql: SqlStorage,
   now: number,
@@ -248,12 +246,6 @@ export function recoverInterruptedSessionInTransaction(
   if (!committed.ok) throw new Error(committed.error.code);
 }
 
-/**
- * Ends a Session that an older release quarantined when a process loss
- * interrupted its turn: the reducer allows only termination from that
- * quarantine, and the Session ends as `failed`, as Refactor 15 ends the turn
- * itself. The caller checks first that the Session holds no other work.
- */
 export function terminateQuarantinedSessionInTransaction(
   sql: SqlStorage,
   current: Variant<AgentSessionLifecycle, "quarantined">,
@@ -626,16 +618,6 @@ function persistSessionTurnContext(
   );
 }
 
-/**
- * Records one attempt at a transient turn: its accepted bundle and the Memory
- * its prompt carries. It is written before the model is asked, so the record
- * never trails what the model received.
- *
- * Each attempt has its own record, named by the turn and its bundle digest,
- * and a record is never changed. A retry assembles a new bundle and so adds a
- * record beside the earlier one. Recording the same attempt again returns the
- * record it already has.
- */
 export function recordTransientTurnContext(
   sql: SqlStorage,
   input: Readonly<{
@@ -682,7 +664,6 @@ export function recordTransientTurnContext(
   return { ok: true, value: "recorded" };
 }
 
-/** A transient turn's attempts share this prefix; each adds its bundle digest. */
 function transientTurnAttemptPrefix(turnId: string): string {
   return `${turnId}#`;
 }
@@ -691,12 +672,6 @@ function transientTurnAttemptId(turnId: string, bundleDigest: string): string {
   return `${transientTurnAttemptPrefix(turnId)}${bundleDigest}`;
 }
 
-/**
- * What the model of one attempt was given of accepted Memory. It is the
- * accepted bundle's outcome, unless the prompt's byte budget then withheld a
- * revision the bundle admitted. In that case it is `limited` by
- * `prompt_bytes`, with the revisions the prompt did carry.
- */
 type SessionTurnShownMemory =
   | NonNullable<ContextBundle["memory"]>
   | Readonly<{
@@ -705,7 +680,6 @@ type SessionTurnShownMemory =
       reason: "prompt_bytes";
     }>;
 
-/** What one attempt at a turn recorded about Memory before its model call. */
 type SessionTurnMemoryRecord = Readonly<{
   bundleDigest: string;
   assembledAt: number;
@@ -714,10 +688,6 @@ type SessionTurnMemoryRecord = Readonly<{
   shown: SessionTurnShownMemory;
 }>;
 
-/**
- * Every attempt's Memory record for one transient turn, oldest first: the
- * outcome its accepted bundle holds and the revisions its prompt carried.
- */
 export async function readSessionTurnMemoryRecords(
   sql: SqlStorage,
   lookup: SessionTurnContextLookup,
@@ -1720,7 +1690,6 @@ function isValidAcceptedInputTransition(
     input: transition.input,
     turnId: transition.state.turnId,
     runtimeGeneration: transition.state.runtimeGeneration,
-    // A Session whose pinned model left its list takes a new route here.
     ...(JSON.stringify(modelRoute) === JSON.stringify(current.state.contract.modelRoute)
       ? {}
       : { modelRoute }),

@@ -6,11 +6,6 @@ import { RETRY_AFTER_LIMIT, withinCallLimit } from "../call-limit";
 
 const MAX_TOKEN_REQUEST_BYTES = 64 * 1024;
 
-/**
- * A request of the token endpoint from an app that Pantry knows, ready for the
- * library, which can read the client document of that app. Any other request
- * gets its answer here.
- */
 export async function knownAppTokenRequest(
   request: Request,
   env: Pick<Env, "OUTSIDE_APP_CALLS">,
@@ -31,7 +26,6 @@ export async function knownAppTokenRequest(
   });
 }
 
-/** The client that the form names, itself or as the issuer of its assertion. */
 function presentedClientId(form: URLSearchParams): string | null {
   const named = form.get("client_id");
   if (named !== null) return named;

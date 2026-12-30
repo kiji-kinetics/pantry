@@ -154,7 +154,6 @@ async function driveRecipe(
   throw new Error("Recipe did not settle after its inspections");
 }
 
-// 1. Baseline uninterrupted execution with native Wasm cold-carrier transfers
 const baselineHost = await open(scenario, null, "baseline");
 const baselineBoundary = await driveRecipe(baselineHost);
 const baseline = baselineBoundary.run;
@@ -165,7 +164,6 @@ assert.equal(
 );
 const baselineBalance = recipeBalance(baseline);
 
-// Check oven preheat overlap with batter preparation and mould reuse
 const preheatTask = recipeTask(baseline, "financier-preheat", "preheat");
 const storeBatterTask = recipeTask(
   baseline,
@@ -183,7 +181,6 @@ assert.ok(
   "Load C refills mould-a only after demould, wash, and return",
 );
 
-// Check native cold-carrier transfer across all three loads
 for (const loadId of [
   "load-hazelnut-a",
   "load-hazelnut-b",
@@ -208,7 +205,6 @@ for (const loadId of [
   assert.ok(finishPack.startedAt >= movePack.completedAt);
 }
 
-// Check 775 g mass balance and Load B rejection
 assert.equal(baselineBalance.remainingMg, 145_000);
 for (const [destination, amount] of Object.entries({
   "hazelnut-batter-prepared": 745_000,
@@ -237,7 +233,6 @@ for (const carrier of baseline.carriers) {
 save("baseline.json", await baselineHost.handle({ kind: "save" }));
 await baselineHost.handle({ kind: "dispose" });
 
-// 2. Interrupt native cold-carrier transfer in-flight after pickup, save, dispose Wasm worker, restore, and pause/reopen at packing release
 const transferA = recipeTask(
   baseline,
   "load-hazelnut-a",
@@ -274,7 +269,6 @@ assert.equal(inFlightSave.kind, "saved");
 save("cold-carrier-in-flight.json", inFlightSave);
 await movingHost.handle({ kind: "dispose" });
 
-// Reopen from mid-transfer checkpoint and advance to Load A packing release inspection
 const resumedHost = await open(scenario, inFlightSave, "resumed-to-packing");
 const atPackingRelease = await driveRecipe(
   resumedHost,
@@ -296,7 +290,6 @@ assert.equal(packingReleaseSave.kind, "saved");
 save("before-packing-release.json", packingReleaseSave);
 await resumedHost.handle({ kind: "dispose" });
 
-// Reopen at packing release and complete the entire run
 const finalHost = await open(
   scenario,
   packingReleaseSave,
@@ -311,7 +304,6 @@ assert.deepEqual(processEvents(completed), processEvents(baseline));
 save("motion-and-packing-restored.json", completedBoundary);
 await finalHost.handle({ kind: "dispose" });
 
-// 3. Refusal checks: incompatible mould profile and incompatible cell fixture/payload
 const refusals = [];
 const wrongProfileInput = structuredClone(input);
 wrongProfileInput.moulds[0].profile = "matsunaga-madeleine-6p";

@@ -65,10 +65,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * Where a player reads the stored run of a server job: its document, the
- * scene of each robot cell, and each artifact by its digest.
- */
 export type JobRecordingSource = Readonly<{
   read(): Promise<Readonly<{ document: unknown; scenes: readonly unknown[] }>>;
   readArtifact(digest: string): Promise<string>;
@@ -77,7 +73,6 @@ export type JobRecordingSource = Readonly<{
 type Loaded = Readonly<{
   archive: RecordingArchive;
   scenes: ReadonlyMap<string, PersistentPhysicsScene>;
-  /** Each robot operation of the run, in the order of its start. */
   operations: readonly Readonly<{
     task: string;
     cell: string;
@@ -123,7 +118,6 @@ function fixed(value: number): string {
   return value.toFixed(6);
 }
 
-/** The samples of one operation, and the scene of the cell that ran it. */
 type Playback = Readonly<{
   motion: PersistentPhysicsMotion;
   cellScene: PersistentPhysicsScene;
@@ -131,11 +125,6 @@ type Playback = Readonly<{
 
 type CellScene = RecordedCellScene | ComposedCellScene;
 
-/**
- * The scene of one cell. A workcell that the engine composed at runtime
- * (Plan 107, Phase 5) has its parts where its layout puts them; each other
- * cell has the model of the workcell scenes.
- */
 function makeScene(view: HTMLElement, playback: Playback): CellScene {
   const { cell } = playback.cellScene;
   return cell.fixture === "persistent-composed/1"
@@ -143,14 +132,9 @@ function makeScene(view: HTMLElement, playback: Playback): CellScene {
     : new RecordedCellScene(view, playback.motion);
 }
 
-/** The speed of the playback against the recorded time. */
 const SPEED = 4;
 const STEP_SECONDS = 0.002;
 
-/**
- * Plays the recording of a server MuJoCo job (Plan 107, Phase 4): one robot
- * operation at a time, from the stored samples. It starts no engine.
- */
 export function JobRecordingPlayer(
   props: Readonly<{ source: JobRecordingSource }>,
 ): React.ReactNode {
@@ -188,7 +172,6 @@ export function JobRecordingPlayer(
     };
   }, [props.source]);
 
-  // The samples of the chosen operation.
   React.useEffect(() => {
     if (state.kind !== "ready" || task === null) return undefined;
     const operation = state.loaded.operations.find(
@@ -217,9 +200,6 @@ export function JobRecordingPlayer(
     };
   }, [state, task]);
 
-  // One scene for each cell: the samples of another operation of the cell
-  // replace the samples on show, and an operation of another cell gets the
-  // scene of that cell.
   React.useEffect(() => {
     if (playback === null || view.current === null) return;
     const { cellId } = playback.cellScene.cell;
@@ -237,15 +217,12 @@ export function JobRecordingPlayer(
           () => setUnavailable(true),
         );
       } catch {
-        // The browser gives no WebGL context.
         setUnavailable(true);
         return;
       }
     }
     scene.current.drawn.setFrame({ motion: playback.motion, seconds: 0 });
   }, [playback]);
-  // The carriers and the door as the scene draws them and as the samples
-  // record them, for a check that the two agree.
   React.useEffect(() => {
     const element = view.current;
     const drawn = scene.current?.drawn;
@@ -258,7 +235,6 @@ export function JobRecordingPlayer(
       .map(fixed)
       .join(",");
     if (!(drawn instanceof ComposedCellScene)) return;
-    // Each carrier slot that holds a carrier, by its position.
     const slots = sample.carriers ?? [sample.tray];
     const positions = slots.map(
       (_, slot) =>
@@ -310,7 +286,6 @@ export function JobRecordingPlayer(
       if (at >= duration) setPlaying(false);
     }, 100);
     return () => clearInterval(timer);
-    // The interval reads the time at its start; a seek while playing restarts it.
   }, [playing, motion, duration]);
 
   if (state.kind === "loading") return <p role="status">{text.loading}</p>;
@@ -319,7 +294,6 @@ export function JobRecordingPlayer(
   if (operations.length === 0) return <p role="status">{text.noOperation}</p>;
   const items = operations.map((operation, index) => ({
     value: operation.task,
-    // A person reads what the arm does; the task id stays the value.
     label: text.operationItem(
       index + 1,
       Object.hasOwn(text.skill, operation.skill)

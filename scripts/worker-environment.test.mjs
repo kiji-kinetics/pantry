@@ -206,12 +206,10 @@ test("shop-gateway reuse takes only builds of this gateway source and verifies S
         ]),
       ),
     });
-  // The live Portal answers a file that it does not have with its own page.
   assert.equal(parseBuildRecord("<!doctype html><html></html>"), null);
 
   const directory = mkdtempSync(resolve(tmpdir(), "pantry-gateway-reuse-"));
   try {
-    // Seed a single stale target to ensure partial local state triggers a full coherent fetch.
     const partialTarget = GATEWAY_TARGETS[0];
     mkdirSync(join(directory, partialTarget), { recursive: true });
     writeFileSync(join(directory, partialTarget, "shop-gateway"), "stale");
@@ -248,7 +246,6 @@ test("shop-gateway reuse takes only builds of this gateway source and verifies S
       );
     }
 
-    // A complete local set of this source skips the network.
     const reused = await ensureShopGatewayBinaries({
       distDirectory: directory,
       origin: "https://pantry.example",
@@ -259,7 +256,6 @@ test("shop-gateway reuse takes only builds of this gateway source and verifies S
     });
     assert.equal(reused.source, "local");
 
-    // After a change of the gateway source, neither the local nor the live builds qualify.
     await assert.rejects(
       ensureShopGatewayBinaries({
         distDirectory: directory,
@@ -270,7 +266,6 @@ test("shop-gateway reuse takes only builds of this gateway source and verifies S
       /No shop gateway builds of this gateway source .* Run `bash services\/shop-gateway\/build.sh`/u,
     );
 
-    // Corrupted download is refused without writing the target binary.
     const corruptDir = join(directory, "corrupt");
     await assert.rejects(
       ensureShopGatewayBinaries({
@@ -325,14 +320,12 @@ test("wranglerEnvironment loads CLOUDFLARE_API_TOKEN from .env.local.kiji for pr
     assert.equal(prodEnv.CLOUDFLARE_ACCOUNT_ID, PRODUCTION_ACCOUNT_ID);
     assert.equal(prodEnv.CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV, "false");
 
-    // Explicit shell env takes precedence over .env.local.kiji.
     const overrideEnv = wranglerEnvironment("production", {
       baseEnv: { CLOUDFLARE_API_TOKEN: "shell-override" },
       kijiEnvPath,
     });
     assert.equal(overrideEnv.CLOUDFLARE_API_TOKEN, "shell-override");
 
-    // Wrong CLOUDFLARE_ACCOUNT_ID in .env.local.kiji is refused.
     writeFileSync(
       kijiEnvPath,
       "CLOUDFLARE_API_TOKEN=wrong-acct-token\nCLOUDFLARE_ACCOUNT_ID=ba924da36f2ffc3839e8d323000b66b4\n",

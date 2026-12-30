@@ -49,7 +49,6 @@ const SHORTCRUST_INGREDIENTS = [
 ] as const;
 type ShortcrustIngredient = (typeof SHORTCRUST_INGREDIENTS)[number];
 
-/** Filling ingredients by the step that they go into the pan. */
 const FILLING_STAGES = {
   "steak-and-pepper": {
     sear: ["beef-chuck", "onion"],
@@ -106,9 +105,7 @@ type Duration = (typeof DURATIONS)[number];
 
 type Filling = Readonly<{
   pie: PieType;
-  /** Pies from one filling batch: one braising pan, one tray. */
   count: number;
-  /** Filling batches, and so trays, of this pie type. */
   batches: number;
   ingredients: Readonly<Record<Stage, readonly (readonly [string, number])[]>>;
   searLoss: number;
@@ -117,15 +114,8 @@ type Filling = Readonly<{
   residue: number;
   filling: number;
   arrival: number;
-  /** When the pie bench takes the trays of this type. */
   assemblyArrival: number;
 }>;
-/**
- * Which work the scenario holds. "prep" is the previous afternoon's
- * mise en place: shortcrust and chilled fillings. "assembly" takes those
- * from the refrigerator and lines, fills, lids, bakes and packs. "full"
- * does both in one run.
- */
 type PieStage = "full" | "prep" | "assembly";
 type Recipe = Readonly<{
   revision: number;
@@ -195,9 +185,6 @@ function readFilling(raw: unknown): Filling {
   const stages = FILLING_STAGES[pie];
   const pies = d.positive(r.count);
   const batches = d.positive(r.batches);
-  // The appliance models hold 1 l in the induction pan and 2 l on the oven
-  // tray: one filling batch braises in one pan and bakes as one tray of at
-  // most three 12 cm pies (about 0.45 l each).
   d.requireValue(pies <= 3 && batches <= 3);
   return {
     pie,
@@ -319,11 +306,6 @@ function task(
   });
 }
 
-/**
- * Weighs a batch's ingredients one after another into one vessel, as one
- * attended task at the scale. Each weighed lot keeps its own key and becomes
- * the batch's weighed product, so the product graph stays acyclic.
- */
 function weighInto(
   key: string,
   product: string,
@@ -355,7 +337,6 @@ function weighInto(
   );
 }
 
-/** Shortcrust for every pie: rubbed in the HL200 with the beater, rested cold. */
 function shortcrustTasks(recipe: Recipe): TaskDefinition[] {
   const t = recipe.durations;
   const mixInputs: MaterialInput[] = [];
@@ -404,7 +385,6 @@ function shortcrustTasks(recipe: Recipe): TaskDefinition[] {
         ),
       ],
     ),
-    // The rested dough is released for lining when its rest ends.
     task(
       "rest-shortcrust",
       ["wrap-and-chill-shortcrust"],
@@ -436,7 +416,6 @@ function shortcrustTasks(recipe: Recipe): TaskDefinition[] {
   ];
 }
 
-/** One pan of filling: seared and braised on the braising hob, then chilled. */
 function fillingTasks(recipe: Recipe, filling: Filling): TaskDefinition[] {
   const t = recipe.durations;
   const staged: Record<Stage, MaterialInput[]> = {
@@ -515,7 +494,6 @@ function fillingTasks(recipe: Recipe, filling: Filling): TaskDefinition[] {
     task(
       "reduce-filling",
       ["braise-filling"],
-      // The lid comes off and the filling reduces on the hob without a person.
       passive(t.reduce),
       ["braise-hob"],
       [input("braised", mass(braised)), ...staged.thicken],
@@ -537,7 +515,6 @@ function fillingTasks(recipe: Recipe, filling: Filling): TaskDefinition[] {
         ),
       ],
     ),
-    // The filling is released for the pies when it is cold.
     task(
       "chill-filling",
       ["transfer-filling-to-chill"],
@@ -571,15 +548,10 @@ function fillingTasks(recipe: Recipe, filling: Filling): TaskDefinition[] {
   ];
 }
 
-/** The carrier role of tray `index` of one pie type: pie-tray-a, pie-tray-b. */
 function trayRole(index: number): string {
   return `pie-tray-${String.fromCharCode(97 + index)}`;
 }
 
-/**
- * All the pies of one type: each tray of three is lined, filled, lidded and
- * egg-washed; the trays bake together on two oven shelves, cool and are packed.
- */
 function assemblyTasks(recipe: Recipe, filling: Filling): TaskDefinition[] {
   const t = recipe.durations;
   const p = recipe.pie;
@@ -948,8 +920,6 @@ function compile(recipe: Recipe, digest: Sha256Hex): CompiledScenario {
     },
     cell: null,
   });
-  // Assembly alone starts from the previous afternoon's dough and fillings,
-  // held in the refrigerator.
   if (!prep) {
     stock.push({
       id: authoredId("lot", "shortcrust-dough-on-hand"),
@@ -981,7 +951,6 @@ function compile(recipe: Recipe, digest: Sha256Hex): CompiledScenario {
     ["braise-pan-wash", BRAISE_ZONES],
     ["clean-pie-trays", trays],
     ["pie-bench", trays],
-    // One pie type's trays bake together, one tray on each oven shelf.
     ["oven-pie-trays", shelves],
     ["pie-cooling-rack", trays],
     ["pie-packing", shelves],
@@ -1101,8 +1070,6 @@ function compile(recipe: Recipe, digest: Sha256Hex): CompiledScenario {
       });
     }
     if (!prep || !assembly) continue;
-    // Tray k is set out once the rested shortcrust and filling batch k are
-    // both released.
     for (let sequence = 0; sequence < filling.batches; sequence++) {
       const prepare = taskKey(
         `prepare-pie-tray-${trayRole(sequence).slice(-1)}`,
@@ -1156,11 +1123,6 @@ function compile(recipe: Recipe, digest: Sha256Hex): CompiledScenario {
   };
 }
 
-/**
- * Steak and pepper pie, beef and carotte pie, and curry chicken pie.
- * Quantities are integer milligrams; every mass balance is exact and every
- * value is an assumption.
- */
 export async function compilePieRecipe(
   raw: unknown,
 ): Promise<Result<CompiledScenario, PieRecipeProblem>> {
@@ -1201,7 +1163,6 @@ export async function compilePieRecipe(
   }
 }
 
-/** Reference formula for one pan of filling, three pies of one type, in mg. */
 const FILLING_FORMULA: Readonly<
   Record<
     PieType,
@@ -1241,9 +1202,7 @@ const FILLING_FORMULA: Readonly<
   },
 };
 const REFERENCE_PIES = 3;
-/** Pies on one tray and from one braising pan. */
 const PIES_PER_TRAY = 3;
-/** Shortcrust for twelve 110 g bases: flour and butter 2:1, egg and water. */
 const SHORTCRUST_FORMULA: Readonly<Record<ShortcrustIngredient, number>> = {
   "wheat-flour": 740_000,
   butter: 370_000,
@@ -1253,7 +1212,6 @@ const SHORTCRUST_FORMULA: Readonly<Record<ShortcrustIngredient, number>> = {
 };
 const SHORTCRUST_REFERENCE_PIES = 12;
 const SHELL_MG = 110_000;
-/** Four Vollrath induction units on the braising bench, each with its own pan. */
 const BRAISE_ZONES = 4;
 const FILLING_MG = 260_000;
 
@@ -1275,21 +1233,13 @@ function sum(amounts: Readonly<Record<string, number>>): number {
 
 type PieRecipeOptions = Readonly<{
   pies?: readonly PieType[];
-  /** Pies of each type: 3 or 6, as trays of three. */
   piesPerType?: 3 | 6;
   shortcrustArrivalSeconds?: number;
   fillingArrivalsSeconds?: readonly number[];
-  /** "full" by default; see PieStage. */
   stage?: PieStage;
-  /** Assembly alone: when the pie bench takes each type's trays. */
   assemblyArrivalsSeconds?: readonly number[];
 }>;
 
-/**
- * Working formula with visibly assumed process values. The shortcrust and
- * filling are scaled to the pie count. Residue is what is left after the
- * exact 110 g bases and 260 g fillings are taken.
- */
 export function pieRecipeInput(options: PieRecipeOptions = {}) {
   const types = options.pies ?? PIE_TYPES;
   const perType = options.piesPerType ?? 6;
@@ -1324,7 +1274,6 @@ export function pieRecipeInput(options: PieRecipeOptions = {}) {
     cool: 1_800,
     pack: 120,
   };
-  // The pie bench takes a type's trays when its filling can first be cold.
   const fillingSeconds =
     durationsSeconds.sear +
     durationsSeconds.braise +
@@ -1394,11 +1343,6 @@ const PIE_WORKFLOWS = {
   suffixes: ["-filling", "-pies"],
 } as const;
 
-/**
- * Declarative MuJoCo appliance task rows for savoury pie workflows:
- * scale, HL200 mixer, Vollrath induction hob, Hoshizaki chiller,
- * deformable pastry bench, MBCO-4ME oven, and Winterhalter warewasher.
- */
 export const PIE_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   {
     recipe: "pie",

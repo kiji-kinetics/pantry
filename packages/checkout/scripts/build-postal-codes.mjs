@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// Builds data/japan-postal-codes.json.gz from the postal code list of Japan
-// Post, which it publishes each month and lets anyone distribute:
-//   https://www.post.japanpost.jp/service/search/zipcode/download/utf-zip.html
-//   node packages/checkout/scripts/build-postal-codes.mjs <utf_ken_all.zip> <yyyy-mm-dd>
-// The date is the edition of the list. `vite.frame.config.ts` splits the file
-// into one asset for each three-digit prefix, which the engine reads.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import process from "node:process";
@@ -19,11 +13,6 @@ const csv = execFileSync("unzip", ["-p", archive], {
   maxBuffer: 64 * 1024 * 1024,
 });
 
-/**
- * The towns of a row, or none when the row names none: a code for the
- * rest of a city, or for a floor of a tower, whose address the guest writes
- * with its street and not with the name in the list.
- */
 function townsOf(name) {
   if (
     name === "以下に掲載がない場合" ||
@@ -31,7 +20,6 @@ function townsOf(name) {
     /（(?:[０-９\d]+階|地階・階層不明)）/u.test(name)
   )
     return [];
-  // "利島村一円" is the whole village; "一円" alone is a town in Shiga.
   if (name.length > 2 && name.endsWith("一円")) return [];
   return name
     .replace(/（.*）/u, "")

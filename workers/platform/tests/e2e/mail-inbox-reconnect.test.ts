@@ -35,11 +35,9 @@ it(
   reconnectJourney,
 );
 
-/** What the fake Google saw. */
 type Google = {
   refreshes: number;
   codeExchanges: number;
-  /** The access token of each Gmail list request. */
   listTokens: string[];
 };
 
@@ -52,8 +50,6 @@ async function reconnectJourney({ task }: TestContext): Promise<void> {
   } = await installMemoryFixture();
   const google = serveGoogle();
 
-  // 1. The owner connected the mailbox and set it up. Its access token has
-  //    ended, so the next read asks Google for a new one.
   const account = await connectGmailMailbox(organisationId, owner, {
     label: LABEL,
     address: ADDRESS,
@@ -64,8 +60,6 @@ async function reconnectJourney({ task }: TestContext): Promise<void> {
     { integrationAccountId: account, displayName: ADDRESS, access: "readable" },
   ]);
 
-  // 2. Google refuses the sign-in (`invalid_grant`). The Inbox answers that
-  //    the mailbox needs a reconnect, not that the network failed.
   const refused = await readPage(owner, account);
   expect(refused).toEqual({
     status: 409,
@@ -73,9 +67,6 @@ async function reconnectJourney({ task }: TestContext): Promise<void> {
   });
   expect(google.refreshes).toBe(1);
 
-  // 3. Each person who reads the mailbox sees that it needs a reconnect. A
-  //    member who cannot read it sees no mailbox. The Integrations page
-  //    names the cause beside the account.
   const reconnectRequired = {
     integrationAccountId: account,
     displayName: ADDRESS,
@@ -89,14 +80,11 @@ async function reconnectJourney({ task }: TestContext): Promise<void> {
     reasonCode: "provider_grant_refused",
   });
 
-  // 4. Later reads give the same answer and do not ask Google again.
   expect(await readPage(owner, account)).toEqual(refused);
   expect(await readPage(admin, account)).toEqual(refused);
   expect(google.refreshes).toBe(1);
   expect(google.listTokens).toEqual([]);
 
-  // 5. A member who may not reconnect accounts gets the answer of an absent
-  //    record. The owner reconnects Gmail in a popup.
   expect((await startReconnect(viewer, organisationId, account)).status).toBe(
     404,
   );
@@ -109,7 +97,6 @@ async function reconnectJourney({ task }: TestContext): Promise<void> {
     kind: "active",
   });
 
-  // 6. The Inbox reads the mail again, with the new sign-in.
   expect(await mailboxes(owner)).toEqual([
     { integrationAccountId: account, displayName: ADDRESS, access: "readable" },
   ]);
@@ -131,10 +118,6 @@ async function reconnectJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * Google's token endpoint refuses the stored refresh token and accepts a
- * new authorization code. Gmail lists an empty Inbox.
- */
 function serveGoogle(): Google {
   const google: Google = { refreshes: 0, codeExchanges: 0, listTokens: [] };
   network.use(
@@ -175,7 +158,6 @@ function serveGoogle(): Google {
   return google;
 }
 
-/** The mailboxes of the Inbox for one person. */
 async function mailboxes(person: Member): Promise<unknown> {
   const response = await exports.default.fetch(
     `${ORIGIN}/v1/control/organisations/${person.organisationId}/mail-inbox`,
@@ -186,7 +168,6 @@ async function mailboxes(person: Member): Promise<unknown> {
   return isRecord(body) ? body.accounts : body;
 }
 
-/** The first page of the Inbox, as the Portal reads it. */
 async function readPage(
   person: Member,
   account: IntegrationAccountId,
@@ -198,7 +179,6 @@ async function readPage(
   );
 }
 
-/** The account's state as the Integrations page reads it. */
 async function integrationLifecycle(
   person: Member,
   account: IntegrationAccountId,
@@ -238,7 +218,6 @@ async function startReconnect(
   );
 }
 
-/** The Portal's reconnect: the start, then Google's callback in the popup. */
 async function reconnect(
   person: Member,
   organisationId: OrganisationId,
@@ -254,7 +233,6 @@ async function reconnect(
   const callback = new URL(`${ORIGIN}/v1/control/providers/gmail/callback`);
   callback.searchParams.set("code", "gmail-reconnect-code");
   callback.searchParams.set("state", state);
-  // The popup reports this message to the Portal.
   const completed = await exports.default.fetch(callback.toString());
   const report =
     /"terminal_state":"(\w+)","failure_reason_code":(?:"(\w+)"|null)/u.exec(

@@ -1,9 +1,3 @@
-// Counts what a run writes, because Cloudflare bills each write: the rows of
-// every Durable Object of the test Worker, the rows of one Commerce merchant
-// object, and the D1 rows, queue messages, KV writes and R2 writes of every
-// binding of the test Worker. A Durable Object gets the same binding objects
-// as the test, so the meter counts on those objects, and a write that a
-// Durable Object sends itself counts too.
 import { env } from "cloudflare:workers";
 import {
   createExecutionContext,
@@ -19,15 +13,12 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import gateway from "../../src/integration-gateway";
 
-/** Writes by meter line, for example `rows ORGANISATION`. Zero lines are left out. */
 export type WriteCounts = Readonly<Record<string, number>>;
 
 type Unit = "rows" | "messages" | "kv writes" | "r2 writes";
 
-/** Cloudflare list prices in USD for one million units, read 2026-11-15. */
 const USD_PER_MILLION: Readonly<Record<Unit, number>> = {
   rows: 1.0,
-  // A message is one write, one read and one delete at $0.40 each.
   messages: 1.2,
   "kv writes": 5.0,
   "r2 writes": 4.5,
@@ -45,12 +36,10 @@ type Reading = Readonly<{
   sends: Readonly<Record<string, number>>;
 }>;
 
-/** The meter that the binding counters report to: the newest one. */
 let reporting: WriteMeter | null = null;
 const COUNTED = Symbol("the write meter counts this binding");
 
 export class WriteMeter {
-  /** The Worker's bindings, which the Durable Objects share; each write counts. */
   readonly env: Env = env;
   readonly #sends: Record<string, number> = {};
   readonly #statements = new Map<string, number>();
@@ -66,17 +55,12 @@ export class WriteMeter {
       });
   }
 
-  /** What `run` wrote. */
   async during(run: () => Promise<void>): Promise<WriteCounts> {
     const before = await this.#read();
     await run();
     return written(before, await this.#read());
   }
 
-  /**
-   * What each object writes when it starts again. Cloudflare stops an idle
-   * object after about ten seconds, so a shop pays this at each later call.
-   */
   async onStart(): Promise<WriteCounts> {
     const before = await this.#read();
     await this.stopObjects();
@@ -91,15 +75,10 @@ export class WriteMeter {
     return written(before, after);
   }
 
-  /**
-   * The D1 statements that ran so far, reads and writes. Each one is a
-   * round trip to a database.
-   */
   d1Statements(): number {
     return this.#d1Statements;
   }
 
-  /** The D1 statements that wrote rows since the last call, most rows first. */
   takeStatements(): readonly string[] {
     const statements = [...this.#statements]
       .sort((a, b) => b[1] - a[1])
@@ -108,19 +87,13 @@ export class WriteMeter {
     return statements;
   }
 
-  /** Stops every running object, as an idle period does. Storage stays. */
   async stopObjects(): Promise<void> {
     await evictAllDurableObjects();
     if (this.#merchantId === null) return;
     await commerceFixture(this.#merchantId, { kind: "stop_object" });
-    // The object stops after its answer has left.
     await scheduler.wait(20);
   }
 
-  /**
-   * Runs the alarm of the Commerce merchant object now, as the runtime does
-   * when it is due, and answers its alarm time before and after the run.
-   */
   async runCommerceAlarm(): Promise<
     Readonly<{ alarmBefore: number | null; alarmAfter: number | null }>
   > {
@@ -137,7 +110,6 @@ export class WriteMeter {
     };
   }
 
-  /** The objects that hold an alarm, with its time. */
   async armedAlarms(): Promise<Readonly<Record<string, number>>> {
     const alarms: Record<string, number> = {};
     for (const [name, stub] of await actors()) {
@@ -147,7 +119,6 @@ export class WriteMeter {
     return alarms;
   }
 
-  /** Runs every armed alarm now; answers the objects whose alarm ran. */
   async runAlarms(): Promise<readonly string[]> {
     const ran: string[] = [];
     for (const [name, stub] of await actors())
@@ -183,11 +154,6 @@ export class WriteMeter {
   }
 }
 
-/**
- * Makes one binding count its writes. The counters replace the write methods
- * on the binding object itself, one time, so the test and every Durable
- * Object that holds the binding count through them.
- */
 function countWrites(
   name: string,
   binding: unknown,
@@ -215,8 +181,6 @@ function countWrites(
       });
     }
   } else if (isDatabase(binding)) {
-    // The counting proxy calls the real methods through a copy, because the
-    // binding's own methods are about to be the counting ones.
     const real = {
       prepare: binding.prepare.bind(binding),
       batch: binding.batch.bind(binding),
@@ -235,7 +199,6 @@ function countWrites(
   Object.defineProperty(binding, COUNTED, { value: true });
 }
 
-/** One idle shop's cost for 30 days in USD, from what it wrote in one hour. */
 export function monthlyCostUsd(hour: WriteCounts): number {
   let usd = 0;
   for (const [line, amount] of Object.entries(hour)) {
@@ -255,10 +218,6 @@ export function addWrites(total: WriteCounts, more: WriteCounts): WriteCounts {
   return sum;
 }
 
-/**
- * Runs the Worker's scheduled entry for each cron trigger that is due, minute
- * by minute, as Cloudflare does.
- */
 export async function runCronMinutes(
   input: Readonly<{
     env: Env;
@@ -282,8 +241,6 @@ export async function runCronMinutes(
   }
 }
 
-// A minute field of `*` or of a step, with `*` in each other field; the
-// production Worker has no other kind of trigger.
 function cronDue(cron: string, minute: number): boolean {
   const [minutes, ...rest] = cron.trim().split(/\s+/u);
   const step = /^\*(?:\/(\d+))?$/u.exec(minutes ?? "");
@@ -298,7 +255,6 @@ function written(before: Reading, after: Reading): WriteCounts {
     if (amount > 0) counts[line] = (counts[line] ?? 0) + amount;
   };
   for (const [name, reading] of after.actors) {
-    // A counter starts at zero with each start of its object.
     const earlier = reading.sameStart
       ? (before.actors.get(name)?.changes ?? 0)
       : 0;
@@ -317,17 +273,11 @@ function written(before: Reading, after: Reading): WriteCounts {
   return counts;
 }
 
-/** The real statement behind each counting one, with its SQL; `batch` takes real ones. */
 const REAL_STATEMENTS = new WeakMap<
   object,
   Readonly<{ real: D1PreparedStatement; query: string }>
 >();
 
-/**
- * A D1 binding that reports `meta.rows_written` of each statement: the
- * number that Cloudflare bills. `first` reads through `all`, which carries
- * that number; `raw` and `exec` carry none and count nothing.
- */
 function countingDatabase<T extends D1Database | D1DatabaseSession>(
   database: T,
   count: (rows: number, query: string) => void,
@@ -391,7 +341,6 @@ function countingDatabase<T extends D1Database | D1DatabaseSession>(
   });
 }
 
-/** Every Durable Object of the test Worker, as `BINDING/object id`. */
 async function actors(): Promise<Map<string, DurableObjectStub<undefined>>> {
   const stubs = new Map<string, DurableObjectStub<undefined>>();
   for (const [name, binding] of Object.entries(env)) {
@@ -400,7 +349,6 @@ async function actors(): Promise<Map<string, DurableObjectStub<undefined>>> {
     try {
       ids = await listDurableObjectIds(binding);
     } catch {
-      // Another Worker's class; this runtime cannot open its objects.
       continue;
     }
     for (const id of ids)
@@ -456,7 +404,6 @@ async function commerceFixtureAnswer(
   return answer;
 }
 
-/** The runtime's class of a binding. A service binding answers every method name, so its methods say nothing. */
 function bindingClass(binding: unknown): string {
   return typeof binding === "object" && binding !== null
     ? binding.constructor.name

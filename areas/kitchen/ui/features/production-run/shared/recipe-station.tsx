@@ -11,7 +11,6 @@ import type { LiveSource } from "./live-value";
 import "./camera-bar.css";
 import "./recipe-station.css";
 
-/** The Three.js scene of a recipe station. */
 type RecipeScene<Sample, Preset> = Readonly<{
   load(): Promise<void>;
   setFrame(sample: Sample): void;
@@ -25,20 +24,10 @@ type Cameras<Preset extends string> = readonly (readonly [
   React.ReactNode,
 ])[];
 
-/**
- * Where a workspace shows the readouts of its station: the Live tab of its
- * Details panel. The element is null until the panel mounts. A station with
- * no workspace around it has no slot, and shows its readouts on a card.
- */
 export const RecipeLiveSlot = React.createContext<Readonly<{
   element: HTMLElement | null;
 }> | null>(null);
 
-/**
- * The readouts and the note of a station. A recipe workspace shows them in
- * the Live tab of its Details panel; an appliance cell shows them on a card
- * at the top start of its scene.
- */
 export function StationCard(
   props: Readonly<{ children: React.ReactNode }>,
 ): React.ReactNode {
@@ -50,7 +39,6 @@ export function StationCard(
     : createPortal(props.children, slot.element);
 }
 
-/** The camera presets of a station, before the appearance control. */
 export function RecipeCameraBar<Preset extends string>(
   props: Readonly<{
     className?: string;
@@ -58,9 +46,7 @@ export function RecipeCameraBar<Preset extends string>(
     camera: Preset;
     cameras: Cameras<Preset>;
     select(camera: Preset): void;
-    /** The agent's name for a preset button (`data-surface-target`). */
     target?(camera: Preset): string;
-    /** More buttons after the presets. */
     children?: React.ReactNode;
   }>,
 ): React.ReactNode {
@@ -90,20 +76,15 @@ export function RecipeCameraBar<Preset extends string>(
 
 type StationProps<Sample, Preset extends string> = Readonly<{
   frames: LiveSource<RecipeFrames<Sample>>;
-  /** Builds the scene on its element. A new `sceneKey` builds it again. */
   scene(element: HTMLDivElement): RecipeScene<Sample, Preset>;
   sceneKey?: string;
-  /** The error when the scene does not load and gives no reason. */
   unavailable: string;
-  /** The station's data attributes, written on each frame. */
   attributes(sample: Sample): Readonly<Record<string, string>>;
   label: string;
   canvasLabel: string;
   camera: Preset;
   cameras: Cameras<Preset>;
-  /** Optional extra controls placed inside the camera bar. */
   cameraBarExtra?: React.ReactNode;
-  /** The readouts and the note of the station card. */
   children: React.ReactNode;
 }>;
 
@@ -112,10 +93,6 @@ type StationState<Preset> = Readonly<{
   camera: Preset;
 }>;
 
-/**
- * The 3D station of a recipe workspace: its scene, camera bar and readouts.
- * The scene and the station attributes follow each frame outside React.
- */
 export class RecipeStation<
   Sample,
   Preset extends string,
@@ -225,27 +202,17 @@ export class RecipeStation<
 type SampleStationProps<Sample, Preset extends string> = Readonly<{
   sample: Sample | null;
   samples?: readonly Sample[] | undefined;
-  /** Builds the scene on its element. */
   scene(element: HTMLDivElement): RecipeScene<Sample, Preset>;
-  /** The error when the scene does not load and gives no reason. */
   unavailable: string;
-  /** Shows the samples again once the scene has loaded. */
   showAfterLoad?: boolean;
   label: string;
-  /** The station's data attributes; an undefined value writes none. */
   attributes?: Readonly<Record<`data-${string}`, string | number | undefined>>;
   camera: Preset;
   cameras: Cameras<Preset>;
-  /** Optional extra controls placed inside the camera bar. */
   cameraBarExtra?: React.ReactNode;
-  /** The readouts and the note of the station card. */
   children: React.ReactNode;
 }>;
 
-/**
- * The 3D station of an appliance cell that shows the accepted samples its
- * parent passes, with no playback of its own.
- */
 export class RecipeSampleStation<
   Sample,
   Preset extends string,
@@ -337,18 +304,14 @@ export type RecipeStep = Readonly<{
   detail: string;
 }>;
 
-/** The step pills of a station: done, active or pending at the frame's phase. */
 export function RecipeStepPills<Sample>(
   props: Readonly<{
     frames: LiveSource<RecipeFrames<Sample>>;
     label: string;
     steps(sample: Sample): readonly RecipeStep[];
-    /** The active step: the step count once the run completes, -1 when it fails. */
     index(sample: Sample): number;
   }>,
 ): React.ReactNode {
-  // A caller builds the steps from its catalogue on each read, so two lists
-  // with the same steps count as one value; else the store never settles.
   const steps = useLive(
     props.frames,
     (frames) => props.steps(frames.sample),
@@ -396,7 +359,6 @@ function sameSteps(
   );
 }
 
-/** The Stage readout: the stage text, and the phase in a data attribute. */
 export function RecipeStageReadout<
   Sample extends Readonly<{ phase: string; stage: string }>,
 >(
@@ -430,14 +392,9 @@ function stageText({
   return sample.stage;
 }
 
-/**
- * A bar under a reading: how far the value is on its way to its target. The
- * bar follows each frame by a style write.
- */
 export function RecipeMeter<Sample>(
   props: Readonly<{
     frames: LiveSource<RecipeFrames<Sample>>;
-    /** The share of the target that the sample has reached, from 0 to 1. */
     share(sample: Sample): number;
   }>,
 ): React.ReactNode {

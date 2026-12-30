@@ -469,8 +469,6 @@ export function parseModelUsage(
     "totalTokens",
   ] as const;
   if (!isRecord(value)) return null;
-  // Usage from before the context measure has no `latestContext`, and it
-  // stays without one.
   const measured = "latestContext" in value;
   if (!hasExactKeys(value, measured ? [...keys, "latestContext"] : keys))
     return null;
@@ -550,12 +548,6 @@ function isJsonValue(value: unknown): boolean {
   return isRecord(value) && Object.values(value).every(isJsonValue);
 }
 
-/**
- * Renders one history entry as text for an adapter that has no richer form.
- *
- * Every branch is named so a new content kind cannot be silently dropped into
- * an empty string.
- */
 export function renderHarnessHistoryContent(
   content: HarnessHistoryContent,
 ): string {

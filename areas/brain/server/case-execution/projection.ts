@@ -16,9 +16,7 @@ type DistributiveOmit<Value, Key extends PropertyKey> = Value extends unknown
   ? Omit<Value, Key>
   : never;
 
-/** A node before its reader is known: what it shows, and what guards it. */
 export type ProjectedNode = Readonly<{
-  /** Names the record the node stands for. Never sent to a reader. */
   key: string;
   fields: DistributiveOmit<OpenCaseExecutionNode, "nodeId" | "access">;
   guard: ProjectedGuard;
@@ -30,27 +28,11 @@ export type ProjectedNode = Readonly<{
         target: SessionExecutionContentTarget;
       }>
     | null;
-  /** The Case entries an assignment was given, by the node that made each. */
   context: readonly Readonly<{ entryId: string; producer: string | null }>[];
-  /**
-   * The nodes this one came from by a recorded identity that is no edge of
-   * its own part: the assignment of a proposal or of a turn. A node is shown
-   * to nobody who may not see each of them.
-   */
   inherits?: readonly string[];
-  /**
-   * Limitations that say what kind of record this node is. They are given
-   * only to a reader who sees the node.
-   */
   limitations?: readonly CaseExecutionLimitation[];
 }>;
 
-/**
- * What decides who sees a node. `labels` holds every stored label its reader
- * must be allowed to read. `unlabelled` means that a record the node rests on
- * stored no label, so the node is shown to nobody. `mail` names a mail reply
- * proposal, which the mail review authorization decides.
- */
 export type ProjectedGuard =
   | Readonly<{ kind: "labels"; labels: readonly string[]; mail?: never }>
   | Readonly<{ kind: "unlabelled"; labels?: never; mail?: never }>
@@ -88,13 +70,6 @@ const key = {
     `tool:${sessionId}:${turnId}:${callId}`,
 };
 
-/**
- * The part of a Case's execution that the Case and the action ledger record:
- * triggers, assignments, proposals, approval waits, effects and deliveries.
- *
- * `effects` is null when the ledger could not be read. Approval waits are
- * then still shown, and each effect is absent with a limitation.
- */
 export function projectCaseRecords(
   records: CaseExecutionCaseRecords,
   effects: readonly CaseExecutionEffectRecord[] | null,
@@ -116,7 +91,6 @@ export function projectCaseRecords(
       if (label === undefined || label === null) return { kind: "unlabelled" };
       labels.add(label);
     }
-    // A record that rests on no stored entry has no label to decide it by.
     return labels.size === 0
       ? { kind: "unlabelled" }
       : { kind: "labels", labels: [...labels] };
@@ -128,7 +102,6 @@ export function projectCaseRecords(
       : { kind: "labels", labels: [label] };
   };
 
-  // The node that made each Case entry, by the entry's recorded identity.
   const producerOfEntry = new Map<string, string>();
   for (const trigger of records.triggers) {
     producerOfEntry.set(
@@ -163,7 +136,6 @@ export function projectCaseRecords(
       key.effect(effect.actionNonce),
     );
 
-  // The assignment each produced entry comes from, for the context edges.
   const assignmentOfEntry = new Map<string, string>();
   for (const proposal of records.sessionProposals)
     for (const entryId of proposal.entryIds)
@@ -207,8 +179,6 @@ export function projectCaseRecords(
         failureCode: assignment.failureCode,
       },
       guard: guardOfEntries(assignment.contextEntryIds),
-      // An assignment's instruction is the platform's own text for the
-      // agent. The detail of an assignment gives its context and no content.
       content: null,
       context: assignment.contextEntryIds.map((entryId) => ({
         entryId,
@@ -239,7 +209,6 @@ export function projectCaseRecords(
         recordedAt: proposal.recordedAt,
         title: null,
       },
-      // A proposal that was not accepted made no entry: it has no label.
       guard: guardOfEntries(
         proposal.state === "accepted" ? proposal.entryIds : [],
       ),
@@ -254,8 +223,6 @@ export function projectCaseRecords(
   for (const proposal of records.commerceProposals) {
     const guard = guardOfLabel(proposal.label);
     commerceGuard.set(proposal.proposalId, guard);
-    // These say that the proposal is a commerce action, so they go with the
-    // node and not with the page.
     const about: CaseExecutionLimitation[] = [];
     if (proposal.origin !== null && proposal.toolCallId === null)
       about.push("proposal_tool_call_unrecorded");
@@ -306,7 +273,6 @@ export function projectCaseRecords(
             },
       content: null,
       context: [],
-      // This says that the proposal is a mail reply.
       limitations: ["mail_proposal_origin_unrecorded"],
     });
   }
@@ -349,8 +315,6 @@ export function projectCaseRecords(
         updatedAt: effect.updatedAt,
         receipt: effect.receipt,
       },
-      // The effect is guarded by its proposal and, once the Case accepted
-      // the outcome, by the outcome entry too.
       guard:
         proposal === undefined || proposal.kind !== "labels" || outcome === null
           ? { kind: "unlabelled" }
@@ -364,8 +328,6 @@ export function projectCaseRecords(
       content: null,
       context: [],
     });
-    // An action a person approved hangs from the approval wait. One with no
-    // recorded wait hangs from the proposal the ledger names.
     if (approved.has(effect.actionNonce))
       edges.push({
         from: key.approval(effect.actionNonce),
@@ -433,7 +395,6 @@ export function projectCaseRecords(
       source.kind === "commerce_approval_notice" &&
       commerceGuard.has(source.proposalId)
     )
-      // The notice that a proposal waits for approval hangs from it.
       edges.push({
         from: key.commerce(source.proposalId),
         to: key.delivery(output.outputId),
@@ -443,15 +404,6 @@ export function projectCaseRecords(
   return { nodes, edges, limitations: [...limitations] };
 }
 
-/**
- * The nodes whose entries an assignment's context names, without those an
- * earlier link already carries.
- *
- * Another assignment is an ancestor when the context names an entry that it
- * produced. An entry that an ancestor was also given reaches this assignment
- * through that ancestor, so no second edge is drawn for it. Every edge that
- * is drawn stands for one entry the context records.
- */
 function contextProducers(
   assignment: CaseAssignmentRecord,
   producerOfEntry: ReadonlyMap<string, string>,
@@ -476,21 +428,6 @@ function contextProducers(
   return [...producers];
 }
 
-/**
- * The part of a Case's execution that one assignment's Session records: its
- * turns, the attempts of each turn and the tool operations of each turn.
- *
- * Each turn carries the Memory result its Session recorded. A turn that
- * keeps no turn record is a node too, from the context its Session recorded
- * for it. That record names the assignment, and it holds no state, no time
- * and no flow binding. Such a node shows the Memory result and no more, so
- * it is guarded by the stored label of each Memory revision that record
- * holds, below its assignment.
- *
- * `session` is null when the Session could not be read. The proposals the
- * Case holds for the assignment are then hung from the assignment itself, by
- * the assignment they name.
- */
 export function projectSessionRecords(
   records: CaseExecutionCaseRecords,
   assignment: CaseAssignmentRecord,
@@ -506,7 +443,6 @@ export function projectSessionRecords(
   const commerce = records.commerceProposals.filter(
     (proposal) => proposal.origin?.assignmentId === assignment.assignmentId,
   );
-  // A Session that belongs to another parent holds no record of this Case.
   if (
     session === null ||
     session.sessionId !== assignment.sessionId ||
@@ -532,9 +468,6 @@ export function projectSessionRecords(
   const sessionId = session.sessionId;
   const guardOfTurn = new Map<string, ProjectedGuard>();
   for (const turn of session.turns) {
-    // A turn names its assignment in its accepted input. A Session created
-    // for one assignment serves no other, so its recorded parent stands in
-    // where the input record is gone.
     const named = turn.assignmentId ?? session.assignmentId;
     if (named !== assignment.assignmentId) continue;
     const label = turn.label === null ? undefined : session.labels[turn.label];
@@ -566,8 +499,6 @@ export function projectSessionRecords(
     });
   }
   for (const turn of session.contextTurns) {
-    // A turn record stands for its turn. The context record names its
-    // assignment itself.
     if (
       turn.assignmentId !== assignment.assignmentId ||
       guardOfTurn.has(turn.turnId)
@@ -624,7 +555,6 @@ export function projectSessionRecords(
   for (const operation of session.toolOperations) {
     const guard = guardOfTurn.get(operation.turnId);
     if (guard === undefined) continue;
-    // An entry from before the Session recorded attempts names none.
     if (
       operation.generation === null ||
       (operation.settledAt !== null && operation.settledGeneration === null)
@@ -653,8 +583,6 @@ export function projectSessionRecords(
       basis: "turn",
     });
   }
-  // A proposal hangs from the tool call its acceptance names. Without one it
-  // hangs from the turn it names, and without that turn from the assignment.
   const hang = (to: string, turnId: string | null, callId: string | null) => {
     const tool =
       turnId === null || callId === null

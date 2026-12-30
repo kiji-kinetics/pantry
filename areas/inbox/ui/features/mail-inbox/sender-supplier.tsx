@@ -64,7 +64,6 @@ type Load<T> =
 type Props = Readonly<{
   organisationId: string;
   accountId: string;
-  /** The sender address that the conversation answers. */
   address: string;
   canManage: boolean;
   supplierHref: (supplierId: string) => string;
@@ -72,21 +71,13 @@ type Props = Readonly<{
 }>;
 type State = Readonly<{
   link: Load<MailSenderLink>;
-  /** The supplier choice, open only for a person who can manage. */
-  /** The suppliers to choose from; null while purchasing is not set up. */
   choice:
     Readonly<{ kind: "closed" }> | Load<readonly MailSupplierOption[] | null>;
   saving: boolean;
   problem: string | null;
-  /** The link changed in this view. Its effect is stated one time. */
   linked: boolean;
 }>;
 
-/**
- * The supplier that the conversation's sender is linked to. A link makes the
- * sender a verified supplier contact of the mailbox, so a correction of a
- * reply to new mail from the sender can teach Memory about that supplier.
- */
 export class MailSenderSupplier extends React.Component<Props, State> {
   state: State = {
     link: { kind: "loading" },
@@ -247,8 +238,6 @@ export class MailSenderSupplier extends React.Component<Props, State> {
       case "ready":
         break;
     }
-    // Without a supplier to choose, the row says where suppliers come from,
-    // and Cancel returns it to the link state.
     if (choice.value === null || choice.value.length === 0)
       return (
         <div className="mail-sender-supplier-empty">

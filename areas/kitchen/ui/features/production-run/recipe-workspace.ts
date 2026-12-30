@@ -17,15 +17,10 @@ import {
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import type { RecipeGraphSource } from "./recipe-graph";
 
-/**
- * The workspace that a recipe view works in. Without one, as in the local fixture,
- * a draft stays on the page and nobody can apply it.
- */
 export type RecipeWorkspace = Readonly<{
   organisationId: string;
   canManage: boolean;
   mutate: CommerceMutationTransport;
-  /** The chat page, where Ask the agent starts. A preview has none. */
   chatPath?: string | undefined;
 }>;
 
@@ -45,9 +40,7 @@ type AppliedWorkflow = Readonly<{
   document: BakeryWorkflowDocument;
   digest: string;
   revision: number;
-  /** Proposals that wait for this person. */
   proposals: readonly WorkflowProposal[];
-  /** The revision before an approved proposal. A person's own apply has none. */
   replaced: BakeryWorkflowDocument | null;
 }>;
 
@@ -72,11 +65,9 @@ function proposalOf(raw: unknown): WorkflowProposal | null {
       };
 }
 
-/** One draft for each recipe and each set of its inputs. */
 export async function recipeWorkflowId(
   source: RecipeGraphSource,
 ): Promise<string> {
-  // A prepared cell carries a fresh run ID, so a compiled recipe uses its steps.
   const identity =
     source.kind === "compiled"
       ? source.scenario.workflows.map(workflowSteps)
@@ -193,16 +184,11 @@ export async function decideProposal(
   }
 }
 
-/**
- * Opens the chat with these words in its box, and the person sends them. The chat
- * page takes one draft from this key, as the connector author does.
- */
 export function askAgentInChat(chatPath: string, words: string): void {
   sessionStorage.setItem(`connector-chat-draft:${chatPath}`, words);
   window.location.assign(chatPath);
 }
 
-/** The agent reads what went wrong in the last run. A lost send changes no recipe. */
 export async function recordRunFindings(
   workspace: RecipeWorkspace,
   workflowId: string,

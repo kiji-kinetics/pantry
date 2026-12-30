@@ -100,9 +100,6 @@ export async function handleMailOrganizationRoute(
       const command = parseMailOrganizationCommand(
         await readBoundedJsonRecord(request, 16_384),
       );
-      // A pause, a resume and a correction are operations
-      // (`operations/mail-rules.ts`). This route keeps the publication, its
-      // preview and the request to sort chosen mail.
       if (
         command === null ||
         command.kind === "pause" ||

@@ -219,7 +219,6 @@ export function parseReconcileBuyerPaymentCommand(
   return decodeRecord(parseReconcileCommerceBuyerPaymentV1Record, raw);
 }
 
-// A change of method (Plan 98): the buyer ends a payment that waits.
 export type {
   CancelCommerceBuyerPaymentV1,
   CommerceBuyerPaymentCancellationV1,
@@ -243,7 +242,6 @@ export type {
   RefreshCommerceBuyerPaymentV1,
 };
 
-/** Where the payment of a buyer's checkout stands, for the payment frame. */
 export function parseBuyerCheckoutPayment(
   raw: unknown,
 ): CommerceBuyerCheckoutPaymentV1 {

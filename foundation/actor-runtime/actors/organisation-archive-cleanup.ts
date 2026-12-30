@@ -158,7 +158,6 @@ export function closeOrganisationArchiveCleanupAdmission(
   const organisation = parseOrganisationId(activation.organisation_id);
   if (!organisation.ok)
     return { ok: false, error: { code: "export_manifest_corrupt" } };
-  // The Organisation's export barrier closes policy and archive cleanup together.
   sql.exec(
     "INSERT OR IGNORE INTO state_object_policy_export_barrier (singleton) VALUES (1)",
   );

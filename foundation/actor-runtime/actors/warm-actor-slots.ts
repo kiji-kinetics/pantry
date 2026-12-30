@@ -11,26 +11,6 @@ import { CASE_ACTOR_SCHEMA_VERSION } from "./actor-schema-versions";
 import { actorStub } from "./actor-stubs";
 import { CANONICAL_SESSION_SCHEMA_VERSION } from "./actor-schema-versions";
 
-/**
- * Warm Case and Session slots of one Connector (Plan 55F).
- *
- * A new Durable Object takes about 1.2 s to start, and a new Slack thread
- * starts two: its Case and its Session. A slot is a Case or a Session object
- * that the Connector names before any thread does, under a random name. The
- * residency Actor keeps it in memory. It holds no identity and no content:
- * its constructor made empty tables, and it has no activation row.
- *
- * A new thread takes one slot of each kind, and the registry row of each new
- * Actor names the slot. Activation then records the thread's identity in the
- * object, and the object refuses every other identity after that. The
- * registry keeps physical names unique, so a slot serves at most one
- * identity.
- *
- * A slot belongs to one placement and to the schema version of the code that
- * named it. Constructors create tables only when they are missing, so a slot
- * named by older code is never taken. It is erased.
- */
-
 export type WarmActorSlot = {
   readonly kind: WarmActorKind;
   readonly physicalObjectName: string;
@@ -44,17 +24,9 @@ type WarmActorSlotPair = {
   readonly session: WarmActorSlot;
 };
 
-/** The Connector's slot store, under the scope one item uses. */
 export type ConnectorWarmActorSlots = {
-  /** One slot of each kind, taken out of the store. Null when it has none. */
   take(): WarmActorSlotPair | null;
-  /** Slots that no registry row took. They still hold no identity. */
   giveBack(slots: readonly WarmActorSlot[]): void;
-  /**
-   * Keep one slot of each kind for this placement. The slots of another
-   * placement or schema are taken out of the store. Erase them after the
-   * residency Actor has dropped them.
-   */
   refresh(): {
     readonly current: readonly WarmActorSlot[];
     readonly stale: readonly WarmActorSlot[];
@@ -144,8 +116,6 @@ function refreshWarmActorSlots(
 } {
   const current: WarmActorSlot[] = [];
   const stale: WarmActorSlot[] = [];
-  // The oldest usable slot of each kind has been in memory longest. A second
-  // one, from a slot given back after a new one was named, is not kept.
   for (const slot of readWarmActorSlots(sql)) {
     if (
       isUsableSlot(placement, slot) &&
@@ -174,7 +144,6 @@ function refreshWarmActorSlots(
   return { current, stale };
 }
 
-/** Every slot in the store, oldest first. */
 export function readWarmActorSlots(sql: SqlStorage): WarmActorSlot[] {
   const slots: WarmActorSlot[] = [];
   const rows = sql
@@ -214,11 +183,6 @@ export function readWarmActorSlots(sql: SqlStorage): WarmActorSlot[] {
   return slots;
 }
 
-/**
- * Empty slot objects. A slot that a thread took names its Organisation, so it
- * refuses, and only an object that holds nothing is emptied. It never
- * rejects: a slot that is not emptied holds empty tables only.
- */
 export async function eraseWarmActorSlots(
   env: Pick<Env, "CASE" | "SESSION">,
   slots: readonly WarmActorSlot[],

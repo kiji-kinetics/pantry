@@ -26,19 +26,6 @@ it(
   webhookCatchUpJourney,
 );
 
-/**
- * Plan 77 step 8. Pantry becomes a webhook subscriber of its merchant, and
- * Commerce has no wake-up call in this runtime. The one-minute run
- * subscribes Pantry. After that, staff change two products in Commerce and
- * Pantry's feed cursor reaches the newest event from the posts alone. A post
- * that a stranger signs is refused. When Pantry loses its secret, the posts
- * it cannot verify start no read; the next one-minute run takes a new
- * secret, and the next change arrives by post again. An operator arms the
- * Café acceptance fault through its route with the fault injection bearer;
- * a call from a public host with no bearer or a wrong one is not found. The
- * next post fails at its queue step and starts no read; the one-minute read
- * still brings Pantry up to date.
- */
 async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
   const owner = await commerceClient(`webhook-owner-${crypto.randomUUID()}`);
   const organisationId = await commerceWorkspace(owner, "Webhook café");
@@ -63,7 +50,6 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
   });
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
 
-  // 1. The one-minute run subscribes Pantry and reads the setup.
   await runScheduledCommerceOutboxReconciliation(env, Date.now());
   const subscribed = await subscription(merchantId);
   expect(subscribed).toMatchObject({
@@ -75,7 +61,6 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
   const afterSetup = await consumer(merchantId);
   expect(await eventsAfter(merchantId, afterSetup)).toEqual([]);
 
-  // 2. Staff change two products; the posts alone bring Pantry up to date.
   for (const slug of ["ginger_cookie", "taro_cookie"])
     await shop.describeProduct(slug);
   const changes = await eventsAfter(merchantId, afterSetup);
@@ -83,12 +68,9 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
   await expect
     .poll(() => consumer(merchantId), { timeout: 30_000 })
     .toBe(changes.at(-1));
-  // Commerce posted the subscription's own creation and the two changes.
   const posted = await subscription(merchantId);
   expect(posted).toMatchObject({ delivered: 3, pending: 0 });
 
-  // 2b. A burst of five staff changes: the posts that arrive while a read
-  //     waits in the queue add no read of their own.
   const deliveredBefore = (await subscription(merchantId)).delivered;
   const postsBefore = commerceWebhookPosts.length;
   await requestCounts(merchantId, "DELETE");
@@ -102,24 +84,20 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
   await expect
     .poll(() => consumer(merchantId), { timeout: 30_000 })
     .toBe(burst.at(-1));
-  // Every post is delivered, and the reads it queued have run.
   await expect
     .poll(async () => (await subscription(merchantId)).delivered, {
       timeout: 30_000,
     })
     .toBe(deliveredBefore + burst.length);
   await new Promise((resolve) => setTimeout(resolve, 5_000));
-  // Commerce posted each event once.
   const burstPosts = commerceWebhookPosts.slice(postsBefore);
   expect(burstPosts).toHaveLength(burst.length);
   expect(new Set(burstPosts).size).toBe(burst.length);
-  // The journey's own event read above is one of the counted reads.
   const burstReads =
     ((await requestCounts(merchantId, "GET")).read_events ?? 0) - 1;
   expect(burstReads).toBeGreaterThan(0);
   expect(burstReads).toBeLessThan(burst.length);
 
-  // 3. A post that a stranger signs is refused.
   const forgedBody = JSON.stringify({
     schemaVersion: "commerce.webhook-event.v1",
     eventId: "event_forged",
@@ -132,7 +110,6 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
   const forged = await post(organisationId, forgedBody, "a-stranger-secret");
   expect(forged.status).toBe(401);
 
-  // 4. Pantry loses its secret: the next post starts no read.
   await losePostSecret(organisationId);
   const beforeLoss = await consumer(merchantId);
   await shop.describeProduct("ginger_cookie");
@@ -143,8 +120,6 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
     .toBe(1);
   expect(await consumer(merchantId)).toBe(beforeLoss);
 
-  // 5. The next one-minute run takes a new secret and reads what it missed;
-  //    the change after it arrives by post again.
   await runScheduledCommerceOutboxReconciliation(env, Date.now());
   const rotated = await subscription(merchantId);
   expect(rotated.revision).toBe(subscribed.revision + 1);
@@ -157,11 +132,6 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
     .poll(() => consumer(merchantId), { timeout: 30_000 })
     .toBe(last[0]);
 
-  // 6. The fault route arms nothing for a public call without the fault
-  //    injection bearer, or with a wrong one. With the bearer it arms the
-  //    acceptance fault for the shop's merchant, which fails the next post's
-  //    queue step: the post starts no read, and the one-minute read catches
-  //    up.
   const bearer = `Bearer ${env.PANTRY_FAULT_INJECTION_TOKEN ?? ""}`;
   const unarmed = await faultRoute(organisationId, "POST", null);
   expect(unarmed.status).toBe(404);
@@ -192,8 +162,6 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
     .poll(() => consumer(merchantId), { timeout: 30_000 })
     .toBe(faulted[0]);
 
-  // 7. The onboarding activation fault route has the same guard: a public
-  //    read with no bearer is not found, and the bearer reads no fault.
   const activationPath = `/v1/organisations/${organisationId}/onboarding/activation-acceptance`;
   const activationUnread = await publicCall(activationPath, "GET", null);
   expect(activationUnread.status).toBe(404);
@@ -203,9 +171,6 @@ async function webhookCatchUpJourney({ task }: TestContext): Promise<void> {
     inspection: { kind: "absent" },
   });
 
-  // 8. Fifty shops come before this shop, and Pantry loses its secret again.
-  //    The scheduled run stops after the fifty shops. The event queue goes on
-  //    with this shop, which gets the change that no post brought.
   await seedShopsBefore(50);
   await losePostSecret(organisationId);
   const beforeCrowd = await consumer(merchantId);
@@ -296,7 +261,6 @@ async function seedShopsBefore(count: number): Promise<void> {
   }
 }
 
-/** The Café acceptance fault route, called from a public host. */
 function faultRoute(
   organisationId: string,
   method: "POST" | "GET",
@@ -309,10 +273,6 @@ function faultRoute(
   );
 }
 
-/**
- * A call from a public host, not localhost, so that a fault route needs the
- * fault injection bearer.
- */
 function publicCall(
   path: string,
   method: "POST" | "GET",
@@ -337,7 +297,6 @@ async function readFault(
   return body as { fault: { queueConsumedAt: number | null } | null };
 }
 
-/** A post to Pantry's receiver, signed with `secret`. */
 async function post(
   organisationId: string,
   body: string,
@@ -409,7 +368,6 @@ async function consumer(merchantId: string): Promise<string> {
   return body.cursor;
 }
 
-/** The cursors of every event after `after`. */
 async function eventsAfter(
   merchantId: string,
   after: string,
@@ -424,7 +382,6 @@ async function eventsAfter(
   return body.events.map((event) => event.cursor);
 }
 
-/** Requests that reached the merchant's object, by route kind. */
 async function requestCounts(
   merchantId: string,
   method: "GET" | "DELETE",

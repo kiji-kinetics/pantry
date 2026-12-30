@@ -28,20 +28,6 @@ import {
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
-/**
- * A steering reply survives the loss of the Session Actor (Plan 71,
- * acceptance item 3).
- *
- * A person asks in Slack for a check that runs a Code Mode script of two
- * reads. While the second read is in flight, the same person replies in the
- * thread: the turn admits the reply, and Pi queues it for its next boundary.
- * The process of the Session then ends before the reply reaches the
- * transcript. The next process resumes the turn with a fresh lease. The
- * script finishes, and Pi places the reply after the script's result. The
- * thread gets one answer that follows the reply. The model reads the reply
- * one time, and the history of the turn holds it one time. The reply settles
- * as part of that turn, and the next turn of the thread reads it.
- */
 it(
   "places a queued steering reply once after the Session Actor is lost",
   steeringRecoveryJourney,
@@ -61,9 +47,6 @@ const ANSWER = "STEERED_COUNT_REPORTED";
 const NOTED = "COUNT_NOTED";
 
 async function steeringRecoveryJourney(test: TestContext): Promise<void> {
-  // The first read passes. The second read is in flight when the process
-  // ends, and the next process holds its completion until the journey lets
-  // it go.
   const journey = await startScriptTurn(test, {
     eventId: ROOT_EVENT,
     replies: [
@@ -76,7 +59,6 @@ async function steeringRecoveryJourney(test: TestContext): Promise<void> {
   });
   const connector = await connectorOf();
 
-  // The reply joins the running turn, and Pi queues it.
   await sendThreadMessage("message", REPLY_EVENT, REPLY_TS, REPLY_TEXT);
   await expect
     .poll(() => runInDurableObject(connector, readSteeredReplies), {
@@ -90,8 +72,6 @@ async function steeringRecoveryJourney(test: TestContext): Promise<void> {
     .toEqual(["queued"]);
   expect(journey.requests).toHaveLength(2);
 
-  // The process ends before the reply reaches the transcript. The next
-  // process resumes the turn by itself, and the script reads again.
   const session = await loseSession(journey);
   await expect
     .poll(countCalls.bind(null, journey.completed), { timeout: 20_000 })
@@ -108,8 +88,6 @@ async function steeringRecoveryJourney(test: TestContext): Promise<void> {
     await runInDurableObject(connector, readReceipt.bind(null, ROOT_EVENT)),
   ).toBe("completed");
 
-  // One answer that follows the reply. The model read the reply one time,
-  // after the script's result, and the history holds it one time.
   expect(journey.slack.messages.map(threadAndText)).toEqual([
     { thread: ROOT_TS, text: ANSWER },
   ]);
@@ -131,9 +109,6 @@ async function steeringRecoveryJourney(test: TestContext): Promise<void> {
     ),
   ).toBe(1);
 
-  // The next turn holds the reply in its history one time. Its context, which
-  // lists the thread's recent messages, also lists the reply: the Case
-  // recorded it when the resumed turn ended.
   await sendThreadMessage("message", FOLLOW_EVENT, FOLLOW_TS, FOLLOW_TEXT);
   await expect
     .poll(journey.slack.visibleMessageCount, { timeout: 30_000 })
@@ -159,18 +134,6 @@ async function steeringRecoveryJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * A turn that cannot resume ends, and the thread goes on (Refactor 15,
- * refactor 3).
- *
- * The scene is the one above, but the process ends at a point that the next
- * process cannot resume: Pi's record of the turn's submission is missing, as
- * after a loss between the start commit and the submission. The Session ends
- * the turn as a failed turn and sleeps; it does not quarantine. The queued
- * reply reads as withdrawn, so it returns to the queue as work of its own.
- * The first message keeps its failed turn, and the reply gets its own
- * answer at once: the Session takes later work.
- */
 it(
   "ends a turn that cannot resume, so the thread's reply gets an answer",
   unresumableSteeringJourney,
@@ -212,8 +175,6 @@ async function unresumableSteeringJourney(test: TestContext): Promise<void> {
   await runInDurableObject(connector, endCaseWorkLease);
   await runAlarmHandler(connector);
 
-  // The first message's attempts read its failed turn again; each one is
-  // made due at once instead of after its wait.
   await expect
     .poll(
       async () => {
@@ -227,7 +188,6 @@ async function unresumableSteeringJourney(test: TestContext): Promise<void> {
       { timeout: 60_000, interval: 500 },
     )
     .toBe("completed");
-  // The first message keeps its failed turn: it never completes.
   expect(
     await runInDurableObject(connector, readReceipt.bind(null, ROOT_EVENT)),
   ).not.toBe("completed");
@@ -236,8 +196,6 @@ async function unresumableSteeringJourney(test: TestContext): Promise<void> {
     "withdrawn",
   ]);
   expect(await readLifecycleKind(session)).toBe("sleeping");
-  // The first message gets one notice that it did not finish, and the
-  // reply gets its own answer.
   expect(journey.slack.messages.map(threadAndText)).toEqual([
     { thread: ROOT_TS, text: INTERRUPTED_NOTICE },
     { thread: ROOT_TS, text: REPLY_ANSWER },
@@ -251,7 +209,6 @@ async function unresumableSteeringJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** Deletes Pi's record of the turn's submission, the record of a lost start. */
 function losePiSubmission(_actor: unknown, ctx: DurableObjectState): void {
   ctx.storage.sql.exec("DELETE FROM submissions");
 }

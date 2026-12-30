@@ -62,15 +62,6 @@ import {
   type EmailReplySourceRecord,
 } from "../mail-inbox/reply-sources";
 
-/**
- * Purpose-bound email tools for one admitted Case. The manifest lists the
- * exact Gmail message identifiers this Case may read; anything else is
- * rejected without a provider call. Content is fetched just in time from
- * Gmail, held only in the tool result, and size limits are enforced against
- * exact decoded bytes before any content reaches the agent. There is no
- * inbox list, search, draft, or send tool here.
- */
-
 export type EmailCaseManifest = {
   readonly integrationAccountId: string;
   readonly messageIds: readonly string[];
@@ -79,7 +70,6 @@ export type EmailCaseManifest = {
   readonly expiresAt: number;
 };
 
-/** One admitted message as a fixture supplies it, by its manifest identity. */
 type EmailCaseFixture = (
   messageId: string,
 ) => Promise<Result<GmailMessageContent, { readonly code: string }>>;
@@ -97,10 +87,6 @@ type EmailHarnessToolHost = HarnessToolHost & {
   breaches(): readonly EmailSizeBreach[];
   outcome(): EmailCueOutcome;
   commerceEvidence(): readonly EmailCommerceEvidence[];
-  /**
-   * The commerce records that this turn's tools read, by the reference the
-   * model cites them with. Only a successful read adds one.
-   */
   recordReads(): ReadonlyMap<string, EmailReplySourceRecord>;
   flowBinding(): SerializedFlowBinding;
 };
@@ -110,14 +96,9 @@ export type EmailCueOutcome =
   | {
       readonly kind: "approval_required";
       readonly body: string;
-      /** What the model claims supports the body. Nothing here is verified. */
       readonly citations: readonly EmailReplyCitation[];
       readonly malformedCitations: number;
     }
-  /**
-   * One reusable fact the agent proposes to remember, and when it wrote one,
-   * a short message that tests the fact. A person decides both.
-   */
   | {
       readonly kind: "memory_candidate";
       readonly statement: string;
@@ -126,20 +107,11 @@ export type EmailCueOutcome =
   | { readonly kind: "ignore" }
   | { readonly kind: "none" };
 
-/**
- * What a mailbox turn may conclude with. A `correction_learning` turn drafts
- * and sends nothing: it may only propose one Memory candidate or decline.
- */
 export type EmailResponsePolicy =
   "cue_routed" | "draft_only" | "correction_learning";
 
 const MAX_MEMORY_CANDIDATE_CHARS = 600;
 
-/**
- * A message the agent wrote, in its own words, that the sender could send
- * later and that the learned fact changes the right answer to. It becomes
- * the first scenario of a candidate Eval.
- */
 type EmailLearningCheck = Readonly<{ subject: string; body: string }>;
 
 const MAX_CHECK_SUBJECT_CHARS = 200;
@@ -158,16 +130,9 @@ export async function createEmailHarnessToolHost(
     now: () => number;
     fetcher: typeof fetch;
     informationFlow: EmailTurnInformationFlow;
-    /**
-     * Supplies the admitted messages in place of the mailbox. An eval turn
-     * passes its reviewed scenario here: the turn then reads no mail, and
-     * has no attachment to fetch.
-     */
     fixture?: EmailCaseFixture;
   }>,
 ): Promise<EmailHarnessToolHost> {
-  // The tools of this turn, in the order that the model gets: the list of the
-  // response policy, then the tools that the turn's evidence admits.
   const tools: AnyRegisteredTool[] = [
     ...mailboxAgentTools(input.responsePolicy),
   ];
@@ -179,8 +144,6 @@ export async function createEmailHarnessToolHost(
     tools.push(mailboxSupplierContextRead);
   if (dependency.kind === "case_context_collection_evidence")
     tools.push(mailboxEvidenceRead);
-  // An eval turn reads a reviewed scenario, not a customer's mail, so it
-  // reads no order.
   if (
     input.responsePolicy !== "correction_learning" &&
     dependency.kind === "source_only" &&
@@ -378,15 +341,10 @@ export async function createEmailHarnessToolHost(
       statement,
       check: readLearningCheck(inputJson),
     };
-    // The host stores the candidate after the turn, and only for a sender
-    // that the shop linked as a supplier. So the answer does not say
-    // "recorded".
     return authorizedRead(
       "Memory candidate selected. After this turn, Kiji Pantry records it for operator review only if the sender is a supplier that the shop linked. For another sender it is not recorded. It is not in use.",
     );
   };
-  // What each tool of the mailbox agent does. The executor of
-  // agent-tools/catalog selects the tool and calls its service.
   const services: MailboxAgentToolServices = {
     readCase: async () => {
       const read = await readEmailCase(
@@ -429,8 +387,6 @@ export async function createEmailHarnessToolHost(
       );
     },
     stageSupplierBill: async (inputJson) => {
-      // An eval turn reads a reviewed scenario, and a turn with evidence of
-      // other mail stages nothing: only the turn's own mail goes to the books.
       if (input.fixture !== undefined || dependency.kind !== "source_only")
         return authorizedRead(
           "This turn cannot put a bill in the books.",
@@ -538,7 +494,6 @@ export async function createEmailHarnessToolHost(
     services: { mailbox_agent: services },
     claimCapability: refuseCapabilityClaim,
     profile: {
-      // A service returns the host's own result, also for a refusal.
       envelope: {
         success: async (value) => value as AuthorizedHarnessToolResult,
         failure: (detail) => authorizedRead(detail, "failed"),
@@ -567,8 +522,6 @@ export async function createEmailHarnessToolHost(
         inputJson,
         "",
       );
-      // Evidence that a person selected for this issue is observed before the
-      // model reads a result that depends on it.
       if (
         result.status === "failed" ||
         input.informationFlow.dependency.kind === "source_only"
@@ -587,7 +540,6 @@ export async function createEmailHarnessToolHost(
   };
 }
 
-/** No tool of this host claims a capability: the turn holds its authority. */
 async function refuseCapabilityClaim(): ReturnType<HarnessCapabilityClaim> {
   return {
     ok: false,
@@ -610,7 +562,6 @@ function selectionMessageId(
   return selection.source.reference;
 }
 
-/** The tools that each response policy gives, in the order of the model. */
 function mailboxAgentTools(
   policy: EmailResponsePolicy,
 ): readonly AnyRegisteredTool[] {
@@ -667,10 +618,6 @@ function readMemoryStatement(inputJson: string): string | null {
     : null;
 }
 
-/**
- * The test message a Memory proposal carries, or null. A missing or unusable
- * one does not refuse the proposal: the fact is still proposed without it.
- */
 function readLearningCheck(inputJson: string): EmailLearningCheck | null {
   let parsed: unknown;
   try {
@@ -700,7 +647,6 @@ function readLearningCheck(inputJson: string): EmailLearningCheck | null {
     : null;
 }
 
-/** The citations of a reply for approval. Pantry verifies them later. */
 function readReplyCitations(
   inputJson: string,
 ): ReturnType<typeof parseReplyCitations> {
@@ -862,11 +808,9 @@ async function readEmailAttachment(
   return authorizedRead(new TextDecoder().decode(bytes.value.bytes));
 }
 
-/** The message and the attachment that a tool call names, or null. */
 function readAttachmentIds(inputJson: string): Readonly<{
   messageId: string;
   attachmentId: string;
-  /** The supplier that a bill names, when the tool has one. */
   supplier: string | null;
 }> | null {
   let parsed: unknown;

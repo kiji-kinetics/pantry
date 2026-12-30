@@ -2,7 +2,6 @@ import type { StoredConversation } from "@kiji-kinetics/conversation/chat/store"
 
 declare const stored: StoredConversation;
 
-// A wire projection cannot construct a durable conversation without its address.
 // @ts-expect-error StoredConversation requires the persisted Actor identity.
 const missingAddress: StoredConversation = {
   conversation: stored.conversation,

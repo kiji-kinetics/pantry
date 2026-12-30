@@ -25,16 +25,6 @@ import {
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
-/**
- * A follow-up outlives an Access change, and not its requester.
- *
- * An operator asks Pantry to check the dough in 40 minutes, and the agent
- * schedules a follow-up. Before it is due, the owner changes Access, which
- * advances the Organisation's configuration version. At its time the
- * follow-up still runs once, for the same person, and answers in the thread.
- * In a second thread the operator asks for another follow-up and then leaves
- * the Organisation: at its time no turn runs and the thread gets nothing.
- */
 it(
   "runs a follow-up after an Access change and drops it when its requester leaves",
   followUpAuthorityJourney,
@@ -67,7 +57,6 @@ async function followUpAuthorityJourney(test: TestContext): Promise<void> {
     slack.handler,
   );
 
-  // 1. The agent schedules a follow-up, then the owner changes Access.
   await postMention(
     "Ev_AUTHORITY_DOUGH",
     ROOT_TS,
@@ -83,7 +72,6 @@ async function followUpAuthorityJourney(test: TestContext): Promise<void> {
   );
   expect(await configurationVersion()).toBeGreaterThan(versionBefore);
 
-  // 2. At its time the follow-up runs once, for the same person.
   await runInDurableObject(connector, makeFollowUpsDue);
   await runAlarmHandler(connector);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
@@ -92,7 +80,6 @@ async function followUpAuthorityJourney(test: TestContext): Promise<void> {
     { thread: ROOT_TS, text: ANSWERS.scheduledDough },
     { thread: ROOT_TS, text: ANSWERS.followedUp },
   ]);
-  // The Connector settles the work after the reply is visible in Slack.
   await expect
     .poll(() => runInDurableObject(connector, readFollowUps), {
       timeout: 30_000,
@@ -101,7 +88,6 @@ async function followUpAuthorityJourney(test: TestContext): Promise<void> {
       { eventId: expect.any(String), dueAt: null, outcome: "completed" },
     ]);
 
-  // 3. A follow-up whose requester left runs no turn and posts nothing.
   await postMention(
     "Ev_AUTHORITY_OVEN",
     SECOND_ROOT_TS,
@@ -165,8 +151,6 @@ async function replyToModel(
         "follow_up_dough_scheduled",
       );
     case 3: {
-      // The Access change gives the person a new Session, so the note of the
-      // earlier call is not in its history. The person's request is.
       const input = JSON.stringify(body);
       expect(input).toContain(SLACK_FOLLOW_UP_TEXT);
       expect(input).toContain("check the dough in 40 minutes");
@@ -186,7 +170,6 @@ async function replyToModel(
   }
 }
 
-/** The version that a Slack requester's authority is pinned to. */
 async function configurationVersion(): Promise<number> {
   const row = await fixtureDatabase()
     .prepare(

@@ -1,15 +1,3 @@
-/**
- * The standalone shop site, such as shop.kiji.sh, and the QR order pages at
- * `<MENU_HOST>/<shop name>/` (Plan 40B phase 2). The Worker passes
- * `/v1/*` and `/health` to the Commerce Worker through a service binding,
- * so the page calls Commerce on its own origin, like any operator's site.
- *
- * On the order page host the Worker asks Commerce which storefront the
- * first path segment names. A name that no shop holds answers 404. The page
- * learns its storefront from a meta tag that the Worker adds. Every shop
- * shares the order page host, so the Worker passes on only the buyer routes
- * of a storefront: no admin route and no other Commerce route.
- */
 type ServiceBinding = Readonly<{
   fetch(request: Request): Promise<Response>;
 }>;
@@ -17,7 +5,6 @@ type ServiceBinding = Readonly<{
 type Env = Readonly<{
   COMMERCE: ServiceBinding;
   ASSETS: ServiceBinding;
-  /** The order page host, `menu.kiji.sh` in production. */
   MENU_HOST?: string;
 }>;
 
@@ -41,11 +28,8 @@ declare class HTMLRewriter {
   transform(response: Response): Response;
 }
 
-/** The meta tag that names the page's storefront; the page reads it. */
 const SHOP_META_NAME = "commerce-shop";
 
-// A name keeps its storefront for good, so a short cache only delays a new
-// name; a missing name is cached for less time.
 const FOUND_SECONDS = 60;
 const MISSING_SECONDS = 10;
 const CACHE_LIMIT = 500;
@@ -54,13 +38,8 @@ const shopNames = new Map<
   Readonly<{ shop: ShopName | null; expiresAt: number }>
 >();
 
-/** The buyer routes of one storefront, which an order page calls. */
 const BUYER_ROUTE = /^\/v1\/public\/merchants\/[^/]+\/storefronts\/[^/]+\//u;
 
-/**
- * The folders of the built site beside the shop pages. The commerce engine
- * reserves these names, so no shop takes one.
- */
 const SITE_FOLDERS: ReadonlySet<string> = new Set(["assets", "products"]);
 
 export default {
@@ -84,7 +63,6 @@ async function orderPageResponse(
       ? env.COMMERCE.fetch(request)
       : jsonResponse(404, { message: "Route not found" });
   const segment = url.pathname.split("/")[1] ?? "";
-  // A built file: a site folder, or a file such as /favicon.svg.
   if (SITE_FOLDERS.has(segment) || segment.includes("."))
     return builtFile(request, env);
   if (segment.length === 0) return missingShop();
@@ -97,8 +75,6 @@ async function orderPageResponse(
     });
   }
   if (shop === null) return missingShop();
-  // An earlier name, a name in capitals, a path with no final slash or a
-  // deeper path moves to the shop's page; the query stays.
   const page = `/${shop.currentName}/`;
   if (url.pathname !== page) {
     const moved = new URL(url);
@@ -109,10 +85,6 @@ async function orderPageResponse(
   return withShopMeta(await env.ASSETS.fetch(index), shop);
 }
 
-/**
- * A built file of the site. For a missing file the assets answer with the
- * shop site's page, which is no order page: the Worker answers 404.
- */
 async function builtFile(request: Request, env: Env): Promise<Response> {
   const response = await env.ASSETS.fetch(request);
   return (response.headers.get("content-type") ?? "").startsWith("text/html")
@@ -135,7 +107,6 @@ async function lookUpShop(env: Env, name: string): Promise<ShopName | null> {
       `https://commerce.internal/v1/public/shop-names/${encodeURIComponent(name)}`,
     ),
   );
-  // A Commerce failure is not an answer about the name: it is not cached.
   if (response.status !== 200 && response.status !== 404)
     throw new Error(`Shop name lookup answered ${response.status}`);
   const shop =

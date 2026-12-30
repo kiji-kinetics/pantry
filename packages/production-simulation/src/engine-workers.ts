@@ -17,10 +17,6 @@ export {
   validWorkerTravelReplacement,
 };
 
-/**
- * Candidate order is policy. The engine measures no distance: a scenario that
- * wants a choice by place gives it as `preference`, in its order.
- */
 export function availableWorker(
   draft: Draft,
   executor: Variant<TaskExecutor, "attended">,
@@ -53,7 +49,6 @@ function freeWorker(
   return { ...worker, position: worker.position };
 }
 
-/** Called only after all task blockers clear, alongside its other claims. */
 export function assignWorker(
   draft: Draft,
   time: LogicalTime,
@@ -111,7 +106,6 @@ export function assignWorker(
   return arrivesAt;
 }
 
-/** Completion leaves the worker at the task endpoint for the next dispatch. */
 export function finishWorker(
   draft: Draft,
   time: LogicalTime,
@@ -120,10 +114,6 @@ export function finishWorker(
   releaseWorker(draft, time, task, finishOf);
 }
 
-/**
- * A worker whose task ended before its work: at the task's start if the worker
- * arrived there, else where the worker came from.
- */
 export function cancelWorker(
   draft: Draft,
   time: LogicalTime,
@@ -139,7 +129,6 @@ function stopOf(time: LogicalTime, assignment: WorkerAssignment): LocationId {
   return time >= assignment.arrivesAt ? assignment.start : assignment.from;
 }
 
-/** Ends the assignment of the worker of `task`; the worker waits at `place`. */
 function releaseWorker(
   draft: Draft,
   time: LogicalTime,

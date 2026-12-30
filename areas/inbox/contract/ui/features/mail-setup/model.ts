@@ -21,30 +21,18 @@ const HINT_TEXT = defineMessages({
   },
 });
 
-/** What the page knows of a mailbox's setup. */
 export type MailboxSetupState =
-  /** The person cannot change the mailbox, so the page reads no setup. */
   | Readonly<{ kind: "absent" }>
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "ready"; plan: MailboxSetupPlan }>;
 
-/**
- * The review whose terms the person must accept before new mail goes to the
- * model, or null when no acceptance is asked.
- */
 export function mailboxModelConsent(
   plan: MailboxSetupPlan,
 ): MailboxModelReview | null {
   return plan.model.kind === "consent_needed" ? plan.model.review : null;
 }
 
-/**
- * Turn on makes every change that the setup names and turns the mailbox on,
- * in one press. Only the AI model can hold it back: Kiji must have reviewed
- * it for email, and the person accepts its data terms with the checkbox.
- * `accepted` is the review that the checkbox accepted, if any.
- */
 export function mailboxCanTurnOn(
   plan: MailboxSetupPlan,
   accepted: MailboxModelReview | null,
@@ -60,7 +48,6 @@ export function mailboxCanTurnOn(
   }
 }
 
-/** The checkbox accepted this review, and not an earlier one. */
 export function sameModelReview(
   left: MailboxModelReview,
   right: MailboxModelReview,
@@ -74,10 +61,6 @@ export function sameModelReview(
   );
 }
 
-/**
- * The sentence under Turn on: what a press does, or what holds it back. The
- * caller passes the Portal's language.
- */
 export function turnOnHint(plan: MailboxSetupPlan, language: Language): string {
   const text = HINT_TEXT[language];
   switch (plan.model.kind) {

@@ -8,17 +8,6 @@ import {
   jsonSchema,
 } from "@kiji-kinetics/agent-tools/define-tool";
 
-/**
- * The tools of the WhatsApp agent: read the exact admitted Case, return one
- * text proposal, or ask a human to take over. There is no send tool, no
- * recipient argument, no template, no Graph API client, and no provider
- * credential in these tools. The customer's own words are evidence in the
- * read result and cannot select a destination or approve anything.
- *
- * Only the host `whatsapp_support` offers them. Each service gets the input
- * text of the call and returns the text for the model; it throws
- * `ToolRequestError` for a refusal.
- */
 export type WhatsAppAgentToolServices = {
   readonly readCase: () => string;
   readonly proposeReply: (inputJson: string) => string;
@@ -104,11 +93,6 @@ const whatsAppHandoffRequest = defineWhatsAppAgentTool({
       : async (inputJson) => requestHandoff(inputJson),
 });
 
-/**
- * The registry of the WhatsApp agent host: its tools, in the order that the
- * model gets. No tool of it is in `TOOLS` of `agent-tools/registry.ts`, so a
- * Portal chat or Slack turn never sees one.
- */
 export const WHATSAPP_AGENT_TOOL_REGISTRY = createToolRegistry([
   whatsAppCaseRead,
   whatsAppReplyPropose,

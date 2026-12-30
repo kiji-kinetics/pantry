@@ -1,7 +1,3 @@
-// Kitchen Costs & margins (Plan 86): supplier pack prices and 7-day bulk
-// tiers in Commerce's purchasing preset, deterministic batch and margin math
-// across the 24 shop.kiji.sh products, 30-day measured waste comparison,
-// HTTP control plane role and revision fencing, and Portal chat agent parity.
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
@@ -177,7 +173,6 @@ type Journey = {
 
 const FIFO = { applyBulkTiers: false, lotCostBasis: "fifo_lot" };
 
-/** One read of the costs: the saved plan, with the "what if" of the script. */
 function costsRead(whatIf: () => Readonly<Record<string, unknown>>): Script {
   return {
     tool: "costs_read",
@@ -323,9 +318,6 @@ it(
 
     await includeStorefrontTax(native, storefront, MERCHANT_ID, 800);
 
-    // Record real production batch reject loss (24 planned -> 22 actual) and
-    // 3 units of showcase spoilage on Black sesame financier so measuredWaste
-    // reflects genuine 30-day shop movements.
     const sesameItem = PATISSERIE_ITEMS.find(
       (entry) => entry.slug === "financier_black_sesame",
     );
@@ -340,7 +332,6 @@ it(
     const sesameRecipeId = patisserieRecipeId(sesameItem);
     await recordPlainFinancierBatchAndWaste(native, sesameRecipeId, now);
 
-    // Attach a photo on the Products endpoint so Costs & margins reads the same image URL.
     const photoForm = new FormData();
     photoForm.set("productId", sesameProductId);
     photoForm.set("expectedPhotoRevision", "0");
@@ -366,8 +357,6 @@ it(
     );
     expect(photoAdded.status, await photoAdded.clone().text()).toBe(200);
 
-    // 1. Portal HTTP GET /commerce/costs: owner and viewer read the full model;
-    //    un-admitted outsider is refused.
     const outsiderRead = await fetchCosts(outsider, paths.organisation, "GET");
     expect([401, 403, 404]).toContain(outsiderRead.status);
 
@@ -414,7 +403,6 @@ it(
       initialOverview.measuredWaste.measuredShelfWastePct ?? 0,
     ).toBeGreaterThan(0);
 
-    // 2. Deterministic batch rounding, 7-day bulk tier unlock, waste & tax math.
     const plainProduct = initialOverview.products.find(
       (product) => product.productId === sesameProductId,
     );
@@ -457,16 +445,13 @@ it(
     );
     expect(plainRow.imageUrl).toBe(plainProduct.imageUrl);
     expect(espressoRow.imageUrl).toBeNull();
-    // Plain financier yields 24/batch -> 25 daily demand requires 2 whole batches (48 units).
     expect(plainRow.batchYield).toBe(24);
     expect(plainRow.batchesPerDay).toBe(2);
     expect(plainRow.producedUnits).toBe(48);
-    // 8% included consumption tax on ¥300 extracts ¥22 tax -> ¥278 net ex-tax sale.
     expect(plainRow.grossPriceMinor).toBe(300);
     expect(plainRow.includedTaxMinor).toBe(22);
     expect(plainRow.netExTaxPriceMinor).toBe(278);
 
-    // Forward BOM wholesale cost chain connects supplier packs -> recipe batch -> unit COGS.
     expect(plainRow.recipeRevision).toBeGreaterThanOrEqual(1);
     expect(plainRow.bomLines.length).toBeGreaterThan(0);
     const plainBomSum = plainRow.bomLines.reduce(
@@ -484,7 +469,6 @@ it(
     });
     expect(plainButterLine?.activePackPriceMinor ?? 0).toBeGreaterThan(0);
 
-    // Reverse supply coverage & downstream SKU margin impact connect stock -> 7d burn -> SKUs.
     const butterUsageInitial = withBulk.supplies.find(
       (supply) => supply.inventoryItemId === "inventory_cultured_butter",
     );
@@ -499,13 +483,11 @@ it(
       ),
     ).toBe(true);
 
-    // Prepared drink scales 1-to-1 per order, plus prep reject allowance when non-zero.
     expect(espressoRow.fulfillmentKind).toBe("prepared");
     expect(espressoRow.dailyTargetUnits).toBe(19);
     expect(espressoRow.batchesPerDay).toBe(19);
     expect(espressoRow.producedUnits).toBeGreaterThan(19);
 
-    // 7-day bulk tiers unlock across shared patisserie supplies and lower daily spend.
     const supplySpendWithBulk =
       withBulk.summary.dailyIngredientSpendMinor +
       withBulk.summary.dailyPackagingSpendMinor;
@@ -519,9 +501,6 @@ it(
       withoutBulk.summary.dailyNetContributionMinor,
     );
 
-    // 3. One pack price as a person saves it, the operation supply_cost.save:
-    //    viewer refusal, unit check, idempotent replay, live batch cost
-    //    propagation, and stale revision 409.
     const butterBefore = initialOverview.items.find(
       (item) => item.id === "inventory_cultured_butter",
     );
@@ -606,8 +585,6 @@ it(
     );
     expect(replayedSave.status).toBe(200);
     expect(await replayedSave.json()).toEqual(firstSaveJson);
-    // The same terms with a new press write nothing: the item keeps its
-    // revision.
     const sameAgain = await savePack(author, butterBody);
     expect(await sameAgain.json()).toMatchObject({
       outcome: { entryRevision: butterBefore.costTerms.entryRevision + 1 },
@@ -637,12 +614,8 @@ it(
     expect(plainRowAfterButter?.allInUnitCostMinor ?? 0).toBeGreaterThan(
       plainUnitCostBefore,
     );
-    // Live offer price stays untouched.
     expect(plainRowAfterButter?.grossPriceMinor).toBe(300);
 
-    // 3b. Phase 2 spreadsheet save_sheet: Margin % -> Price ¥ back-solve, live Offer
-    //     price writes, regional D1 Labor/Rent/Mon-Sun plan writes, supply writes,
-    //     idempotent replay, stale Offer & Plan 409 fencing, and operator vs owner role separation.
     if (plainRowAfterButter === undefined) {
       throw new Error("Missing plain row after butter update");
     }
@@ -781,8 +754,6 @@ it(
       sevenDayUnits: 210,
       dailyTargetUnits: 30,
     });
-    // Back-solved price achieves >= 45% net margin (before sesame +120 pack bump it was exact;
-    // with 6% spoilage override instead of 8.33% default, net margin stays above 44%).
     expect(plainWeeklyRow?.netMarginPct ?? 0).toBeGreaterThan(44);
     expect(weeklySheetCalc.summary.dailyLaborMinor).toBe(16_000);
     expect(weeklySheetCalc.summary.dailyRentMinor).toBe(11_000);
@@ -793,7 +764,6 @@ it(
     );
     expect(weeklySheetCalc.summary.breakEvenUnitsPerDay ?? 0).toBeGreaterThan(0);
 
-    // Stale expectedPlanRevision and stale expectedOfferRevision each refuse with 409.
     const stalePlanHttp = await fetchCosts(author, paths.organisation, "POST", {
       kind: "save_sheet",
       merchantRevision: afterSheetOverview.merchantRevision,
@@ -832,8 +802,6 @@ it(
       error: "stale_resource_revision",
     });
 
-    // Operator role separation: operator reads canEditPrices: false, is refused on
-    // priceWrites (403), and saves Labor/Rent/Mon-Sun planWrite (200, planRevision: 2).
     const scopeForRoles = await requireOrganisationExecutionScope(
       env,
       fixture.organisationId,
@@ -915,9 +883,6 @@ it(
         .run();
     }
 
-    // 4. Portal chat agent parity: costs_read, supply_cost_save, and costs_plan_save
-    //    with prompts, a card with the values of today for each save, one
-    //    activity line each, concurrency refusal, and viewer refusal.
     const beforeAgentOverview = await readPortalCosts(
       author,
       paths.organisation,
@@ -976,7 +941,6 @@ it(
     network.use(
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        // The turn that tells the agent the end of a card answers in words.
         answeringApprovalFollowUps(replyToModel.bind(null, journey)),
       ),
     );
@@ -988,7 +952,6 @@ it(
 
     await chatThrough(fixture, author, "GETREADY", {});
 
-    // 4a. costs_read gives the page of the person who asks, with no prompt.
     await chatDirect(fixture, author, "READCOSTS");
     const agentBaselineText = lastOutput("READCOSTS");
     expect(agentBaselineText).not.toContain("Output truncated");
@@ -999,7 +962,6 @@ it(
     expect(agentBaselineText).toContain("breakEvenUnitsPerDay");
     expect(agentBaselineText).toContain("weekUnits");
 
-    // 4b. Scenario what-if costs_read runs without prompts and mutates nothing.
     const stockBeforeWhatIf = await native.readStockSnapshot(MERCHANT_ID);
     if (!stockBeforeWhatIf.ok) {throw new Error("Snapshot unavailable");}
     await chatDirect(fixture, author, "WEEKENDCOSTS");
@@ -1043,8 +1005,6 @@ it(
     expect(typeof weekendButter?.usedInProductCount).toBe("number");
     expect(Number(weekendButter?.usedInProductCount ?? 0)).toBeGreaterThan(0);
     expect(typeof weekendButter?.daysOfSupply).toBe("number");
-    // A what-if inside the documented limits keeps its values: the agent's
-    // margins use a 60% prep reject rate and a 4,000 bps channel fee.
     await chatDirect(fixture, author, "RUSHCOSTS");
     const rushFirst: unknown = JSON.parse(lastOutput("RUSHCOSTS"));
     const rushParsed: unknown =
@@ -1062,9 +1022,6 @@ it(
       stockBeforeWhatIf.value.commerce.merchantRevision,
     );
 
-    // 4c. supply_cost_save asks once for capability. The save then waits on a
-    //     card with the price of today and the new price, and nothing is saved
-    //     before the person allows it. The agent does not ask a second time.
     const savePrompt = await chatThrough(fixture, author, "SAVESUPPLYCOST", {});
     expect(lastOutput("SAVESUPPLYCOST")).toContain("operation_staged");
     const [packCard] = await waitingOperations(fixture, author);
@@ -1084,7 +1041,6 @@ it(
       )?.costTerms?.entryRevision,
     ).toBe(almondBefore.costTerms.entryRevision);
 
-    // The answer has the revision that the next save of the item needs.
     const packSaved = await allowWaitingOperation(
       fixture,
       author,
@@ -1108,8 +1064,6 @@ it(
       notes: "Agent updated Marcona almond contract",
     });
 
-    // 4d. Stale expectedEntryRevision and incompatible unit are refused in prose,
-    //     and nobody gets a card for them.
     journey.staleArgs = {
       ...baseAlmondSaveArgs,
       packPriceMinor: 2_900,
@@ -1128,9 +1082,6 @@ it(
     expect(lastOutput("WRONGUNITSUPPLYCOST")).toContain("not compatible");
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // 4d-2. costs_plan_save waits on a card before it changes D1, commits
-    //       revision 3 once allowed, preserves untouched product plans and
-    //       dailyRentMinor, and refuses a stale revision.
     const planChat = await chatDirect(fixture, author, "SAVECOSTSPLAN");
     expect(lastOutput("SAVECOSTSPLAN")).toContain("operation_staged");
     expect((await waitingOperations(fixture, author))[0]?.facts).toEqual(
@@ -1146,8 +1097,6 @@ it(
       (await readPortalCosts(author, paths.organisation)).costPlan.revision,
     ).toBe(2);
 
-    // A person has the sheet open while the person allows the plan. The save
-    // tells the open tab, so that it reads the saved plan again.
     const saveWatcher = new CostsSheetRoomClient(
       await openSocket(
         `https://localhost${paths.organisation}/commerce/costs/sheet/socket?${COLLABORATION_SIGNALS_QUERY}=1`,
@@ -1197,9 +1146,6 @@ it(
       (await readPortalCosts(author, paths.organisation)).costPlan.revision,
     ).toBe(3);
 
-    // 4e. A viewer cannot start a Portal chat (404), and an operator demoted
-    //     to viewer mid-turn loses live turn authority before supply_cost_save
-    //     can mutate pack prices or write a receipt.
     const viewerConvId = newConversationId();
     await createConversation(viewer, viewerConvId, fixture.route);
     const viewerChatAttempt = await post(viewer, paths.chat, {
@@ -1226,7 +1172,6 @@ it(
       packPriceMinor: 3_100,
       notes: "Should never apply after viewer demotion",
     };
-    // The last owner of an Organisation keeps the role, so a second one joins.
     const secondOwner = await joinMember(
       fixture.organisationId,
       "costs-second-owner",
@@ -1263,11 +1208,6 @@ it(
       packPriceMinor: 2_650,
     });
 
-    // 5. Plan 86 Phase 3 Full Multiplayer: hibernatable WebSocket Yjs room,
-    //    Origin & outsider refusal, viewer read-only enforcement, Figma live
-    //    pointers & colored cell focus borders, concurrent cell merge, chat
-    //    agent costs_sheet_edit as one operation with one card, Save changes
-    //    partial settlement + meta:savedAt, and Reset.
     const sheetHttpUrl = `https://localhost${paths.organisation}/commerce/costs/sheet`;
     const sheetSocketUrl = `${sheetHttpUrl}/socket`;
     const sheetResetUrl = `${sheetHttpUrl}/reset`;
@@ -1317,9 +1257,6 @@ it(
       });
       await expectPong(authorRoom.socket);
 
-      // A viewer who claims to edit a cell still shows to the others as
-      // viewing, with no cell. Its pointer follows the claim on the same
-      // socket, so the room has read the claim when the pointer shows.
       viewerRoom.sendPresence("editing", {
         sheet: "supplies",
         cellKey: OVERHEAD_LABOR_CELL_KEY,
@@ -1335,7 +1272,6 @@ it(
         null,
       ]);
 
-      // Concurrent Yjs cell edits from two teammates merge without conflict.
       const authorPriceKey = productPriceCellKey(plainProduct.productId);
       const reviewerDayKey = productDayCellKey(espressoProduct.productId, 5);
       const butterPackPriceKey = supplyFieldCellKey(
@@ -1384,8 +1320,6 @@ it(
         },
       });
 
-      // The chat agent's costs_sheet_edit is one operation: in the private chat
-      // it waits on one card, and the room has each cell after the allow.
       const plainSpoilKey = productSpoilCellKey(plainProduct.productId);
       const plainCogsKey = productCogsCellKey(plainProduct.productId);
       const plainWasteKey = productWasteCellKey(plainProduct.productId);
@@ -1397,7 +1331,6 @@ it(
         espressoProduct.productId,
         "price",
       );
-      // The agent also takes 10% off the butter of one batch (Plan 109).
       const butterId = "inventory_cultured_butter";
       const plainRecipe = initialOverview.recipes.find((recipe) => recipe.recipeId === plainRow.recipeId);
       const butterQuantity = plainRecipe?.inputs.find((input) => input.inventoryItemId === butterId)?.quantity;
@@ -1407,7 +1340,6 @@ it(
       const lessButter = { ...butterQuantity, amount: Math.round(butterQuantity.amount * 0.9) };
       const lessButterText = String(lessButter.amount / 10 ** lessButter.scale);
       const plainButterKey = recipeInputCellKey(plainRecipe.recipeId, butterId);
-      // The agent also says that sales of this product fall a lot with the price.
       const plainSensitivityKey = productSensitivityCellKey(plainProduct.productId);
       journey.editSheetArgs = {
         changes: [
@@ -1463,15 +1395,10 @@ it(
         await expect.poll(() => room.cells()).toEqual(expectedAfterAgentCells);
       }
 
-      // costs_read surfaces non-empty draftCells from the multiplayer room.
       await chatDirect(fixture, author, "READCOSTS");
       expect(lastOutput("READCOSTS")).toContain("draftCells");
       expect(lastOutput("READCOSTS")).toContain(OVERHEAD_RENT_CELL_KEY);
 
-      // Authoritative Save changes commits Offer price + D1 cost plan (including
-      // COGS/Waste overrides and `=...` formulas) + supply pack price,
-      // clears committed draft cells across open sockets, preserves scenario:channelFeeBps,
-      // and stamps meta:savedAt so remote tabs reload baseline overview.
       const preSettleOverview = await readPortalCosts(
         author,
         paths.organisation,
@@ -1558,8 +1485,6 @@ it(
         await settleSaveResp.clone().text(),
       ).toBe(200);
 
-      // Verify persisted regional D1 overrides & Excel-style formulas evaluate in calculateBakeryCostsAndMargins,
-      // and verify two-way solvers (Unit net -> Price, Net / day -> Units / d).
       const postSettleOverview = await readPortalCosts(
         author,
         paths.organisation,
@@ -1600,14 +1525,12 @@ it(
         "= CEIL(COGS / (1 - 65% - TAX_RATE - FEE_RATE))",
       );
       expect(postEspressoRow.netMarginPct).toBeGreaterThanOrEqual(62);
-      // The recipe has a new revision with less butter, and the page costs it.
       expect(
         postSettleOverview.recipes.find((recipe) => recipe.recipeId === plainRecipe.recipeId)?.revision,
       ).toBe(plainRecipe.revision + 1);
       expect(
         postPlainRow.bomLines.find((line) => line.inventoryItemId === butterId)?.quantityPerBatch,
       ).toBe(lessButter.amount / 10 ** lessButter.scale);
-      // A second save from the old revision is refused and changes nothing.
       const staleRecipeSave = await fetchCosts(author, paths.organisation, "POST", {
         kind: "save_sheet",
         merchantRevision: postSettleOverview.merchantRevision,
@@ -1656,7 +1579,6 @@ it(
           });
       }
 
-      // Reset route refuses viewer (404) and clears remaining scenario draft cells for editors.
       const viewerReset = await exports.default.fetch(sheetResetUrl, {
         method: "POST",
         headers: commerceHeaders(viewer.session),
@@ -1678,7 +1600,6 @@ it(
           .toEqual([META_SAVED_AT_CELL_KEY]);
       }
 
-      // Viewer cannot mutate the shared Yjs workbook over WebSocket.
       viewerRoomRefusal = await viewerRoom.refused(
         "viewer-forbidden-edit",
         viewerRoom.setCells([
@@ -1712,8 +1633,6 @@ it(
       ]);
     }
 
-    // 6. Phase 5: Lot costs from purchase invoices (the operation lot_cost.save, save_sheet lotWrites,
-    //    FIFO & weighted-average lot valuation, and chat agent lot_cost_save + costs_read).
     const stockForLots = await native.readStockSnapshot(MERCHANT_ID);
     if (!stockForLots.ok) {
       throw new Error("Stock snapshot for lot costs unavailable");
@@ -1775,7 +1694,6 @@ it(
     expect(butterLot1.invoiceCost).toBeNull();
     expect(butterLot2.invoiceCost).toBeNull();
 
-    // Save Lot 1 purchase invoice cost as a person does: ¥1,350 for 450g (3.00 ¥/g).
     const saveLot = (invoice: unknown, idempotencyKey?: string) =>
       saveCost(
         author,
@@ -1802,15 +1720,12 @@ it(
       outcome: { lotId: butterLot1.id, revision: 1 },
     });
 
-    // The same cost with a new press and expectedRevision: null writes
-    // nothing, and answers 200 with revision 1.
     const lot1ReplayResp = await saveLot(lot1SavePayload);
     expect(lot1ReplayResp.status).toBe(200);
     expect(await lot1ReplayResp.json()).toMatchObject({
       outcome: { revision: 1 },
     });
 
-    // Stale expectedRevision: null with different invoiceTotalMinor returns 409.
     const lot1StaleResp = await saveLot({
       ...lot1SavePayload,
       invoiceTotalMinor: 1_500,
@@ -1820,9 +1735,6 @@ it(
       error: "lot_cost_changed",
     });
 
-    // A lot invoice needs a supplier invoice reference of 1 to 120 characters
-    // and a supplier id of at most 128. Any other value is refused with the
-    // field in the reason, and nothing is stored.
     for (const [refused, change, error] of [
       ["no reference", { invoiceReference: null }, "operation_input_invalid"],
       ["an empty reference", { invoiceReference: "  " }, "lot_cost_invalid"],
@@ -1854,7 +1766,6 @@ it(
       )?.invoiceCost,
     ).toBeNull();
 
-    // Save Lot 2 purchase invoice cost via HTTP save_sheet lotWrites: ¥1,800 for 450g (4.00 ¥/g).
     const lot2SheetResp = await fetchCosts(author, paths.organisation, "POST", {
       kind: "save_sheet",
       merchantRevision: overviewBeforeLotInvoices.merchantRevision,
@@ -1952,7 +1863,6 @@ it(
     expect(butterWeighted?.weightedEquivalentPackPriceMinor).toBeGreaterThan(1_350);
     expect(butterWeighted?.lotCostVariancePct).not.toBeNull();
 
-    // Active weekly demand with FIFO lot invoices propagates lot basis into BOM lines & 7d variance impact.
     const fifoActiveDemandCalc = calculateBakeryCostsAndMargins({
       overview: overviewWithLotInvoices,
       demandMode: "weekly",
@@ -1975,8 +1885,6 @@ it(
       )?.costSource,
     ).toBe("fifo_lot");
 
-    // Chat agent lot_cost_save (waits on a card, commits revision 2 after the
-    // allow, refuses stale) and costs_read with lotCostBasis: "fifo_lot".
     journey.saveLotArgs = {
       lotId: butterLot1.id,
       inventoryItemId: "inventory_cultured_butter",
@@ -2013,8 +1921,6 @@ it(
     expect(lastOutput("STALELOTCOST")).toContain("changed after you read it");
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // The agent's save of a supplier id longer than the lot table holds is
-    // refused before any write, with the limit in the reason.
     journey.longLotArgs = {
       ...journey.saveLotArgs,
       expectedRevision: 2,
@@ -2031,9 +1937,6 @@ it(
     expect(fifoAgentText).toContain("lot_butter_invoice_2");
     expect(fifoAgentText).toContain("weeklyLotVarianceImpactMinor");
 
-    // 7. Plan vs Actuals & Margin Variance Bridge (Phase 7):
-    //    Before buyer orders exist, comparisonMode is "costs_and_waste_only"
-    //    attributing butter invoice hikes and financier batch/shelf waste cleanly.
     const overviewBeforeOrders = await readPortalCosts(
       author,
       paths.organisation,
@@ -2051,8 +1954,6 @@ it(
       preOrderActuals.drivers.some((driver) => driver.kind === "product_waste"),
     ).toBe(true);
 
-    //    Place paid buyer pickup orders on storefront_cafe and record a real
-    //    ceremonial matcha bar over-portion/spill waste movement.
     const matchaLatteItem = PATISSERIE_ITEMS.find(
       (entry) => entry.title === "Matcha latte",
     );
@@ -2148,8 +2049,6 @@ it(
       ),
     ).toBe(true);
 
-    //    Chat agent costs_read({ actualsWindowDays: 7 }) gives the margin bridge
-    //    and its rows.
     await chatDirect(fixture, author, "ACTUALSCOSTS");
     const actualsAgentText = lastOutput("ACTUALSCOSTS");
     expect(actualsAgentText).not.toContain("Output truncated");
@@ -2158,8 +2057,6 @@ it(
     expect(actualsAgentText).toContain("lot_invoice:inventory_cultured_butter");
     expect(actualsAgentText).toContain(matchaLatteProductId);
 
-    // 8. Plan 86 Phase 8 (Layer 3): 12-week rolling P&L, cash runway, step labor,
-    //    organic peak bulk-tier unlocks, supplier payment terms, and capex payback.
     const forecastHoliday = calculateBakery12WeekForecast({
       overview: overviewWithActuals,
       forecastPlan: {
@@ -2186,7 +2083,6 @@ it(
     );
     expect(forecastHoliday.weeks[0]?.capexCashOutMinor).toBe(600_000);
     expect(forecastHoliday.weeks[1]?.capexCashOutMinor).toBe(0);
-    // Monthly rent settles on W3 (w=2), W7 (w=6), W11 (w=10) totalling 12w accrual rent.
     expect(forecastHoliday.weeks[0]?.rentCashOutMinor).toBe(0);
     expect(forecastHoliday.weeks[2]?.rentCashOutMinor).toBeGreaterThan(0);
     const totalRentCashPaid = forecastHoliday.weeks.reduce(
@@ -2216,7 +2112,6 @@ it(
     );
     expect(forecastCod.summary.endingPayablesBalanceMinor).toBe(0);
 
-    //    8b. Multiplayer CRDT sync for forecast cells + HTTP save_sheet persistence & settlement.
     const ownerForecastRoom = new CostsSheetRoomClient(
       await openSocket(
         `https://localhost${paths.organisation}/commerce/costs/sheet/socket`,
@@ -2333,7 +2228,6 @@ it(
         (beforeForecastHttpSave.costPlan.revision ?? 0) + 1,
       );
 
-      // Forecast CRDT draft cells settle on save.
       await expect
         .poll(() => ({
           opening: reviewerForecastRoom.cells()[FORECAST_OPENING_CASH_CELL_KEY],
@@ -2366,7 +2260,6 @@ it(
       capexMinor: 950_000,
     });
 
-    //    8c. Chat agent costs_read({ forecast }) + costs_plan_save({ forecast }) parity.
     await chatDirect(fixture, author, "FORECASTCOSTS");
     const forecastAgentText = lastOutput("FORECASTCOSTS");
     expect(forecastAgentText).not.toContain("Output truncated");
@@ -2429,8 +2322,6 @@ it(
       capexMinor: 750_000,
     });
 
-    // Each save has one line in the activity, whoever asked: the page and
-    // the agent pass one gate. A refused save says that nothing changed.
     const activity = {
       page: await activityCounts(fixture, "page"),
       agent: await activityCounts(fixture, "agent"),
@@ -2466,9 +2357,6 @@ it(
       }
     }
 
-    // 9. A sheet save whose lot and plan rows fail after its price write: the
-    //    price stays saved and leaves the draft, the lot and the plan stay as
-    //    they were with their cells in the draft, and the retry sends only them.
     const partlySaved = await saveSheetThroughPlanFailure(
       fixture,
       author,
@@ -2540,11 +2428,6 @@ it(
   },
 );
 
-/**
- * Saves a price, a lot invoice cost and the plan from the shared draft while a
- * trigger fails every write of the plan, then saves the rest. It returns what
- * the refusal named and the plan revision of the retry.
- */
 async function saveSheetThroughPlanFailure(
   fixture: MemoryFixture,
   author: Member,
@@ -2637,7 +2520,6 @@ async function saveSheetThroughPlanFailure(
       saved: { offerIds: [product.offerId], inventoryItemIds: [] },
     });
 
-    // The page reads the new price, and the lot and the plan as they were.
     const afterRefusal = await readPortalCosts(author, organisationPath);
     expect(
       afterRefusal.products.find((entry) => entry.productId === productId),
@@ -2658,7 +2540,6 @@ async function saveSheetThroughPlanFailure(
       }))
       .toEqual({ price: undefined, labor: "21000", lot: "1850" });
 
-    // The retry sends only the lot and the plan, and both save.
     const retried = await fetchCosts(author, organisationPath, "POST", {
       kind: "save_sheet",
       merchantRevision: afterRefusal.merchantRevision,

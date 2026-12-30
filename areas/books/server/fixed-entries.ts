@@ -1,21 +1,3 @@
-// The fixed entries of the books (Plan 110 phase 6). An admin enters a
-// contract one time: rent, insurance, a subscription, or a loan with the
-// repayment schedule of its bank. The engine keeps it (migration step 7) and
-// posts one entry for each fixed entry of a month, with the fixed entry and
-// the month as its source, so a second post writes nothing. Books chooses
-// the accounts from the kind:
-// The credit is 普通預金 of the bank account that the person names, else of
-// the shop's one bank account; a shop with two or more names one
-// (`books_bank_needed`), so the bank check of the month close holds.
-//   rent           地代家賃      against 普通預金, 課税仕入 10%
-//   insurance      保険料        against 普通預金, 非課税仕入
-//   subscription   通信費        against 普通預金, 課税仕入 10%
-//   loan           借入金 and 支払利息 against 普通預金, split by the row
-//                  of the month
-// A taxable purchase gets the invoice state of its first month by the one
-// rule of `invoice-state.ts`: 適格 with a T-number. The contract file is a
-// document of the kind `contract`, linked to each entry that it proves.
-// The month close of phase 7 calls `postMonthFixedEntries`.
 import {
   ledgerPurchaseInvoiceState,
   type LedgerFixedEntry,
@@ -45,7 +27,6 @@ const REQUEST_INVALID: BooksFailure = {
   status: 422,
 };
 
-/** Each fixed entry of the books, ended ones too, in the order of their add. */
 export async function listFixedEntries(
   scope: BooksScope,
 ): Promise<BooksResult<Readonly<{ fixedEntries: LedgerFixedEntry[] }>>> {
@@ -57,12 +38,6 @@ export async function listFixedEntries(
     : { ok: false, error: failure(listed) };
 }
 
-/**
- * Adds a fixed entry for the person, with its contract file when there is
- * one. The key is the form (`form:<key>`) or the card (`card:<draft id>`):
- * a repeat answers the first fixed entry. A loan's CSV whose principal does
- * not sum to the drop of its balance is refused (`books_schedule_invalid`).
- */
 export async function addFixedEntry(
   scope: BooksScope,
   input: Readonly<{
@@ -123,7 +98,6 @@ export async function addFixedEntry(
   const firstDay = schedule?.[0]?.date;
   const dayOfMonth = request.dayOfMonth ?? Number(firstDay!.slice(8));
   const registrationNumber = request.registrationNumber ?? null;
-  // An invoice state goes only on a taxable purchase: rent and a service.
   const category = state.value.taxCategories.find(
     (each) => each.code === account.defaultTaxCategory,
   );
@@ -166,7 +140,6 @@ export async function addFixedEntry(
     : { ok: false, error: failure(added) };
 }
 
-/** Ends a fixed entry from a month on. A repeat answers the same end. */
 export async function endFixedEntry(
   scope: BooksScope,
   input: Readonly<{ userId: string; fixedEntryId: string; fromMonth: string }>,
@@ -183,12 +156,6 @@ export async function endFixedEntry(
     : { ok: false, error: failure(ended) };
 }
 
-/**
- * Posts the entry of each fixed entry of a month that has ended, for the
- * person who asked: on the Books page, on the agent's card, and from the
- * month close of phase 7. A fixed entry in the books already writes
- * nothing; a closed month and a month that has not ended are refused.
- */
 export async function postMonthFixedEntries(
   scope: BooksScope,
   input: Readonly<{ userId: string; month: string }>,

@@ -17,27 +17,13 @@ import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-
 
 const JOB_KEY = "job";
 const FAULTS_KEY = "faults";
-/** The wait after a step that threw, and the steps that may throw in a row. */
 const FAULT_RETRY_MS = 5_000;
 const MAX_FAULTS = 30;
 
-/**
- * The Actor of one server MuJoCo job of the Kitchen simulation (Plan 107,
- * Phase 4). It runs the job in chunks from its alarm: each alarm is one step
- * of Kitchen's job runner (`simulation/job-runner.ts`), which calls the
- * job's container, stores the save and writes the progress.
- *
- * The alarm exists only while the job waits or runs. It ends with the job,
- * when the Organisation has no active placement, and after 30 steps in a row
- * that threw (150 s, longer than the lease): then the lease ends the job at
- * the next submit or read. An Organisation with no job has no Actor here and
- * pays nothing: 0 rows, 0 alarms and 0 requests for 30 idle days.
- */
 export class SimulationJobActor
   extends DurableObject<Env>
   implements SimulationJobRpc
 {
-  /** Stores the job and arms the first step. A second call changes nothing. */
   async start(
     input: Readonly<{ organisationId: string; jobId: string }>,
   ): Promise<void> {
@@ -53,10 +39,6 @@ export class SimulationJobActor
     await this.ctx.storage.setAlarm(Date.now());
   }
 
-  /**
-   * Cancels the job with the seconds that this Actor counted, and destroys
-   * its container. A chunk that runs then fails, and its step ends the Actor.
-   */
   async cancel(): Promise<boolean> {
     const memory = await this.ctx.storage.get<SimulationJobMemory>(JOB_KEY);
     const scope = memory === undefined ? null : await this.#scope(memory);
@@ -80,8 +62,6 @@ export class SimulationJobActor
         Date.now,
       );
       if (step.kind === "done") {
-        // Each end of a job comes here: its last chunk, a fault, a cancel of a
-        // person and a lost lease. A chat can wait for it (FND-12).
         await wakeWatches(this.env, scope, [
           {
             kind: "physics_job.ended",
@@ -104,14 +84,12 @@ export class SimulationJobActor
         faults,
         error: error instanceof Error ? error.message : String(error),
       });
-      // A lasting fault cannot run the alarm without end.
       if (faults >= MAX_FAULTS) return this.#end();
       await storage.put(FAULTS_KEY, faults);
       await storage.setAlarm(Date.now() + FAULT_RETRY_MS);
     }
   }
 
-  /** The job ended: no alarm and no stored row stay. */
   async #end(): Promise<void> {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();

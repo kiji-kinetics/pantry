@@ -1,20 +1,3 @@
-// Refuses a regional table that the purge catalogue does not name (Refactor
-// 15, refactor 5). Every table of the regional D1 baseline needs one entry in
-// the purge catalogue: erase, pseudonymize or keep. Each table owner gives its
-// entries in a purge-entries.ts file, and workers/platform/src/purge-catalogue.ts
-// joins them (Refactor 17).
-// The check also refuses:
-// - an entry for a table that the baseline does not have, or a second entry;
-// - an erase entry with no `where` for a table with no organisation_id column;
-// - an order in which the purge would delete a row before a row that refers
-//   to it: a table that the purge deletes from (erase or pseudonymize) comes
-//   before every table that it refers to;
-// - a kept table that refers to an erased one, unless its foreign key
-//   cascades or sets NULL;
-// - an R2 key root that a source template puts before an Organisation id
-//   (`root/${organisationId}` or `root/${encodeURIComponent(organisationId)}`)
-//   and that PURGE_R2_PREFIXES does not name, or names with the other
-//   encoding.
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -38,7 +21,6 @@ const virtual = database
   )
   .all()
   .map((row) => row.name);
-// The shadow tables of a full-text index belong to it.
 const tables = database
   .prepare(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name",

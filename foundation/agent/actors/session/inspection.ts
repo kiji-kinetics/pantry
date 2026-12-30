@@ -132,7 +132,6 @@ export async function inspectSessionCheckpoint(
   organisationId: OrganisationId,
   sessionId: SessionId,
   modelRoute: ModelRoute,
-  /** Null when the pinned model left its list: the next turn takes a new route. */
   adapter: EmbeddedHarnessAdapter | null,
 ): Promise<Result<SessionCheckpointInspection, HarnessAuthorityError>> {
   const inspected = inspectLatestStoredHarnessCheckpoint(sql, sessionId);

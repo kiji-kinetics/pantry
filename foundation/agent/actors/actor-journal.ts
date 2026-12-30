@@ -180,7 +180,6 @@ export type StartedSessionCommit = {
   acceptedInput: AcceptedSessionInputCommit;
   activatedRuntime: RuntimeActivatedSessionCommit;
   attachments: readonly StoredMessageAttachment[];
-  /** Links the message carried, so the link tool can be scoped to them. */
   links?: readonly string[];
   context: SessionTurnContext;
   informationFlow: SessionInformationFlowCommit;
@@ -193,11 +192,6 @@ export type StartedSessionCommit = {
   };
 };
 
-/**
- * A bundle accepted before Memory admission. It records no Memory outcome, and
- * its stored form and digest are the ones it had then. Only stored turns
- * produce one.
- */
 export type HistoricalContextBundle = Omit<ContextBundle, "memory"> &
   Readonly<{ memory?: never }>;
 
@@ -210,10 +204,6 @@ export type SessionTurnContext = {
   readonly modelContext: ModelContextBundle;
 };
 
-/**
- * The Memory revisions one turn's prompt actually carried, and whether the
- * prompt's byte budget withheld any that the bundle admitted.
- */
 export type SessionTurnMemoryRendering = Readonly<{
   revisions: readonly Readonly<{ memoryId: string; revision: number }>[];
   omittedForBytes: boolean;

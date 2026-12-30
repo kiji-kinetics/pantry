@@ -24,11 +24,6 @@ import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contr
 import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { parseCommerceEntityPlaneProposal } from "./entity-plane/proposals";
 
-/**
- * The commerce part of the Case (Refactor 17, step A1.6 for the Case). The
- * Case stores a commerce proposal and reads its envelope; this part checks
- * the action, the authority and the source record of its body.
- */
 export const caseCommercePart: CaseCommercePart = {
   parseProposalBody: parseCommerceCaseProposalBody,
   parseEntityPlaneCommand: parseCommerceEntityPlaneProposal,
@@ -45,14 +40,10 @@ type CommerceCaseAuthority = Readonly<{
   integrationAccountId: IntegrationAccountId;
 }>;
 
-/** The body of a commerce proposal: the authority that the action needs. */
 type CommerceCaseProposalBody =
   | Readonly<{
-      // An engine action: the commerce system is the authority.
       action: Variant<CommerceActionRequest, EngineActionKind>;
       authority: CommerceCaseAuthority;
-      // A Case that accepted a governed action before Refactor 19 step 3
-      // stored the provenance of the record that it named.
       provenance: SourceProvenance | null;
     }>
   | Readonly<{
@@ -67,7 +58,6 @@ type CommerceCaseProposalBody =
       provenance: null;
     }>;
 
-/** A commerce proposal of a Case, with the precise types of its body. */
 export type CommerceCaseProposal = Omit<
   CaseCommerceProposal,
   "action" | "authority" | "provenance"
@@ -111,8 +101,6 @@ function parseCommerceCaseProposalBody(
   return { action, authority, provenance };
 }
 
-// An engine action's record lives in Pantry Commerce (Commerce); no source
-// record names its integration account, so the authority stands on its own.
 function parseEngineCaseAuthority(
   value: unknown,
 ): CommerceCaseAuthority | null {

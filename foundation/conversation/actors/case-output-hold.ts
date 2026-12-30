@@ -15,15 +15,6 @@ import type { CaseConnectorRpc } from "./case/connector-rpc";
 import type { CaseActor } from "./case/case-actor";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
-/**
- * Hold an output that the exit check stopped, and ask for approval (Plan 27C).
- * The Case marks the output held (Refactor 15), so no resume path sends it
- * before the decision. The request is stored first: a Case mark with no
- * request would leave the output with no exit. The request tells a person
- * in the audience, or the person who started the work. The thread gets fixed
- * text with a Portal link, and no word of the answer. A repeated call keeps
- * the first request and the first notice.
- */
 export async function holdCaseOutput(
   input: Readonly<{
     env: Env;
@@ -66,7 +57,6 @@ export async function holdCaseOutput(
     connectorId: output.connectorId,
     outputId: output.outputId,
     channelId: address.channelId,
-    effect: null,
     reason,
     requesterPersonId:
       authority.kind === "direct_conversation" ||
@@ -98,8 +88,6 @@ export async function holdCaseOutput(
       requestedAt: Date.now(),
     })
     .catch(() => ({ ok: false }));
-  // The request waits in the pending list, whether the thread holds its card
-  // or not.
   if (!notice.ok)
     traceWarn("case.held_output_notice_failed", {
       requestId: newRequestId(),

@@ -64,11 +64,7 @@ function channelAlarmDue(channel: ChannelAdapter): readonly ChannelAlarmDue[] {
   return channel.alarmDue === undefined ? [] : [channel.alarmDue];
 }
 
-/**
- * The Connector actor's state, its alarm and its shared Case work helpers (Refactor 10, step 2.6). The layers above add WhatsApp, evals and email; `ConnectorDO` adds the Slack ingress and delivery RPC methods, and it gives the channels.
- */
 export abstract class ConnectorActorBase extends PlacedActor<null> {
-  /** The channels of this Connector. `ConnectorDO` gives them. */
   protected abstract readonly channels: ConnectorChannels;
 
   protected activeCaseWorkDrain: Promise<void> | null = null;
@@ -96,11 +92,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     createWarmActorSlotSchema(this.ctx.storage.sql);
   }
 
-  /**
-   * Empties the warm slots this Connector held before its own storage was
-   * emptied. The residency Actor calls no slot of a Connector that the
-   * registry does not list as active, so no call starts one again.
-   */
   protected async eraseFormerWarmActorSlots(
     slots: readonly WarmActorSlot[],
   ): Promise<void> {
@@ -134,11 +125,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     }
   }
 
-  /**
-   * Admit one call. The recovery admission reads the regional fence beside the
-   * directory, so the scope it returns was active when that read ran. Only the
-   * local export barrier can have closed since; it is read again with no wait.
-   */
   protected async admitExecution(
     identity: ConnectorIdentity,
   ): Promise<OrganisationExecutionScope | null> {
@@ -148,7 +134,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
       : null;
   }
 
-  /** The scope when it is active and this Connector is the named one. */
   protected async admitAtScope(
     scope: OrganisationExecutionScope,
     identity: ConnectorIdentity,
@@ -167,11 +152,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
       : null;
   }
 
-  /**
-   * Resolve this Connector's execution scope for the named identity. The
-   * caller must observe the local barrier, and the regional fence after any
-   * further read, immediately before any effect.
-   */
   protected async admitRecoveredIdentity(
     identity: ConnectorIdentity,
   ): Promise<OrganisationExecutionScope | null> {
@@ -223,10 +203,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     );
   }
 
-  /**
-   * `heldScope` is the scope the drain holds for this item, or null when the
-   * admission resolves the scope.
-   */
   protected async deliverAdmittedOutput(
     admit: ConnectorAdmission,
     heldScope: OrganisationExecutionScope | null,
@@ -235,11 +211,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     const input = parseDeliveryRequest(raw);
     if (input === null) return invalid("connector_delivery_invalid");
     const channel = this.channels.delivery;
-    // A read that the send needs, such as the route of a bot credential,
-    // decides nothing and reads no fence. Under a held scope it starts beside
-    // the admission. The send uses it only for the delivery it was read for.
-    // The send's last reads follow the claim, beside the fence read of the
-    // send.
     const startedRead =
       heldScope !== null &&
       heldScope.organisationId === input.identity.organisationId
@@ -301,9 +272,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
       isActorExecutionActive(this.ctx.storage.sql, admission.scope);
     if (!(await active())) return;
     this.startCaseWorkDrain();
-    // Each step runs on its own (Refactor 15, S3): a failed step does not
-    // stop the others, and the alarm comes back for it after a backoff. A
-    // step does nothing once the Actor no longer serves the Organisation.
     const whenActive = (step: ChannelAlarmStep): ChannelAlarmStep => ({
       name: step.name,
       run: async (): Promise<void> => {
@@ -327,15 +295,8 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     await armAlarmAfterFailedSteps(this.ctx.storage, this.alarmRetries, failed);
   }
 
-  /** Runs in a row with a failed alarm step; the backoff grows with it. */
   private readonly alarmRetries = { failures: 0 };
 
-  /**
-   * Hand accepted work to the drain, starting one unless one runs. A call that
-   * was admitted, read the regional fence and has not waited since may hand its
-   * scope over; its work is then claimed at once. Without one the drain admits
-   * itself.
-   */
   protected startCaseWorkDrain(
     admitted: OrganisationExecutionScope | null = null,
   ): void {
@@ -353,17 +314,14 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     this.ctx.waitUntil(this.activeCaseWorkDrain);
   }
 
-  /** The due times of the alarm work of each channel. */
   protected alarmDue(): readonly ChannelAlarmDue[] {
     return this.channels.adapters.flatMap(channelAlarmDue);
   }
 
-  /** Sets the alarm to the earliest due work of the Connector. */
   protected armAlarm(): Promise<ConnectorResult<null>> {
     return armConnectorAlarm(this.ctx.storage, this.alarmDue());
   }
 
-  /** What this Connector gives to a module. */
   protected readonly moduleHost: ConnectorModuleHost = (() => {
     const actor = this;
     return {
@@ -379,7 +337,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     };
   })();
 
-  /** What this Connector gives to a channel. */
   protected channelHost(): ConnectorChannelHost {
     return {
       storage: this.ctx.storage,
@@ -392,7 +349,6 @@ export abstract class ConnectorActorBase extends PlacedActor<null> {
     };
   }
 
-  /** A reply that waits for its Case may steer the Case's turn now. */
   protected wakeCaseWorkDrain(): void {
     this.caseWorkDrain?.accept(null);
   }

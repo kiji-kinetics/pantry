@@ -122,10 +122,6 @@ type ActionExecutionLease = Readonly<{
 
 const ACTION_EXECUTION_LEASE_DURATION_MS = 5 * 60_000;
 
-/**
- * How long a proposed action stays open (its `exp`). An entry that is still
- * proposed, waiting for approval or signed after this time expires.
- */
 export const ACTION_PROPOSAL_EXPIRY_MS = 15 * 60_000;
 
 type UnsignedAction = ActionIdentity & {
@@ -193,13 +189,8 @@ export type ReadActionActivityInput = {
   readonly limit: number;
 };
 
-/** The host of every commerce action in the ledger. */
 const COMMERCE_ACTION_HOST = "pantry.commerce";
 
-/**
- * True for a commerce action. The ledger also holds the writes of custom
- * connectors, which have the host of their own service.
- */
 export function isCommerceLedgerAction(
   action: Readonly<{ host: string }>,
 ): boolean {
@@ -288,15 +279,8 @@ export type ReconcileActionExecutionInput = RequestActionApprovalInput & {
   providerResult: string;
 };
 
-/**
- * The commerce parts of the action ledger: the check of a recorded commerce
- * effect, and the rule that says which actions a Slack approval may sign.
- * Commerce owns both, and the Worker registers them (`worker-ports.ts`).
- */
 export type ActionLedgerCommerce = Readonly<{
-  /** The recorded commerce effect, or null when the value is not one. */
   parseEffect(raw: unknown): CommerceEntityPlaneEffect | null;
-  /** Whether a Slack approval may sign this action: it moves no money. */
   slackMayApprove(
     action: Pick<LedgerCanonicalAction, "verb" | "path">,
   ): boolean;
@@ -584,11 +568,6 @@ export function getAction(
   return readActionResult(sql, input.organisationId, input.nonce);
 }
 
-/**
- * One action as `getAction` gives it at this time, with no write. An entry
- * past its time answers as expired, and an execution past its lease as
- * indeterminate; the next `getAction` records that.
- */
 export function peekAction(
   sql: SqlStorage,
   input: GetActionInput,
@@ -735,8 +714,6 @@ export function signAction(
     return invalidTransition(entry.state);
   }
 
-  // A Slack approval proves less than a step-up: it signs only the action it
-  // names, and only an action that moves no money.
   const authentication = approval.value.authentication;
   if (
     authentication.kind === "slack_verified_link" &&
@@ -901,8 +878,6 @@ function retryEvidenceMatchesAction(
 ): boolean {
   if (evidence.integrationAccountId !== entry.action.integrationAccountId)
     return false;
-  // A custom connector write may replay only when its reviewed definition
-  // declared provider idempotency.
   if (
     entry.action.authority.kind === "custom_connector" &&
     (evidence.kind !== "provider_idempotent_replay" ||
@@ -985,11 +960,6 @@ export function completeActionExecution(
   return readActionResult(sql, input.organisationId, input.nonce);
 }
 
-/**
- * Settles an execution from a provider receipt after the process that started
- * the effect may have disappeared. A matching terminal receipt is idempotent;
- * a different receipt is a conflict and never overwrites durable evidence.
- */
 export function reconcileActionExecution(
   sql: SqlStorage,
   input: ReconcileActionExecutionInput,
@@ -1644,8 +1614,6 @@ function partitionAdmitsAction(
   providerResourceScope: string,
   authority: ActionAuthority,
 ): boolean {
-  // Refactor 19 removed the custom connectors: no partition holds their key,
-  // and a stored action only replays.
   if (authority.kind === "custom_connector") return false;
   const prefix = `provider:commerce.action.propose:1:${integrationAccountId}:`;
   return (
@@ -1664,14 +1632,6 @@ function isAmount(raw: unknown): raw is CanonicalAction["amount"] {
   );
 }
 
-/**
- * Whether another entry of the same account and resource key holds the
- * resource: one that is executing or indeterminate, or one signed before
- * this entry's sign time `signedAt` (the nonce orders two signs of the same
- * millisecond). Approvals run in the order in which they were signed, so two
- * signed entries never block each other. A retry of an indeterminate entry
- * passes null: it held the resource before any entry that is signed now.
- */
 function hasBusyResource(
   sql: SqlStorage,
   organisationId: OrganisationId,
@@ -1817,7 +1777,6 @@ function requireExecutionLease(
   return { leaseId, expiresAt };
 }
 
-/** Arms the alarm of the actor for the end of an action execution lease. */
 export async function armActionExecutionAlarm(
   storage: DurableObjectStorage,
   now: number,

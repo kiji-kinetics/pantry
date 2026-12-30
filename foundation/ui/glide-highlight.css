@@ -2,7 +2,6 @@
   position: relative;
   isolation: isolate;
 }
-/* Consumers theme it with --glide-highlight-background, -radius and -shadow. */
 .glide-highlight {
   position: absolute;
   top: 0;
@@ -28,8 +27,6 @@
 [data-agent-preview-motion="reduced"] .glide-highlight {
   transition: none;
 }
-/* A closing menu fades out. When an item was chosen, its highlight first dips
-   off and back on, and the fade waits for that blink. */
 [data-glide-highlight][role="menu"] {
   --glide-blink: calc(140ms * var(--agent-motion-factor, 1));
 }

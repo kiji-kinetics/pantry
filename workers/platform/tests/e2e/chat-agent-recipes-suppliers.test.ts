@@ -1,10 +1,3 @@
-// The Portal chat agent reads and changes recipes and suppliers as staff do on
-// the pages (Plan 81). A real shop on the production Worker and Commerce; only
-// the model answers from a script. A missing read and capability each raise the
-// Allow prompt, each change waits on a card with its values, a stale edit and a
-// wrong unit are refused, and the person's own pages show the result. A recipe,
-// a supplier and a T-number are operations (FND-12): the page and the agent
-// pass one gate.
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -67,13 +60,10 @@ declare module "vitest" {
 
 const MERCHANT_ID = "merchant_chat_recipes";
 
-/** What the model does for one chat message, found by a word in the message. */
 type Script = Readonly<{
   tool: string;
   args: () => Record<string, unknown>;
-  /** What the agent asks for when the tool is not in its catalogue. */
   ask?: Readonly<{ capabilityIds: readonly string[] }>;
-  /** The turn reads a text of a person outside the Organisation first. */
   outsideText?: true;
 }>;
 
@@ -83,18 +73,15 @@ type RecipeArgs = Readonly<{
   name: string;
   inputs: readonly unknown[];
   output: Record<string, unknown>;
-  /** The steps; null keeps the steps that the recipe has. */
   method:
     | readonly Readonly<{
         text: string;
         detail: string | null;
-        /** The recipe of the one flavour that the step is for. */
         flavour: string | null;
         minutes: number | null;
         waiting: boolean | null;
       }>[]
     | null;
-  /** The set of flavours; null keeps the set that the recipe has. */
   flavour: Readonly<{
     baseRecipeId: string | null;
     name: string | null;
@@ -105,15 +92,12 @@ type RecipeArgs = Readonly<{
 type Journey = {
   readonly outputs: Record<string, string[]>;
   modelRequests: number;
-  /** The change that the agent makes, from the recipe that the person sees. */
   edit: RecipeArgs | null;
   stale: RecipeArgs | null;
   added: RecipeArgs | null;
   wrongUnit: RecipeArgs | null;
   afterOutsideText: RecipeArgs | null;
-  /** The pack price that the chat with the outside text saves. */
   cost: Record<string, unknown> | null;
-  /** Adds the read of an outside person's text to the turn that runs. */
   readOutsideText: () => Promise<void>;
   itemId: string;
 };
@@ -134,7 +118,6 @@ function supplier(
     minimumOrderUnit: "bag",
     purchasingNotes: null,
     inventoryItemIds: [itemId],
-    // As on the supplier's invoice: lower case and hyphens.
     invoiceRegistrationNumber: "t1111-2222-33334",
   };
 }
@@ -168,7 +151,6 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       tool: "supplier_invoice_registration_set",
       args: () => ({
         supplierId: "kyoto-mill",
-        // Full-width, as a Japanese keyboard types it.
         invoiceRegistrationNumber:
           "\uff34\uff19\uff18\uff17\uff16\uff0d\uff15\uff14\uff13\uff12\uff0d\uff11\uff10\uff19\uff18\uff17",
       }),
@@ -186,8 +168,6 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       tool: "supplier_create",
       args: () => supplier(`K${"\u0301".repeat(400)}`, journey.itemId),
     },
-    // A later message's prompt also holds the earlier messages of its chat,
-    // so the word of the last message comes first here.
     LATERCOST: {
       tool: "supply_cost_save",
       args: () => {
@@ -241,7 +221,6 @@ it(
     );
     const evidence: Record<string, unknown> = {};
 
-    /** The person's own Recipes page read. It proves the outcome. */
     const library = async (): Promise<RecipeCollection> => {
       const read = await postJson(
         author,
@@ -259,8 +238,6 @@ it(
 
     await chatThrough(fixture, "GETREADY", {});
 
-    // 1. The agent reads the recipes as the page shows them to the person who
-    //    asks. It needs no prompt for that.
     await chatDirect(fixture, author, "READRECIPES");
     const before = await library();
     const source = before.recipes.find(
@@ -280,9 +257,6 @@ it(
     expect(read).toContain(item.name);
     journey.itemId = item.id;
 
-    // 2. The agent has no way to save. It asks once, and the owner allows it.
-    //    A change from a private chat then asks once more: every member reads
-    //    the recipe. Nothing moves until the owner allows that.
     const doubled = {
       ...firstInput,
       quantity: {
@@ -317,7 +291,6 @@ it(
           waiting: null,
         },
       ],
-      // The agent makes the recipe the base of a set of flavours.
       flavour: {
         baseRecipeId: source.recipeId,
         name: "Double",
@@ -348,7 +321,6 @@ it(
     expect(edited?.inputs[0]?.quantity.amount).toBe(
       firstInput.quantity.amount * 2,
     );
-    // The steps that the agent wrote are the method of the new revision.
     expect(edited?.method).toEqual([
       {
         text: "Preheat the oven.",
@@ -367,10 +339,7 @@ it(
       setName: source.name,
     });
 
-    // 3. Another edit names the revision that the agent read first. It is
-    //    refused in words, and the recipe stays as the first save left it.
     journey.stale = { ...journey.edit, name: `${source.name} (stale)` };
-    //    Nobody gets a card for it.
     await chatDirect(fixture, author, "STALERECIPE");
     const stale = lastOutput("STALERECIPE");
     expect(stale).toContain("That recipe changed after you read it");
@@ -385,8 +354,6 @@ it(
         ?.name,
     ).toBe(`${source.name} (double)`);
 
-    // 4. A quantity in another unit than the item's is refused by the shop, as
-    //    on the page. A sale may move the shop's revision: that costs a repeat.
     journey.wrongUnit = {
       ...journey.edit,
       expectedRecipeRevision: source.revision + 1,
@@ -412,7 +379,6 @@ it(
       )?.revision,
     ).toBe(source.revision + 1);
 
-    // 5. A new recipe takes its id from the call.
     journey.added = {
       recipeId: null,
       expectedRecipeRevision: null,
@@ -433,17 +399,12 @@ it(
       outcome: { recipeId: added?.recipeId, revision: 1 },
     });
 
-    // Each step has one line in the activity, and a refused step says that
-    // nothing changed.
     evidence.recipeActivity = await activityCounts(fixture, "agent");
     expect(evidence.recipeActivity).toEqual([
       { operation: "recipe.save", status: "done", n: 2 },
       { operation: "recipe.save", status: "failed", n: 2 },
     ]);
 
-    // 6. Suppliers: one Allow gives the capability and the read that it needs.
-    //    With purchasing off, the shop has no directory. The step gets no
-    //    card, and the words say who can turn purchasing on.
     const supplierAsk = await chatThrough(fixture, "NOPURCHASING", {
       action: "Read suppliers and add suppliers",
     });
@@ -452,8 +413,6 @@ it(
     expect(lastOutput("NOPURCHASING")).toContain("Nothing changed");
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // 7. A person turns purchasing on and adds a supplier on the page. The agent
-    //    reads it, with its contact.
     await personPosts(fixture, "operations/purchasing.activate", { input: {} });
     const acceptanceMill = {
       ...supplier("Acceptance Mill", item.id),
@@ -475,8 +434,6 @@ it(
     expect(onPage.body).toMatchObject({
       outcome: { supplierId: "acceptance-mill" },
     });
-    // The same press again gets the first answer, and the same name with a new
-    // press is refused: the directory holds one Acceptance Mill.
     expect(
       (
         await operate(
@@ -495,7 +452,6 @@ it(
       acceptanceMill,
     );
     expect(secondPress.status, JSON.stringify(secondPress.body)).toBe(409);
-    // A name in Japanese gets an id of its own, and a viewer adds no supplier.
     const japanese = await operate(fixture, author, "supplier.create", {
       ...acceptanceMill,
       displayName: "山田製粉",
@@ -514,9 +470,6 @@ it(
     );
     expect(viewerAdds.status).toBeGreaterThanOrEqual(403);
     expect(viewerAdds.status).toBeLessThanOrEqual(404);
-    // An admin gives the supplier its T-number on the page. A number without
-    // its T is refused; a number with spaces is stored in its plain form. An
-    // operator, who may add a supplier, may not set the number.
     const setOnPage = (
       person: Pick<MemoryFixture["author"], "session">,
       invoiceRegistrationNumber: string | null,
@@ -553,7 +506,6 @@ it(
     expect(suppliers).toContain("Acceptance Mill");
     expect(suppliers).toContain("mill@example.test");
     expect(suppliers).toContain("T1234567890123");
-    // The admin clears the number, and the answer names the one that it had.
     expect((await setOnPage(author, null)).body).toMatchObject({
       outcome: {
         invoiceRegistrationNumber: null,
@@ -565,9 +517,6 @@ it(
       null,
     );
 
-    // 8. The agent adds a supplier. The step waits on a card that shows the
-    //    person the name and the email, and the agent's answer holds no text
-    //    of the card. The directory holds the supplier after the allow.
     const supplierChat = await chatDirect(
       fixture,
       fixture.author,
@@ -610,9 +559,6 @@ it(
     ).toMatchObject({ value: "orders@kyoto-mill.example.test" });
     expect(tNumberOf(entry)).toBe("T1111222233334");
 
-    // 8b. The agent changes the supplier's T-number, typed full-width. The
-    //     card shows the number of today and the plain form of the new one. A
-    //     number without its T is refused, and nobody gets a card for it.
     const numberChat = await chatDirect(fixture, fixture.author, "SETTNUMBER");
     expect(lastOutput("SETTNUMBER")).toContain("operation_staged");
     expect((await waitingOperations(fixture, author))[0]?.facts).toEqual(
@@ -642,16 +588,12 @@ it(
       "T9876543210987",
     );
 
-    // 9. The same name again is refused before a card, and the agent sees why.
     await chatDirect(fixture, fixture.author, "SUPPLIERAGAIN");
     expect(lastOutput("SUPPLIERAGAIN")).toContain(
       "already has a supplier with this name",
     );
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // 9b. A name of one letter and 400 combining marks is one grapheme
-    //     cluster but 401 characters, over the 200 of the tool's schema. The
-    //     tool refuses the call, and the directory stays as it was.
     await chatDirect(fixture, fixture.author, "STACKEDNAME");
     evidence.stackedNameOutput = lastOutput("STACKEDNAME");
     expect(lastOutput("STACKEDNAME")).toContain("Validation failed for tool");
@@ -660,15 +602,12 @@ it(
     );
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // Each change of the directory has one line in the activity: the page and
-    // the agent made the same changes through one gate.
     evidence.supplierActivity = {
       page: await activityCounts(fixture, "page"),
       agent: await activityCounts(fixture, "agent"),
     };
     expect(evidence.supplierActivity).toEqual({
       page: [
-        // The person turned purchasing on: it is an operation too.
         { operation: "purchasing.activate", status: "done", n: 1 },
         { operation: "supplier.create", status: "done", n: 2 },
         { operation: "supplier.create", status: "failed", n: 1 },
@@ -691,10 +630,6 @@ it(
       ],
     });
 
-    // 10. A chat reads a text of a person outside the Organisation. A later
-    //     message of that chat saves a recipe. The private chat and the
-    //     outside text are two reasons to ask, and the person answers one
-    //     time, for this exact recipe. It exists only after that.
     journey.afterOutsideText = { ...journey.added, name: "After outside text" };
     const marked = await startChat(fixture, fixture.author, "OUTSIDETEXT");
     await finished(author, marked);
@@ -723,15 +658,10 @@ it(
     expect(await hasLaterRecipe()).toBe(true);
     expect(await waitingOperations(fixture, author)).toEqual([]);
 
-    // 11. The same chat then saves the pack price of an ingredient. The
-    //     outside text makes this step ask too. The person answers one time
-    //     on the card, Pantry saves the price, and the agent calls the tool
-    //     no second time.
     const priced = async () =>
       (await readPortalCosts(author, paths.organisation)).items.find(
         (candidate) => candidate.id === item.id,
       );
-    // An admin gave the agents the right to save costs, on the Access page.
     await grantToRoles(author, ["commerce.supply_cost.save"]);
     const termsBefore = (await priced())?.costTerms ?? null;
     journey.cost = {
@@ -799,7 +729,6 @@ it(
   },
 );
 
-/** A person's own click on a page, with the page's key, and its answer. */
 async function personPosts(
   fixture: MemoryFixture,
   path: string,
@@ -816,7 +745,6 @@ async function personPosts(
   return response.json();
 }
 
-/** The T-number of a directory entry, or null. */
 function tNumberOf(
   entry: Awaited<ReturnType<typeof directoryEntry>>,
 ): string | null {
@@ -844,7 +772,6 @@ async function directoryEntry(entryId: string) {
   return read.value.entry;
 }
 
-/** True when the directory holds this entry. */
 async function directoryHas(entryId: string): Promise<boolean> {
   try {
     await directoryEntry(entryId);
@@ -854,7 +781,6 @@ async function directoryHas(entryId: string): Promise<boolean> {
   }
 }
 
-/** One chat message that pauses on a request, which the owner allows in place. */
 async function chatThrough(
   fixture: MemoryFixture,
   word: string,

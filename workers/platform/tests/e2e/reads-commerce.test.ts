@@ -1,18 +1,3 @@
-// What an agent reads of the shop's commerce (FND-12). Two mornings of a
-// pâtisserie:
-//
-// 1. Goods and parcels. The administrator turns purchasing on and orders
-//    flour, because it runs low. A part of it arrives, and then the rest. A
-//    buyer orders cookies as a year-end gift. The administrator asks what is
-//    low, what is on order, what came, and what goes into the box, and gets
-//    the figures of the pages.
-// 2. Money and approvals. A new description of a product waits for the
-//    owner, and the owner approves it. A second one runs out of time, and the read of it changes
-//    nothing. The bank reports a transfer that Pantry cannot match. The payouts
-//    stay closed until the owner gives the grant, as on the Payouts page.
-//
-// Only the model answers from a script. The artifact is
-// `output/plan-200/reads-commerce.json` and `reads-commerce-money.json`.
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
@@ -82,7 +67,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. Before the shop has a commerce system, each answer says so.
     const before = await readOnPage(viewer, "commerce_system.read", {});
     expect(before.body).toMatchObject({
       view: { system: null, sync: null, lastSyncedAt: null },
@@ -107,20 +91,16 @@ it(
     expect(saidAt).toBeGreaterThanOrEqual(syncedBefore);
     expect(saidAt).toBeLessThanOrEqual(await synced());
 
-    // 2. Purchasing is off: there is no list, and the answer says that and
-    //    does not say that nothing is on order. The read turns nothing on.
     for (let asked = 0; asked < 2; asked += 1)
       expect(
         (await readOnPage(viewer, "stock_deliveries.read", { of: "open" }))
           .body,
       ).toMatchObject({ view: { purchasing: false, deliveries: [] } });
-    //    The stock timeline says the same, and not that its read failed.
     expect(await purchasingOnPage(viewer)).toEqual({
       kind: "ready",
       purchasing: false,
     });
 
-    // 3. The flour is on order for Thursday, and one part of it came.
     const flour = await orderFlour(shop);
     await drainCommerceFeed(organisationId);
     expect(await purchasingOnPage(viewer)).toEqual({
@@ -159,8 +139,6 @@ it(
     ]);
     expect(Number(page[0]?.received)).toBeGreaterThan(0);
 
-    // 4. The rest came. Nothing is open, and the purchase is among the
-    //    deliveries that arrived.
     await flour.receive("flour-rest");
     const nothingOpen = await readOnPage(staff, "stock_deliveries.read", {
       of: "open",
@@ -178,8 +156,6 @@ it(
       { deliveryId: page[0]?.id, item: flour.name, status: "received" },
     ]);
 
-    // 5. The whole order is on the shelf, so the flour is not low any more. A
-    //    viewer sees the same stock, because each member opens the page.
     const stocked = await agent.ask(fixture, admin, {
       question: "小麦粉の在庫はあとどれくらいありますか？",
       tool: "inventory_read",
@@ -200,8 +176,6 @@ it(
       isRecord(lowNow.body) ? flourOf(lowNow.body.view, flour.name) : null,
     ).toBeUndefined();
 
-    // 6. A buyer orders two cookies as a gift. The box gets the lines, the
-    //    card and the noshi, and no price, as the slip that staff print.
     await offerGift(shop.merchantId, CAFE_STOREFRONT_ID, "message_and_noshi");
     const gift = await placePickupOrder(
       shop.merchantId,
@@ -241,8 +215,6 @@ it(
     });
     expect(slip.text).not.toContain("hana-private");
 
-    // 7. The slip has the words of a buyer: a viewer does not read it, and an
-    //    order that the shop does not have is missing.
     const closed = await readOnPage(viewer, "packing_slip.read", {
       orderId: gift.orderId,
     });
@@ -278,8 +250,6 @@ it(
     const actionOf = (person: Member, actionId: string) =>
       readOnPage(person, "commerce_action.read", { actionId });
 
-    // 1. The administrator proposes a new description of the cookie. It
-    //    waits.
     await allowProposals(organisationId, owner);
     const first = await proposeCookieDescription(shop, admin, "first");
     const waiting = await agent.ask(fixture, admin, {
@@ -300,7 +270,6 @@ it(
     );
     expect(waiting.text).toContain("Update a product description");
 
-    // 2. The owner approves it, and it is done.
     await approveAndRun(fixture, first.nonce);
     const done = await agent.ask(fixture, admin, {
       question: "クッキーの変更は承認されましたか？",
@@ -313,8 +282,6 @@ it(
       settled: true,
     });
 
-    // 3. Nobody decides the second change in time. The read says that it
-    //    expired, and it leaves the record of the ledger as it was.
     const second = await proposeCookieDescription(shop, admin, "second");
     const kept = await ledgerRow(fixture, second.nonce, "run_out");
     const expired = await actionOf(viewer, second.nonce);
@@ -325,8 +292,6 @@ it(
     expect(kept.state).not.toBe("expired");
     expect((await actionOf(admin, "A".repeat(43))).status).toBe(404);
 
-    // 4. A shop that never proposed a change has no record, and the question
-    //    makes none.
     const neighbour = await commerceClient("reads-commerce-neighbour");
     const quiet = await commerceWorkspace(neighbour, "Quiet bakery");
     const asked = await readOnPage(
@@ -342,8 +307,6 @@ it(
       }),
     ).toEqual({ ok: true, value: [] });
 
-    // 5. The money for the mill. Nobody has the grant: the agent of the
-    //    administrator gets a refusal with no figure.
     await seedOutstandingPayout(organisationId, shop.merchantId);
     await bankReports(organisationId);
     const refused = await agent.ask(fixture, admin, {
@@ -364,8 +327,6 @@ it(
       expect(text).not.toContain(String(AMOUNT_MINOR));
     }
 
-    // 6. With the grant, the answer has the payout and the report that waits
-    //    for a person. The viewer still gets the refusal of the page.
     const capability = CAPABILITY_KEYS.commerceSupplierPayoutRead;
     await enableCapability(organisationId, owner.session, capability);
     await createRequiredGrant({
@@ -415,7 +376,6 @@ it(
       events: [{ reported: "settled", amountMinor: AMOUNT_MINOR }],
       next: null,
     });
-    // The agent gives the same history in the chat of the administrator.
     const told = await agent.ask(fixture, admin, {
       question: "Did the bank send our money to the mill in the end?",
       tool: "supplier_payout_read",
@@ -423,7 +383,6 @@ it(
     });
     expect(told.found.slice(0, 3)).toContain("supplier_payout_read");
     expect(told.answer).toEqual(viewOf(history.body));
-    // The reference of the bank service stays in the record.
     expect(JSON.stringify(history.body)).not.toContain("transfer_flour_1");
 
     const closed = [];
@@ -478,7 +437,6 @@ type PageDelivery = Readonly<{
   received: string;
 }>;
 
-/** The answer of the stock timeline: its state, and its open purchases. */
 async function timelineOnPage(person: Member): Promise<unknown> {
   const page = await send(
     `${controlBase(person.organisationId)}/commerce/inventory/deliveries`,
@@ -489,7 +447,6 @@ async function timelineOnPage(person: Member): Promise<unknown> {
   return isRecord(page.body) ? page.body.deliveries : null;
 }
 
-/** The open deliveries of the stock timeline. */
 async function deliveriesOnPage(
   person: Member,
 ): Promise<readonly PageDelivery[]> {
@@ -499,7 +456,6 @@ async function deliveriesOnPage(
   ) as readonly PageDelivery[];
 }
 
-/** If the stock timeline could read the purchases, and if the shop has any. */
 async function purchasingOnPage(person: Member): Promise<unknown> {
   const timeline = await timelineOnPage(person);
   return isRecord(timeline)
@@ -507,7 +463,6 @@ async function purchasingOnPage(person: Member): Promise<unknown> {
     : timeline;
 }
 
-/** The slip that the order page prints. */
 async function slipOnPage(
   person: Member,
   orderId: string,
@@ -521,7 +476,6 @@ async function slipOnPage(
   return parseOrderPackingSlip(page.body);
 }
 
-/** The shop lets its administrators propose a commerce change. */
 async function allowProposals(
   organisationId: OrganisationId,
   owner: Member,
@@ -553,7 +507,6 @@ async function allowProposals(
   );
 }
 
-/** A new description of the cookie, as its description page proposes it. */
 async function proposeCookieDescription(
   shop: PlanJourney,
   admin: Member,
@@ -579,7 +532,6 @@ async function proposeCookieDescription(
   return { nonce: actionNonce(await proposed.json()) };
 }
 
-/** The owner approves the change with a sign-in, and it runs. */
 async function approveAndRun(
   { author: owner, organisationId }: MemoryFixture,
   nonce: string,
@@ -608,7 +560,6 @@ type LedgerRow = Readonly<{
   expires_at: number;
 }>;
 
-/** The record of the ledger; `run_out` first moves its end into the past. */
 function ledgerRow(
   { organisation }: MemoryFixture,
   nonce: string,
@@ -629,14 +580,12 @@ function ledgerRow(
   });
 }
 
-/** The flour among the stock of an answer. */
 function flourOf(view: unknown, name: string) {
   return rowsOf(view, "stock")
     .filter(isRecord)
     .find((row) => row.name === name);
 }
 
-/** The number of a quantity in words, such as "8,000 g". */
 function amountOf(quantity: unknown): number {
   return Number.parseFloat(String(quantity).replaceAll(",", ""));
 }

@@ -1,14 +1,3 @@
-/**
- * The replies of the two station cells (espresso and pour-over), as the Rust
- * engine types them in `crates/bakery-native/src/station_reply.rs`,
- * `espresso_cell.rs` and `pour_over_cell.rs`. A station reply crosses inside
- * its namespace envelope (`{ kind: "espresso", reply }`). The cell adapter
- * checks each one with this contract before it reads it; the readers after it
- * check only what depends on the request, such as steps and identities.
- *
- * An object may carry fields that no reader here uses (the appliance
- * controller state, the brew report): the schemas name what the Portal reads.
- */
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 
@@ -27,7 +16,6 @@ const CheckpointRef = Type.Object({
   step: Count,
 });
 
-/** An appliance world's sample: body poses and its controller state. */
 const applianceSample = (controller: string) =>
   Type.Object({
     bodies: Type.Record(Type.String(), Pose),
@@ -60,7 +48,6 @@ const PourOverWater = Type.Object({
   flowGS: Finite,
 });
 
-/** Arm, kettle, vessels, scale and water: every value the display reads. */
 const PourOverSample = Type.Object({
   step: Count,
   joints: Vector(6),
@@ -90,7 +77,6 @@ const PourOverSample = Type.Object({
   report: Type.Optional(Type.Object({ outcome: Type.Object({}) })),
 });
 
-/** The fields every station recording names. */
 const header = (kind: string) => ({
   schemaVersion: Type.Literal(1),
   kind: Type.Literal(kind),
@@ -162,7 +148,6 @@ function denseSegment(kind: string, sample: TSchema) {
   });
 }
 
-/** Every station names where the carrier is, as `station-registry.ts` reads it. */
 const StationFailedOutcome = Type.Object({
   kind: Type.Literal("failed"),
   reason: Type.String(),
@@ -303,7 +288,6 @@ const LooseTinSegment = denseSegment(
   LooseTinSample,
 );
 
-/** The reply union of one station, by its segment, recording, outcome and sample. */
 function stationReply(
   segment: TSchema,
   recording: TSchema,
@@ -395,7 +379,6 @@ export type GantryReply = Static<typeof GantryReply>;
 export type TwoArmReply = Static<typeof TwoArmReply>;
 export type LooseTinReply = Static<typeof LooseTinReply>;
 
-/** The variant of a reply union that `raw` claims by its kind and stop. */
 function variantOf(union: TSchema, raw: unknown): TSchema {
   if (typeof raw !== "object" || raw === null) return union;
   const { kind, stop } = raw as { kind?: unknown; stop?: unknown };
@@ -410,10 +393,6 @@ function variantOf(union: TSchema, raw: unknown): TSchema {
   return union;
 }
 
-/**
- * The reply of a station namespace, checked against its contract. The error
- * names the first field of the claimed reply kind that differs.
- */
 export function parseStationReply(
   namespace: "espresso" | "pour-over" | "gantry" | "two-arm" | "loose-tin",
   raw: unknown,

@@ -156,7 +156,6 @@ export async function publishDefinitionRevision(
   );
 }
 
-/** Ordered exact-match comparison of two skill sets. */
 function skillRefsMatch(
   confirmed: readonly AgentSkillRef[],
   published: readonly AgentSkillRef[],
@@ -171,14 +170,6 @@ function skillRefsMatch(
   );
 }
 
-/**
- * Points one installation at a published definition revision.
- *
- * Publishing a revision never changes what an installed agent runs; this
- * transition does. The granted capability set is re-checked against the
- * revision's requested set so activation cannot widen authority: a revision
- * that asks for a capability the installation was not granted is refused.
- */
 export async function activateDefinitionRevision(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

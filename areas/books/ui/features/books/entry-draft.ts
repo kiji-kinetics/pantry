@@ -14,27 +14,13 @@ import {
   booksStatementSubAccountCode,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 
-/*
- * The lines of an entry as a person types them in the Books workbook (Plan
- * 110). A line is a row of the grid: an account, a sub-account, a tax
- * category, and an amount in its debit or its credit cell. An amount stays
- * text until it posts.
- */
-
 export type DraftLine = Readonly<{
   key: string;
   accountCode: string;
   subAccountCode: string;
-  /** The tax category of the line; empty for the default of its account. */
   taxCategory: string;
   debit: string;
   credit: string;
-  /**
-   * The tax that the source gave the line, such as the sum of the tax of
-   * each receipt of a day (積上げ), or the tax of a posted line. The line
-   * keeps it while the person changes neither its amount nor its category;
-   * null for a line with none.
-   */
   givenTax: GivenTax | null;
 }>;
 
@@ -52,11 +38,9 @@ type Named = Readonly<{
   defaultTaxCategory?: string | null;
 }>;
 
-/** An account that a line may name, with its sub-accounts. */
 export type LineAccount = Named & Readonly<{ subAccounts: readonly Named[] }>;
 
 export const NO_SUB_ACCOUNT = "";
-/** The tax category of a line that takes the default of its account. */
 export const DEFAULT_TAX = "";
 
 export function blankLine(accountCode = ""): DraftLine {
@@ -71,7 +55,6 @@ export function blankLine(accountCode = ""): DraftLine {
   };
 }
 
-/** A typed line of a posted line or of a line that waits. */
 function draftLineOf(
   key: string,
   line: Readonly<{
@@ -105,19 +88,11 @@ function draftLineOf(
   };
 }
 
-/**
- * The whole yen of a typed amount, or null when it is not one. Full-width
- * digits and commas of a Japanese input method count (１，２００).
- */
 function amountOf(text: string): number | null {
   const value = wholeYen(text);
   return value !== null && value > 0 ? value : null;
 }
 
-/**
- * The whole yen of a typed figure, 0 too, or null when it is not one, such
- * as the count of the safe. Full-width digits, commas and a yen sign count.
- */
 export function wholeYen(text: string): number | null {
   const digits = typedCellText(text).replace(/[,\s¥円]/gu, "");
   return /^[0-9]{1,13}$/u.test(digits) ? Number(digits) : null;
@@ -137,7 +112,6 @@ function isBlank(line: DraftLine): boolean {
   );
 }
 
-/** The sum of the typed amounts on each side; text that is no amount counts 0. */
 export function draftTotals(
   lines: readonly DraftLine[],
 ): Readonly<{ debit: number; credit: number }> {
@@ -150,11 +124,6 @@ export function draftTotals(
   return { debit, credit };
 }
 
-/**
- * The lines that can post: each line that is not blank has an account and
- * one amount, debit or credit, and the debits equal the credits. Null when
- * they cannot post.
- */
 export function postableLines(
   lines: readonly DraftLine[],
 ): LedgerLineInput[] | null {
@@ -194,12 +163,6 @@ export function postableLines(
     : null;
 }
 
-/**
- * The banks of the setup and the opening lines that name them. In the setup,
- * a line of 普通預金 holds the typed name of its bank in `subAccountCode`.
- * Each name becomes a bank, `bank-1`, `bank-2`, … in the order of the lines,
- * and the lines name its code; a line with no name names no bank.
- */
 export function openingBanks(lines: readonly LedgerLineInput[]): Readonly<{
   banks: string[];
   lines: LedgerLineInput[];
@@ -222,26 +185,14 @@ export function openingBanks(lines: readonly LedgerLineInput[]): Readonly<{
   return { banks, lines: named };
 }
 
-/** A row that waits in the journal, as the page read it. */
 type WaitingRef = Readonly<{ draftId: string; version: number }>;
 
-/**
- * An entry as a person types it: a new entry, a posted one in edit, or a
- * row that waits for the person to confirm it.
- */
 export type EntryDraft = Readonly<{
-  /** The entry that the draft corrects; null for a new entry. */
   entryId: string | null;
-  /** The row that waits, which a confirm posts; null for the others. */
   waiting: WaitingRef | null;
   bookDate: string;
   memo: string;
-  /** Why the entry changes: asked for a correction only. */
   reason: string;
-  /**
-   * The T-number of the seller as typed, from the paper of a purchase; empty
-   * for none. A person corrects a misread one or clears it.
-   */
   registrationNumber: string;
   lines: readonly DraftLine[];
 }>;
@@ -272,10 +223,6 @@ export function correctionDraft(entry: LedgerEntry): EntryDraft {
   };
 }
 
-/**
- * A row that waits, as its draft has it. The keys of its lines come from the
- * draft, so the row keeps its cells from one read to the next.
- */
 export function waitingDraft(draft: LedgerDraft): EntryDraft {
   return {
     entryId: null,
@@ -292,10 +239,6 @@ export function waitingDraft(draft: LedgerDraft): EntryDraft {
 
 const T_NUMBER = new RegExp(BOOKS_T_NUMBER_PATTERN, "u");
 
-/**
- * The T-number of a draft: null for an empty field, undefined while it is not
- * `T` and 13 digits. Full-width forms, spaces and hyphens do not count.
- */
 export function typedRegistrationNumber(
   draft: Pick<EntryDraft, "registrationNumber">,
 ): string | null | undefined {
@@ -306,10 +249,6 @@ export function typedRegistrationNumber(
   return T_NUMBER.test(number) ? number : undefined;
 }
 
-/**
- * A draft that the post or the save can send, or null when it is not one.
- * Its T-number is null when the field is empty.
- */
 export function readyEntry(draft: EntryDraft): Readonly<{
   bookDate: string;
   memo: string;
@@ -325,11 +264,6 @@ export function readyEntry(draft: EntryDraft): Readonly<{
   return { bookDate: draft.bookDate, memo, registrationNumber, lines };
 }
 
-/**
- * The date in a month that a new entry takes: today (`YYYY-MM-DD` on the
- * clock of the books) in the month of today, else the month's first or last
- * day.
- */
 export function defaultBookDate(month: string, today: string): string {
   const todayMonth = today.slice(0, 7);
   if (month === todayMonth) return today;

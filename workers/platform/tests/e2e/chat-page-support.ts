@@ -1,9 +1,3 @@
-/**
- * The chat page, the chat expiry rule and the cold chats (Plan 112) in
- * journeys: Kiji staff set the rule of a plan, a member reads the chat lists
- * and a chat, a journey moves the last message of a chat into the past, and
- * it reads the Actors of a chat and the files that R2 holds.
- */
 import { env, exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
@@ -40,7 +34,6 @@ import {
 export const DAY = 24 * 60 * 60 * 1_000;
 const RETENTION_PATH = "/v1/control/operator/chat-retention";
 
-/** A private chat of the author with one finished turn. */
 export async function chatWithTurn(
   fixture: MemoryFixture,
   requestId: string,
@@ -53,10 +46,6 @@ export async function chatWithTurn(
 
 export type ListedChat = Readonly<{ id: string; deleteAt: number | null }>;
 
-/**
- * The chat page of a member: the current list, the old list and the rule.
- * A search reads the lists of the chats whose title matches.
- */
 export async function chatLists(
   fixture: MemoryFixture,
   member: Member = fixture.author,
@@ -95,7 +84,6 @@ function listedChat(raw: unknown): ListedChat {
   return { id: raw.id, deleteAt: raw.deleteAt };
 }
 
-/** Gives a member the support role that sets the rule of a plan. */
 export async function grantSupportAdmin(member: Member): Promise<void> {
   await env.DB.prepare(
     "INSERT INTO control_support_role (user_id, role, granted_at) VALUES (?, 'support_admin', ?)",
@@ -104,12 +92,10 @@ export async function grantSupportAdmin(member: Member): Promise<void> {
     .run();
 }
 
-/** Sets or removes the rule of a plan through the operator route. */
 export function putRetention(user: Member, body: unknown): Promise<Response> {
   return controlRequest(user, RETENTION_PATH, body, "PUT");
 }
 
-/** Moves the last message of each chat `age` milliseconds into the past. */
 export async function backdate(
   organisationId: string,
   chats: readonly ConversationId[],
@@ -124,7 +110,6 @@ export async function backdate(
       .run();
 }
 
-/** The chats that the Organisation still stores. */
 export async function chatIds(organisationId: string): Promise<string[]> {
   const rows = await fixtureDatabase()
     .prepare(
@@ -135,7 +120,6 @@ export async function chatIds(organisationId: string): Promise<string[]> {
   return rows.results.map((row) => row.conversation_id);
 }
 
-/** The answers that one member reads in a chat, as the Portal reads it. */
 export async function chatPageAnswers(
   fixture: MemoryFixture,
   member: Member,
@@ -162,7 +146,6 @@ export async function chatPageAnswers(
   );
 }
 
-/** Sends a message in a chat of the author and does not wait for the answer. */
 export async function startTurn(
   fixture: MemoryFixture,
   id: ConversationId,
@@ -182,7 +165,6 @@ export async function startTurn(
   expect(started.status, await started.clone().text()).toBe(200);
 }
 
-/** The keys that R2 does not hold. */
 export async function missingKeys(keys: readonly string[]): Promise<string[]> {
   const missing: string[] = [];
   for (const key of keys)
@@ -190,7 +172,6 @@ export async function missingKeys(keys: readonly string[]): Promise<string[]> {
   return missing;
 }
 
-/** A change of a chat by a member: a pin, a keep, an archive or a fork. */
 export function patchChat(
   fixture: MemoryFixture,
   id: ConversationId,
@@ -215,7 +196,6 @@ export type ChatActors = Readonly<{
   sessions: readonly DurableObjectStub[];
 }>;
 
-/** The registry rows of the Case of one chat and of its Sessions. */
 export async function chatActors(
   organisationId: string,
   conversationId: ConversationId,
@@ -323,7 +303,6 @@ export async function lifecycles(
   return statuses;
 }
 
-/** A message with files, as the composer of the Portal sends it. */
 export async function sendFiles(
   fixture: MemoryFixture,
   id: ConversationId,
@@ -357,7 +336,6 @@ export async function sendFiles(
     .toBe("ready");
 }
 
-/** The SHA-256 of a file, as R2 names its content. */
 export async function sha256(file: File): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -368,7 +346,6 @@ export async function sha256(file: File): Promise<string> {
     .join("");
 }
 
-/** The outcome that the daily pass recorded for its file collection. */
 export async function collectionOutcome(
   organisationId: OrganisationId,
   collectedAt: number,
@@ -387,7 +364,6 @@ export async function collectionOutcome(
   return { kind: outcome.kind, deleted };
 }
 
-/** The daily pass of the Organisation at `now`, with each daily step. */
 export async function dailyPass(
   organisationId: OrganisationId,
   now: number,
@@ -401,7 +377,6 @@ export async function dailyPass(
   });
 }
 
-/** Sets the rule of the plan `beta`; answers the time of the change. */
 export async function setRule(
   staff: Member,
   periods: unknown,
@@ -414,7 +389,6 @@ export async function setRule(
   return typeof body.plan.changedAt === "number" ? body.plan.changedAt : 0;
 }
 
-/** The plan, as Settings › Billing shows it to a member. */
 export async function billingPlan(
   fixture: MemoryFixture,
   member: Member,
@@ -431,7 +405,6 @@ export async function billingPlan(
   return parseBillingView(raw.value).plan;
 }
 
-/** Kiji staff move the Organisation of the fixture to another plan. */
 export function movePlan(
   fixture: MemoryFixture,
   staff: Member,
@@ -447,7 +420,6 @@ export function movePlan(
   );
 }
 
-/** The time of the move that an answer of the operator route names. */
 export async function movedAt(response: Response): Promise<number> {
   const body: unknown = await response.json();
   expect(response.status, JSON.stringify(body)).toBe(200);
@@ -460,7 +432,6 @@ export async function movedAt(response: Response): Promise<number> {
   return body.plan.changedAt;
 }
 
-/** The rows of `portal_chat_cold_history` of a chat. */
 export async function coldRows(
   organisationId: string,
   conversationId: ConversationId,

@@ -1,9 +1,3 @@
-/**
- * The prompt of a Portal chat that paused on its agent's permission request,
- * for an owner who allows it in place and for a member who must ask. The
- * request view is served from memory; Allow and Check again do not reach a
- * backend.
- */
 import React from "react";
 import {
   newConversationId,
@@ -101,7 +95,6 @@ function view(requestId: string): AgentPermissionRequestView {
   };
 }
 
-/** Serves the two request views; every other request goes through. */
 function installRequestViews(): void {
   const network = window.fetch.bind(window);
   window.fetch = (input, init) => {

@@ -1,11 +1,6 @@
 declare const actorRelocationIdBrand: unique symbol;
 declare const actorRestoreIdBrand: unique symbol;
 
-/**
- * The ids of the two moves of an Organisation's Actors. A placement row
- * names the move that holds it, so the ids are types of the placement. The
- * Actor runtime makes and parses them.
- */
 export type ActorRelocationId = string & {
   readonly [actorRelocationIdBrand]: "ActorRelocationId";
 };
@@ -559,13 +554,11 @@ export function samePlacement(
   );
 }
 
-/** The placement that a policy command of the Organisation runs at. */
 export type OrganisationPolicyPlacement = Readonly<{
   placement: OrganisationPlacement;
   fenceToken: OrganisationPlacementFenceToken;
 }>;
 
-/** Whether the policy placement is still the active one, read from the primary. */
 export async function isOrganisationPolicyPlacementActive(
   db: D1Database,
   organisationId: OrganisationId,

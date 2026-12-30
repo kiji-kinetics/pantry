@@ -1,9 +1,5 @@
 import type { IntegrationCredentialReads } from "@kiji-kinetics/authority/credential-vault/integration-reads";
 
-// The reads of the Integrations records that the Vault makes before it gives
-// a secret or raises an alert (Refactor 17). The Worker registers them
-// (`worker-ports.ts`). Each one is one D1 read and writes nothing.
-
 export const INTEGRATION_CREDENTIAL_READS: IntegrationCredentialReads = {
   async accountRemovalCleanupHoldsHandle(db, cleanup) {
     const active = await db

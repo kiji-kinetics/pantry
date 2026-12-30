@@ -1,10 +1,6 @@
 import React from "react";
 import type { LiveSource } from "./live-value";
 
-/**
- * Reads a coarse value of a live source: the component renders again only
- * when the selected value changes, not on each playback frame.
- */
 export function useLive<T, S>(
   source: LiveSource<T>,
   select: (value: T) => S,
@@ -21,14 +17,12 @@ export function useLive<T, S>(
   return React.useSyncExternalStore(source.subscribe, snapshot);
 }
 
-/** Runs a DOM write now and after each change of the source, with no render. */
 export function useLiveEffect<T>(
   source: LiveSource<T>,
   write: (value: T) => void,
 ): void {
   const latest = React.useRef(write);
   latest.current = write;
-  // A render with new props writes again: the write can depend on them.
   React.useLayoutEffect(() => {
     latest.current(source.get());
   });
@@ -41,16 +35,11 @@ export function useLiveEffect<T>(
 type LiveTextProps<T> = Readonly<{
   source: LiveSource<T>;
   text: (value: T) => string;
-  /** Attributes that follow the source too, for example a data attribute. */
   attributes?: (value: T) => Readonly<Record<string, string>>;
   as?: "span" | "output" | "dd" | "strong" | "p";
 }> &
   Omit<React.HTMLAttributes<HTMLElement>, "children">;
 
-/**
- * Text that follows a live source by a direct DOM write. React renders the
- * element one time and never its text, so a playback frame commits nothing.
- */
 export function LiveText<T>(props: LiveTextProps<T>): React.ReactNode {
   const { source, text, attributes, as = "span", ...rest } = props;
   const element = React.useRef<HTMLElement>(null);
@@ -66,7 +55,6 @@ export function LiveText<T>(props: LiveTextProps<T>): React.ReactNode {
   return React.createElement(as, { ...rest, ref: element });
 }
 
-/** A class component's way to read a coarse live value. */
 export function Live<T, S>(
   props: Readonly<{
     source: LiveSource<T>;

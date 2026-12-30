@@ -1,10 +1,3 @@
-/**
- * The one transition function of an email reply proposal (Refactor 15). The
- * Case checks each move with it before it writes `case_email_proposal`, and
- * the Portal queue's projection checks each write with it, so that the
- * Connector, the routes and the reply turn move the two copies by the same
- * rules.
- */
 import {
   isTerminalMachineState,
   machineTransition,
@@ -17,7 +10,6 @@ import { EMAIL_REPLY_PROPOSAL_MACHINE } from "./email-reply-proposal.machine";
 
 export type EmailReplyProposalKind = EmailReplyProposalLifecycle["kind"];
 
-// The machine names every lifecycle kind, and nothing else.
 type MachineKinds = MachineState<typeof EMAIL_REPLY_PROPOSAL_MACHINE>;
 const sameKinds: [MachineKinds, EmailReplyProposalKind] extends [
   EmailReplyProposalKind,
@@ -31,7 +23,6 @@ type EmailReplyProposalEvent = MachineEvent<
   typeof EMAIL_REPLY_PROPOSAL_MACHINE
 >;
 
-/** The event that moves a proposal into each state; none enters a first state. */
 const EVENT_INTO: Readonly<
   Record<EmailReplyProposalKind, EmailReplyProposalEvent | null>
 > = {
@@ -52,11 +43,9 @@ const EVENT_INTO: Readonly<
 
 type EmailReplyProposalMove =
   | Readonly<{ kind: "moved" }>
-  /** The proposal already rests in `to`; the write is a repeat. */
   | Readonly<{ kind: "repeat" }>
   | Readonly<{ kind: "refused"; terminal: boolean }>;
 
-/** Whether a proposal of one version may move from `from` to `to`. */
 export function emailReplyProposalTransition(
   from: EmailReplyProposalKind,
   to: EmailReplyProposalKind,
@@ -70,10 +59,6 @@ export function emailReplyProposalTransition(
     : { kind: "refused", terminal };
 }
 
-/**
- * Whether a later version may replace a proposal that rests in `from`: the
- * earlier version must still be one that a later version supersedes.
- */
 export function emailReplyProposalSupersedes(
   from: EmailReplyProposalKind,
 ): boolean {

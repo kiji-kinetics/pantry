@@ -31,12 +31,6 @@ import {
 } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID } from "./slack-journey-support";
 
-// Plan 50A, Phase E. The main acceptance journey, and the rule that it rests
-// on: a script may repeat an interrupted proposal, because the owners of a
-// proposal answer a repeated one from the first. The Session, Case,
-// Organisation, and governor Actors, the Pi harness, and the sandbox Worker
-// are the real ones. The model responses are controlled.
-
 const FINAL_ANSWER = "LISTING_PROPOSED";
 const FINAL: ModelReply = { text: FINAL_ANSWER };
 const DISCOVER_READ: ModelReply = {
@@ -48,9 +42,6 @@ const DISCOVER_PROPOSAL: ModelReply = {
   args: { query: "commerce_propose_action", limit: 1 },
 };
 
-// The budget of a script admits two calls at a time. The script reads the
-// four records of the listing as two pairs, counts what it read, and
-// proposes the publication of the listing.
 const LISTING_SCRIPT = `const requests = ${JSON.stringify(listingReadRequests())};
 let entities = 0;
 for (const pair of [requests.slice(0, 2), requests.slice(2)]) {
@@ -64,9 +55,6 @@ const proposed = JSON.parse(await tools.commerce_propose_action({ request: ${JSO
 text({ entities, proposal: proposed.proposalId, nonce: proposed.nonce });`;
 
 it("finishes a script of parallel reads and one proposal across two losses of its Session Actor, with one proposal", async (test) => {
-  // The first pair of reads completes. One read of the second pair
-  // completes, and the other is in flight at the first loss. After that
-  // recovery, the completion of the proposal is in flight at the second loss.
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeAcceptance",
     install: installListingAuthority,
@@ -101,9 +89,6 @@ it("finishes a script of parallel reads and one proposal across two losses of it
     [],
   );
 
-  // First loss. Pi gives the three recorded reads to the script again, and
-  // only the interrupted read reaches the Tool Host again. The script goes
-  // on to its proposal.
   let session = await loseSession(journey);
   await expect
     .poll(countCalls.bind(null, journey.completed), { timeout: 30_000 })
@@ -113,7 +98,6 @@ it("finishes a script of parallel reads and one proposal across two losses of it
   const proposalCall = journey.completed[5];
   if (proposalCall === undefined) throw new Error("Missing proposal call");
   expect(reads).not.toContain(proposalCall);
-  // The proposal exists at its owners before the script has its answer.
   const [proposed, ...otherActions] = await runInDurableObject(
     organisation,
     readProposedActions,
@@ -127,15 +111,11 @@ it("finishes a script of parallel reads and one proposal across two losses of it
     state: { runtimeLease: { generation: 2 } },
   });
 
-  // Second loss, with the answer of the proposal in flight. The call runs
-  // again under its first call ID. Its owners answer with the first
-  // proposal, and the script finishes.
   session = await loseSession({ session, sessionName: journey.sessionName });
   await deliverAfterConnectorLease(journey, session);
   expect(journey.completed).toHaveLength(7);
   expect(journey.completed[6]).toBe(proposalCall);
   expect(journey.requests).toHaveLength(4);
-  // The script has the proposal, and no failure in its place.
   expect(lastToolText(journey.requests[3])).toContain(
     JSON.stringify({
       entities: 4,
@@ -147,8 +127,6 @@ it("finishes a script of parallel reads and one proposal across two losses of it
     FINAL_ANSWER,
   );
 
-  // One proposal at the Organisation and at the Case. No provider change:
-  // the proposal waits for a person.
   expect(await runInDurableObject(organisation, readProposedActions)).toEqual([
     proposed,
   ]);
@@ -176,7 +154,6 @@ it("finishes a script of parallel reads and one proposal across two losses of it
   });
   expect(await effectEvidence()).toMatchObject({ mutations: 0 });
 
-  // Five calls, each counted once, and one settlement of one execution.
   const settledOrganisation = await readOrganisationLedger(organisation);
   const settledGovernor = await runInDurableObject(
     governor,
@@ -212,13 +189,9 @@ it("finishes a script of parallel reads and one proposal across two losses of it
       outcome: "succeeded",
     },
   });
-  // The reservation names the engine that ran the script.
   const engine = await runInDurableObject(organisation, readReservedEngine);
   expect(engine.placement).toBe("cloudflare_sandbox_worker");
   expect(engine.runtime_revision).toMatch(/^pi-codemode-sandbox-/);
-  // What the Session accepted holds the report of the script, and no read.
-  // The two restarts delivered the call of the script one time, and no call
-  // that the script made.
   const accepted = await runInDurableObject(session, readAcceptedText);
   expect(accepted).toContain(proposed.nonce);
   expect(accepted).not.toContain('"entities":[');

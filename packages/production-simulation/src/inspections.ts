@@ -23,10 +23,6 @@ export function inspectionDecision(
   return null;
 }
 
-/**
- * What a decision's rule gives. It reads only the definition, the arrival and
- * accepted events, so a replay and a restore check reach the same outcome.
- */
 export function ruleOutcome(
   rule: DecisionRule,
   instance: Readonly<{ id: WorkflowInstanceId; sequence: number }>,
@@ -47,7 +43,6 @@ export function ruleOutcome(
   return null;
 }
 
-/** Bind the operator decision to the exact held lots released by this task. */
 export function inspectionLots(run: RunState, taskId: TaskId) {
   for (const task of run.tasks) {
     if (task.id !== taskId || task.subject.kind !== "workflow") continue;

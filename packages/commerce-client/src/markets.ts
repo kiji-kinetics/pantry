@@ -1,7 +1,3 @@
-// Markets and currencies (Plan 76A step 4A). A market sells to some
-// countries in one currency, from a fixed price list or from the shop price
-// at a rate the merchant sets. Every amount stays in integer minor units; a
-// conversion always uses a stored rate with its time and source.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import {
   requireText,
@@ -22,7 +18,6 @@ function currencyMinorUnits(currency: string): number {
 }
 
 export type CommerceMarketRateV1 = Readonly<{
-  /** Market currency for one unit of shop currency, as a decimal string. */
   value: string;
   setAt: CommerceEngineTimestamp;
   source: string;
@@ -36,7 +31,6 @@ export type CommerceMarketPricingV1 =
   | Readonly<{
       kind: "converted";
       rate: CommerceMarketRateV1;
-      /** Prices round half up to a multiple of this many minor units. */
       roundingIncrement: number;
     }>;
 
@@ -86,16 +80,12 @@ export type CommerceMarketCommandV1 =
   | CreateCommerceMarketV1
   | UpdateCommerceMarketV1;
 
-/** What an order keeps of its market: the shop currency and the rate. */
 export type CommerceOrderMarketV1 = Readonly<{
   marketId: string;
   marketRevision: number;
   shopCurrency: string;
-  /** The rate the checkout used, or null for a price list. */
   rate: string | null;
-  /** The same lines at shop prices, before discounts and tax. */
   shopSubtotal: Readonly<{ amountMinor: number; currency: string }>;
-  /** The rounding of a converted rate; quotes from before it have none. */
   roundingIncrement?: number;
 }>;
 
@@ -115,10 +105,6 @@ export function parseMarkets(value: unknown): readonly CommerceMarketV1[] {
   return decodeRecord(parseCommerceMarketsV1Record, value);
 }
 
-/**
- * Converts a shop price into a market price: the stored rate, then half-up
- * rounding to the market's increment. Integer arithmetic only.
- */
 export function convertPrice(
   shopMinor: number,
   shopCurrency: string,

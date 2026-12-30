@@ -58,18 +58,11 @@ export type AgentOperationRunner = (
   form: HTMLFormElement | null,
 ) => Promise<boolean>;
 
-/** The area a workspace gets when it has none. An agent is active in one. */
 const DEFAULT_AREA = {
   name: "General",
   purpose: "Work that agents do for this workspace.",
 } as const;
 
-/**
- * Makes an agent active: in the workspace's first area, with the tools that
- * its definition asks for. A workspace with no area gets one first. `find`
- * names the agent in the snapshot of the moment, so that the steps can
- * follow the step that creates it.
- */
 export function activateAgentSteps(
   find: (
     current: AgentOperationsSnapshot,
@@ -152,10 +145,6 @@ export function definitionById(
   );
 }
 
-/**
- * The skills this agent runs. A definition revision owns its complete skill
- * set, so publication is the only place attachments change.
- */
 export function attachedSkillRefs(
   definition: AgentDefinition,
 ): readonly AgentSkillRef[] {

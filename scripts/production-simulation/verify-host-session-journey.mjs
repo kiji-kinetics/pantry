@@ -1,12 +1,3 @@
-// The session of one execution host, on two real MuJoCo cells (Refactor 18,
-// F3). A host that fails is disposed, and no cell stays open in the
-// controller. A refused begin leaves no cell open. Requests that arrive
-// together run one at a time. Before step 3 a faulted host refused `dispose`,
-// a refused begin left its cells open, and two requests shared the
-// controller. The last case is a cell whose recordings compress badly: its
-// pack is larger than the limit of the artifact queue. Before the fix of
-// 2026-12-07 the host refused that pack on each drive and each save, with an
-// empty queue, so the run could not move and could not be saved.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -52,24 +43,15 @@ const codec = {
 };
 const UNTIL = 600_000_000;
 
-/**
- * One controller with a host over it. The transport only records and answers
- * calls: it counts the calls that are in flight, and a fault that a case
- * sets makes one call fail, as a controller that does not answer.
- */
 async function controller() {
   const transport = E.wasmTransport(await runtimeModule(runtime), codec);
   const seen = {
     inFlight: 0,
     overlaps: 0,
     advances: 0,
-    /** The advance that fails, counted from one. */
     failAdvance: 0,
-    /** A cell that the controller does not close. */
     keepOpen: null,
-    /** Lets the next request in before the call, if the host allows one. */
     slow: false,
-    /** The characters that each segment gains: a recording that compresses badly. */
     dense: 0,
   };
   const watched = {
@@ -92,7 +74,6 @@ async function controller() {
       }
     },
   };
-  /** The cells that the controller holds open, asked of the controller. */
   async function open() {
     const found = [];
     for (const cell of cellIds) {
@@ -109,7 +90,6 @@ async function controller() {
   return { host: E.createExecutionHost(watched), seen, open };
 }
 
-/** Digits that a pack halves at most: the samples of a dense recording. */
 let digitState = 0x2545f491;
 function digits(count) {
   let text = "";
@@ -139,7 +119,6 @@ function begin(host, leg, input) {
     origin: { kind: "scenario", scenario: input },
   });
 }
-/** Stores what the host offers, as a product host does between requests. */
 async function drain(host, kept) {
   let acknowledged = null;
   for (;;) {
@@ -196,7 +175,6 @@ async function reasonOf(host, request) {
 
 const report = { result: "passed", bundle: bundle.id };
 
-// The run with no fault, which each later case must reproduce.
 const reference = await controller();
 assert.equal(
   (await begin(reference.host, "reference", scenario)).kind,
@@ -204,7 +182,6 @@ assert.equal(
 );
 const finished = await toEnd(reference.host);
 
-// Dispose is valid in each state, and it closes each cell.
 {
   const { host, open } = await controller();
   assert.deepEqual(await host.handle({ kind: "dispose" }), {
@@ -234,9 +211,6 @@ const finished = await toEnd(reference.host);
   report.disposeInEachState = true;
 }
 
-// The schema of each kind refuses a malformed request and names the field
-// (Refactor 18, step 21). A refused request changes nothing: the run then
-// ends as the reference does.
 {
   const { host, open } = await controller();
   const refusalOf = async (request) => {
@@ -297,8 +271,6 @@ const finished = await toEnd(reference.host);
   report.malformedRequests = refusals;
 }
 
-// The engine refuses an operation that the cell cannot do. The host is
-// faulted, a dispose closes its cells, and the same host runs again.
 {
   const unsupported = structuredClone(scenario);
   unsupported.workflows[0].tasks.find(
@@ -315,7 +287,6 @@ const finished = await toEnd(reference.host);
   assert.equal(reply.kind, "refused", "the unsupported operation is refused");
   assert.equal(reply.reason, "physics_fault");
   assert.equal(reply.detail.failure.code, "incompatible_start");
-  // The run is lost: each request that needs it names the fault.
   for (const request of [
     { kind: "drive", turns: 1, until: UNTIL },
     { kind: "pause", commandId: "pause-after-fault" },
@@ -352,8 +323,6 @@ const finished = await toEnd(reference.host);
   };
 }
 
-// The controller stops in the middle of an operation, and then it does not
-// close one cell. The dispose names that cell, and a later dispose closes it.
 {
   const { host, seen, open } = await controller();
   seen.failAdvance = 40;
@@ -388,8 +357,6 @@ const finished = await toEnd(reference.host);
   };
 }
 
-// A begin that the engine refuses after it opened a cell leaves none open,
-// and the same host begins again.
 {
   const differs = structuredClone(scenario);
   differs.cells[1].modelHash = "0".repeat(64);
@@ -411,7 +378,6 @@ const finished = await toEnd(reference.host);
   report.refusedScenarioBegin = { reason: refusedBegin.reason, open: [] };
 }
 
-// A save, to open with a checkpoint that is missing or changed.
 const saved = await (async () => {
   const { host } = await controller();
   assert.equal((await begin(host, "save", scenario)).kind, "began");
@@ -440,7 +406,6 @@ const saved = await (async () => {
   const checkpoints = saved.artifacts.filter(
     (artifact) => artifact.role === "cell-checkpoint",
   );
-  // The host restores the cells in the order of the save.
   const last = saved.document.state.cells[1].committed.checkpoint.digest;
   function snapshot(leg, contents) {
     return {
@@ -479,8 +444,6 @@ const saved = await (async () => {
   );
   assert.equal(changed.reason, "cell_not_restored", JSON.stringify(changed));
   assert.deepEqual(await open(), []);
-  // The same host opens the whole save. The run continues with no resume
-  // command, and it ends as the run with no pause.
   const opened = await host.handle(snapshot("whole", checkpoints));
   assert.equal(opened.kind, "began", JSON.stringify(opened));
   sameRun(await toEnd(host), finished, "the opened save ends as the reference");
@@ -492,8 +455,6 @@ const saved = await (async () => {
   };
 }
 
-// Requests that arrive together. The host runs them one at a time, in the
-// order of their arrival, and the run ends as the reference.
 {
   const { host, seen, open } = await controller();
   seen.slow = true;
@@ -518,11 +479,9 @@ const saved = await (async () => {
       ),
     );
     assert.deepEqual(order, [0, 1, 2, 3], "replies keep the request order");
-    // Each state reply shows the run after the drive before it.
     for (const index of [0, 2]) {
       const drove = replies[index];
       if (drove.kind === "refused") {
-        // The first drive made a recording pack, which the caller stores.
         assert.equal(drove.reason, "artifact_pending");
         continue;
       }
@@ -543,11 +502,6 @@ const saved = await (async () => {
   report.requestsTogether = { rounds, overlaps: seen.overlaps };
 }
 
-// A cell whose recordings compress badly. Its first pack holds 8 MiB of
-// recordings and stays above the 4 MiB limit of the artifact queue. The
-// caller stores each pack before the next drive, as the Portal does, so the
-// queue is empty when the pack arrives. The run goes on, and a save names
-// only packs that the caller holds.
 {
   const QUEUE_LIMIT_BYTES = 4 * 1024 * 1024;
   const { host, seen, open } = await controller();

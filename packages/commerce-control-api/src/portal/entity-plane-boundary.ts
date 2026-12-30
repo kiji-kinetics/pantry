@@ -49,10 +49,6 @@ function normalizeGraphWirePayload(value: unknown): unknown {
   };
 }
 
-/**
- * An entity carries `attributes`; a list entry carries `attributeValues`.
- * The wire sends an integer value of either as a decimal string.
- */
 function normalizeRecordAttributes(value: unknown): unknown {
   if (!isRecord(value)) return value;
   return {

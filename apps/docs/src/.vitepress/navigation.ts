@@ -1,11 +1,6 @@
 import type { Language } from "@kiji-kinetics/std/language";
 import type { DefaultTheme } from "vitepress";
 
-/*
- * The pages for a shop, with their names in each language. The sidebar and the
- * footer read this list. A Japanese page has the address of the English page
- * below `/ja`.
- */
 const SHOP_PAGES = {
   "/pantry/": { en: "What Pantry is", ja: "Pantry とは" },
   "/pantry/get-started": { en: "Set up your shop", ja: "お店の設定" },
@@ -34,7 +29,6 @@ type ShopPage = keyof typeof SHOP_PAGES;
 
 type PageLink = Readonly<{ text: string; link: string }>;
 
-/** The home page of the docs in a language. */
 export function docsHome(language: Language): string {
   return language === "ja" ? "/ja/" : "/";
 }
@@ -46,7 +40,6 @@ export function shopPageLink(page: ShopPage, language: Language): PageLink {
   };
 }
 
-/** One part of the sidebar: each page whose address starts with `folder`. */
 function shopSection(
   text: string,
   folder: string,
@@ -60,7 +53,6 @@ function shopSection(
   };
 }
 
-/** The engineering pages. They are in English only. */
 const developerItems: DefaultTheme.SidebarItem[] = [
   {
     text: "Concepts",

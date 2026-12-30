@@ -113,7 +113,6 @@ export async function finishInventoryOperation(
     responseBody,
     now,
   });
-  // The native result is already applied: refresh its projection before reporting a receipt conflict.
   await refreshInventoryProjection(env, context);
   if (!recordedMutationReceipt.ok)
     return controlError(recordedMutationReceipt.error.code, 409);

@@ -29,17 +29,8 @@ import type {
   MenuBoardStackSettings,
 } from "./actors/menu-boards";
 
-/**
- * What a caller gives for the changes of a menu board's draft: a board and a
- * list of changes. One change is a flat object with a kind and the fields of
- * that kind. A field that the kind does not read is absent or null, so that
- * a model writes only what the change needs.
- */
-
-/** A value of a board tool that its schema cannot refuse, with words for the model. */
 class MenuBoardArgumentError extends MenuDraftRequestError {}
 
-/** What the model reads about the kinds of a change and their fields. */
 export const MENU_BOARD_CHANGE_DESCRIPTION =
   "A change has a kind and the fields of its kind. Leave each other field out. kind rename_board: give title. set_text: give elementId, prop (a text prop of that element: heading eyebrow, title or " +
   "detail; section note; featured label or note; order_qr title or detail; pickup_codes title; text text), before (the text that you read) and text. set_featured_item: give elementId of a featured " +
@@ -63,12 +54,10 @@ export const MENU_BOARD_CHANGE_DESCRIPTION =
   "in the stack from 0. unstack: give elementId of a stack; its elements stay where they show, on the canvas. Gap and padding are whole board units from 0 to 400. To take one element out of a stack, use " +
   "place_on_canvas. ";
 
-/** As many changes as one call holds. */
 export const MENU_BOARD_CHANGES_LIMIT = 20;
 
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
 
-/** The kinds, in the order of the description of the tool. */
 const MENU_BOARD_CHANGE_KINDS = [
   "rename_board",
   "set_text",
@@ -93,11 +82,6 @@ const MENU_BOARD_CHANGE_KINDS = [
 
 export type MenuBoardChangeKind = (typeof MENU_BOARD_CHANGE_KINDS)[number];
 
-/**
- * One change, as JSON Schema. The rect comes before the text: a model writes
- * the fields in this order, so the board shows the box before its text
- * (Plan 40B phase 7).
- */
 const MENU_BOARD_CHANGE = {
   type: "object",
   properties: {
@@ -160,7 +144,6 @@ const MENU_BOARD_CHANGE = {
   additionalProperties: false,
 } as const;
 
-/** The input of `menu_board.edit`: the board first, then its changes. */
 export const MENU_BOARD_EDIT_INPUT = {
   type: "object",
   properties: {
@@ -176,10 +159,6 @@ export const MENU_BOARD_EDIT_INPUT = {
   additionalProperties: false,
 } as const;
 
-/**
- * One change of the list. A field of another kind must be absent or null.
- * It throws with words for the model when the fields do not fit the kind.
- */
 export function parseMenuBoardChange(
   boardId: string,
   raw: unknown,
@@ -268,8 +247,6 @@ function parseMenuBoardEditArgs(
     if (key === "kind" || key === "boardId") {
       continue;
     }
-    // add_text and add_item take a rect on a free canvas and none in a
-    // fixed layout.
     if (
       (kind === "add_text" || kind === "add_item") &&
       (MENU_BOARD_RECT_KEYS as readonly string[]).includes(key)

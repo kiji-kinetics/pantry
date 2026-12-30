@@ -138,7 +138,6 @@ function construct(
 }
 
 class AcceptanceDatabase extends ActorSqliteDatabase {
-  /** The writes of the commit whose transaction starts next. */
   writes: readonly StorageWrite[] = [];
   commitTail: Promise<unknown> = Promise.resolve();
   constructor(
@@ -147,12 +146,6 @@ class AcceptanceDatabase extends ActorSqliteDatabase {
   ) {
     super(storage);
   }
-  /**
-   * Pi starts a commit's transaction in the same step as the call, and reads a
-   * document in a transaction while another commit is stored. So each
-   * transaction takes the writes when it starts: a read queued next to a
-   * commit accepts nothing.
-   */
   override transaction<T>(
     callback: (executor: SqliteExecutor) => Promise<T>,
   ): Promise<T> {
@@ -170,8 +163,6 @@ class AcceptanceDatabase extends ActorSqliteDatabase {
   ): Promise<T> {
     const before = writes.length === 0 ? null : await nextCommitSeq(executor);
     const result = await callback(executor);
-    // A batch that Pi's own checks refuse stores nothing and takes no seq, and
-    // the transaction still commits. Nothing of it may reach the history.
     const refused =
       before !== null && before === (await nextCommitSeq(executor));
     await this.runtime.acceptWrites(refused ? [] : writes);
@@ -197,38 +188,22 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   private state: RuntimeState = { kind: "prepared" };
   private importing = false;
   private readonly foundTools: FoundToolDelivery;
-  /** The tools of the first request of the turn, before any search. */
   private startedTools: ReadonlySet<string> = new Set();
   private finalResponse: string | null = null;
-  /**
-   * The turn's answer: the text of every model response, as it streams, with
-   * a blank line between responses. Each part becomes an answer delta, so a
-   * Slack thread or the Portal shows it while the model writes. A transient
-   * turn (an email body, for example) streams nothing: its answer is the
-   * last model response only.
-   */
   private answerText = "";
   private answerPending = "";
   private answerFlushedAt = 0;
   private database: AcceptanceDatabase | null = null;
   private readonly fault = Promise.withResolvers<never>();
-  /** The turn had a whole answer when its last steering input was placed. */
   private answeredBeforeSteering = false;
-  /** Steering inputs that reached Pi after the run ended. */
   private readonly steeringAfterRun = new Set<string>();
   private cancellationRequested = false;
-  /** The provider refused a request because the credential has nothing left. */
   private allowanceSpent = false;
-  /** The turn spent its token allowance, so Pi asked for no more model work. */
   private tokenAllowanceSpent = false;
   private goalStop: GoalModelStop | null = null;
-  /** Set when the turn reached its time limit; no model call starts after. */
   private timeStop: string | null = null;
-  /** True once the time limit refused a model call of this turn. */
   private timeStopApplied = false;
-  /** True when the provider failed the latest model call of this turn. */
   private providerFailed = false;
-  /** True once this turn added an entry to the Session history. */
   private historyAccepted = false;
   private readonly userContents = new Map<
     string,
@@ -359,8 +334,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     );
     const wholeCatalog =
       codeMode && wholeCatalogEnabled(catalog, this.input.toolRules);
-    // The tools that the first request can list. The agent finds each other
-    // tool with a search.
     const firstNames = new Set(offered.map(({ name }) => name));
     const registry = createRegistry();
     registry.install(extension);
@@ -404,8 +377,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       this.input.source.kind === "restore" ||
       this.input.source.kind === "resume_turn";
     const history = resumed ? [] : this.inheritedMessages();
-    // A tool that an earlier turn found is ready: the history that this turn
-    // sends holds its definition.
     if (this.foundTools === "described")
       agent.tools.push(
         ...describedTools(history, tools).filter(
@@ -448,7 +419,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   private report(report: Report): void {
     this.fault.reject(report.error);
   }
-  /** The messages of the earlier turns, for a turn that starts new. */
   private inheritedMessages(): readonly Message[] {
     const source = this.input.source;
     const own = source.kind === "fresh_lineage" ? source.history.entries : [];
@@ -479,13 +449,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       BACKGROUND_CONTEXT,
     );
   }
-  /**
-   * Give Pi a steering input that the Session admitted. Pi queues it while
-   * the run is busy and places it at the next boundary, as an entry of kind
-   * `pantry.steer`. If the run has ended, Pi would place it at once and start
-   * a new run outside the turn's lease: the acceptance hook refuses that
-   * commit, and the input stays with the surface.
-   */
   private async steer(
     steering: EmbeddedHarnessSteeringInput,
   ): Promise<Result<EmbeddedHarnessSteerOutcome, EmbeddedHarnessSteerError>> {
@@ -559,8 +522,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       this.timeStopApplied = true;
       throw new Error("Turn time limit reached");
     }
-    // A request needs allowance left: the turn ends instead of asking the
-    // provider for zero or fewer tokens.
     if (this.input.modelTokenAllowance - this.modelUsage.totalTokens <= 0) {
       this.tokenAllowanceSpent = true;
       throw new Error("Model token allowance exhausted");
@@ -571,8 +532,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         ? withFixedToolList(context, this.startedTools)
         : context;
     const startedAt = this.input.now();
-    // A key that cannot be read sends no request: the turn fails with known
-    // usage instead of an unknown model call.
     const apiKey = await this.route.resolveModelApiKey();
     this.modelUsage.modelCalls += 1;
     this.saveUsage();
@@ -595,11 +554,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       throw new Error("Goal model admission stopped");
     }
     const stream = dispatch.value;
-    // Compaction asks for a summary with its own system prompt; the summary
-    // is no answer.
     const answers = this.input.persistence.kind === "actor" && !compaction;
-    // Plan 40B phase 7: a board edit shows on the board while the model
-    // writes its arguments.
     const toolArguments =
       answers && this.input.toolArguments !== undefined
         ? new PiToolArgumentStream(this.input.toolArguments)
@@ -618,7 +573,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
             await this.streamAnswer(event.delta, "more");
             break;
           case "toolcall_start":
-            // Tool arguments can stream for seconds; show the text before them.
             await this.streamAnswer("", "flush");
             break;
           case "done":
@@ -631,8 +585,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       if (event.type === "done") {
         if (this.route.kind === "openrouter")
           normalizeToolCallIds(event.message);
-        // A compaction summary is no step of the conversation, so it leaves
-        // the context measure of the last real call.
         this.recordUsage(event.message, false, compaction ? null : request);
         this.providerFailed = false;
       }
@@ -644,8 +596,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         );
         if (providerAllowanceSpent(response, event.error.errorMessage))
           this.allowanceSpent = true;
-        // The provider's error text can quote the request, so only its
-        // status leaves the Session.
         traceWarn("pi.model_request_failed", {
           requestId: newRequestId(),
           session_id: this.input.sessionId,
@@ -660,8 +610,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       output.push(event);
     }
     output.end(await stream.result());
-    // Background compaction is off, so the turn waited for this summary.
-    // Plan 57 enables it inside the turn lease only if these waits matter.
     if (compaction)
       traceLog("pi.compaction_waited", {
         requestId: newRequestId(),
@@ -691,9 +639,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
           (message.stopReason === "aborted" || message.stopReason === "error")
         )
           continue;
-        // A cancelled turn accepts nothing more: its lease has ended. Pi
-        // still records the result of each tool that the abort interrupted,
-        // and a refusal here would fail the whole Pi session.
         if (this.cancellationRequested) continue;
         this.preflight();
         const userContent =
@@ -726,10 +671,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       }
     }
   }
-  /**
-   * Follow Pi's record of a steering input: `queued` while the run holds it,
-   * `unanswered` when an abort withdrew it.
-   */
   private followSteeringSubmission(record: SubmissionRecord): void {
     if (
       record.type !== "input" ||
@@ -752,12 +693,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         record.requestId,
       );
   }
-  /**
-   * Accept the placement of a steering input, or refuse the commit. Pi places
-   * a queued input inside the running turn. An input that Pi did not queue
-   * first was placed by an idle conversation, which starts a new run: the
-   * turn has ended, so the commit is refused.
-   */
   private placeSteering(data: unknown) {
     const inputId = isRecord(data) ? data.inputId : undefined;
     if (typeof inputId !== "string" || this.input.persistence.kind !== "actor")
@@ -774,8 +709,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       throw new Error("Steering input placed outside its turn's run");
     }
     markSteeringInputPlaced(sql, sessionId, inputId);
-    // The answer before the reply is not the answer to it: a request for the
-    // reply that fails must not end the turn as answered.
     if (this.finalResponse !== null) {
       this.finalResponse = null;
       this.answeredBeforeSteering = true;
@@ -838,20 +771,10 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     this.historyCursor = accepted.cursor;
     this.historyAccepted = true;
   }
-  /**
-   * Adds text to the answer and writes it as answer deltas in parts.
-   * Whitespace at the end waits for more text, and the end of a response
-   * drops it, so the answer never starts or ends with whitespace. `more`
-   * writes when the part is long or old enough, `flush` writes what is
-   * waiting, and `end` also drops the response's trailing whitespace. The
-   * writes go through Pi's database queue, so they keep their order with
-   * Pi's own writes.
-   */
   private async streamAnswer(
     text: string,
     mode: "more" | "flush" | "end",
   ): Promise<void> {
-    // A cancelled turn's lease has ended: it accepts nothing more.
     if (this.cancellationRequested) return;
     const leading = this.answerText === "" && this.answerPending.trim() === "";
     this.answerPending += leading ? text.trimStart() : text;
@@ -921,7 +844,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       this.modelUsage.latestContext = contextUsage(usage.totalTokens, context);
     this.saveUsage();
     const lease = this.input.modelRouteLease;
-    // A provider that refused the call did no work.
     if (lease.kind === "platform_api_key" && usage.totalTokens > 0)
       lease.use.record({
         newInput: usage.input,
@@ -939,7 +861,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       );
     }
   }
-  /** The end of the turn, with the use of Kiji AI stored. */
   private async finish(): Promise<
     Result<EmbeddedHarnessTurnResult, EmbeddedHarnessTurnError>
   > {
@@ -961,8 +882,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       ]);
       this.preflight();
       await this.streamAnswer("", "end");
-      // A turn that the time limit cut short ends like a goal stop; one whose
-      // running call still brought the final answer keeps that answer.
       let notice =
         this.goalStop !== null
           ? goalStopMessage(this.goalStop)
@@ -975,8 +894,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
           throw new Error("Native turn was cancelled");
         if (this.modelUsage.modelCalls !== this.modelUsage.callsWithUsage)
           throw new Error("Native model usage receipt missing");
-        // The streamed answer counts only when the model finished its last
-        // response; an answer cut off by a provider error is no answer.
         const context = await runtime.root.context(BACKGROUND_CONTEXT);
         const last = context.messages.at(-1);
         const response =
@@ -984,13 +901,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
           (last?.role === "assistant" && last.stopReason === "stop"
             ? assistantText(last)
             : null);
-        // A provider failure stays a failure, so Portal chat offers its retry.
-        // Its history ends with a failure note, so the next turn of the
-        // Session sees the request and goes on. A reply that ended without
-        // its answer for another reason, such as one cut off at its length
-        // limit, ends with a notice like a stopped turn. So does a steering
-        // input whose request failed after the turn had answered: a failed
-        // turn would lose that answer.
         if (response === null) {
           if (this.providerFailed && !this.answeredBeforeSteering) {
             await this.acceptFailureNote();
@@ -1048,10 +958,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       return this.failure(error);
     }
   }
-  /**
-   * Writes the end of the turn in one transaction: the goal stop notice as the
-   * answer's last part, its history entry, the completed answer and `done`.
-   */
   private async acceptCompletion(
     finalMessage: string,
     notice: string | null,
@@ -1076,7 +982,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
           text: `\n\n${notice}`,
           finalMessage: false,
         });
-      // History already holds the model's text; it gets only the notice.
       await this.acceptHistory(
         canonicalStopNotice(
           notice,
@@ -1099,11 +1004,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
           : { status: "partial", summary: notice, artifacts: [] },
     });
   }
-  /**
-   * Ends the history of a turn that the provider failed with a note for the
-   * model. The turn still fails, and it stores no checkpoint: the next turn
-   * rebuilds its context from the whole history.
-   */
   private async acceptFailureNote(): Promise<void> {
     if (this.input.persistence.kind !== "actor" || !this.historyAccepted)
       return;
@@ -1164,8 +1064,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
         });
       return { ok: true, value: null };
     } catch (error) {
-      // The turn closes its harness once it is idle, which rejects an abort
-      // still waiting on background tasks. Nothing is left to cancel then.
       if (this.state.kind === "closed") return { ok: true, value: null };
       return {
         ok: false,
@@ -1179,9 +1077,6 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
   async close(): Promise<void> {
     const state = this.state;
     this.state = { kind: "closed" };
-    // A turn that failed can leave steering inputs in Pi's inbox. The abort
-    // withdraws them, so the next run of this conversation does not place
-    // them; the surface runs each one as the next turn.
     if (state.kind === "open" && this.unplacedSteering().length > 0)
       await state.runtime.root
         .abort(BACKGROUND_CONTEXT, { background: true })
@@ -1200,11 +1095,6 @@ const UNANSWERED_STEERING_NOTICE =
 const PROVIDER_FAILURE_NOTE =
   "The model provider failed, so Sous Chef could not complete this request.";
 
-/**
- * The tier of the turn, which the route's model offers (the Portal and the
- * Slack setting check it). With none, Kiji AI runs at `minimal` and the
- * other routes at `high`.
- */
 function piThinkingLevel(
   route: PiInferenceRoute,
   requested: EmbeddedHarnessConstructionInput["thinkingLevel"],
@@ -1251,11 +1141,6 @@ function enqueueNativeCommit(
   return commit;
 }
 function ignoreCommitFailure(): void {}
-/**
- * Stores each batch in its own transaction, with its acceptance. Pi groups the
- * commits that wait for a storage call; a refusal of the Session history then
- * rolls back that commit alone, and the receipts of earlier ones stand.
- */
 async function commitNative(
   database: AcceptanceDatabase,
   storage: SqliteStorage,
@@ -1285,11 +1170,6 @@ function receiveBatch(
 }
 const TRANSPORT_RESOLVES_MODEL_KEY = "resolved-by-transport";
 
-/**
- * The provider registry only needs to know that this provider is configured.
- * The transport resolves the model key under the turn's admission for each
- * dispatch and replaces this value, so no request can carry it.
- */
 function resolveAuth() {
   return Promise.resolve({ auth: { apiKey: TRANSPORT_RESOLVES_MODEL_KEY } });
 }
@@ -1302,19 +1182,11 @@ function unsupportedStream(): never {
 function searchTool(tool: ToolRegistration): boolean {
   return tool.name === TOOL_SEARCH_NAME || tool.name === "codemode";
 }
-/** The tools that a large catalogue enables before any search. */
 function initialTool(tool: ToolRegistration): boolean {
   return searchTool(tool) || isInitialHostToolName(tool.name);
 }
-/** A rough size of an English token, for instructions and tool schemas. */
 const CHARACTERS_PER_TOKEN = 4;
 
-/**
- * How full one call left the context window: every token of the call, and
- * the part that the system messages took. Pi carries the instructions and the
- * tool definitions in the transcript's system messages; their part is an
- * estimate from their length.
- */
 function contextUsage(
   tokens: number,
   context: TranscriptContext,
@@ -1332,7 +1204,6 @@ function contextUsage(
   };
 }
 
-/** The opening of Pi's fixed compaction prompt (pi-durable 1.11.0). */
 const COMPACTION_PROMPT_START = "You are a context summarization assistant.";
 
 function compactionRequest(context: TranscriptContext): boolean {
@@ -1346,8 +1217,6 @@ function compactionRequest(context: TranscriptContext): boolean {
   );
 }
 
-// A part is about one Slack append: the Connector releases at most every
-// second or 400 characters, and each part costs a few durable rows.
 const ANSWER_DELTA_CHARS = 256;
 const ANSWER_DELTA_MS = 250;
 

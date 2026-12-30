@@ -4,24 +4,6 @@ import type { DecodedVideoStill } from "./attachment-inspection";
 import type { WorkspaceExecutorDecodedFrame } from "../workspace-executor-container";
 import { decodeBase64, sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * Decoded stills as durable, content-addressed derived objects.
- *
- * A still is produced once, in the executor, under an allocation the turn
- * paid for. It must not be produced again for the same bytes — not on the next
- * turn, not after a restore, not because a second script asked. So the stills
- * are written beside their source under the organisation's attachment prefix,
- * keyed by the source digest and the sampling policy revision, and every later
- * reader looks there first.
- *
- * The inspection tool delivers verified stills to the active harness as image
- * input. Materializing this attachment again can reuse the stored frames.
- *
- * Derived objects live under `attachments/<organisation>/derived/<sha256>/<policy>/`,
- * so organisation erasure removes them with everything else, and the reachability
- * collector treats them as reachable exactly when their source is.
- */
-
 const DERIVED_SEGMENT = "derived";
 
 type DerivedStillsManifest = {
@@ -48,7 +30,6 @@ export function derivedStillsPrefix(
   return `attachments/${organisationId}/${DERIVED_SEGMENT}/${sourceSha256}/${policyRevision}/`;
 }
 
-/** The source digest a derived key belongs to, or null for a source key. */
 export function derivedSourceSha256(
   objectKey: string,
   organisationId: string,
@@ -64,7 +45,6 @@ export function derivedSourceSha256(
   return /^[a-f0-9]{64}$/u.test(sha256) ? sha256 : null;
 }
 
-/** Writes decoded frames and their manifest. Idempotent: same bytes, same keys. */
 export async function persistDerivedStills(input: {
   readonly archive: R2Bucket;
   readonly organisationId: string;
@@ -85,9 +65,6 @@ export async function persistDerivedStills(input: {
   for (const [index, frame] of input.frames.entries()) {
     const bytes = decodeBase64(frame.jpegBase64);
 
-    // The executor named a digest; the bytes must still hash to it here, or
-    // the frame is not written. A derived object never carries a claim its
-    // bytes do not prove.
     if (bytes === null || (await sha256Hex(bytes)) !== frame.sha256) {
       throw new Error("derived_still_integrity_failed");
     }
@@ -139,11 +116,6 @@ export async function persistDerivedStills(input: {
   return stills;
 }
 
-/**
- * Reads previously derived stills, verifying each frame against the manifest.
- * Returns null when there are none, or when any frame fails verification —
- * a partial set is not offered as if it were the whole.
- */
 export async function readDerivedStills(input: {
   readonly archive: R2Bucket;
   readonly organisationId: string;

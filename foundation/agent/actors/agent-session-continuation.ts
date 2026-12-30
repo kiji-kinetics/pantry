@@ -36,12 +36,6 @@ export type HarnessTurnContinuation = Readonly<{
   }>;
 }>;
 
-/**
- * The continuation of the Session's running turn lives in its own table
- * (Refactor 15, refactor 3). It is not effect work: it says that a turn is
- * pending, and the cutover check counts it as a pending turn. It used to
- * share `actor_outbox` with the effects, under one fixed effect id.
- */
 const SESSION_TURN_CONTINUATION_PLAN: SchemaMigrationPlan = {
   key: "session_turn_continuation",
   currentVersion: 1,
@@ -54,7 +48,6 @@ const SESSION_TURN_CONTINUATION_PLAN: SchemaMigrationPlan = {
   steps: [],
 };
 
-/** Runs after the Session and outbox plans, in the same transaction. */
 export function runTurnContinuationSchemaMigrations(sql: SqlStorage): void {
   runSchemaMigrations(sql, SESSION_TURN_CONTINUATION_PLAN, (operation) =>
     operation(),
@@ -72,7 +65,6 @@ function createTurnContinuationTable(sql: SqlStorage): void {
       updated_at INTEGER NOT NULL CHECK (updated_at >= 0)
     )`,
   );
-  // A Session that ran before this plan keeps its continuation.
   const outbox = sql
     .exec(
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'actor_outbox'",
@@ -97,7 +89,6 @@ export function discardHarnessTurnContinuation(sql: SqlStorage): void {
   sql.exec("DELETE FROM session_turn_continuation");
 }
 
-/** The stored continuation: its request and its recovery phase. */
 export function readTurnContinuationRow(
   sql: SqlStorage,
 ):
@@ -109,7 +100,6 @@ export function readTurnContinuationRow(
     .toArray()[0];
 }
 
-/** Records the recovery phase of the stored continuation. */
 export function setTurnContinuationPhase(
   sql: SqlStorage,
   phase: unknown,

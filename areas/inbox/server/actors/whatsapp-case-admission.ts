@@ -13,14 +13,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { resolveActiveCaseActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * System-origin WhatsApp Case admission. One support conversationWindow maps to one
- * stable Case; several admitted messages in the conversationWindow become one trigger
- * carrying an ordered list of exact provider message identifiers. The trigger
- * content holds identifiers only — customer text stays in the encrypted
- * active envelope and reaches the agent through the purpose-bound Case tools.
- */
-
 type WhatsAppCaseAdmissionInput = Readonly<{
   scope: OrganisationExecutionScope;
   organisationId: string;

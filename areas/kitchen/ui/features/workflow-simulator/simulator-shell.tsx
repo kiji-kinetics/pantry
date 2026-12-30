@@ -172,9 +172,7 @@ function writeStoredDockWidth(side: DockSide, width: number | null): void {
         String(Math.round(width)),
       );
     }
-  } catch {
-    // Keep resized width for this session when storage is unavailable.
-  }
+  } catch {}
 }
 
 function activeDockSide(dock: Dock): DockSide | null {
@@ -188,7 +186,6 @@ function activeDockSide(dock: Dock): DockSide | null {
 type ShellState = Readonly<{
   workflowDockPage: "catalog" | "detail";
   workflowDockDetail: WorkflowDockDetail;
-  /** The results that a person keeps to compare, across recipe views. */
   comparisons: readonly FactoryResult[];
   fileNotice: string;
   dockStartWidth: number | null;
@@ -196,7 +193,6 @@ type ShellState = Readonly<{
   resizingDock: DockSide | null;
 }>;
 
-/** A setup of these recipes moves the camera to the station of the recipe. */
 const SETUP_STATIONS: Partial<Record<CatalogSection, StationId>> = {
   "financier-batter": "stage",
   "financier-bake": "bake",
@@ -286,9 +282,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     let latestWidth = startWidth;
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
-    } catch {
-      // Synthetic pointer events may not support capture.
-    }
+    } catch {}
     this.setState({ resizingDock: side });
     const onMove = (moveEvent: PointerEvent): void => {
       latestWidth = this.clampDockWidth(
@@ -375,7 +369,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     if (previous.view.recording.open && !this.props.view.recording.open) {
       focusPhysicsTrigger();
     }
-    // A newly loaded procedure shows its steps in the Workflow panel.
     const shift = this.props.view.scenario.shift;
     const before = previous.view.scenario.shift;
     if (
@@ -402,10 +395,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   private showWorkflowSteps(): void {
     this.setState({ workflowDockPage: "detail", workflowDockDetail: "steps" });
   }
-  /**
-   * A production opens its own page. Each other entry shows its setup in the
-   * Recipes panel, and the floor stays in view until a person prepares it.
-   */
   private openCatalogSection(section: CatalogSection): void {
     if (section === "active-production" || section === "rehearsal-production") {
       changeView("forward", () => {
@@ -430,7 +419,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     if (station !== undefined)
       this.props.actions.sceneView.focusStation(station);
   }
-  /** The recipe view takes the place of the floor. */
   private prepareRecipe(recipe: PreparedRecipe): void {
     changeView("forward", () => {
       const detail = this.state.workflowDockDetail;
@@ -509,7 +497,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
       this.props.actions.shell.openDock("workflow");
     });
   }
-  /** A row of a production page's Recipes list that the floor opens. */
   private openFromProduction(
     id: "financier-morning" | "rehearsal-production" | "active-production",
   ): void {
@@ -780,10 +767,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     return (
       <header className="workflow-topbar" data-compact={compact}>
         <div className="workflow-topbar-row">
-          {/* The header reads as a path: Simulator / Recipes / the shift.
-              "Recipes" opens the list of recipes, robots and shifts, and a
-              press on the name does the same. The arrow, with the name
-              "Workflow", stays for a journey that opens the list by it. */}
           <div className="workflow-title-picker">
             <button
               type="button"
@@ -872,8 +855,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                     clock(Math.round(run.end / 60) * 60).slice(0, 5),
                     result.unfinished,
                   ),
-                  // Real shift data works without a workspace, so the local
-                  // demo opens Scenarios too.
                   items: [
                     {
                       id: "scenarios",

@@ -7,11 +7,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 type PaymentMethod = keyof typeof PAYMENT_METHOD_LABELS;
 
-/**
- * The Japanese name of each online payment method (Plan 101). The English
- * names stay in `PAYMENT_METHOD_LABELS`, which the server and the agent read
- * too. A brand keeps its own spelling.
- */
 const JAPANESE_METHOD_NAMES: Readonly<Record<PaymentMethod, string>> = {
   card: "カード",
   konbini: "コンビニ",
@@ -25,10 +20,6 @@ const JAPANESE_METHOD_NAMES: Readonly<Record<PaymentMethod, string>> = {
   paidy: "Paidy",
 };
 
-/**
- * The name of a payment method in the Portal's language, such as "Konbini" or
- * "コンビニ". An unknown method keeps its name.
- */
 export function paymentMethodName(
   method: string,
   language: Language = portalLanguage(),

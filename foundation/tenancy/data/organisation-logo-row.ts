@@ -1,13 +1,6 @@
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationQuerySource } from "./query-source";
 
-/**
- * The organisation_logo row: the SHA-256 of the logo that an owner uploaded
- * for the organisation. The bytes are in R2 (organisation-logos/); the
- * organisation's control plane reads the digest with each membership.
- */
-
-/** The organisation's logo digest; undefined when the organisation is gone. */
 export async function readOrganisationLogoDigest(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -26,10 +19,6 @@ export async function readOrganisationLogoDigest(
   return typeof row.sha256 === "string" ? row.sha256 : null;
 }
 
-/**
- * Moves the digest from `from` to `to` (null: no logo). The statement changes
- * no row when another write came first.
- */
 export function prepareOrganisationLogoDigest(
   db: OrganisationQuerySource,
   input: Readonly<{

@@ -155,7 +155,6 @@ const productCostPlanEntrySchema = Type.Object({
     Type.Union([nonNegativeInt, Type.Null()]),
   ),
   formulas: Type.Optional(productCostFormulasSchema),
-  /** Plan 109: how much sales fall when the price rises; null is `normal`. */
   priceSensitivity: Type.Optional(
     Type.Union([
       Type.Literal("little"),
@@ -168,7 +167,6 @@ const productCostPlanEntrySchema = Type.Object({
 
 export type ProductCostPlanEntry = Static<typeof productCostPlanEntrySchema>;
 
-// The schema's levels are the levels of `costs-sensitivity.ts`.
 type SchemaSensitivity = NonNullable<ProductCostPlanEntry["priceSensitivity"]>;
 const SENSITIVITY_LEVELS_MATCH: [SchemaSensitivity] extends [PriceSensitivity]
   ? [PriceSensitivity] extends [SchemaSensitivity]
@@ -322,7 +320,6 @@ const costsGoogleSheetLinkSchema = Type.Object({
   lastSyncError: nullableText,
 });
 
-/** The Google Sheet that a person linked to Costs & margins. */
 export type CostsGoogleSheetLink = Static<typeof costsGoogleSheetLinkSchema>;
 
 const costsGoogleSheetStatusSchema = Type.Object({
@@ -353,9 +350,7 @@ const costsOverviewSchema = Type.Object({
   lots: Type.Optional(Type.Array(supplyLotCostSchema)),
   actuals: Type.Optional(costsActualsSnapshotSchema),
   googleSheet: Type.Optional(costsGoogleSheetStatusSchema),
-  /** Plan 108 phase 3: the options of each product that a café menu sells. */
   options: Type.Optional(Type.Array(costProductOptionsSchema)),
-  /** Plan 140: linked Japan market indicator quotes by inventoryItemId. */
   marketIndicators: Type.Optional(
     Type.Record(text, marketIndicatorQuoteSchema),
   ),
@@ -426,10 +421,6 @@ const supplyCostLineWriteSchema = Type.Object({
 
 export type SupplyCostLineWrite = Static<typeof supplyCostLineWriteSchema>;
 
-/**
- * New quantities of the inputs of one recipe (Plan 109). The save makes a new
- * revision of the recipe with the same name, output and other inputs.
- */
 const recipeQuantityWriteSchema = Type.Object({
   recipeId: text,
   expectedRecipeRevision: revision,
@@ -465,7 +456,6 @@ const costsSheetWriteResultSchema = Type.Object({
 
 export type CostsSheetWriteResult = Static<typeof costsSheetWriteResultSchema>;
 
-/** The records of a refused sheet save that saved before the refusal. */
 const costsSheetSavedSchema = Type.Object({
   offerIds: Type.Array(text),
   inventoryItemIds: Type.Array(text),
@@ -523,7 +513,6 @@ function validateSupplyLineFields(line: SupplyCostLineWrite): void {
   }
 }
 
-/** The longest values that a row of bakery_lot_invoice_cost holds. */
 export const LOT_INVOICE_LIMITS = Object.freeze({
   id: 160,
   invoiceReference: 120,
@@ -532,10 +521,6 @@ export const LOT_INVOICE_LIMITS = Object.freeze({
 
 const MISSING_INVOICE_REFERENCE = `Enter the supplier invoice reference, 1 to ${LOT_INVOICE_LIMITS.invoiceReference} characters.`;
 
-/**
- * Why one lot invoice line cannot be saved, or null when it can. The person's
- * save, the cost sheet save and lot_cost_save give this reason.
- */
 export function lotCostLineProblem(
   line: Pick<
     LotCostLineWrite,
@@ -655,10 +640,6 @@ export function parseCostsSheetWriteResult(
   return result.value;
 }
 
-/**
- * The records that a refused sheet save saved, or null when the refusal saved
- * none or is not a sheet save refusal.
- */
 export function parseCostsSheetSaved(value: unknown): CostsSheetSaved | null {
   const result = decodeSheetRefusal(value);
   if (
@@ -821,10 +802,6 @@ export function scaledQuantityAmount(
   return quantity.amount / 10 ** quantity.scale;
 }
 
-/**
- * The invoice cost of one base unit of a lot, in minor units. Null when the
- * lot has no invoice or the invoiced unit does not convert.
- */
 export function lotCostPerBaseUnitMinor(
   invoice: SupplyLotInvoiceCost | null,
   baseUnit: CostUnit,
@@ -850,7 +827,6 @@ export type CostScenarioAssumptions = Readonly<{
   applyBulkTiers: boolean;
   lotCostBasis: CostValuationBasis;
   operatingDaysPerMonth: number;
-  /** Plan 140: use linked Japan market indicators for unpriced items (default true for JPY). */
   useMarketIndicators?: boolean;
 }>;
 
@@ -859,9 +835,7 @@ type SupplyCostSourceKind =
   | "bulk_tier"
   | "fifo_lot"
   | "weighted_lot"
-  /** A part: the cost comes from the recipe that makes the item. */
   | "recipe"
-  /** Plan 140: fallback estimate from the shared Japan indicator catalogue. */
   | "market_indicator"
   | "unpriced";
 
@@ -878,7 +852,6 @@ type CalculatedSupplySkuImpact = Readonly<{
   tenPctHikeMarginDeltaPct: number;
 }>;
 
-/** What the use of an item in one piece of a product needs from a line. */
 type ProductItemUse = Pick<
   CalculatedProductBomLine,
   | "inventoryItemId"
@@ -938,7 +911,6 @@ export type CalculatedSupplyUsage = Readonly<{
   weightedEquivalentPackPriceMinor: number | null;
   lotCostVariancePct: number | null;
   costSource: SupplyCostSourceKind;
-  /** Plan 140: linked Japan market indicator (used as fallback or benchmark). */
   marketIndicator?: MarketIndicatorQuote | null;
   dailySpendMinor: number;
   dailyTierSavingsMinor: number;
@@ -1041,7 +1013,6 @@ type BakeryCostSummary = Readonly<{
   dailyTierSavingsMinor: number;
   unlockedBulkTierCount: number;
   missingSupplyCostCount: number;
-  /** Plan 140: active supplies currently priced by a Japan market indicator. */
   indicatorSupplyCostCount: number;
   dailyNetContributionMinor: number;
   netMarginPct: number;
@@ -1058,11 +1029,9 @@ type BakeryCostSummary = Readonly<{
   monthlyOperatingProfitMinor: number;
 }>;
 
-/** An item that a recipe makes for other recipes, with its cost. */
 type CalculatedPart = Readonly<{
   inventoryItemId: string;
   recipeId: string;
-  /** Null when an ingredient of the recipe has no price. */
   costPerBaseUnitMinor: number | null;
 }>;
 
@@ -1194,8 +1163,6 @@ export function calculateBakeryCostsAndMargins(
   const activeRecipes = input.overview.recipes.filter(
     (recipe) => recipe.lifecycle.state === "active",
   );
-  // A part: an item that a recipe makes and that has no supplier price. A
-  // lot from a production batch has no invoice: it does not make a part bought.
   const invoicedItemIds = new Set(
     (input.overview.lots ?? [])
       .filter((lot) => lot.invoiceCost !== null)
@@ -1433,8 +1400,6 @@ export function calculateBakeryCostsAndMargins(
         });
       }
     } else {
-      // A part with no product has no demand of its own: the recipes that
-      // use it give its demand.
       const partOnly = usersByPartRecipe.has(recipe.recipeId);
       const dailyTargetUnits = clampInteger(
         explicitRecipeTarget ??
@@ -1490,9 +1455,7 @@ export function calculateBakeryCostsAndMargins(
     }
   }
 
-  // Accumulate 7-day usage in each supply item's baseUnit across all recipes & products.
   const sevenDayUsageByItem = new Map<string, number>();
-  /** The batches of each part recipe that the other recipes need. */
   const partSevenDayBatches = new Map<string, number>();
   const addSevenDayUsage = (
     inventoryItemId: string,
@@ -1515,7 +1478,6 @@ export function calculateBakeryCostsAndMargins(
       inventoryItemId,
       (sevenDayUsageByItem.get(inventoryItemId) ?? 0) + converted,
     );
-    // The use of a part is also the use of the ingredients of its recipe.
     const maker = made.get(inventoryItemId);
     const batches =
       maker === undefined || depth >= PART_DEPTH_LIMIT
@@ -1910,8 +1872,6 @@ export function calculateBakeryCostsAndMargins(
       recipeId: maker.recipeId,
       costPerBaseUnitMinor,
     });
-    // The row of a part shows the cost from its recipe. It has no spend of
-    // its own: the spend is on the ingredients of its recipe.
     const index = supplies.findIndex(
       (supply) => supply.inventoryItemId === inventoryItemId,
     );
@@ -1954,7 +1914,6 @@ export function calculateBakeryCostsAndMargins(
         item === undefined
           ? null
           : convertCostQuantity(qtyPerBatch, line.quantity.unit, item.baseUnit);
-      // A finished good has no supply row: as a part, its recipe prices it.
       const lineRate =
         supplyRate?.effectiveCostPerBaseUnitMinor ??
         partRates.get(line.inventoryItemId) ??
@@ -2014,7 +1973,6 @@ export function calculateBakeryCostsAndMargins(
     recipeCostsById.set(recipe.recipeId, calculatedRecipe);
   }
 
-  /** One item in one piece of a product, and the items of its recipe if it is a part. */
   const usesThroughParts = (line: ProductItemUse, depth = 0): ProductItemUse[] => {
     const maker = made.get(line.inventoryItemId);
     const lineInBase = convertCostQuantity(
@@ -2653,7 +2611,6 @@ export function calculateBakeryCostsAndMargins(
         effectiveSoldBaseQty: number;
       }
     >();
-    // A product that uses a part also uses the ingredients of the part.
     for (const bLine of bomLines.flatMap((line) => usesThroughParts(line))) {
       const existing = itemUsageInProduct.get(bLine.inventoryItemId);
       const qtyInBase =
@@ -2883,7 +2840,6 @@ export function calculateBakeryCostsAndMargins(
   };
 }
 
-/** The depth of parts in parts that the usage follows: a guard for a cycle. */
 const PART_DEPTH_LIMIT = 8;
 
 function clampNumber(value: number, min: number, max: number): number {

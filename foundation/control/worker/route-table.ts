@@ -1,24 +1,17 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { controlError } from "./http";
 
-/** The parts of one control request that the handler of a route reads. */
 export type ControlRequest = Readonly<{
   request: Request;
   env: Env;
-  /** The URL of the request, read one time. */
   url: URL;
   execution: ExecutionContext | null;
 }>;
 
 type ControlHandler = (call: ControlRequest) => Response | Promise<Response>;
 
-/**
- * One family of control routes: the matcher of its paths with the handler
- * of its routes. It gives the handler of a path that it matches, or null.
- */
 export type ControlRouteFamily = (pathname: string) => ControlHandler | null;
 
-/** A family whose handler reads the whole control request. */
 export function controlRouteFamilyWith<Route>(
   match: (pathname: string) => Route | null,
   handle: (call: ControlRequest, route: Route) => Response | Promise<Response>,
@@ -29,7 +22,6 @@ export function controlRouteFamilyWith<Route>(
   };
 }
 
-/** A family whose handler reads the request, the environment and the route. */
 export function controlRouteFamily<Route>(
   match: (pathname: string) => Route | null,
   handle: (
@@ -43,17 +35,11 @@ export function controlRouteFamily<Route>(
   );
 }
 
-/** What the Worker does after each answer: it records the page changes. */
 type ControlAnswered = (
   call: ControlRequest,
   response: Response,
 ) => Promise<void>;
 
-/**
- * Answers one control request with the first family of the table that
- * matches its path, in the order of the table. A path that no family
- * matches answers 404 `not_found`.
- */
 export async function handleControlRouteTable(
   families: readonly ControlRouteFamily[],
   request: Request,
@@ -67,7 +53,6 @@ export async function handleControlRouteTable(
     if (handler === null) continue;
     const call = { request, env, url, execution };
     const response = await handler(call);
-    // The person does not wait for the record of a change that happened.
     const recorded = answered(call, response);
     if (execution === null) await recorded;
     else execution.waitUntil(recorded);

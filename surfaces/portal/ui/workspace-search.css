@@ -1,6 +1,3 @@
-/* The workspace search: one dialog that finds a page. Each area name shows
-   one time, as a heading over its pages. */
-
 .workspace-command-dialog {
   width: min(640px, calc(100vw - 32px));
   max-height: min(560px, calc(100dvh - 32px));
@@ -21,9 +18,6 @@
   backdrop-filter: blur(2px);
 }
 
-/* The palette opens many times a day, from the keyboard, so it does not move
-   like other modals (data-own-motion): it only fades in, over 150ms, and it
-   closes at once. Its height follows the results with no motion. */
 .workspace-command-dialog[open],
 .workspace-command-dialog[open]::backdrop {
   transition: opacity var(--sheet-fade, 150ms ease-out);
@@ -70,7 +64,6 @@
   box-shadow: inset 0 -1px 0 var(--border);
 }
 
-/* The keys draw as small keycaps: the Esc button and the footer hints. */
 .workspace-command-close,
 .workspace-command-footer kbd {
   border-radius: 7px;
@@ -158,7 +151,6 @@
   text-align: center;
 }
 
-/* The keys that move, open and close. */
 .workspace-command-footer {
   min-height: 40px;
   display: flex;

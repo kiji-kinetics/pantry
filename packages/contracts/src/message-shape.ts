@@ -2,11 +2,6 @@ import { hasLoneSurrogate, isRecord } from "@kiji-kinetics/std";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 
-/**
- * A refusal in the form of the Rust message validators: the code, and the
- * reason text. A contract refusal names the constructor field as its reason,
- * as Rust does; a shape refusal carries a TypeBox message instead of serde's.
- */
 export type MessageRejection = Readonly<{
   kind: "validation_rejected";
   code: string;
@@ -22,7 +17,6 @@ export function messageError(code: string, reason: string): MessageRejection {
   return { kind: "validation_rejected", code, reason, details: null };
 }
 
-/** serde: the value has the derived shape, or the request is refused. */
 export function parseShape<Schema extends TSchema>(
   schema: Schema,
   input: unknown,
@@ -41,10 +35,6 @@ export function parseShape<Schema extends TSchema>(
   };
 }
 
-/**
- * serde_json refuses a JSON text with an unpaired surrogate escape before any
- * field is read, so every entry point checks the whole value first.
- */
 export function admitJson(input: unknown): MessageParseResult<unknown> {
   return containsLoneSurrogate(input)
     ? {

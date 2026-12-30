@@ -5,9 +5,7 @@ import type { WallHeightMode } from "../store-interior-design";
 import { FloorPlanTextures } from "./floor-plan-materials";
 import { setTileCoordinates } from "./fujii-exterior";
 
-function ignoreExteriorRaycast(): void {
-  /* Exterior facade geometry never intercepts interior opening or appliance picks. */
-}
+function ignoreExteriorRaycast(): void {}
 
 function paintStoneGraniteGrid(
   ctx: CanvasRenderingContext2D,
@@ -41,7 +39,6 @@ function paintStoneGraniteGrid(
         ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         ctx.fillRect(x, y, w, h);
 
-        // Subtle honed granite top-edge highlight & mineral crystals
         ctx.fillStyle = "rgba(255, 246, 238, 0.14)";
         ctx.fillRect(x, y, w, 2);
         ctx.fillStyle = "rgba(38, 30, 26, 0.16)";
@@ -185,7 +182,6 @@ function paintCanvasAwning(
   for (let i = 0; i < panels; i += 1) {
     const x = i * panelW;
     if (mode === "albedo") {
-      // Sun-aged indigo canvas patina along sewn seams
       ctx.fillStyle = i % 2 === 0 ? "#304b70" : "#263f61";
       ctx.fillRect(x, 0, panelW, size);
       ctx.fillStyle = "rgba(18, 29, 25, 0.38)";
@@ -382,7 +378,6 @@ export function createDukeScalaExteriorMaterials(
   };
 }
 
-/** Keeps square granite mortar courses aligned continuously across abutting exterior faces. */
 function addStoneBox(
   parent: THREE.Group,
   mats: DukeScalaExteriorMaterials,
@@ -480,7 +475,6 @@ function addInstancedLeaves(
   parent.add(mesh);
 }
 
-/** Instanced botanical leaves arranged in organic spray clusters (no smooth spherical blobs). */
 function addLeafSprayCloud(
   parent: THREE.Group,
   leafGeo: THREE.BufferGeometry,
@@ -548,7 +542,6 @@ function buildPottedShrub(
   soil.position.y = potHeight - 0.015;
   group.add(pot, rim, soil);
 
-  // Slender woody stems rising out of the pot into layered leaf sprays
   for (let b = 0; b < 4; b += 1) {
     const angle = b * 1.57 + seed * 0.4;
     const h = (0.38 + (b % 2) * 0.16) * crownScale;
@@ -608,7 +601,6 @@ function buildGardenHedgeStrip(
   soil.position.y = curbH - 0.005;
   group.add(curb, soil);
 
-  // Shaded inner hedge mass wrapped in crisp instanced boxwood foliage leaves
   const coreH = Math.max(0.24, hedgeHeight - 0.18);
   const core = new THREE.Mesh(
     new RoundedBoxGeometry(width - 0.24, coreH, depth - 0.24, 2, 0.06),
@@ -685,7 +677,6 @@ function buildDukeScalaAwning(
     metalness: 0.28,
   });
 
-  // White/cream cassette bar above the blue canvas (exact Street View detail)
   const cassette = new THREE.Mesh(
     new RoundedBoxGeometry(4.06, 0.085, 0.11, 2, 0.012),
     rollerMat,
@@ -694,7 +685,6 @@ function buildDukeScalaAwning(
   cassette.castShadow = true;
   awning.add(cassette);
 
-  // Sloped aged indigo canvas canopy
   const slopeLen = 0.66;
   const slopeAngle = 0.26;
   const canopy = new THREE.Mesh(
@@ -707,7 +697,6 @@ function buildDukeScalaAwning(
   canopy.receiveShadow = true;
   awning.add(canopy);
 
-  // Front roller hem bar & vertical drop valance with subtle "Kiji" lettering
   const frontBar = new THREE.Mesh(
     new THREE.CylinderGeometry(0.018, 0.018, 4.0, 12),
     mats.ironMat,
@@ -722,7 +711,6 @@ function buildDukeScalaAwning(
   valance.position.set(-0.52, 2.22, 4.505);
   awning.add(frontBar, valance);
 
-  // Twin side folding support arms & compact dark spotlights beneath the awning
   for (const ax of [-2.42, 1.38]) {
     const arm = new THREE.Mesh(
       new THREE.BoxGeometry(0.026, 0.026, 0.56),
@@ -767,7 +755,6 @@ function addDukeScalaFullElevation(
   const facadeTopY = 6.18;
   const facadeH = facadeTopY - lintelTopY;
 
-  // 1. Covered piloti dark ceiling soffit & rear recessed enclosure wall
   const soffitMat = new THREE.MeshStandardMaterial({
     color: 0x3b3936,
     roughness: 0.9,
@@ -784,7 +771,6 @@ function addDukeScalaFullElevation(
   pilotiRear.position.set(-3.84, lintelBotY * 0.5, -3.275);
   upper.add(pilotiSoffit, pilotiRear);
 
-  // 2. Continuous smooth sage-taupe precast concrete lintel flush with x = 2.64 east plane
   const lintel = new THREE.Mesh(
     new THREE.BoxGeometry(7.71, lintelH, 0.8),
     mats.lintelMat,
@@ -794,7 +780,6 @@ function addDukeScalaFullElevation(
   lintel.receiveShadow = true;
   upper.add(lintel);
 
-  // 3. 2F stone-tiled front wall segmented around 3 tall recessed vertical windows
   const winXs = [-4.05, -1.78, 0.48] as const;
   const winW = 0.94;
   const winBotY = 3.3;
@@ -846,7 +831,6 @@ function addDukeScalaFullElevation(
   });
 
   for (const wx of winXs) {
-    // Low stone sill under window & smooth pale concrete spandrel panel above window
     addStoneBox(
       upper,
       mats,
@@ -861,7 +845,6 @@ function addDukeScalaFullElevation(
     spandrel.position.set(wx, winTopY + spandrelH * 0.5, 3.68);
     upper.add(spandrel);
 
-    // Recessed window backing curtain, aluminum jambs/transom, guard rails & reflective glass
     const curtain = new THREE.Mesh(
       new THREE.BoxGeometry(winW - 0.08, winH - 0.06, 0.04),
       curtainMat,
@@ -912,7 +895,6 @@ function addDukeScalaFullElevation(
     }
   }
 
-  // 4. Molded cornice band & razor-flush upper side/rear stone returns (outer east plane x = 2.64)
   const cornice = new THREE.Mesh(
     new THREE.BoxGeometry(7.82, 0.18, 0.9),
     mats.stoneDarkMat,
@@ -940,7 +922,6 @@ function addDukeScalaFullElevation(
     [-1.215, spec.ceilingHeight + upperReturnH * 0.5, -3.275],
   );
 
-  // 5. Interior ceiling plane (visible from below, transparent from above)
   const ceiling = new THREE.Mesh(
     new THREE.PlaneGeometry(spec.width, spec.depth),
     new THREE.MeshStandardMaterial({
@@ -954,7 +935,6 @@ function addDukeScalaFullElevation(
   ceiling.name = "duke-scala-ceiling";
   upper.add(ceiling);
 
-  // 6. Airy right-side street zelkova tree with branching limbs & instanced foliage
   const trunk = new THREE.Mesh(
     new THREE.CylinderGeometry(0.065, 0.11, 2.6, 10),
     barkMat,
@@ -1038,7 +1018,6 @@ export function buildDukeScalaExteriorContext(
   });
   const leafGeo = createBotanicalLeafBlade();
 
-  // 1. Brick-paver forecourt & covered left piloti passage + Nihonbashi checkerboard sidewalk
   addPavedBox(
     group,
     mats.forecourtMat,
@@ -1064,7 +1043,6 @@ export function buildDukeScalaExteriorContext(
     "storefront-sidewalk-apron",
   );
 
-  // Inner granite divider & outer street curb
   const innerDivider = new THREE.Mesh(
     new THREE.BoxGeometry(9.68, 0.06, 0.09),
     mats.curbMat,
@@ -1081,8 +1059,6 @@ export function buildDukeScalaExteriorContext(
   outerCurb.receiveShadow = true;
   group.add(innerDivider, outerCurb);
 
-  // 2. Architectural stone piers framing the storefront recess & left piloti passage
-  // SW stone cheek pier (wing wall stub clear of door-front-west at x >= -2.48)
   addStoneBox(
     group,
     mats,
@@ -1090,7 +1066,6 @@ export function buildDukeScalaExteriorContext(
     [-2.63, portalH * 0.5, 3.58],
     "duke-scala-sw-cheek-pier",
   );
-  // SE stone pier forward return flush with wall-east outer face (x = 2.64) and clear of door-front-entry (x <= 1.41)
   addStoneBox(
     group,
     mats,
@@ -1098,7 +1073,6 @@ export function buildDukeScalaExteriorContext(
     [2.05, portalH * 0.5, 3.582],
     "duke-scala-se-pier-return",
   );
-  // Left piloti outer structural stone pier & left lane boundary wall
   addStoneBox(
     group,
     mats,
@@ -1114,7 +1088,6 @@ export function buildDukeScalaExteriorContext(
     "duke-scala-piloti-west-wall",
   );
 
-  // Cutaway stone coping caps & compact storefront precast fascia header in cutaway mode
   if (!isFull) {
     const leftPierCap = new THREE.Mesh(
       new THREE.BoxGeometry(0.56, 0.024, 0.8),
@@ -1127,7 +1100,6 @@ export function buildDukeScalaExteriorContext(
     );
     leftWallCap.position.set(-4.95, pilotiWallH + 0.012, -0.12);
 
-    // Compact smooth concrete header beam uniting SW pier, storefront head, SE pier, and awning
     const cutawayHeader = new THREE.Mesh(
       new THREE.BoxGeometry(5.4, 0.3, 0.64),
       mats.lintelMat,
@@ -1145,7 +1117,6 @@ export function buildDukeScalaExteriorContext(
     group.add(leftPierCap, leftWallCap, cutawayHeader, headerCap);
   }
 
-  // 3. Indigo sloped storefront awning & warm piloti passage sconce
   if (isFull) group.add(buildDukeScalaAwning(mats, warmBulbMat));
 
   const pilotiSconceY = isFull ? 1.98 : 1.12;
@@ -1159,7 +1130,6 @@ export function buildDukeScalaExteriorContext(
   pilotiLight.position.set(-2.95, pilotiSconceY - 0.08, 1.85);
   group.add(sconceGlobe, pilotiLight);
 
-  // 4. Welcome mat in front of door-front-entry & timber/cream A-frame menu board
   const welcomeMat = new THREE.Group();
   welcomeMat.name = "storefront-welcome-mat";
   welcomeMat.position.set(0.99, -0.012, 3.62);
@@ -1175,7 +1145,6 @@ export function buildDukeScalaExteriorContext(
   welcomeMat.add(matRim, matCore);
   group.add(welcomeMat);
 
-  // 5. Lush terracotta potted foliage & Tokyo garden hedges (tucked along facade, clear of door swings)
   const leftShrub = buildPottedShrub(
     mats,
     soilMat,
@@ -1255,7 +1224,6 @@ export function buildDukeScalaExteriorContext(
   rightStreetHedge.position.set(3.55, -0.016, 5.76);
   group.add(eastGardenHedge, leftStreetHedge, rightStreetHedge);
 
-  // 6. Full-height 2F stone facade, 3 vertical windows, piloti soffit & garden tree
   if (isFull) {
     addDukeScalaFullElevation(group, spec, mats, barkMat, leafGeo, leafMat);
   }

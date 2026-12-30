@@ -28,19 +28,6 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 
-/**
- * An admin removes the organisation's Gemini API key from Pantry with a
- * change of the AI account (spec FND-04, spec FND-08).
- *
- * The admin saves a Gemini key, and a Slack thread and a Portal chat answer
- * on it. An operator cannot change the AI account, so the key stays. The
- * admin then changes the AI account to Kiji AI. Pantry holds the key no
- * more: the key read of a turn on the old key route fails, the Vault gives
- * the secret to nobody, the open Slack thread gets its next answer from
- * Kiji AI, and the Portal chat tells the person to start a new chat. No
- * request reaches Gemini after the change. When the admin saves a new Gemini
- * key, the chat and the thread answer on the new key.
- */
 it(
   "removes the organisation's Gemini key with a change of the AI account, and a new key works after it",
   modelKeyRemovalJourney,
@@ -70,7 +57,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
     ),
   );
   const connectorId = fixture.connectorId;
-  /** One mention in the thread, and the texts of the thread after it. */
   async function askInThread(
     step: number,
     question: string,
@@ -96,7 +82,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
       .toBe(step);
     return slack.messages.map(textOf);
   }
-  /** One message in the Portal chat, and the answer that the chat then shows. */
   async function askInChat(
     requestId: string,
     question: string,
@@ -119,7 +104,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
     ).toContain(answer);
   }
 
-  // The admin saves the key. A thread and a chat answer on it.
   expect(
     await changeAiAccount(admin, ORGANISATION_ID, "key-removal-save-first", {
       selection: GEMINI_SOURCE,
@@ -140,7 +124,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   if (!keyRoute.ok || keyRoute.value.keySource !== "organisation_byo")
     throw new Error("The organisation is not on its key route");
 
-  // An operator cannot change the AI account, so the key stays in use.
   const operator = await joinMember(
     ORGANISATION_ID,
     "e2e-model-key-removal-operator",
@@ -159,7 +142,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   ]);
   expect(gemini.requestKeys).toEqual([FIRST_KEY, FIRST_KEY, FIRST_KEY]);
 
-  // The shop's own key pays for these answers, so Pantry counts none of them.
   const aiUse = async (): Promise<unknown> =>
     (
       await readOnPage(
@@ -170,7 +152,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
     ).body;
   expect(await aiUse()).toMatchObject({ view: { answers: 0 } });
 
-  // The admin changes the AI account to Kiji AI. Pantry removes the key.
   expect(
     await changeAiAccount(admin, ORGANISATION_ID, "key-removal-to-kiji-ai", {
       selection: { kind: "pantry_platform" },
@@ -179,7 +160,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
     status: 200,
     body: { selection: { kind: "pantry_platform" } },
   });
-  // A turn that still pins the key route reads no key, so it sends nothing.
   const sessionId = parseSessionId("session_e2e_model_key_removal");
   if (!sessionId.ok) throw new Error(sessionId.error.code);
   const lease = await createEmbeddedHarnessModelRouteLease({
@@ -193,7 +173,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   await expect(lease.value.resolveModelApiKey()).rejects.toThrow(
     "embedded_harness_model_credential_unavailable",
   );
-  // The Vault gives the secret to nobody, and no key is the current one.
   const removedHandle = parseVaultHandle(keyRoute.value.byoKeyRef);
   if (!removedHandle.ok) throw new Error(removedHandle.error.code);
   const vault = {
@@ -218,14 +197,12 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
     ok: false,
     error: { code: "organisation_google_credential_unavailable" },
   });
-  // The open thread gets its next answer from Kiji AI.
   expect(await askInThread(3, "how hot is the oven?", null)).toEqual([
     "Twelve croissants.",
     "Six baguettes.",
     KIJI_AI_ANSWER,
   ]);
   expect(kijiAi).toHaveLength(1);
-  // The chat that started on the key tells the person what to do.
   const menu = (await readChat(admin, CHAT)).model;
   const afterRemoval = await sendMessage(admin, {
     conversationId: CHAT,
@@ -241,10 +218,8 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
       message: CHAT_MODEL_CHANGED,
     },
   });
-  // Gemini got no request after the change.
   expect(gemini.requestKeys).toEqual([FIRST_KEY, FIRST_KEY, FIRST_KEY]);
 
-  // The admin saves a new key. The chat and the thread answer on it.
   expect(
     await changeAiAccount(admin, ORGANISATION_ID, "key-removal-save-second", {
       selection: GEMINI_SOURCE,
@@ -262,7 +237,6 @@ async function modelKeyRemovalJourney(test: TestContext): Promise<void> {
   ]);
   expect(gemini.requestKeys.slice(3)).toEqual([SECOND_KEY, SECOND_KEY]);
   expect(kijiAi).toHaveLength(1);
-  // The one answer of Kiji AI is the only use that Billing shows.
   expect(await aiUse()).toMatchObject({
     view: {
       answers: 1,

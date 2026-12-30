@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-// Fails when the rule table of Plan 113 is not sound data
-// (`pnpm lint:books-tax-rules`). The table is the one place of each rate,
-// limit and date of the year end and the returns, so this check holds:
-//
-// - each row, choice, form, asset class and rate fits its schema;
-// - each source is a page of the law (e-Gov), the National Tax Agency, the
-//   Tokyo tax office or the local tax body, with the day that it was read;
-// - two rows of one key share no day, the unit and the date kind of a key
-//   stay the same, and a row does not end before it starts;
-// - an option of a choice names rows that exist;
-// - the invoice transition has a row on each day of the first tax year.
 import { Value } from "typebox/value";
 
 import {
@@ -136,10 +125,6 @@ for (const each of JP_ASSET_CLASSES)
       `the asset class ${each.code}: no rate for ${each.years} years`,
     );
 
-// A key has no gap: from its first row to its last, each first day of a
-// calendar year (the year of a sole proprietor, or a company year from
-// January) finds a row. A rule that begins later has no row before its
-// first day, and a rule that ended has none after its last.
 for (const key of byKey.keys()) {
   const rows = JP_TAX_RULES_2026.filter((rule) => rule.key === key);
   const first = rows.reduce(
@@ -159,8 +144,6 @@ for (const key of byKey.keys()) {
       problems.push(`${key}: no row on ${day}`);
 }
 
-// The steps of the invoice transition come from the ledger contract; a
-// purchase of the first tax year must find one.
 for (const day of ["2026-04-01", "2026-09-30", "2026-10-01", "2028-03-31"])
   if (
     taxRuleOn(

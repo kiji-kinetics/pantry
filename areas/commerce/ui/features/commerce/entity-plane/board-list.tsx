@@ -12,15 +12,7 @@ import { COMMERCE_VALUE_ABSENT } from "./presentation";
 import { ENTITY_PLANE_MESSAGES } from "./entity-plane-messages";
 import "./board-list.css";
 
-/**
- * A list of commerce entries: lane filters with counts, one row for each entry,
- * and a side drawer with every fact and the actions of the entry. The
- * Replenishment Queue uses it. The caller builds the rows, so this module
- * knows no commerce list.
- */
-
 export type CommerceBoardListFact = Readonly<{
-  /** The attribute id, so a drawer can leave out a fact that it edits. */
   id: string;
   label: string;
   value: React.ReactNode;
@@ -40,16 +32,13 @@ export type CommerceBoardListLane = Readonly<{
 }>;
 
 export type CommerceBoardListRow = Readonly<{
-  /** Stable across revisions, so an open drawer survives a refresh. */
   key: string;
   laneId: string;
-  /** The id of the entry in its list. */
   recordId: string;
   name: string;
   secondary: string | null;
   columns: readonly CommerceBoardListColumn[];
   laneTag: React.ReactNode;
-  /** The drawer of this entry. `open` turns false while the drawer closes. */
   drawer: (open: boolean, close: () => void) => React.ReactNode;
 }>;
 
@@ -58,7 +47,6 @@ type DrawerSelection = Readonly<{ key: string; open: boolean }> | null;
 export function CommerceBoardList(
   props: Readonly<{
     label: string;
-    /** False while another tab of the page covers the list. */
     shown: boolean;
     lanes: readonly CommerceBoardListLane[];
     rows: readonly CommerceBoardListRow[];
@@ -181,7 +169,6 @@ function renderBoardRow(
           <strong>{row.name}</strong>
           {row.secondary === null ? null : <span>{row.secondary}</span>}
         </span>
-        {/* Columns on a wide screen; one wrapping line on a phone. */}
         <span className="commerce-board-row-values">
           {row.columns.map(renderBoardColumn)}
         </span>
@@ -204,10 +191,6 @@ function renderBoardColumn(column: CommerceBoardListColumn): React.ReactNode {
   );
 }
 
-/**
- * The drawer of one entry: the entry's facts, its lane control and, when the
- * caller has one, a form with its own save in the footer.
- */
 export function CommerceBoardEntryDrawer(
   props: Readonly<{
     open: boolean;
@@ -250,7 +233,6 @@ export function CommerceBoardEntryDrawer(
   );
 }
 
-/** One fact as a label and its value, in a drawer or on a record page. */
 export function renderCommerceFact(
   fact: CommerceBoardListFact,
 ): React.ReactNode {

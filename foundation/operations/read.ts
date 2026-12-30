@@ -13,72 +13,30 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
 
-/**
- * A read operation (FND-12, level 0): one thing that a page shows and that the
- * agent can read. Its area defines it one time. The gate below does the same
- * steps for each caller: the live role, the information flow, the run, the
- * bounds of the answer and the record of what the turn saw.
- */
-
-/** Words for a person or for the tool search, in both languages. */
 type ReadWords = Readonly<Record<Language, string>>;
 
-/** The member who reads, as the gate resolved them for this call. */
 type ReadMember = Pick<OrganisationMember, "personId" | "userId" | "role">;
 
 export type ReadContext<Bindings> = Readonly<{
   env: Bindings;
   scope: OrganisationExecutionScope;
   member: ReadMember;
-  /**
-   * The authority of the member's account: the sign-in of a page, or the turn
-   * that an agent runs for the member.
-   */
   accountAuthority: OrganisationUserAuthority;
   now: number;
 }>;
 
-/** What a read is about. A list of all records of a type has no id. */
 type ReadSubject = Readonly<{ type: string; id: string | null }>;
 
-/**
- * Who may see the content (FND-07).
- *
- * - `page_roles`: each member whose role opens the page, so the lowest role of
- *   the read. A read for each role is internal to the Organisation. A read
- *   that leaves a role out is private to its roles.
- * - `every_member`: each member may hear the content, also when the page needs
- *   a higher role. The role still says who may ask, so an operator can ask for
- *   the sales in a channel of the shop.
- * - `asker`: only the person who asked, such as the chats of that person or
- *   the orders of customers. A shared conversation does not show it.
- */
 type ReadReaders = "page_roles" | "every_member" | "asker";
 
-/**
- * Whether an AI app outside Pantry may have the content (MCP-01). The answer
- * is no for a read that does not say it. Only a record of the shop can say
- * yes: no text of a person from outside, and nothing of one person alone.
- */
 type OutsideApps = Readonly<{ outsideApps?: "may_read" }>;
 
-/** The source of the content, as the information flow check needs it. */
 type ReadSource = Readonly<{
-  /** The lowest role that may see the content, or only the person who asked. */
   readers: ControlRole | "asker";
   subject: ReadSubject;
 }>;
 
-/**
- * The information flow of an agent's turn. A page has none: it shows the
- * answer to the signed-in person only.
- */
 type ReadFlow = Readonly<{
-  /**
-   * Whether content of this source may enter the turn. `asked`: the person
-   * asked for exactly this. `automatic`: a part of a list, which stays out
-   * when the readers of the conversation may not see it. Null: it stays out.
-   */
   admit: (
     source: ReadSource,
     how: "asked" | "automatic",
@@ -86,22 +44,14 @@ type ReadFlow = Readonly<{
 }>;
 
 type ReadEntry = Readonly<{
-  /** Records what the turn sees, before the caller gets it. */
   observe: (view: unknown, writtenOutside: boolean) => Promise<void>;
 }>;
 
-/**
- * What `run` returns. `missing` is also the answer for a record that this
- * person may not see: nobody learns that such a record exists.
- */
 type ReadRun<View> =
   | Readonly<{ kind: "found"; view: View }>
   | Readonly<{ kind: "missing" }>
-  /** The input names nothing that a read can answer, such as a closed window. */
   | Readonly<{ kind: "invalid"; detail: string }>
-  /** The page also needs this permission, and the member does not hold it. */
   | Readonly<{ kind: "closed"; capability: string }>
-  /** A store did not answer. An empty list would say that nothing is there. */
   | Readonly<{ kind: "unavailable" }>;
 
 export type ReadAnswer =
@@ -114,10 +64,8 @@ export type ReadAnswer =
 
 type ReadPartSpec<Input, View extends TSchema, Bindings> = OutsideApps &
   Readonly<{
-    /** The lowest role of the page that shows it. */
     role: ControlRole;
     readers: ReadReaders;
-    /** The answer: ids, states, numbers, times and marked texts, with bounds. */
     view: View;
     run: (
       context: ReadContext<Bindings>,
@@ -126,18 +74,13 @@ type ReadPartSpec<Input, View extends TSchema, Bindings> = OutsideApps &
   }>;
 
 type ReadNames<Id extends string> = Readonly<{
-  /** `<record>.read`, for example `members.read`. */
   id: Id;
   title: ReadWords;
-  /** What the model reads to choose and to call the read. */
   description: string;
-  /** What Sous Chef does next with a tool that only Sous Chef has. */
   sousChefNote?: string;
-  /** The words that people use for it. The tool search reads them. */
   words: ReadWords;
 }>;
 
-/** One source of a composed read. An area gives it to the owner of the read. */
 export type ReadPart<View, Bindings> = OutsideApps &
   Readonly<{
     id: string;
@@ -146,14 +89,11 @@ export type ReadPart<View, Bindings> = OutsideApps &
     run: (context: ReadContext<Bindings>) => Promise<ReadRun<View>>;
   }>;
 
-/** How one part of a composed read ended. A part that the role closes has none. */
 type ReadPartAnswer<View> =
   | Readonly<{ id: string; kind: "found"; view: View }>
   | Readonly<{ id: string; kind: "unavailable" }>
-  /** The readers of this conversation may not see the part. */
   | Readonly<{ id: string; kind: "left_out" }>;
 
-/** A read as the gate and the registry hold it: its types are erased. */
 export type Read<
   Bindings = never,
   Id extends string = string,
@@ -161,26 +101,16 @@ export type Read<
 > = ReadNames<Id> &
   Readonly<{
     input: Input;
-    /** The lowest role that gets an answer. */
     role: ControlRole;
-    /** An AI app outside Pantry may have the answer, or a part of it. */
     mayLeave: boolean;
     answer: (call: GateCall<Bindings>, input: unknown) => Promise<ReadAnswer>;
   }>;
 
 type GateCall<Bindings> = Readonly<{
   context: ReadContext<Bindings>;
-  /**
-   * Where the answer goes. Null: to a page. `outside_app`: out of Pantry, so
-   * the gate gives only what may leave.
-   */
   flow: ReadFlow | "outside_app" | null;
 }>;
 
-/**
- * Defines one read. The checks of the definition are programmer errors, so
- * they throw when the module loads.
- */
 export function defineRead<
   const Id extends string,
   Input extends TSchema,
@@ -222,12 +152,6 @@ export function defineRead<
   };
 }
 
-/**
- * Defines a read that joins parts of several areas. The gate checks the role
- * and the information flow of each part. A part that the person may not read
- * is not in the answer and nothing says that it exists. `compose` gets the
- * other parts and makes the one view, which holds no content of its own.
- */
 export function defineComposedRead<
   const Id extends string,
   View extends TSchema,
@@ -266,9 +190,6 @@ export function defineComposedRead<
         answers.set(part.id, { id: part.id, kind: "left_out" });
         return false;
       });
-      // Parts with the same readers are one source, so the turn records them
-      // one time. The records follow each other: each one moves the label of
-      // the turn.
       for (const group of await Promise.all(
         [...Map.groupBy(open, sourceReaders).values()].map(async (parts) => {
           const entry = await enter(
@@ -324,7 +245,6 @@ export function defineComposedRead<
   };
 }
 
-/** The one path of a read, for a page and for a turn of an agent. */
 export async function runRead<Bindings>(
   read: Read<Bindings>,
   value: unknown,
@@ -347,7 +267,6 @@ export async function runRead<Bindings>(
   });
 }
 
-/** The flow, the run, the bounds and the record of one source. */
 async function readThrough<Bindings>(
   { flow }: GateCall<Bindings>,
   work: Readonly<{
@@ -365,7 +284,6 @@ async function readThrough<Bindings>(
   return { kind: "found", view: result.value };
 }
 
-/** Null: a page and an outside app have no flow of a turn. */
 async function enter(
   flow: GateCall<never>["flow"],
   source: ReadSource,
@@ -380,7 +298,6 @@ type SettledRun =
   | Readonly<{ kind: "found"; value: unknown; writtenOutside: boolean }>
   | Exclude<ReadRun<never>, { kind: "found" }>;
 
-/** The answer of a run inside the bounds of its view. */
 async function settledRun(
   id: string,
   view: TSchema,
@@ -403,7 +320,6 @@ async function settledRun(
   return { kind: "found", ...settled };
 }
 
-/** Parts with the same answer are one source. */
 function sourceReaders({
   readers,
   role,
@@ -433,10 +349,6 @@ function partsSource(
   return { readers, subject: { type: `${id}/${readers}`, id: null } };
 }
 
-/**
- * A model gives each field of a strict tool input, so an input that a caller
- * may leave out is `orNull`, and each object is closed.
- */
 function requireStrictInput(id: string, schema: unknown): void {
   if (!isRecord(schema)) return;
   if (isRecord(schema.properties)) {
@@ -465,7 +377,6 @@ function mayLeave({ outsideApps }: OutsideApps): boolean {
   return outsideApps === "may_read";
 }
 
-/** What may leave Pantry holds no text of a stranger and is not private. */
 function requireMayLeave(
   id: string,
   source: OutsideApps & Readonly<{ readers: ReadReaders }>,
@@ -501,28 +412,17 @@ function readNames<Id extends string>(spec: ReadNames<Id>): ReadNames<Id> {
   };
 }
 
-/* The view: what each text is, and where each list ends. */
-
-/** Who wrote a text of a view. `outside`: a person with no membership. */
 type TextWriter = "pantry" | "member" | "outside";
 const WRITER = "x-writer";
 
-/**
- * A free text of a view. The gate cuts it at `maxLength`, and a text from
- * outside gives the turn the outside writer of FND-07.
- */
 export function writtenText(by: TextWriter, maxLength: number) {
   return textLimit(Type.String({ maxLength, [WRITER]: by }));
 }
-/** An id of a record. */
 export const RECORD_ID = Type.String({ pattern: "^[!-~]{1,400}$" });
-/** A word of Pantry, such as a state or a kind that its own type names. */
 export const CODE_WORD = Type.String({ pattern: "^[A-Za-z0-9_.:-]{1,120}$" });
-/** A time, as `Date.prototype.toISOString` writes it. */
 export const ISO_TIME = Type.String({
   pattern: "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$",
 });
-/** A calendar day. */
 export const ISO_DAY = Type.String({ pattern: "^\\d{4}-\\d\\d-\\d\\d$" });
 
 export function orNull<Schema extends TSchema>(schema: Schema) {
@@ -533,10 +433,6 @@ export function oneOf<const Values extends readonly string[]>(values: Values) {
   return Type.Unsafe<Values[number]>({ type: "string", enum: values });
 }
 
-/**
- * The fields of a list with a bound: `{ [name]: items, more }`. A run returns
- * what it read, and the gate cuts the list and says that more exists.
- */
 export function boundedList<const Name extends string, Item extends TSchema>(
   name: Name,
   item: Item,
@@ -558,11 +454,6 @@ export function isoTimeOrNull(time: number | null | undefined): string | null {
   return time === null || time === undefined ? null : isoTime(time);
 }
 
-/**
- * Each text of a view states its shape or its writer, and each list has a
- * bound. A list of records has `more` beside it, so a reader never takes a
- * page of a list for the whole list.
- */
 function requireStatedView(id: string, schema: unknown): void {
   if (!isRecord(schema)) return;
   if (
@@ -597,7 +488,6 @@ function requireStatedView(id: string, schema: unknown): void {
 
 type SettledView = Readonly<{ value: unknown; writtenOutside: boolean }>;
 
-/** Cuts each text and each list at its bound, and finds text from outside. */
 function settleView(schema: unknown, value: unknown): SettledView {
   if (!isRecord(schema)) return { value, writtenOutside: false };
   if (Array.isArray(schema.anyOf))
@@ -640,7 +530,6 @@ function settleView(schema: unknown, value: unknown): SettledView {
   return { value: settled, writtenOutside };
 }
 
-/** Whether a value can be this branch of a union, before its texts are cut. */
 function sameVariant(schema: unknown, value: unknown): boolean {
   if (!isRecord(schema)) return false;
   if (schema.const !== undefined) return schema.const === value;
@@ -656,7 +545,6 @@ function sameVariant(schema: unknown, value: unknown): boolean {
   );
 }
 
-/** A view outside its schema is a fault of the area, so it throws. */
 function requireFit(id: string, schema: TSchema, value: unknown): void {
   if (Value.Check(schema, value)) return;
   const [first] = Value.Errors(schema, value);

@@ -5,22 +5,13 @@ import {
   type CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 
-/**
- * The price that buyers pay for one product, as the Products page shows and
- * changes it. The page and the agent use these two functions through the
- * operation `product_price.change` (FND-12).
- */
-
 type ProductPriceRequest = Readonly<{
   productId: string;
-  /** Null: the product has one variant on sale. */
   variantId: string | null;
   amountMinor: number;
-  /** The revision that a page read. Null: the price of now. */
   expectedOfferRevision: number | null;
 }>;
 
-/** One variant of a product with the offer that a storefront shows. */
 export type ProductSale = Readonly<{
   productId: string;
   productTitle: string;
@@ -37,12 +28,10 @@ type ProductSaleRead =
   | Readonly<{
       ok: false;
       code: "product_variant_needed";
-      /** Each variant on sale, as `<variantId>: <title>`. */
       variants: readonly string[];
     }>
   | Readonly<{ ok: false; code: "price_changed"; offerRevision: number }>;
 
-/** The variant and the offer that a request names, in the records of now. */
 export function readProductSale(
   snapshot: CommerceStockSnapshot,
   request: Omit<ProductPriceRequest, "amountMinor">,
@@ -94,19 +83,10 @@ type ProductPriceChange =
   | Readonly<{ ok: true; changed: boolean }>
   | Readonly<{
       ok: false;
-      code:
-        | "price_changed"
-        | "price_refused"
-        /** Commerce did not answer the write: it possibly happened. */
-        | "commerce_unconfirmed";
-      /** The reason of the engine, for a refused price. */
+      code: "price_changed" | "price_refused" | "commerce_unconfirmed";
       reason: string | null;
     }>;
 
-/**
- * Gives the offer its new price. An offer that has the price already gets no
- * write, so a repeated call changes nothing.
- */
 export async function changeProductPrice(
   shop: Readonly<{ client: CommerceAdminClient; merchantId: string }>,
   sale: ProductSale,

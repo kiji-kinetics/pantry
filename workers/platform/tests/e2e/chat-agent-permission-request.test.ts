@@ -37,22 +37,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * An agent in a Portal chat asks for what it lacks in one prompt, and the
- * person allows it in place. The waiting request is in the owner's pending
- * list, not in a viewer's, and leaves the list once it is allowed.
- *
- * The owner asks the Portal chat what a product description draft says. The
- * commerce context read is turned off, and nobody can read product records.
- * The agent asks for the context read and the product read in one call; the
- * chat pauses on one request instead of answering, and its answer is not
- * shown. A resume before anybody allows it is refused and costs no model
- * step. The owner allows it in place, and the step runs again, reads the
- * draft and answers. Then the owner takes the product read away again and
- * asks in a new chat, because the first chat now holds product text that
- * the owner cannot read: the draft read is denied, Pantry asks for the read
- * by itself, and after the owner allows it the step answers again.
- */
 it(
   "pauses a Portal chat on one permission request for everything the agent lacks and continues after the owner allows it",
   { timeout: 240_000 },
@@ -69,7 +53,6 @@ const ANSWER = `The draft says: ${DESCRIPTION}`;
 
 type Recorded = {
   readonly requests: Record<string, unknown>[];
-  /** The tools offered at the start of each turn. */
   readonly turns: string[][];
   deniedReads: number;
 };
@@ -96,7 +79,6 @@ async function chatAgentPermissionJourney({
   await createConversation(author, conversationId, route);
   await ask(author, paths.chat, conversationId, route.model, QUESTION, "first");
 
-  // 1. The agent asks for both reads in one call; the chat pauses once.
   const pause = await pausedRequest(author, paths.chat, conversationId);
   expect(recorded.turns).toHaveLength(1);
   const askingRequests = recorded.requests.length;
@@ -140,8 +122,6 @@ async function chatAgentPermissionJourney({
     ],
   });
 
-  // The owner finds the request in the pending list; a viewer, who did not
-  // ask and cannot decide, does not.
   const ownerList = await readPendingRequests(
     author.organisationId,
     author.session,
@@ -163,13 +143,11 @@ async function chatAgentPermissionJourney({
   );
   expect(viewerList).toEqual({ mayDecide: false, requests: [], heldOutputs: [] });
 
-  // 2. A resume before anybody allows the request costs no model step.
   const early = await resumeChat(author, paths.chat, conversationId, pause.id);
   expect(early.status).toBe(409);
   expect(early.body).toMatchObject({ error: "chat_permission_missing" });
   expect(recorded.requests).toHaveLength(askingRequests);
 
-  // 3. One allow in place; the step runs again, reads the draft and answers.
   const allowed = await allowAsPortal(
     author.organisationId,
     author.session,
@@ -188,7 +166,6 @@ async function chatAgentPermissionJourney({
   expect(recorded.deniedReads).toBe(0);
   expect(await answers(author, conversationId)).toEqual([ANSWER]);
 
-  // 4. Without the product read, the draft read asks for it by itself.
   await revokeProductRead(
     author.organisationId,
     author.session,
@@ -253,11 +230,6 @@ async function chatAgentPermissionJourney({
   };
 }
 
-/**
- * Answers each model request from the conversation so far. A large catalogue
- * hides the draft tool behind tool_search, so the model searches first when
- * the tool is not offered. Each answer is recorded for the evidence.
- */
 async function replyToModel(
   recorded: Recorded,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -271,7 +243,6 @@ async function replyToModel(
   if (called === null) {
     recorded.turns.push(offered);
     if (recorded.turns.length === 1) {
-      // The agent lacks the draft tool and sees that it may ask.
       expect(offered).toContain("request_permission");
       expect(offered).not.toContain("product_description_draft_read");
       return openRouterToolCall(
@@ -304,7 +275,6 @@ async function replyToModel(
           JSON.stringify({ kind: "reply", text: ANSWER }),
           id,
         );
-      // The denied read asked for the grant; it does not report missing data.
       expect(output).toContain("Allow prompt");
       expect(output).not.toContain("Commerce read denied");
       recorded.deniedReads += 1;

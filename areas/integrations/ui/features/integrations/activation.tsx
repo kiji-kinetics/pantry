@@ -40,7 +40,6 @@ const MESSAGES = defineMessages({
     stepsDone: (done: number, total: number) => `${done} of ${total} done`,
     ownerCompletes: "An owner or admin completes these steps.",
     done: "Done",
-    /** The steps of the setup, in their order. */
     steps: {
       inference: {
         title: "Choose your AI account",
@@ -69,7 +68,6 @@ const MESSAGES = defineMessages({
         action: "Save settings",
       },
     },
-    /** Why a step waits for an earlier one. */
     waits: { needsSlack: "Needs Slack", needsChannel: "Needs a channel" },
     checksEverything: "Kiji Pantry checks everything",
     checkingNow: "Checking now…",
@@ -78,11 +76,6 @@ const MESSAGES = defineMessages({
     unknownBlocker:
       "A readiness check reported a problem Kiji Pantry cannot name. It usually clears on the next recheck — contact support if it persists.",
     openWorkspaceSettings: "Open workspace settings",
-    /**
-     * The readiness codes that the steps do not claim. A code with no entry
-     * never reaches the page: it is logged and toasted instead, so the
-     * checklist only shows sentences it can stand behind.
-     */
     blockers: {
       owner_missing: "Assign an active workspace owner.",
       communication_connection_missing: "Connect Slack.",
@@ -190,8 +183,6 @@ export function ActivationBand(props: {
   const readiness = props.readiness;
   const evaluating = mutationBlocked(props.mutations, { kind: "readiness" });
   if (readiness?.kind === "ready") {
-    /* "Ready to start" is earned: it only headlines the state where readiness
-       actually passed, never a list of reasons it hasn't. */
     return (
       <section
         className="portal-band activation-band"
@@ -261,36 +252,12 @@ export function ActivationBand(props: {
   );
 }
 
-/**
- * Readiness blockers arrive as an unordered set of codes and used to be
- * narrated three times on one screen (a text list here, cards on Home, and an
- * empty attention band contradicting both). This checklist is now the single
- * narration: a fixed, dependency-ordered step list where an absent blocker
- * code means the step is done, so finished work stays visibly checked off
- * instead of vanishing from a shrinking list.
- */
 type SetupStep = {
-  /** The step, and the key of its text in the catalogue. */
   readonly id: keyof ActivationMessages["steps"];
-  /** Codes that keep this step open; none of them present means done. */
   readonly codes: readonly string[];
-  /**
-   * Fact on this very page that proves the step done. The readiness
-   * assessment lags behind configuration changes, so a step the page can see
-   * is finished (a chosen commerce system, a connected Slack account) never
-   * waits for the assessment to catch up: live evidence outranks codes.
-   */
   readonly live: keyof SetupLiveFacts | null;
-  /**
-   * Whether the live fact alone proves the step done. A visible connection
-   * does; a mere selection (an inference source whose credential the server
-   * still has to verify) only proves the step open when absent; the blocker
-   * code keeps the final word on done.
-   */
   readonly liveSufficient: boolean;
-  /** Tile whose panel completes the step. */
   readonly integrationId: string;
-  /** Earlier step that must finish first; open steps behind it wait quietly. */
   readonly waitsFor: {
     readonly step: SetupStep["id"];
     readonly note: keyof ActivationMessages["waits"];
@@ -315,8 +282,6 @@ const SETUP_STEPS: readonly SetupStep[] = [
     id: "inference",
     codes: ["runtime_admission_unavailable"],
     live: "inferenceChosen",
-    /* A selection is not proof the credential resolves server-side, so the
-       readiness code keeps the final word on this step being done. */
     liveSufficient: false,
     integrationId: "codex",
     waitsFor: null,
@@ -355,7 +320,6 @@ const SETUP_STEPS: readonly SetupStep[] = [
   },
 ];
 
-/** Codes the guided steps claim; anything else renders as its own issue row. */
 const SETUP_STEP_CODES: ReadonlySet<string> = new Set(
   SETUP_STEPS.flatMap(setupStepCodeList),
 );
@@ -445,13 +409,6 @@ function setupTrackFillStyle(doneCount: number): React.CSSProperties {
   return { width: `${(doneCount / SETUP_STEPS.length) * 100}%` };
 }
 
-/**
- * Live page facts outrank the readiness assessment in both directions: a step
- * the page can see is finished never renders open because the assessment is
- * stale, and one it can see is unfinished never shows done because an old
- * assessment predates a disconnection. Codes decide only what the page
- * cannot observe directly.
- */
 function setupStepIsDone(
   codes: ReadonlySet<string> | null,
   live: SetupLiveState,
@@ -526,7 +483,6 @@ function renderSetupStep(
   );
 }
 
-/** Done steps name what was chosen when the page knows it. */
 function setupStepDoneLabel(
   messages: ActivationMessages,
   live: SetupLiveState,
@@ -603,7 +559,6 @@ function renderSetupVerifyRow(
   );
 }
 
-/** Blocker codes outside the guided steps still surface, each exactly once. */
 function renderSetupIssues(
   messages: ActivationMessages,
   codes: ReadonlySet<string>,
@@ -673,7 +628,6 @@ function renderSetupIssue(
   );
 }
 
-/** The live facts this page can prove without waiting for readiness. */
 export function setupLiveState(
   commerceSystem: CommerceSystem | null,
   accounts: readonly IntegrationAccount[],

@@ -80,7 +80,6 @@ export function stoneFloor() {
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Cut joints at 750 mm centres in the aggregate floor.
   ctx.fillStyle = "rgba(40,38,34,.36)";
   ctx.fillRect(0, 0, 512, 1.5);
   ctx.fillRect(0, 0, 1.5, 512);
@@ -109,7 +108,6 @@ export function studio(root, wallZ) {
   );
   plaster.position.y = 4.02;
   wall.add(plaster);
-  // A recessed strip washes the tile below the stainless service chase.
   block(wall, steel, 24, 0.13, 0.24, 0, 2.49, 0.12, 0.008);
   const diffuser = new THREE.MeshStandardMaterial({
     emissive: 0xffdda5,
@@ -124,8 +122,6 @@ export function studio(root, wallZ) {
   }
 }
 
-// The window lies outside the cutaway. Project the blurred light from its panes
-// onto the room and moving equipment with the same light that casts their shadows.
 function daylight() {
   const ctx = surface("#686868");
   ctx.filter = "blur(6px)";

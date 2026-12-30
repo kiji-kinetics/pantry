@@ -1,4 +1,3 @@
-// Run from the command line. The profile is a trusted local ES module.
 import { pathToFileURL } from "node:url";
 import { duration, sampleCycle } from "./transfer.mjs";
 

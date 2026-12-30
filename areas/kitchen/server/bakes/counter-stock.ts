@@ -36,41 +36,23 @@ import type { BakeKitchenPorts, CounterStockWrite } from "./commands";
 import { pieceCount } from "./counter-memory";
 import { refuseBake } from "./rules";
 
-/**
- * The counter stock of the Bakes page, read from the engine and changed
- * through it. A hand bake raises the count, a run's check raises it, and
- * Close the day takes the leftovers away as waste (Plan 106). Each change
- * goes through the same commerce command as the Stock page's count, under
- * the member who asked.
- */
-
-/** A finished good that Commerce counts in pieces: what a level may name. */
 type CountedProduct = Readonly<{
   inventoryItemId: string;
   name: string;
-  /** The pieces at the item's first position, or null when none is counted. */
   counterPieces: number | null;
 }>;
 
 type CounterPosition = Readonly<{ locationId: string; pieces: number }>;
 
-/** The counter stock of the shop as the engine has it now. */
 export type CounterStockRead = Readonly<{
   products: readonly CountedProduct[];
-  /** The first position of an item (Pantry's id) that is counted in pieces. */
   positionOf(inventoryItemId: string): CounterPosition | null;
 }>;
 
-/** The bindings that a read of the engine catalog needs. */
 export type CounterStockReadEnv = Parameters<typeof createCommerceClient>[0];
 
-/** The most products that the Bakes page lists. */
 const COUNTED_PRODUCTS_LIMIT = 200;
 
-/**
- * Reads the counter stock of the shop from the engine catalog. Null when the
- * shop has no commerce connection or Commerce does not answer.
- */
 export async function readCounterStock(
   env: CounterStockReadEnv,
   scope: OrganisationExecutionScope,
@@ -137,18 +119,14 @@ type CounterStockResult = Awaited<
   ReturnType<BakeKitchenPorts["changeCounterStock"]>
 >;
 
-/** Another change of the shop came first; the stock change runs again. */
 const STOCK_ATTEMPTS = 4;
 
-// Each refusal that a person reads on the Bakes page has its Japanese in
-// `BAKE_TEXTS` (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
 const NO_ANSWER = bakeText(
   "Commerce did not answer, so Pantry does not know yet if the stock changed. Try again: it counts one time.",
 );
 
-/** One command of a change: the whole position, or one lot of it. */
 type CounterPart = Readonly<{
   lotId: string | null;
   pieces: number;
@@ -160,18 +138,10 @@ type CounterCommerce = Readonly<{
   plane: CommerceEntityPlaneClient;
   organisationId: OrganisationId;
   merchantId: string;
-  /** Null when the Portal's id names no item of this merchant. */
   itemId: string | null;
   locationId: string | null;
 }>;
 
-/**
- * One change of a counter position, up or down. Commerce keeps a receipt for
- * each key. The key is read before each attempt, so a change whose answer was
- * lost is found and never made a second time. A product that Commerce tracks
- * in lots loses its pieces from the lots that expire first, one command for
- * each lot, each with its own key.
- */
 export async function changeCounterStock(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -199,7 +169,6 @@ export async function changeCounterStock(
   if (admin === null || plane === null)
     return unknown(bakeText("Commerce is not configured."));
   const merchantId = binding.value.merchantId;
-  // The product names the Portal's ids; Commerce names its own.
   const commerce: CounterCommerce = {
     admin,
     plane,
@@ -237,11 +206,6 @@ export async function changeCounterStock(
   return { ok: true, value: { receiptId } };
 }
 
-/**
- * The commands of one change. A rise, and a product with no lots, is one
- * command on the position. A fall of a product in lots takes the lots that
- * expire first; null when its lots hold fewer pieces than the fall.
- */
 function counterParts(
   snapshot: CommerceStockSnapshot,
   commerce: CounterCommerce,
@@ -304,7 +268,6 @@ function positionOf(
   );
 }
 
-/** One command of a change, read again and retried when another came first. */
 async function changeCounterPart(
   commerce: CounterCommerce,
   change: CounterStockWrite,
@@ -413,12 +376,6 @@ async function changeCounterPart(
   );
 }
 
-/** The pieces that the change of a key moved, or null when none is listed. */
-/**
- * True when the stock holds a change of this key, so a second run of the
- * same call has nothing to do. A fall in lots has one movement for each lot,
- * each with the key as its start. Null: Commerce gave no answer.
- */
 export async function counterChangeMade(
   env: CounterStockReadEnv,
   scope: OrganisationExecutionScope,
@@ -456,7 +413,6 @@ function piecesOfKey(
   return kind === "increase" ? pieces : -pieces;
 }
 
-/** A refusal that another change caused, or that this key's own receipt did. */
 function cameLater(refusal: CommerceMutationErrorV1 | undefined): boolean {
   return (
     refusal?.code === "stale_merchant_revision" ||
@@ -492,7 +448,6 @@ function refusalWords(
       });
 }
 
-/** Asks for the read of the change, so that the Bakes page shows it soon. */
 async function sendOutboxReconcile(
   env: Pick<Env, "EVENT_Q"> & TraceLinkEnv,
   organisationId: OrganisationId,
@@ -511,6 +466,5 @@ async function sendOutboxReconcile(
       { contentType: "json" },
     );
   } catch {
-    // The scheduled reconciliation reads the change later.
   }
 }

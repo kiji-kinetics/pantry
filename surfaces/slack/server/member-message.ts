@@ -18,16 +18,6 @@ import {
   resolveOperationsChannel,
 } from "./operations-post";
 
-/**
- * A message from Sous Chef to members, outside a Case (FND member messages).
- * One member with a Slack link gets it in the app's direct message, which
- * `chat:write` permits with the user id as the channel; a reply there is a
- * direct message to Sous Chef, which the DM route of the Organisation takes.
- * Else, and for several members, it goes to the operations channel and
- * names each member: a mention for a link in the channel's workspace, else
- * the name. The key of the message is the client id of each post, so Slack
- * keeps one message for a repeated post. Nothing here writes to D1.
- */
 export const sendSlackMemberMessage: SendMemberMessage = async (
   env,
   scope,
@@ -92,7 +82,6 @@ export const sendSlackMemberMessage: SendMemberMessage = async (
   return { kind: "not_sent", reason: "not_delivered" };
 };
 
-/** The post to the app's direct message of one member; false when it failed. */
 async function postDirect(
   env: Parameters<SendMemberMessage>[0],
   organisationId: Parameters<SendMemberMessage>[1]["organisationId"],

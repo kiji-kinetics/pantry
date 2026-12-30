@@ -1,10 +1,3 @@
-// Plan 103 phase 1: menus in several languages. The owner writes the café
-// menu in Japanese and adds English. Sous Chef translates the menu in one
-// call, through the owner's own grant; each translation keeps the mark of
-// its writer. A guest reads every language from one catalog: English names
-// in English, Japanese names in Japanese. When a person changes a Japanese
-// name, its English translation is outdated: the editor counts it, and an
-// English guest reads the new Japanese name, never the old translation.
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
@@ -52,7 +45,6 @@ declare module "vitest" {
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}`;
 const SECTION = "section_main";
 
-/** The menu as the owner writes it, in Japanese, and Sous Chef's English. */
 const ITEMS = [
   {
     id: "item_taro",
@@ -116,7 +108,6 @@ it(
     });
     if (!shop.ok) throw new Error(JSON.stringify(shop.error));
 
-    // 1. The owner writes the menu in Japanese and adds English.
     const socket = await openSocket(`${BASE}/collaboration/menu-draft/socket`, session);
     const draft = MenuDraftDoc.createReplica();
     try {
@@ -136,7 +127,6 @@ it(
           }),
         );
 
-      // 2. Sous Chef translates the whole menu in one call.
       await sendListingMessage(
         "app_mention",
         "EvPiMenuTranslate",
@@ -155,12 +145,10 @@ it(
         text: "Taro milk tea",
         by: "agent",
       });
-      // Sous Chef wrote translations only: every source text stays.
       expect(translated.draft.items.map((item) => item.displayName)).toEqual(
         ITEMS.map((item) => item.ja),
       );
 
-      // 3. The owner publishes. No text shows the source text in English.
       const first = await publishMenuDraftAs(BASE, session, translated.revision);
       expect(first.status, JSON.stringify(first.body)).toBe(200);
       expect(first.body).toMatchObject({
@@ -178,8 +166,6 @@ it(
       expect(entryNames(japanese)).toEqual(ITEMS.map((item) => item.ja));
       expect(english.entries[0]?.description).toBe("Roasted taro with black tea.");
 
-      // 4. A person changes a Japanese name. Its English translation is
-      // outdated, and an English guest reads the new Japanese name.
       await submitMenuDraft(
         socket,
         "rename-taro",
@@ -194,7 +180,6 @@ it(
       await catalogSnapshotExpires();
       const after = localizeBuyerMenu(await guestCafeMenu(MERCHANT), "en");
       expect(entryNames(after)).toEqual(["紫いもミルクティー", "Ginger milk tea"]);
-      // The description did not change, so its translation stays current.
       expect(after.entries[0]?.description).toBe("Roasted taro with black tea.");
 
       task.meta.menuLanguages = {
@@ -233,7 +218,6 @@ async function respond(
     case 2:
       return openRouterToolCall("menu_draft_read", {}, "pi_menu_languages_read");
     case 3: {
-      // The read lists each text with its English state: all missing.
       const text = toolOutput(body);
       let read: unknown;
       try {

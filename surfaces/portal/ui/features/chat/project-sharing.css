@@ -82,7 +82,6 @@
     min-height: 44px;
   }
 }
-/* The two choices sit on the dialog with no frame; the title names them. */
 .chat-sharing-choices {
   display: grid;
   gap: 4px;
@@ -107,8 +106,6 @@
 .chat-sharing-choices label:has(input:checked) {
   background: var(--surface);
 }
-/* A radio is not a touch field: it leaves the 44 px floor of the inputs, and
-   the whole label row is the target. */
 .chat-sharing-choices input {
   width: 16px;
   height: 16px;

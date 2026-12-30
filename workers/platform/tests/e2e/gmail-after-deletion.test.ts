@@ -64,33 +64,27 @@ async function gmailAfterDeletionJourney({ task }: TestContext) {
     ),
   );
 
-  // The Organisation that its owner deleted first gave up the account.
   const first = await nativeOwner("first");
   await holdGoogleAccount(first);
   await purgeOrganisation(first);
   expect(await heldIdentities(first)).toEqual([]);
 
-  // The next one can hold the same account. Its purge must not collide with
-  // what the first purge left.
   const second = await nativeOwner("second");
   await holdGoogleAccount(second);
 
   const fresh = await nativeOwner("fresh");
 
-  // An Organisation in use holds the account against every other one.
   const refusedWhileLive = await connectGmail(fresh, "refused-live");
   expect(refusedWhileLive.failureReason).toBe(
     "provider_account_already_claimed",
   );
 
-  // An archived Organisation can still be restored, so it holds the account.
   await archiveAsOwner(second);
   const refusedWhileArchived = await connectGmail(fresh, "refused-archived");
   expect(refusedWhileArchived.failureReason).toBe(
     "provider_account_already_claimed",
   );
 
-  // Deleted and purged, it holds nothing, and it keeps no address.
   await purgeArchivedOrganisation(second);
   expect(await heldIdentities(second)).toEqual([]);
 
@@ -114,7 +108,6 @@ async function nativeOwner(label: string): Promise<Owner> {
   return { client, organisationId };
 }
 
-/** The records that a finished Gmail connection leaves. */
 async function holdGoogleAccount(owner: Owner): Promise<void> {
   const now = Date.now() - 10_000;
   const scope = await requireOrganisationExecutionScope(
@@ -195,7 +188,6 @@ async function connectGmail(owner: Owner, label: string): Promise<Attempt> {
   );
   callback.searchParams.set("code", `gmail-code-${label}`);
   callback.searchParams.set("state", state);
-  // The window reports this message to the Portal.
   const completed = await exports.default.fetch(callback.toString());
   const report =
     /"terminal_state":"(\w+)","failure_reason_code":(?:"(\w+)"|null)/u.exec(
@@ -205,7 +197,6 @@ async function connectGmail(owner: Owner, label: string): Promise<Attempt> {
   return { terminalState: report[1] ?? "", failureReason: report[2] ?? null };
 }
 
-/** The rows of an Organisation that still name the Google account. */
 async function heldIdentities(owner: Owner): Promise<readonly unknown[]> {
   const scope = await requireOrganisationExecutionScope(
     env,

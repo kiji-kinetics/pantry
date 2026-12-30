@@ -23,18 +23,9 @@ import {
 import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import "./production-run-preview.css";
 
-/**
- * A development page for the Plan 70 single-cell journey. Two orders each
- * put a tray through one cold cell. The run executes in the retained
- * bundle's worker; this page starts it, pauses and saves it, destroys the
- * worker and continues the save in a fresh one.
- */
-
 const CELL = "cold-cell-1";
 const HORIZON = 600_000_000;
-// A time inside the wait between the two orders, while the cell is empty.
 const EMPTY_WAIT = 50_000_000;
-// Needs performed between turns of this page's event loop.
 const TURNS = 8;
 
 type View = HostView;
@@ -52,7 +43,6 @@ type StoredArtifact = Readonly<{
   content: string;
 }>;
 
-// Named points of the journey at which the page pauses and saves by itself.
 const STOPS = {
   "tray-a-after-pickup": "After tray A's pickup",
   "empty-cell-at-rest": "Empty cell between the orders",
@@ -118,10 +108,8 @@ type Lifecycle = StrictUnion<
 >;
 
 type Session = {
-  /** A cell definition to start from, set to repeat an earlier run's world. */
   definition: unknown;
   stopAt: Stop | null;
-  /** How long each execution took to resolve, start and begin. */
   timings: { execution: number; openMs: number; beginMs: number }[];
   lifecycle: Lifecycle;
   journey: Journey;
@@ -135,7 +123,6 @@ type Session = {
   view: View | null;
   events: unknown[];
   saved: Saved | null;
-  /** Keep every handed-over artifact; later saves can reference earlier packs. */
   artifacts: Map<string, StoredArtifact>;
   pauseRequested: boolean;
   notice: string;
@@ -190,7 +177,6 @@ async function scenarioFor(
             definition.execution.controllerSourceHash,
           ),
           timestepSeconds: 0.002,
-          // The settled hold the controller offers a rested, idle cell.
           holdModel: "cold-cell-rest.1",
         },
         load: { pickupSeconds: 4, placementSeconds: 12, durationSeconds: 14 },
@@ -201,7 +187,6 @@ async function scenarioFor(
   );
   if (!compiled.ok) throw new Error(JSON.stringify(compiled.error));
   if (journey === "nominal") return compiled.value;
-  // Declared acceptance inputs: a baker's break and finite reject storage.
   return {
     ...compiled.value,
     destinations: [
@@ -259,7 +244,6 @@ async function open(): Promise<ExecutionWorker> {
   return opened.value;
 }
 
-// The definition a new cell is created from, pinned by this worker's runtime.
 async function define(worker: ExecutionWorker): Promise<unknown> {
   const defined = await worker.request({ kind: "define", cell: CELL });
   if (!isRecord(defined) || defined.kind !== "defined")
@@ -348,9 +332,6 @@ async function readArtifact(raw: unknown): Promise<StoredArtifact> {
 async function drive(worker: ExecutionWorker): Promise<void> {
   session.lifecycle = { kind: "running", worker };
   session.pauseRequested = false;
-  // A held cell needs nothing from physics, so a run passes through its
-  // wait within one turn. To stop inside that wait the page drives up to a
-  // time in it first.
   let limit = HORIZON;
   if (session.stopAt === "empty-cell-at-rest") limit = EMPTY_WAIT;
   if (session.stopAt === "recovery-handling") limit = 31_000_000;
@@ -451,9 +432,6 @@ function destroyWorker(): void {
   render();
 }
 
-// A saved cell continues from the definition its checkpoint carries. Since
-// Refactor 16 step 6D the checkpoint is an envelope; checkpointBody reads
-// both shapes.
 function savedDefinition(saved: Saved): unknown {
   const content = saved.checkpoints[0]?.content;
   const body =
@@ -567,8 +545,6 @@ type SelectHost = {
   select: PreviewSelect;
 };
 
-// Each select keeps one React root across renders. A render moves its
-// element into the new label and draws it again with the session's value.
 const selectHosts = new Map<string, SelectHost>();
 
 function previewSelect(key: string, select: PreviewSelect): HTMLElement {
@@ -625,7 +601,6 @@ function recoveryControls(recoveries: readonly RecoveryView[]): HTMLElement {
   panel.setAttribute("aria-label", "Failed transfer recovery");
   for (const recovery of recoveries) {
     const description = document.createElement("p");
-    // A failed recovery with its tray still in the cell can start again.
     if (
       recovery.kind === "recovery-required" ||
       (recovery.kind === "recovery-failed" &&
@@ -734,8 +709,6 @@ function selectActivityTask(task: string): void {
   trigger.focus({ preventScroll: true });
   row.scrollIntoView({ block: "nearest" });
 }
-// The recover button is the panel's own; the destination Select's trigger is
-// a button inside its label.
 function reviewActivityRecovery(): void {
   document
     .querySelector<HTMLButtonElement>(".production-run-recovery > button")
@@ -907,7 +880,6 @@ function render(): void {
   eventsElement.replaceChildren(diagnostics);
 }
 
-// The journey script drives reference runs and reads this run's history.
 Object.assign(window, {
   productionRunPreview: {
     pinned: PRODUCTION_EXECUTION_MANIFEST.bundle,

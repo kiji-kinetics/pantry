@@ -2,29 +2,15 @@ import type { RecipeStep } from "@kiji-kinetics/commerce-contracts";
 
 import { localText } from "./language";
 
-/*
- * The method of each recipe of the demo shop: the steps that the Recipes page
- * shows under "With method". A step names an ingredient of its recipe as a
- * mention, so that the page shows the quantity from the recipe lines.
- */
-
-/** A text in English and in Japanese. */
 type Words = readonly [english: string, japanese: string];
-/**
- * One step: what to do, and a short fact such as a time or a temperature. In
- * the method of a set of flavours, `flavour` is the menu item of the one
- * flavour that the step is for.
- */
 type Step = readonly [
   text: Words,
   detail?: Words,
   flavour?: string,
   time?: Time,
 ];
-/** How long a step takes; `wait` for a step that needs no hands. */
 type Time = readonly [minutes: number, kind?: "wait"];
 
-/** A step with its time, for the preparation timeline. */
 function timed(step: Step, minutes: number, kind?: "wait"): Step {
   return [
     step[0],
@@ -62,10 +48,7 @@ const HOTCAKE_BOX = at("hotcake_box");
 const PIE_BOX = at("pie_box");
 const PASTRY_BOX = at("pastry_box");
 const CUP = at("cup_sleeve");
-/** A part: the shop makes it with its own recipe. */
 const SHORTCRUST = at("demo_shortcrust");
-
-/* ---- Financiers ---- */
 
 const BROWN_BUTTER: Step = timed(
   [
@@ -148,21 +131,14 @@ const PACK_FINANCIERS: Step = timed(
   10,
 );
 
-/** What one flavour adds to the financier that all flavours share. */
 type Flavour = Readonly<{
-  /** Before the dry ingredients. */
   prepare?: Step;
-  /** Into the sieve, with the dry ingredients. */
   sift?: Step;
-  /** After the egg whites, before the butter. */
   stir?: Step;
-  /** On the filled moulds. */
   top?: Step;
-  /** On the baked financiers. */
   finish?: Step;
 }>;
 
-/** The financiers are one set of flavours: each menu item is one flavour. */
 const FINANCIER_FLAVOURS: Readonly<Record<string, Flavour>> = {
   financier_black_sesame: {
     prepare: [
@@ -258,10 +234,6 @@ const FINANCIER_FLAVOURS: Readonly<Record<string, Flavour>> = {
   },
 };
 
-/**
- * The method of the set of financiers: the steps that each flavour shares,
- * and after each of them the steps of one flavour.
- */
 function financierSet(): readonly Step[] {
   const flavours = Object.entries(FINANCIER_FLAVOURS);
   const of = (moment: keyof Flavour): readonly Step[] =>
@@ -286,8 +258,6 @@ function financierSet(): readonly Step[] {
   ];
 }
 
-/* ---- Pies ---- */
-
 const BRAISE: Words = ["150 °C, 2 h 30 min", "150 °C、2時間30分"];
 const BROWN_BEEF: Step = timed(
   [
@@ -308,7 +278,6 @@ const BROWN_CHICKEN: Step = timed(
   15,
 );
 
-/** The base of each pie: a part with its own recipe. */
 const SHORTCRUST_STEPS: readonly Step[] = [
   timed(
     [
@@ -341,13 +310,7 @@ const SHORTCRUST_STEPS: readonly Step[] = [
   ),
 ];
 
-/** A pie: the lid pastry, the meat, its filling, then the same assembly. */
-function pie(
-  meat: Step,
-  filling: Step,
-  /** The minutes that the filling cooks with no hands. */
-  cook: number,
-): readonly Step[] {
+function pie(meat: Step, filling: Step, cook: number): readonly Step[] {
   const steps: readonly Step[] = [
     [
       [
@@ -398,7 +361,6 @@ function pie(
       ],
     ],
   ];
-  // Lid pastry, meat, filling, chill, line, lids, rest, bake, cool.
   const times: readonly Time[] = [
     [40],
     [15],
@@ -415,8 +377,6 @@ function pie(
     return time === undefined ? step : timed(step, ...time);
   });
 }
-
-/* ---- Pastries ---- */
 
 const TURNS: Words = ["30 min rest each", "毎回30分休ませる"];
 const PUFF_PASTRY: Step = [
@@ -454,8 +414,6 @@ function bakePastries(minutes: number): Step {
   ];
 }
 
-/* ---- Drinks ---- */
-
 const PULL_SHOT: readonly Step[] = [
   [
     [
@@ -478,7 +436,6 @@ const STEAM_MILK: Step = [
   ],
   ["60 °C", "60 °C"],
 ];
-/** The last step of a drink with milk: what goes into the cup first. */
 function pourMilkOver(english: string, japanese: string): Step {
   return [
     [
@@ -489,7 +446,6 @@ function pourMilkOver(english: string, japanese: string): Step {
 }
 
 const METHODS: Readonly<Record<string, readonly Step[]>> = {
-  // The base of the set of financiers holds the steps of each flavour.
   financier_maple: financierSet(),
   hotcake_financier: [
     BROWN_BUTTER,
@@ -739,10 +695,6 @@ const METHODS: Readonly<Record<string, readonly Step[]>> = {
   ],
 };
 
-/**
- * The method of a recipe, by the slug of its menu item or of its part.
- * `recipeIdOf` gives the recipe of a menu item, for a step of one flavour.
- */
 export function recipeMethod(
   slug: string,
   recipeIdOf: (slug: string) => string,

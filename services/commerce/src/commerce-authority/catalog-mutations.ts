@@ -1,5 +1,3 @@
-// The mutations of the catalog commands: locations, listings, storefronts,
-// channel placements and catalog edits, as the ledger commits them.
 import { commitOfferPriceChange } from "../offer-price-persistence.ts";
 import { type AdjustCommerceOfferPriceV1 } from "@kiji-kinetics/commerce-client";
 import {
@@ -193,8 +191,6 @@ export function shippingStorefrontConfigurationMutation(
   };
 }
 
-// The catalog, storefront, checkout profile and consumption plan that a
-// pickup or a shipping storefront configures.
 function writeStorefrontConfiguration(
   database: CommerceDatabase,
   command:
@@ -390,8 +386,6 @@ export function catalogEditMutation(
         default:
           assertNever(plan, "Unexpected catalog edit");
       }
-      // Automated collection members change with the catalog, under the
-      // same receipt.
       collections.refreshAutomated(command.merchantId);
     },
   };
@@ -447,9 +441,6 @@ export function offerPriceMutation(
     resource: { kind: "offer", id: offer.id, revision: offer.revision },
     observations: [offerObservation(offer)],
     write: (database) => {
-      // Re-check inside the transaction: the decision was made on a read, and
-      // a concurrent change between then and here must lose rather than be
-      // overwritten.
       const applied = commitOfferPriceChange({
         database,
         merchantId: command.merchantId,

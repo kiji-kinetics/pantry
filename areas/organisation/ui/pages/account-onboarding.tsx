@@ -155,20 +155,16 @@ const MESSAGES = defineMessages({
 
 type SetupMessages = (typeof MESSAGES)["en"];
 
-/** The messages for code outside a component, such as a failure view. */
 function currentMessages(): SetupMessages {
   return MESSAGES[portalLanguage()];
 }
 
-/** What the Organisations page found after Pantry made the organisation. */
 type AccountSetupStep = "organisation" | "prepare" | "jev" | "done";
 
 type AccountSetupRecovery =
   | Readonly<{ kind: "sign_in" }>
   | Readonly<{ kind: "close" }>
-  /** Back to the name step. The next Create starts a new setup. */
   | Readonly<{ kind: "name"; name: string }>
-  /** The same setup again: Pantry answers the same organisation. */
   | Readonly<{ kind: "request"; request: OrganisationCreationRequest }>
   | Readonly<{
       kind: "listing";
@@ -182,17 +178,11 @@ type AccountSetupFailure = Readonly<{
   reason: string;
   next: string | null;
   detail: string | null;
-  /** The label of the primary action. */
   action: string;
-  /** A sign-in link beside the primary action. */
   signIn: boolean;
   recovery: AccountSetupRecovery;
 }>;
 
-/**
- * A view after the name step knows the request, so a reload, a retry or a
- * new sign-in sends the same operation id and makes no second organisation.
- */
 type AccountSetupView =
   | Readonly<{ kind: "closed" }>
   | Readonly<{ kind: "organisation"; name: string; problem: string | null }>
@@ -203,7 +193,6 @@ type AccountSetupView =
       request: OrganisationCreationRequest;
     }>
   | Readonly<{
-      /** The optional Jev step (Plan 88). The organisation exists already. */
       kind: "jev";
       organisationId: string;
       organisationHandle: string;
@@ -224,7 +213,6 @@ export type AccountSetupActions = Readonly<{
   nameOrganisation: (name: string) => void;
   next: () => void;
   recover: () => void;
-  /** Turns on the three Jev switches of the new organisation. */
   turnOnJev: () => void;
 }>;
 
@@ -240,7 +228,6 @@ const STEPS: readonly AccountSetupStep[] = [
   "done",
 ];
 
-/** The server's own code, so that a person can report the exact failure. */
 function errorCode(error: unknown): string | null {
   if (!(error instanceof ControlApiError) || !isRecord(error.details)) {
     return null;
@@ -249,7 +236,6 @@ function errorCode(error: unknown): string | null {
   return typeof code === "string" ? currentMessages().errorCode(code) : null;
 }
 
-/** The setup that this tab started, or null. A damaged value is removed. */
 function storedRequest(key: string): OrganisationCreationRequest | null {
   const raw = window.sessionStorage.getItem(key);
   if (raw === null) {
@@ -270,12 +256,9 @@ function storedRequest(key: string): OrganisationCreationRequest | null {
 function forgetRequest(key: string): void {
   try {
     window.sessionStorage.removeItem(key);
-  } catch {
-    // Without browser storage there is no record to remove.
-  }
+  } catch {}
 }
 
-/** A refusal that the same request cannot change ends the saved setup. */
 function endsSetup(error: unknown): boolean {
   if (!(error instanceof ControlApiError)) {
     return false;
@@ -319,7 +302,6 @@ function storageFailure(name: string): AccountSetupFailure {
   };
 }
 
-/** The failure view of a refused or lost create request. */
 function createFailure(
   error: unknown,
   request: OrganisationCreationRequest,
@@ -413,39 +395,19 @@ function listingFailure(
 
 type AccountSetupProps = Readonly<{
   userId: string;
-  /** Reads the session again and reports if it lists the organisation. */
   finish: (organisationId: string) => Promise<AccountSetupListing>;
-  /**
-   * True once the organisation list has loaded. A saved setup resumes only
-   * then: its request would discard the list's early organisation reads.
-   */
   resume: boolean;
-  /** True when the person has an organisation already. */
   adding: boolean;
 }>;
 
-/**
- * The setup dialog of the Organisations page. The page owns it, so it stays
- * open while the Portal reads the session again after Pantry made the
- * organisation. The create request answers when the organisation exists.
- */
 export class AccountSetup extends React.Component<
   AccountSetupProps,
   { readonly view: AccountSetupView }
 > {
   state: { readonly view: AccountSetupView } = { view: { kind: "closed" } };
   private disposed = false;
-  /**
-   * Each request belongs to one attempt. A result is used only while its
-   * attempt is current: `this.state` can still hold the view before the last
-   * `setState`, so it cannot tell if a result is stale.
-   */
   private attempt = 0;
   private resumed = false;
-  /**
-   * The `adding` prop when the dialog opened: the title stays the same when
-   * the list reads the new organisation before the dialog closes.
-   */
   private adding = false;
   private readonly actions: AccountSetupActions = {
     close: this.close.bind(this),
@@ -472,7 +434,6 @@ export class AccountSetup extends React.Component<
     this.disposed = true;
   }
 
-  /** A reload or a new sign-in continues the setup that this tab started. */
   private resumeSavedSetup(): void {
     if (this.resumed || !this.props.resume) {
       return;
@@ -487,12 +448,10 @@ export class AccountSetup extends React.Component<
     try {
       return storedRequest(this.storageKey);
     } catch {
-      // Without browser storage the setup starts again; Create reports it.
       return null;
     }
   }
 
-  /** Opens the dialog. A setup that this tab started continues. */
   open(): void {
     this.adding = this.props.adding;
     const saved = this.savedRequest();
@@ -504,7 +463,6 @@ export class AccountSetup extends React.Component<
     this.setState({ view: { kind: "organisation", name: "", problem: null } });
   }
 
-  /** Ends the current attempt; its pending results are ignored. */
   private nextAttempt(): number {
     this.attempt += 1;
     return this.attempt;
@@ -540,7 +498,6 @@ export class AccountSetup extends React.Component<
     if (view.kind === "organisation") {
       this.start(view.name);
     } else if (view.kind === "jev" && view.jev.kind !== "busy") {
-      // Skip and Continue: the switches stay as the step left them.
       this.setState({
         view: {
           kind: "done",
@@ -551,10 +508,6 @@ export class AccountSetup extends React.Component<
     }
   }
 
-  /**
-   * One choice turns on the three Jev switches. A switch that cannot turn on
-   * shows its reason, and the person continues; it never blocks the setup.
-   */
   private async turnOnJev(): Promise<void> {
     const view = this.state.view;
     if (view.kind !== "jev" || view.jev.kind !== "choose") return;
@@ -565,7 +518,6 @@ export class AccountSetup extends React.Component<
     this.setState({ view: { ...view, jev: { kind: "result", result } } });
   }
 
-  /** A new setup: a new operation id, kept in this tab before the request. */
   private start(name: string): void {
     const request = readOrganisationCreationRequest({
       operationId: crypto.randomUUID(),
@@ -623,10 +575,6 @@ export class AccountSetup extends React.Component<
     }
   }
 
-  /**
-   * The setup record stays until the session lists the organisation, so a
-   * reload or a new sign-in checks the same setup again.
-   */
   private async finish(
     attempt: number,
     organisationId: string,
@@ -707,7 +655,6 @@ export class AccountSetup extends React.Component<
   }
 }
 
-/** The step a view belongs to; a failure stays on the step that failed. */
 function viewStep(view: OpenAccountSetupView): AccountSetupStep {
   switch (view.kind) {
     case "organisation":
@@ -790,11 +737,6 @@ function renderSetupStep(
   );
 }
 
-/**
- * Moves focus to the heading of each new step, so a screen reader reads it.
- * The modal is this dialog's child: its effect opens the dialog first, so
- * the heading also takes the focus on open, in place of the close button.
- */
 function useStepFocus(
   heading: React.RefObject<HTMLHeadingElement | null>,
   key: string,
@@ -817,7 +759,6 @@ function focusKey(view: OpenAccountSetupView): string {
 export function AccountSetupDialog(props: {
   readonly view: OpenAccountSetupView;
   readonly actions: AccountSetupActions;
-  /** True when the person has an organisation already. */
   readonly adding?: boolean;
 }): React.ReactNode {
   const language = useLanguage();
@@ -933,7 +874,6 @@ function changeSetupName(
   name(event.currentTarget.value);
 }
 
-/** A refused name sends the person back to the field that needs it. */
 function focusInvalidName(
   input: React.RefObject<HTMLInputElement | null>,
   problem: string | null,

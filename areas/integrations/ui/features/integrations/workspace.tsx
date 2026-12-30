@@ -76,7 +76,6 @@ type WorkspaceMessages = (typeof MESSAGES)["en"];
 type RoleItem = Readonly<{ value: ControlRole; label: string }>;
 
 const INVITE_ROLES = ["admin", "operator", "viewer"] as const;
-/** Only an owner gives the role Owner. */
 const OWNER_ROLES = ["owner", ...INVITE_ROLES] as const;
 
 function roleItems(
@@ -228,7 +227,6 @@ function renderOrganisationMembers(
   );
 }
 
-/** What each member and invitation row reads besides its own record. */
 type RowControls = {
   readonly mutations: MutationLedger;
   readonly pendingConfirm: string | null;
@@ -248,7 +246,6 @@ function renderOrganisationMember(
 ): React.ReactNode {
   const messages = controls.messages;
   const isFinalOwner = member.role === "owner" && ownerCount === 1;
-  // An admin manages the roles below owner. Only an owner changes an owner.
   const editable = canManage && (viewerIsOwner || member.role !== "owner");
   const roles = roleItems(
     viewerIsOwner ? OWNER_ROLES : INVITE_ROLES,
@@ -386,7 +383,6 @@ export function ConfirmButton(props: {
   readonly disabled: boolean;
   readonly label: string;
   readonly confirmLabel: string;
-  /** The row's name; the accessible name is the label and this name. */
   readonly name?: string;
   readonly data: Readonly<Record<string, string>>;
 }): React.ReactNode {

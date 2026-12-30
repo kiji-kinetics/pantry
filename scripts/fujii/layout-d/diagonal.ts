@@ -1,4 +1,3 @@
-// The diagonal follows the window wall. Local +X runs from the POS to coffee.
 function diagonalCounter(parent, room) {
   const angle = Math.atan2(0.74, 3.15);
   const run = new THREE.Group();
@@ -17,7 +16,6 @@ function diagonalCounter(parent, room) {
   block(run, steel, 1.2, 0.04, 0.09, 1.9, 0.83, 0.305);
   block(run, blue, 1.2, 0.63, 0.025, 1.9, 0.61, 0.334);
   block(run, oak, 1.2, 0.032, 0.075, 1.9, 0.94, 0.328);
-  // A short return shields the rear service area and holds takeaway supplies.
   block(parent, blue, 1.64, 1.94, 0.065, 0.16, 0.97, -1.59);
   block(parent, oak, 1.65, 0.026, 0.075, 0.16, 1.95, -1.59);
   block(parent, blue, 0.86, 0.83, 0.365, 0.517, 0.415, -1.37);

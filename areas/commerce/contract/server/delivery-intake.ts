@@ -5,13 +5,11 @@ import type {
   CommerceOutboxSweepQueueMessage,
 } from "./queue-messages";
 
-/** What one pass over the Commerce outbox of a merchant did. */
 export type CommerceOutboxReconcileResult =
   | Readonly<{
       kind: "drained";
       acknowledged: number;
       replayed: number;
-      /** Deliveries quarantined this pass; they stay pending at Commerce. */
       rejected: number;
     }>
   | Readonly<{
@@ -25,14 +23,7 @@ export type CommerceOutboxReconcileResult =
       code: string;
     }>;
 
-/**
- * The intake of the engine feed, as a service interface of the commerce
- * contract. The queue consumer of the webhook surface drains the Commerce
- * outbox of a merchant here. The Worker registers the implementation
- * (`worker-ports.ts`).
- */
 export type CommerceDeliveryIntake = Readonly<{
-  /** Drains the Commerce outbox of the merchant that a message names. */
   reconcileCommerceOutbox(
     input: Readonly<{
       env: Env;

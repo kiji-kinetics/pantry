@@ -7,20 +7,11 @@ import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/auth
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { readShopSalesTimeline } from "../../shop-sales-timeline";
 
-/**
- * The orders of a window, in two reads. `order-times` is how long each order
- * took, with its lines. `sales-timeline` is what the orders took for each half
- * hour, with no order in it, so it reads a window of weeks, and the time zone
- * of the shop hours, whose midnight starts the shop's day. Commerce holds the
- * orders and their promised times; this route adds only who may read. Staff
- * who work the order queue may read both, and a viewer may not.
- */
 export type OrderTimesControlRoute = Readonly<{
   kind: "orderTimes" | "salesTimeline";
   organisationIdRaw: string;
 }>;
 
-/** A local month is at most 31 days and one hour. */
 const MAX_WINDOW_MS = 32 * 24 * 60 * 60 * 1000;
 
 export function matchOrderTimesControlRoute(

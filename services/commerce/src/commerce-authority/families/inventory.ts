@@ -25,11 +25,7 @@ import {
 import { inventoryItemWithId } from "../inventory-items.ts";
 import { IntegrationFamily } from "./integrations.ts";
 
-/**
- * Inventory commands and the food service kitchen.
- */
 export abstract class InventoryFamily extends IntegrationFamily {
-  /** Whether the food service extension is installed. */
   get hasFoodService(): boolean {
     return this.foodService !== undefined;
   }
@@ -62,7 +58,6 @@ export abstract class InventoryFamily extends IntegrationFamily {
     return this.kitchen().recordSellOutAsk(rawCommand);
   }
 
-  /** The shop's opening hours (Plan 102); the caller checks the merchant. */
   readShopHours(merchantId: string): CommerceShopHoursV1 {
     return readShopHours(this.database, merchantId, this.now());
   }
@@ -78,7 +73,6 @@ export abstract class InventoryFamily extends IntegrationFamily {
     return this.kitchen().closeShopDay(rawCommand);
   }
 
-  /** The shop day open now (Plan 110 phase 2); the caller checks the merchant. */
   readShopDay(merchantId: string): ReturnType<typeof readShopDay> {
     return readShopDay(this.database, merchantId, this.now());
   }
@@ -122,7 +116,6 @@ export abstract class InventoryFamily extends IntegrationFamily {
     return this.inventoryCommands.reconcileInventory(rawCommand);
   }
 
-  /** The alarm's `lot_expiry` pass; returns when the next lot expires. */
   expireLapsedLots(): string | null {
     return this.inventoryCommands.expireLapsedLots();
   }
@@ -159,10 +152,6 @@ export abstract class InventoryFamily extends IntegrationFamily {
     };
   }
 
-  /**
-   * What the shop sells and how much of it it can sell now, with no order
-   * history: a screen that sells reads it at any number of past sales.
-   */
   readMerchantCatalog(
     merchantId: string,
   ): CommerceMerchantCatalogV1 | undefined {
@@ -179,7 +168,6 @@ export abstract class InventoryFamily extends IntegrationFamily {
     };
   }
 
-  /** Each variant's consumption plans, and each position's usable quantity. */
   #sellable(
     merchantId: string,
     resources: Pick<

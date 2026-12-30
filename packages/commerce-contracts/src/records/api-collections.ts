@@ -1,7 +1,3 @@
-// Plan 78 step 2: the collection records that packages/commerce-client
-// reads in src/collections.ts. Each schema follows its hand-written reader:
-// exact keys, descriptions of at most 5,000 characters, and rules of one to
-// twenty conditions.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -25,7 +21,6 @@ import {
 const text = normalizedTextSchema;
 const exactKeys = { unevaluatedProperties: false } as const;
 
-/** `requireDescription`: any text of at most 5,000 characters. */
 const descriptionSchema = Type.Refine(
   Type.String(),
   isDescription,
@@ -119,7 +114,6 @@ const statusSchema = Type.Union([
   Type.Literal("draft"),
 ]);
 
-/** Only a manual collection can keep a manual order. */
 function keepsManualOrder(value: unknown): boolean {
   const command = value as Readonly<{
     sortOrder: string;
@@ -253,7 +247,6 @@ export type CommerceBuyerCollectionsV1 = Static<
   typeof commerceBuyerCollectionsV1Schema
 >;
 
-/** A filter that the client writes; no reader checks it. */
 const commerceCollectionPageFilterV1Schema = OpenObject({
   after: Type.Optional(Type.Readonly(Type.String())),
   limit: Type.Optional(Type.Readonly(SafeInteger)),
@@ -288,7 +281,6 @@ type CollectionList = Readonly<{
   collections: readonly CommerceCollectionV1[];
 }>;
 
-/** `parseCollections`: the list of a merchant's collections. */
 const collectionListSchema = Type.Unsafe<readonly CommerceCollectionV1[]>(
   Type.Codec(
     ReadonlyStrictObject({
@@ -310,7 +302,6 @@ function collectionList(
   return { schemaVersion: "commerce.collections.v1", collections };
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceCollectionV1 = wireRecordParser(
   createCommerceCollectionV1Schema,
 );

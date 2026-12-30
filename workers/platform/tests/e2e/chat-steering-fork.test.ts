@@ -30,17 +30,6 @@ import {
   userMessageIs,
 } from "./slack-journey-support";
 
-/**
- * A fork of a steered Portal turn inherits the steering message once (Plan
- * 71).
- *
- * The owner asks for a supplier check, and steers the running turn with a
- * second message. The turn reads the message after its tool result and
- * answers. Its history then holds two messages of the owner in one turn.
- * The owner forks the conversation at that answer and asks a follow-up in
- * the fork. The fork's turn runs: its model request holds the inherited
- * steering message once, after the tool result, and the fork answers.
- */
 it(
   "forks a conversation after a steered turn and inherits the steering message once",
   steeringForkJourney,
@@ -79,7 +68,6 @@ async function steeringForkJourney(test: TestContext): Promise<void> {
   const conversationId = newConversationId();
   await createConversation(owner, conversationId, fixture.route);
 
-  // A steered turn: the second message joins it during the first request.
   const started = await message(
     owner,
     conversationId,
@@ -113,7 +101,6 @@ async function steeringForkJourney(test: TestContext): Promise<void> {
     STEERING_TEXT,
   ]);
 
-  // The owner forks at the steered answer and asks a follow-up there.
   const responseId = source?.conversation.historyBindings.at(-1)?.responseId;
   if (typeof responseId !== "string")
     throw new Error("The steered answer has no history binding");
@@ -137,10 +124,6 @@ async function steeringForkJourney(test: TestContext): Promise<void> {
     .poll(workKind.bind(null, owner, forkId), { timeout: 30_000 })
     .toBe("ready");
 
-  // The fork's turn holds the inherited steering message once, as its own
-  // message after the inherited tool result, and answers. The context of the
-  // new request lists the conversation's recent messages, the steering
-  // message among them, as it lists the first question.
   expect(model.requests).toHaveLength(3);
   const forkMessages = messageList(model.requests[2]);
   const toolResult = forkMessages.findIndex(isToolMessage);
@@ -155,8 +138,6 @@ async function steeringForkJourney(test: TestContext): Promise<void> {
   const request = forkMessages.filter(isUserMessage).at(-1);
   expect(userMessageContaining(FORK_TEXT, request)).toBe(true);
 
-  // A second message in the fork restores the fork's own Session and
-  // answers.
   const again = await message(
     owner,
     forkId,
@@ -229,7 +210,6 @@ async function replyToModel(
   model.requests.push(body);
   switch (model.requests.length) {
     case 1:
-      // The run is busy while this request waits.
       model.firstStarted.resolve();
       await model.releaseFirst.promise;
       return openRouterToolCall(
@@ -257,7 +237,6 @@ async function replyToModel(
   }
 }
 
-/** A failed run must not leave the held model request waiting. */
 function releaseHeldModel(model: Model): void {
   model.releaseFirst.resolve();
 }

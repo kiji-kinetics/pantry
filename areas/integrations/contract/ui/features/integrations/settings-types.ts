@@ -54,23 +54,16 @@ import type {
 
 type OrganisationLifecycle = OrganisationOnboardingLifecycle["kind"];
 
-/**
- * One press of the mailbox's Turn on, or of Finish setup or Continue while
- * it is on.
- */
 export type MailboxSetupRequest = {
   readonly integrationAccountId: string;
   readonly address: string;
   readonly agent: MailboxSetupAgent;
-  /** Turn the mailbox on after the setup. False leaves it as it is. */
   readonly turnOn: boolean;
-  /** The model review whose data terms the person accepted, if any. */
   readonly accepted: MailboxModelReview | null;
 };
 
 export type WhatsAppPanelActions = {
   readonly connect: () => Promise<void>;
-  /** Closes the Meta window Pantry is waiting on and returns to idle. */
   readonly cancelConnection: () => void;
   readonly select: (integrationAccountId: string) => Promise<void>;
   readonly bindAgent: (
@@ -134,11 +127,6 @@ export type SettingsMutationFeedback = {
   readonly link?: Readonly<{ label: string; href: string }>;
 } | null;
 
-/**
- * A provider consent window the route is waiting on. The popup is the only
- * evidence that an operator is mid-sign-in, so the route holds it until the
- * completion handshake arrives, the window closes, or the operator cancels.
- */
 export type PendingProviderAuthorization =
   | { readonly kind: "connect"; readonly provider: MutationProvider }
   | {
@@ -152,7 +140,6 @@ export type ProviderAuthorizationWatch = {
   readonly popup: Window;
 };
 
-/** An inference source that a sign-in connects, not a pasted key. */
 export type SignedInInferenceSelection = Variant<
   OrganisationInferenceSelection,
   "claude_oauth" | "codex_subscription"
@@ -170,9 +157,7 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly connectWhatsApp: () => Promise<void>;
   readonly connectSquare: () => Promise<void>;
   readonly connectSlack: () => Promise<void>;
-  /** Closes the provider window the route is waiting on and returns to idle. */
   readonly cancelProviderAuthorization: () => void;
-  /** Reads the overview again, readiness included. */
   readonly refreshOverview: () => void;
   readonly connectCodex: () => Promise<void>;
   readonly reconnectCodex: () => Promise<void>;
@@ -183,7 +168,6 @@ export type IntegrationsPageActions = EmailReviewActions & {
   ) => Promise<void>;
   readonly disconnectCodex: () => Promise<void>;
   readonly saveInferenceSelection: SettingsFormHandler;
-  /** Selects the account that a sign-in has just connected. */
   readonly selectSignedInAccount: (
     selection: SignedInInferenceSelection,
   ) => Promise<void>;
@@ -254,7 +238,6 @@ export type IntegrationsCommand =
     }
   | { readonly kind: "remove_account"; readonly integrationAccountId: string }
   | { readonly kind: "save_setup"; readonly selection: SetupSelection }
-  /** A further channel: it binds the channel and keeps the setup as it is. */
   | {
       readonly kind: "add_slack_channel";
       readonly cueTarget: SetupSelection["cueTarget"];
@@ -263,9 +246,7 @@ export type IntegrationsCommand =
       readonly kind: "set_up_mailbox";
       readonly integrationAccountId: string;
       readonly agent: MailboxSetupAgentChoice;
-      /** Turn the mailbox on after the setup, with the server's limits. */
       readonly turnOn: boolean;
-      /** The model review whose data terms the person accepted, if any. */
       readonly accepted: MailboxModelReview | null;
     }
   | { readonly kind: "resume_mailbox"; readonly integrationAccountId: string }
@@ -318,10 +299,6 @@ export type IntegrationsCommandResult =
   | { readonly kind: "completed" }
   | { readonly kind: "authorization"; readonly authorizationUrl: string };
 
-/**
- * The KOMOJU setup part of the payment accounts (Plan 98). The Portal wiring
- * gives it, so the integrations page imports no commerce file.
- */
 type KomojuSetupPart = React.ComponentType<{
   readonly organisationId: string;
 }>;
@@ -330,7 +307,6 @@ export type IntegrationsPageProps = {
   readonly organisationId: string;
   readonly komojuSetup: KomojuSetupPart;
   readonly organisationHandle: string;
-  /** The organisation's own name, for sentences ("go to Demo Pâtisserie"). */
   readonly organisationName: string;
   readonly workspaceHandle: string;
   readonly commerceSystem: CommerceSystem | null;
@@ -357,20 +333,15 @@ export type IntegrationsPageProps = {
   readonly canManage: boolean;
   readonly canConnectCodex: boolean;
   readonly mutations: MutationLedger;
-  /** The consent window the route is waiting on, if any. */
   readonly pendingAuthorization: PendingProviderAuthorization | null;
   readonly pendingConfirm: string | null;
   readonly requestConfirm: (key: string) => void;
   readonly actions: IntegrationsPageActions;
   readonly feedback: SettingsMutationFeedback;
-  /** Exact integration detail to open; omission shows the overview. */
   readonly initialIntegrationId?: string;
-  /** Exact provider account to bring into view inside its connection modal. */
   readonly initialAccountId?: string;
-  /** Search text restored when browser navigation returns to the overview. */
   readonly initialQuery?: string;
   readonly initialFocusId?: string;
-  /** Dev preview override for same-page catalogue links. */
   readonly integrationBasePath?: string;
   readonly whatsappConfigurationKnown?: boolean;
   readonly detailContent?: SelectedIntegrationDetailContent;
@@ -429,10 +400,6 @@ export type IntegrationsRouteTransport = {
   readonly readOverview: (
     organisationId: string,
   ) => Promise<IntegrationsRouteData>;
-  /**
-   * The overview of an earlier visit, or null. The page shows it only while
-   * `readOverview` runs.
-   */
   readonly lastOverview?: (
     organisationId: string,
   ) => IntegrationsRouteData | null;
@@ -463,11 +430,6 @@ export type IntegrationsRouteTransport = {
   readonly komojuSetup: KomojuSetupPart;
 };
 
-/**
- * WhatsApp setup calls stay outside the shared mutation ledger: each one is a
- * single operator decision on one number, and the panel reloads the route
- * afterwards so it shows what actually happened.
- */
 export type WhatsAppRouteTransport = {
   readonly connect: (organisationId: string) => Promise<void>;
   readonly accountAction: (
@@ -512,7 +474,6 @@ export type IntegrationsRouteProps = Omit<
   readonly organisationId: string;
   readonly refreshKey: string;
   readonly transport: IntegrationsRouteTransport;
-  /** The signed-in person, shown on the sign-in consent screen. */
   readonly signedInAs?: string;
 };
 
@@ -555,8 +516,6 @@ export type WorkspaceSettingsPageProps = {
   readonly requestConfirm: (key: string) => void;
   readonly actions: WorkspaceSettingsPageActions;
   readonly feedback: SettingsMutationFeedback;
-  /** The sections of other modules, below the members. Each one reads its
-   * own records. */
   readonly sections?: React.ReactNode;
 };
 
@@ -627,7 +586,6 @@ export type IntegrationsRouteMutationContext = {
   readonly setConnectConsent: React.Dispatch<
     React.SetStateAction<PendingProviderConnection | null>
   >;
-  /** Opens one connection's dialog over the current page. */
   readonly openIntegration: (integrationId: IntegrationRouteId) => void;
 };
 
@@ -641,7 +599,6 @@ export type ProviderConnectionCommand = Variant<
   | "connect_whatsapp"
 >;
 
-/** A provider sign-in that waits for the operator to read what it does. */
 export type PendingProviderConnection = Readonly<{
   command: ProviderConnectionCommand;
   mutation: Variant<OrganisationMutation, "connect_provider">;

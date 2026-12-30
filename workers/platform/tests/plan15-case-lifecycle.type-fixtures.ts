@@ -95,7 +95,6 @@ void invalidOperator;
 void invalidOperatorSpread;
 void missingOperatorDigest;
 
-// Completion consumers must retain the saved terminal outcome.
 declare const completionWithoutOutcome: Omit<
   import("@kiji-kinetics/agent/actors/session/types").CanonicalEmbeddedHarnessTextTurnResult,
   "outcome"

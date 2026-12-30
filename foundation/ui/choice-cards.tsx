@@ -1,12 +1,10 @@
 import React from "react";
 import "./choice-cards.css";
 
-/** One card: its name, an optional second line, and the value it chooses. */
 export type ChoiceCardOption<Value extends string> = Readonly<{
   value: Value;
   label: string;
   detail?: string;
-  /** The card's name for a screen reader, when it is not label and detail. */
   name?: string;
 }>;
 
@@ -18,17 +16,8 @@ function visualWidth(text: string): number {
   return width;
 }
 
-/**
- * One choice of two to four options that need more words than a segment
- * holds, as a list of cards of native radios. The chosen card has a filled
- * mark. Compact two-option groups sit side by side; longer or multi-option
- * groups stack in one column. Use `SegmentedChoice` for short words and
- * `Select` for more options.
- */
 export function ChoiceCards<Value extends string>(props: {
-  /** The visible name of the choice. */
   readonly label: React.ReactNode;
-  /** The choice's name for a screen reader, when the label does not give it. */
   readonly name?: string;
   readonly options: readonly ChoiceCardOption<Value>[];
   readonly value: Value;

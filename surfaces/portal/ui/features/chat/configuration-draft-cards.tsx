@@ -1,8 +1,3 @@
-/**
- * Setup changes and price allowances that the agent staged in this chat
- * (Plan 81 slice 5). Nothing changes until the person who asked selects the
- * action on the card.
- */
 import React from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { assertNever } from "@kiji-kinetics/std";
@@ -59,20 +54,16 @@ function ChatConfigurationDraftCard(
   const [error, setError] = React.useState<string | null>(null);
   const draft = answered ?? props.draft;
   const status = statusOf(draft, busy, text);
-  // Why a confirmed change was refused, such as a sale since the card.
   const refusal =
     draft.state === "settled" && draft.receiptCode !== "accepted"
       ? settledRefusalText(draft.receiptCode)
       : null;
-  // A change whose end nobody knows takes the same confirmation again, which
-  // finishes it. It can no longer be discarded.
   const unfinished = draft.state === "confirmed";
   const mayDecide =
     context.canManage &&
     draft.requestedByViewer &&
     (draft.state === "pending" || unfinished);
 
-  /** Returns the error for a spoken confirmation, which has no card to read. */
   async function decide(
     action: (draft: ConfigurationDraftView) => Promise<ConfigurationDraftView>,
   ): Promise<string | null> {

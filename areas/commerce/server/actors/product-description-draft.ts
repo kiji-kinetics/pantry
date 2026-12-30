@@ -76,21 +76,12 @@ export type DraftSharedThread = Readonly<{
   approvedBy: UserId;
 }>;
 
-/**
- * The RPC method of the Organisation Actor that the description draft read
- * calls for the Slack threads shared with a draft. `OrganisationDO`, the
- * class of the Worker, implements them.
- */
 export interface OrganisationDescriptionDraftThreadRpc {
   readConnectedProductDescriptionDrafts(
     input: Readonly<{ organisationId: OrganisationId; caseId: string }>,
   ): Promise<readonly string[] | null>;
 }
 
-/**
- * The RPC methods of the Organisation Actor that the operations of a
- * description draft call (FND-12). `OrganisationDO` implements them.
- */
 export interface OrganisationDescriptionDraftRpc {
   readProductDescriptionDraft(
     input: Readonly<{
@@ -115,10 +106,6 @@ type ResolvedDraftSource = Readonly<{
   canonicalProductId: string;
 }>;
 export type DraftAgentReadRequest = Readonly<{ productId: string }>;
-/**
- * The agent's read: a null product reads the draft connected to the turn's
- * Slack thread.
- */
 export type DraftAgentReadArgs = Readonly<{ productId: string | null }>;
 export type DraftAgentSnapshot = Readonly<{
   product: DraftSource;
@@ -130,30 +117,22 @@ export type DraftAgentSnapshot = Readonly<{
         initializedFromProductRevision: number;
       }>;
 }>;
-/**
- * The changes of a draft by an operation (FND-12): a list of passages that
- * the room replaces as one change, or the undo of one such change.
- */
 export type ProductDescriptionChange = Readonly<{
   productId: string;
   change:
     | Readonly<{ kind: "edit"; edits: readonly DescriptionPassage[] }>
     | Readonly<{ kind: "undo"; editId: string }>;
-  /** The key of the call: the same call names the same record. */
   key: string;
   userId: UserId;
   through: "page" | "voice" | "agent";
-  /** The agent of the turn, as the room names it. Null: no turn runs. */
   agent: CollaborationAgent | null;
 }>;
 
-/** `index`: the change of the list that the draft refused. */
 type DescriptionChangeError = Readonly<{
   code: DraftFailureCode | "passage_conflict" | "edit_missing";
   index?: number;
 }>;
 
-/** As long as an operation may take in the room. */
 const OPERATION_EDIT_MS = 30_000;
 
 type DraftOperationError = Readonly<{
@@ -165,10 +144,8 @@ type DraftRoomResult<T> = Result<T, Readonly<{ code: DraftFailureCode }>>;
 type DraftStoredState = Readonly<{
   document: ProductDescriptionDoc;
   initializedRevision: number;
-  /** It rises by one with each stored change of the draft. */
   revision: number;
 }>;
-/** The stored form of the whole draft. */
 type DescriptionState = Extract<
   ReturnType<ProductDescriptionDoc["state"]>,
   { ok: true }
@@ -195,7 +172,6 @@ export class ProductDescriptionDraftRooms {
     createProductDescriptionDraftSchema(ctx.storage.sql);
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   socketRoom(
     organisationId: OrganisationId,
     productId: string,
@@ -227,15 +203,12 @@ export class ProductDescriptionDraftRooms {
   ): Promise<Response> {
     const result = await this.#read(scope, productId);
     if (result.ok) return Response.json({ ok: true, ...result.value });
-    // The shop answered and has no such product: that is not a failure to
-    // try again.
     return controlError(
       result.error.code,
       result.error.code === "product_not_found" ? 404 : 503,
     );
   }
 
-  /** The products whose drafts are connected to this Case's Slack thread. */
   connectedProducts(caseId: string): readonly string[] {
     return this.#storage.sql
       .exec(
@@ -428,12 +401,6 @@ export class ProductDescriptionDraftRooms {
     }
   }
 
-  /**
-   * A change by an operation (FND-12): the room replaces each passage of the
-   * list, or none. Open pages show it at once. Each change that writes has a
-   * record, which its undo reads. The same list a second time, with nothing
-   * changed after the first, writes nothing.
-   */
   async change(
     organisationId: OrganisationId,
     input: ProductDescriptionChange,
@@ -723,8 +690,6 @@ async function readDraftSource(
     },
   );
   if (client === null) return sourceUnavailable();
-  // The catalog is the product as the shop has it now: the engine is the
-  // one source of the product (Refactor 19 step 4).
   const catalog = await client.readMerchantCatalog(merchantId);
   if (!(await isOrganisationExecutionActive(sql, scope)))
     return sourceUnavailable();
@@ -745,7 +710,6 @@ async function readDraftSource(
         },
       };
   }
-  // The shop answered and has no product with this id.
   return { ok: false, error: { code: "product_not_found" } };
 }
 
@@ -788,17 +752,10 @@ function createProductDescriptionDraftSchema(sql: SqlStorage): void {
     updated_at INTEGER NOT NULL,
     revision INTEGER
   )`);
-  // An Actor from before the changes of an operation has no revision.
   addMissingColumn(sql, "product_description_draft", "revision", "INTEGER");
   createDraftEditSchema(sql);
 }
 
-/**
- * One change of an operation on the stored draft: the edit of a list, or the
- * undo of the change that a record names. An edit starts the draft from the
- * description of the product. An undo starts none: a product with no draft
- * has no change to take back.
- */
 function applyDescriptionChange(
   sql: SqlStorage,
   input: Readonly<{
@@ -843,9 +800,6 @@ function applyDescriptionChange(
                 ProductDescriptionUpdate | null,
                 DescriptionChangeError
               > => {
-                // The same list, and nobody changed the draft after it: the
-                // call wrote already. A passage that its new text holds
-                // would be replaced a second time.
                 const repeated = repeatedDraftEdit(sql, {
                   document: room,
                   inputDigest,
@@ -944,7 +898,6 @@ function readDraft(
         value: {
           document: doc.value,
           initializedRevision: row.initialized_from_product_revision,
-          // A draft from before the changes of an operation has none.
           revision: typeof row.revision === "number" ? row.revision : 1,
         },
       }

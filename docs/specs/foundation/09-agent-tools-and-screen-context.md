@@ -676,13 +676,13 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
 
 ## Sources
 
-- [Plan 81](../../history/plan-81-agent-portal-control.md). Its evidence in the archive:
+- Plan 81. Its evidence in the archive:
   [Kitchen run controls](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-81-kitchen-run-controls.md),
   [menu controls](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-81-menu-controls.md),
   [order queue](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-81-order-queue.md) and
   [recipes and suppliers](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-81-recipes-suppliers.md).
   The plan also names `plan-81-stock-actions.md` and `plan-81-commerce-actions.md`.
-- [Plan 87](../../history/plan-87-screen-context.md). Its evidence in the archive:
+- Plan 87. Its evidence in the archive:
   [Phase 1](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-87-phase-1.md),
   [Phase 1B](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-87-phase-1B.md),
   [Phase 2](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-87-phase-2.md),

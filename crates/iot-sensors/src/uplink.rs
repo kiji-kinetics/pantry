@@ -1,24 +1,14 @@
-//! The uplink event of a ChirpStack v4 network server, as its MQTT
-//! integration publishes it in JSON (`application/{id}/device/{devEui}/event/up`).
-//! Only three fields matter here: `deviceInfo.devEui`, `data` (the uplink's
-//! bytes in base64) and `time` (RFC 3339).
-
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
-/// One uplink of one device.
 #[derive(Debug, PartialEq)]
 pub struct Uplink {
-    /// The DevEUI in lower-case hexadecimal.
     pub dev_eui: String,
     pub bytes: Vec<u8>,
-    /// Seconds since 1970: the network server's time, or the arrival time
-    /// when the event has none.
     pub at: f64,
 }
 
-/// The uplink of one event's JSON.
 pub fn parse(json: &[u8]) -> Result<Uplink, String> {
     let event: Value = serde_json::from_slice(json).map_err(|error| error.to_string())?;
     let dev_eui = event
@@ -45,8 +35,6 @@ fn now_seconds() -> f64 {
         .map_or(0.0, |elapsed| elapsed.as_secs_f64())
 }
 
-/// Seconds since 1970 of an RFC 3339 time such as
-/// `2026-12-15T08:54:20.071524+00:00` or `2026-12-15T08:54:20Z`.
 fn rfc3339_seconds(text: &str) -> Option<f64> {
     let (date, rest) = text.split_once('T')?;
     let mut parts = date.split('-');
@@ -67,7 +55,6 @@ fn rfc3339_seconds(text: &str) -> Option<f64> {
             if sign == '-' { -total } else { total }
         }
     };
-    // Days from 1970-01-01 to the date (Howard Hinnant's days_from_civil).
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);
     let year_of_era = year - era * 400;

@@ -15,7 +15,6 @@ import {
 } from "../session-execution-admission";
 import type { MessageLinkReceipt } from "../../messages/link-reader";
 
-/** The turn whose Session a message tool's read is recorded in. */
 export type MessageObservationContext = Readonly<{
   execution: SessionExecutionAdmission;
   storage: DurableObjectStorage;
@@ -23,10 +22,6 @@ export type MessageObservationContext = Readonly<{
   caseId: string;
 }>;
 
-/**
- * Records a file of the turn's message that a tool read. A member attached
- * the file, so its label is the message's own ingress label, with no writer.
- */
 export async function recordMessageAttachmentObservation(
   context: MessageObservationContext,
   observed: Readonly<{ attachment: StoredMessageAttachment }>,
@@ -39,15 +34,6 @@ export async function recordMessageAttachmentObservation(
   });
 }
 
-/**
- * Records the text of a public page that a link of the turn's message named.
- * A member shared the link, but a person outside the Organisation wrote the
- * page, so its label states the writer `outside` (Plan 89). An effect with a
- * consequence later in this Session then asks the person who asked.
- *
- * The source names the page by its origin and path digest, never by its URL,
- * because a query string can carry a secret.
- */
 export async function recordMessageLinkObservation(
   context: MessageObservationContext,
   observed: Readonly<{ receipt: MessageLinkReceipt }>,
@@ -64,8 +50,6 @@ export async function recordMessageLinkObservation(
 async function ingressLabel(
   context: MessageObservationContext,
 ): Promise<FlowLabel> {
-  // The message was admitted under this conversation's authority, so a read
-  // from it carries that ingress label, not a broader one of the Session.
   const label = await createCurrentSourceFlowLabel({
     kind: "ingress",
     db: context.execution.scope.database,

@@ -24,10 +24,6 @@ declare module "vitest" {
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
-// A person's sessions and Google sign-in starts. The 15-minute onboarding run
-// deletes a session 30 days after it ended or was revoked, and a sign-in
-// state one day after it ended, used or not. A session in use, a recent
-// sign-out and a recent sign-in start stay, and the person stays signed in.
 it(
   "deletes sessions 30 days after their end or revoke and sign-in states one day after their end, and keeps the person signed in",
   retentionJourney,
@@ -50,18 +46,14 @@ async function retentionJourney(context: TestContext): Promise<void> {
   const session = (at: number, ttlMs: number) =>
     issueControlSession({ db: env.DB, userId: person.userId, now: at, ttlMs });
 
-  // A session that ended 33 days ago, and one that ended 13 days ago.
   const endedLongAgo = await session(now - 40 * DAY_MS, 7 * DAY_MS);
   const endedRecently = await session(now - 20 * DAY_MS, 7 * DAY_MS);
-  // A session revoked 31 days ago. It would end only 5 days ago.
   const revokedLongAgo = await session(now - 35 * DAY_MS, 30 * DAY_MS);
   await revokeControlSession({
     db: env.DB,
     session: revokedLongAgo.session,
     now: now - 31 * DAY_MS,
   });
-  // The person signs out of one browser now, and stays signed in on another
-  // with a session from 29 days ago.
   const signedOut = await session(now, 7 * DAY_MS);
   const logout = await exports.default.fetch(
     `${PUBLIC_ORIGIN}/v1/control/logout`,
@@ -71,8 +63,6 @@ async function retentionJourney(context: TestContext): Promise<void> {
   const inUse = await session(now - 29 * DAY_MS, 30 * DAY_MS);
   expect(await sessionStatus(inUse)).toBe(200);
 
-  // A sign-in state from two days ago that a callback used, one that nobody
-  // used, one that ended 23 hours ago, and a sign-in that starts now.
   const config = googleConfig(env);
   if (config === null) throw new Error("No Google sign-in configuration");
   const start = (at: number) =>
@@ -107,7 +97,6 @@ async function retentionJourney(context: TestContext): Promise<void> {
 
   await runScheduledOnboardingReconciliation(env, now);
 
-  // The old session rows are gone; the recent ones stay.
   const sessionsAfter = await sessionIds(person.userId);
   expect(sessionsAfter.sort()).toEqual(
     [
@@ -118,11 +107,9 @@ async function retentionJourney(context: TestContext): Promise<void> {
   );
   expect(sessionsAfter).not.toContain(endedLongAgo.session.controlSessionId);
   expect(sessionsAfter).not.toContain(revokedLongAgo.session.controlSessionId);
-  // The person is still signed in where they did not sign out.
   expect(await sessionStatus(inUse)).toBe(200);
   expect(await sessionStatus(signedOut)).toBe(401);
 
-  // The old sign-in states are gone, used or not; the recent ones stay.
   const statesAfter = await stateEnds();
   expect(statesAfter).not.toContain(usedLongAgo.expiresAt);
   expect(statesAfter).not.toContain(unusedLongAgo.expiresAt);
@@ -131,7 +118,6 @@ async function retentionJourney(context: TestContext): Promise<void> {
     statesBefore.filter((end) => end > now).length,
   );
 
-  // A second run in the same quarter hour finds nothing more to delete.
   await runScheduledOnboardingReconciliation(env, now + 15 * 60 * 1_000);
   expect((await sessionIds(person.userId)).sort()).toEqual(
     sessionsAfter.sort(),
@@ -164,7 +150,6 @@ async function sessionIds(userId: string): Promise<string[]> {
   return rows.results.map((row) => row.id);
 }
 
-/** The end of each stored sign-in state, in order. */
 async function stateEnds(): Promise<number[]> {
   const rows = await env.DB.prepare(
     "SELECT expires_at AS end FROM control_oidc_state ORDER BY expires_at",

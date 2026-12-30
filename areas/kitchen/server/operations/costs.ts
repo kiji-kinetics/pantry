@@ -45,12 +45,6 @@ import { amountWithUnit } from "../quantity-text";
 import { NONE } from "./stock-parts";
 import { moneyText } from "./texts";
 
-/**
- * The single saves of Costs & margins, as operations (FND-12): the pack terms
- * of one stock item, the invoice cost of one lot, and the cost plan. The page
- * saves its whole sheet through its own route (KIT-04), with the same stores.
- */
-
 const ID_PATTERN = "^[A-Za-z0-9_:-]{1,128}$";
 const UNITS = ["each", "gram", "kilogram", "milliliter", "liter"] as const;
 
@@ -60,7 +54,6 @@ const AUTHORITY = {
   readRole: "operator",
 } as const;
 
-/** A text that a person may leave empty: null with no characters. */
 function textOrNull(value: string | null): string | null {
   const text = value?.trim() ?? "";
   return text === "" ? null : text;
@@ -212,15 +205,12 @@ export const supplyCostSave = defineOperation({
     id: inventoryItemId,
   }),
   authority: AUTHORITY,
-  // The notes are text that each member reads on the sheet.
   content: {
     scope: "supply-cost-terms:shop",
     reaches: "organisation",
     readers: "every_member",
   },
-  // An item with no terms cannot get them back to none, so no undo is exact.
   level: 2,
-  // The same terms again write nothing: the store answers with their revision.
   repeat: "value",
   undo: { kind: "final" },
   readBack: "costs_read",
@@ -336,7 +326,6 @@ export const supplyCostSave = defineOperation({
       nowMs: now,
     });
     if (saved.ok) {
-      // The open Costs pages read the saved model again.
       await Promise.all([
         costsSheetChanged(env, scope),
         queueCommerceFeed(env, {
@@ -487,15 +476,12 @@ export const lotCostSave = defineOperation({
   },
   subject: ({ lotId }) => ({ type: "lot_cost", id: lotId }),
   authority: AUTHORITY,
-  // The invoice reference is text that each member reads on the sheet.
   content: {
     scope: "bakery-lot-invoice-cost:shop",
     reaches: "organisation",
     readers: "every_member",
   },
-  // A lot with no invoice cost cannot get back to none, so no undo is exact.
   level: 2,
-  // The same cost again writes nothing: the store answers with its revision.
   repeat: "value",
   undo: { kind: "final" },
   readBack: "costs_read",
@@ -618,7 +604,6 @@ type CostsPlanInput = Readonly<{
 type CostsPlanRefusal =
   "cost_plan_changed" | "cost_plan_invalid" | "cost_plan_empty";
 
-/** The products of a plan card: a card of more gives the number of the others. */
 const MAX_FACT_PRODUCTS = 12;
 
 function weekOf(units: readonly number[]): WeekUnits {
@@ -799,15 +784,12 @@ export const costsPlanSave = defineOperation({
   },
   subject: () => ({ type: "cost_plan", id: null }),
   authority: AUTHORITY,
-  // Ids and numbers: the input holds no text.
   content: {
     scope: "bakery-cost-plan:shop",
     reaches: "organisation",
     readers: "asker",
   },
-  // A product with no plan cannot get back to none, so no undo is exact.
   level: 2,
-  // The same plan again writes nothing: the store answers with its revision.
   repeat: "value",
   undo: { kind: "final" },
   readBack: "costs_read",
@@ -872,7 +854,6 @@ export const costsPlanSave = defineOperation({
           input.dailyRentMinor,
         ),
         ...shown.map((entry): OperationFact => {
-          // The name of a product is text, so only the card shows it.
           const name =
             sold.find((product) => product.id === entry.productId)?.title ??
             entry.productId;
@@ -936,7 +917,6 @@ export const costsPlanSave = defineOperation({
           productId,
           weekUnits: weekOf(weekUnits),
           spoilBps,
-          // A plan that names no sensitivity keeps the saved one.
           ...(priceSensitivity === null ? {} : { priceSensitivity }),
         }),
       ),

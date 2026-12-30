@@ -70,11 +70,6 @@ function harness(
   return { provider, store, calls, dispatched };
 }
 
-/**
- * Stands in for Lexicon. The real validator re-parses the plan through its Rust
- * constructors; here the point under test is the executor's ordering, so the
- * plan is taken as valid and agreeing with its own seal.
- */
 const VALID: SupplierPayoutPlanValidator = () => ({
   ok: true,
   value: { economicsDigest: DIGEST, matchesApproval: true },
@@ -102,7 +97,6 @@ describe("supplier payout executor", function payoutExecutorSuite() {
         requestIdentity: "payout-request-1",
       },
     });
-    // Critically, it did not fund anything it cannot name.
     expect(h.calls.fundTransfer).toBe(0);
   });
 
@@ -130,7 +124,6 @@ describe("supplier payout executor", function payoutExecutorSuite() {
       actionCode: "funding_required",
       providerTransferId: "transfer_1",
     });
-    // The whole point: recovery never creates.
     expect(h.calls.createTransfer).toBe(0);
     expect(h.calls.fundTransfer).toBe(0);
     expect(h.calls.recordedTransfers).toEqual(["transfer_1"]);
@@ -163,7 +156,6 @@ describe("supplier payout executor", function payoutExecutorSuite() {
       store: h.store,
       validate: VALID,
     });
-    // Still unknown, and still not a second transfer.
     expect(recovered).toEqual(first);
     expect(h.calls.createTransfer).toBe(1);
     expect(h.calls.inquireTransfer).toBe(0);
@@ -211,11 +203,7 @@ describe("supplier payout executor", function payoutExecutorSuite() {
     const h = harness({
       createTransfer: { kind: "accepted", providerTransferId: "transfer_1" },
     });
-    // The provider dies mid-funding, exactly as a lost response would.
     h.provider.fundTransfer = async () => {
-      // By this point the funding operation must already be durable, or a
-      // crash here leaves recovery unable to tell "never funded" from
-      // "funded, answer lost".
       expect(h.calls.recordedFundings).toEqual(["funding:attempt_1"]);
       return { kind: "unknown" };
     };
@@ -228,7 +216,6 @@ describe("supplier payout executor", function payoutExecutorSuite() {
         fundingOperationId: "funding:attempt_1",
       },
     });
-    // And the operation it reports is the one it wrote down.
     expect(h.calls.recordedFundings).toEqual(["funding:attempt_1"]);
   });
 
@@ -247,8 +234,6 @@ describe("supplier payout executor", function payoutExecutorSuite() {
         validate: () => ({ ok: false }),
       }),
     ).toEqual({ kind: "not_executable", reason: "plan_invalid" });
-    // Nothing was dispatched, and no attempt was recorded against a plan that
-    // never should have reached the provider.
     expect(h.calls.createTransfer).toBe(0);
     expect(h.dispatched).toEqual([]);
   });
@@ -265,8 +250,6 @@ describe("supplier payout executor", function payoutExecutorSuite() {
         now: NOW,
         provider: h.provider,
         store: h.store,
-        // Well-formed, but approved for different economics — a new quote, a
-        // moved fee, a different recipient.
         validate: () => ({
           ok: true,
           value: { economicsDigest: "cd".repeat(32), matchesApproval: false },
@@ -284,7 +267,6 @@ describe("supplier payout executor", function payoutExecutorSuite() {
       await executeSupplierPayout({
         plan: PLAN,
         attemptId: "attempt_1",
-        // The payout's recorded digest is not the one this plan computes to.
         payoutApprovalDigest: "ef".repeat(32),
         now: NOW,
         provider: h.provider,

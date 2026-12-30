@@ -3,11 +3,6 @@ import type { SecretsStoreSecret } from "@cloudflare/workers-types";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { decodeBase64, encodeBase64 } from "@kiji-kinetics/std";
 
-/**
- * Short-lived application encryption for send-only operational proposals.
- * The proposal row stores only ciphertext and keyed digests; the Case and
- * provider projections never receive the subject or body.
- */
 type EmailContentSlot = Readonly<{
   readonly proposalId: string;
   readonly version: number;

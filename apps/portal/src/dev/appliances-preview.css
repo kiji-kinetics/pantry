@@ -719,7 +719,6 @@
   word-break: break-all;
 }
 
-/* All-14 Studio Contact Sheet */
 .appliances-sheet-wrap {
   padding: 20px 22px 36px;
   max-width: 1720px;
@@ -858,7 +857,6 @@
   border-top: 1px solid var(--hairline);
 }
 
-/* Lightbox Modal */
 .appliances-lightbox-backdrop {
   position: fixed;
   inset: 0;

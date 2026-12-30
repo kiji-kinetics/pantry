@@ -14,16 +14,10 @@ type ProviderPresentation = {
 };
 
 type ProviderText = Readonly<{
-  /** What the app does for the shop, on its card. */
   description: string;
-  /** What stopped working while the connection is broken. */
   disconnectedConsequence: string;
 }>;
 
-/**
- * The text of each provider, in each language. A contract reads no Portal
- * state, so the caller passes the language.
- */
 const PROVIDER_TEXT = defineMessages<
   Readonly<Record<Provider, ProviderText>> & { unknownConsequence: string }
 >({

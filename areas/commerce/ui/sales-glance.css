@@ -1,5 +1,3 @@
-/* The sales of today on the Organisations page: the words, then a small
-   line of the day in the chart colour. */
 .sales-glance {
   display: inline-flex;
   align-items: center;

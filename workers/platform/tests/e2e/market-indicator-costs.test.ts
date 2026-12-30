@@ -1,10 +1,3 @@
-// Plan 140 — Japan indicator ingredient price catalogue:
-// Authenticated scraper batch ingestion (tax stripping, multi-source median,
-// 90-day outlier quarantine, POLICY_KV refresh), operator/viewer role checks,
-// unit compatibility enforcement, Costs & margins fallback precedence over
-// unpriced items (and automatic yield to saved supplier pack prices), Google
-// Sheets "Market est." export, and Sous Chef parity via market_indicators_search
-// and costs_read.
 import { env, exports } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it, type TestContext } from "vitest";
@@ -106,7 +99,6 @@ it(
       fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
     });
 
-    // Omit entityPlane so supplies start unpriced (realistic onboarding / R&D state).
     const configured = await configurePatisserieMenu(
       native,
       MERCHANT_ID,
@@ -116,7 +108,6 @@ it(
     expect(configured.items).toBe(24);
     await includeStorefrontTax(native, storefront, MERCHANT_ID, 800);
 
-    // 1. Scraper push auth and validation checks.
     const unauth = await pushScraperBatch({
       batchId: "batch-unauth",
       scrapedAt: now.toISOString(),
@@ -144,12 +135,6 @@ it(
     );
     expect(invalidPayload.status).toBe(422);
 
-    // 2. Push valid multi-source observations (mix of tax-included 8% and tax-excluded).
-    // Butter (450g block):
-    //   cotta_biz: ¥1,080 tax-included (8%) -> ¥1,000 ex-tax / 0.45kg = ¥2,222/kg
-    //   tomiz_biz: ¥2,400 ex-tax / 1kg      -> ¥2,400/kg
-    //   mmart:     ¥20,000 ex-tax / 10kg    -> ¥2,000/kg
-    // Sorted: [2000, 2222, 2400] -> median 2222, p25 2111, p75 2311.
     const batch1 = await pushScraperBatch(
       {
         batchId: "jp-batch-2026-12-14-a",
@@ -209,7 +194,6 @@ it(
     expect(batch1Json.quarantinedCount).toBe(0);
     expect(batch1Json.rejectedCount).toBe(0);
 
-    // 3. Push a 5x outlier observation -> must be quarantined and must NOT move median.
     const outlierBatch = await pushScraperBatch(
       {
         batchId: "jp-batch-2026-12-14-outlier",
@@ -235,7 +219,6 @@ it(
     expect(outlierJson.quarantinedCount).toBe(1);
     expect(outlierJson.acceptedCount).toBe(0);
 
-    // 4. Role boundary & filtered catalogue read.
     const viewerList = await exports.default.fetch(
       `https://localhost${paths.organisation}/commerce/costs/market-indicators?q=butter&unit=gram`,
       { method: "GET", headers: commerceHeaders(viewer.session) },
@@ -263,7 +246,6 @@ it(
     expect(butterIndicator?.sampleCount).toBe(3);
     expect(butterIndicator?.sourceCount).toBe(3);
 
-    // 5. Inspect Costs overview before linking: pick an unpriced gram supply item (butter).
     const beforeOverview = await readPortalCosts(author, paths.organisation);
     expect(beforeOverview.currency).toBe("JPY");
     const butterSupply = beforeOverview.items.find(
@@ -288,9 +270,6 @@ it(
     expect(beforeButterUsage?.costSource).toBe("unpriced");
     expect(beforeCalc.summary.indicatorSupplyCostCount).toBe(0);
 
-    // 6. The link is the operation `market_indicator.link` (FND-12). A
-    //    viewer, a unit that does not fit and an entry that the catalogue
-    //    does not have are refused, and nothing is written.
     const shop = { organisationId: author.organisationId };
     const BUTTER = "jp.dairy.butter_unsalted_hokkaido";
     const link = (
@@ -317,9 +296,6 @@ it(
       (await link(reviewer, BUTTER, "inventory_item_that_is_not_there")).body,
     ).toMatchObject({ error: "market_item_not_found" });
 
-    // 7. An operator links butter to the catalogue entry (D2: operator+).
-    //    The answer has the link of before, which the undo gives back. The
-    //    same link again writes nothing.
     const linkRes = await link(reviewer, BUTTER);
     expect(linkRes.status, JSON.stringify(linkRes.body)).toBe(200);
     expect(linkRes.body).toMatchObject({
@@ -332,15 +308,12 @@ it(
     expect(await linkRow(author.organisationId, butterItemId)).toEqual(
       linkedAt,
     );
-    // The undo is the same operation with the link of before, and the undo
-    // of that undo is the link again.
     expect((await link(reviewer, null)).body).toMatchObject({
       outcome: { indicatorId: null, before: BUTTER },
     });
     expect(await linkRow(author.organisationId, butterItemId)).toBeNull();
     expect((await link(reviewer, BUTTER)).status).toBe(200);
 
-    // 8. Re-read Costs & margins overview -> market_indicator fallback active.
     const linkedOverview = await readPortalCosts(author, paths.organisation);
     expect(linkedOverview.marketIndicators?.[butterItemId]?.indicatorId).toBe(
       "jp.dairy.butter_unsalted_hokkaido",
@@ -362,7 +335,6 @@ it(
       beforeCalc.summary.missingSupplyCostCount - 1,
     );
 
-    // D1 toggle: useMarketIndicators = false reverts butter to unpriced.
     const disabledCalc = calculateBakeryCostsAndMargins({
       overview: linkedOverview,
       assumptions: {
@@ -376,8 +348,6 @@ it(
     ).toBe("unpriced");
     expect(disabledCalc.summary.indicatorSupplyCostCount).toBe(0);
 
-    // D4 Google Sheets export: editable pack price blank, Status = "Market est.",
-    // Effective Rate falls back to indicator rate.
     const workbook = buildCostsGoogleSheetWorkbook({
       overview: linkedOverview,
       title: "JP Market Indicator Test",
@@ -393,8 +363,6 @@ it(
     expect(String(butterSheetRow![15])).toContain("Market est.");
     expect(String(butterSheetRow![16])).toContain("2.222");
 
-    // 9. Sous Chef chat parity: grant read capability, discover via tool_search,
-    // call market_indicators_search and costs_read, and verify real outputs.
     const toolOutputs: Record<string, string> = {};
     let modelTurn = 0;
     network.use(
@@ -519,7 +487,6 @@ it(
     const chatButter = chatSupplies.find((s) => s.id === butterItemId);
     expect(chatButter?.costSource).toBe("market_indicator");
 
-    // 10. Real shop pack price immediately overrides market_indicator while keeping benchmark.
     const saveRealPack = await saveCost(
       author,
       paths.organisation,
@@ -552,7 +519,6 @@ it(
     );
     expect(afterRealCalc.summary.indicatorSupplyCostCount).toBe(0);
 
-    // 11. Unlink removes tenant row while leaving Global DB intact.
     const unlinkRes = await link(reviewer, null);
     expect(unlinkRes.status).toBe(200);
 
@@ -588,7 +554,6 @@ it(
   },
 );
 
-/** The stored link of one stock item, or null. */
 async function linkRow(
   organisationId: Parameters<typeof requireOrganisationExecutionScope>[1],
   inventoryItemId: string,

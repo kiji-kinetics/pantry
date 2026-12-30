@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Fails when the API spec of the ledger engine (services/ledger/docs/spec.md)
-// and its route table (packages/ledger-contracts/src/routes.ts) differ (Plan
-// 110). A route and its row in the spec change in one commit. With --write,
-// the table between the markers is written again from the route table.
-// The engine checks its packs itself (services/ledger/scripts/check-packs.mjs).
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +23,6 @@ const routes = Object.entries(LEDGER_ROUTES).map(([kind, route]) => [
   `\`${kind}\``,
   route.access,
 ]);
-// The rows of the spec as cells, so that Prettier's padding does not matter.
 const written = spec
   .slice(start + START.length, end)
   .split("\n")

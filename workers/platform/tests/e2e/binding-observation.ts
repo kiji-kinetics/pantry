@@ -19,7 +19,6 @@ export type BindingObservationSnapshot = {
   readonly operations: Readonly<Record<string, Readonly<OperationCounts>>>;
 };
 
-/** Experiment-only calls and R2 object sizes. These are not billable units. */
 export class BindingObservation {
   private readonly operations = new Map<string, OperationCounts>();
 
@@ -100,7 +99,6 @@ export class BindingObservation {
       counts.rejected += 1;
       throw error;
     }
-    // Forward synchronous APIs unchanged. Multipart child methods are untracked.
     if (!(result instanceof Promise)) {
       counts.untrackedResults += 1;
       return result;
@@ -127,7 +125,6 @@ function requestedItems(name: string, first: unknown): number | null {
     case "queue.send":
       return 1;
     case "queue.sendBatch":
-      // Never advance a one-shot iterable to count messages.
       return Array.isArray(first) ? first.length : null;
     case "kv.list":
     case "r2.list":
@@ -159,7 +156,6 @@ function observeObjectSize(
     counts.nullObjectResults += 1;
     return;
   }
-  // R2 reports full object size, including for range GETs. Never read the body.
   try {
     if (typeof value === "object" && "size" in value) {
       const bytes = value.size;
@@ -173,9 +169,7 @@ function observeObjectSize(
         return;
       }
     }
-  } catch {
-    // Observation must preserve the native result even if metadata is unreadable.
-  }
+  } catch {}
   counts.unknownObjectSizeResults += 1;
 }
 

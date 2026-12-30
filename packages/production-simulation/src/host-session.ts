@@ -40,43 +40,18 @@ import { readControlCommand } from "./state-document.ts";
 import type { CellState, RunState } from "./state.ts";
 import { logicalTime, type LogicalTime } from "./time.ts";
 
-/**
- * The session of one execution host (Refactor 18, step 3). A host holds one
- * session, and `sessionStep` is the one function that takes a session and a
- * request. The host calls it for one request at a time.
- *
- * - `empty`: no run, and no cell is open.
- * - `live`: one run. Its cells are open in the adapter.
- * - `faulted`: the run is lost. Its cells can still be open, so the session
- *   keeps the adapter, and `dispose` closes them.
- *
- * `dispose` is valid in each state, and so is `artifact`. A refusal changes
- * nothing, with one exception: a fault ends the run.
- */
-
-/** The run of a live session. `sessionStep` is the only writer. */
 export type Live = {
   readonly bundle: ExecutionBundle;
   readonly adapter: ExecutionAdapter;
-  /** Each cell that the adapter can hold open. */
   readonly cells: readonly CellId[];
   run: RunState;
-  /** Events already handed to the caller. */
   reported: number;
   readonly recordings: Recordings;
-  /** One latest observation per cell, independent of durable recording retention. */
   readonly physics: Map<string, AcceptedRecording>;
-  /** The inputs of a save of another build, while and after they run again. */
   readonly replay: Replay | null;
 };
 
-/** Why a session lost its run. */
 export type Fault = Readonly<{
-  /**
-   * `physics_fault`: the controller failed, or the engine rejected its
-   * evidence. `host_fault`: host code threw. `cells_not_closed`: a `dispose`
-   * could not close a cell.
-   */
   reason: "physics_fault" | "host_fault" | "cells_not_closed";
   detail: unknown;
 }>;
@@ -96,7 +71,6 @@ export type SessionStep = Readonly<{ session: Session; reply: HostReply }>;
 
 export const EMPTY_SESSION: Session = { kind: "empty" };
 
-/** A request before its schema checks it: the session reads its kind. */
 type RawRequest = Readonly<Record<string, unknown>> &
   Readonly<{ kind: string }>;
 function isRawRequest(value: unknown): value is RawRequest {
@@ -114,7 +88,6 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The session after `request`, and the reply to it. It does not throw. */
 export async function sessionStep(
   transport: CellTransport,
   session: Session,
@@ -123,8 +96,6 @@ export async function sessionStep(
   try {
     return await step(transport, session, request);
   } catch (error) {
-    // Code throws only for a programmer error. A live run can be half
-    // changed, so the session does not use it again.
     const fault: Fault = { reason: "host_fault", detail: message(error) };
     return {
       session:
@@ -146,8 +117,6 @@ async function step(
   session: Session,
   raw: unknown,
 ): Promise<SessionStep> {
-  // The state of the session answers first. The schema of its kind checks a
-  // request before the session acts on it.
   if (!isRawRequest(raw))
     return { session, reply: refused("invalid_request", null) };
   switch (session.kind) {
@@ -184,7 +153,6 @@ async function step(
       switch (raw.kind) {
         case "dispose":
           return closeCells(session.adapter, session.cells, session.fault);
-        // The recordings of a lost run are in no save.
         case "artifact":
           return { session, reply: { kind: "artifact", artifact: null } };
         default:
@@ -197,7 +165,6 @@ async function step(
 
 type OpenCell = Readonly<{ cell: CellId; failure: ExecutionFailure }>;
 
-/** Closes each cell that the adapter holds; names each one that stays open. */
 async function closeAll(
   adapter: ExecutionAdapter,
   cells: readonly CellId[],
@@ -210,7 +177,6 @@ async function closeAll(
   return open;
 }
 
-/** `dispose`: an empty session, or a faulted one that keeps the open cells. */
 async function closeCells(
   adapter: ExecutionAdapter,
   cells: readonly CellId[],
@@ -226,7 +192,6 @@ async function closeCells(
   };
 }
 
-/** `begin` from an empty session. A refused `begin` leaves no cell open. */
 async function begin(
   transport: CellTransport,
   raw: RawRequest,
@@ -251,7 +216,6 @@ async function begin(
   } catch (error) {
     reply = refused("host_fault", message(error));
   }
-  // The refused run is gone. Only a cell that does not close keeps a session.
   const open = await closeAll(adapter, cellIds);
   if (open.length === 0) return { session: EMPTY_SESSION, reply };
   return {
@@ -265,13 +229,10 @@ async function begin(
   };
 }
 
-/** One request to a live session. An error is a fault: it ends the run. */
 async function answer(
   live: Live,
   raw: RawRequest,
 ): Promise<Result<HostReply, Fault>> {
-  // The inputs of the save run first. A command of the caller would
-  // change them, and a save would hold a part of them.
   if (
     live.replay !== null &&
     live.replay.report === null &&
@@ -316,7 +277,6 @@ async function answer(
         view: executionView(live.run),
         run: storedRun(live.run),
       });
-    // The session answers these before it asks the run.
     case "begin":
     case "dispose":
       throw new Error(`answer received a ${request.kind} request`);
@@ -325,7 +285,6 @@ async function answer(
   }
 }
 
-// Every accepted event reaches the caller once, in order.
 function unreported(state: Live): RunState["events"] {
   const events = state.run.events.slice(state.reported);
   state.reported = state.run.events.length;
@@ -341,13 +300,10 @@ async function drive(
     return ok(refused("artifact_pending", null));
   const until = logicalTime(request.until);
   if (!until.ok) return ok(refused("invalid_drive", null));
-  // A pack that the queue did not take goes first. Its refusal leaves the
-  // run where it is.
   if (packDue(recordings)) {
     const problem = await closePack(recordings);
     if (problem !== null) return ok(problem);
   }
-  // The inputs of the save go first. The caller's time applies after them.
   let remaining = request.turns;
   const replay = state.replay;
   const replaying = replay !== null && replay.report === null;
@@ -362,7 +318,6 @@ async function drive(
     if (!replayed.ok) return replayed;
     remaining = replayed.value;
   }
-  // The reply that ends a replay shows the run where the save stopped.
   if (!replaying) {
     const turned = await turn(state, until.value, remaining);
     if (!turned.ok) return turned;
@@ -380,7 +335,6 @@ function artifactsWait(recordings: Recordings): boolean {
   return recordings.pending.length > 0;
 }
 
-/** Drives the run to `until`, for at most `turns` needs of physics. */
 async function turn(
   state: Live,
   until: LogicalTime,
@@ -409,7 +363,6 @@ async function turn(
           recording,
         });
       },
-      // The caller stores what waits before the run makes more of it.
       yield() {
         offered += 1;
         return (
@@ -425,14 +378,12 @@ async function turn(
   if (!stopped.ok)
     return err({ reason: "physics_fault", detail: stopped.error });
   state.run = stopped.value.run;
-  // The need at which the host took the run back was not performed.
   return ok({
     yielded: stopped.value.yielded,
     performed: stopped.value.yielded ? offered - 1 : offered,
   });
 }
 
-// A save is taken where every cell has real state at the run's time.
 async function save(state: Live): Promise<HostReply> {
   const recordings = state.recordings;
   if (recordings.pending.length > 0) return refused("artifact_pending", null);
@@ -448,15 +399,12 @@ async function save(state: Live): Promise<HostReply> {
   const unsettled = unsettledCell(state.run);
   if (unsettled !== null) return refused("boundary_unsettled", unsettled);
   const cells: CellState[] = [];
-  // A refused save queues nothing: the checkpoints wait here until each
-  // cell has one.
   const checkpoints: HostArtifact[] = [];
   for (const cell of state.run.cells) {
     const exported = await state.adapter.exportCheckpoint(cell.id);
     if (!exported.ok) return refused("checkpoint_not_exported", exported.error);
     let saved = cell;
     if (exported.value.checkpoint.digest !== cell.committed.checkpoint.digest) {
-      // A started cell differs only by the operation it loaded at start.
       const loaded = loadedCell(cell, exported.value.checkpoint);
       if (!loaded.ok) return refused("checkpoint_differs", cell.id);
       saved = loaded.value;
@@ -476,8 +424,6 @@ async function save(state: Live): Promise<HostReply> {
   const index: ArtifactEntry[] = [...recordings.index];
   for (const { content: _content, ...entry } of checkpoints) index.push(entry);
   recordings.pending.push(...checkpoints);
-  // The live run keeps its cells: the first segment of a started
-  // operation still names the state before the start.
   const document = await resumableDocument(
     { ...state.run, cells },
     state.bundle,
@@ -522,7 +468,6 @@ function command(state: Live, raw: CommandRequest): HostReply {
   };
 }
 
-/** Protocol 1 keeps its stationary command and adds a worker recovery command. */
 function recoveryHostCommand(raw: CommandRequest) {
   if (raw.kind === "recover")
     return { ...raw, attendance: { kind: "in-place" } };

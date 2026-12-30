@@ -1,30 +1,4 @@
 async (page) => {
-  // The layout of the Books workbook, in a real browser against a local
-  // Worker with its own D1 and ledger engine. Run it with
-  //   node scripts/plan-111/run-browser.mjs \
-  //     --journey scripts/plan-113/browser-workbook-layout.js \
-  //     --entry /books-preview.html --artifacts output/playwright/books-layout
-  //
-  // The fixture's company books (from April 2026) hold entries, a bill and
-  // purchases, and no row that waits.
-  // 1. The sheet tabs share the heading row with the gear of the settings,
-  //    Add a receipt and New entry; the month switch and the search of the
-  //    journal share the toolbar. The bar of a cell shows under the grid
-  //    when a cell is selected, so no row moves.
-  // 2. Add a receipt is a dialog: the file first, then who paid, with the
-  //    last answer chosen at the next receipt. The receipt waits in the
-  //    journal: its bar says what to check first and keeps the two
-  //    decisions together.
-  // 3. The gear opens the Settings, which change the rule of the receipts
-  //    and adopt the office rule in place.
-  // 4. Pay bills is a dialog in the middle of the window, not a drawer.
-  // 5. The Close sheet opens at the first month that can close, with the
-  //    work of the month end. Its close asks in a dialog; a refused close
-  //    names its checks on the sheet. The close of the year follows, with
-  //    no button while a check is open.
-  // 6. The Year sheet shows the statements with a year switch; the next tax
-  //    date of the toolbar opens each date.
-  // 7. The Returns sheet asks one question before the six amounts.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -60,13 +34,11 @@ async (page) => {
   await page.goto(
     `${PORTAL}/books-preview.html?organisation=${fixtures.organisationId}&live=1`,
   );
-  // The pictures show the Portal's own look: Paper, light.
   await page.evaluate(() => {
     document.documentElement.dataset.pantryTheme = "paper";
     document.documentElement.dataset.portalTheme = "light";
   });
 
-  // 1. The heading row and the toolbar.
   const tabs = await box(sheets);
   const newEntry = await box(page.getByRole("button", { name: "New entry" }));
   check(
@@ -94,7 +66,6 @@ async (page) => {
     gridHeight,
   );
 
-  // The bar of a cell shows under the grid, and no row moves.
   check(
     "no cell bar before a cell is selected",
     (await page.locator(".books-journal .sheet-bar").count()) === 0,
@@ -121,11 +92,9 @@ async (page) => {
   await filter.click();
   await capture("journal-cell-bar");
 
-  // 2. A receipt in a dialog, and the row that waits.
   const png = {
     name: "receipt.png",
     mimeType: "image/png",
-    // A 1×1 PNG: the receipt waits, because nothing reads it here.
     buffer: Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
       "base64",
@@ -178,7 +147,6 @@ async (page) => {
   );
   await capture("journal-waiting-row");
   await page.getByRole("button", { name: "Close the document" }).click();
-  // A typed change brings Back to default, and Back to default removes it.
   const number = bar.getByLabel("T-number");
   await number.fill("T1234567890123");
   await reset.waitFor({ state: "visible" });
@@ -198,7 +166,6 @@ async (page) => {
   await page.keyboard.press("Escape");
   await receipt.waitFor({ state: "hidden" });
 
-  // 3. The Settings behind the gear.
   check("the Settings have no tab", (await sheet("Settings").count()) === 0);
   const gearBox = await box(gear);
   check(
@@ -237,7 +204,6 @@ async (page) => {
     await ruleLine.innerText(),
   );
 
-  // 4. Pay bills in a dialog.
   await sheet("Accounts").click();
   await page.getByRole("button", { name: /^Pay /u }).first().click();
   const pay = dialog("Pay bills");
@@ -254,7 +220,6 @@ async (page) => {
   await page.keyboard.press("Escape");
   await pay.waitFor({ state: "hidden" });
 
-  // 5. The Close sheet: the first month that can close, then the year.
   await sheet("Journal").click();
   check(
     "the journal has no month-end work",
@@ -326,7 +291,6 @@ async (page) => {
   await ask.waitFor({ state: "hidden" });
   check("a refused close names its checks on the sheet, with no dialog", true);
 
-  // 6. The Year sheet and the next tax date.
   await sheet("Year").click();
   await page
     .getByRole("heading", { name: "Balance sheet (貸借対照表)" })
@@ -369,7 +333,6 @@ async (page) => {
   await page.keyboard.press("Escape");
   await datesDialog.waitFor({ state: "hidden" });
 
-  // 7. The Returns sheet.
   await sheet("Returns").click();
   const facts = page.getByRole("form", {
     name: "Facts of the year for the consumption tax return",

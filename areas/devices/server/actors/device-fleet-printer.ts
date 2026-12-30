@@ -6,22 +6,7 @@ import type {
   PrinterTask,
 } from "@kiji-kinetics/control-api";
 
-/**
- * The receipt printer tasks of one shop location inside DeviceFleetActor
- * (Plan 90 Phase 5). A task is one row from its send until the gateway
- * answers. The gateway's own journal makes a repeated `requestId` print or
- * open the drawer at most one time, so this side can send an unanswered task
- * again after a socket drop. A task gets one more send only while it is young:
- * a receipt or a drawer that comes minutes later surprises the person at the
- * counter. An older unanswered task ends as `result_unknown`.
- *
- * An idle shop writes nothing here: a row starts with a person's print or a
- * cash sale, and the daily upkeep deletes rows after seven days.
- */
-
-/** An unanswered task goes again at the gateway's next hello for this long. */
 export const PRINTER_JOB_RESEND_MS = 60_000;
-/** The settled tasks stay this long, for the Register and the Devices page. */
 const PRINTER_JOB_RETENTION_MS = 7 * 24 * 60 * 60_000;
 
 type PrinterJobRow = Readonly<{
@@ -43,7 +28,6 @@ export type PrinterJobRecord = Readonly<{
   sourceKey: string;
   task: PrinterTask;
   checkoutId: string;
-  /** The exact message, so a second send is the same request. */
   messageJson: string;
   state: "sent" | PrinterOutcome;
   replayed: boolean;
@@ -117,7 +101,6 @@ export function insertPrinterJob(
   );
 }
 
-/** Settles the task of one answer. An answer for an unknown task changes nothing. */
 export function recordPrinterResult(
   sql: SqlStorage,
   gatewayId: string,
@@ -143,10 +126,6 @@ export function recordPrinterResult(
   return readPrinterJob(sql, message.requestId);
 }
 
-/**
- * The unanswered tasks of a gateway that just said hello. The young ones go
- * again; the old ones end as `result_unknown`, so nothing prints late.
- */
 export function reopenPrinterJobs(
   sql: SqlStorage,
   gatewayId: string,
@@ -204,7 +183,6 @@ export function deleteGatewayPrinterJobs(
   sql.exec("DELETE FROM printer_job WHERE gateway_id = ?", gatewayId);
 }
 
-/** What the Register shows of one task. */
 export function printerJobView(job: PrinterJobRecord): CounterPrinterJob {
   return {
     requestId: job.requestId,
@@ -216,7 +194,6 @@ export function printerJobView(job: PrinterJobRecord): CounterPrinterJob {
   };
 }
 
-/** A task that did not reach a printer, and so has no row. */
 export function unsentPrinterJob(
   requestId: string,
   task: PrinterTask,

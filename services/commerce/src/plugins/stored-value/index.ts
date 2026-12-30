@@ -1,5 +1,3 @@
-// The stored-value built-in plugin (Plan 77 step 3). Code outside this
-// directory reaches the plugin only through this file.
 import type { CommerceStoredValueCommandV1 } from "@kiji-kinetics/commerce-client";
 
 export * from "./stored-value.ts";
@@ -12,5 +10,4 @@ export {
 } from "./routes.ts";
 export { STORED_VALUE_COMMAND_EVENTS } from "./events.ts";
 
-/** The commands that this plugin commits through the ledger. */
 export type StoredValueCommand = CommerceStoredValueCommandV1;

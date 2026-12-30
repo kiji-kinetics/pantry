@@ -33,9 +33,7 @@ const STATUS_TEXT = defineMessages({
 type Props = Readonly<{
   accounts: readonly MailInboxAccount[];
   accountId: string | null;
-  /** Null until the agent state is read, and when it cannot be read. */
   agent: MailAgentState | null;
-  /** When the agent reads the new mail that a check found, if one did. */
   mailCheckAt: number | null;
   settingsHref: string | null;
   onMailbox: (accountId: string) => void;
@@ -43,10 +41,6 @@ type Props = Readonly<{
   trigger: React.RefObject<HTMLButtonElement | null>;
 }>;
 
-/**
- * One small control for the open mailbox: its name, whether its agent works,
- * and the choice of another mailbox. Refresh asks Gmail for new mail.
- */
 export function MailStatusMenu(props: Props): React.ReactNode {
   const language = useLanguage();
   const text = STATUS_TEXT[language];
@@ -73,7 +67,6 @@ export function MailStatusMenu(props: Props): React.ReactNode {
               <span className="mail-status-name">
                 {mailbox?.displayName ?? text.mailbox}
               </span>
-              {/* A working agent is the usual state, and its dot says it. */}
               {state === null || props.agent?.kind === "on" ? null : (
                 <span className="mail-status-word">{state}</span>
               )}
@@ -113,7 +106,6 @@ export function MailStatusMenu(props: Props): React.ReactNode {
           </Menu.Group>
         </Menu.Popup>
       </Menu.Root>
-      {/* The region stays, so that a later check is read out. */}
       <p className="mail-agent-check" role="status">
         {props.mailCheckAt === null
           ? null
@@ -123,7 +115,6 @@ export function MailStatusMenu(props: Props): React.ReactNode {
   );
 }
 
-/** The last item of both Inbox menus. No item without a page to open. */
 export function MailboxSettingsItem(
   props: Readonly<{ href: string | null }>,
 ): React.ReactNode {
@@ -158,7 +149,6 @@ function isOpenAccount(
   return account.integrationAccountId === accountId;
 }
 
-/** The state in words. Null while the state is not read. */
 function agentState(
   agent: MailAgentState | null,
   words: InboxText,

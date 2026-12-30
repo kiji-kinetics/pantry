@@ -58,11 +58,6 @@ export function closeProviderAuthorizationSurface(
   if (surface.kind === "popup" && !surface.popup.closed) surface.popup.close();
 }
 
-/**
- * A popup that reached the provider is the route's only evidence that the
- * operator is mid-sign-in. The current-window fallback leaves this page, so
- * there is nothing to watch there.
- */
 export function watchProviderAuthorizationSurface(
   context: IntegrationsRouteMutationContext,
   surface: ProviderAuthorizationSurface,
@@ -81,14 +76,6 @@ export function trackProviderAuthorization(
 
 type ProviderAuthorizationOutcome = "waiting" | "closed" | "returned";
 
-/**
- * Reads where a consent popup stands without the provider's help. A closed
- * window is unambiguous. A portal path on this origin means the operator came
- * back through a "Back to Pantry" link rather than the completion handshake:
- * the callback failure page carries no script, so that link is the only trace
- * it leaves. The provider's own pages throw on inspection and the same-origin
- * callback page is not a portal path, so both keep waiting.
- */
 export function providerAuthorizationOutcome(
   popup: Pick<Window, "closed" | "location">,
   portalOrigin: string,
@@ -113,8 +100,6 @@ export function providerAuthorizationOutcome(
 
 const PROVIDER_AUTHORIZATION_POLL_MS = 500;
 
-// The completion handshake travels just before a popup closes itself; this
-// pause keeps a successful sign-in from reading as an interruption.
 const PROVIDER_AUTHORIZATION_SETTLE_MS = 750;
 
 type ProviderAuthorizationTimers = { poll: number; settle: number | null };
@@ -196,7 +181,6 @@ function pendingAuthorizationMutation(
   }
 }
 
-/** The name on the sign-in window, which is not always the provider's own. */
 export function authorizationServiceName(provider: string): string {
   switch (provider) {
     case "whatsapp":
@@ -266,10 +250,6 @@ type ProviderCompletionMessage =
       readonly failure_reason_code: string;
     });
 
-// The popup broadcasts completions here as well as posting to its opener:
-// provider consent pages are adopting Cross-Origin-Opener-Policy, which
-// severs window.opener once enforced. Must match the channel name in
-// areas/integrations/server/control/routes/integrations.ts.
 const PROVIDER_ATTEMPT_CHANNEL = "pantry-provider-attempt";
 
 type ProviderCompletionContext = {
@@ -285,7 +265,6 @@ type ProviderCompletionContext = {
   readonly setAuthorization: React.Dispatch<
     React.SetStateAction<ProviderAuthorizationWatch | null>
   >;
-  /** Shared across re-subscriptions so a re-sent completion never runs twice. */
   readonly handledAttemptIds: Set<string>;
   readonly channel: BroadcastChannel | null;
 };
@@ -375,9 +354,6 @@ function providerCompletionAck(completion: ProviderCompletionMessage): {
   };
 }
 
-// Acknowledged before the reload: the ack only means "the portal heard you",
-// and the popup should not stay open for the length of a data refresh. The
-// popup re-sends until acknowledged, so completions dedupe by attempt.
 function processProviderCompletion(
   context: ProviderCompletionContext,
   completion: ProviderCompletionMessage,

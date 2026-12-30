@@ -7,24 +7,12 @@ import { ASSIGNMENT_ABANDON_AFTER_MS } from "./case/assignment.machine";
 import { APPROVAL_READ_LATER_MS } from "./case/approval-wait.machine";
 import { activeAssignmentTimes } from "./case/lifecycle";
 
-/** How often a Case retries work that waits. */
 const CASE_RECOVERY_INTERVAL_MS = 15_000;
 
-/**
- * How often a Case that waits for an approval reads the action ledger: each
- * minute for the first ten minutes, then each quarter hour. A route that
- * decides an action tells the Case at once; this read ends a wait whose
- * update was lost (Refactor 15, refactor 1).
- */
 const APPROVAL_READ_FIRST_MS = 60_000;
 const APPROVAL_READ_FIRST_WINDOW_MS = 10 * 60_000;
-/** The most approval waits that one alarm reads from the ledger. */
 const APPROVAL_READ_PAGE = 10;
 
-/**
- * The Case's alarm reconcilers. Each one retries its stored work every
- * CASE_RECOVERY_INTERVAL_MS while the work waits.
- */
 export function caseAlarmReconcilers(
   sql: SqlStorage,
 ): readonly AlarmReconciler[] {
@@ -65,32 +53,18 @@ function hasPendingContextProjections(sql: SqlStorage): boolean {
   );
 }
 
-/**
- * When the oldest active assignment may be abandoned. One that is already
- * old waits for a Session that still runs a turn: it is read again after
- * the same wait.
- */
 function abandonedAssignmentDue(sql: SqlStorage, now: number): number | null {
   const due = oldestAssignmentAbandonAt(sql);
   if (due === null) return null;
   return due > now ? due : now + ASSIGNMENT_ABANDON_AFTER_MS;
 }
 
-/**
- * When the oldest active assignment becomes old enough to abandon, or null
- * when the Case has none. The time can be in the past.
- */
 function oldestAssignmentAbandonAt(sql: SqlStorage): number | null {
   const times = activeAssignmentTimes(sql);
   if (times.length === 0) return null;
   return Math.min(...times) + ASSIGNMENT_ABANDON_AFTER_MS;
 }
 
-/**
- * The next ledger read of the approvals that the Case holds open, if any:
- * the one that the Case waits for, and each waiting approval that the Case
- * no longer waits for, as after the Case was archived during the wait.
- */
 function commerceApprovalWaitDue(sql: SqlStorage, now: number): number | null {
   const requested = openCommerceApprovals(sql, now).map(
     (approval) => approval.requestedAt,
@@ -104,18 +78,12 @@ function commerceApprovalWaitDue(sql: SqlStorage, now: number): number | null {
   );
 }
 
-/** The action nonces of the approvals that the next ledger read reads. */
 export function commerceApprovalsToRead(sql: SqlStorage): readonly string[] {
   return openCommerceApprovals(sql, Date.now()).map(
     (approval) => approval.actionNonce,
   );
 }
 
-/**
- * The approval that the Case waits for first, then the other waiting
- * approval records, oldest first, up to one page. A wait whose record is
- * missing reads as requested now.
- */
 function openCommerceApprovals(
   sql: SqlStorage,
   now: number,

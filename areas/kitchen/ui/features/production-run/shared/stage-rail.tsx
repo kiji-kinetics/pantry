@@ -3,33 +3,21 @@ import { useLive, useLiveEffect } from "./live";
 import { sameItems, type LiveSource } from "./live-value";
 import "./stage-rail.css";
 
-/** A stage of a run on the clock of its rail, in seconds. */
 export type RailStage = Readonly<{
   id: string;
   number: string;
   name: string;
   startS: number;
   endS: number;
-  /** The words under the pointer; the name when absent. */
   title?: string;
 }>;
 
-/**
- * The stage rail of a run bar: one track for the whole run. A stage takes its
- * share of the run, fills as the clock moves through it, and a press goes to
- * its start. The playhead stands at the clock. The fill of each stage and the
- * playhead follow the clock by DOM writes; a stage renders again only when
- * its phase changes.
- */
 export function StageRail<T>(
   props: Readonly<{
     source: LiveSource<T>;
-    /** The time of the rail's clock, from a value of the source. */
     seconds(value: T): number;
     stages: readonly RailStage[];
-    /** The run is complete: each stage is full. */
     completed: boolean;
-    /** Stages of equal width; without it a stage is as wide as its time. */
     even?: boolean;
     label: string;
     seek(timeS: number): void;
@@ -48,7 +36,6 @@ export function StageRail<T>(
     if (node === null || node.offsetWidth === 0) return;
     const timeS = seconds(value);
     const cells = node.querySelectorAll<HTMLElement>(":scope > button");
-    // Read each box first, then write, so a frame measures the layout once.
     const boxes = Array.from(cells, (cell) => ({
       left: cell.offsetLeft,
       width: cell.offsetWidth,
@@ -103,14 +90,12 @@ export function StageRail<T>(
   );
 }
 
-/** The share of a stage that the clock has passed, from 0 to 1. */
 function stageShare(stage: RailStage, timeS: number): number {
   const lengthS = stage.endS - stage.startS;
   if (lengthS <= 0) return timeS >= stage.endS ? 1 : 0;
   return Math.max(0, Math.min(1, (timeS - stage.startS) / lengthS));
 }
 
-/** The span phase and the pressed state of a stage, as one comparable key. */
 function stagePhase(
   completed: boolean,
   timeS: number,

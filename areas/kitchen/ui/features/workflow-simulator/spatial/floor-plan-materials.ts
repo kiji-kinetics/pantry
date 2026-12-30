@@ -68,7 +68,6 @@ function bakeNormalCanvasFromHeight(
       const bc = heights[yp + x]!;
       const br = heights[yp + xp]!;
 
-      // CanvasTexture uses flipY = true: +u is +x and +v is -y.
       const dHdu = tr + 2 * mr + br - (tl + 2 * ml + bl);
       const dHdv = tl + 2 * tc + tr - (bl + 2 * bc + br);
       const nx = -dHdu * strength;
@@ -87,7 +86,6 @@ function bakeNormalCanvasFromHeight(
   return normalCanvas;
 }
 
-/** Textures belong to one shell. No texture is shared across renderers or shell lifetimes. */
 export class FloorPlanTextures {
   private readonly textures = new Map<string, THREE.CanvasTexture>();
 
@@ -161,7 +159,7 @@ export class FloorPlanTextures {
     const normalKey = `${baseKey}:normal`;
     let normalMap = this.textures.get(normalKey) ?? null;
     if (normalMap === null) {
-      const pbrSize = 512; // Must remain power-of-two for wrap-around mask.
+      const pbrSize = 512;
       const heightCanvas = document.createElement("canvas");
       heightCanvas.width = pbrSize;
       heightCanvas.height = pbrSize;
@@ -315,7 +313,6 @@ function drawFloorPattern(
     case "herringbone-oak": {
       ctx.fillStyle = "#b89668";
       ctx.fillRect(0, 0, size, size);
-      // Basket-chevron / French parquet oak pattern with rich wood grain and bevels
       const modules = 4;
       const modSize = size / modules;
       const staves = 3;
@@ -350,7 +347,6 @@ function drawFloorPattern(
               hi,
               seed,
             );
-            // Warm inner highlight + dark V-groove bevel
             ctx.strokeStyle = "rgba(255, 238, 210, 0.22)";
             ctx.lineWidth = 1 * k;
             ctx.strokeRect(bx + 2 * k, by + 2 * k, bw - 4 * k, bh - 4 * k);
@@ -372,7 +368,6 @@ function drawFloorPattern(
       const porcelain = materialId === "porcelain-terrazzo";
       ctx.fillStyle = porcelain ? "#f4f2ed" : "#dfd9cd";
       ctx.fillRect(0, 0, size, size);
-      // Subtle mineral binder clouding
       for (let i = 0; i < 18; i += 1) {
         const gx = ((i * 193 + 47) % 997) * (size / 997);
         const gy = ((i * 317 + 89) % 991) * (size / 991);
@@ -388,7 +383,6 @@ function drawFloorPattern(
         ctx.fillStyle = rad;
         ctx.fillRect(0, 0, size, size);
       }
-      // Polygonal marble, travertine, sienna, and quartz aggregate chips
       const chipColors = porcelain
         ? [
             "#395472",
@@ -417,7 +411,6 @@ function drawFloorPattern(
         ctx.lineWidth = 0.8 * k;
         ctx.stroke();
       }
-      // Brass terrazzo divider inlay strips
       const step = size / 2;
       for (let i = step; i < size; i += step) {
         ctx.strokeStyle = "rgba(110, 102, 90, 0.32)";
@@ -460,7 +453,6 @@ function drawFloorPattern(
           ctx.fillStyle = grad;
           ctx.fillRect(x + 2.5 * k, y + 2.5 * k, cell - 5 * k, cell - 5 * k);
 
-          // Delicate limestone sedimentary veins
           ctx.strokeStyle = "rgba(145, 136, 120, 0.16)";
           ctx.lineWidth = 1.2 * k;
           ctx.beginPath();
@@ -485,7 +477,6 @@ function drawFloorPattern(
           );
         }
       }
-      // Seamless Nero Marquina dark marble cabochon diamonds at every intersection
       const cab = 22 * k;
       for (let r = 0; r <= grid; r += 1) {
         for (let c = 0; c <= grid; c += 1) {
@@ -1149,7 +1140,6 @@ function drawWallSurfacePattern(
         ctx.lineTo(bx, size);
         ctx.stroke();
       }
-      // Architectural tie-rod form holes
       for (const ty of [size * 0.28, size * 0.72]) {
         for (const tx of [size * 0.25, size * 0.75]) {
           ctx.fillStyle = "rgba(82, 86, 80, 0.48)";
@@ -1431,7 +1421,6 @@ function drawWainscotHeight(
       ctx.fillRect(0, 0, size, size);
       for (let s = 0; s < slats; s += 1) {
         const x = s * sw;
-        // True convex fluted half-round / chamfered slat profile
         const grad = ctx.createLinearGradient(x, 0, x + sw, 0);
         grad.addColorStop(0, gray(0.06));
         grad.addColorStop(0.09, gray(0.42));
@@ -1713,7 +1702,6 @@ function drawSidewalkPaverPattern(
     }
   }
 
-  // Bush-hammered granite mineral fleck texture
   for (let i = 0; i < 360; i += 1) {
     const px = ((i * 197 + 31) % 997) * (size / 997);
     const py = ((i * 313 + 73) % 991) * (size / 991);
@@ -1908,7 +1896,6 @@ function drawTerrazzoChip(
   i: number,
 ) {
   const k = size / 1024;
-  // Break up diagonal rows while aligning the colour, bump and roughness maps.
   const px = ((i * 173 + i * i * 17 + 29) % 997) * (size / 997);
   const py = ((i * 311 + i * i * 23 + 71) % 991) * (size / 991);
   const baseR =

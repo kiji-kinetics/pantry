@@ -260,8 +260,6 @@ export async function handleCommerceGraph(
   );
   if (!started.ok) return started.response;
   const { authorized, body } = started;
-  // A page that needs several results sends its queries together. Each one
-  // is parsed, authorized and answered as if it had arrived alone.
   const together = "queries" in body ? body.queries : undefined;
   if (
     together !== undefined &&
@@ -320,7 +318,6 @@ export async function handleCommerceGraph(
     : controlError(result.error.code, commerceGraphErrorStatus(result.error));
 }
 
-/** How many graph queries one request may send together. */
 const COMMERCE_GRAPH_QUERIES_TOGETHER = 8;
 
 function asGraphRouteBody(query: unknown): { readonly query: unknown } {

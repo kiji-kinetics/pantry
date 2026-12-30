@@ -32,7 +32,6 @@ describe("governed Offer price changes", () => {
         "offerPrice.offer_price_policy_missing",
       );
 
-      // Explicitly disabling is the same refusal by a different route.
       expect(setPolicy(database, 1_000).ok).toBe(true);
       const disabled = disableOfferPricePolicy({
         database,
@@ -64,7 +63,6 @@ describe("governed Offer price changes", () => {
         minimumMinor: 900,
         maximumMinor: 1_100,
       });
-      // An allowance above 100% is refused before it is stored.
       expect(
         setOfferPricePolicy({
           database,
@@ -90,7 +88,6 @@ describe("governed Offer price changes", () => {
       const applied = applyPrice(database, { proposedPriceMinor: 950 });
       expect(applied.outcome).toBe("applied");
       if (applied.outcome !== "applied") return;
-      // A governed action needs durable evidence, not just a changed row.
       expect(applied.receipt.commandKind).toBe("adjust_offer_price");
       expect(applied.receipt.resource).toMatchObject({
         kind: "offer",
@@ -106,7 +103,6 @@ describe("governed Offer price changes", () => {
       if (!view.ok) throw new Error(`refused: ${view.refusal.code}`);
       expect(view.value.currentPriceMinor).toBe(950);
       expect(view.value.currentOfferRevision).toBe(2);
-      // The allowance still measures from the price the owner approved.
       expect(view.value.policy).toMatchObject({
         referencePriceMinor: 1_000,
         revision: 1,
@@ -126,7 +122,6 @@ describe("governed Offer price changes", () => {
       expect(first.outcome).toBe("applied");
       expect(second.outcome).toBe("replayed");
       if (first.outcome === "rejected" || second.outcome === "rejected") return;
-      // Same idempotency key: one price move, one receipt, replayed.
       expect(second.receipt.receiptId).toBe(first.receipt.receiptId);
       const view = readOfferPricePolicyView(database, MERCHANT, OFFER);
       if (!view.ok) throw new Error("policy unreadable");
@@ -140,8 +135,6 @@ describe("governed Offer price changes", () => {
       expect(applyPrice(database, { proposedPriceMinor: 950 }).outcome).toBe(
         "applied",
       );
-      // Small against the new current price of 950, but one minor unit past
-      // the allowance measured from the 1,000 the owner approved.
       expect(
         refusal(
           applyPrice(database, {
@@ -150,7 +143,6 @@ describe("governed Offer price changes", () => {
           }),
         ),
       ).toBe("offerPrice.offer_price_movement_exceeded");
-      // A price exactly at either end of the allowance passes.
       expect(
         applyPrice(database, {
           proposedPriceMinor: 900,
@@ -171,7 +163,6 @@ describe("governed Offer price changes", () => {
           expectedOfferRevision: 3,
         }).outcome,
       ).toBe("applied");
-      // The allowance admits no other currency and no price of zero.
       expect(
         refusal(
           applyPrice(database, {
@@ -196,7 +187,6 @@ describe("governed Offer price changes", () => {
       expect(applyPrice(database, { proposedPriceMinor: 950 }).outcome).toBe(
         "applied",
       );
-      // The approval still names Offer revision 1, which no longer exists.
       expect(applyPrice(database, { proposedPriceMinor: 980 })).toMatchObject({
         outcome: "rejected",
         error: {
@@ -213,7 +203,6 @@ describe("governed Offer price changes", () => {
   it("refuses an approval bound to a policy revision that has since changed", () => {
     withDatabase((database) => {
       setPolicy(database, 1_000);
-      // The owner narrows the allowance after the proposal was approved.
       const narrowed = setOfferPricePolicy({
         database,
         merchantId: MERCHANT,
@@ -287,7 +276,6 @@ type PriceOverrides = Partial<{
   currency: string;
 }>;
 
-/** Applies a price change the way the HTTP route does. */
 function applyPrice(
   database: NodeCommerceDatabase,
   overrides: PriceOverrides,
@@ -298,8 +286,6 @@ function applyPrice(
     database,
     now: () => AT,
     signer: new TestSigner(),
-    // A price change touches neither, but the authority owns the whole
-    // commerce surface, so both have to be supplied.
     paymentGateway: new UnusedPaymentGateway(),
     shippingGateway: createJapanShippingGateway("offer-price-carrier-key"),
   });
@@ -316,7 +302,6 @@ function applyPrice(
   });
 }
 
-/** The refusal field a rejected mutation names, for a legible assertion. */
 function refusal(result: ReturnType<typeof applyPrice>): string {
   if (result.outcome !== "rejected") throw new Error("expected a rejection");
   const error = result.error as Readonly<Record<string, unknown>>;
@@ -334,7 +319,6 @@ function setPolicy(database: NodeCommerceDatabase, maxMovementBps: number) {
   });
 }
 
-/** Neither gateway is reached by a price change; both refuse if they are. */
 class UnusedPaymentGateway implements PaymentGateway, PaymentRefundGateway {
   async binding(): Promise<never> {
     throw new Error("Payment gateway is unused in Offer price tests");
@@ -380,7 +364,6 @@ function withDatabase(body: (database: NodeCommerceDatabase) => void): void {
   }
 }
 
-/** One listed Offer at 1,000 JPY, revision 1. */
 function seedListedOffer(database: NodeCommerceDatabase): void {
   database
     .prepare(

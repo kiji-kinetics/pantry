@@ -153,7 +153,6 @@ type AudiencePolicy =
   | { readonly kind: "operator" }
   | { readonly kind: "customer"; readonly consentRequired: true };
 
-/** No retention period is built (AD-034), so each account keeps the default. */
 type RetentionPolicy = { readonly kind: "organisation_default" };
 
 type ProviderWebhookLifecycle =
@@ -248,11 +247,6 @@ export function providerConnectionAllowsCredentialMutation(
   }
 }
 
-/**
- * Whether an account and its connection can take a new credential. A
- * disabled account whose connection a cleanup revoked, as after the restore
- * of an archived Organisation, reconnects through a new connection.
- */
 export function accountAllowsCredentialMutation(
   account: IntegrationAccountLifecycle,
   connection: ProviderConnectionLifecycle,
@@ -398,7 +392,6 @@ export async function createConnectedIntegration(
     existing.ok && existing.value.lifecycle.kind !== "revoked"
       ? await requireReconnectableConnection(session, existing.value)
       : null;
-  // A revoked connection stays as history: the account takes a new one.
   const providerConnectionId =
     previousConnection === null || previousConnection.lifecycle.kind === "revoked"
       ? newProviderConnectionId()
@@ -481,12 +474,6 @@ type AttachIntegrationAccountError =
     }
   | AccountLookupError;
 
-/**
- * Adds one more account under an existing provider connection. Providers that
- * grant Pantry several assets at once — a WhatsApp portfolio exposing multiple
- * phone numbers — need many accounts sharing one authority, which the
- * single-account connect path cannot express.
- */
 export async function attachIntegrationAccount(
   db: OrganisationDatabase,
   seed: AdditionalIntegrationAccountSeed,
@@ -622,10 +609,6 @@ function recoverRevokedIntegrationAccountStatement(
     );
 }
 
-/**
- * The connection of an account that reconnects: a live one, or a revoked one
- * that a new connection replaces when the account is disabled.
- */
 async function requireReconnectableConnection(
   db: OrganisationQuerySource,
   account: IntegrationAccount,
@@ -715,7 +698,6 @@ function newConnectionStatements(
   ];
 }
 
-/** A new active connection with its first credential generation. */
 function connectionInsertStatements(
   session: OrganisationDatabaseSession,
   seed: ConnectedIntegrationSeed,
@@ -754,8 +736,6 @@ function connectionInsertStatements(
 
 function authorizationProductValue(seed: ConnectedIntegrationSeed): string {
   if (seed.provider !== "gmail") return "standard";
-  // Existing seed callers are a request/persistence boundary. Gmail rows that
-  // predate the product split are the private full-mailbox pilot branch.
   return seed.authorizationProduct ?? "full_mailbox_pilot";
 }
 
@@ -860,7 +840,6 @@ function reconnectStatements(
   ];
 }
 
-/** The account under its connection, `providerConnectionId`, after a reconnect. */
 function reconnectAccountStatements(
   session: OrganisationDatabaseSession,
   seed: ConnectedIntegrationSeed,
@@ -1774,13 +1753,6 @@ export async function setIntegrationAccountLifecycle(input: {
   });
 }
 
-/**
- * Records that the provider refused the account's sign-in, so that the
- * Portal asks a person to reconnect it. Only the active account that the
- * caller read changes: a reconnect or another change since then gives the
- * account a new `updated_at`, and the write then changes nothing. A refusal
- * that the account already records writes no row.
- */
 export async function markIntegrationAccountReauthRequired(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1806,8 +1778,6 @@ export async function markIntegrationAccountReauthRequired(input: {
         input.integrationAccountId,
         input.readUpdatedAt,
       ),
-    // The account now waits for a new authorization: its lifecycle is
-    // reauth_required and it changed at `now`.
     prepareGuardedProjectionBump(session, {
       organisationId: input.organisationId,
       guard: {
@@ -1932,9 +1902,6 @@ const INTEGRATION_PROVIDERS: Readonly<Record<IntegrationProvider, true>> = {
   slack: true,
   square: true,
   whatsapp: true,
-  // Supplier payout rails. Identity only: an account can be named and stored,
-  // which is what a payout binding needs to point at. Connecting one is a
-  // separate adapter that does not exist yet.
   gmo_aozora: true,
   wise: true,
 };
@@ -2342,11 +2309,6 @@ function isProviderAuthMode(raw: unknown): raw is ProviderAuthMode {
   );
 }
 
-/**
- * The connection, its first credential generation and the default account of
- * a new surface install, in the order of the install batch (Refactor 17: the
- * install of tenancy puts these connection rows into its batch).
- */
 export function prepareSurfaceInstallConnectionRows(
   session: OrganisationDatabaseSession,
   input: Readonly<{
@@ -2437,7 +2399,6 @@ export function prepareSurfaceInstallConnectionRows(
   ];
 }
 
-/** The provider of the connection that a surface install makes. */
 function surfaceProvider(surfaceKind: SurfaceKind): IntegrationProvider {
   switch (surfaceKind) {
     case "slack":
@@ -2462,8 +2423,6 @@ function surfaceAuthMode(provider: IntegrationProvider): ProviderAuthMode {
     case "google_drive":
       return "shared_pantry_app";
     case "square":
-    // Both payout rails authenticate with a purpose-bound secret rather than
-    // an OAuth grant: there is no end user to send to a consent screen.
     case "gmo_aozora":
     case "wise":
       return "api_key";
@@ -2479,8 +2438,6 @@ function surfaceAccountKind(provider: IntegrationProvider): string {
     case "google_drive":
       return "resource";
     case "square":
-    // A payout rail is bound to one funding account — a GMO source account or
-    // a Wise profile — not to a workspace or a resource.
     case "gmo_aozora":
     case "wise":
       return "account";
@@ -2493,12 +2450,6 @@ function surfaceAccountKind(provider: IntegrationProvider): string {
   }
 }
 
-/**
- * A repeat install of a surface: it supersedes the active generation, adds
- * the next one with the new token, and makes the connection and the account
- * active again, in that order. Each statement changes a row only while the
- * `live` guard holds.
- */
 export function prepareSurfaceReinstallConnectionRows(
   session: OrganisationDatabaseSession,
   input: Readonly<{

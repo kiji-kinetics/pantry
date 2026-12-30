@@ -43,25 +43,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * An answer that the exit check stops waits for a person (Plan 27C, step 3).
- *
- * The agent answers in a public channel, and its turn reads a member's direct
- * message while the answer streams. The rest of the answer stops, and the
- * thread gets a notice with no word of the answer. Only that member sees the
- * request: another admin neither reads nor decides it. Allow posts the full
- * answer once. In a second thread the turn reads the same content before its
- * first word, so the thread shows no text at all. Deny drops the answer, and
- * the thread and the agent's next turn learn that. That next turn starts with
- * the private content, and its answer waits too. Nobody decides it, so it
- * expires and drops. In a third thread the channel is shared with another
- * company and the turn reads internal content. An owner or admin decides, and
- * the answer goes out.
- *
- * The journey adds the turn's read to the Session, as a tool read does. A
- * channel's grants name the channel, so no real tool gives it this content
- * today.
- */
 it("holds a blocked answer and asks a person", slackHeldOutput, 240_000);
 
 const OWNER = {
@@ -143,7 +124,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
         blocks: JSON.stringify(call.body.blocks),
       }));
 
-  // 1. The turn reads the direct message while the answer streams.
   await mention("EvHELD_STREAM", ROOT_TS);
   await expect
     .poll(() => slack.methods().includes("chat.startStream"), {
@@ -163,15 +143,12 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
   expect(firstNotice).not.toContain("https:");
   expect(cardOf(0)).toContain("Review in Portal");
   const firstRequest = heldRequestId(cardOf(0));
-  // The answer waits as held, so no resume path sends it (Refactor 15).
   expect(await outputKinds()).toEqual({ held: 1 });
 
-  // 2. Only the person in the audience sees the request.
   expect((await pendingOf(member)).map((held) => held.requestId)).toEqual([
     firstRequest,
   ]);
   expect(await pendingOf(other)).toEqual([]);
-  // The one read over every store hides it from that person too.
   expect(await pendingDecisionsOf(ORGANISATION_ID, other.session)).toEqual([]);
   expect((await readHeld(other, firstRequest)).status).toBe(404);
   expect((await decide(other, firstRequest, "allow")).status).toBe(404);
@@ -186,7 +163,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
     answer: ANSWER,
   });
 
-  // 3. Allow posts the full answer once.
   const allowed = await decide(member, firstRequest, "allow");
   expect(allowed.status).toBe(200);
   expect(await allowed.json()).toMatchObject({
@@ -202,7 +178,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
   expect(await outputKinds()).toEqual({ settled: 1 });
   expect(await pendingOf(member)).toEqual([]);
 
-  // 4. The turn reads the same content before its first word.
   const bodies: unknown[] = [];
   const quick = (text: string, policy: FlowPolicyInput | null) =>
     network.use(
@@ -223,7 +198,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
   const secondRequest = heldRequestId(cardOf(2));
   expect(posts().join("\n")).not.toContain(SECOND_ANSWER);
 
-  // 5. Deny drops the answer, and the thread learns it.
   const denied = await decide(member, secondRequest, "deny");
   expect(denied.status).toBe(200);
   expect(posts()).toHaveLength(3);
@@ -233,7 +207,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
   expect((await decide(member, secondRequest, "allow")).status).toBe(409);
   expect(await outputKinds()).toEqual({ settled: 1, dropped: 1 });
 
-  // 6. The next turn knows, starts with the private content, and waits too.
   const postsAfterDeny = posts().length;
   quick(THIRD_ANSWER, null);
   await mention("EvHELD_NEXT", "1787500200.000009", SECOND_ROOT_TS);
@@ -247,7 +220,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
   const thirdRequest = heldRequestId(cardOf(-1));
   expect(posts().join("\n")).not.toContain(THIRD_ANSWER);
 
-  // 7. Nobody decides, so the request expires and the answer drops.
   const scope = await OrganisationExecutionScope.resolve(env, ORGANISATION_ID);
   if (!scope.ok) throw new Error(scope.error.code);
   await reconcileHeldOutputRequests({
@@ -265,7 +237,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
   expect(updates().at(-1)?.text).toContain("seven days");
   expect(await outputKinds()).toEqual({ settled: 1, dropped: 2 });
 
-  // 8. Internal content waits at a channel that reaches another company.
   shared.value = true;
   await fixtureDatabase()
     .prepare(
@@ -289,9 +260,6 @@ async function slackHeldOutput({ task }: TestContext): Promise<void> {
   expect(posts().at(-1)).toBe(FOURTH_ANSWER);
   expect(await outputKinds()).toEqual({ settled: 2, dropped: 2 });
 
-  // 9. Slack refuses an allowed answer for good. The answer ends as
-  //    rejected, the decision is done, and the reconciliation does not post
-  //    it again (Refactor 15).
   const postsBeforeRefusal = posts().length;
   quick(FIFTH_ANSWER, orders);
   await mention("EvHELD_REFUSED", FOURTH_ROOT_TS);
@@ -364,7 +332,6 @@ function heldRequestId(card: string): string {
   return match[1];
 }
 
-/** How many outputs of every Case are in each state, with no pending left. */
 async function outputKinds(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   for (const name of await registeredActors("case")) {

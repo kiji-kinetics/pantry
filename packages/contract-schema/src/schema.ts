@@ -29,7 +29,6 @@ export const SafeInteger = Type.Integer({
 export const NonNegativeInteger = Type.Integer({ ...SafeInteger, minimum: 0 });
 export const PositiveInteger = Type.Integer({ ...SafeInteger, minimum: 1 });
 
-/** A record whose index signature is readonly, as `Readonly<Record<K, V>>`. */
 export function ReadonlyRecord<Key extends TSchema, Value extends TSchema>(
   key: Key,
   value: Value,
@@ -39,8 +38,6 @@ export function ReadonlyRecord<Key extends TSchema, Value extends TSchema>(
   >(Type.Record(key, value));
 }
 
-/** Rust types with deny_unknown_fields refuse additional properties. */
-/** A union of string literals from a constant list, typed as its values. */
 export function literalUnion<const Values extends readonly string[]>(
   values: Values,
 ) {
@@ -58,7 +55,6 @@ export function StrictObject<Properties extends TProperties>(
   return Type.Object(properties, { additionalProperties: false, ...options });
 }
 
-/** Rust types without deny_unknown_fields accept additional properties. */
 export function OpenObject<Properties extends TProperties>(
   properties: Properties,
   options: Omit<TObjectOptions, "additionalProperties"> & {
@@ -86,10 +82,6 @@ export type ContractDecodeResult<T> =
   | Readonly<{ ok: true; value: T; error?: never }>
   | Readonly<{ ok: false; error: ContractDecodeError; value?: never }>;
 
-/**
- * A schema refusal at a boundary that throws. It carries the same `code` and
- * `details` as the Wasm validators' `LexiconValidationError`.
- */
 class ContractRefusalError extends TypeError {
   readonly code: string;
   readonly details: unknown;
@@ -102,7 +94,6 @@ class ContractRefusalError extends TypeError {
   }
 }
 
-/** The value of a record schema parser; a refusal throws its contract error. */
 export function decodeRecord<T>(
   parser: (input: unknown) => ContractDecodeResult<T>,
   input: unknown,
@@ -124,7 +115,6 @@ export function contractRefusal(
   return { ok: false, error: { kind: "validation_rejected", ...rejection } };
 }
 
-/** Parse a validated array and preserve its first refusal. */
 export function parseContractArray<T>(
   values: readonly unknown[],
   parser: (value: unknown) => ContractDecodeResult<T>,
@@ -138,13 +128,8 @@ export function parseContractArray<T>(
   return { ok: true, value: parsed };
 }
 
-/**
- * The refusal of {@link jsonSafeInteger}: an integer that JSON cannot carry
- * without a loss.
- */
 export class UnsafeJsonIntegerError extends TypeError {}
 
-/** Normalize JSON values once, with the integer rules of the Wasm boundary. */
 export function normalizeContractInput(
   value: unknown,
 ): ContractDecodeResult<unknown> {
@@ -168,7 +153,6 @@ export function normalizeContractInput(
   }
 }
 
-// serde_json refuses the 128th nested object or array before domain validation.
 function withinJsonNestingLimit(value: unknown): boolean {
   const pending = [{ value, depth: 0 }];
   while (pending.length > 0) {
@@ -183,7 +167,6 @@ function withinJsonNestingLimit(value: unknown): boolean {
   return true;
 }
 
-/** A domain mapper supplies the existing refusal text and its field path. */
 export function parseContract<T extends TSchema>(
   schema: T,
   value: unknown,
@@ -194,7 +177,6 @@ export function parseContract<T extends TSchema>(
   return checkContract(schema, input.value, reject);
 }
 
-/** Validate an SDK boundary value without the Rust JSON bridge's conversions. */
 export function checkContract<T extends TSchema>(
   schema: T,
   value: unknown,
@@ -219,12 +201,6 @@ function isIntegerFailure(
   );
 }
 
-/**
- * The parser of a record schema (Plan 78 step 2). A refusal has the code
- * `invalid_record` and names the JSON pointer of the first field that fails.
- * With a `name`, the reason also names that field as the hand-written
- * readers did, for example `checkout.source.buyerContact.emailDigest`.
- */
 export function recordParser<T extends TSchema>(
   schema: T,
   name?: string,
@@ -244,30 +220,22 @@ function parseRecord<T extends TSchema>(
   fillsDefaults: boolean,
   input: unknown,
 ): ContractDecodeResult<Static<T>> {
-  // As in the hand-written readers, a missing field that has a default gets
-  // it before the check.
   const filled = fillsDefaults
     ? fillRecordDefaults(schema, Value.Clone(input))
     : input;
   const copied = copyRecordInput(filled);
   if (!copied.ok) return copied;
-  // The hand-written readers keep a number above 2^53 in free JSON; a schema
-  // integer still refuses it where the reader expects a safe integer.
   const parsed = checkContract(
     schema,
     copied.value,
     recordRefusal.bind(null, name),
   );
   if (!parsed.ok) return parsed;
-  // The parsed value is a fresh copy. As in the hand-written readers, an open
-  // record keeps only its own fields, and a codec rewrites a checked value as
-  // its reader does, such as a timestamp in ISO 8601 form.
   const cleaned = cleanCheckedRecord(schema, parsed.value);
   const value = HasCodec(schema) ? decodeValue(schema, cleaned) : cleaned;
   return { ok: true, value: value as Static<T> };
 }
 
-/** A fresh JSON copy of a record input; a safe bigint becomes a number. */
 function copyRecordInput(value: unknown): ContractDecodeResult<unknown> {
   try {
     const serialized = JSON.stringify(value, recordNumber);
@@ -297,7 +265,6 @@ function recordRefusal(
   };
 }
 
-/** `checkout` and `/source/buyerContact` name `checkout.source.buyerContact`. */
 function recordFieldName(name: string, pointer: string): string {
   const segments = pointer.split("/").slice(1).map(unescapePointerSegment);
   return [name, ...segments].join(".");
@@ -307,11 +274,6 @@ function unescapePointerSegment(segment: string): string {
   return segment.replaceAll("~1", "/").replaceAll("~0", "~");
 }
 
-/**
- * The `JSON.stringify` replacer of the integer rules of the Wasm boundary: a
- * safe bigint becomes a number, and an unsafe bigint or integer throws
- * {@link UnsafeJsonIntegerError}.
- */
 export function jsonSafeInteger(_key: string, value: unknown): unknown {
   if (typeof value === "bigint") {
     const number = Number(value);

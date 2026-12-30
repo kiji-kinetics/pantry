@@ -106,13 +106,6 @@ export async function slackClientMessageId(value: string): Promise<string> {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/**
- * Slack fetches each link of a posted message to make a preview, unless the
- * post refuses it. An answer can hold a link that outside text put there, and
- * that fetch would carry data to the link's server with no click (Plan 89
- * step 6). Each `chat.postMessage` of Pantry spreads this. A streamed message
- * has no preview.
- */
 export const SLACK_NO_LINK_PREVIEW = {
   unfurl_links: false,
   unfurl_media: false,
@@ -256,7 +249,6 @@ function slackThreadStatusFailure(
   return { ok: false, error: { code: "slack_thread_status_failed", detail } };
 }
 
-/** The time that Slack's Retry-After header names, or `fallbackMs` from now. */
 export function slackRetryAt(
   raw: string | null,
   now: number,

@@ -1,11 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The words of the recipe workflow graph (Plan 101): its tools, the shared
- * draft, the agent's proposals, the comparison and the Step details panel.
- * Step names, worker ids and the agent's reasons are data and stay as they
- * are.
- */
 type NodeFacts = Readonly<{
   label: string;
   role: string;
@@ -102,7 +96,6 @@ export const GRAPH_MESSAGES = defineMessages({
     changedCount: (count: number) => `${count} changed`,
     stepGraph: "Step graph",
     nothing: "nothing",
-    /** The accessible name of a step card: its facts in one sentence. */
     nodeAria: (step: NodeFacts) =>
       `${step.label}. ${step.role}${step.doer === "" ? "" : ` by ${step.doer}`}${step.seconds === null ? "" : `, ${step.seconds}`}. ${step.state}. ${step.change}. Needs ${step.needs}.`,
     nodeTitle: (label: string, needs: string) => `${label}. Needs ${needs}`,

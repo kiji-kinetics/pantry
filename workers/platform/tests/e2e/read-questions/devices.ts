@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of Devices, not the words of the read. */
 export const DEVICES_QUESTIONS = {
   "device_alarms.read": {
     en: [

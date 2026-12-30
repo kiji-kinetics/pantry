@@ -10,18 +10,6 @@ import { err, ok, type Result } from "./result.ts";
 import type { ArtifactEntry } from "./saved-run.ts";
 import type { RunState } from "./state.ts";
 
-/**
- * The host protocol (`HOST_PROTOCOL_VERSION`): how a host drives an engine
- * without calling into it. Requests and replies are plain data, so they
- * cross a worker boundary. The engine behind this boundary owns the run; the
- * caller holds only what a reply hands it.
- *
- * Each request is a TypeBox schema (Refactor 18, step 21; F40). The host
- * checks a request with its schema before it acts, and a caller types its
- * requests with the same schemas. The schema checks the shape; the engine's
- * readers then check the values (identities, digests, times on the grid).
- */
-
 const Text = Type.String();
 const Count = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const Revision = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
@@ -31,7 +19,6 @@ const Evidence = Type.Union([
   Type.Literal("assumed"),
 ]);
 
-/** Identities as text. The engine parses them; a caller never brands one. */
 const HostIdentitySchema = Type.Object({
   runId: Text,
   executionId: Text,
@@ -46,22 +33,14 @@ export type HostIdentity = Static<typeof HostIdentitySchema>;
 const BeginRequest = Type.Object({
   kind: Type.Literal("begin"),
   bundle: Type.Unknown(),
-  /**
-   * A controller's own cell definitions, one for each cell. A snapshot
-   * needs the definitions of this build. A scenario or a replay also
-   * takes the definitions of another build, and this controller then
-   * defines the same cells again.
-   */
   cells: Type.Immutable(Type.Array(Type.Unknown())),
   identity: HostIdentitySchema,
   origin: Type.Union([
     Type.Object({ kind: Type.Literal("scenario"), scenario: Type.Unknown() }),
-    /** A save of another build: its inputs run again on this build. */
     Type.Object({ kind: Type.Literal("replay"), document: Type.Unknown() }),
     Type.Object({
       kind: Type.Literal("snapshot"),
       document: Type.Unknown(),
-      /** The stored content of each cell checkpoint the save names. */
       checkpoints: Type.Immutable(
         Type.Array(Type.Object({ digest: Text, content: Text })),
       ),
@@ -69,10 +48,6 @@ const BeginRequest = Type.Object({
   ]),
 });
 
-/**
- * A control command. The host fills in the run's identities and, when the
- * caller names none, the current control revision.
- */
 const command = <const Kind extends string, const Fields extends TProperties>(
   kind: Kind,
   fields: Fields,
@@ -81,9 +56,7 @@ const command = <const Kind extends string, const Fields extends TProperties>(
     { kind: Type.Literal(kind), commandId: Text, ...fields },
     { additionalProperties: false },
   );
-/** A command that may name the control revision it expects. */
 const MAY_EXPECT = { expectedControlRevision: Type.Optional(Revision) };
-/** A command that must name the control revision it expects. */
 const EXPECTS = { expectedControlRevision: Revision };
 
 const RECOVERY_FIELDS = {
@@ -143,10 +116,8 @@ const COMMANDS = {
 const only = <const Kind extends string>(kind: Kind) =>
   Type.Object({ kind: Type.Literal(kind) });
 
-/** Every request of the host, by kind. */
 const HOST_REQUESTS = {
   begin: BeginRequest,
-  /** Performs at most `turns` needs of physics, then hands the run back. */
   drive: Type.Object({
     kind: Type.Literal("drive"),
     turns: Count,
@@ -154,7 +125,6 @@ const HOST_REQUESTS = {
   }),
   ...COMMANDS,
   save: only("save"),
-  /** Read the next artifact. Acknowledge only after its bytes are stored. */
   artifact: Type.Object({
     kind: Type.Literal("artifact"),
     acknowledged: Type.Union([Text, Type.Null()]),
@@ -169,10 +139,6 @@ export type HostRequest = {
   [Kind in HostRequestKind]: Static<(typeof HOST_REQUESTS)[Kind]>;
 }[HostRequestKind];
 
-/**
- * The reason of a refused request of each kind. A `begin` request is refused
- * with the reason of its first refused field.
- */
 const REFUSALS: Readonly<
   Record<HostRequestKind, string | Readonly<Record<string, string>>>
 > = {
@@ -203,10 +169,6 @@ function isHostRequestKind(kind: string): kind is HostRequestKind {
   return Object.hasOwn(HOST_REQUESTS, kind);
 }
 
-/**
- * A request checked by the schema of its kind, or the refusal that names
- * the path of its first refused field.
- */
 export function checkHostRequest(raw: unknown): Result<HostRequest, HostReply> {
   if (!isRecord(raw) || typeof raw.kind !== "string")
     return err(refused("invalid_request", null));
@@ -238,18 +200,12 @@ export type HostReply =
   | Readonly<{
       kind: "began";
       view: HostView;
-      /** Present when the execution plays the inputs of a save again. */
       replay?: ReplayReport;
-      /**
-       * Present when the caller sent a cell of another build: each cell as
-       * this build defines it, in the order of the request.
-       */
       cells?: readonly unknown[];
     }>
   | Readonly<{
       kind: "drove";
       view: HostView;
-      /** Events accepted since the previous reply that carried events. */
       events: RunState["events"];
       physics: CellPhysicsViews;
       replay?: ReplayReport;
@@ -264,7 +220,6 @@ export type HostReply =
   | Readonly<{
       kind: "saved";
       document: unknown;
-      /** Bytes are transferred and acknowledged through the artifact command. */
       artifacts: readonly [];
     }>
   | Readonly<{ kind: "observed"; observation: ObservationView }>
@@ -282,7 +237,6 @@ export function refused(reason: string, detail: unknown): HostReply {
   return { kind: "refused", reason, detail };
 }
 
-/** A reply's count fields are plain numbers a later caller can rely on. */
 export function isHostView(raw: unknown): raw is HostView {
   return (
     isRecord(raw) &&

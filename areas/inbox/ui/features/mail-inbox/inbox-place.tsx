@@ -13,9 +13,7 @@ const MESSAGES = defineMessages({
   ja: { email: "メール" },
 });
 
-/** The views of the Inbox, and the settings page of a mailbox. */
 export type InboxView = PortalPageTab<"inbox">;
-/** One channel of the waiting list, or the important mail of All mail. */
 export type InboxFilterName = "email" | "whatsapp" | "important";
 
 type InboxPlaceState = Readonly<{
@@ -28,17 +26,14 @@ type InboxPlaceState = Readonly<{
   thread: MailThread;
 }>;
 
-/** Only the waiting list and Done hold both channels. */
 export function listsChannels(scope: InboxPlaceState["scope"]): boolean {
   return scope === "inbox" || scope === "done";
 }
 
-/** Where the person is in the Inbox, for the chat. It names no subject. */
 export function InboxPlace(
   props: Readonly<{
     state: InboxPlaceState;
     whatsappCaseId: string | null;
-    /** The mailbox has rules, so All mail can show the important mail. */
     rules: boolean;
     openTab: (tab: InboxView) => void;
     showWords: (words: string) => void;
@@ -90,10 +85,6 @@ function filterName(state: InboxPlaceState): InboxFilterName | null {
     : null;
 }
 
-/**
- * The conversation by its id. Its label is the channel: the name of a sender
- * comes from outside, and the agent gets it only through a read.
- */
 function openConversation(
   thread: MailThread,
   whatsappCaseId: string | null,

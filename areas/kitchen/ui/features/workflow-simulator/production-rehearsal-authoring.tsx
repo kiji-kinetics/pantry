@@ -288,7 +288,6 @@ function rehearsalText(): (typeof REHEARSAL_TEXT)["en"] {
   return REHEARSAL_TEXT[portalLanguage()];
 }
 
-// The reducer refuses a layout review while another review waits.
 function openLayoutReview(
   workspace: ProductionWorkspace,
   operationId: string,
@@ -300,9 +299,6 @@ function openLayoutReview(
   });
 }
 
-// The multi-tray rehearsal starts from two recorded trays on the production
-// scheduler: a cold oven cycle and a table-to-rack transfer. The single-skill
-// examples are presets of one tray.
 export async function prepareRehearsal(
   workspace: ProductionWorkspace,
   preset: RehearsalPreset = "two-trays",
@@ -349,7 +345,6 @@ function startPreset(workspace: ProductionWorkspace): void {
   });
 }
 
-/** Ends the activity of `token` with the rehearsal of `plan`. */
 function applyRehearsal(
   workspace: ProductionWorkspace,
   token: string,
@@ -368,7 +363,6 @@ function applyRehearsal(
   });
 }
 
-// Chat prepares the same edits; the workspace commits them.
 async function editRehearsal(
   workspace: ProductionWorkspace,
   edit: RehearsalEdit,
@@ -742,13 +736,11 @@ export function rehearsalAuthor(
   );
 }
 
-// A rack translation moves one table-to-rack tray's first request.
 function trayLayout(
   workspace: ProductionWorkspace,
   data: Ready,
 ): React.ReactNode {
   const tray = layoutTray(data.plan, selectedTray(workspace.props.session));
-  // A rack layout review waits while another review is open.
   if (
     tray === null ||
     locked(workspace) ||

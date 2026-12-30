@@ -1,11 +1,3 @@
-// The chart templates of Japan for a bakery or a café (Plan 110): one for a
-// company and one for a sole proprietor. A supplier, a bank account, a card, a
-// payment provider and a person are sub-accounts (補助科目), so the trial
-// balance stays short. The accountant can add an account and rename one.
-//
-// The template is part of the contract: the `jp` pack of the engine sets up
-// the books with it, and an app reads the account codes that it posts to,
-// such as the accounts of an opening entry, before the books exist.
 import type {
   LedgerAccountKind,
   LedgerBooksForm,
@@ -79,8 +71,6 @@ const ASSETS: readonly AddLedgerAccount[] = [
     "asset",
     "outside_scope",
   ),
-  // The fixed assets of a shop (Plan 113): the fit-out, the machines and the
-  // tools. 減価償却累計額 takes the write-off of each of them.
   account(
     "facilities",
     "建物附属設備",
@@ -114,7 +104,6 @@ const ASSETS: readonly AddLedgerAccount[] = [
   ),
   account("software", "ソフトウェア", "Software", "asset", "outside_scope"),
   account("opening_costs", "開業費", "Opening costs", "asset", "outside_scope"),
-  // A temporary account: a month close moves it to 雑収入 or 雑損失.
   account(
     "cash_over_short",
     "現金過不足",
@@ -348,7 +337,6 @@ const EXPENSES: readonly AddLedgerAccount[] = [
   ),
 ];
 
-/** The expense accounts that only a company has: director pay and its taxes. */
 const COMPANY_EXPENSES: readonly AddLedgerAccount[] = [
   account("officer_pay", "役員報酬", "Director pay", "expense", "not_taxable"),
   account(
@@ -360,7 +348,6 @@ const COMPANY_EXPENSES: readonly AddLedgerAccount[] = [
   ),
 ];
 
-/** The sub-accounts of each template: the cash places and the sales channels. */
 const SUB_ACCOUNTS: readonly AddLedgerSubAccount[] = [
   {
     accountCode: "cash",
@@ -400,7 +387,6 @@ const SUB_ACCOUNTS: readonly AddLedgerSubAccount[] = [
   },
 ];
 
-/** The chart of the `jp` pack for one form. */
 export function jpChartTemplate(form: LedgerBooksForm) {
   return {
     accounts: [
@@ -412,8 +398,6 @@ export function jpChartTemplate(form: LedgerBooksForm) {
       ...(form === "company" ? COMPANY_EXPENSES : []),
     ],
     subAccounts: SUB_ACCOUNTS,
-    // A company keeps its profit in 繰越利益剰余金. A sole proprietor's
-    // profit goes into 元入金 at the start of each year.
     retainedEarningsAccountCode:
       form === "company" ? "retained_earnings" : "owner_capital",
   };

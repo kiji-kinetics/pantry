@@ -4,10 +4,8 @@ import type { WorkcellResourceId } from "../recipes/bakery/workcell-input.ts";
 import { COLD_CELL } from "../recipes/bakery/workcell-instances.ts";
 import { assertNever } from "@kiji-kinetics/std";
 
-// A rack cycle loads and unloads Maruzen shelf 3 before racking.
 const SHELF = COLD_CELL.skills["table-to-oven"].destination;
 
-// Why a native task of the attempt has not started at the view's cursor.
 type TaskWait =
   | Readonly<{
       kind: "dependencies";
@@ -16,7 +14,6 @@ type TaskWait =
   | Readonly<{ kind: "start"; at: number }>
   | Readonly<{ kind: "evidence" | "failure" | "blocked" }>;
 
-// Retrieval continues loading and racking continues retrieval.
 function taskDependencies(
   view: ActiveWorkcellView,
   task: WorkcellTask,

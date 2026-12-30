@@ -234,7 +234,6 @@ export async function refreshBuyerPaymentRoute(
   });
 }
 
-// A placed checkout answers with an order recovery token for its buyer.
 function buyerCheckoutPayment(
   ctx: HttpRouteContext,
   claims: BuyerSessionClaims,
@@ -407,7 +406,6 @@ export async function buyerStoredValueRoute(
   return buyerPaymentResponse(ctx, access.claims, placement);
 }
 
-// A placed checkout answers with an order recovery token for its buyer.
 function buyerPaymentResponse(
   ctx: HttpRouteContext,
   claims: BuyerSessionClaims,

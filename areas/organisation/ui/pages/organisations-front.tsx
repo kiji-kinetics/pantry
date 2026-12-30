@@ -13,12 +13,6 @@ import type {
 } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import "./organisations-front.css";
 
-/*
- * The parts of the Organisations page around the list: the greeting with the
- * wheat drawing of kiji.sh, the way back to the last page, the section names
- * and the example shop.
- */
-
 const MESSAGES = defineMessages({
   en: {
     greeting: {
@@ -69,7 +63,6 @@ function greetingOf(messages: (typeof MESSAGES)[Language], now: Date): string {
   return messages.greeting.evening;
 }
 
-/** The head of the page: the greeting, the date, the page's action and the drawing. */
 export function OrganisationsGreeting(
   props: Readonly<{ action?: React.ReactNode }>,
 ): React.ReactNode {
@@ -95,7 +88,6 @@ export function OrganisationsGreeting(
   );
 }
 
-/** A section of the page, with the small apricot mark of kiji.sh. */
 export function OrganisationsSection(
   props: Readonly<{ id: string; title: string; children: React.ReactNode }>,
 ): React.ReactNode {
@@ -129,7 +121,6 @@ export function ResumeRow(
   );
 }
 
-/** The demo, after the person's own organisations. Its link loads the page, so the demo starts in the tab. */
 export function ExampleShopSection(
   props: Readonly<{ shop: ExampleShop }>,
 ): React.ReactNode {

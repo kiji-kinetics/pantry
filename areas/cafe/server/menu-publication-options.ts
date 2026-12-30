@@ -7,17 +7,11 @@ import { orderPageUrl } from "@kiji-kinetics/area-cafe-contract/server/shop-fact
 import type { MerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
-/** The café menu, as the Menu Designer page and the agent read it. */
 export type CafeMenuPublication = Extract<
   Awaited<ReturnType<typeof readCafeMenuPublication>>,
   Readonly<{ kind: "ready" }>
 >;
 
-/**
- * What the café sells now and what it can sell: the published menu, the
- * products with a listed offer and a stock plan at the café, and the address
- * of the shop's order page. It writes nothing.
- */
 export async function readCafeMenuPublication(
   env: Pick<Env, "COMMERCE_BASE_URL" | "SHOP_ORDER_PAGE_ORIGIN">,
   { client, merchantId }: Pick<MerchantControlContext, "client" | "merchantId">,
@@ -53,7 +47,6 @@ export async function readCafeMenuPublication(
           undefined,
         ) !== null,
     }));
-  // A Commerce without shop names still serves the menu page.
   const name = shopName.ok ? shopName.value.name : null;
   return {
     kind: "ready",

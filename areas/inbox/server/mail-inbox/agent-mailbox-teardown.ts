@@ -6,16 +6,6 @@ import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { agentMailboxConnector } from "./agent-mailbox-connector";
 import type { AgentMailboxTeardown } from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 
-/**
- * Stands a Gmail mailbox down before its connection is removed.
- *
- * Removal revokes the organisation's Google grant, and a revoked grant cannot delete
- * anything: every Pantry-created draft still sitting in the mailbox would be
- * stranded there with no way to clean it up, and the Gmail watch would keep
- * publishing until it expired. So the teardown has to run while the credential
- * still works, and it reports the drafts it could not remove rather than
- * letting them disappear from view.
- */
 export async function tearDownAgentMailboxForRemoval(
   env: Env,
   scope: OrganisationExecutionScope,

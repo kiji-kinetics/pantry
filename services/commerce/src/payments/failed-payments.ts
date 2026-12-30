@@ -1,12 +1,3 @@
-// The failed payments and the payments of a window (spec section 12). A decline
-// expires its checkout, so a retry is a new attempt on a new checkout: these
-// reads count a later attempt in the same buyer session as a retry. A session
-// lasts 30 minutes, so a buyer who comes back later counts as a new buyer. A
-// counter sale has no buyer session, so its attempt stands alone. The payments
-// read also lists a payment that no decline came before, and apart the
-// vouchers and bank transfers that wait for the buyer now (Plan 98). Both
-// reads use an index, so they stay small however many payments the merchant
-// has taken.
 import {
   parseCheckoutPaymentAttempt,
   commercePickupCode,
@@ -27,10 +18,8 @@ import {
 
 export type FailedPaymentsWindow = Readonly<{ start: string; end: string }>;
 
-/** What a read lists: the declines and their retries, or every payment. */
 type Scope = "failed" | "all";
 
-/** The attempts of each state that one read looks at, the most recent first. */
 const ATTEMPT_READ_LIMIT: Readonly<Record<Scope, number>> = {
   failed: 2_000,
   all: 5_000,
@@ -69,14 +58,8 @@ export function readPayments(
   };
 }
 
-/** The waiting payments that one read lists. */
 const WAITING_LIMIT = 200;
 
-/**
- * The vouchers and bank transfers that wait for the buyer's money now, the
- * nearest deadline first. A deadline that the engine has not read yet comes
- * last.
- */
 function readWaitingPayments(
   database: CommerceDatabase,
   merchantId: string,
@@ -132,7 +115,6 @@ function readWaitingPayments(
       })),
     });
   }
-  // An unread deadline sorts after every date.
   const deadline = (payment: CommerceWaitingPaymentV1): string =>
     payment.payBy ?? "~";
   return waiting.sort((first, second) =>
@@ -197,10 +179,6 @@ function firstAt(chain: Chain): number {
   return first === undefined ? 0 : Date.parse(first.at);
 }
 
-/**
- * Each run of a session's attempts that starts with a decline. A payment that
- * no decline came before is a run of its own when the read lists every payment.
- */
 function sessionChains(
   database: CommerceDatabase,
   merchantId: string,
@@ -232,7 +210,6 @@ function sessionChains(
       follows === null &&
       attempt.lifecycle.state !== "declined"
     ) {
-      // A payment with no decline before it is not a failed payment.
       current = null;
       continue;
     }
@@ -247,7 +224,6 @@ function sessionChains(
   return chains;
 }
 
-/** A payment that the buyer ended to pay another way is not a failed payment. */
 function methodChanged(attempt: Attempt): boolean {
   return (
     attempt.lifecycle.state === "declined" &&
@@ -255,7 +231,6 @@ function methodChanged(attempt: Attempt): boolean {
   );
 }
 
-/** When the provider answered; zero for an attempt with no answer yet. */
 function attemptTime(attempt: Attempt): number {
   const lifecycle = attempt.lifecycle;
   switch (lifecycle.state) {
@@ -288,7 +263,6 @@ function stepOf(
   const base = {
     paymentAttemptId: attempt.paymentAttemptId,
     follows,
-    // The method that the buyer chose; a card when the attempt names none.
     ...(isOnlinePaymentBinding(attempt.binding.paymentBinding)
       ? { method: attempt.binding.method ?? ("card" as const) }
       : {}),

@@ -6,28 +6,17 @@ import { CenterDialog } from "./side-drawer";
 
 type ConfirmDialogProps = {
   readonly open: boolean;
-  /** The question, for example "Close April 2026?". */
   readonly question: string;
-  /** What changes, and that it has no way back. */
   readonly consequence: string;
-  /** The last numbers of what the action settles, as label and value. */
   readonly facts?: readonly (readonly [label: string, value: string])[];
-  /** The button that runs the action, for example "Close the month". */
   readonly confirmLabel: string;
-  /** The button that keeps things as they are; by default "Cancel". */
   readonly cancelLabel?: string;
   readonly busy: boolean;
-  /** The words of a refused action; the dialog stays open with them. */
   readonly error?: string | null;
   readonly onConfirm: () => void;
   readonly close: () => void;
 };
 
-/**
- * The question before an action that has no way back, such as the close of
- * a month, in a dialog with the last numbers of what it settles. Use
- * `ConfirmInPlace` for an action that a person can undo.
- */
 export function ConfirmDialog(props: ConfirmDialogProps): React.ReactNode {
   const common = useMessages(COMMON_MESSAGES);
   const facts = props.facts ?? [];

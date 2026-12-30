@@ -315,10 +315,6 @@ function summarizeSamples(samples: readonly ApplianceSample[]): string {
   return `${samples.length} steps`;
 }
 
-/**
- * Runs a list of real MuJoCo 4.0.0 appliance programs in one browser WASM
- * execution worker session and returns verified telemetry and digests.
- */
 export async function executeRecipeMuJoCo(
   prefix: string,
   stages: readonly RecipeApplianceStage[],
@@ -390,7 +386,6 @@ export async function executeRecipeMuJoCo(
   }
 }
 
-/** Runs real MuJoCo 4.0.0 WASM appliance physics whenever `key` changes. */
 export function useRecipeMuJoCo(
   prefix: string,
   key: string,

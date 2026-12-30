@@ -315,7 +315,6 @@ function parseOrderRefundProposalArgs(args: readonly unknown[]) {
   return { ...order, refundLines };
 }
 
-/** The single `{ request }` wrapper every commerce tool takes. */
 function singleRequestArgument(
   args: readonly unknown[],
   toolName: string,
@@ -377,10 +376,6 @@ function parseCommerceProposalArgs(
   return parsed.value;
 }
 
-/**
- * The proposal replaces these three fields from current records. They only
- * pass the request's shape here, so the agent never has to name them.
- */
 function agentTrackingArguments(raw: unknown): unknown {
   if (!isRecord(raw) || raw.kind !== "attach_tracking") {
     return raw;

@@ -5,8 +5,6 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import type { CountRow } from "@kiji-kinetics/actor-runtime/actors/sql-rows";
 import { scheduleCaseWorkAlarm } from "./alarm";
 import type { ChannelAlarmDue } from "./channel-adapter";
-// The pure parsers live in a module with no Actor imports, so that a module
-// outside the Connector can parse a stored delivery (Refactor 15).
 export { invalid } from "./ingress-content";
 
 export async function scheduleAcceptedCaseWorkAlarm(
@@ -22,17 +20,10 @@ export async function scheduleAcceptedCaseWorkAlarm(
   });
 }
 
-/** Admits one Connector call for the identity it names, or refuses it. */
 export type ConnectorAdmission = (
   identity: ConnectorIdentity,
 ) => Promise<OrganisationExecutionScope | null>;
 
-/**
- * How many turns for different Cases one Connector runs at a time. Messages
- * for different Cases run at the same time, up to this bound, so one long
- * turn does not hold back the rest of the workspace. Messages for one Case
- * run one after another.
- */
 export const CASE_WORK_CONCURRENCY = 4;
 
 export function count(

@@ -66,11 +66,6 @@ type BakerySurfaceHarnessToolName =
   | "bakery_surface_preview_production"
   | "bakery_surface_apply_production";
 
-/**
- * One Kitchen surface tool. Each tool sends one command to the attached page
- * and reads its outcome from the page's receipt; only the name, the
- * description, the input and the command differ.
- */
 function defineSurfaceTool<const Name extends BakerySurfaceHarnessToolName>(
   spec: Readonly<{
     name: Name;
@@ -1562,7 +1557,6 @@ const surfacePrepareScenarioSave = defineSurfaceTool({
   command: "prepare_scenario_save",
 });
 
-/** The surface tools, in the order of the old catalog. */
 export const SURFACE_TOOL_LIST = [
   surfaceInspect,
   surfaceReadDraft,
@@ -2064,7 +2058,6 @@ function parseBakerySurfaceToolRequest(
   };
 }
 
-/** Every surface command that a tool here sends. */
 export function installedBakerySurfaceCommands(): readonly string[] {
   return SURFACE_TOOL_LIST.map(surfaceToolCommand);
 }

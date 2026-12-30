@@ -1,16 +1,3 @@
-/**
- * The margins of one robot operation against the robot's rated limits, as
- * the Rust engine reports them in a terminal outcome
- * (`crates/bakery-native/src/limits.rs`, Refactor 16 step 7): the peak
- * speed of each joint against its rated speed, the time at each motor's
- * torque clamp, the deepest contact of the tray or the tool, and the slip
- * of the grip on the carried tray.
- *
- * The rated values, their source file and the warning bounds come only
- * from the engine's reply; this module keeps no copy of them. An engine
- * before that release reports no margins, and a plan that fails before its
- * first step has none: a reader then shows "not measured".
- */
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { textLimit } from "@kiji-kinetics/contract-schema";
@@ -18,7 +5,6 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 const Closed = { additionalProperties: false } as const;
 const Measure = Type.Number({ minimum: 0 });
 const Joint = textLimit(Type.String({ minLength: 1, maxLength: 80 }));
-/** The two geometries of a contact, by their model names. */
 const ContactPair = Type.Array(
   textLimit(Type.String({ minLength: 1, maxLength: 120 })),
   {
@@ -78,7 +64,6 @@ const Overspeed = Type.Object(
   Closed,
 );
 
-/** The `margins` of a completed, failed or recovered outcome. */
 export const OperationMargins = Type.Object(
   {
     schemaVersion: Type.Literal(1),
@@ -99,7 +84,6 @@ export const OperationMargins = Type.Object(
 export type OperationMargins = Static<typeof OperationMargins>;
 type MarginWarning = Static<typeof MarginWarning>;
 
-/** The margins of an outcome, or an error that names the first bad field. */
 export function parseOperationMargins(value: unknown): OperationMargins {
   if (Value.Check(OperationMargins, value)) return value;
   const [first] = Value.Errors(OperationMargins, value);
@@ -108,11 +92,6 @@ export function parseOperationMargins(value: unknown): OperationMargins {
   );
 }
 
-/**
- * What the robot comparison and the agent show for one operation: the joint
- * with the least speed margin, the longest time at a torque clamp, the
- * deepest contact, the slip, and one plain line for each warning or failure.
- */
 export const MarginSummary = Type.Union([
   Type.Object({ kind: Type.Literal("not-measured") }, Closed),
   Type.Object(
@@ -143,8 +122,6 @@ export const MarginSummary = Type.Union([
       peakPenetrationM: Measure,
       deepestContact: Nullable(ContactPair),
       peakSlipM: Measure,
-      // One speed failure, a clamp warning for each of six joints, one
-      // penetration and one slip warning.
       lines: Type.Array(textLimit(Type.String({ maxLength: 400 })), {
         maxItems: 9,
       }),
@@ -154,7 +131,6 @@ export const MarginSummary = Type.Union([
 ]);
 export type MarginSummary = Static<typeof MarginSummary>;
 
-/** The operations of one simulation and the margins of each. */
 export const OperationMarginSummaries = Type.Array(
   Type.Object(
     {
@@ -199,11 +175,9 @@ function warningLine(
   }
 }
 
-/** The summary of an outcome's margins; `undefined` is "not measured". */
 export function summarizeMargins(
   margins: OperationMargins | undefined,
 ): MarginSummary {
-  // The contract holds six joints, so a measured outcome has a first one.
   const first = margins?.joints[0];
   if (margins === undefined || first === undefined)
     return { kind: "not-measured" };

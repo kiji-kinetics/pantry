@@ -1,26 +1,3 @@
-// CAFE-01, a full menu on the screens: a menu of 48 items fits each fixed
-// layout, Sous Chef sees it in the fonts of the screens, and its request to
-// publish a board passes a check of the draft before a person gets the card.
-//
-// The owner has a published menu of 48 items in five sections, and three
-// boards on the fixed layouts that cut a long list off before: two columns on
-// a TV, a list on a portrait TV and two columns on a tablet. Sous Chef looks
-// at each of them: a Chrome draws the draft with the renderer of the TV, and
-// the page reports no text that is cut off and no font that is missing. The
-// fonts come from the Portal's build, as on a screen.
-//
-// The owner also has a Window board with a notice that is too long for its
-// box, and a paired screen. She asks Sous Chef to publish it. The gate draws
-// the draft and refuses: nobody gets a card. She says to publish it as it
-// is: the card then names the cut text, and she says no. Sous Chef gives the
-// notice room, publishes the new draft, and the card names no cut text. She
-// allows it and the screen plays the release. A press in the board editor
-// publishes a draft with a cut text at once: the person has it in front of
-// them.
-//
-// The model answers from a script and only chooses the tool calls. Artifact:
-// output/menu-board-publish-check/ with one picture for each fixed layout
-// and journey.json.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -57,7 +34,6 @@ import {
 
 const MERCHANT = "merchant_menu_board_publish_check";
 const FOLDER = "menu-board-publish-check";
-/** The menu: the title of each section with its items. The draft starts with "Menu". */
 const MENU: Readonly<Record<string, readonly string[]>> = {
   Menu: [
     "Soup of the day with bread",
@@ -118,7 +94,6 @@ const MENU: Readonly<Record<string, readonly string[]>> = {
     "Sparkling plum soda",
   ],
 };
-/** The fixed layouts that cut a menu of 48 items off before, by the title of their board. */
 const FIXED: Readonly<Record<string, MenuBoardLayout>> = {
   "Counter TV": "two_columns",
   "Door TV": "portrait_list",
@@ -126,7 +101,6 @@ const FIXED: Readonly<Record<string, MenuBoardLayout>> = {
 };
 const NOTICE =
   "Fresh from the oven at ten and at three. Ask at the counter for a warm one.";
-/** A box that is too small for the notice, and one with room for it. */
 const SMALL_BOX = { x: 1100, y: 40, width: 300, height: 60 };
 const LARGE_BOX = { x: 1100, y: 20, width: 460, height: 120 };
 
@@ -162,7 +136,6 @@ it(
       return outcome.records ?? outcome.elements ?? [];
     };
 
-    // 1. The menu of 48 items, open to guests.
     const titles = Object.keys(MENU).slice(1);
     const added = await edit("menu_draft.edit", {
       edits: titles.map((title) => ({ kind: "add_section", title })),
@@ -185,7 +158,6 @@ it(
     const opened = await publishMenuDraftAs(base, owner.session, menu.revision);
     expect(opened.status, JSON.stringify(opened.body)).toBe(200);
 
-    // 2. Sous Chef looks at the three fixed layouts.
     const chat = newConversationId();
     await createConversation(owner, chat, fixture.route);
     const looks: Record<string, unknown> = {};
@@ -197,7 +169,6 @@ it(
         model.reply("Each item shows."),
       ]);
       const look = model.lastValue<Look>();
-      // No text is cut off, and the fonts of the Portal are in the picture.
       expect(look.faults, title).toEqual([]);
       const picture = lastPicture(model);
       expect(jpegSize(picture)).toEqual(
@@ -207,8 +178,6 @@ it(
       looks[layout] = look;
     }
 
-    // 3. The Window board has a notice that is too long for its box, and a
-    //    screen plays the board.
     const windowId = await makeBoard(base, owner, "Window", "canvas_landscape");
     const [noticeId] = await edit("menu_board.edit", {
       boardId: windowId,
@@ -237,7 +206,6 @@ it(
     const waiting = (): Promise<readonly PendingOperation[]> =>
       waitingOperations(fixture, owner);
 
-    // 4. Sous Chef asks to publish: the gate looks at the draft first.
     const { output: refused } = JSON.parse(
       await publish("Put the Window menu on the screen."),
     ) as { output: string };
@@ -249,8 +217,6 @@ it(
     expect(await waiting()).toEqual([]);
     expect((await feed(screen)).release).toBeNull();
 
-    // 5. The owner says to publish it as it is. The card names the cut text,
-    //    and she says no.
     const passed = await publish("Publish it as it is.", {
       publishCutText: true,
     });
@@ -272,8 +238,6 @@ it(
     await model.settled(owner, chat);
     expect((await feed(screen)).release).toBeNull();
 
-    // 6. Sous Chef gives the notice room and publishes the new draft: the
-    //    card names no cut text. The owner allows it, and the screen plays it.
     await model.turn(fixture, owner, chat, "Give the notice more room.", [
       model.find("menu_board_edit"),
       model.call("menu_board_edit", {
@@ -304,7 +268,6 @@ it(
       live?.elements.find((element) => element.id === noticeId),
     ).toMatchObject({ placement: { rect: LARGE_BOX } });
 
-    // 7. A press in the board editor publishes a draft with a cut text.
     await edit("menu_board.edit", {
       boardId: windowId,
       edits: [{ kind: "place_on_canvas", elementId: noticeId, ...SMALL_BOX }],
@@ -383,7 +346,6 @@ async function boardOf(
   return board;
 }
 
-/** The owner allows the card that waits, and the agent hears the end. */
 async function allow(
   fixture: Fixture,
   owner: Owner,
@@ -407,7 +369,6 @@ async function keep(name: string, body: Uint8Array): Promise<void> {
   expect(written.status, await written.text()).toBe(200);
 }
 
-/** The newest picture that the model got. */
 function lastPicture(model: ChatSteps): Uint8Array {
   const request: unknown = JSON.parse(model.requests.at(-1) ?? "{}");
   const pictures = recordsOf(request, "messages").flatMap((message) =>
@@ -427,7 +388,6 @@ function recordsOf(value: unknown, key: string): Record<string, unknown>[] {
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
 
-/** The size in the first frame header of a JPEG file. */
 function jpegSize(bytes: Uint8Array): { width: number; height: number } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 2;

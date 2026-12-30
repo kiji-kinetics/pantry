@@ -3,11 +3,6 @@ import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contra
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/**
- * Tells the screens of the shop to read the menu again, after a change of a
- * menu or of a price. A lost signal costs the screens a later read, never the
- * change.
- */
 export async function signalCafeMenuScreens(
   env: Env,
   organisationId: OrganisationId,

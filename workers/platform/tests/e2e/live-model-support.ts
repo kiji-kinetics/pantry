@@ -1,5 +1,3 @@
-// The real model in a journey: each request of Pantry goes to OpenRouter, and
-// the journey notes what the model called and what it cost.
 import { env } from "cloudflare:workers";
 import { bypass, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
@@ -14,13 +12,9 @@ export const OPENROUTER_CHAT = "https://openrouter.ai/api/v1/chat/completions";
 
 export type LiveModelCall = Readonly<{
   model: string;
-  /** The tools that the request offered. */
   tools: readonly string[];
-  /** The tools that the answer called. */
   called: readonly string[];
-  /** The same calls with what the model gave each one. */
   inputs: readonly CalledTool[];
-  /** The words of the answer. */
   text: string;
   tokens: Readonly<{ input: number; cached: number; output: number }>;
   costUsd: number;
@@ -28,18 +22,13 @@ export type LiveModelCall = Readonly<{
 
 type LiveAnswer = Readonly<{
   body: string;
-  /** The answer as it came: Pantry handles a fault of the provider itself. */
   response: Response;
-  /** Null for an answer that is no success. */
   call: LiveModelCall | null;
-  /** Why no request can succeed now, such as an account with no credit. */
   refused: string | null;
 }>;
 
-/** What this run paid. At the budget, the run ends with no more request. */
 let spentUsd = 0;
 
-/** Sends one model request of Pantry to OpenRouter. */
 export async function askLiveModel(
   request: Parameters<HttpResponseResolver>[0]["request"],
 ): Promise<LiveAnswer> {
@@ -77,11 +66,9 @@ export async function askLiveModel(
   };
 }
 
-/** What a streamed answer says, calls and costs. */
 function readStream(
   stream: string,
 ): Pick<LiveModelCall, "called" | "inputs" | "text" | "tokens" | "costUsd"> {
-  // A call arrives in parts: its name first, then its arguments.
   const calls: { function: { name: string; arguments: string } }[] = [];
   let text = "";
   let usage: Record<string, unknown> = {};

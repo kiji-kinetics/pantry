@@ -1,13 +1,3 @@
-// Compares the output folders of two journey runs with the engine identity
-// removed (Refactor 18, steps 11 to 13: a Rust change keeps the samples).
-// Every SHA-256 digest becomes "<sha>": the controller hashes, the bundle and
-// run identities, the checkpoint digests and the digest file names. JSON in a
-// string is opened, a recording pack is inflated and its records compared,
-// and compressed sizes (`byteLength`) are left out. Each remaining difference
-// is reported by its path pattern, with array indices as [].
-//
-//   node scripts/production-simulation/compare-journey-outputs.mjs \
-//     <before folder> <after folder> <report.json>
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { inflateRawSync } from "node:zlib";
@@ -41,9 +31,7 @@ function text(value) {
   if (value.startsWith("{") || value.startsWith("[")) {
     try {
       return normalize(JSON.parse(value));
-    } catch {
-      // not JSON
-    }
+    } catch {}
   }
   return value.replace(SHA, "<sha>");
 }
@@ -111,8 +99,6 @@ function load(path) {
   }
 }
 
-// Files whose names hold a digest are grouped by the name without it, and
-// each group is compared as a sorted list of contents.
 function groups(root) {
   const map = new Map();
   for (const file of files(root)) {

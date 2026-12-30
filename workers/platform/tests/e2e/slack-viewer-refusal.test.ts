@@ -34,7 +34,6 @@ async function viewerRefusalJourney(test: TestContext): Promise<void> {
   const slack = recordingSlack();
   network.use(model.handler, slack.handler);
 
-  // No Connector serves the placement yet, so the Worker decides this mention.
   await setRole("viewer");
   const firstMention = await sendSlack({
     eventType: "app_mention",
@@ -51,7 +50,6 @@ async function viewerRefusalJourney(test: TestContext): Promise<void> {
     text: REFUSAL,
   });
 
-  // The same person, as an operator, opens a Case and activates the Connector.
   await setRole("operator");
   const opened = await sendSlack({
     eventType: "app_mention",
@@ -63,7 +61,6 @@ async function viewerRefusalJourney(test: TestContext): Promise<void> {
   expect(opened).toEqual({ status: 200, durableMode: "case_accepted" });
   await expect.poll(slack.messageCount, { timeout: 15_000 }).toBe(1);
 
-  // The role falls to viewer. Now the Connector decides, in the Case's thread.
   await setRole("viewer");
   const threadMention = await sendSlack({
     eventType: "app_mention",
@@ -81,7 +78,6 @@ async function viewerRefusalJourney(test: TestContext): Promise<void> {
     thread_ts: ROOT_TS,
   });
 
-  // A plain reply may be talk between people, so the viewer gets no message.
   const plainReply = await sendSlack({
     eventType: "message",
     eventId: "EvViewer_REPLY",
@@ -91,8 +87,6 @@ async function viewerRefusalJourney(test: TestContext): Promise<void> {
   });
   expect(plainReply).toEqual({ status: 200, durableMode: "rejected" });
 
-  // The role comes back and the Case still answers. This reply also proves
-  // that the viewer's messages added no turn before it.
   await setRole("operator");
   const resumed = await sendSlack({
     eventType: "message",

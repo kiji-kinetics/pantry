@@ -5,10 +5,6 @@ import "./detail-links.css";
 
 export type DetailLink = Readonly<{ label: string; to: string }>;
 
-/**
- * The links at the foot of a record drawer. Each one opens the same record on
- * another page: the stock of an ingredient, its price, its recipe.
- */
 export function DetailLinks(
   props: Readonly<{ links: readonly DetailLink[] }>,
 ): React.ReactNode {

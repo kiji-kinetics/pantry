@@ -31,7 +31,6 @@ export async function handleOrganisationCodex(
       false,
     );
     if (!authorized.ok) return authorized.response;
-    // The request resolved this scope; the read checks its fence itself.
     const reconciled = await readOrganisationCodexConnectionAtScope({
       env,
       scope: authorized.executionScope,
@@ -83,7 +82,6 @@ export async function handleOrganisationCodexAuthorizations(
     true,
   );
   if (!authorized.ok) return authorized.response;
-  // Portal signs in with "Sign in with ChatGPT" only (Plan 74B).
   const started = await startOrganisationCodexAuthorization({
     env,
     organisationId: authorized.organisationId,
@@ -131,11 +129,6 @@ export async function handleCancelOrganisationCodexAuthorization(
     : organisationCodexError(cancelled.error);
 }
 
-/**
- * Plan 74B: the owner pastes the address of the "Sign in with ChatGPT"
- * callback page. The address holds a one-time code, so Portal sends it as a
- * secret mutation.
- */
 export async function handleCompleteOrganisationChatGptSignIn(
   request: Request,
   env: Env,

@@ -36,7 +36,6 @@ export function machineSummary(run: Run, id: StationId, time: number): string {
   return lines.join("\n");
 }
 
-/** Only what departs from a quiet station, or null when nothing does. */
 export function machineAttention(
   run: Run,
   id: StationId,
@@ -109,7 +108,6 @@ export function batchTimeline(run: Run, batch: string): Interval[] {
 
 export type DemoPreset = "morning" | "one-worker" | "breakdown";
 
-/** The inputs of a demo shift; the page runs them on the engine. */
 export function demoPreset(preset: DemoPreset): {
   settings: Settings;
   variant: ScheduleVariant;

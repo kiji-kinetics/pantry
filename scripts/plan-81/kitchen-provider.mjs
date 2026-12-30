@@ -1,8 +1,3 @@
-// Starts the Kitchen run fixture Worker (Plan 81) and answers every
-// request it sends out. The model provider is simulated here, in this
-// process: it only answers each model request with the next tool call of a
-// fixed script, built from the tool results that Pantry returned. Pantry and
-// the Portal produce every outcome that the journey checks.
 import {
   json,
   startFixtureWorker,
@@ -16,7 +11,6 @@ const [config, persistence, evidencePath] = process.argv.slice(2);
 
 const MODEL = "https://openrouter.ai/api/v1/chat/completions";
 const CONTROL = "https://kitchen-fixture.internal";
-// The journey's words. The browser journey sends RUN, then RERUN.
 const RUN =
   "Run the shift with two financier batches, then step to the next event and play it.";
 const RERUN = "Re-run the shift with the applied inputs.";
@@ -62,18 +56,13 @@ const MENU_AGAIN = "Please add the Coffee section again.";
 const MENU_ASKED =
   "Kiji Pantry asked you for approval in this chat. Ask me again after you allow it.";
 const MENU_ANSWER = "I added a Coffee section to the menu.";
-// The permission toast journey: menu editing is off, so the agent asks.
 const MENU_PERMISSION = "Turn on menu editing, then add a Coffee section.";
 
-// Agents on the canvas (Plan 40B phase 7): the agent edits the open board,
-// one edit for each request. A private chat holds each edit until the owner
-// allows it, so the journey sends each request twice.
 const BOARD_MOVE = "Move the board heading down a little.";
 const BOARD_RESIZE = "Make the board heading bigger.";
 const BOARD_ADD = "Add a note under the board heading.";
 const BOARD_WRITE = "Change the note to say until 11:00.";
 const BOARD_DONE = "I changed the board.";
-// Slice 6: the owner stops this request from the board's presence bar.
 const BOARD_STOP = "Add a long welcome note under the board heading.";
 const BOARD_STOP_TEXT =
   "Welcome to our café. Today we bake croissants, pain au chocolat and seasonal tarts every morning.";
@@ -164,7 +153,6 @@ function modelToolCall(name, args, callId) {
   ]);
 }
 
-/** The order of menu_board_edit's fields, as a model writes them. */
 const BOARD_EDIT_ORDER = [
   "kind",
   "boardId",
@@ -185,12 +173,6 @@ const PART_MS = 110;
 const LETTERS_MS = 160;
 const THINK_MS = 1_200;
 
-/**
- * A tool call whose arguments arrive in parts, as a real model streams
- * them (Plan 40B phase 7): one part for each field, a pause after the rect,
- * then the text two letters at a time. The parts are cut from the one JSON
- * text of the arguments, so they join to exactly what the model sent.
- */
 function modelToolCallInParts(name, args, callId) {
   const ordered = Object.fromEntries(
     BOARD_EDIT_ORDER.filter((key) => Object.hasOwn(args, key)).map((key) => [
@@ -296,7 +278,6 @@ function reply(answer, id) {
   return modelText(JSON.stringify({ kind: "reply", text: answer }), id);
 }
 
-/** The messages of the current turn: those after the person's request. */
 function turnMessages(body) {
   const messages = body.messages ?? [];
   let start = 0;
@@ -308,14 +289,12 @@ function turnMessages(body) {
   return messages.slice(start);
 }
 
-/** The person's request of this turn, as Pantry quotes it to the model. */
 function currentRequest(body) {
   const content = JSON.stringify(turnMessages(body)[0]?.content ?? "");
   const at = content.indexOf("Current user request");
   return at < 0 ? content : content.slice(at);
 }
 
-/** The tool calls of this turn with their results, in order. */
 function turnCalls(body) {
   const calls = [];
   const results = new Map();
@@ -328,16 +307,13 @@ function turnCalls(body) {
   return calls.map((call) => ({ ...call, result: results.get(call.id) }));
 }
 
-/** Every object inside a tool result, including JSON held in strings. */
 function* objects(value) {
   if (typeof value === "string") {
     const trimmed = value.trim();
     if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
       try {
         yield* objects(JSON.parse(trimmed));
-      } catch {
-        // Text that is not JSON holds no object.
-      }
+      } catch {}
     }
     return;
   }
@@ -350,7 +326,6 @@ function* objects(value) {
   for (const item of Object.values(value)) yield* objects(item);
 }
 
-/** The draft reference that bakery_surface_read_draft returned. */
 function draftReference(result) {
   for (const value of objects(result))
     if (
@@ -361,7 +336,6 @@ function draftReference(result) {
   throw new Error("The draft read returned no draft reference");
 }
 
-/** The step that the attached production run awaits. */
 function pendingMode(result) {
   for (const value of objects(result))
     if (typeof value.pendingOperation?.mode === "string")
@@ -369,21 +343,18 @@ function pendingMode(result) {
   throw new Error("The production run awaits no step");
 }
 
-/** The unaccepted production result that a simulation left. */
 function productionCandidate(result) {
   for (const value of objects(result))
     if (value.candidate?.kind === "production") return value.candidate;
   throw new Error("The simulation left no candidate");
 }
 
-/** True when an apply opened the operator's replacement review. */
 function reviewOpened(result) {
   for (const value of objects(result))
     if (value.replacement?.source === "preview") return true;
   return false;
 }
 
-/** The refusal of a Kitchen command, if Pantry refused it. */
 function refusal(result) {
   for (const value of objects(result))
     if (value.kind === "rejected" && typeof value.message === "string")
@@ -391,11 +362,6 @@ function refusal(result) {
   return null;
 }
 
-/**
- * The fixed script of each turn. A step names a tool and builds its
- * arguments from the earlier results of the turn. A large catalogue offers a
- * Kitchen tool after a search, as a real model sees it.
- */
 function menuEdit(fields) {
   return {
     itemId: null,
@@ -408,7 +374,6 @@ function menuEdit(fields) {
   };
 }
 
-/** The first board of a menu_board_read with its canvas rects. */
 function boardOf(result) {
   for (const value of objects(result))
     if (Array.isArray(value.boards) && value.boards[0]?.boardId)
@@ -416,7 +381,6 @@ function boardOf(result) {
   throw new Error("The board read returned no board");
 }
 
-/** The board's heading and its rect on the canvas. */
 function headingOf(result) {
   const board = boardOf(result);
   const heading = board.elements.find((element) => element.kind === "heading");
@@ -444,7 +408,6 @@ function boardEdit(fields) {
   };
 }
 
-/** The board's note and its text. */
 function noteOf(result) {
   const board = boardOf(result);
   const note = board.elements.find(
@@ -454,12 +417,10 @@ function noteOf(result) {
   return { boardId: board.boardId, elementId: note.id };
 }
 
-/** A turn that reads the board, then makes one edit. */
 function boardScript(request, turn, edit) {
   return {
     request,
     turn,
-    // A held step ends the turn: the model does not try it again.
     endWhenStopped: true,
     answer: (calls) =>
       calls.some((call) =>
@@ -478,7 +439,6 @@ function boardScript(request, turn, edit) {
   };
 }
 
-/** The agent reads the draft on the page, then runs the shift from it. */
 const RUN_FROM_DRAFT = [
   { tool: "bakery_surface_read_draft", args: () => ({}) },
   {
@@ -555,7 +515,6 @@ const SCRIPTS = [
   {
     request: MENU_PERMISSION,
     turn: "menu-permission",
-    // The run pauses on the request; the resume runs the step again.
     pauseAfter: 1,
     pauseAnswer:
       "I asked for menu editing. The request continues here after you allow it.",
@@ -637,16 +596,12 @@ const SCRIPTS = [
     turn: "rerun",
     steps: RUN_FROM_DRAFT,
   },
-  // As the real model did on 2026-11-02: it runs, then answers in prose. Prose
-  // is the answer.
   {
     request: IN_PROSE,
     turn: "in-prose",
     prose: PROSE_ANSWER,
     steps: RUN_FROM_DRAFT,
   },
-  // An invalid action makes the chat ask again in a second step of the same
-  // request. The model reads the draft again in that step.
   {
     request: OBSERVED,
     turn: "observed",
@@ -654,16 +609,12 @@ const SCRIPTS = [
     answer: OBSERVED_ANSWER,
     steps: RUN_FROM_DRAFT,
   },
-  // The model waits for the journey here, so that the owner changes the draft
-  // after the agent read it and before the run reaches the page.
   {
     request: WHILE_EDITED,
     turn: "while-edited",
     hold: true,
     steps: RUN_FROM_DRAFT,
   },
-  // The model waits while the journey queues a second message. That message
-  // was sent before this run changed the draft.
   {
     request: QUEUE_FIRST,
     turn: "queue-first",
@@ -790,7 +741,6 @@ const SCRIPTS = [
   },
 ];
 
-/** The model waits until the journey releases it. */
 function holdModel() {
   return new Promise((resolve) => {
     state.holding = true;
@@ -898,7 +848,6 @@ async function model(request) {
     record();
     return modelToolCall("tool_search", { query: step.tool, limit: 8 }, id);
   }
-  // It waits before the run: the read of the draft came first.
   if (
     script.hold === true &&
     step === script.steps.at(-1) &&
@@ -924,7 +873,6 @@ async function model(request) {
   return modelToolCall(step.tool, args, id);
 }
 
-/** The journey's own request: what the model was asked. */
 function control(request, url) {
   if (request.method === "GET" && url.pathname === "/state") {
     record();

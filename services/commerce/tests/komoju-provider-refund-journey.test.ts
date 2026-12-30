@@ -1,15 +1,3 @@
-// Plan 98 Slice 3, a refund that only KOMOJU can make, on a fake KOMOJU that
-// only answers and records calls (`fake-komoju.ts`), with Platform stopped.
-//
-// A buyer pays two tins at Lawson. KOMOJU refunds konbini only by hand in its
-// dashboard, so staff refund there and record it in Commerce with KOMOJU's
-// refund id: the order becomes partly refunded. The same id again, under
-// another key, changes nothing and answers the first record. A second refund
-// id records the rest: the payment is refunded in full. A card order of the
-// same café cannot take such a record. Commerce calls KOMOJU for none of it.
-//
-// Set KOMOJU_PROVIDER_REFUND_ARTIFACT_DIR to keep the evidence; it repeats
-// byte for byte.
 import { expect, it } from "vitest";
 
 import { clientInput } from "./command-input.ts";
@@ -64,7 +52,6 @@ it(
       const total = payment.amount.amountMinor;
       const callsBefore = komoju.calls.length;
 
-      // Staff refund ¥500 in KOMOJU's dashboard and record it.
       const first = await required(
         backend.admin.recordProviderRefund(
           clientInput(
@@ -85,8 +72,6 @@ it(
       });
       expect(providerReferences(cafe)).toEqual(["provider:rf_komoju_1"]);
 
-      // The same KOMOJU refund again, under another key: nothing changes,
-      // and the answer is the first record's.
       const before = await sales(cafe);
       const repeat = await required(
         backend.admin.recordProviderRefund(
@@ -104,7 +89,6 @@ it(
       expect(await sales(cafe)).toEqual(before);
       expect(providerReferences(cafe)).toEqual(["provider:rf_komoju_1"]);
 
-      // The rest, with KOMOJU's second refund id.
       const rest = await required(
         backend.admin.recordProviderRefund(
           clientInput(
@@ -135,7 +119,6 @@ it(
         komojuCalls: 0,
       };
 
-      // A card payment: KOMOJU refunds it through its API, so no record.
       const card = await quoteTins(cafe, "jiro", 1);
       await readySession(
         startPayment(cafe, card.buyer, card.checkout, "jiro_card", "card"),
@@ -187,7 +170,6 @@ it(
   },
 );
 
-/** What staff see of an order's refunds: each adjustment and the payment. */
 async function refundState(cafe: KomojuCafe, orderId: string) {
   const current = await sales(cafe);
   const order = current.orders.find((item) => item.id === orderId);
@@ -208,7 +190,6 @@ async function refundState(cafe: KomojuCafe, orderId: string) {
   };
 }
 
-/** The provider references of the café's succeeded refunds. */
 function providerReferences(cafe: KomojuCafe): readonly string[] {
   return cafe.backend.database
     .prepare(

@@ -4,7 +4,6 @@ import type { SupplierPayoutExecutionPlan } from "./records/supplier-payout-plan
 
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 
-/** Exact UTF-8 fields, each prefixed by its eight-byte big-endian byte count. */
 export function encodeSupplierPayoutEconomics(
   plan: SupplierPayoutExecutionPlan,
 ): Uint8Array {

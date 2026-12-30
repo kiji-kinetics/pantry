@@ -67,7 +67,6 @@ type ProviderCleanupMetadata = {
 
 export async function removeIntegrationAccount(input: {
   readonly db: OrganisationDatabase;
-  // The global directory, which holds the Slack connection records.
   readonly directory: GlobalDatabase;
   readonly organisationId: OrganisationId;
   readonly integrationAccountId: IntegrationAccountId;
@@ -89,11 +88,6 @@ export async function removeIntegrationAccount(input: {
   if (account.value.lifecycle.kind !== "disabled") {
     return { ok: false, error: { code: "integration_account_not_disabled" } };
   }
-  // The default flag protects providers where one account is *the* one used, so
-  // removing it would leave the rest without a target. A mailbox is never
-  // resolved that way — it is always addressed explicitly — so refusing here
-  // would strand an organisation whose only mailbox happens to hold the flag, with no
-  // second account to hand it to.
   if (
     account.value.isDefaultForProvider &&
     account.value.accountKind !== "mailbox"
@@ -303,8 +297,6 @@ export async function removeIntegrationAccount(input: {
     }),
   );
   await session.batch(statements);
-  // The account's directory record follows the removal. It is already
-  // disabled, so it routes nothing if this statement has to be repeated.
   if (sharedSlackInstallation)
     await revokeDisabledSlackOrganisationConnection(input.directory, {
       organisationId: input.organisationId,

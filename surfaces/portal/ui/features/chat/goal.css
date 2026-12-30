@@ -1,4 +1,3 @@
-/* Goal bar: a quiet strip tucked behind the top edge of the composer. */
 .chat-goal-bar {
   display: flex;
   align-items: center;
@@ -70,7 +69,6 @@
   font-size: 13px;
 }
 
-/* Goal editor: a side sheet on the inline end of the window. */
 .chat-thread > .chat-goal-drawer.chat-goal-drawer {
   position: fixed;
   inset: 0 0 0 auto;

@@ -40,16 +40,6 @@ declare module "vitest" {
 const MERCHANT = "merchant_paid_receipt_outbox";
 const OPERATOR = "Bearer commerce-e2e-token";
 
-/**
- * Refactor 15, refactor 12. The café's Slack connection is disabled while two
- * customers pay on the QR order page. Pantry's feed still reads every event of
- * the shop: Commerce counts Pantry as caught up, staff see both orders in the
- * queue, and each Slack receipt waits as `failed` with its reason. When Slack
- * works again, the retry pass of the schedule posts each receipt once; a
- * second pass and a replay of the feed post nothing more. The old feed
- * stopped at the first receipt and left every later event of the shop unread.
- * The queue page reads Commerce itself, so it shows both orders either way.
- */
 it(
   "applies two paid orders while Slack is disabled, and sends each held receipt once when Slack works again",
   { timeout: 240_000 },
@@ -79,7 +69,6 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
   );
   if (!integrationAccountId.ok) throw new Error("Invalid Slack account");
 
-  // 1. The café's Slack connection is disabled. Two customers pay.
   await disableSlackOrganisationConnection(env.DB, {
     organisationId: ORGANISATION_ID,
     integrationAccountId: integrationAccountId.value,
@@ -88,7 +77,6 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
   const first = await placeCafeOrder(MERCHANT, ["item_taro"]);
   const second = await placeCafeOrder(MERCHANT, ["item_cookie"]);
 
-  // 2. The feed reads every event of the shop, and staff see both orders.
   const paidAt = Date.now();
   const drained = await drainCommerceFeed(ORGANISATION_ID, { now: paidAt });
   const unread = await eventsAfter((await feedConsumer()).cursor);
@@ -105,11 +93,8 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
     rejected: 0,
   });
 
-  // 3. No receipt reached Slack. Each waits as failed, with its reason.
   expect(slack.messages).toEqual([]);
   const held = await receipts();
-  // The receipt names the order by its canonical id, which ends in the
-  // order id of the QR order page.
   expect(
     held.map((receipt) => receipt.orderId.split(":").at(-1)).sort(),
   ).toEqual([first, second].sort());
@@ -122,7 +107,6 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
       ),
     });
 
-  // 4. Slack works again. The retry pass posts each receipt once.
   await reconnectSlack(integrationAccountId.value);
   const retryAt = paidAt + 2 * 60_000;
   await runScheduledPaidReceiptDelivery(env, retryAt);
@@ -138,7 +122,6 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
   const sent = await receipts();
   expect(sent.map((receipt) => receipt.state)).toEqual(["sent", "sent"]);
 
-  // 5. A second pass and a replay of the feed post nothing more.
   await runScheduledPaidReceiptDelivery(env, retryAt + 20 * 60_000);
   expect(
     await drainCommerceFeed(ORGANISATION_ID, { now: retryAt + 20 * 60_000 }),
@@ -160,7 +143,6 @@ async function paidReceiptOutboxJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** Pantry's place in the shop's event feed, as Commerce stores it. */
 async function feedConsumer(): Promise<{ cursor: string }> {
   const response = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${MERCHANT}/feed-consumers/pantry`,
@@ -172,7 +154,6 @@ async function feedConsumer(): Promise<{ cursor: string }> {
   return { cursor: body.cursor };
 }
 
-/** The cursors of the shop's events after `after`. */
 async function eventsAfter(after: string): Promise<string[]> {
   const response = await env.COMMERCE.fetch(
     `http://commerce.test/v1/admin/merchants/${MERCHANT}/events?after=${encodeURIComponent(after)}&limit=200`,

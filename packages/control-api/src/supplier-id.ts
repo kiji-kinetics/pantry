@@ -1,12 +1,3 @@
-/**
- * The entity plane needs a stable identifier; nobody should have to invent one.
- * The supplier's own name becomes it, or null with no letter or number.
- *
- * A name in Latin letters is its own words: "Kyoto Mill" is `kyoto-mill`. A
- * name with letters of another script, such as 山田製粉, keeps its Latin
- * words and gets eight characters that stand for the whole name, so two such
- * names do not get one id.
- */
 export function supplierIdFromName(displayName: string): string | null {
   const slug = displayName
     .toLocaleLowerCase()
@@ -20,7 +11,6 @@ export function supplierIdFromName(displayName: string): string | null {
     : `${slug.slice(0, 55)}-${mark}`;
 }
 
-/** A letter that is not a Latin one: the slug has no place for it. */
 function hasOtherScript(name: string): boolean {
   for (const character of name)
     if (/\p{L}/u.test(character) && !/\p{Script=Latin}/u.test(character))
@@ -28,7 +18,6 @@ function hasOtherScript(name: string): boolean {
   return false;
 }
 
-/** Eight characters for one name, in each width and case of its letters. */
 function nameMark(name: string): string {
   let hash = 0x811c9dc5;
   for (const character of name.normalize("NFKC").trim().toLowerCase()) {
@@ -38,7 +27,6 @@ function nameMark(name: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
-/** The refusal of a supplier's invoice registration number. */
 export const INVOICE_REGISTRATION_NUMBER_INVALID =
   "invoice_registration_number_invalid" as const;
 
@@ -46,17 +34,8 @@ type InvoiceRegistrationNumberResult =
   | Readonly<{ ok: true; value: string | null }>
   | Readonly<{ ok: false; error: typeof INVOICE_REGISTRATION_NUMBER_INVALID }>;
 
-// The hyphen, the dashes, the minus sign and the long vowel mark that a
-// Japanese keyboard gives for a hyphen.
 const NUMBER_SEPARATORS = /[-\s‐-―−ーｰ]/gu;
 
-/**
- * A supplier's qualified-invoice registration number (適格請求書発行事業者
- * 登録番号) in its plain form, "T" and 13 digits. It takes full-width
- * characters, a lower-case "t", spaces and hyphens, as people copy the number
- * from an invoice. An empty text or null clears the number. This checks the
- * form only: it does not ask the National Tax Agency if the number exists.
- */
 export function normalizeInvoiceRegistrationNumber(
   raw: unknown,
 ): InvoiceRegistrationNumberResult {

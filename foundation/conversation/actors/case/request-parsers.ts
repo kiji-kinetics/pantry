@@ -287,7 +287,6 @@ export function commerceMutationMatchesProposal(
         equal(proposal.requestAuthority, execution.execution.requestAuthority)
       );
     case "slack_approver":
-      // A Slack approver approves a proposal; it never makes one.
       return false;
     default:
       return assertNever(execution);

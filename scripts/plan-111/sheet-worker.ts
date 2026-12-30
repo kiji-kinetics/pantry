@@ -1,7 +1,3 @@
-// The Worker that the sheet multiplayer journeys run against (Plan 111).
-// Every /v1 request uses production routing. The /test routes build the
-// fixture and sign a person in, which a browser cannot do on its own. The
-// ledger engine of the Books is its own local Worker (`sheet-provider.mjs`).
 import gateway from "../../workers/platform/src/integration-gateway";
 import { postManualEntry, setUpBooks } from "../../areas/books/server/books";
 import { supplierPayable } from "../../areas/books/server/bills";
@@ -66,11 +62,6 @@ export default {
   },
 };
 
-/**
- * A new revision of a recipe, as a save tells the room of the Recipes page.
- * The Recipes preview keeps its recipes in each page, so a journey sends the
- * signal of a save here.
- */
 async function recipeChanged(
   env: Env,
   params: URLSearchParams,
@@ -88,7 +79,6 @@ async function recipeChanged(
   return new Response(null, { status: 204 });
 }
 
-/** An active Organisation of the fixture people, with its policy published. */
 async function activeOrganisation(
   env: Env,
   name: string,
@@ -119,12 +109,6 @@ async function activeOrganisation(
   return admitted;
 }
 
-/**
- * One active Organisation with an owner ("Owner"), a second administrator
- * ("Other") and a viewer ("Member"), who reads a sheet and edits nothing;
- * and a second one of the same owner whose books are not set up, for the
- * setup form.
- */
 async function seed(env: Env) {
   const now = Date.now();
   const { organisationId, owner, other, member } = await activeOrganisation(
@@ -178,11 +162,6 @@ async function booksScope(env: Env, organisationId: string) {
   };
 }
 
-/**
- * An open bill of a supplier in April 2026 (the bills to pay of the Accounts
- * sheet), and a bank account with an April statement (its lines on the
- * Close sheet). Each goes through the code that the routes call.
- */
 async function seedBillAndStatement(
   books: Awaited<ReturnType<typeof booksScope>>,
   userId: string,
@@ -240,10 +219,6 @@ async function seedBillAndStatement(
     throw new Error(`The statement was not read: ${upload.value.outcome}`);
 }
 
-/**
- * Posts `count` entries of `date` (default today), as a day close posts its
- * entries: each tells the open Books pages of the change, as a route does.
- */
 async function postEntries(
   env: Env,
   organisationId: string,

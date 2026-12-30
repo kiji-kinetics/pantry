@@ -11,7 +11,6 @@ export type MenuBoardSocketRoute = Readonly<{
   boardId: string;
 }>;
 
-/** The board's shared draft socket, which the Organisation Actor serves. */
 export function matchMenuBoardSocketRoute(
   pathname: string,
 ): MenuBoardSocketRoute | null {

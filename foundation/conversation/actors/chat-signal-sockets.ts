@@ -15,27 +15,17 @@ import {
   sendSignal,
 } from "@kiji-kinetics/agent/actors/session-signal-sockets";
 
-/** An open canvas page: a socket of a canvas room, with its canvas and user. */
 type CanvasPage = Readonly<{
   socket: WebSocket;
   documentId: string;
   userId: UserId;
 }>;
 
-/**
- * The canvas pages of the Organisation actor, which the Kitchen owns. The
- * actor gives them, so that a chat of a canvas reaches its canvas pages.
- */
 export type CanvasChatPages = Readonly<{
   open(ctx: DurableObjectState): readonly CanvasPage[];
   signal(pages: readonly CanvasPage[]): void;
 }>;
 
-/**
- * The chat signal sockets of an Organisation: one for each open chat page.
- * A socket carries only signals (`ChatSignal`); the page reads the changed
- * state through the checked chat routes.
- */
 export const CHAT_SIGNAL_SOCKETS = new SessionSignalSockets({
   kind: "chat_signals",
   userTag: "chat_user",
@@ -47,13 +37,6 @@ export const CHAT_SIGNAL_SOCKETS = new SessionSignalSockets({
   },
 });
 
-/**
- * Sends the signal to the open pages that `target` names. A conversation's
- * signal goes only to the users whom the visibility query allows; the query
- * runs only while such pages are open. A canvas chat belongs to its canvas:
- * its signal goes as a canvas frame to that canvas's room sockets, and to no
- * chat page.
- */
 export async function sendChatSignal(
   ctx: DurableObjectState,
   organisationId: OrganisationId,
@@ -104,10 +87,6 @@ export async function sendChatSignal(
   }
 }
 
-/**
- * Of `users`, the ones who may see the conversation, and the canvas that the
- * conversation belongs to, or `null` for a chat of the chat pages.
- */
 type ConversationAudience = Readonly<{
   users: ReadonlySet<UserId>;
   canvasDocumentId: string | null;
@@ -138,7 +117,6 @@ async function conversationAudience(
   let canvasDocumentId: string | null = null;
   for (const row of rows.results) {
     if (row.access_kind === "workspace_canvas") {
-      // A canvas chat without its canvas reaches no page.
       if (typeof row.canvas_document_id !== "string")
         return { users: new Set(), canvasDocumentId: null };
       canvasDocumentId = row.canvas_document_id;

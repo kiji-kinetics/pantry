@@ -25,7 +25,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 const SYNC_RETRY_LIMIT = 3;
 
-/** Why the shared plan stopped, as the plan's page says it. */
 const FAILURE_MESSAGES = defineMessages({
   en: {
     accessEnded: "Your access to this plan has ended.",
@@ -57,7 +56,6 @@ const FAILURE_MESSAGES = defineMessages({
 type ProductionPlanPresence = DocumentParticipant<ProductionPlanSelection>;
 
 export type ProductionPlanView = Readonly<{
-  /** Draft quantity by request id. */
   lines: ReadonlyMap<string, string>;
   participants: readonly ProductionPlanPresence[];
   agents: readonly CollaborationAgentActivity[];
@@ -68,10 +66,6 @@ export type ProductionPlanView = Readonly<{
     | Readonly<{ kind: "failed"; message: string; recovery: "retry" | "none" }>
   >;
 
-/**
- * Plan 40D: the shared production plan of one location. Each person's
- * quantity change reaches the other open pages; "Accept plan" applies them.
- */
 export class ProductionPlanClient {
   readonly #client: DocumentClient<
     ProductionPlanDoc,
@@ -125,13 +119,11 @@ export class ProductionPlanClient {
     this.#client.retry();
   }
 
-  /** The line that this person works on, shown to the others. */
   select(requestId: string | null): void {
     this.#selection = requestId === null ? null : { requestId };
     this.#client.sendPresence(this.#selection);
   }
 
-  /** Returns false when the quantity is not a valid plan quantity. */
   setQuantity(requestId: string, quantity: string): boolean {
     const result = this.#client.replica.setQuantity(requestId, quantity);
     if (!result.ok && result.error.code === "quantity_invalid") {
@@ -141,7 +133,6 @@ export class ProductionPlanClient {
     return true;
   }
 
-  /** Removes lines whose requests left `requested`. */
   clear(requestIds: readonly string[]): void {
     this.#client.edit(this.#client.replica.clear(requestIds));
   }

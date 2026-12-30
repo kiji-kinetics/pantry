@@ -8,10 +8,6 @@ import { INBOX_TEXTS } from "@kiji-kinetics/control-api/texts/inbox";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import "./claim-trace.css";
 
-/**
- * The words of a draft's sources. A caller passes the Portal's language: a
- * contract reads no Portal state.
- */
 const SOURCE_TEXT = defineMessages({
   en: {
     citesNone: "This draft uses none of your records.",
@@ -19,7 +15,6 @@ const SOURCE_TEXT = defineMessages({
     kind: {
       order: "Order",
       purchase_request: "Purchase request",
-      // The Portal names the page of memories "Knowledge".
       memory: "Memory",
     } satisfies Record<MailReplySourceRecord["kind"], string>,
     open: {
@@ -44,7 +39,6 @@ const SOURCE_TEXT = defineMessages({
   },
 });
 
-/** The pages that a source's record opens. */
 export type MailSourceLinks = Readonly<{
   orderHref: (orderId: string) => string;
   supplierHref: (supplierId: string) => string;
@@ -53,15 +47,11 @@ export type MailSourceLinks = Readonly<{
 
 type Segment = Readonly<{
   text: string;
-  /** The sources whose words include this run. */
   numbers: readonly number[];
-  /** The sources whose words end with this run. */
   ends: readonly number[];
-  /** The claim with no source that holds this run, if any. */
   unsourced: string | null;
 }>;
 
-/** A sentence of the draft with a detail that no record supports. */
 type UnsourcedRun = Readonly<{
   key: string;
   start: number;
@@ -73,17 +63,10 @@ type DraftBodyProps = Readonly<{
   sources: readonly MailReplySource[];
   active: number | null;
   showNumbers: boolean;
-  /** Sentences with a detail that no record supports. */
   unsourced?: readonly UnsourcedRun[];
-  /** The claim with no source that is in focus. */
   activeUnsourced?: string | null;
 }>;
 
-/**
- * The draft body, with each run of words that a record supports underlined.
- * The words of the active source are marked. Each run's source numbers show
- * only while the sources are open.
- */
 export function MailDraftBody(props: DraftBodyProps): React.ReactNode {
   return (
     <div className="mail-draft-body">
@@ -92,7 +75,6 @@ export function MailDraftBody(props: DraftBodyProps): React.ReactNode {
   );
 }
 
-/** The marked text of a draft body, for a caller that owns the frame. */
 export function DraftBodyMarks(props: DraftBodyProps): React.ReactNode {
   return (
     <>
@@ -139,17 +121,12 @@ export function DraftBodyMarks(props: DraftBodyProps): React.ReactNode {
   );
 }
 
-/**
- * The records the agent checked. Pointing at a source, or moving focus into
- * it, marks its words in the draft.
- */
 export function MailDraftSources(
   props: Readonly<{
     sources: readonly MailReplySource[];
     active: number | null;
     links: MailSourceLinks;
     onActive: (number: number | null) => void;
-    /** The caller passes `useLanguage()`. */
     language: Language;
   }>,
 ): React.ReactNode {
@@ -203,7 +180,6 @@ export function MailDraftSources(
   );
 }
 
-/** Splits the body where any span starts or ends. */
 function draftSegments(
   body: string,
   sources: readonly MailReplySource[],

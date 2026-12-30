@@ -9,15 +9,10 @@ import { defineToolFamily, jsonSchema } from "@kiji-kinetics/agent-tools/define-
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
-/**
- * A Slack draft the model can correct, such as one for a channel that is not
- * connected. Its message reaches the model, so it names no channel or account.
- */
 export class SlackDraftRequestError extends ToolRequestError {}
 
 export type HarnessSlackMessagePropose = Readonly<{
   readonly accountRef: IntegrationAccountReference;
-  /** A connected channel's name or ID; null lets the person choose. */
   readonly channel: string | null;
   readonly text: string;
 }>;
@@ -26,7 +21,6 @@ export type HarnessSlackMessageProposalReceipt = Readonly<{
   readonly kind: "proposed";
   readonly proposalId: string;
   readonly version: number;
-  /** The connected channel the draft points to, or null until a person picks one. */
   readonly channel: string | null;
 }>;
 
@@ -34,7 +28,6 @@ type SlackMessagePropose = (
   request: HarnessSlackMessagePropose,
 ) => Promise<PreparedEffect>;
 
-/** What a turn gives to the Slack message tool. */
 export type SlackToolServices = {
   readonly proposeSlackMessage: SlackMessagePropose;
 };

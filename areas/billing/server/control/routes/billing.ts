@@ -17,12 +17,6 @@ import {
 } from "../../payments/purchase";
 import { readBillingView } from "../../views/billing-view";
 
-/**
- * Settings › Billing (BIL-01). The owner and an admin read the billing state
- * (`billing.account.read`). Only the owner buys a plan and opens the Stripe
- * Customer Portal. An admin buys credits with the right
- * `billing.account.manage`, which the owner gives on the Access page.
- */
 export type BillingRoute = Readonly<{
   kind: "billing";
   organisationIdRaw: string;
@@ -32,7 +26,6 @@ export type BillingRoute = Readonly<{
 const BILLING_PATH =
   /^\/v1\/control\/organisations\/([^/]+)\/billing(?:\/(checkout|portal|purchase))?$/u;
 
-/** A Portal address, which Stripe returns the owner to. */
 const RETURN_PATH = /^\/portal\/[A-Za-z0-9/_?=&.-]{0,500}$/u;
 
 export function matchBillingRoute(pathname: string): BillingRoute | null {
@@ -85,8 +78,6 @@ export async function handleBillingRoute(
     }
   }
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  // The role check hides the route from a member who may not use it. Credits
-  // are also for an admin with the right, so that check comes with the body.
   const authorized = await authorizeOrganisationRequest(
     request,
     env,

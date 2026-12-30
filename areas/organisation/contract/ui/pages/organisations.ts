@@ -5,7 +5,6 @@ import type {
   OrganisationOnboardingLifecycle,
 } from "@kiji-kinetics/contracts";
 
-/** The logo calls of the Logos dialog. */
 export type LogoActions = Readonly<{
   set: (
     organisationId: string,
@@ -20,7 +19,6 @@ export type OrganisationWorkspaceListItem = {
   readonly workspaceHandle: string;
   readonly name: string;
   readonly createdAt: number;
-  /** The SHA-256 of the workspace's logo, or null for the colour tile. */
   readonly logo: string | null;
 };
 
@@ -32,7 +30,6 @@ export type OrganisationListItem = {
   readonly plan: string;
   readonly lifecycle: OrganisationOnboardingLifecycle["kind"];
   readonly configurationVersion: number;
-  /** The SHA-256 of the organisation's logo, or null for the colour tile. */
   readonly organisationLogo: string | null;
   readonly workspaces: readonly OrganisationWorkspaceListItem[];
 };
@@ -45,7 +42,6 @@ type WorkspaceSupportCase = {
   readonly projectionRevision: number;
 };
 
-/** The operator tools of a support admin on the Organisations page. */
 export type WorkspaceSupportTools = {
   readonly busy: boolean;
   readonly error: string | null;
@@ -62,13 +58,7 @@ export type OrganisationActions = {
   readonly archive: (organisation: OrganisationListItem) => Promise<void>;
   readonly restore: (organisation: OrganisationListItem) => Promise<void>;
   readonly delete: (organisation: OrganisationListItem) => Promise<void>;
-  /** The logo calls; the control API when absent. A preview gives its own. */
   readonly logos?: LogoActions;
-  /**
-   * The archive of the books in the delete dialog (Plan 110 phase 4): the
-   * Portal fills it with the Books part, so this area imports no Books file.
-   * It calls `onReady(true)` when nothing of the books holds the delete.
-   */
   readonly booksArchive?: (props: BooksArchiveSlotProps) => React.ReactNode;
 };
 
@@ -78,30 +68,21 @@ export type BooksArchiveSlotProps = Readonly<{
   onReady: (ready: boolean) => void;
 }>;
 
-/** Where the account setup leads once the organisation is in the list. */
 export type AccountSetupListing =
   | Readonly<{
       kind: "listed";
       organisationHandle: string;
-      /** The first workspace, for the link to Settings › Jev. */
       workspaceHandle: string | null;
     }>
   | Readonly<{ kind: "missing" }>;
 
-/** The last page that the person opened in one of their workspaces. */
 export type ResumeLink = Readonly<{
   workspaceName: string;
   pageName: string;
   href: string;
-  /** When the person opened it. */
   at: number;
 }>;
 
-/**
- * How the Organisations page reads its rows: the first read when it opens,
- * or a refresh after a change on the page.
- */
 export type OrganisationsLoad = "initial" | "refresh";
 
-/** The demo shop, which a link loads in the tab. */
 export type ExampleShop = Readonly<{ name: string; href: string }>;

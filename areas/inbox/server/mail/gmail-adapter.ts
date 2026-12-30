@@ -10,13 +10,6 @@ import type {
   MailInboxThreadMessage,
 } from "@kiji-kinetics/control-api";
 
-/**
- * Stateless trusted Gmail adapter. Every call takes an already resolved
- * access token and an injected fetcher, performs exactly one bounded Gmail
- * API operation, and returns typed metadata. The adapter owns no cursor or
- * lifecycle state, and nothing here persists message content.
- */
-
 const GMAIL_BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 const GMAIL_UPLOAD_BASE =
   "https://gmail.googleapis.com/upload/gmail/v1/users/me";
@@ -50,10 +43,6 @@ export type GmailHistoryMessage = {
   readonly historyId: string;
 };
 
-/**
- * How a message came into the Inbox in a history read: Gmail delivered it
- * there, or a person moved it there out of Spam with "Not spam".
- */
 export type GmailInboxEntry = "delivered" | "rescued_from_spam";
 
 type GmailInboxAddition = GmailHistoryMessage & {
@@ -62,11 +51,6 @@ type GmailInboxAddition = GmailHistoryMessage & {
 
 export type GmailHistoryPage = {
   readonly messages: readonly GmailInboxAddition[];
-  /**
-   * The history id that the read reached. After the last page it is the
-   * mailbox's current history id. When the page limit stopped the read, it is
-   * the id of the last record read, and the next read starts after it.
-   */
   readonly latestHistoryId: string;
   readonly truncated: boolean;
 };
@@ -77,11 +61,8 @@ export type GmailMessageMetadata = {
   readonly sizeEstimate: number;
   readonly labelIds: readonly string[];
   readonly internalDate: number;
-  /** The From header as Gmail returned it, or null when the message has none. */
   readonly from: string | null;
-  /** The Reply-To header as Gmail returned it, or null when it has none. */
   readonly replyTo: string | null;
-  /** The Subject header, which names the Case it admits to. */
   readonly subject: string | null;
 };
 
@@ -146,30 +127,12 @@ export async function gmailStopWatch(
   return { ok: true, value: null };
 }
 
-/** The history types that can bring a message into the Inbox. */
 const INBOX_HISTORY_TYPES = [
   "messageAdded",
   "labelAdded",
   "labelRemoved",
 ] as const;
 
-/**
- * Lists the messages that came into the Inbox after startHistoryId, bounded
- * to MAX_HISTORY_PAGES. A 404 means Gmail expired the cursor; the caller must
- * degrade to a new activation floor rather than guessing at an import.
- *
- * A message comes into the Inbox in two ways. Gmail delivers it there
- * (`messagesAdded`), or a person presses "Not spam" on it. That press is one
- * label change on the message: INBOX added and SPAM removed. Only that pair,
- * on the same message, names a rescue. INBOX added alone is a person moving
- * mail that was never in Spam back to the Inbox (unarchive, "Move to Inbox"),
- * and it names nothing.
- *
- * Gmail writes the label changes of one action into one history record, but
- * the API reference does not promise it. So the pair counts when its two
- * changes come from any records of the same read. A pair that two reads
- * split is missed: the mail is then not answered, and never answered wrongly.
- */
 export async function gmailListInboxAdditions(
   input: Readonly<{
     accessToken: string;
@@ -183,7 +146,6 @@ export async function gmailListInboxAdditions(
     spamRemoved: new Map(),
   };
   let latestHistoryId = input.startHistoryId;
-  // The last record read. A read that the page limit stops ends there.
   let readThrough = input.startHistoryId;
   let pageToken: string | null = null;
   for (let page = 0; page < MAX_HISTORY_PAGES; page += 1) {
@@ -243,7 +205,6 @@ export async function gmailListInboxAdditions(
 type InboxHistoryChanges = {
   readonly delivered: Map<string, GmailHistoryMessage>;
   readonly inboxAdded: Map<string, GmailHistoryMessage>;
-  /** The record that removed SPAM, by message id. */
   readonly spamRemoved: Map<string, string>;
 };
 
@@ -291,11 +252,6 @@ function collectInboxHistoryChanges(
   }
 }
 
-/**
- * The delivered messages, then the messages rescued from Spam. A message
- * that Gmail delivered in the same read counts as delivered. A rescue is
- * named by the later of its two records.
- */
 function inboxAdditions(
   changes: InboxHistoryChanges,
 ): readonly GmailInboxAddition[] {
@@ -318,7 +274,6 @@ function inboxAdditions(
   return additions;
 }
 
-/** The message of a label change, when the change names the label. */
 function labelChangeMessage(
   change: unknown,
   label: string,
@@ -419,8 +374,6 @@ export async function gmailGetMessageMetadata(
   const url = new URL(
     `${GMAIL_BASE}/messages/${encodeURIComponent(input.messageId)}`,
   );
-  // Metadata with the headers that say who sent the message, where a reply
-  // goes and what it is about. No body or other header is read.
   url.searchParams.set("format", "metadata");
   url.searchParams.append("metadataHeaders", "From");
   url.searchParams.append("metadataHeaders", "Reply-To");
@@ -515,8 +468,6 @@ async function gmailFetch(
   url: string,
   init: RequestInit,
 ): Promise<Result<Response, GmailApiError>> {
-  // The body is read inside the deadline, which then ends: a pending timer
-  // would keep the calling Actor in memory.
   const deadline = new RequestDeadline(GMAIL_API_TIMEOUT_MS);
   let response: Response;
   try {
@@ -588,19 +539,9 @@ export function compareGmailHistoryIds(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-/**
- * Exact-message content read for an admitted Case. The decoded plain-text
- * body and attachment inventory exist only in the returned value; callers
- * hold them in turn-scoped memory and never persist them.
- */
 export type GmailMessageContent = {
   readonly messageId: string;
   readonly threadId: string;
-  /**
-   * When Gmail received the message (`internalDate`), if Gmail gave it. The
-   * `Date` header is the sender's own text, so a date of the books comes
-   * from this.
-   */
   readonly receivedAt?: number;
   readonly headers: GmailMessageHeaders;
   readonly bodyText: string;
@@ -613,10 +554,6 @@ export type GmailMailboxSearchResult = {
   readonly truncated: boolean;
 };
 
-/**
- * Searches one connected mailbox and exact-hydrates a small result page.
- * Gmail owns query semantics; Pantry bounds both the query and returned content.
- */
 export async function gmailSearchMessages(
   input: Readonly<{
     accessToken: string;
@@ -667,10 +604,6 @@ export async function gmailSearchMessages(
   };
 }
 
-/**
- * The Gmail labels that a person browses in the Inbox. The agent reads only
- * INBOX mail; SPAM is listed for the person and never read by the agent.
- */
 export type GmailBrowseLabel = "INBOX" | "SPAM";
 
 export async function gmailBrowseInbox(
@@ -692,7 +625,6 @@ export async function gmailBrowseInbox(
 > {
   const url = new URL(`${GMAIL_BASE}/messages`);
   url.searchParams.set("labelIds", input.label);
-  // Gmail leaves Spam out of a list unless the request asks for it.
   if (input.label === "SPAM") url.searchParams.set("includeSpamTrash", "true");
   url.searchParams.set("maxResults", "20");
   if (input.query.length > 0) url.searchParams.set("q", input.query);
@@ -733,7 +665,6 @@ export async function gmailReadInboxReferences(
   }>,
 ): Promise<Result<readonly MailInboxMessage[], GmailApiError>> {
   if (input.references.length > 20) return invalidInboxResponse();
-  // The reads run together: one at a time, a page of 20 took seconds.
   const reads = await Promise.all(
     input.references.map(readInboxReference.bind(null, input)),
   );
@@ -745,7 +676,6 @@ export async function gmailReadInboxReferences(
   return { ok: true, value: messages };
 }
 
-/** One listed message, or null when Gmail no longer holds it under the label. */
 async function readInboxReference(
   input: Readonly<{
     accessToken: string;
@@ -824,11 +754,6 @@ export async function gmailReadInboxThread(
   return { ok: true, value: messages };
 }
 
-/**
- * The headers of the newest message of a thread that the mailbox did not
- * write. Gmail labels the mailbox's own mail SENT and its drafts DRAFT. Null
- * when Gmail holds no such message or no such thread.
- */
 export async function gmailReadThreadHeadline(
   input: Readonly<{
     accessToken: string;
@@ -1157,10 +1082,6 @@ export async function gmailDeleteDraft(
     : response;
 }
 
-/**
- * Gmail's JSON send takes a few megabytes. A larger message, such as a reply
- * with files, goes to the upload endpoint as the message itself.
- */
 const RAW_SEND_LIMIT = 4_000_000;
 
 async function gmailUploadSend(
@@ -1231,11 +1152,6 @@ export async function gmailSendRaw(
     : { ok: false, error: { code: "gmail_response_invalid" } };
 }
 
-/**
- * Send-only Gmail operation. The request intentionally has no thread id and
- * is kept separate from reply delivery so a send-only credential cannot be
- * accidentally widened into a mailbox operation by a caller.
- */
 export async function gmailSendRawMessage(
   input: Readonly<{
     accessToken: string;
@@ -1425,11 +1341,6 @@ export function extractMailbox(raw: string): string | null {
   return /^[^<>\s]+@[^<>\s]+$/u.test(bare) ? bare.toLowerCase() : null;
 }
 
-/**
- * Deterministic send reconciliation: finds a message by its exact RFC 5322
- * Message-ID. An ambiguous send result must be reconciled through this
- * lookup before any retry; Pantry never blindly issues a second send.
- */
 export async function gmailFindByRfcMessageId(
   input: Readonly<{
     accessToken: string;

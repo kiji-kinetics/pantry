@@ -28,7 +28,6 @@ import { RECIPE_MESSAGES } from "./recipe-messages";
 
 type StageWords = (typeof RECIPE_MESSAGES)["en"]["stage"];
 
-/** The simulation clock of a recipe run, and the latest time a seek can reach. */
 export type RecipeClock = Readonly<{ timeS: number; reachedS: number }>;
 
 export type RecipeSurface = "factory" | "workflow" | "split";
@@ -51,13 +50,10 @@ type StageState = "not-started" | "current" | "done" | "failed" | "not-reached";
 
 type WorkflowProps = Readonly<{
   graph: RecipeGraphSource;
-  /** Receives the plan of a draft that ran, for the view's own original stages. */
   planned?: (plan: AnimationPlanBuilder) => void;
   stages: readonly Stage[];
-  /** The playback clock; the cards read only stage changes from it. */
   clock: LiveSource<RecipeClock>;
   running: boolean;
-  /** The run has not started, or a seek returned it to its prepared state. */
   prepared: boolean;
   outcome: "completed" | "failed" | null;
   seek: (timeS: number) => void;
@@ -124,7 +120,6 @@ export function RecipeSurfaceSwitch(
   );
 }
 
-/** Resizable vertical divider between the left Workflow slot and the right 3D Factory view. */
 export function RecipeSplitDivider(
   props: Readonly<{ surface: RecipeSurface }>,
 ): React.ReactNode {
@@ -163,7 +158,6 @@ export function RecipeSplitDivider(
       ".persistent-production",
     );
     const bounds = workspace?.getBoundingClientRect();
-    // The canvases end where the scene ends: a Details column takes the rest.
     const end =
       workspace
         ?.querySelector(":scope > .factory-main-canvas")
@@ -289,16 +283,9 @@ function readSplitPercent(): number {
 function rememberSplitPercent(value: number): void {
   try {
     localStorage.setItem(SPLIT_STORAGE_KEY, String(Math.round(value)));
-  } catch {
-    /* Session state holds the width when storage is unavailable. */
-  }
+  } catch {}
 }
 
-/**
- * The way back at the start of the workspace header: to the setup or the
- * list that opened the recipe. In the header of the Simulator it is a button
- * with the word "Back"; in a workspace with its own header it is the arrow.
- */
 export function RecipeBackButton(
   props: Readonly<{ close: () => void }>,
 ): React.ReactNode {
@@ -317,7 +304,6 @@ export function RecipeBackButton(
   );
 }
 
-/** The icon at the start of the run control. Its words name the action. */
 export function RunIcon(
   props: Readonly<{ action: "start" | "pause" | "again" }>,
 ): React.ReactNode {
@@ -331,7 +317,6 @@ export function RunIcon(
   }
 }
 
-/** The face of the footer Timeline toggle; the caret shows where it opens. */
 export function TimelineLabel(
   props: Readonly<{ open: boolean }>,
 ): React.ReactNode {
@@ -349,10 +334,8 @@ export function TimelineLabel(
   );
 }
 
-/** Presentation only. The stage times and the simulation clock stay with the workspace. */
 export function RecipeWorkflow(props: WorkflowProps): React.ReactNode {
   const words = useMessages(RECIPE_MESSAGES).stage;
-  // A card changes at a stage boundary, not on each playback frame.
   const cards = useLive(
     props.clock,
     (clock) => props.stages.map(cardKey.bind(null, props, clock)),
@@ -379,7 +362,6 @@ export function RecipeWorkflow(props: WorkflowProps): React.ReactNode {
   );
 }
 
-/** What the scene cannot show of a draft. It shows nothing for the original recipe. */
 export function RecipeAnimationNotice(
   props: Readonly<{ plan: AnimationPlan; clock: LiveSource<RecipeClock> }>,
 ): React.ReactNode {
@@ -452,7 +434,6 @@ function graphStage(
   };
 }
 
-/** One row of the stage list. A press goes to the start of a stage that has run. */
 function stageCard(
   props: WorkflowProps,
   words: StageWords,
@@ -494,7 +475,6 @@ function stageCard(
   );
 }
 
-/** The progress of the current stage follows the clock by a DOM write. */
 function StageProgress(
   props: Readonly<{ clock: LiveSource<RecipeClock>; stage: Stage }>,
 ): React.ReactNode {
@@ -509,7 +489,6 @@ function StageProgress(
   return <progress ref={bar} aria-label={words.progress} max={1} />;
 }
 
-/** The last stage stays current until the simulation reports its outcome. */
 function stageState(
   props: WorkflowProps,
   clock: RecipeClock,
@@ -554,7 +533,6 @@ function stateIcon(state: StageState): React.ReactNode {
   }
 }
 
-/** A stage label is "2 · Name"; a label with no number takes its position. */
 export function stageName(
   label: string,
   index: number,
@@ -565,7 +543,6 @@ export function stageName(
     : { number: match[1] ?? String(index + 1), name: match[2] ?? label };
 }
 
-/** Whole seconds with no decimals; other times keep one. */
 export function formatSeconds(valueS: number): string {
   return Number.isInteger(valueS) ? String(valueS) : valueS.toFixed(1);
 }
@@ -573,17 +550,11 @@ export function formatSeconds(valueS: number): string {
 type StageNowProps = Readonly<{
   stages: readonly Stage[];
   clock: LiveSource<RecipeClock>;
-  /** The run has not started, or a seek returned it to its prepared state. */
   prepared: boolean;
   outcome: "completed" | "failed" | null;
-  /** One line for the scene; without it, a heading for the Details panel. */
   line?: boolean;
 }>;
 
-/**
- * The stage at the clock, in words: where the run is, and the name of the
- * stage. It changes at a stage boundary, not on each playback frame.
- */
 export function RecipeStageNow(props: StageNowProps): React.ReactNode {
   const { stages } = props;
   const words = useMessages(RECIPE_MESSAGES).stage;

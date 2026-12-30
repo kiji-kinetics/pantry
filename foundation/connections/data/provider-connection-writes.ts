@@ -1,6 +1,3 @@
-// The writes of the table `provider_connection` that other modules put into
-// their own batch (Refactor 17: only the owner of a table writes it). Each
-// statement keeps the text and the values of the site that it came from.
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
@@ -10,7 +7,6 @@ import type { RowGuard } from "@kiji-kinetics/tenancy/data/shared-rows/organisat
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 
-/** Revokes a connection that a provider cleanup ended. */
 export function prepareCleanedConnectionRevocation(
   db: Database,
   input: Readonly<{ now: number; providerConnectionId: string }>,
@@ -24,7 +20,6 @@ export function prepareCleanedConnectionRevocation(
     .bind(input.now, input.now, input.providerConnectionId);
 }
 
-/** Revokes the connection of a removed account. */
 export function prepareRemovedConnectionRevocation(
   db: Database,
   input: Readonly<{
@@ -49,7 +44,6 @@ export function prepareRemovedConnectionRevocation(
     );
 }
 
-/** Revokes every live connection of an archived Organisation, under the guard. */
 export function prepareArchivedOrganisationConnectionsRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; guard: RowGuard }>,
@@ -63,7 +57,6 @@ export function prepareArchivedOrganisationConnectionsRevocation(
     .bind(input.now, input.now, input.organisationId, ...input.guard.bindings);
 }
 
-/** Revokes the live connections that hold a revoked credential. */
 export function prepareCredentialHandleConnectionsRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; handle: string }>,
@@ -78,7 +71,6 @@ export function prepareCredentialHandleConnectionsRevocation(
     .bind(input.now, input.now, input.organisationId, input.handle);
 }
 
-/** Revokes the connection of a disconnected account. */
 export function prepareDisconnectedAccountConnectionRevocation(
   db: Database,
   input: Readonly<{
@@ -104,10 +96,6 @@ export function prepareDisconnectedAccountConnectionRevocation(
     );
 }
 
-/**
- * The archive of an Organisation disables each connection that is not
- * disabled or revoked, while the guard holds.
- */
 export function prepareArchivedOrganisationConnectionsDisable(
   db: Database,
   input: Readonly<{
@@ -130,7 +118,6 @@ export function prepareArchivedOrganisationConnectionsDisable(
     );
 }
 
-/** The purge pseudonymizes the connections. */
 export function prepareOrganisationPurgeConnections(
   context: OrganisationPurgeContext,
 ): D1PreparedStatement[] {
@@ -138,9 +125,6 @@ export function prepareOrganisationPurgeConnections(
     ...context.connections.map((connection) =>
       context.session
         .prepare(
-          // A shared-application connection has no organisation credential to
-          // pseudonymize, and its authority branch requires the handle to stay
-          // null, so only the organisation-credential branch is rewritten.
           `UPDATE provider_connection
            SET provider_subject_id = ?,
                credential_ref = CASE

@@ -13,10 +13,6 @@ type Buyer = Pick<
   "organisationId" | "executionScope" | "membership"
 >;
 
-/**
- * What this member may buy for the shop. The owner buys all. An admin buys
- * credits when the owner gave that right on the Access page.
- */
 export async function readBuyerRight(
   member: Buyer,
 ): Promise<BillingSales["mayBuy"]> {

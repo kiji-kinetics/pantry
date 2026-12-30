@@ -1,7 +1,3 @@
-// Plan 78 step 2: the market records that packages/commerce-client
-// reads in src/markets.ts. Each schema follows its hand-written reader: exact
-// keys, the currencies that Commerce sells in, unique countries and ids,
-// and a positive decimal rate.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -184,7 +180,6 @@ type MarketList = Readonly<{
   markets: readonly CommerceMarketV1[];
 }>;
 
-/** `parseMarkets`: the list of a merchant's markets. */
 const marketListSchema = Type.Unsafe<readonly CommerceMarketV1[]>(
   Type.Codec(
     ReadonlyStrictObject({
@@ -204,7 +199,6 @@ function marketList(markets: readonly CommerceMarketV1[]): MarketList {
   return { schemaVersion: "commerce.markets.v1", markets };
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceMarketV1 = wireRecordParser(
   createCommerceMarketV1Schema,
 );

@@ -6,11 +6,6 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { ACCESS_MESSAGES } from "./access-messages";
 import { serverLabel } from "./presentation";
 
-/**
- * The Case choice of Related Cases and On screen: the Cases that the reader
- * may see, and an empty choice. A Case with no current revision is shown
- * and cannot be chosen.
- */
 export function CaseSelect(props: {
   readonly id: string;
   readonly cases: readonly AccessControlOption[];

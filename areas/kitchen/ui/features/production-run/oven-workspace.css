@@ -255,16 +255,12 @@
   gap: 0.5rem 2rem;
 }
 
-/* One fixed header, the canvases, and one fixed run bar. A card that floats
-   over a canvas (the detail drawer, a readout) takes the canvas row as its
-   frame, so it never covers the header or the run bar. */
 .production-workspace.persistent-production {
   grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
   gap: 0;
   padding: 0;
   background: var(--ground);
 }
-/* An absolute card needs both lines of its row: "auto" is the workspace edge. */
 .persistent-production > :not(header, footer) {
   grid-area: 2 / 1 / 3 / 2;
 }
@@ -274,14 +270,11 @@
 .persistent-production > footer {
   grid-area: 3 / 1;
 }
-/* The workspace has tighter corners than the rest of the Portal, and one
-   shadow for each bar that floats over a canvas. */
 .persistent-production {
   --pantry-radius-control: 4px;
   --pantry-radius-notice: 6px;
   --pantry-radius-card: 8px;
   --pantry-radius-panel: 10px;
-  /* A docked Details panel takes this width at the end of the canvases. */
   --details-size: 0px;
   --recipe-split-size: clamp(
     340px,
@@ -295,7 +288,6 @@
     0 12px 28px -12px
       color-mix(in oklch, var(--pantry-shadow-color) 22%, transparent);
 }
-/* A button with no style of its own takes the workspace corner, not a pill. */
 :where(.persistent-production) button:not(:where(.pantry-select-trigger)) {
   border-radius: var(--pantry-radius-control);
 }
@@ -341,8 +333,6 @@
   padding: 24px;
   overflow: auto;
 }
-/* The Workflow canvas fills its pane, as the Factory scene does. The bars
-   float over it, and the canvas keeps its steps clear of them. */
 .persistent-production:is([data-surface="workflow"], [data-surface="split"])
   > .factory-workflow-canvas {
   padding: 0;
@@ -352,8 +342,6 @@
   inset-block: var(--chrome-stack, 12px)
     calc(var(--chrome-bottom, 12px) + var(--tools-height, 52px) + 8px);
 }
-/* Split places the Workflow canvas in the start slot (same slot as the floor
-   plan) and the 3D simulation in the end slot, separated by a drag handle. */
 .persistent-production[data-surface="split"] > .factory-workflow-canvas {
   inset: 0 auto 0 0;
   width: var(--recipe-split-size);
@@ -394,7 +382,6 @@
 .factory-workflow-canvas .oven-task-graph-content {
   margin: 16px;
 }
-/* A phone shows the steps as a list, with room around it. */
 @media (max-width: 640px) {
   .persistent-production[data-surface="workflow"] > .factory-workflow-canvas {
     padding: 12px 24px 24px;
@@ -410,8 +397,6 @@
   text-align: center;
   color: var(--ink-2);
 }
-/* The header is a fixed bar: the way back and the name at the start, the
-   surface switch in the centre, and the detail buttons at the end. */
 .persistent-production > header.factory-toolbar {
   z-index: 6;
   display: flex;
@@ -424,7 +409,6 @@
   border-radius: 0;
   box-shadow: none;
 }
-/* In the Portal the console's tools hold the end of the row. */
 .portal-shell-workspace:not(
     [data-sidebar-mode="drawer"][data-sidebar-state="open"]
   )
@@ -434,15 +418,11 @@
     var(--workflow-header-clearance, 224px) - var(--workflow-canvas-start, 0px)
   );
 }
-/* On a canvas page the Simulator menu and the console's tools are part of
-   the header, and the way back reads as a path: Simulator / Recipes / name. */
 .workflow-simulator:has(> .workflow-canvas-menu)
   .persistent-production
   > header.factory-toolbar {
   padding-inline-start: var(--workflow-canvas-start);
 }
-/* In drawer mode the shell's sidebar button stands at the top left. The way
-   back starts after it, where the floor has its "All recipes" button. */
 .portal-shell-workspace[data-sidebar-mode="drawer"]
   .persistent-production
   > header.factory-toolbar {
@@ -462,8 +442,6 @@
 .workflow-simulator:has(.persistent-production) > .workflow-canvas-console {
   inset-inline-end: 4px;
 }
-/* The two sides take equal shares, so the switch stands in the centre. A
-   narrow workspace moves the detail buttons to a second row. */
 .factory-toolbar-start {
   flex: 1 1 0;
   display: flex;
@@ -488,8 +466,6 @@
 .factory-back > span {
   display: none;
 }
-/* In the header of the Simulator the way back is a button with its word. It
-   stands where the floor has its "Recipes" button, after "Simulator /". */
 .workflow-simulator:has(> .workflow-canvas-menu) .factory-back {
   gap: 6px;
   min-width: 0;
@@ -556,8 +532,6 @@
   padding: 5px 10px;
   font-size: 0.8125rem;
 }
-/* The detail panels are plain buttons; an open panel takes the accent. Save
-   stands apart, and a dot shows that the run has no verified save. */
 .factory-panel-pills {
   flex: 1 1 0;
   display: flex;
@@ -565,7 +539,6 @@
   justify-content: flex-end;
   align-items: center;
   gap: 2px;
-  /* The buttons stay on one line; a narrow header gives them a row. */
   min-width: max-content;
 }
 .factory-panel-pills button:not(:where(.pantry-select-trigger)) {
@@ -614,7 +587,6 @@
   background: var(--pantry-category-accent-surface);
   color: var(--pantry-category-accent-text);
 }
-/* A fault of the station, over the scene. */
 .persistent-production > .factory-summary {
   position: absolute;
   inset: 12px auto auto 50%;
@@ -628,7 +600,6 @@
   box-shadow: var(--float-shadow);
   font-size: 0.8rem;
 }
-/* A detail drawer covers the end of the canvases, from edge to edge. */
 .persistent-production > .production-panel.factory-drawer {
   position: absolute;
   inset: 12px 12px 12px auto;
@@ -713,8 +684,6 @@
 .factory-drawer .oven-physics-scene {
   height: 320px;
 }
-/* The run bar is a fixed bar: the run control, the state of the run and the
-   stages. The factory workspace opens its timeline as a row above the bar. */
 .persistent-production > footer.factory-bottom {
   z-index: 6;
   display: flex;
@@ -764,13 +733,11 @@
   min-height: 56px;
   padding: 8px 12px;
 }
-/* A run bar button shows its icon before its words. */
 .factory-playback button:not(:where(.pantry-select-trigger)) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-/* The state of the run: the status, then the seconds and the result. */
 .factory-clock {
   display: flex;
   flex-direction: column;
@@ -787,7 +754,6 @@
 .factory-clock > output::first-letter {
   text-transform: uppercase;
 }
-/* The status is the engine's word, for example "awaiting-execution". */
 .factory-status-join {
   display: inline-block;
   width: 0.3em;
@@ -861,7 +827,6 @@
   position: absolute;
   inset: 0;
 }
-/* The Factory view's bars stack at the top of the canvas. */
 .factory-canvas-switch {
   position: absolute;
   top: 12px;
@@ -976,7 +941,6 @@
   .persistent-production > header.factory-toolbar {
     padding: 8px;
   }
-  /* A phone gives the name, the switch and the detail buttons a row each. */
   .factory-toolbar-start,
   .factory-panel-pills {
     flex-basis: 100%;
@@ -1264,7 +1228,6 @@
   color: var(--ink-2);
 }
 
-/* ProductionResults & ShiftResults: cards, numeric alignment, and status badges */
 .production-results-panel {
   display: grid;
   gap: 12px;

@@ -2,10 +2,6 @@ import React from "react";
 
 import { Select } from "./select";
 
-/**
- * A label with one `Select` whose values are a fixed list. The label names
- * the trigger, so the trigger needs no `aria-label`.
- */
 export function SelectField(
   props: Readonly<{
     label: string;

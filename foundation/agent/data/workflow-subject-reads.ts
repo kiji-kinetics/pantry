@@ -1,15 +1,9 @@
 import type { WorkflowSubjectReads } from "@kiji-kinetics/authority/access-control/subject-reads";
 import type { WorkflowAutomationRecords } from "@kiji-kinetics/tenancy/organisation-access/automation-records";
 
-// The reads of the cue subscriptions and the schedule bindings that an
-// access decision of the authority module makes (Refactor 17). The Worker
-// registers them (`worker-ports.ts`). Each one is one D1 read and writes
-// nothing.
-
 type PresentRow = { readonly present: 1 };
 
 export const WORKFLOW_SUBJECT_READS: WorkflowSubjectReads = {
-  // SQL parts of the one subject list read of authority.
   subjectSources: [
     {
       reference: `SELECT 'workflow', subscription_id, NULL, version FROM cue_subscription
@@ -94,8 +88,6 @@ export const WORKFLOW_SUBJECT_READS: WorkflowSubjectReads = {
   },
 };
 
-// The condition of the access check of tenancy for a workflow authority
-// (Refactor 17): a part of its one D1 read.
 export const WORKFLOW_AUTOMATION_RECORDS: WorkflowAutomationRecords = {
   workflowIsCurrent: (authority) => ({
     sql: `EXISTS (SELECT 1 FROM cue_subscription

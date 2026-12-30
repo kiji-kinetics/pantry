@@ -1,11 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the shared description draft of a product (Plan 101): the
- * section, the editor, its review, the Slack thread and the reasons that a
- * draft stops syncing. The draft itself and the product's text stay as
- * people wrote them.
- */
 export const DESCRIPTION_DRAFT_MESSAGES = defineMessages({
   en: {
     title: "Description draft",

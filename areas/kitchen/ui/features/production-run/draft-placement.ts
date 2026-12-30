@@ -4,8 +4,6 @@ import {
   type DraftSnapshot,
 } from "@kiji-kinetics/workflow-canvas-crdt/draft";
 
-/** Where the workflow draft canvas places a step. */
-
 export function clampPosition(
   x: number,
   y: number,
@@ -16,7 +14,6 @@ export function clampPosition(
   };
 }
 
-/** One rank on from the step it follows and a row down, or below everything. */
 export function freePosition(
   snapshot: DraftSnapshot,
   origin: Readonly<{ x: number; y: number }> | null | undefined,

@@ -1,8 +1,3 @@
-// Plan 84 Journey J7, the engine's part: the one-worker morning shift has late
-// orders. The findings name them, typed changes make a proposal through the Worker's
-// own functions, and the retained engine runs both. The engine gives every number.
-//
-//   node --experimental-strip-types scripts/production-simulation/verify-workflow-findings-journey.mjs <fresh dir>
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -125,11 +120,9 @@ const applied = await runToEnd(baseCompile.scenario, "applied");
 const findings = runFindings(applied, baseCompile.scenario);
 const late = lateOrders(applied, baseCompile.scenario);
 assert.equal(applied.status.kind, "completed");
-// Each review accepts, so no tea is thrown away and six orders are late.
 assert.equal(late.length, 6, JSON.stringify(late));
 for (const finding of late) assert.ok(finding.id.startsWith("late_order/"));
 
-// One typed change: brown the butter in 2 minutes, not 6, in each financier flavour.
 const changes = parseWorkflowChanges(
   ["hazelnut", "coffee", "matcha", "black-sesame"].map((flavour) => ({
     kind: "set_step",
@@ -154,7 +147,6 @@ assert.equal(after.status.kind, "completed");
 assert.ok(lateAfter.length < late.length, "The change serves more on time");
 assert.ok(after.time < applied.time, "The change ends the shift sooner");
 
-// A refused change stores nothing, and it names the step.
 const cycle = applyWorkflowChanges(
   document,
   parseWorkflowChanges([

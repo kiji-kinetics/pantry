@@ -1,4 +1,3 @@
-// The types of the policy methods of the Organisation actor.
 import type { RequestId, OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   OrganisationPolicyPlacement,

@@ -1,4 +1,3 @@
-// The tool rows and summaries that a chat shows for Kitchen effects.
 import {
   isRehearsalChange,
   type BakeryStoreInteriorAction,
@@ -19,7 +18,6 @@ import {
   pageCommandSummary,
 } from "./page-command-labels";
 
-// A word of a tool step that has its Japanese in `CHAT_TOOL_TEXTS` (Plan 101).
 const chatToolText = CHAT_TOOL_TEXTS.text;
 
 export function bakerySurfaceTimelineTool(
@@ -468,7 +466,6 @@ function rehearsalEditObject(edit: BakeryRehearsalEdit): string {
   }
 }
 
-/** An apply that opened the operator's replacement review. */
 function productionReplacementReviewed(
   effect: BakerySurfaceTimelineEvent,
 ): boolean {

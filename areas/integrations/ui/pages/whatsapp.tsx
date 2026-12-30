@@ -87,7 +87,6 @@ const MESSAGES = defineMessages({
     },
     processing:
       "Kiji Pantry receives new text messages after you turn on this number. It does not import earlier chats or browse your WhatsApp inbox. While a support Case is open, Kiji stores its text messages for up to 24 hours after the customer's latest message. Kiji deletes a proposed reply sooner when it is sent, rejected, replaced or expired. WhatsApp keeps messages under Meta's terms. Pantry can send replies only in the same 24-hour window.",
-    /** The text around the name of the AI account, which shows in bold. */
     aiAccount: {
       before: "Your AI account, ",
       after:
@@ -170,10 +169,6 @@ const MESSAGES = defineMessages({
       tokens: number,
     ) =>
       `${processing} · ${cases} open Cases · ${admitted} messages in the last hour · ${tokens} agent tokens used today.`,
-    /**
-     * The disclosure names the provider that will process admitted messages,
-     * so the operator who enables a number sees where customer text goes.
-     */
     inferenceProviders: {
       claude_oauth: "Claude OAuth (Pi)",
       codex_subscription: "OpenAI Codex (your ChatGPT subscription)",
@@ -322,12 +317,6 @@ const MESSAGES = defineMessages({
 
 type WhatsAppMessages = (typeof MESSAGES)["en"];
 
-/**
- * The WhatsApp setup: connect a number, assign an agent and publish the ingress
- * policy. Conversations and reply approvals are in the Inbox (Plan 83), so this
- * page holds no customer content.
- */
-
 export type WhatsAppInstallationOption = {
   readonly installationId: string;
   readonly label: string;
@@ -342,7 +331,6 @@ type WhatsAppPanelProps = {
   readonly installations: readonly WhatsAppInstallationOption[] | undefined;
   readonly inferenceSelection: WhatsAppInferenceSelection;
   readonly connectionAction: WhatsAppConnectionActionState;
-  /** The last connection attempt that failed at Meta, until a later one succeeds. */
   readonly lastAttempt: ProviderAttemptDiagnostics | null;
   readonly canManage: boolean;
   readonly actions: WhatsAppPanelActions;
@@ -417,7 +405,6 @@ function isDiscoveredNumber(account: WhatsAppAccountView): boolean {
   return account.selectedAt === null;
 }
 
-/** Numbers still waiting to be chosen sort above configured ones, so the next action is on top. */
 function compareDiscoveredFirst(
   left: WhatsAppAccountView,
   right: WhatsAppAccountView,
@@ -456,10 +443,6 @@ type WhatsAppConnectionSetupProps = WhatsAppConnectionSetupFacts &
     | { readonly kind: "additional_connection" }
   );
 
-/**
- * The connection sheet: what the person needs and what happens, one action, and
- * the data handling in small print under it.
- */
 function WhatsAppConnectionSetup(
   props: WhatsAppConnectionSetupProps,
 ): React.ReactNode {
@@ -526,14 +509,6 @@ function WhatsAppConnectionSetup(
   );
 }
 
-/**
- * Meta's reasons, in the operator's words. The one that matters most is the
- * sign-in that ends without a Business Portfolio or WhatsApp Business
- * Account: the same outcome follows from skipping the asset step and from
- * Meta not yet allowing new businesses to onboard through Pantry, and the
- * callback cannot tell them apart, so the copy names both without blaming
- * the operator. A shared account with no usable number is its own case.
- */
 export function whatsappAttemptFailureCopy(
   reasonCode: string,
 ): ProviderAttemptFailureCopy {
@@ -548,14 +523,6 @@ export function whatsappAttemptFailureCopy(
   }
 }
 
-/**
- * The enablement disclosure. It describes the actual temporary processing
- * boundary rather than a marketing retention label, and it names the
- * inference provider the organisation selected. The list says, for each agent
- * setting of the Inbox, what goes with no approval: `processWhatsAppCaseTurn`
- * holds a reply for a person only in `draft` and for an always-wait topic in
- * `answer`, and the Connector sends every other reply at once.
- */
 function WhatsAppProcessingDisclosure(props: {
   readonly inferenceProvider: string;
 }): React.ReactNode {
@@ -931,10 +898,6 @@ function submitPolicy(
   void props.actions.publishPolicy(props.account.integrationAccountId, draft);
 }
 
-/**
- * Revocation is not reversible from here: it removes Pantry's Meta access for
- * the whole business account, so it asks before it acts.
- */
 function confirmRevoke(
   actions: WhatsAppPanelActions,
   account: WhatsAppAccountView,

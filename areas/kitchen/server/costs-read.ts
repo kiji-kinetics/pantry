@@ -1,6 +1,3 @@
-// What Costs & margins shows of the shop, for one set of assumptions: the
-// saved plan and the defaults, or the "what if" of the caller. It reads
-// nothing and it saves nothing.
 import type { CostsSheetCell } from "@kiji-kinetics/costs-sheet-crdt";
 import {
   calculateBakery12WeekForecast,
@@ -26,7 +23,6 @@ export function costsViewOf({
   request,
 }: Readonly<{
   overview: CostsOverview;
-  /** The cells of the shared draft, or null when the draft did not answer. */
   draftCells: readonly CostsSheetCell[] | null;
   request: CostsRequest;
 }>): CostsView {
@@ -224,7 +220,6 @@ export function costsViewOf({
         }))
       : [];
 
-  // A field that the caller leaves null keeps the value of the saved plan.
   const forecastResult =
     request.forecast === null
       ? null
@@ -425,7 +420,6 @@ export function costsViewOf({
 
 type Given<Fields> = { [Key in keyof Fields]?: NonNullable<Fields[Key]> };
 
-/** The fields that the caller gave a value. */
 function givenFields<Fields extends object>(fields: Fields): Given<Fields> {
   return Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== null),

@@ -16,14 +16,6 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 
-/**
- * A provider error answer costs nothing (Refactor 15, refactor 3). The
- * provider answers the first model request with a 503 status, which comes
- * before any body, so it generated no tokens. The turn fails, the thread
- * says so once, and the run budget settles with zero tokens. After the
- * Session is evicted, the next message of the thread gets an answer, and a
- * repeated delivery of the first event changes nothing.
- */
 it(
   "counts a provider error answer as zero tokens, so the next message is answered",
   acceptsProviderFailureAndAnsweredRetry,
@@ -107,8 +99,6 @@ async function acceptsProviderFailureAndAnsweredRetry(
     .first<{ physicalName: string }>();
   if (connectorRow === null)
     throw new Error("Connector registry entry missing");
-  // The first event retries read its failed turn again: they ask the
-  // provider nothing and post nothing.
   await expect
     .poll(providerWorkReceipts.bind(null, connectorRow.physicalName), {
       timeout: 15_000,

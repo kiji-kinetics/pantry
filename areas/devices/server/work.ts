@@ -5,14 +5,6 @@ import { openResultUnknownAlert } from "./alerts";
 import { readKitchenDeviceView } from "./views";
 import { eventStatement, readDevice, readGateway } from "./store";
 
-/**
- * The Work fact of a device (Plan 85). Plan 24 owns physical runs and dispatch,
- * and it calls these functions. A device holds at most one task, and only a
- * device that is ready can take one. The device fleet Actor moves the fact on
- * from the gateway's reports: `running` at the first report, `idle` after
- * `completed` or `rejected`, and `result_unknown` after `indeterminate` or a
- * lost socket. Only a person settles `result_unknown`.
- */
 type ReserveDeviceWorkResult =
   Readonly<{ ok: true }> | Readonly<{ ok: false; code: "device_not_ready" }>;
 
@@ -34,7 +26,6 @@ export async function reserveDeviceWork(
     input.now,
   );
   if (view === null) return { ok: false, code: "device_not_ready" };
-  // A second reserve of the same task is the same reservation.
   if (
     view.readiness.kind === "busy" &&
     view.readiness.taskRef === input.taskRef
@@ -84,10 +75,6 @@ export async function reserveDeviceWork(
 
 export type DeviceWorkChange = "running" | "idle" | "result_unknown";
 
-/**
- * Moves the Work fact of the task `taskRef` on. A device that holds another
- * task, or already holds this state, changes nothing and writes nothing.
- */
 export async function changeDeviceWork(
   env: Env,
   scope: OrganisationExecutionScope,

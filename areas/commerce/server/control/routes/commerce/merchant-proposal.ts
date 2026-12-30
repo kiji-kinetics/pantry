@@ -1,9 +1,3 @@
-// The part that every proposal of a person in the Portal shares: the
-// person's authority, the propose capability, the merchant Case, the Case
-// proposal, the ledger entry and the wait for the approval. Each kind first
-// checks its own target and builds its draft. The Case has no Slack thread:
-// the outcome goes to the operations channel as a notice
-// (`portal-action-notice.ts`), so a shop with no Slack can propose too.
 import { ensureCaseProject } from "@kiji-kinetics/conversation/projects/case-project";
 import { controlActionMutationExecution } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -49,7 +43,6 @@ export type MerchantProposalAdmission = Readonly<{
   boundary: UnversionedControlMutationBoundary;
 }>;
 
-/** What the ledger and the Case name as the authority of the change. */
 export type MerchantProposalAuthority =
   | Readonly<{
       kind: "commerce_system";
@@ -62,7 +55,6 @@ export type MerchantProposalAuthority =
       integrationAccountId: IntegrationAccountId;
     }>;
 
-/** The case of the person's proposal, from its idempotency key. */
 async function merchantProposalIdentity(
   boundary: UnversionedControlMutationBoundary,
 ): Promise<Readonly<{ caseId: CaseId; proposalId: string }> | null> {
@@ -73,11 +65,6 @@ async function merchantProposalIdentity(
     : null;
 }
 
-/**
- * Records one person's proposal and waits for its approval. The caller has
- * checked the target and built the draft. `refused` answers a person who
- * lacks the propose capability for the draft's resource.
- */
 export async function recordMerchantProposal(
   admission: MerchantProposalAdmission,
   input: Readonly<{

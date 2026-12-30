@@ -1,14 +1,7 @@
 import { Type, type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 
-// Refactor 10 step 2: the RPC inputs and stored records of ConnectorDO as
-// TypeBox schemas. A schema checks the shape; the parser in the actor then
-// copies only the named fields, so extra fields stay allowed and are dropped,
-// as before. Message content and attachments keep their own parsers.
-
-/** Text with at least one character that is not white space. */
 export const nonBlankTextSchema = Type.String({ pattern: "\\S" });
-/** A safe integer that is not negative: a count, a revision or a time. */
 export const countSchema = Type.Integer({
   minimum: 0,
   maximum: Number.MAX_SAFE_INTEGER,
@@ -45,7 +38,6 @@ const connectorAddressSchema = Type.Union([
     kind: Type.Literal("slack_channel"),
     workspaceId: nonBlankTextSchema,
     channelId: nonBlankTextSchema,
-    // A channel address names no thread; the parser also refuses the key.
     threadTs: Type.Optional(Type.Never()),
   }),
   Type.Object({
@@ -90,7 +82,6 @@ const attemptSchema = Type.Integer({
   maximum: Number.MAX_SAFE_INTEGER,
 });
 
-/** The stored delivery state, before the actor reads its receipt. */
 export const connectorDeliveryStateSchema = Type.Union([
   Type.Object({
     kind: Type.Literal("sending"),
@@ -109,7 +100,6 @@ export const connectorDeliveryStateSchema = Type.Union([
 
 type ConnectorAddressWire = Static<typeof connectorAddressSchema>;
 
-/** The value as the schema's type, or null when it does not match. */
 export function checked<S extends TSchema>(
   schema: S,
   value: unknown,
@@ -117,9 +107,6 @@ export function checked<S extends TSchema>(
   return Value.Check(schema, value) ? (value as Static<S>) : null;
 }
 
-// WhatsApp support (Plan 32).
-
-/** A safe integer above zero: a version, a revision or a limit. */
 export const positiveCountSchema = Type.Integer({
   minimum: 1,
   maximum: Number.MAX_SAFE_INTEGER,
@@ -223,13 +210,9 @@ export const whatsappEventSchema = Type.Union([
   }),
 ]);
 
-/** A record with one required text field, such as `caseId` or `proposalId`. */
 export function textFieldSchema<K extends string>(key: K) {
   return Type.Object({ [key]: nonBlankTextSchema } as Record<K, typeof nonBlankTextSchema>);
 }
-
-// The Connector's mailbox (Plans 29 and 40D). A request that names its exact
-// keys is a strict object; the others allow extra keys, as before.
 
 const strict = { additionalProperties: false } as const;
 const digestSchema = Type.String({ pattern: "^[0-9a-f]{64}$" });
@@ -299,7 +282,6 @@ export const emailOperationalProposalEditRequestSchema = Type.Object(
     proposalId: nonBlankTextSchema,
     subject: nonBlankTextSchema,
     body: nonBlankTextSchema,
-    /** The version that the person started from; a newer one is a conflict. */
     expectedVersion: Type.Optional(positiveCountSchema),
   },
   strict,
@@ -379,7 +361,6 @@ export const emailResumeFieldsSchema = Type.Object({
   skipProviderMessageId: optionalTextOrNull,
 });
 
-/** The connector address with only its named fields, or null. */
 export function parseConnectorAddressWire(
   value: unknown,
 ): ConnectorAddressWire | null {
@@ -394,7 +375,6 @@ export function parseConnectorAddressWire(
         threadTs: address.threadTs,
       };
     case "slack_channel":
-      // A channel address names no thread, not even an undefined one.
       return "threadTs" in address
         ? null
         : {

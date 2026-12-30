@@ -6,20 +6,10 @@ import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contra
 import type { IntegrationsMessages } from "../integrations/integrations-messages";
 import { VAULT_MESSAGES, type VaultMessages } from "./vault-messages";
 
-/** The English words of a key: the values that the list carries. */
 const KEY_WORDS = VAULT_MESSAGES.en.keys;
 
-/**
- * The API keys tab: a read-only list of the credentials that Integrations
- * already stored. It shows metadata only; Integrations stays the place where a
- * key is added, rotated or revoked.
- */
 export type VaultKeyStatus = "stored" | "attention" | "revoked" | "missing";
 
-/**
- * A key as the list carries it. `name`, `service` and `kindLabel` are English;
- * `vaultKeyText` gives them in the person's language.
- */
 export type VaultKeyView = Readonly<{
   keyId: string;
   name: string;
@@ -39,7 +29,6 @@ const ROUTED_PROVIDERS: Readonly<Record<string, IntegrationRouteId>> = {
   whatsapp: "whatsapp",
 };
 
-/** Accounts that people removed are history, not keys in use. */
 function isListedAccount(record: CredentialAccountRecord): boolean {
   return record.lifecycle !== "revoked";
 }
@@ -87,7 +76,6 @@ function authModeLabel(authMode: string): string {
   }
 }
 
-/** The organisation's own model key, when the inference route uses one. */
 export function keysOfInferenceSelection(
   raw: unknown,
 ): readonly VaultKeyView[] {
@@ -125,15 +113,10 @@ export function keyStatusLabel(
     : messages.keys.statuses[status];
 }
 
-/** True when the key is a plain API key, which the list names by its service alone. */
 export function isPlainApiKey(key: VaultKeyView): boolean {
   return key.kindLabel === KEY_WORDS.kinds.api_key;
 }
 
-/**
- * The name, service and kind of a key in the person's language. A provider's
- * name and an account's own name are data and stay as they are.
- */
 export function vaultKeyText(
   key: VaultKeyView,
   messages: VaultMessages,
@@ -145,7 +128,6 @@ export function vaultKeyText(
   };
 }
 
-/** The word in `target` for an English word of `english`, else the value itself. */
 function wordIn(
   value: string,
   english: Readonly<Record<string, string>>,

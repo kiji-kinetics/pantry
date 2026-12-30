@@ -31,10 +31,6 @@ export type ConsoleSidebarControl = {
 
 type ConsoleSidebarToggleProps = ConsoleSidebarControl & {
   readonly placement: "rail" | "topbar";
-  /**
-   * What waits inside the closed sidebar, such as "2 permission requests
-   * waiting": the toggle then carries a mark and says it.
-   */
   readonly attention?: string;
 };
 
@@ -51,12 +47,7 @@ type ConsoleSidebarNavigationItem = {
   readonly to: string;
   readonly icon: ConsoleSidebarIcon;
   readonly status: "active" | "available" | "disabled";
-  /** Where an agent's label shows when the agent opens this entry's page. */
   readonly surfaceTarget?: string;
-  /**
-   * What waits behind this entry, when something does: the number beside
-   * the label, and the words that say what it counts.
-   */
   readonly attention?: {
     readonly count: number;
     readonly label: string;
@@ -65,11 +56,8 @@ type ConsoleSidebarNavigationItem = {
 
 export type ConsoleSidebarNavigationGroup = {
   readonly id: string;
-  /** The name of the group, which a screen reader always says. */
   readonly label: string;
-  /** The sidebar shows the name as a heading over the group. */
   readonly headed: boolean;
-  /** The entries, one set for each job. A thin line separates two sets. */
   readonly sets: readonly (readonly ConsoleSidebarNavigationItem[])[];
 };
 
@@ -86,9 +74,7 @@ type ConsoleSidebarProps = {
   readonly resolveLink: (to: string) => ConsoleSidebarResolvedLink;
   readonly onNavigate: () => void;
   readonly header: React.ReactNode;
-  /** What follows the pages, and scrolls with them. */
   readonly footer: React.ReactNode;
-  /** The foot of the sidebar, which stays in view while the pages scroll. */
   readonly foot: React.ReactNode;
 };
 
@@ -271,8 +257,6 @@ function railCollapsed(state: ConsoleSidebarState): boolean {
   return state.mode === "rail" && state.visibility === "collapsed";
 }
 
-// Entering or leaving the compact layout starts with the drawer closed, so the
-// switchers and navigation appear only after the operator opens it.
 function matchMediaChanged(
   setCompactLayout: React.Dispatch<React.SetStateAction<boolean>>,
   setDrawerOpen: React.Dispatch<React.SetStateAction<boolean>>,
@@ -452,7 +436,6 @@ export function ConsoleSidebar({
   );
 }
 
-/** The dark label beside a rail control while the rail is collapsed. */
 export function ConsoleSidebarTooltip(props: {
   readonly label: string;
   readonly enabled: boolean;

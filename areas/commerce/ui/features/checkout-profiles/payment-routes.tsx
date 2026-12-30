@@ -23,11 +23,6 @@ import {
   type CheckoutText,
 } from "./checkout-messages";
 
-/**
- * The payment methods of a draft (Plan 98): each method is on or off, and
- * an "on" method names the payment account that takes it. The page offers a
- * method only when an account takes it, or when the draft already routes it.
- */
 export function PaymentRoutesEditor(props: {
   readonly configuration: CheckoutProfileConfiguration;
   readonly bindings: readonly CheckoutPaymentBinding[];
@@ -140,10 +135,6 @@ export function PaymentRoutesEditor(props: {
   );
 }
 
-/**
- * The routes of a revision as plain rows: the method, its account, and a
- * flag when that account cannot take the payment now.
- */
 export function PaymentRoutesSummary(props: {
   readonly configuration: CheckoutProfileConfiguration;
   readonly bindings: readonly CheckoutPaymentBinding[];
@@ -186,7 +177,6 @@ export function PaymentRoutesSummary(props: {
   );
 }
 
-/** The methods of a revision, in words, such as "Card, Konbini". */
 export function paymentMethodsText(
   configuration: CheckoutProfileConfiguration,
   bindings: readonly CheckoutPaymentBinding[],

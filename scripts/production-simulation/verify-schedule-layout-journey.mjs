@@ -1,27 +1,3 @@
-// Compile the same financier recipe for different floor layouts in one
-// process, in both orders, and check that each result depends only on its own
-// layout (Refactor 16 step 15A, finding F29).
-//
-// It also schedules one rehearsal of five cold trays on hosts with different
-// locales, and checks that the plan fingerprint and the order of the trays do
-// not depend on the host. The five trays have the same release and deadline,
-// so the scheduler breaks the tie on the tray letter; a Hawaiian collation
-// sorts the vowels A, E, I and O before B.
-//
-// A reference for each layout comes from a fresh process that compiles only
-// that layout. In one process the journey then compiles pairs of layouts in
-// both orders and compares each result with its reference. The result is the
-// compiled engine scenario, its workflow revisions, the worker travel times
-// in it, and the schedule run of the same input.
-//
-// Before step 15A the schedule module kept one mutable layout, and the only
-// way to give a layout was setScheduleSpatialLayout. The journey still runs on
-// that code ("module-state" mode): it sets a layout before it compiles that
-// layout, and it sets nothing for the built-in layout, as the scripts and the
-// financier compiler did. There a compile follows the layout that the module
-// saw last. On the new code ("explicit" mode) the layout is an argument.
-//
-// Usage: tsx scripts/production-simulation/verify-schedule-layout-journey.mjs <fresh output dir>
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -48,8 +24,6 @@ const mode =
     ? "module-state"
     : "explicit";
 
-// Three layouts. "moved" moves the oven and the rack, starts the bakers at
-// other points and walks around an obstacle. "wide" spreads the stations.
 function handoffs(transform) {
   const result = {};
   for (const item of stations)
@@ -67,7 +41,6 @@ const LAYOUTS = {
       [-4.4, 1.2],
       [-3.8, 1.2],
     ],
-    // An obstacle on the middle aisle: every walk goes around it at y = 1.8.
     routeBetween: (from, to) =>
       from[0] === to[0] && from[1] === to[1]
         ? [from, to]
@@ -88,8 +61,6 @@ async function digest(value) {
   return sha256Hex(canonicalJson(value));
 }
 
-// Compile and schedule one layout. In module-state mode the layout reaches the
-// module only through the setter; the extra arguments are then ignored.
 async function compileFor(name) {
   const layout = LAYOUTS[name];
   if (mode === "module-state" && layout !== null)
@@ -124,9 +95,6 @@ function travelTotal(travel) {
   return total.toString();
 }
 
-// Five rehearsal trays, each with its own request and its accepted recording
-// of the recorded nominal table-to-rack example. One baker stages and clears
-// every tray, so the trays take the cell one after another.
 const TRAYS = ["A", "B", "C", "D", "E"];
 const HOST_LOCALES = ["en_US.UTF-8", "haw_US.UTF-8"];
 const RECORDING = fileURLToPath(
@@ -247,7 +215,6 @@ const references = {};
 for (const name of names) references[name] = reference(name);
 
 const problems = [];
-// Each layout must change the result; else the journey proves nothing.
 for (const [a, b] of [
   ["built-in", "moved"],
   ["built-in", "wide"],
@@ -281,7 +248,6 @@ const orders = [
 ];
 const sequences = [];
 for (const order of orders) {
-  // Each order runs in its own process, so that no earlier order leaks into it.
   const stdout = execFileSync(
     process.execPath,
     [...process.execArgv, script, "--order", order.join(",")],
@@ -310,7 +276,6 @@ for (const order of orders) {
   sequences.push({ order, legs });
 }
 
-// The same rehearsal on hosts with different locales.
 const hosts = {};
 for (const locale of HOST_LOCALES) hosts[locale] = rehearsalOnHost(locale);
 const [firstLocale, ...otherLocales] = HOST_LOCALES;

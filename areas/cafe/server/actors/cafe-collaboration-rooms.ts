@@ -10,11 +10,6 @@ import type {
 import type { MenuBoardRooms } from "./menu-boards";
 import type { MenuDraftRooms } from "./menu-draft";
 
-/**
- * The shared documents of Café in the Organisation actor: the menu draft and
- * the menu boards. The route is the path match, the admission check and the
- * room. The menu boards have their own fetch path in the Worker class.
- */
 export function cafeCollaborationRooms(
   rooms: Readonly<{ menuBoards: MenuBoardRooms; menuDrafts: MenuDraftRooms }>,
 ) {

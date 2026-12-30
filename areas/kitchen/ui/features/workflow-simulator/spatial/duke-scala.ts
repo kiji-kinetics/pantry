@@ -127,7 +127,6 @@ function coffeeSetting() {
   return setting;
 }
 
-// Revolve the rim so the oak catches a thin highlight on both edges.
 function roundOakTop(oak: THREE.Material, radius: number, thickness: number) {
   const bevel = 0.006;
   const profile = [
@@ -139,7 +138,6 @@ function roundOakTop(oak: THREE.Material, radius: number, thickness: number) {
     new THREE.Vector2(0, thickness),
   ];
   const surface = new THREE.LatheGeometry(profile, 48);
-  // The grain runs across a board, independent of the circular rim.
   const position = surface.getAttribute("position");
   const uv = surface.getAttribute("uv");
   for (let i = 0; i < position.count; i++) {
@@ -243,7 +241,6 @@ function curvedTop(
   height: number,
   innerX: number,
 ) {
-  // Shape coordinates use -Z so the extrusion rises along the room's Y axis.
   const shape = new THREE.Shape();
   const [first, ...outline] = counterOutline(x, z, 0, left, back);
   shape.moveTo(first![0], -first![1]);
@@ -267,12 +264,9 @@ function curvedTop(
   group.add(top);
 }
 
-// Translate the whole worktop curve to keep its shape and the knee recess.
-// Only the thin layers within the base use a normal offset.
 const faceSetback = 0.281;
 const plinthInset = 0.024;
 
-// Follow the same radius as the tiles, including the return by the stools.
 function counterBaseLight(
   group: THREE.Group,
   x: number,
@@ -296,7 +290,6 @@ function counterBaseLight(
     diffuser,
   ).name = "duke-plinth-light";
 
-  // Fade across the floor and up the recessed face without point-light hotspots.
   const face = plinthInset - 0.001;
   const profile = [
     [face, tileBase - 0.012, 0.94],
@@ -362,7 +355,6 @@ export function dukeCounter(
     z = end.z0,
     left = end.x0 - end.thickness / 2 + 0.07,
     back = run.z0 - run.thickness / 2;
-  // Keep the customer overhang and clear the sink and rack on the staff side.
   const innerX = x - run.thickness / 2;
   curvedTop(group, oak, x, z, back, left, run.height, innerX);
   const baseX = x - faceSetback;
@@ -408,7 +400,6 @@ export function dukeCounter(
     emissive: 0xffa340,
     emissiveIntensity: 3.1,
   });
-  // One recessed diffuser follows the edge of the oak on both runs.
   const diffuser = counterOutline(x, z, 0.02, left, back);
   const channel = counterOutline(x, z, 0.045, left, back);
   slab(
@@ -423,7 +414,6 @@ export function dukeCounter(
     const stool = counterStool(oak);
     stool.rotation.y = Math.PI / 2;
     const coffee = coffeeSetting();
-    // Keep each 400 mm seat within the straight part of the recess.
     for (const offset of [0.42, 1.11, 1.8, 2.49]) {
       const depth = back + offset;
       const seat = stool.clone();
@@ -501,7 +491,6 @@ export function dukeFront(
 
 type RoomWall = BakeryFloorPlanSpec["walls"][number];
 
-// The side door and WC door each interrupt a straight wall along Z.
 export function dukeDoorHeaders(
   root: THREE.Group,
   spec: BakeryFloorPlanSpec,
@@ -516,7 +505,7 @@ export function dukeDoorHeaders(
     const rear = spec.walls.find((item) => item.id === rearId);
     const front = spec.walls.find((item) => item.id === frontId);
     if (!door || !rear || !front) throw new Error("Missing Duke Scala doorway");
-    const bottom = door.height + 0.016; // Top of the 32 mm door frame.
+    const bottom = door.height + 0.016;
     const header = new THREE.Mesh(
       new THREE.BoxGeometry(
         rear.thickness,
@@ -536,8 +525,6 @@ export function dukeDoorHeaders(
   }
 }
 
-// Duke Scala uses square butt joints. Each finish must reach the face of
-// the matching finish on the next wall, including the wider cap and rail.
 export function joinDukeWall(
   group: THREE.Group,
   wall: RoomWall,
@@ -587,8 +574,6 @@ export function joinDukeWall(
   }
 }
 
-// Keep one plaster and timber run below the high windows. The opening
-// dimensions also locate the two returns and the header above the glass.
 export function dukeWindowWall(
   group: THREE.Group,
   wall: RoomWall,

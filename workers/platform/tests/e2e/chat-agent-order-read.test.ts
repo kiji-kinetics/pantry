@@ -1,7 +1,3 @@
-// An agent that lacks an order read may not ask for it in a shared channel,
-// because one click must not open customer data to a channel (owner's
-// decision, 2026-11-02). `chat-agent-order-queue.test.ts` proves the ask and
-// the allow in a private Portal chat.
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
@@ -26,10 +22,6 @@ import {
 
 const CHANNEL_ANSWER = "PI_ORDER_CHANNEL Ask me in a private chat for this.";
 
-/**
- * An order report in a shared channel: the agent gets a reason that it can
- * tell the person, no request is stored, and the channel sees no prompt.
- */
 it(
   "refuses to ask for the order read in a shared channel",
   { timeout: 120_000 },

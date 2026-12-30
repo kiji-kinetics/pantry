@@ -1,10 +1,3 @@
-// The trial balance (残高試算表) and the account ledger (総勘定元帳) of one
-// month. A balance is signed on the normal side of its account. An account of
-// revenue or expense starts each business year at zero, and the profit of the
-// earlier business years opens in the retained earnings account of the books
-// (繰越利益剰余金, or 元入金 for a sole proprietor). The pack names the equity
-// accounts that close the same way (事業主借 and 事業主貸 into 元入金). No
-// entry moves them, so the balances agree in each year with no year-end entry.
 import {
   ledgerBusinessYear,
   type LedgerAccount,
@@ -16,15 +9,10 @@ import {
 import { ledgerPack } from "./packs/index.ts";
 import { sqlNumber, sqlOptionalText, sqlRows, sqlText } from "./sql.ts";
 
-/** The first month of the business year that holds `month`, on its calendar. */
 function businessYearStart(books: LedgerBooks, month: string): string {
   return ledgerBusinessYear(books, month).year;
 }
 
-/**
- * Whether an account starts each business year at zero: revenue, expense, and
- * the equity accounts that the pack closes into retained earnings.
- */
 function closesEachYear(books: LedgerBooks, account: LedgerAccount): boolean {
   return (
     account.kind === "revenue" ||
@@ -33,7 +21,6 @@ function closesEachYear(books: LedgerBooks, account: LedgerAccount): boolean {
   );
 }
 
-/** The first month whose lines count in the balance before `month`. */
 function balanceFrom(
   books: LedgerBooks,
   account: LedgerAccount,
@@ -44,11 +31,6 @@ function balanceFrom(
     : "0000-00";
 }
 
-/**
- * The profit of the business years before the year of `month`: the revenue
- * less the expenses, and the balance of each equity account that closes each
- * year, as a credit balance. It opens in the retained earnings account.
- */
 function earlierProfit(
   sql: SqlStorage,
   books: LedgerBooks,
@@ -149,10 +131,6 @@ export function trialBalance(
   return { month, rows, debitTotal, creditTotal };
 }
 
-/**
- * 総勘定元帳 of one account in one month; with a sub-account, its 補助元帳:
- * only the lines of that sub-account, from its own balance.
- */
 export function accountLedger(
   sql: SqlStorage,
   books: LedgerBooks,
@@ -161,7 +139,6 @@ export function accountLedger(
   month: string,
   subAccountCode: string | null = null,
 ): LedgerAccountLedger {
-  // The sub-account filter: a null code matches each line.
   const sub = `(? IS NULL OR l.sub_account_code = ?)`;
   const before = sqlRows(
     sql,

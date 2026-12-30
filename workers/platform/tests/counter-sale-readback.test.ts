@@ -118,7 +118,6 @@ describe("counter sale readback", function counterSaleReadbackSuite() {
         capturedAt: AT,
       }),
     });
-    // Money outranks the deadline: an expired quote does not un-take a payment.
     expect(state.state).toBe("captured_unplaced");
     expect(state.collectable).toBe(false);
   });
@@ -137,7 +136,6 @@ describe("counter sale readback", function counterSaleReadbackSuite() {
       }),
     });
     expect(state.state).toBe("declined");
-    // A definitive no is the one failure a fresh collection is safe after.
     expect(state.collectable).toBe(true);
     expect(state.recoverable).toBeNull();
   });

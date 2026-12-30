@@ -72,7 +72,6 @@ import { INTEGRATIONS_ROUTE_MESSAGES } from "./settings-messages";
 const MESSAGES = defineMessages({
   en: {
     loadingApp: (app: string) => `Loading ${app}`,
-    /** The state of an account whose sign-in still runs. */
     connectingState: "Connecting",
     disconnectedState: "Disconnected",
     viewDetails: "View details",
@@ -99,13 +98,9 @@ export type IntegrationEntry = {
   readonly id: string;
   readonly label: string;
   readonly description: string;
-  /** The line under the title in the dialog, when it differs from the
-   * catalogue's: null for none, because the panel says more. */
   readonly dialogDescription?: string | null;
-  /** The shop works without it; the catalog says so in the place of the state. */
   readonly optional?: true;
   readonly tile: ProviderTileName;
-  /** The panel names its providers itself: its sheet has no mark above it. */
   readonly panelShowsMarks?: true;
   readonly accounts: readonly IntegrationAccount[];
   readonly connected: boolean;
@@ -302,7 +297,6 @@ export function IntegrationsPage(
   );
 }
 
-/** The account that a link opened, or the integration of the open dialog. */
 function openIntegrationRecord(
   active: Readonly<{ id: string; label: string }>,
   accountId: string | null,
@@ -398,13 +392,6 @@ function syncIntegrationQuery(
   setQuery(initialQuery ?? "");
 }
 
-/**
- * The read that sees a ChatGPT sign-in finish runs beside the read of the
- * organisation, whose readiness the server assessed a moment earlier, and a
- * Claude sign-in reads no organisation at all. When the page sees the AI
- * source become ready while the readiness still says it is not, it reads the
- * overview once more, so the setup checklist does not stay behind.
- */
 function refreshWhenInferenceReady(
   wasReady: React.MutableRefObject<boolean>,
   ready: boolean,
@@ -433,12 +420,6 @@ function readinessBlockerHasCode(
   return blocker.code === code;
 }
 
-/**
- * A setup step opens the panel of its integration. Without a Slack account
- * that panel holds only a Connect button, so the step starts the connection
- * at once and the consent dialog is the one dialog on screen. Continue then
- * opens the Slack panel, which waits for the Slack window.
- */
 function openSetupIntegration(
   open: (integrationId: string) => void,
   connectSlack: () => Promise<void>,
@@ -696,7 +677,6 @@ function buildConnectedAppItems(
   const ordered = [...accounts].sort(compareIntegrationAccountUrgency);
   const items: ConnectedAppItem[] = [];
   for (const account of ordered) {
-    // A revoked account is disconnected for good; it is not a connected app.
     if (!isNotRevoked(account)) continue;
     const entry = entries.find(
       matchesIntegrationEntryId.bind(null, account.provider),
@@ -714,7 +694,6 @@ export async function loadOnePasswordIntegrationPanel() {
   return { default: module.OnePasswordIntegrationPanel };
 }
 
-/** A connected 1Password vault is a connected app without a provider account. */
 function onePasswordConnectedApp(
   basePath: string,
   query: string,

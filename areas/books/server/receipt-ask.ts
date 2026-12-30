@@ -1,18 +1,3 @@
-// The question of Sous Chef for a missing receipt (Plan 110 phase 7). After
-// an upload of a statement, each line of the file that has no entry (its
-// row waits) gets one question, from Books and not from a model: a line of
-// a card asks the card's holder, in the app's direct message in Slack when
-// the holder has a link, else in the operations channel; a bank line, or a
-// line of a card with no holder, asks the admins and the owner in the
-// operations channel. The lines of one upload for one person go in one
-// message. Each line keeps a mark once its message went out
-// (`books_receipt_ask`), so a second upload, a retry or a second worker
-// asks nothing more. A reply is an ordinary Sous Chef turn: `ledger_read`
-// view `open_lines` names the lines, and `ledger_draft_propose` with
-// `statementLineId` stages the expense on the line's row.
-//
-// Cost: one Slack call for each person and upload that has lines with no
-// entry, one time; no cron, alarm, poll or queue.
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -47,7 +32,6 @@ import {
 } from "./data/receipt-asks";
 import type { BooksScope } from "./ledger-scope";
 
-/** The members that a holder may be: an operator, an admin or the owner. */
 export async function cardHolderCandidates(
   scope: Pick<BooksScope, "db" | "organisationId">,
 ): Promise<readonly OrganisationMember[]> {
@@ -58,7 +42,6 @@ export async function cardHolderCandidates(
   return members.filter((member) => roleMayOperate(member.role));
 }
 
-/** Whom Sous Chef asks for the receipt of a line of an account. */
 type Asked =
   | Readonly<{ kind: "holder"; member: OrganisationMember }>
   | Readonly<{ kind: "admins"; members: readonly OrganisationMember[] }>;
@@ -79,12 +62,6 @@ function askedFor(
     : { kind: "holder", member: holder };
 }
 
-/**
- * Asks for the receipts of the lines of an upload that wait, one time. A
- * line that Sous Chef asked about before is left out. A message that did
- * not go out keeps no mark, so the next upload of a file with the line asks
- * again. It never fails the upload: a fault is traced.
- */
 export async function askForMissingReceipts(
   scope: BooksScope &
     Readonly<{ env: Env; execution: OrganisationExecutionScope }>,
@@ -125,8 +102,6 @@ export async function askForMissingReceipts(
         name: member.displayName,
       })),
       direct: whom.kind === "holder",
-      // The admins read the language of the owner: the Organisation has no
-      // language of its own.
       languageOf: whom.kind === "holder" ? whom.member.userId : owner.userId,
       text: (language, names) =>
         receiptAskText(language, {
@@ -157,10 +132,6 @@ export async function askForMissingReceipts(
   }
 }
 
-/**
- * The question of each line that waits, for the page: whom Sous Chef asked
- * and when, or why nobody was asked. A line that does not wait has none.
- */
 export async function receiptAsksOf(
   scope: BooksScope,
   account: BooksStatementAccount,
@@ -208,10 +179,6 @@ export async function receiptAsksOf(
   );
 }
 
-/**
- * Why a line that waits has no question: nobody can get one (no Slack link
- * of the holder and no operations channel), or the message did not go out.
- */
 async function reachOf(
   scope: BooksScope,
   whom: Asked,
@@ -228,11 +195,6 @@ async function reachOf(
   return links.length === 0 ? "no_channel" : "not_sent";
 }
 
-/**
- * The text of the question in English or Japanese: the account, each line
- * with its date, text and amount, what the person can answer, and the rule
- * of the input tax with no receipt.
- */
 function receiptAskText(
   language: Language,
   input: Readonly<{

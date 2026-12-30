@@ -55,9 +55,7 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** Where the parts of the Learning view lead. */
 type LearningLinks = Readonly<{
-  /** The Knowledge list, limited to what is in use or not limited. */
   knowledgeHref: (inUse: boolean) => string;
   onOpenKnowledge: (inUse: boolean) => void;
   evalsHref: string;
@@ -71,7 +69,6 @@ const LEARNING_LOG_ID = "brain-learning-log";
 const CARD_WIDTH = 264;
 const CARD_HEIGHT = 64;
 const CARD_GAP = 14;
-/** The least and the greatest room between two columns of the flow. */
 const MIN_COLUMN_GAP = 96;
 const MAX_COLUMN_GAP = 300;
 const MIN_FLOW_WIDTH = 3 * CARD_WIDTH + 2 * MIN_COLUMN_GAP;
@@ -80,7 +77,6 @@ type FlowCard = Readonly<{
   key: string;
   title: string;
   detail: string;
-  /** Where the card leads, or null for a card that only states a count. */
   href: string | null;
   onOpen: (() => void) | null;
 }>;
@@ -89,7 +85,6 @@ function records(count: number, one: string, many: string): string {
   return `${String(count)} ${count === 1 ? one : many}`;
 }
 
-/** The top of each card of a column, with the column in the middle. */
 function columnTops(cards: number, height: number): readonly number[] {
   const stack = cards * CARD_HEIGHT + (cards - 1) * CARD_GAP;
   const first = (height - stack) / 2;
@@ -104,7 +99,6 @@ function curve(fromX: number, fromY: number, toX: number, toY: number): string {
   return `M ${String(fromX)} ${String(fromY)} C ${String(fromX + bend)} ${String(fromY)}, ${String(toX - bend)} ${String(toY)}, ${String(toX)} ${String(toY)}`;
 }
 
-/** The width that the flow has on the page, so that it can fit itself. */
 function useElementWidth(): Readonly<{
   ref: React.RefObject<HTMLDivElement | null>;
   width: number | null;
@@ -123,14 +117,8 @@ function useElementWidth(): Readonly<{
   return { ref, width };
 }
 
-/** Below this width the flow is a list: the curves need room to read. */
 const FLOW_MIN_WIDTH = 640;
 
-/**
- * How the agents learn, from the records: what they learned from at the
- * left, the stages of the loop in the middle, and what is in use at the
- * right. A log of the events is below.
- */
 export function LearningView(
   props: LearningLinks &
     Readonly<{
@@ -246,7 +234,6 @@ export function LearningView(
                     props.onOpenEvent(event);
                   }}
                 >
-                  {/* The sentence names the kind of event. */}
                   <span className="brain-log-sentence">{event.sentence}</span>
                   <span className="brain-log-meta">
                     <time dateTime={new Date(event.at).toISOString()}>
@@ -268,7 +255,6 @@ function FlowDiagram(props: {
   readonly sources: readonly FlowCard[];
   readonly stages: readonly FlowCard[];
   readonly outputs: readonly FlowCard[];
-  /** The room on the page. The flow spreads over it, or shrinks to fit it. */
   readonly width: number;
   readonly label: string;
 }): React.ReactNode {
@@ -307,7 +293,6 @@ function FlowDiagram(props: {
           transform: `scale(${String(scale)})`,
         }}
       >
-        {/* The curves are for the eye. Each card states its own count. */}
         <svg
           className="brain-flow-links"
           width={flowWidth}

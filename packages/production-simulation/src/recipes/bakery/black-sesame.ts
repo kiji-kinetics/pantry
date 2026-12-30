@@ -86,7 +86,6 @@ type BlackSesameProblem = Readonly<{
   code: "invalid_black_sesame_recipe" | "concentrate_mass_balance";
 }>;
 
-/** Each batch fills one 380 g bottle at each of the two refrigerator positions. */
 const BOTTLES = ["bottle-a", "bottle-b"] as const;
 const BOTTLE_MG = 380_000;
 
@@ -711,8 +710,6 @@ function compile(
   ])
     products.push({ id: authoredId("product", id), unit: "milligram" });
   products.push({ id: authoredId("product", "drinks-served"), unit: "each" });
-  // Each position holds one bottle, so a later batch washes and refills a
-  // bottle only after service has used up its previous contents.
   for (const id of BOTTLES) storages.push(bottlePosition(id, 1));
   const carriers: CompiledScenario["carriers"][number][] = [];
   for (const id of VESSELS) {
@@ -881,7 +878,6 @@ function explicitArrival(seconds: number) {
   return { time: d.value(timeFromSeconds(seconds)), quantity: 1 };
 }
 
-/** Synthetic process rehearsal. The same engine owns all stock and scheduling. */
 export async function compileBlackSesameRecipe(
   raw: unknown,
   rawCell?: unknown,
@@ -922,11 +918,6 @@ function bottlePosition(
   };
 }
 
-/**
- * A run in which no order draws the concentrate the same day, such as the
- * afternoon prep for the next morning, bottles each batch into its own pair of
- * bottles. Each refrigerator position then holds one bottle for each batch.
- */
 export function bottleEveryBatch(
   scenario: CompiledScenario,
   batches: number,

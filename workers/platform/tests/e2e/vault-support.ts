@@ -1,5 +1,3 @@
-// Reads that the Vault journeys share: an item of a Vault answer, the fake
-// 1Password service, and a login's handle and the secret it resolves to.
 import { env } from "cloudflare:workers";
 import { parseVaultItemResult, type VaultItemView } from "@kiji-kinetics/control-api";
 import { parseVaultHandle } from "@kiji-kinetics/authority/credential-vault/domain";
@@ -7,7 +5,6 @@ import { resolveVaultHandle } from "@kiji-kinetics/authority/credential-vault/se
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
-/** The item of a Vault answer. Any other answer fails the read. */
 export function item(body: unknown): VaultItemView {
   const result = parseVaultItemResult(body);
   if (result === null || !("item" in result))
@@ -15,7 +12,6 @@ export function item(body: unknown): VaultItemView {
   return result.item;
 }
 
-/** One call of the fake 1Password service. */
 export async function onePassword(
   path: string,
   body?: unknown,
@@ -27,7 +23,6 @@ export async function onePassword(
   return response.json();
 }
 
-/** The Vault handle of one login item. */
 export async function loginHandle(
   organisationId: OrganisationId,
   itemId: string,
@@ -43,7 +38,6 @@ export async function loginHandle(
   return row.vault_handle;
 }
 
-/** The secret that a Vault handle resolves to, or the code of the refusal. */
 export async function resolvedSecret(
   organisationId: OrganisationId,
   rawHandle: string,

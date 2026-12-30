@@ -26,39 +26,10 @@ import {
 import { actorStub } from "./actor-stubs";
 import { armAlarmBy } from "./lifecycle/actor-alarm";
 
-/**
- * Keeps the Actors of an active conversation in memory.
- *
- * A Durable Object that holds no timer can leave memory 10 s after its last
- * event. A reply that arrives later starts its Connector, its Case and its
- * Session again, which costs 1.6 to 1.8 s. After each turn the Connector
- * names the three Actors here. This Actor then calls each of them on its own
- * alarm until no turn has named them for the residency time.
- *
- * It holds Actor names and one placement, and no content. It decides nothing:
- * a call that it makes does no work in the Actor that receives it. It calls
- * only an Actor that the registry lists as active at the active placement, so
- * a moved, retired or erased Actor is not started again.
- *
- * It also keeps the Connector's warm slots in memory (Plan 55F): a Case and a
- * Session that no thread has named yet. A slot has no registry row, so it is
- * called only while the registry lists its Connector as active at the active
- * placement. Each keep call names the whole set of slots, so a slot that the
- * Connector took out of its store is not called again.
- */
-
-/** How long the Actors stay in memory after the last turn that named them. */
 const CONVERSATION_RESIDENCY_MS = 15 * 60_000;
-/**
- * The time between two calls. It is below the 10 s after which an Actor can
- * leave memory. With 50 s between two calls, a Case had left memory at 31 of
- * 78 calls in production.
- */
 const CONVERSATION_RESIDENCY_TICK_MS = 8_000;
-/** The most Actors one Connector keeps: 32 conversations and itself. */
 const MAX_RESIDENTS = 65;
 const MAX_NAMES_PER_REQUEST = 8;
-/** One slot of each kind, and room for the slots of one more claim. */
 const MAX_WARM_SLOTS = 4;
 const MAX_NAME_LENGTH = 512;
 
@@ -66,7 +37,6 @@ type ConversationResidencyRequest = {
   readonly organisationId: OrganisationId;
   readonly placement: OrganisationPlacement;
   readonly physicalObjectNames: readonly string[];
-  /** The Connector's current warm slots. They replace the slots kept before. */
   readonly warmSlots: readonly WarmSlotName[];
 };
 
@@ -113,7 +83,6 @@ export class ConversationResidencyActor extends DurableObject<Env> {
     );
   }
 
-  /** Keep the named Actors in memory for the residency time from now. */
   async keep(raw: unknown): Promise<void> {
     const request = parseConversationResidencyRequest(raw);
     if (request === null) return;
@@ -128,12 +97,10 @@ export class ConversationResidencyActor extends DurableObject<Env> {
         now,
       ),
     );
-    // A new slot starts at once, so it is in memory before the next thread.
     const due = newSlots ? now : now + CONVERSATION_RESIDENCY_TICK_MS;
     await armAlarmBy(this.ctx.storage, due);
   }
 
-  /** Empties this Actor when its Organisation is gone. */
   async eraseUnregisteredState() {
     return eraseUnregisteredActorState(this.env, this.ctx.storage);
   }
@@ -175,17 +142,14 @@ export class ConversationResidencyActor extends DurableObject<Env> {
     try {
       active = await readActiveResidents(this.env, scope, names);
     } catch {
-      // The registry was not read. The next call decides again.
       await this.ctx.storage.setAlarm(now + CONVERSATION_RESIDENCY_TICK_MS);
       return;
     }
     if (active.length === 0) {
-      // The organisation moved, or no named Actor is active. Nothing is kept.
       sql.exec("DELETE FROM resident_actor");
       sql.exec("DELETE FROM warm_slot");
       return;
     }
-    // Slots have no registry row. They are kept while their Connector is.
     const slots = active.some(isConnectorResident) ? readWarmSlots(sql) : [];
     if (slots.length === 0) sql.exec("DELETE FROM warm_slot");
     const calls = await Promise.allSettled([
@@ -205,12 +169,6 @@ export class ConversationResidencyActor extends DurableObject<Env> {
   }
 }
 
-/**
- * Name the three Actors of a conversation, and the Connector's warm slots, to
- * the residency Actor of its Connector. It never fails the turn: a
- * conversation that is not kept starts its Actors again and loses nothing
- * else.
- */
 export async function keepConversationResident(input: {
   readonly env: Env;
   readonly organisationId: OrganisationId;
@@ -257,21 +215,6 @@ export async function keepConversationResident(input: {
   }
 }
 
-/**
- * Start a Session that left memory, before the turn's own call reaches it.
- *
- * A reply that comes after the residency time finds its Case and its Session
- * out of memory. The turn calls the Session only after the Case admits the
- * message and the turn's last reads end, so the two Actors started one after
- * the other. A Session then took 0.4 to 0.5 s to start in production. The
- * Connector makes this call when it finds the Session in the registry, beside
- * the admission. The call does no work in the Session, as a call of the
- * residency Actor does none, and the same rule holds: the registry lists the
- * Session as active at the active placement.
- *
- * The call has its own stub, so its failure leaves the turn's stub as it is.
- * It never fails the turn: the turn's own call reports what the Session does.
- */
 export async function startSessionBeforeItsTurn(input: {
   readonly env: Pick<Env, "SESSION">;
   readonly organisationId: OrganisationId;
@@ -291,7 +234,6 @@ export async function startSessionBeforeItsTurn(input: {
   }
 }
 
-/** The residency Actor of one Connector, placed beside it. */
 export function conversationResidencyStub(
   namespace: DurableObjectNamespace<ConversationResidencyActor>,
   connectorPhysicalObjectName: string,
@@ -378,7 +320,6 @@ function isActorName(value: unknown): value is string {
   );
 }
 
-/** Record the request. True when it names a slot that was not kept before. */
 function recordResidents(
   sql: SqlStorage,
   request: ConversationResidencyRequest,
@@ -395,7 +336,6 @@ function recordResidents(
     (stored.organisation_id !== request.organisationId ||
       stored.placement_json !== placementJson)
   ) {
-    // The Connector serves another placement now. The earlier names are void.
     sql.exec("DELETE FROM resident_actor");
     sql.exec("DELETE FROM warm_slot");
   }
@@ -489,11 +429,6 @@ function readResidencyScope(sql: SqlStorage): ResidencyScope | null {
     : null;
 }
 
-/**
- * The named Actors that the registry lists as active at the organisation's
- * active placement. The statement names the placement, so it returns nothing
- * after a move or while the placement is frozen.
- */
 async function readActiveResidents(
   env: Env,
   scope: ResidencyScope,
@@ -580,7 +515,6 @@ function callResident(
 
 declare module "@kiji-kinetics/kernel/env" {
   interface Env {
-    /** Absent in a harness Worker, which then keeps no conversation resident. */
     CONVERSATION_RESIDENCY?: DurableObjectNamespace<ConversationResidencyActor>;
   }
 }

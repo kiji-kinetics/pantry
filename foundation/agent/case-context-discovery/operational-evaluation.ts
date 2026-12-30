@@ -620,7 +620,6 @@ function commitPendingOperationalDiscovery(
   OperationalCaseContextDiscoveryResult,
   OperationalCaseContextDiscoveryError
 > {
-  // Preparation awaits hashing; recheck live dependencies inside the commit transaction.
   const current = replayCaseContextDiscoveryEvaluation(
     input.sql,
     directTransaction,

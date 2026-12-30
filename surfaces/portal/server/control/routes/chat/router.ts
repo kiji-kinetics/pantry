@@ -32,7 +32,6 @@ import {
   matchPath as match,
 } from "@kiji-kinetics/control/worker/path-match";
 
-/** The routes of the Portal chat, a surface (Refactor 17). */
 export type PortalChatControlRoute =
   | { readonly kind: "portalChat"; readonly organisationIdRaw: string }
   | { readonly kind: "portalChatCancel"; readonly organisationIdRaw: string }

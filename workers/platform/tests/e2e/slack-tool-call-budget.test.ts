@@ -28,17 +28,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A Slack request that runs out of tool calls in the middle of a Code Mode
- * script.
- *
- * The workspace allows four tool calls for each conversation. The agent's
- * script reads a price six times. The reads after the limit do not run, and
- * the agent is told that the budget is spent, not that the shop's data is
- * unavailable and that it may retry. The thread gets the budget notice with
- * the Portal link where an owner raises the budget. A later message in the
- * same thread gets the same notice and starts no model call.
- */
 it(
   "tells the agent and the thread that a conversation used its tool-call budget",
   { timeout: 180_000 },
@@ -66,7 +55,6 @@ async function toolCallBudgetJourney({ task }: TestContext): Promise<void> {
     ),
   );
 
-  // 1. The script's reads pass the limit; the agent learns why they stop.
   await sendListingMessage(
     "app_mention",
     "EvToolBudget",
@@ -83,7 +71,6 @@ async function toolCallBudgetJourney({ task }: TestContext): Promise<void> {
   expect(slack.messages[0]?.blocks).toContain("Raise in Portal");
   expect(slack.messages[0]?.blocks).toContain("access?aiBudget=raise");
 
-  // 2. The next message in the thread gets the notice, with no model call.
   const calls = model.calls;
   await sendListingMessage(
     "message",
@@ -110,7 +97,6 @@ async function toolCallBudgetJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** Finds the read tool, runs one script of six price reads, then answers. */
 class BudgetModel {
   calls = 0;
   scriptOutput = "";

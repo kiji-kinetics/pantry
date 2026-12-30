@@ -143,7 +143,6 @@ export async function handleChatGoalRoute(
     !/^[a-zA-Z0-9_-]{1,128}$/u.test(body.commandId)
   )
     return controlError("goal_request_invalid", 422);
-  // The authenticated operator owns the command receipt; clients cannot select a Case.
   const command = parseGoalCommandRequest({
     ...identity,
     commandId: `${scope.userId}:${body.commandId}`,
@@ -167,10 +166,6 @@ export async function handleChatGoalRoute(
   return controlJson(view);
 }
 
-/**
- * Sets the goal of a conversation that was just admitted, before its turn is
- * scheduled. Returns an error code, or null when the goal is set.
- */
 export async function setAdmittedConversationGoal(
   env: Env,
   database: OrganisationDatabase,

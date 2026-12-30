@@ -1,7 +1,3 @@
-// The proposals of a person that Commerce, not a local record, checks: the
-// record of a refund that staff made in KOMOJU and the resolution of a payment
-// that placed no order (Plan 98 Slice 3, the Orders page). The route reads
-// Commerce now and freezes the exact change, so that the approval signs it.
 import { ACTION_PROPOSAL_EXPIRY_MS } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
@@ -39,15 +35,10 @@ function invalid(field: string): Result<never, CommerceActionError> {
   return { ok: false, error: { code: "commerce_action_invalid", field } };
 }
 
-/**
- * The request of the Orders page, or null for another kind. A resolution
- * names only the capture and the outcome: the route reads the money.
- */
 export function parseEngineProposalRequest(
   body: Record<string, unknown>,
 ): Result<EngineProposalRequest, CommerceActionError> | null {
   if (body.kind === "resolve_unplaced_capture") {
-    // A signed resolution carries its money; the page sends none.
     if ("amountMinor" in body) return null;
     const request = parseUnplacedCaptureResolutionRequest(body);
     return request.ok
@@ -93,7 +84,6 @@ export function parseEngineProposalRequest(
   };
 }
 
-/** Plans the change against Commerce now, then records the proposal. */
 export async function proposeEngineAction(
   admission: MerchantProposalAdmission,
   request: EngineProposalRequest,

@@ -222,7 +222,6 @@ const MESSAGES = defineMessages({
 
 type DetailMessages = (typeof MESSAGES)["en"];
 
-/** The messages for code outside a component, such as a row's labels. */
 function currentMessages(): DetailMessages {
   return MESSAGES[portalLanguage()];
 }
@@ -239,14 +238,9 @@ type AgentDetailProps = {
   readonly mutation: AgentOperationMutationState;
   readonly canConfigure: boolean;
   readonly loadRevisions: AgentRevisionLoader;
-  /** Back to the list of agents. */
   readonly onBack: () => void;
 };
 
-/**
- * One agent: its name, state and job at the top, then each part of its
- * setup as a section of one column.
- */
 export function AgentDetail(props: AgentDetailProps): React.ReactNode {
   const busy = props.mutation.kind === "submitting";
   return (
@@ -296,8 +290,6 @@ function AgentDetailHeading(props: SectionProps): React.ReactNode {
       <div className="agent-detail-title">
         <h2>{props.definition.displayName}</h2>
         <div className="chip-list">
-          {/* An agent with no activation is "Not active", whatever the
-              lifecycle of its definition, so the two chips never disagree. */}
           {installations.length === 0 &&
           props.definition.lifecycle === "active" ? null : (
             <StatusChip status={lifecycleChip(props.definition.lifecycle)} />
@@ -332,13 +324,11 @@ function AgentDetailHeading(props: SectionProps): React.ReactNode {
   );
 }
 
-/** A role reads as a phrase: "merchant_operator" is "Merchant operator". */
 function roleLabel(role: string): string {
   const words = role.replace(/[._-]+/gu, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** The changes that the agent suggested. Nothing changes until one is accepted. */
 function ProposalsSection(props: SectionProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const proposals = openProposalsForDefinition(
@@ -388,7 +378,6 @@ function installationAreaNames(
   return names.length === 0 ? currentMessages().noArea : names.join(", ");
 }
 
-/** A lifecycle as a word: the Portal's label, else the value as words. */
 function lifecycleName(lifecycle: string): string {
   return portalLanguage() === "en"
     ? humanizeIdentifier(lifecycle)
@@ -518,11 +507,6 @@ function InstructionsSection(props: SectionProps): React.ReactNode {
   );
 }
 
-/**
- * Publishing records a version; it does not change what a running agent uses.
- * Each assignment shows its own Active version against the Published one, so
- * an update that has not been adopted is visible rather than silent.
- */
 function PendingActivations(props: SectionProps): React.ReactNode {
   const installations = activeInstallationsForDefinition(
     props.snapshot,
@@ -562,8 +546,6 @@ function ActivationRow(
       ? messages.thisAssignment
       : installationAreaNames(props.snapshot, props.installation);
   const updateAvailable = active !== published;
-  // Publishing does not change a running agent: an assignment keeps its
-  // version until someone activates the update.
   return (
     <>
       <dt>{scope}</dt>
@@ -628,12 +610,6 @@ function ActivateUpdateForm(
   );
 }
 
-/**
- * The preferences this merchant has accepted, and where each one applies.
- *
- * A revoked preference stays listed with the date it was withdrawn, because a
- * bare list of active ones would hide what an agent used to be told.
- */
 function hiddenCapabilityField(capability: string): {
   readonly name: string;
   readonly value: string;
@@ -648,11 +624,6 @@ function hiddenSkillRefField(ref: AgentSkillRef): {
   return { name: "skillRefs", value: `${ref.skillId}@${ref.revision}` };
 }
 
-/**
- * Renders the hidden fields that carry a definition's complete skill set into
- * a publication. Attaching or detaching a skill publishes a new revision, so
- * every submission must restate the whole set.
- */
 function skillRefFields(refs: readonly AgentSkillRef[]): React.ReactNode {
   return refs.map((ref) => (
     <input
@@ -1076,8 +1047,6 @@ function TriggersSection(props: SectionProps): React.ReactNode {
   const [kind, setKind] = React.useState<TriggerKind | null>(null);
   const signalKey = signalFormKey(props.definition.agentDefinitionId);
   const scheduleKey = scheduleFormKey(props.definition.agentDefinitionId);
-  // A trigger that was added closes the drawer; the list shows it. A drawer
-  // opened later keeps the same finished mutation and stays open.
   React.useEffect(() => {
     if (
       props.mutation.kind === "succeeded" &&
@@ -1276,7 +1245,6 @@ function renderTriggerRow(
         <h5>{row.title}</h5>
         {row.instructionBody === null ? null : <p>{row.instructionBody}</p>}
       </div>
-      {/* "Turn off" says that a trigger is on: only "Off" needs a mark. */}
       {row.enabled ? null : (
         <StatusChip status={{ kind: "neutral", label: messages.off }} />
       )}

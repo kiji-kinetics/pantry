@@ -17,13 +17,6 @@ import {
   match,
 } from "./counter-sale-support";
 
-/**
- * The receipt routes of a café counter (Plan 90 Phase 5): the printer and
- * tasks of one sale, and the receipt settings. A print on the bound printer
- * is the operation `counter_receipt.print` (FND-12). The drawer has no route:
- * it opens only with a cash sale or a cash refund.
- */
-
 export type CounterReceiptControlRoute =
   | Readonly<{
       kind: "saleReceipt";

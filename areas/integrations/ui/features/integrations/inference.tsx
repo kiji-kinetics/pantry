@@ -65,7 +65,6 @@ const MESSAGES = defineMessages({
     newKeyToReplace: "Enter a new key only to replace it.",
     enterKey: (label: string) => `Enter the ${label}.`,
     replaceKey: "Replace key",
-    /** The space between two sentences of one hint. */
     sentenceSpace: " ",
   },
   ja: {
@@ -114,12 +113,6 @@ type InferencePanelProps = Readonly<{
   feedback: SettingsMutationFeedback;
 }>;
 
-/**
- * The four equal AI providers as one list: ChatGPT, Claude, Gemini, and
- * Kiji AI. Each card names its provider and the one state it has, and the
- * chosen card holds its own setup (sign-in or API key, or Billing for Kiji
- * AI). A choice alone saves nothing: a sign-in or the button in the card does.
- */
 export function InferenceIntegrationPanel(
   props: InferencePanelProps,
 ): React.ReactNode {
@@ -131,7 +124,6 @@ export function InferenceIntegrationPanel(
   const [draft, setDraft] = React.useState<AiSource>(
     startingChoice.bind(null, connections, props.canManage),
   );
-  // Feedback from before the last choice belongs to another card.
   const [moved, setMoved] = React.useState(false);
   const [seen, setSeen] = React.useState<SettingsMutationFeedback>(null);
   useSignInSelects(props, draft, {
@@ -159,7 +151,6 @@ export function InferenceIntegrationPanel(
     return (
       <div className="inference-choices">
         {renderSavedCard(context)}
-        {/* The ChatGPT setup says itself who can change it. */}
         {props.selection.kind === "codex_subscription" ? null : (
           <p className="field-hint">{messages.onlyAdminChanges}</p>
         )}
@@ -212,7 +203,6 @@ type PanelContext = Readonly<{
   props: InferencePanelProps;
   connections: AiConnections;
   draft: AiSource;
-  /** The person chose a card since the sheet opened. */
   moved: boolean;
   feedback: SettingsMutationFeedback;
   choose: (source: AiSource) => void;
@@ -225,7 +215,6 @@ type ProviderCard = Readonly<{
   detail: string;
 }>;
 
-/** A sign-in that still runs is the task; otherwise the saved account is. */
 function startingChoice(
   connections: AiConnections,
   canManage: boolean,
@@ -236,7 +225,6 @@ function startingChoice(
   return canManage && open !== undefined ? open : connections.selected;
 }
 
-/** Whether a sign-in account works; null while that is not known. */
 function knownReady(
   source: AiSource,
   connections: AiConnections,
@@ -252,11 +240,6 @@ type SignInAccounts = Readonly<{
   chatgpt: boolean | null;
 }>;
 
-/**
- * The sign-in of the chosen account selects that account, so no second press
- * follows it. Only a change from not connected to connected counts: the choice
- * of an account that was connected before waits for its save button.
- */
 function useSignInSelects(
   props: InferencePanelProps,
   draft: AiSource,
@@ -323,7 +306,6 @@ function renderProviderCard(
   );
 }
 
-/** A person who cannot change the account sees the saved one, with no list. */
 function renderSavedCard(context: PanelContext): React.ReactNode {
   const source = context.props.selection.kind;
   const label = aiSourceLabel(source, context.account);
@@ -363,12 +345,7 @@ function renderIdentity(
   );
 }
 
-/**
- * The setup of a card comes into view when the person chooses the card. The
- * sheet itself opens at its top.
- */
 function ChosenSetup(props: {
-  /** The name of the group: "ChatGPT setup". */
   readonly label: string;
   readonly reveal: boolean;
   readonly children: React.ReactNode;
@@ -406,8 +383,6 @@ function renderSetup(
   const key = aiKeySource(draft);
   const changed = draft !== props.selection.kind;
   const methodToggle = renderMethodToggle(context, provider);
-  // An account that is not connected has no save button: its sign-in saves
-  // the choice.
   const save =
     key === null &&
     changed &&
@@ -448,10 +423,6 @@ function renderSetup(
   );
 }
 
-/**
- * ChatGPT and Claude each support two ways to connect: sign in with a
- * subscription, or enter an API key.
- */
 function renderMethodToggle(
   context: PanelContext,
   provider: AiProvider,
@@ -478,10 +449,6 @@ function renderMethodToggle(
   );
 }
 
-/**
- * Kiji AI is paid through Settings › Billing. Existing shops on Kiji AI keep
- * it and can open Billing; new shops go to Billing to sign up and get access.
- */
 function renderKijiAiSetup(context: PanelContext): React.ReactNode {
   const { props, messages } = context;
   const inUse = props.selection.kind === "pantry_platform";
@@ -502,7 +469,6 @@ function renderKijiAiSetup(context: PanelContext): React.ReactNode {
   );
 }
 
-/** A change away from a key source removes its key (spec FND-04). */
 function changeConsequence(context: PanelContext): string {
   const removed = aiKeySource(context.props.selection.kind);
   return removed === null

@@ -17,10 +17,6 @@ import {
 
 type SlackDraftView = ReturnType<typeof slackDraftView>;
 
-/**
- * The drafts of the chat's Case for the conversation read. Each draft names
- * its channel, so the card shows "#general" without another request.
- */
 export async function readConversationSlackDrafts(
   globalDatabase: GlobalDatabase,
   placement: OrganisationExecutionScope,
@@ -65,7 +61,6 @@ function sendFailureMessage(code: string): string {
   return "Slack did not accept the message. The message was not posted.";
 }
 
-/** A draft as the chat shows it, with the name of its channel. */
 export function slackDraftView(
   proposal: SlackMessageProposal,
   options: SlackChannelOptions | null,
@@ -98,7 +93,6 @@ export function slackDraftView(
   };
 }
 
-/** The chat's Case, when this person may open the chat; otherwise null. */
 export async function conversationCase(
   placement: OrganisationExecutionScope,
   scope: ConversationScope,

@@ -112,7 +112,6 @@ describe("actual Wrangler configuration loading", function configurationLoading(
     ]);
     expect(releaseAccountProblems({}, "this-account")).toHaveLength(1);
     expect(releaseAccountProblems(account, null)).toHaveLength(1);
-    // One account holds the stack, so two zones are two accounts.
     const engine = ["commerce.example.test", "checkout.example.test"];
     expect(releaseZoneProblems({ engine })).toEqual([]);
     expect(releaseZoneProblems({ engine, shop: ["shop.example.org"] })).toEqual(
@@ -125,7 +124,6 @@ function secretFixture(key: string): string {
   return `${key}=disposable-test-secret`;
 }
 
-// A raw object cannot bypass application validation.
 // @ts-expect-error SquareApplication requires the private boundary marker.
 const invalidApplication: SquareApplication = {
   environment: "production",

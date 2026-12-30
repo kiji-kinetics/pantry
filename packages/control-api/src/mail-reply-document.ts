@@ -3,16 +3,8 @@ import { escapeHtml } from "@kiji-kinetics/std";
 import { Type } from "typebox";
 import { Value } from "typebox/value";
 
-/**
- * A formatted email reply that a person writes in the Inbox. The editor sends
- * this document, not HTML, so the server never parses markup from a browser:
- * it checks the document and renders the HTML part and the plain-text part of
- * the message from it with the same rules.
- */
-
 const strict = { additionalProperties: false } as const;
 
-/** The text colours of the editor. Each key renders as one fixed colour. */
 export const MAIL_REPLY_COLORS = {
   black: "#202124",
   grey: "#5f6368",
@@ -39,7 +31,6 @@ const MAIL_REPLY_SIZES = {
 } as const;
 export type MailReplySize = keyof typeof MAIL_REPLY_SIZES;
 
-/** The deepest indent of a block or a list item. */
 export const MAIL_REPLY_MAX_INDENT = 6;
 const MAX_BLOCKS = 2_000;
 const MAX_RUNS = 400;
@@ -60,7 +51,6 @@ const mailReplyRunSchema = Type.Object(
     italic: Type.Optional(Type.Literal(true)),
     underline: Type.Optional(Type.Literal(true)),
     strike: Type.Optional(Type.Literal(true)),
-    /** An http, https or mailto address. */
     href: Type.Optional(
       Type.String({ pattern: '^(https?://|mailto:)[^\\s"<>]+$' }),
     ),
@@ -155,7 +145,6 @@ export function parseMailReplyDocument(
     : null;
 }
 
-/** The plain-text part: one line for each block, lists marked as in mail. */
 export function renderMailReplyText(document: MailReplyDocument): string {
   const lines: string[] = [];
   for (const block of document.blocks) {
@@ -186,7 +175,6 @@ export function renderMailReplyText(document: MailReplyDocument): string {
   return lines.join("\n").replace(/\s+$/u, "");
 }
 
-/** The HTML part. Every text and address is escaped; styles are fixed. */
 export function renderMailReplyHtml(document: MailReplyDocument): string {
   const parts = document.blocks.map(renderBlock);
   return `<div dir="ltr" style="font-family:${MAIL_REPLY_FONTS.sans};font-size:${MAIL_REPLY_SIZES.normal};line-height:1.5;color:${MAIL_REPLY_COLORS.black}">${parts.join("")}</div>`;
@@ -208,7 +196,6 @@ function renderBlock(block: MailReplyBlock): string {
   }
 }
 
-/** A flat list with indents renders as nested lists, each with its numbers. */
 function renderList(
   items: readonly MailReplyListItem[],
   level: number,
@@ -280,11 +267,9 @@ function runsText(runs: readonly MailReplyRun[]): string {
     .join("");
 }
 
-/** The files of a reply together, before base64. */
 export const MAIL_REPLY_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 export const MAIL_REPLY_ATTACHMENT_COUNT = 10;
 
-/** The file types that Gmail refuses to send, by extension. */
 const BLOCKED_EXTENSIONS = new Set([
   "ade",
   "adp",
@@ -341,13 +326,11 @@ const BLOCKED_EXTENSIONS = new Set([
   "xll",
 ]);
 
-/** Gmail refuses a message that carries this file. */
 export function mailReplyAttachmentBlocked(name: string): boolean {
   const extension = /\.([^.]+)$/u.exec(name.trim().toLowerCase())?.[1];
   return extension !== undefined && BLOCKED_EXTENSIONS.has(extension);
 }
 
-/** One file of a reply. `data` is its standard, padded base64. */
 const mailReplyAttachmentSchema = Type.Object(
   {
     name: textLimit(Type.String({ minLength: 1, maxLength: 200 })),

@@ -91,7 +91,6 @@ describe("derived stills", function derivedStillsSuite() {
     ).toEqual([100, 200]);
     expect(read?.[1]?.bytes).toEqual(second);
 
-    // A different policy revision is a different derivation: nothing is found.
     expect(
       await readDerivedStills({
         archive: bucket.binding(),
@@ -101,7 +100,6 @@ describe("derived stills", function derivedStillsSuite() {
       }),
     ).toBeNull();
 
-    // Losing one frame invalidates the set rather than offering a partial one.
     bucket.remove(
       `${derivedStillsPrefix(ORGANISATION, String(attachment.sha256), POLICY)}1.jpg`,
     );

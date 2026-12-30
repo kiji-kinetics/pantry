@@ -124,9 +124,7 @@ const WHITE_TILE_WALL_IDS: ReadonlySet<string> = new Set([
   "wall-sw-notch-h",
 ]);
 
-function noopRaycast(): void {
-  /* Exterior context props never intercept interior pointer rays. */
-}
+function noopRaycast(): void {}
 
 function pointInPolygon(
   px: number,
@@ -147,9 +145,6 @@ function pointInPolygon(
   return inside;
 }
 
-/**
- * Returns +1 if wall-local +Z points outside the room polygon, or -1 if -Z points outside.
- */
 export function wallOutwardLocalZSign(
   x0: number,
   z0: number,
@@ -161,7 +156,6 @@ export function wallOutwardLocalZSign(
   const dz = z1 - z0;
   const len = Math.hypot(dx, dz);
   if (len < 1e-4) return 1;
-  // Wall group rotates around Y by -atan2(dz, dx), so local +Z maps to world (-dz/len, 0, +dx/len).
   const nx = -dz / len;
   const nz = dx / len;
   const mx = (x0 + x1) * 0.5;
@@ -193,7 +187,6 @@ function drawWhiteGridTileAlbedo(
         step - grout,
         step - grout,
       );
-      // Subtle top-left ceramic edge highlight for crisp glazed tile depth
       ctx.fillStyle = "rgba(255, 255, 255, 0.26)";
       ctx.fillRect(
         c * step + grout * 0.5,
@@ -245,7 +238,6 @@ function drawWhiteGridTileRoughness(
   }
 }
 
-/** A shared grain field keeps the aggregate in the colour and normal maps aligned. */
 function paintAggregate(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -380,8 +372,6 @@ export type FujiiExteriorMaterials = Readonly<{
   asphaltMat: THREE.MeshStandardMaterial;
 }>;
 
-// World coordinates keep the dirt line continuous around the angled facade.
-// The overhang shades the porch. Exposed concrete catches more sky higher up.
 function shadeStreetSurface(
   shader: THREE.WebGLProgramParametersWithUniforms,
 ): void {
@@ -614,7 +604,6 @@ export function buildTiledPolygonPrism(
   return geo;
 }
 
-/** Deterministic PRNG for repeatable botanical branching & leaf placement. */
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -625,27 +614,10 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** Builds a curved 3D lanceolate olive leaf geometry (6 triangles, arched midrib). */
 function createOliveLeafGeometry(): THREE.BufferGeometry {
   const positions = new Float32Array([
-    0.0,
-    0.0,
-    0.0, // 0: stem base
-    -0.011,
-    0.0025,
-    0.018, // 1: mid-left
-    0.011,
-    0.0025,
-    0.018, // 2: mid-right
-    -0.0085,
-    0.001,
-    0.04, // 3: upper-left
-    0.0085,
-    0.001,
-    0.04, // 4: upper-right
-    0.0,
-    -0.0035,
-    0.058, // 5: drooping leaf tip
+    0.0, 0.0, 0.0, -0.011, 0.0025, 0.018, 0.011, 0.0025, 0.018, -0.0085, 0.001,
+    0.04, 0.0085, 0.001, 0.04, 0.0, -0.0035, 0.058,
   ]);
   const indices = [0, 2, 1, 1, 2, 4, 1, 4, 3, 3, 4, 5];
   const geo = new THREE.BufferGeometry();
@@ -655,7 +627,6 @@ function createOliveLeafGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-/** Two plant crowns share one leaf mesh. Coordinates are relative to the tiled bed. */
 function buildCornerShrubs(trunk: THREE.Material): THREE.Group {
   const shrubs = new THREE.Group();
   shrubs.name = "fujii-botanical-planter-flora";
@@ -743,7 +714,6 @@ function buildCornerShrubs(trunk: THREE.Material): THREE.Group {
       leaf.scale.set(1.5 + random() * 1.1, 1, 0.75 + random() * 0.85);
       leaf.updateMatrix();
       leaves.setMatrixAt(index, leaf.matrix);
-      // The outer, upward-facing leaves receive more sky light.
       tint
         .setHex(crown.color)
         .multiplyScalar((0.4 + random() * 0.72) * (0.75 + up * 0.32));
@@ -755,7 +725,6 @@ function buildCornerShrubs(trunk: THREE.Material): THREE.Group {
   return shrubs;
 }
 
-/** A cool sky with a bright horizon illuminates the static street reflection. */
 function addDaylightSky(group: THREE.Group): void {
   const geometry = new THREE.SphereGeometry(34, 32, 24);
   const position = geometry.getAttribute("position");
@@ -790,8 +759,6 @@ function addDaylightSky(group: THREE.Group): void {
 
 const streetProbe = new THREE.Vector3(1.75, 2.15, 3.92);
 
-/** Project each reflected ray onto the opposite street walls. A single probe
- * can then serve panes at different positions and heights along both roads. */
 function projectStreetReflection(
   shader: THREE.WebGLProgramParametersWithUniforms,
 ): void {
@@ -811,7 +778,6 @@ function projectStreetReflection(
   );
 }
 
-/** One reflection capture per room build. The camera can orbit without six extra renders per frame. */
 export function captureFujiiStreet(
   root: THREE.Group,
   renderer: THREE.WebGLRenderer,
@@ -858,7 +824,6 @@ const FUJII_CORNER = [
   [2.14, 0.45],
 ] as const;
 
-/** Keep the tile grid square in world meters on every face of a box. */
 export function setTileCoordinates(
   geometry: THREE.BoxGeometry,
   uvPerMeter = 1,
@@ -907,8 +872,6 @@ function addExteriorStairs(
   const front = yaw === 0;
   const run = front ? 2.4 : 3.84;
   const rise = 2.25;
-  // Only the lower treads of the side stair are outside the unit. The
-  // upper flight turns behind the screen, above the service entrance.
   const steps = front ? 10 : 7;
   const tread = 0.24;
   for (let step = 0; step < steps; step += 1) {
@@ -974,7 +937,6 @@ function addExteriorStairs(
       [hatch.position.x + 0.43, 0.5, 0.21],
     );
   } else {
-    // The side flight turns away from the lane at the first landing.
     addFacadeBox(
       stairs,
       mats.navyRcMat,
@@ -1014,7 +976,6 @@ function addExteriorStairs(
   batchStaticBoxes(stairs);
 }
 
-// The wings behind the two stairs belong to the building, outside the rented unit.
 function addLanding(
   group: THREE.Group,
   mats: FujiiExteriorMaterials,
@@ -1094,7 +1055,6 @@ function addStreetWindow(
   }
 }
 
-/** A return wall faces the cross street, perpendicular to the main frontage. */
 function addNeighborReturn(
   block: THREE.Group,
   width: number,
@@ -1139,7 +1099,6 @@ function addNeighborReturn(
         [0.032, 0.91, 0.032],
         [x, level + 0.47, 0.61],
       );
-    // Condenser grille below the small window.
     addFacadeBox(facade, trim, [0.72, 0.46, 0.34], [1.4, level + 0.06, 0.19]);
     const fan = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), screen);
     fan.position.set(1.32, level + 0.06, 0.365);
@@ -1171,10 +1130,6 @@ function verticalSign(
   return label;
 }
 
-// The exposed upper storey continues over the stairs. The narrow band of
-// curtained windows below it stops at the edge of each stair opening.
-// Estimated from the visible bay edges in photos 2–5. The listing
-// describes the ground floor only. The middle bay turns 36° in plan.
 const CORNER_BAYS = [
   [-2.482, 3.195],
   [-0.058, 3.997],
@@ -1339,7 +1294,6 @@ function streetTube(
   );
 }
 
-/** Parked parallel to the side window, as in the oblique street photograph. */
 function addParkedBicycle(
   east: THREE.Group,
   metal: THREE.Material,
@@ -1568,7 +1522,6 @@ function addStreetContext(
     uv.setXY(i, uv.getX(i) * 23.4, uv.getY(i) * 23.4);
   group.add(pavement);
 
-  // The clinic, adjacent houses and the near corner have different finishes.
   for (const [x, z, yaw, width, height, finish, returnSide] of [
     [-8.9, 2.82, 0, 5.9, 8.25, concrete, 1],
     [0.55, -9.15, 0, 4.2, 21.6, stucco, 1],
@@ -1624,7 +1577,6 @@ function addStreetContext(
       [0.055, height, 0.06],
       [width / 2 - 0.18, height / 2, 0.06],
     );
-    // Narrow return balconies, utility risers and sills break up the long tile elevations.
     for (const x of [-width / 2 + 0.12, width / 2 - 0.39]) {
       addFacadeBox(
         neighbor,
@@ -1659,7 +1611,6 @@ function addStreetContext(
     batchStaticBoxes(neighbor);
   }
 
-  // The narrow gap by the entrance is backed by a garden wall.
   addFacadeBox(group, concrete, [1.25, 2.3, 0.18], [-5.71, 1.15, 1.53]);
   const alleyPlants = buildCornerShrubs(frames);
   alleyPlants.position.set(-6.72, -0.44, -0.86);
@@ -1709,7 +1660,6 @@ function addStreetContext(
       new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.014, 5), cable),
     );
   }
-  // Low gutter under the picture window, vent covers and a painted downpipe.
   const east = new THREE.Group();
   east.position.set(1.48, 0, 3.62);
   east.rotation.y = Math.atan2(3.15, 0.74);
@@ -1785,7 +1735,6 @@ function addStreetContext(
   curveLine.scale.y = 0.08;
   curveLine.position.y = -0.023;
   group.add(curveLine);
-  // Utility pole on the near side of the junction.
   const nearPole = new THREE.Mesh(
     new THREE.CylinderGeometry(0.105, 0.155, 10.6, 18),
     concrete,
@@ -1845,7 +1794,6 @@ function addStreetContext(
   );
   pole.position.set(5.5, 5.5, -7.1);
   group.add(pole);
-  // Vertical clinic sign beside the lane.
   const sign = new THREE.Group();
   sign.position.set(4.13, 3.73, -4.9);
   sign.rotation.y = 0.21;
@@ -1944,8 +1892,6 @@ function addStreetContext(
   batchStaticBoxes(sideUpper);
 }
 
-// The listing gives the ground plan. The upper windows and the stairs are
-// visual context estimated from the two street elevations, outside the unit.
 function addFujiiStreetElevation(
   group: THREE.Group,
   mats: FujiiExteriorMaterials,
@@ -2062,7 +2008,6 @@ function addFujiiStreetElevation(
     }
     addCurtainedBay(bay, length, BAY_PANES[i - 1]!, frames, glass, glazing);
   }
-  // The sill and head continue over the glazed corner.
   for (const [bottom, height] of [
     [0.1, 0.026],
     [0.86, 0.032],
@@ -2099,7 +2044,6 @@ function addFujiiStreetElevation(
   );
   canopy.position.y = 2.51;
   group.add(canopy);
-  // A recessed return at the landing closes the exposed end of each stair.
   addFacadeBox(group, mats.navyRcMat, [0.17, 2.65, 1.01], [-5.1, 1.325, 2.99]);
   addFacadeBox(
     group,
@@ -2123,10 +2067,6 @@ function addFujiiStreetElevation(
   addStreetContext(group, mats, frames, rail);
 }
 
-/**
- * Builds ONE monolithic mitered L-shaped SE corner RC spandrel (replacing 2 colliding rectangular
- * wall slabs + corner filler box) so the angled corner joins seamlessly with zero vertical seams.
- */
 export function buildFujiiMiteredCornerSpandrel(
   fujiiMats: FujiiExteriorMaterials,
   interiorWallMat: THREE.Material,
@@ -2180,13 +2120,6 @@ export function buildFujiiMiteredCornerSpandrel(
   return group;
 }
 
-/**
- * Builds the Fujii Bldg 102 street-level exterior context for Pantry's 3D cutaway view:
- * slate-navy RC left porch pier, PBR dark-tiled recessed entry porch, angled white-tiled
- * built-in corner planter box with instanced 3D olive/rosemary foliage, PBR Tokyo corner
- * asphalt road with white lane markings, curb ramp plates, drain grate, warm porch sconce,
- * blue address plate, KIJI corner plaque, and timber A-frame.
- */
 export function buildFujiiCutawayExteriorContext(
   spec: BakeryFloorPlanSpec,
   fujiiMats: FujiiExteriorMaterials,
@@ -2257,7 +2190,6 @@ export function buildFujiiCutawayExteriorContext(
   });
 
   const sRotY = -Math.atan2(0.27, 0.84);
-  // 1. Unified L-shaped corner Tokyo asphalt road & white lane stripe (zero coplanar Z-fighting!)
   const roadPoly: readonly (readonly [number, number])[] = [
     [-5.32, 2.38],
     [-2.52, 2.38],
@@ -2296,7 +2228,6 @@ export function buildFujiiCutawayExteriorContext(
   cornerRoadLine.position.y = -0.095;
   group.add(cornerRoad, cornerRoadLine);
 
-  // Site-photo estimate: about fourteen 100 mm courses from the door to the kerb.
   const door = spec.doors.find((item) => item.id === "door-front-entry")!;
   const edge = door.hingeZ + 1.4;
   const rear = 2.47 + 0.08;
@@ -2362,7 +2293,6 @@ export function buildFujiiCutawayExteriorContext(
       [3.94, 0.002, 0.004],
       [-1.41, 0.011, edge + 0.016 + i * 0.016],
     );
-  // The second door faces across the alcove. Its use and exact opening are unconfirmed.
   addFacadeBox(
     group,
     navy,
@@ -2515,7 +2445,6 @@ export function buildFujiiCutawayExteriorContext(
   shrubs.position.set(0.29, 0, -0.36);
   group.add(shrubs);
 
-  // 4. Blue Tokyo address plate flush on the mitered south corner spandrel
   const seOuterCorner = offsetPolylineXZ(FUJII_CORNER, 0.084)[1]!;
   const sTx = Math.cos(sRotY);
   const sTz = -Math.sin(sRotY);
@@ -2539,7 +2468,6 @@ export function buildFujiiCutawayExteriorContext(
     addDaylightSky(group);
     addFujiiStreetElevation(group, fujiiMats);
     if (spec.polygon !== undefined) {
-      // Only the underside is visible. The roof still shades the room from above.
       const outline = new THREE.Shape();
       for (const [index, point] of spec.polygon.entries()) {
         if (index === 0) outline.moveTo(point[0], point[1]);

@@ -1,7 +1,6 @@
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import type { ChatPageData } from "@kiji-kinetics/control-api/portal/chat";
 
-/** The chat page as the route holds it. */
 export type PageState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed"; readonly message: string }
@@ -9,7 +8,6 @@ export type PageState =
 
 type PageHolder = Readonly<{ page: PageState }>;
 
-/** The open chat after its draft was saved, unless a newer revision is open. */
 export function updateSavedDraft(
   saved: {
     readonly revision: number;
@@ -45,7 +43,6 @@ export function updateSavedDraft(
   };
 }
 
-/** The directory of a new read, kept beside the open chat. */
 export function mergeDirectoryResult(
   directory: ChatPageData,
   state: PageHolder,

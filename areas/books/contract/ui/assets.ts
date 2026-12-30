@@ -1,10 +1,3 @@
-// The fixed assets of the Books page (Plan 113 phase 2): the ways that the
-// law lets the cost of one asset become an expense, each with its yen effect
-// in the year of first use, the largest first. The engine keeps an asset
-// with the terms of its write-off and knows no tax rule; this file reads
-// each limit and each rate from the rule table and gives the engine those
-// terms. The server and the page call the same function, so the choice that
-// a person sees is the choice that the server accepts.
 import { Type, type Static } from "typebox";
 
 import {
@@ -35,10 +28,6 @@ import {
 import { JP_TAX_RULES_2026 } from "./tax-rules-jp-2026.ts";
 import { taxRuleOn } from "./tax-rules.ts";
 
-/**
- * The write-off rules, by the codes of the choice `assets.write_off` of the
- * rule table, and `deferred` for founding and opening costs.
- */
 export const BOOKS_ASSET_RULES = [
   "expense",
   "small_company",
@@ -49,7 +38,6 @@ export const BOOKS_ASSET_RULES = [
 ] as const;
 export type BooksAssetRule = (typeof BOOKS_ASSET_RULES)[number];
 
-/** Founding and opening costs: deferred assets, not a class of the life table. */
 export const BOOKS_DEFERRED_CLASSES = [
   {
     code: "deferred_founding",
@@ -73,16 +61,11 @@ export const BOOKS_DEFERRED_CLASSES = [
   forms: readonly LedgerBooksForm[];
 }>[];
 
-/** The account of the write-off expense (減価償却費). */
 export const BOOKS_DEPRECIATION_ACCOUNT = "depreciation";
-/** The account that takes the write-off of an ordinary asset (減価償却累計額). */
 const BOOKS_ACCUMULATED_ACCOUNT = "accumulated_depreciation";
-/** The account of the assets that go in three equal years (一括償却資産). */
 const BOOKS_THREE_YEAR_ACCOUNT = "lump_sum_assets";
-/** The account of the loss of an asset that left the shop (固定資産除却損). */
 export const BOOKS_RETIREMENT_LOSS_ACCOUNT = "asset_retirement_loss";
 
-/** The asset account of a class in the `jp` chart, or undefined. */
 function booksAssetAccount(classCode: string): string | undefined {
   const deferred = BOOKS_DEFERRED_CLASSES.find(
     (each) => each.code === classCode,
@@ -97,7 +80,6 @@ function booksAssetAccount(classCode: string): string | undefined {
       : "tools_and_fixtures";
 }
 
-/** The asset accounts of the `jp` chart that a purchase can debit. */
 export const BOOKS_ASSET_ACCOUNTS = [
   "facilities",
   "machinery",
@@ -109,12 +91,6 @@ export const BOOKS_ASSET_ACCOUNTS = [
   "opening_costs",
 ] as const;
 
-/**
- * One way to write an asset off. `terms` and the two accounts are what the
- * engine keeps; they are null for `expense`, which adds no asset: the cost
- * stays an expense of the year. `firstYear` is the write-off of the year of
- * first use, the yen effect of the choice.
- */
 export type BooksAssetOption = Readonly<{
   rule: BooksAssetRule;
   firstYear: number;
@@ -128,20 +104,12 @@ type AssetFacts = Readonly<{
   form: LedgerBooksForm;
   classCode: string;
   cost: number;
-  /** The day that the shop got the asset, and the first day of its use. */
   acquiredOn: string;
   inUseOn: string;
-  /** The business year of the first use. */
   year: LedgerBusinessYear;
-  /** The cost of the assets of the small-company rule in that year so far. */
   smallAssetTotal: number;
 }>;
 
-/**
- * The value of a row of the rule table on the date that the key compares
- * with: the day that the shop got the asset, or the start of the business
- * year of its first use. Undefined when no row holds on that date.
- */
 function ruleValue(key: string, facts: AssetFacts): number | undefined {
   const dateOf = JP_TAX_RULES_2026.find((each) => each.key === key)?.dateOf;
   const row = taxRuleOn(
@@ -156,10 +124,6 @@ function ruleValue(key: string, facts: AssetFacts): number | undefined {
     : undefined;
 }
 
-/**
- * The business year of the first use of an asset in the books: the year of
- * that day, or the first year of the books for an asset from before them.
- */
 export function booksAssetUseYear(
   books: Pick<LedgerBooks, "businessYearStartMonth" | "firstMonth">,
   inUseOn: string,
@@ -171,10 +135,6 @@ export function booksAssetUseYear(
   );
 }
 
-/**
- * The limit of the small-company rule in a business year: the yearly total
- * for 12 months times the months of the year over 12 (租税特別措置法 第67条の5).
- */
 export function booksSmallAssetLimit(
   form: LedgerBooksForm,
   year: LedgerBusinessYear,
@@ -189,12 +149,6 @@ export function booksSmallAssetLimit(
     : undefined;
 }
 
-/**
- * The ways to write one asset off that the law allows, the largest
- * write-off of the first year first: the default is the first one. A
- * person can choose a later one. An empty list means that the class is not
- * known.
- */
 export function booksAssetOptions(facts: AssetFacts): BooksAssetOption[] {
   const assetAccountCode = booksAssetAccount(facts.classCode);
   if (assetAccountCode === undefined) return [];
@@ -291,8 +245,6 @@ export function booksAssetOptions(facts: AssetFacts): BooksAssetOption[] {
       credit: BOOKS_ACCUMULATED_ACCOUNT,
     };
     for (const method of assetClass.methods) {
-      // A sole proprietor writes off by the straight line unless the tax
-      // office has a notice of another method (phase 9).
       if (method === "declining_balance" && facts.form !== "company") continue;
       if (method === "straight_line")
         options.push(
@@ -308,9 +260,6 @@ export function booksAssetOptions(facts: AssetFacts): BooksAssetOption[] {
             ...shared,
             method,
             ratePerMille: Math.round(rates.decliningBalance * 1000),
-            // A life of 2 years has a rate of 1.000 and no 改定償却率 or
-            // 保証率 (別表第十): the test of the guarantee never applies, so
-            // the revised rate is the rate and the guarantee is 0.
             revisedRatePerMille: Math.round(
               (rates.revisedRate ?? rates.decliningBalance) * 1000,
             ),
@@ -319,7 +268,6 @@ export function booksAssetOptions(facts: AssetFacts): BooksAssetOption[] {
         );
     }
   }
-  // A stable sort: the order above breaks a tie.
   return options
     .map((each, index) => ({ each, index }))
     .sort(
@@ -329,12 +277,6 @@ export function booksAssetOptions(facts: AssetFacts): BooksAssetOption[] {
     .map(({ each }) => each);
 }
 
-/**
- * A new asset from the page or the agent's card. `sourceEntryId` is the
- * entry that bought it; `fromAccountCode` is the account that the entry
- * debited when it is not the asset account of the rule: Books then moves the
- * cost with one entry.
- */
 const booksAssetRequestSchema = StrictObject({
   name: textLimit(Type.String({ minLength: 1, maxLength: 120 })),
   classCode: ledgerCodeSchema,
@@ -355,7 +297,6 @@ export const parseBooksAssetRequest = recordParser(
 
 const booksWriteOffResultSchema = StrictObject({
   year: ledgerMonthSchema,
-  /** The entries that this post wrote, and those in the books already. */
   posted: Type.Integer({ minimum: 0 }),
   inBooks: Type.Integer({ minimum: 0 }),
 });
@@ -365,7 +306,6 @@ export const parseBooksWriteOffResult = recordParser(
   "books.write_off_result",
 );
 
-/** One asset of the Assets sheet with its write-off in the year of the sheet. */
 const booksAssetRowSchema = StrictObject({
   assetId: Type.String(),
   name: Type.String(),
@@ -377,7 +317,6 @@ const booksAssetRowSchema = StrictObject({
   lifeYears: Type.Union([Type.Integer(), Type.Null()]),
   state: literalUnion(["in_use", "retired"] as const),
   retiredOn: Type.Union([ledgerDateSchema, Type.Null()]),
-  /** Null for an asset that is not in use yet in the year of the sheet. */
   writeOff: Type.Union([
     StrictObject({
       openingBookValue: Type.Integer(),
@@ -391,11 +330,6 @@ const booksAssetRowSchema = StrictObject({
 });
 export type BooksAssetRow = Static<typeof booksAssetRowSchema>;
 
-/**
- * The Assets sheet of one business year: the assets, the purchases on an
- * asset account that no asset names yet, and the room of the small-company
- * rule in the year.
- */
 const booksAssetsViewSchema = StrictObject({
   form: literalUnion(["company", "sole_proprietor"] as const),
   year: StrictObject({

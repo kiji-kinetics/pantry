@@ -1,10 +1,3 @@
-// What happened in the shop (FND-12). Between one evening and the next morning
-// the fridge gave an alarm and cleared it, the owner renamed a tart, the other
-// administrator changed its price, the owner changed a setting on a page and a
-// discount through the gate, and a buyer's card was declined. The administrator
-// then asks the Portal chat agent the five questions of Plan 200. Each answer
-// names the person, the time and the record. Nothing is there two times, a
-// repeated or a refused request leaves no line, and a question writes nothing.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -38,8 +31,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // The evening: the fridge, and a setting that the owner saves on a page.
-    // A person whom the page refuses and a person who only reads leave no line.
     const night = await fridgeNight(owner);
     const setting = `${base}/devices/alert-settings`;
     const saveSetting = (person: Member) =>
@@ -62,7 +53,6 @@ it(
     ]);
     await linesBecomeOlder(organisationId, 6 * HOUR);
 
-    // The morning: the shop opens, and three people change it.
     const shop = await openReadShop(owner);
     const tart = await firstProduct(shop);
     const edit = (person: Member, fields: Record<string, unknown>) =>
@@ -94,8 +84,6 @@ it(
       oncePerCustomer: false,
     });
     expect(discount.status, JSON.stringify(discount.body)).toBe(200);
-    // The administrator changes how long Slack agents think. The Portal sends
-    // the request two times, and it is one change.
     for (let sent = 0; sent < 2; sent += 1) {
       const slack = await send(
         `${base}/inference/slack-reasoning-effort`,
@@ -110,9 +98,6 @@ it(
     const morning = Date.now();
     const written = (await lines()).length;
 
-    // 1. Who changed the price of the lemon tart? The product leads to the
-    //    price of its variant, and to the person who saved it. The new name
-    //    of the owner went to the product and to the variant that shows it.
     const price = await agent.ask(fixture, admin, {
       question: "Who changed the price of the lemon tart?",
       tool: TOOL,
@@ -146,10 +131,8 @@ it(
       },
       status: "done",
     });
-    // A history of one record looks back 90 days, and the answer says so.
     expect(sinceOf(price.answer)).toBeLessThan(morning - 89 * 24 * HOUR);
 
-    // 2. Did the fridge alarm clear? The times are the times of the page.
     const page = await activityOnPage(staff, night.fridgeId);
     const eventAt = (kind: string) =>
       new Date(
@@ -176,7 +159,6 @@ it(
         operation: "device_alarm.device_fault.opened",
         at: eventAt("health_fault"),
       },
-      // The owner confirmed the fridge on the Devices page before that.
       {
         by: "page",
         operation: "device.confirm",
@@ -184,8 +166,6 @@ it(
       },
     ]);
 
-    // 3. What happened yesterday evening? The setting of the owner is there,
-    //    and nothing of the morning.
     const evening = await agent.ask(fixture, admin, {
       question: "What happened yesterday evening?",
       tool: TOOL,
@@ -202,8 +182,6 @@ it(
     expect(eveningLines).not.toContain("offer.updated");
     expect(evening.answer).toMatchObject({ more: false, notRead: [] });
 
-    // The whole morning: the declined payment, and the discount one time, as
-    // the line of its operation and not again as the receipt of the shop.
     const today = await agent.ask(fixture, admin, {
       question: "What happened in the shop this morning?",
       tool: TOOL,
@@ -234,8 +212,6 @@ it(
       { by: "page", person: { personId: String(admin.personId) } },
     ]);
 
-    // 4. What did you do this morning? Only what the agent did for this
-    //    person: nothing of the pages, and no read.
     const own = await agent.ask(fixture, admin, {
       question: "What did you do this morning?",
       tool: TOOL,
@@ -243,8 +219,6 @@ it(
     });
     expect(linesIn(own.text).filter(({ by }) => by === "agent")).toEqual([]);
 
-    // One person: the other administrator changed one price and the setting.
-    // The price is there one time, as the line of its operation.
     const ofAdmin = await agent.ask(fixture, owner, {
       question: "What did the other administrator change?",
       tool: TOOL,
@@ -255,7 +229,6 @@ it(
       "product_price.change",
     ]);
 
-    // 5. What needs me today? The declined payment of the same record.
     const needs = await agent.ask(fixture, admin, {
       question: "What needs me today?",
       tool: "needs_me_read",
@@ -263,8 +236,6 @@ it(
     expect(needs.found[0]).toBe("needs_me_read");
     expect(needs.text).toContain(declined);
 
-    // The questions wrote nothing, and the line of the setting has the role
-    // of its page, so each member may read it.
     const after = await lines();
     expect(after).toHaveLength(written);
     expect(
@@ -297,7 +268,6 @@ it(
   },
 );
 
-/** The first product of the demo shop that has a price. */
 async function firstProduct(shop: Awaited<ReturnType<typeof openReadShop>>) {
   const snapshot = await shop.native.readStockSnapshot(shop.merchantId);
   if (!snapshot.ok) throw new Error("No stock snapshot");
@@ -331,7 +301,6 @@ async function activityLines(
   return rows.results;
 }
 
-/** Time passes: each line that is there now becomes older. */
 async function linesBecomeOlder(
   organisationId: string,
   ms: number,

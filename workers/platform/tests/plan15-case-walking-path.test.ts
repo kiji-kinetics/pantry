@@ -326,7 +326,6 @@ async function recoversStreamedTurn(): Promise<void> {
   const base = walkingInput(baseConnector, caseActor, session);
   const input = {
     ...base,
-    // A later attempt of the same work: an earlier one started the turn.
     attempt: 2,
     connector,
     session,
@@ -1521,7 +1520,6 @@ function walkingInput<T extends CaseWalkingSession>(
       nativeEventId: "Ev_plan15_1",
       nativeCursor: "1785700000.000001",
       caseId: "case_plan15_1",
-      // The attachment travels inside the canonical message, not beside it.
       content: userMessageContentFixture("Summarize the catalog status.", [
         storedAttachmentFixture(),
       ]),
@@ -1578,12 +1576,6 @@ function walkingInput<T extends CaseWalkingSession>(
   };
 }
 
-/**
- * A committed attachment as the acquisition adapter would produce it.
- *
- * Branded values are minted by Lexicon at the real boundary; a fixture asserts
- * the shape once rather than laundering each field separately.
- */
 function storedAttachmentFixture(): StoredMessageAttachment {
   return {
     id: `att_${"a".repeat(32)}`,
@@ -1614,7 +1606,6 @@ function storedAttachmentFixture(): StoredMessageAttachment {
   } as StoredMessageAttachment;
 }
 
-/** A canonical message as the Slack boundary would have admitted it. */
 function userMessageContentFixture(
   text: string,
   attachments: readonly StoredMessageAttachment[],
@@ -1897,8 +1888,6 @@ function controlledSession(message: string): {
           value: { flowBinding: await fixtureSerializedFlowBinding(input) },
         };
       },
-      // The turn of this Session runs until the test completes it, and the
-      // delivery that started it takes its answer.
       inspectTurnStream: runningTurnStream,
       readCompletedTurn: noCompletedTurn,
       async startCanonicalEmbeddedHarnessTextTurn(input) {
@@ -2176,7 +2165,6 @@ function recordingConnector(): OngoingCaseWalkingConnector & {
     }
   >();
   return {
-    // This Connector keeps no warm slots, so every thread creates its Actors.
     warmActorSlots: {
       take: () => null,
       giveBack: () => undefined,

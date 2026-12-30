@@ -11,16 +11,6 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { refreshSlackRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { permissionDecisionNoticeText } from "./permission-request-notice";
 
-/**
- * Hand a decided request to its asking turn and record that it arrived. A
- * Slack request continues or stops in its thread through the Connector. A
- * Portal chat request has nothing parked: its chat checks the decision when
- * the person resumes or stops the paused run.
- *
- * It returns false when the Slack request could not reach its thread now,
- * for example while the Slack connection needs attention. The decision stays
- * stored, and the scheduled reconciliation hands it over once Slack works.
- */
 export async function releaseAgentPermissionDecision(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -40,7 +30,6 @@ export async function releaseAgentPermissionDecision(
   return released;
 }
 
-/** Hand over the Slack decisions that waited for a working Slack connection. */
 export async function reconcileHeldPermissionDecisions(
   input: Readonly<{
     env: Env;
@@ -84,7 +73,6 @@ async function releaseParkedSlackRequest(
       asked.kind !== "shared_conversation"
     )
       return false;
-    // Null while the Slack account is not active, or the requester left.
     requestAuthority = await refreshSlackRequestAuthority(
       scope.database,
       asked,

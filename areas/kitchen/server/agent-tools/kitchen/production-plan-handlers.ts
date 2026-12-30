@@ -22,11 +22,6 @@ import type {
 } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import type { KitchenToolContext } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
-/**
- * Plan 40D: the production requests of a location, read under a read grant
- * for the `production_requests` list. When no grant admits the read, a
- * permission request may ask for that grant.
- */
 function requestableProductionRead(error: unknown): never {
   if (
     error instanceof CommerceReadRequestError &&
@@ -81,12 +76,6 @@ type ProductionPlanSources = Readonly<{
   merchantRevision: number;
 }>;
 
-/**
- * Reads the location's waiting requests from Commerce and the shared
- * plan's draft quantities. The plan is an edit of those requests, so the read
- * carries the requests' label: a person who may read the requests may read
- * the plan.
- */
 async function readProductionPlanSources(
   commerce: CommerceToolReads,
   env: Env,
@@ -149,7 +138,6 @@ async function readProductionPlanSources(
   for (const line of stored.value.lines) {
     planned.set(line.requestId, line.quantity);
   }
-  // The read returns each entry's item with the entries, under the same grant.
   const itemNames = new Map<string, string>();
   for (const entity of read.value.entities) {
     if (

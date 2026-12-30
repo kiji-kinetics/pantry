@@ -1,5 +1,3 @@
-// Controlled local HTTP fixture. Production save/read functions run against
-// Commerce's built fixture Worker in Miniflare (Plan 76 phase 1).
 import { createServer } from "node:http";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -63,7 +61,6 @@ const input = {
 };
 const created = await createFinancierSample(input);
 if (!created.ok) throw new Error(JSON.stringify(created));
-// Short recipe durations keep the browser journey bounded while using native physics.
 for (const operation of [
   "stage",
   "portion",
@@ -111,8 +108,6 @@ process.once("SIGINT", close);
 function matchesOperation(operation, item) {
   return item.operation === operation;
 }
-// The Portal's graph route as the Platform answers it: the same body parser,
-// graph reader and read authority, for the fixture's administrator.
 const graphReader = new CommerceGraphReader({
   organisationId,
   merchantId,
@@ -193,7 +188,6 @@ async function receive(request, response) {
         merchantId,
       });
       if (!result.ok) throw new Error(result.error.message);
-      // The Platform route wraps the enumeration as the Portal reads it.
       send(response, 200, { ok: true, metadata: result.value });
       return;
     }

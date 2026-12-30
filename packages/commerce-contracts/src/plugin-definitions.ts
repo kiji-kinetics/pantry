@@ -1,10 +1,7 @@
-// The rules of a plugin definition and of a plugin set (Plan 77 step 3).
-// Each problem is one sentence that names the plugin.
 import type { PluginDefinition } from "./records/plugins.ts";
 
 const PLUGIN_ID = /^[a-z0-9_]{2,64}$/u;
 
-/** The problems of one definition, without the other plugins of its set. */
 function pluginProblems(plugin: PluginDefinition): string[] {
   const id = plugin.pluginId;
   const problems: string[] = [];
@@ -18,11 +15,6 @@ function pluginProblems(plugin: PluginDefinition): string[] {
   return problems;
 }
 
-/**
- * The problems of a set of plugins: each definition's own, a repeated
- * identifier, a route that two plugins own, and a dependency that is missing
- * or circular.
- */
 export function pluginSetProblems(
   plugins: readonly PluginDefinition[],
 ): string[] {
@@ -48,7 +40,6 @@ export function pluginSetProblems(
         problems.push(
           `${plugin.pluginId}: depends on ${dependency}, which does not exist`,
         );
-    // A plugin that reaches itself through its dependencies is circular.
     const pending = [...plugin.requirements.dependsOn];
     const visited = new Set<string>();
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {

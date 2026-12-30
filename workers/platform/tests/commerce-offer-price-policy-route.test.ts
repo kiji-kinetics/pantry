@@ -62,9 +62,6 @@ describe("Offer price policy control route", () => {
       routeEnv(),
     );
 
-    // Enabling an allowance is what lets the agent reprice unattended, so it
-    // sits above the role that may merely configure the agent. Control routes
-    // report an insufficient role as absence.
     expect(response.status).toBe(404);
     expect(client.setOfferPricePolicy).not.toHaveBeenCalled();
   });
@@ -139,8 +136,6 @@ function authorizeAs(role: "viewer" | "admin" | "owner"): void {
     },
   });
   controlMocks.validateControlCsrf.mockResolvedValue({ ok: true, value: true });
-  // Honour the role the route asks for, so the test exercises the gate itself
-  // rather than a mock that lets every membership through.
   controlMocks.authorizeOrganisationControl.mockImplementation(
     async (input: { readonly requiredRole: keyof typeof ROLE_RANK }) =>
       ROLE_RANK[role] >= ROLE_RANK[input.requiredRole]

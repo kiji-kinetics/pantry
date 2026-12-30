@@ -1,4 +1,3 @@
-/** JSON.parse accepts repeated keys; provider answers must have one interpretation. */
 export function parseSystemOneJson(text: string): unknown {
   const value: unknown = JSON.parse(text);
   const containers: Array<Set<string> | null> = [];

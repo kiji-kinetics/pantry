@@ -2,14 +2,12 @@ import { readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The folder of the pages. */
 export const docsRoot = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "..",
   "src",
 );
 
-/** The full path of each Markdown page. */
 export function collectMarkdownFiles(directory = docsRoot) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
@@ -18,7 +16,6 @@ export function collectMarkdownFiles(directory = docsRoot) {
   });
 }
 
-/** The path of a page in the folder of the pages, such as `ja/pantry/books.md`. */
 export function pageName(file) {
   return relative(docsRoot, file);
 }
@@ -28,14 +25,12 @@ const linkPatterns = [
   /\bhref="(?<target>[^"]+)"/g,
 ];
 
-/** The target of each link of a page: the Markdown links and the HTML links. */
 export function linkTargets(source) {
   return linkPatterns.flatMap((pattern) =>
     [...source.matchAll(pattern)].map((match) => match.groups.target),
   );
 }
 
-/** The address of each picture of a page. */
 export function pictureTargets(source) {
   return [...source.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|\bsrc="([^"]+)"/g)].map(
     (match) => match[1] ?? match[2],
@@ -70,10 +65,6 @@ function headingText(rawHeading) {
     .trim();
 }
 
-/**
- * The anchor of each heading, in the order of the page. A Japanese heading
- * names its anchor itself: `## 発送 {#shipping}`.
- */
 export function headingAnchors(source) {
   const used = new Map();
   const anchors = [];
@@ -110,7 +101,6 @@ export function headingAnchors(source) {
   return anchors;
 }
 
-/** Writes the result of a check, and fails the process when a page is wrong. */
 export function reportFailures(failures, { failed, passed }) {
   if (failures.length > 0) {
     console.error(`${failed}:\n${failures.join("\n")}`);

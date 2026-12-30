@@ -26,13 +26,9 @@ import {
 import { readCaseNames, type CaseName } from "./case-names";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** The Cases one timeline read summarises. Each costs a projection read. */
 const MAX_TIMELINE_CASES = 30;
-/** How many Cases are read at once. */
 const TIMELINE_READS_AT_ONCE = 4;
-/** Pages read for one Case before its summary stops. */
 const MAX_TIMELINE_PAGES = 6;
-/** The newest schedule runs one read summarises. Each costs a projection read. */
 const MAX_SCHEDULE_RUNS = 40;
 
 type OpenNode<Kind extends OpenCaseExecutionNode["kind"]> = Variant<
@@ -40,14 +36,6 @@ type OpenNode<Kind extends OpenCaseExecutionNode["kind"]> = Variant<
   Kind
 >;
 
-/**
- * The Cases filed in a window, each as one timeline event. The set is the
- * Activity list's: Cases this person may read, by the time they were filed.
- * Each event summarises the Case's execution projection page by page,
- * through the same read that serves the Case trace, so a record withheld
- * from this person adds to `withheld` and discloses nothing else. Titles and
- * side Case links pass their own checks in `readCaseNames`.
- */
 export async function readCaseTimelineDay(
   env: Env,
   scope: ConversationScope,
@@ -75,8 +63,6 @@ export async function readCaseTimelineDay(
       left.startedAt - right.startedAt ||
       left.caseId.localeCompare(right.caseId),
   );
-  // The list carries the newest Cases only. When it is full and its oldest
-  // Case still falls in the window, older Cases of the window are not in it.
   const oldest = listed.value.at(-1);
   const listFull =
     listed.value.length >= MAX_CASE_EXECUTION_CASES &&
@@ -93,12 +79,6 @@ export async function readCaseTimelineDay(
   };
 }
 
-/**
- * The runs of the Organisation's agent schedules in a window, each with the
- * Case it opened as this reader may see it on the timeline. A run whose Case
- * the reader may not read adds to `withheld` and discloses nothing else, not
- * even its schedule or its time.
- */
 export async function readScheduleRunsDay(
   env: Env,
   scope: ConversationScope,
@@ -172,11 +152,6 @@ export async function readScheduleRunsDay(
   };
 }
 
-/**
- * Each Case as one timeline event for this reader, by Case identifier. A Case
- * the reader can no longer open has none. `known` holds the Cases this reader
- * may know of, which a side Case's link must point into.
- */
 async function summariseCases(
   env: Env,
   scope: ConversationScope,
@@ -211,14 +186,9 @@ async function summariseCases(
 
 type CaseSummary = Omit<CaseTimelineCase, keyof CaseName> &
   Readonly<{
-    /** The title an open trigger or commerce proposal of the Case shows. */
     recordTitle: string | null;
   }>;
 
-/**
- * A chat or side Case name decides the title. Only a Case with neither takes
- * the title one of its open records shows.
- */
 function withRecordTitle(
   name: CaseName | undefined,
   recordTitle: string | null,
@@ -226,13 +196,6 @@ function withRecordTitle(
   return name ?? { title: recordTitle, sideCaseOf: null };
 }
 
-/**
- * One Case's projection, read to its end, as one summary. A Case that this
- * person can no longer open gives none. A projection that changes between
- * pages is read once more from the start. An agent that works now can change
- * it again: the summary then comes from the pages that were read, so one busy
- * Case does not close the list.
- */
 async function readCase(
   env: Env,
   scope: ConversationScope,
@@ -264,7 +227,6 @@ async function readCase(
   }
 }
 
-/** One Case's summary from the nodes of its projection that one person read. */
 function summariseCase(
   ref: ListedCase,
   nodes: readonly CaseExecutionNode[],
@@ -304,7 +266,6 @@ function summariseCase(
     at: trigger?.acceptedAt ?? ref.filedAt,
     trigger: trigger?.source ?? null,
   };
-  // The coordinator leads the Case; another role stands in when it is absent.
   const lead =
     earliest(
       assignments.filter((node) => node.role === "coordinator"),
@@ -365,11 +326,6 @@ function summariseCase(
   };
 }
 
-/**
- * What came of the Case so far. A decision that waits comes first, because
- * it is what a person must act on; then a failure; then work in progress;
- * then the strongest settled result.
- */
 function outcomeOf(parts: {
   assignments: readonly OpenNode<"assignment">[];
   turns: readonly OpenNode<"turn">[];
@@ -461,12 +417,6 @@ function outcomeOf(parts: {
   return null;
 }
 
-/**
- * Who held the Case and when: each assignment while its agent worked, and
- * each approval while a person had to decide. A draft that waits for a
- * person without an approval record counts from when it was recorded.
- * Overlapping stretches of one holder join.
- */
 function spansOf(
   assignments: readonly OpenNode<"assignment">[],
   approvals: readonly OpenNode<"approval">[],

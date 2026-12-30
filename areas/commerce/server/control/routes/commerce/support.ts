@@ -6,12 +6,6 @@ import {
 } from "@kiji-kinetics/control/worker/permission-required";
 import { controlError } from "@kiji-kinetics/control/worker/http";
 
-/**
- * The refusal of a person's direct commerce write that the organisation's
- * policy does not admit. While the capability is switched off, the owner or
- * admin can switch it on from the prompt. A new workspace has no policy
- * snapshot until its first Access change, so the stored mode decides.
- */
 export async function capabilitySwitchedOffRefusal(
   scope: OrganisationExecutionScope,
   capabilityId:

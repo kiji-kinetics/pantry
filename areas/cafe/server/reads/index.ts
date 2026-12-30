@@ -8,7 +8,6 @@ import { salesRead } from "./sales";
 import { shopHoursRead } from "./shop-hours";
 import { terminalsRead } from "./terminals";
 
-/** The reads of Café (FND-12), in the order of the tool list. */
 export const CAFE_READS = [
   orderTimesRead,
   orderQueueRead,

@@ -94,29 +94,19 @@ const MESSAGES = defineMessages({
 
 type PlanText = (typeof MESSAGES)["en"];
 
-/**
- * Plan 40D: the shared plan of one location. Each request that waits for
- * acceptance has a planned quantity that every open page sees. "Accept plan"
- * revises changed quantities and accepts each request.
- */
 type Props = Readonly<{
   organisationId: string;
   locationId: string;
-  /** The name that a person reads for the location. */
   locationName: string;
-  /** The location's requests that wait for acceptance. */
   requests: readonly InventoryProductionRequest[];
-  /** The location's loaded requests that no longer wait for acceptance. */
   settledRequestIds: readonly string[];
   canOperate: boolean;
-  /** A preview gives its own answer to "Accept plan". */
   accept?: typeof acceptProductionPlan;
   onAccepted: () => void;
 }>;
 
 type State = Readonly<{
   view: ProductionPlanView | null;
-  /** Text in the focused field, which may not be a valid quantity yet. */
   editing: Readonly<{ requestId: string; text: string }> | null;
   work:
     | Readonly<{ kind: "idle" }>
@@ -124,7 +114,6 @@ type State = Readonly<{
     | Readonly<{
         kind: "accepted";
         lines: readonly InventoryProductionPlanOutcome[];
-        /** Product names when the plan was accepted; accepted requests leave the list. */
         names: ReadonlyMap<string, string>;
       }>
     | Readonly<{ kind: "failed"; message: string }>;
@@ -169,8 +158,6 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
 
   #viewed(view: ProductionPlanView): void {
     this.setState({ view });
-    // A line of a request that was accepted elsewhere has no effect; an
-    // editor removes it so it does not count toward the plan's limit.
     if (
       !this.props.canOperate ||
       view.kind !== "synced" ||
@@ -396,7 +383,6 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
   }
 }
 
-/** Pieces take whole numbers; weights and volumes take decimals. */
 function validQuantity(text: string, unit: Quantity["unit"]): boolean {
   return isPlanQuantity(text) && (unit !== "each" || !text.includes("."));
 }
@@ -508,7 +494,6 @@ function requestIdentity(
   return request.id === id;
 }
 
-/** The exact decimal text of a quantity, without trailing zeros. */
 function quantityText(quantity: Quantity): string {
   const digits = String(quantity.amount).padStart(quantity.scale + 1, "0");
   const whole = digits.slice(0, digits.length - quantity.scale);

@@ -1,6 +1,3 @@
-// Plan 78 step 2: the discount records that packages/commerce-client
-// reads in src/discounts.ts. Each schema follows its hand-written reader:
-// exact keys, and codes trimmed and in upper case, each code once.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -28,7 +25,6 @@ import { isDiscountCode, normalizeDiscountCode } from "../discount-code.ts";
 const text = normalizedTextSchema;
 const exactKeys = { unevaluatedProperties: false } as const;
 
-/** `normalizeDiscountCode`: trimmed and in upper case. */
 const discountCodeSchema = Type.Codec(
   Type.Refine(Type.String(), isDiscountCode, discountCodeError),
 )
@@ -43,7 +39,6 @@ function sameText(value: string): string {
   return value;
 }
 
-/** At least one code, each code once as Commerce compares them. */
 const codesSchema = Type.Refine(
   ImmutableArray(discountCodeSchema, { minItems: 1 }),
   hasUniqueCodes,
@@ -176,7 +171,6 @@ type DiscountList = Readonly<{
   discounts: readonly CommerceDiscountV1[];
 }>;
 
-/** `parseDiscounts`: the list of a merchant's discounts. */
 const discountListSchema = Type.Unsafe<readonly CommerceDiscountV1[]>(
   Type.Codec(
     ReadonlyStrictObject({
@@ -196,7 +190,6 @@ function discountList(discounts: readonly CommerceDiscountV1[]): DiscountList {
   return { schemaVersion: "commerce.discounts.v1", discounts };
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceDiscountV1 = wireRecordParser(
   createCommerceDiscountV1Schema,
 );

@@ -1,24 +1,12 @@
-// The encryption of the blank forms of the tax office (Plan 113 phase 7). The
-// forms open with no password, but each stream is encrypted with AES-128
-// under the standard security handler of PDF, revision 4 (ISO 32000-1,
-// 7.6.3). A reader decrypts each stream and string of such a file, so what
-// the fill adds is encrypted with the key of the file, as the objects of the
-// tax office are; the blank and its permissions stay as they are. pdf-lib
-// reads no encrypted object stream (別表一 has some), so the fill decrypts
-// them, and the seal encrypts the strings of their objects, which the save
-// writes as plain objects. MD5 is the hash of that handler, and Web Crypto
-// has none, so it is here.
 import type { PDFDocument, PDFObject, PDFRawStream, PDFRef } from "pdf-lib";
 
 type PdfLib = typeof import("pdf-lib");
 
-/** The padding of a password (ISO 32000-1, 7.6.3.3, algorithm 2). */
 const PASSWORD_PADDING = [
   0x28, 0xbf, 0x4e, 0x5e, 0x4e, 0x75, 0x8a, 0x41, 0x64, 0x00, 0x4e, 0x56, 0xff,
   0xfa, 0x01, 0x08, 0x2e, 0x2e, 0x00, 0xb6, 0xd0, 0x68, 0x3e, 0x80, 0x2f, 0x0c,
   0xa9, 0xfe, 0x64, 0x53, 0x69, 0x7a,
 ];
-/** "sAlT", after the key of an object for AES. */
 const AES_SALT = [0x73, 0x41, 0x6c, 0x54];
 
 const MD5_SHIFTS = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
@@ -36,7 +24,6 @@ const MD5_TABLE = [
   0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
 ];
 
-/** MD5 (RFC 1321). */
 function md5(input: Uint8Array): Uint8Array {
   const padded = new Uint8Array((((input.length + 8) >> 6) << 6) + 64);
   padded.set(input);
@@ -97,7 +84,6 @@ function bytes(
   return out;
 }
 
-/** The key of one object: algorithm 1 of ISO 32000-1, 7.6.2, for AES. */
 function objectKey(fileKey: Uint8Array, ref: PDFRef): Uint8Array<ArrayBuffer> {
   const { objectNumber: number, generationNumber: generation } = ref;
   const hash = md5(
@@ -118,10 +104,6 @@ async function aesKey(key: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   ]);
 }
 
-/**
- * The key of a file with no user password, under revision 4 with AES-128:
- * algorithm 2 of ISO 32000-1, 7.6.3.3. Null for another kind of encryption.
- */
 function fileKey(pdf: PDFDocument, lib: PdfLib): Uint8Array | null {
   const { PDFArray, PDFBool, PDFDict, PDFHexString, PDFName, PDFNumber } = lib;
   const { context } = pdf;
@@ -168,13 +150,6 @@ function fileKey(pdf: PDFDocument, lib: PdfLib): Uint8Array | null {
   return hash.subarray(0, length);
 }
 
-/**
- * Whether the standard handler encrypted a stream, so that it can check the
- * key: not a cross-reference stream, which is never encrypted (ISO 32000-1,
- * 7.5.8.2), not the metadata, which a file may keep plain
- * (`/EncryptMetadata false`, 7.6.3.1), not a stream with a crypt filter of
- * its own (7.6.5), and with the length of AES-CBC: the IV and whole blocks.
- */
 function handlerEncrypted(stream: PDFRawStream, lib: PdfLib): boolean {
   const { dict, contents } = stream;
   const type = dict.lookupMaybe(lib.PDFName.of("Type"), lib.PDFName);
@@ -188,12 +163,6 @@ function handlerEncrypted(stream: PDFRawStream, lib: PdfLib): boolean {
   );
 }
 
-/**
- * The key of an encrypted blank, checked on the smallest stream that the
- * handler encrypted: a wrong key fails the padding of AES. It throws for a
- * blank that the fill cannot write: a new print of the tax office needs a
- * new check.
- */
 async function blankKey(pdf: PDFDocument, lib: PdfLib): Promise<Uint8Array> {
   const key = fileKey(pdf, lib);
   const own = pdf.context
@@ -217,7 +186,6 @@ async function blankKey(pdf: PDFDocument, lib: PdfLib): Promise<Uint8Array> {
   return key;
 }
 
-/** AES-128 of an object: the first 16 bytes of the cipher text are its IV. */
 async function aes(
   direction: "encrypt" | "decrypt",
   key: Uint8Array,
@@ -242,7 +210,6 @@ async function aes(
   return bytes(iv, new Uint8Array(sealed));
 }
 
-/** The bytes of a PDF as a string with one character for each byte. */
 function latin1(data: Uint8Array): string {
   let text = "";
   for (let at = 0; at < data.length; at += 0x8000)
@@ -259,20 +226,9 @@ async function inflate(data: Uint8Array<ArrayBuffer>): Promise<string> {
 
 const OBJECT_STREAM =
   /(\d+)\s+(\d+)\s+obj\s*<<((?:(?!endobj)[\s\S])*?)>>\s*stream(?:\r\n|\n)/gu;
-/** A direct length: "/Length 1234", not "/Length 12 0 R". */
 const DIRECT_LENGTH = /\/Length\s+(\d+)(?!\d|\s+\d+\s+R)/u;
 const SPACE = 0x20;
 
-/**
- * The blank with each object stream decrypted, which pdf-lib cannot do, and
- * the numbers of the objects in them; null for a blank with none.
- *
- * Each plain stream keeps the place of its cipher text: its length keeps the
- * width of the old one with leading zeros, and spaces before `endstream`
- * take the bytes of the IV and the padding. So every byte offset of the
- * blank stays, and its cross-reference table and `startxref` stay true. The
- * save of the fill writes a new table for the filled form in any case.
- */
 async function openObjectStreams(
   blank: Uint8Array,
   key: Uint8Array,
@@ -286,7 +242,6 @@ async function openObjectStreams(
     const [header, number, generation, dict] = match;
     if (!/\/Type\s*\/ObjStm\b/u.test(dict!)) continue;
     const length = DIRECT_LENGTH.exec(dict!);
-    // Only a plain Flate stream with its length in the dictionary.
     if (
       length === null ||
       !/\/Filter\s*\/FlateDecode\b/u.test(dict!) ||
@@ -308,8 +263,6 @@ async function openObjectStreams(
     const pairs = (await inflate(plain)).slice(0, first).trim().split(/\s+/u);
     for (let at = 0; at + 1 < pairs.length; at += 2)
       inner.push(Number(pairs[at]));
-    // AES-CBC adds the IV and at least one byte of padding, so the plain
-    // stream is shorter and its length has no more digits.
     const width = length[0].length - "/Length ".length;
     parts.push(
       blank.subarray(done, match.index),
@@ -330,18 +283,11 @@ async function openObjectStreams(
   return { bytes: bytes(...parts), inner };
 }
 
-/** A blank of the tax office opened for the fill, and the seal of what it adds. */
 export type OpenBlank = Readonly<{
   pdf: PDFDocument;
-  /** Encrypts what the fill added with the key of the blank: call it before the save. */
   seal: () => Promise<void>;
 }>;
 
-/**
- * Opens a blank form. An encrypted blank keeps each object as the tax office
- * made it; its object streams are opened, so the objects in them are written
- * as plain objects and their strings get encrypted by the seal.
- */
 export async function openBlank(
   blank: Uint8Array,
   lib: PdfLib,
@@ -367,7 +313,6 @@ export async function openBlank(
   };
 }
 
-/** Each string of an object, encrypted with the key of the object. */
 async function sealStrings(
   object: PDFObject,
   key: Uint8Array,
@@ -389,10 +334,6 @@ async function sealStrings(
   return object;
 }
 
-/**
- * Encrypts each content stream that the fill added, with the key of its
- * object; the streams of the blank are encrypted already.
- */
 async function sealAddedStreams(
   pdf: PDFDocument,
   key: Uint8Array,

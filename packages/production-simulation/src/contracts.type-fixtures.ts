@@ -200,8 +200,6 @@ export const castWorker = { kind: "fixed" } as Variant<
   "assigned"
 >;
 
-// Raw identities and values
-
 // @ts-expect-error A raw string is not a parsed run identity.
 export const rawRun: RunId = "run-1";
 
@@ -226,15 +224,11 @@ export const rawAdvance = advance(time, 2_000);
 // @ts-expect-error A digest must be parsed before it binds anything.
 export const rawDigest: Sha256Hex = "74c85b6f";
 
-// Direct construction
-
 // @ts-expect-error A quantity is normalized once, at admission.
 export const rawQuantity: MaterialQuantity = { amount: 1, unit: "each" };
 
 // @ts-expect-error A scenario is admitted only by validation.
 export const selfAdmitted: AdmittedScenario = { scenario, digest };
-
-// Compiled definitions
 
 export const executorWithBoth: TaskExecutor = {
   kind: "declared",
@@ -255,8 +249,6 @@ export const exitWithHolder: MaterialOutput = {
   // @ts-expect-error Material that exits stays in no factory position.
   holder: { kind: "storage", storage: scenario.storages[0]!.id },
 };
-
-// Task and run lifecycles
 
 declare const taskWithoutRelease: Omit<TaskDefinition, "releaseAfter">;
 // @ts-expect-error Every compiled task requires an explicit release delay.
@@ -333,8 +325,6 @@ export const blockedAndComplete: RunStatus = {
   tasks: [waiting.id],
 };
 
-// Physics outputs and attempt lifecycles
-
 // @ts-expect-error Running work has no settled checkpoint.
 export const runningWithCheckpoint: AttemptLifecycle = {
   kind: "running",
@@ -367,8 +357,6 @@ export const activeWithoutCarrier: CarrierSlot = {
   generation: 1,
 };
 
-// Engine operations
-
 // @ts-expect-error A run starts only from an admitted scenario.
 export const unadmittedStart = startRun({ scenario, digest }, state.identity);
 
@@ -394,8 +382,6 @@ export const editAsCommand = submitCommand(state, {
   // @ts-expect-error A recipe or layout edit is not a live command.
   kind: "change-recipe",
 });
-
-// Commands and saved runs
 
 // @ts-expect-error An accepted command records its effective tick.
 export const acceptedWithoutTick: CommandReceipt = {
@@ -593,7 +579,6 @@ export const spreadHoldEntry: ScheduledEvent = {
   cell: address.cellId,
 };
 
-// Recovery claims and controller intent stay separate from a completed task.
 declare const failedTransfer: Variant<TaskState, "recovery-required">;
 declare const recoveringTransfer: Variant<TaskState, "recovering">;
 declare const untrustedNativePurpose: unknown;
@@ -809,7 +794,6 @@ export const missingBatchPhases: CapacityCategories = {
 // @ts-expect-error Accepted waits require all blockers, including an empty list.
 export const waitWithoutBlockers: TaskWait = { task: scheduledTask };
 
-// Inspection gates carry no automatic completion time or physics request.
 export const timedInspection: import("./scenario.ts").TaskExecutor = {
   kind: "inspection",
   // @ts-expect-error An inspection cannot complete through an elapsed duration.

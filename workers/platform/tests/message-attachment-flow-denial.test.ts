@@ -10,23 +10,11 @@ import type { ContextVisibility } from "@kiji-kinetics/authority/authorization/a
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * A file read through `inspect_message_attachment` becomes part of the
- * session's cumulative flow label. These pin the consequence: the label the
- * read produced is what the final Slack delivery is evaluated against, so an
- * attachment admitted in a private conversation cannot be echoed into a
- * channel its label does not admit.
- *
- * The tool test proves the observation is recorded; this proves the recorded
- * label actually denies. Neither is sufficient alone.
- */
-
 const DM_OWNER: ContextVisibility = {
   kind: "person",
   personId: "person_1",
 };
 
-/** The organisation's current policy, with no capability rules. */
 const NO_ORGANISATION_RULES = organisationAuthzFromPolicy(
   defaultDenyPolicy({ now: 0 }),
 );
@@ -44,8 +32,6 @@ describe("message attachment information-flow denial", function attachmentFlowSu
       },
     });
 
-    // A file from a direct message is private to its owner, so a channel
-    // does not receive it.
     expect(decision.kind).toBe("deny");
   });
 
@@ -68,16 +54,12 @@ describe("message attachment information-flow denial", function attachmentFlowSu
       },
     });
 
-    // The reply goes where the file came from, which is the whole point of
-    // admitting it under the conversation's own authority.
     expect(decision.kind).toBe("allow");
   });
 
   it("denies a tool effect that would carry the file out of its audience", async function deniesToolEffect() {
     const label = await attachmentLabel([DM_OWNER]);
 
-    // Delivery is not the only way content escapes: a governed provider action
-    // is a sink too, and the same label decides it.
     const decision = evaluateFlowLabelSink({
       organisationAuthz: NO_ORGANISATION_RULES,
       flowLabel: label,
@@ -95,7 +77,6 @@ describe("message attachment information-flow denial", function attachmentFlowSu
   });
 });
 
-/** The label an admitted attachment carries: owned by the organisation, read by an exact audience. */
 async function attachmentLabel(
   readers: readonly ContextVisibility[],
 ): Promise<FlowLabel> {

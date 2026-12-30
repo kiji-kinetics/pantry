@@ -160,8 +160,6 @@ describe("current D1 schema baseline", () => {
     const database = new DatabaseSync(":memory:");
     database.exec(baselineSql);
 
-    // The manifest drives readiness by version, so a scope correction only
-    // reaches connected accounts when the version moves with it.
     const rows = database
       .prepare(
         `SELECT environment, manifest_version AS manifestVersion, required_scopes AS requiredScopes
@@ -183,12 +181,9 @@ describe("current D1 schema baseline", () => {
       const seeded = JSON.parse(
         String(row.requiredScopes),
       ) as readonly string[];
-      // Slack file hydration cannot run without files:read, and the adapter
-      // already demands it. Parity here is what keeps the seed honest.
       expect(seeded).toContain("files:read");
       expect([...seeded].sort()).toEqual([...SLACK_ADAPTER_SCOPES].sort());
       expect([...seeded].sort()).toEqual([...SLACK_INSTALL_SCOPES].sort());
-      // MPIM stays out until it is added deliberately with its own acceptance.
       expect(seeded).not.toContain("mpim:history");
     }
 

@@ -1,27 +1,6 @@
-//! The cobot task adapter (Plan 24 S3).
-//!
-//! Pantry sends named tasks (`cobot_task`, `cobot_inquire`) and `pause`,
-//! `resume` and `stop` for a cobot or the oven. This adapter translates them
-//! into the controller protocol: JSON lines over TCP, one connection for each
-//! device (`crates/bakery-native/controller` is the simulator). The
-//! `cobot-protocol` crate holds the types of those lines for both sides. The
-//! adapter translates the controller's events back. Pantry never talks to a
-//! controller. The controller addresses stay in this computer's `cobots.json`.
-//!
-//! `cobot_clock_read` asks the clock of each device now, before a bake run
-//! has an open task. The adapter answers at once with the last clock of each
-//! controller, as a `cobot_clock` with the same `requestId`.
-//!
-//! The journal `cobot-journal.json` records each dispatch before the
-//! `submit`. A second `cobot_task` with a known `requestId` answers from the
-//! journal with `replayed: true` and sends nothing to the controller: a
-//! duplicate delivery resolves to the first task. After a reconnect to a
-//! controller, and after a restart of the gateway, the adapter asks `status`
-//! for each open task by its identity. It never sends `submit` again.
-
 use std::collections::{BTreeMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
@@ -38,15 +17,13 @@ use crate::journal::{self, now_seconds};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const RECONNECT_WAIT: Duration = Duration::from_secs(1);
-/// A controller that does not answer a pause, a resume or a stop in this time
-/// gives `ack refused`.
 const CONTROL_ANSWER: Duration = Duration::from_secs(5);
-/// At most one `cobot_clock` message each second.
 const CLOCK_EVERY: Duration = Duration::from_secs(1);
-/// At start, the first hello waits this long for the controllers' devices.
 const FIRST_HELLO_WAIT: Duration = Duration::from_secs(3);
+const MOST_EARLY: usize = 256;
+const HELLO_ANSWER: Duration = Duration::from_secs(10);
+const MOST_PENDING: usize = 64;
 
-/// One device's controller on the shop LAN or on this computer.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ControllerAddress {
@@ -55,7 +32,6 @@ pub struct ControllerAddress {
     pub port: u16,
 }
 
-/// `cobots.json` in the gateway's folder.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CobotsFile {
@@ -63,7 +39,6 @@ struct CobotsFile {
     controllers: Vec<ControllerAddress>,
 }
 
-/// What Pantry sends that this adapter answers.
 #[derive(Debug, Deserialize)]
 #[serde(
     tag = "type",
@@ -83,8 +58,9 @@ enum Request {
         request_id: String,
         source_key: String,
     },
-    /// The clock of each device now, for the start of a bake run.
-    CobotClockRead { request_id: String },
+    CobotClockRead {
+        request_id: String,
+    },
     Pause {
         request_id: String,
         source_key: String,
@@ -99,13 +75,10 @@ enum Request {
     },
 }
 
-/// The latest state of one task as the controller reported it.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 struct Report {
     state: TaskState,
-    /// The controller's sequence. 0 when the gateway decided without the
-    /// controller, for example when the controller was offline.
     sequence: u64,
     device_clock_ms: u64,
     progress: Option<f64>,
@@ -118,7 +91,6 @@ struct Report {
 }
 
 impl Report {
-    /// A report that the gateway makes with no controller answer.
     fn gateway(state: TaskState, reason: &str) -> Self {
         Self {
             state,
@@ -151,7 +123,6 @@ impl Report {
     }
 }
 
-/// One dispatch in the journal, by its `requestId`.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Dispatch {
@@ -159,13 +130,11 @@ struct Dispatch {
     run_id: String,
     task_id: String,
     task: CobotTask,
-    /// None from the journal write until the controller's first answer.
     last: Option<Report>,
     at_seconds: u64,
 }
 
 impl Dispatch {
-    /// The controller has not ended it, as far as the journal knows.
     fn is_open(&self) -> bool {
         self.last.as_ref().is_none_or(|last| last.state.is_open())
     }
@@ -181,12 +150,56 @@ enum Incoming {
     Disconnected(usize),
 }
 
+#[derive(Clone, Copy)]
+struct DeviceClock {
+    sequence: u64,
+    clock_ms: u64,
+    state: RunState,
+}
+
+struct PendingControl {
+    request_id: String,
+    op: ControlOp,
+    at: Instant,
+}
+
+struct Session {
+    writer: TcpStream,
+    clock: DeviceClock,
+    pending: VecDeque<PendingControl>,
+}
+
+enum Connection {
+    Away,
+    Greeting {
+        writer: TcpStream,
+        early: Vec<ControllerEvent>,
+        pending: VecDeque<PendingControl>,
+        since: Instant,
+    },
+    OtherDevice,
+    Ready(Session),
+    Draining,
+}
+
+impl Connection {
+    fn controls(&mut self) -> Option<(&mut TcpStream, &mut VecDeque<PendingControl>)> {
+        match self {
+            Self::Greeting {
+                writer, pending, ..
+            }
+            | Self::Ready(Session {
+                writer, pending, ..
+            }) => Some((writer, pending)),
+            Self::Away | Self::OtherDevice | Self::Draining => None,
+        }
+    }
+}
+
 struct Link {
     address: ControllerAddress,
-    writer: Option<TcpStream>,
     device: Option<Value>,
-    clock: Option<(u64, u64, RunState)>,
-    pending: VecDeque<(String, ControlOp, Instant)>,
+    connection: Connection,
 }
 
 pub struct Cobots {
@@ -194,15 +207,12 @@ pub struct Cobots {
     incoming: Receiver<Incoming>,
     journal_path: PathBuf,
     journal: BTreeMap<String, Dispatch>,
-    /// Messages for Pantry, sent when the session is welcomed.
     outbox: Vec<Value>,
     devices_changed: bool,
     last_clock: Option<Instant>,
 }
 
 impl Cobots {
-    /// Reads `cobots.json` and the journal, and starts one connection for
-    /// each controller. A run with `--simulate` adds its `cobots` list.
     pub fn load(folder: &Path, simulated: Vec<ControllerAddress>) -> Result<Self, String> {
         let file: CobotsFile = journal::load(&folder.join("cobots.json"))?;
         let journal_path = folder.join("cobot-journal.json");
@@ -221,10 +231,8 @@ impl Cobots {
                 thread::spawn(move || connect_loop(index, dialed, sender));
                 Link {
                     address,
-                    writer: None,
                     device: None,
-                    clock: None,
-                    pending: VecDeque::new(),
+                    connection: Connection::Away,
                 }
             })
             .collect();
@@ -239,8 +247,6 @@ impl Cobots {
         })
     }
 
-    /// Waits a short time for each controller's hello, so that the first
-    /// hello to Pantry holds the devices.
     pub fn wait_for_devices(&mut self) {
         let started = Instant::now();
         while self.links.iter().any(|link| link.device.is_none())
@@ -255,7 +261,6 @@ impl Cobots {
         self.devices_changed = false;
     }
 
-    /// The devices that the controllers reported, for the gateway's hello.
     pub fn found_devices(&self) -> Vec<Value> {
         self.links
             .iter()
@@ -263,7 +268,6 @@ impl Cobots {
             .collect()
     }
 
-    /// True once after a controller reported a new or changed device.
     pub fn take_devices_changed(&mut self) -> bool {
         std::mem::take(&mut self.devices_changed)
     }
@@ -274,8 +278,6 @@ impl Cobots {
             .position(|link| link.address.source_key == source_key)
     }
 
-    /// Answers a message from Pantry, or None when it is not this adapter's.
-    /// `pause`, `resume` and `stop` are this adapter's only for its devices.
     pub fn handle(&mut self, message: &Value) -> Option<Result<Vec<Value>, String>> {
         match message.get("type").and_then(Value::as_str)? {
             "cobot_task" | "cobot_inquire" | "cobot_clock_read" => {}
@@ -315,7 +317,6 @@ impl Cobots {
                 if self.send(index, &status) {
                     return Ok(Vec::new());
                 }
-                // The controller is away: the journal answers, and nothing is sent.
                 let report = self
                     .journal
                     .get(&request_id)
@@ -326,8 +327,6 @@ impl Cobots {
                 Ok(vec![report.message(&request_id, &source_key, true)])
             }
             Request::CobotClockRead { request_id } => {
-                // The last clock of each controller answers; no controller
-                // is asked. With no clock there is nothing to send.
                 let clocks = self.clocks();
                 if clocks.is_empty() {
                     eprintln!("cobot_clock_read {request_id}: no controller has sent its clock");
@@ -367,15 +366,19 @@ impl Cobots {
             return Ok(vec![unknown.message(&request_id, &source_key, false)]);
         };
         if let Some(known) = self.journal.get(&request_id) {
-            // A duplicate delivery resolves to the first task. A dispatch with
-            // no controller answer yet gets that answer when it comes.
             return Ok(known
                 .last
                 .iter()
                 .map(|last| last.message(&request_id, &known.source_key, true))
                 .collect());
         }
-        let offline = self.links[index].writer.is_none();
+        let offline = match &self.links[index].connection {
+            Connection::Ready(_) => false,
+            Connection::Away
+            | Connection::Greeting { .. }
+            | Connection::OtherDevice
+            | Connection::Draining => true,
+        };
         let dispatch = Dispatch {
             source_key: source_key.clone(),
             run_id,
@@ -389,11 +392,9 @@ impl Cobots {
             .iter()
             .map(|last| last.message(&request_id, &source_key, false))
             .collect();
-        // The journal holds the dispatch before the controller sees it.
         self.journal.insert(request_id.clone(), dispatch);
         self.persist()?;
         if !offline {
-            // A write that fails leaves the task open; the reconnect asks status.
             let submit = DeviceOp::Submit {
                 task_id: request_id,
                 task,
@@ -403,25 +404,32 @@ impl Cobots {
         Ok(answer)
     }
 
-    /// A pause, a resume or a stop goes to the controller. Its `ack` waits
-    /// for the controller's answer.
     fn control(&mut self, request_id: String, source_key: &str, op: ControlOp) -> Vec<Value> {
-        let sent = self
-            .link_of(source_key)
-            .filter(|&index| self.send(index, &op.into()));
-        match sent {
-            Some(index) => {
-                self.links[index]
-                    .pending
-                    .push_back((request_id, op, Instant::now()));
-                Vec::new()
-            }
-            None => vec![ack(&request_id, ControlOutcome::Refused)],
+        let Some(index) = self.link_of(source_key) else {
+            return vec![ack(&request_id, ControlOutcome::Refused)];
+        };
+        let Some((writer, pending)) = self.links[index].connection.controls() else {
+            return vec![ack(&request_id, ControlOutcome::Refused)];
+        };
+        let unanswered = if pending.len() >= MOST_PENDING {
+            pending.pop_front()
+        } else {
+            None
+        };
+        pending.push_back(PendingControl {
+            request_id,
+            op,
+            at: Instant::now(),
+        });
+        if !write_line(writer, &op.into()) {
+            self.enter(index, Connection::Draining);
         }
+        unanswered
+            .iter()
+            .map(|control| ack(&control.request_id, ControlOutcome::Refused))
+            .collect()
     }
 
-    /// Asks each connected controller the state of each open task. After a
-    /// welcome, so that Pantry gets the state it may have missed.
     pub fn reopen(&mut self) {
         for index in 0..self.links.len() {
             self.ask_open(index);
@@ -446,21 +454,20 @@ impl Cobots {
         }
     }
 
-    /// Reads the controllers' events, ends the control requests that got no
-    /// answer in time, and adds the clock. Returns the messages for Pantry.
     pub fn tick(&mut self) -> Vec<Value> {
         while let Ok(incoming) = self.incoming.try_recv() {
             self.receive(incoming);
         }
-        for link in &mut self.links {
-            while link
-                .pending
-                .front()
-                .is_some_and(|(_, _, at)| at.elapsed() >= CONTROL_ANSWER)
+        for index in 0..self.links.len() {
+            self.end_silent_greeting(index);
+            let Some((_, pending)) = self.links[index].connection.controls() else {
+                continue;
+            };
+            while let Some(late) =
+                pending.pop_front_if(|control| control.at.elapsed() >= CONTROL_ANSWER)
             {
-                if let Some((request_id, _, _)) = link.pending.pop_front() {
-                    self.outbox.push(ack(&request_id, ControlOutcome::Refused));
-                }
+                self.outbox
+                    .push(ack(&late.request_id, ControlOutcome::Refused));
             }
         }
         let running = self.journal.values().any(Dispatch::is_running);
@@ -475,34 +482,51 @@ impl Cobots {
         std::mem::take(&mut self.outbox)
     }
 
-    /// The last clock of each controller that sent one.
+    fn end_silent_greeting(&mut self, index: usize) {
+        let link = &self.links[index];
+        if let Connection::Greeting { writer, since, .. } = &link.connection
+            && since.elapsed() >= HELLO_ANSWER
+        {
+            eprintln!("{}: the controller sent no hello", link.address.source_key);
+            let _ = writer.shutdown(Shutdown::Both);
+            self.enter(index, Connection::Draining);
+        }
+    }
+
     fn clocks(&self) -> Vec<Value> {
         self.links
             .iter()
-            .filter_map(|link| {
-                link.clock.map(|(sequence, clock_ms, state)| {
-                    json!({
-                        "sourceKey": link.address.source_key,
-                        "sequence": sequence,
-                        "deviceClockMs": clock_ms,
-                        "state": state,
-                    })
-                })
+            .filter_map(|link| match &link.connection {
+                Connection::Ready(Session { clock, .. }) => Some(json!({
+                    "sourceKey": link.address.source_key,
+                    "sequence": clock.sequence,
+                    "deviceClockMs": clock.clock_ms,
+                    "state": clock.state,
+                })),
+                Connection::Away
+                | Connection::Greeting { .. }
+                | Connection::OtherDevice
+                | Connection::Draining => None,
             })
             .collect()
     }
 
     fn receive(&mut self, incoming: Incoming) {
         match incoming {
-            Incoming::Connected(index, writer) => {
-                self.links[index].writer = Some(writer);
-                self.send(index, &DeviceOp::Hello);
-                self.ask_open(index);
+            Incoming::Connected(index, mut writer) => {
+                let next = if write_line(&mut writer, &DeviceOp::Hello) {
+                    Connection::Greeting {
+                        writer,
+                        early: Vec::new(),
+                        pending: VecDeque::new(),
+                        since: Instant::now(),
+                    }
+                } else {
+                    Connection::Away
+                };
+                self.enter(index, next);
             }
-            Incoming::Disconnected(index) => {
-                self.links[index].writer = None;
-                self.links[index].clock = None;
-            }
+            Incoming::Disconnected(index) => self.enter(index, Connection::Away),
             Incoming::Line(index, line) => match serde_json::from_str(&line) {
                 Ok(event) => self.apply(index, event),
                 Err(error) => eprintln!(
@@ -513,41 +537,94 @@ impl Cobots {
         }
     }
 
-    fn apply(&mut self, index: usize, event: ControllerEvent) {
-        let source_key = self.links[index].address.source_key.clone();
-        // Each line moves the device's clock on; an older line does not.
-        let (sequence, clock_ms) = event.stamp();
-        if let Some((last, _, state)) = self.links[index].clock
-            && sequence > last
-        {
-            self.links[index].clock = Some((sequence, clock_ms, state));
+    fn enter(&mut self, index: usize, next: Connection) {
+        let mut old = std::mem::replace(&mut self.links[index].connection, next);
+        if let Some((_, pending)) = old.controls() {
+            self.outbox.extend(
+                pending
+                    .iter()
+                    .map(|control| ack(&control.request_id, ControlOutcome::Refused)),
+            );
         }
-        match event {
-            ControllerEvent::Hello {
-                device,
-                state,
+    }
+
+    fn apply(&mut self, index: usize, event: ControllerEvent) {
+        if let ControllerEvent::Hello {
+            device,
+            state,
+            sequence,
+            clock_ms,
+        } = event
+        {
+            let clock = DeviceClock {
                 sequence,
                 clock_ms,
-            } => {
-                if device.source_key != source_key {
-                    eprintln!(
-                        "{source_key}: the controller says it is {}; check cobots.json",
-                        device.source_key
-                    );
-                    return;
-                }
-                self.links[index].clock = Some((sequence, clock_ms, state));
-                let found = found_device(device);
-                if self.links[index].device.as_ref() != Some(&found) {
-                    self.links[index].device = Some(found);
-                    self.devices_changed = true;
+                state,
+            };
+            return self.greeted(index, device, clock);
+        }
+        match &mut self.links[index].connection {
+            Connection::Ready(session) => {
+                session.clock.advance(&event);
+                self.report(index, event);
+            }
+            Connection::Draining => self.report(index, event),
+            Connection::Greeting { early, .. } => {
+                if let ControllerEvent::Control { .. } = event {
+                    self.report(index, event);
+                } else if early.len() < MOST_EARLY {
+                    early.push(event);
                 }
             }
-            ControllerEvent::Clock {
-                state,
-                sequence,
-                clock_ms,
-            } => self.links[index].clock = Some((sequence, clock_ms, state)),
+            Connection::Away | Connection::OtherDevice => {}
+        }
+    }
+
+    fn greeted(&mut self, index: usize, device: ControllerDevice, clock: DeviceClock) {
+        let link = &mut self.links[index];
+        if device.source_key != link.address.source_key {
+            eprintln!(
+                "{}: the controller says it is {}; check cobots.json",
+                link.address.source_key, device.source_key
+            );
+            self.enter(index, Connection::OtherDevice);
+            return;
+        }
+        let found = found_device(device);
+        if link.device.as_ref() != Some(&found) {
+            link.device = Some(found);
+            self.devices_changed = true;
+        }
+        match std::mem::replace(&mut link.connection, Connection::Away) {
+            Connection::Greeting {
+                writer,
+                early,
+                pending,
+                ..
+            } => {
+                link.connection = Connection::Ready(Session {
+                    writer,
+                    clock,
+                    pending,
+                });
+                for event in early {
+                    self.apply(index, event);
+                }
+                self.ask_open(index);
+            }
+            Connection::Ready(session) => {
+                link.connection = Connection::Ready(Session { clock, ..session });
+            }
+            Connection::OtherDevice => link.connection = Connection::OtherDevice,
+            Connection::Draining => link.connection = Connection::Draining,
+            Connection::Away => {}
+        }
+    }
+
+    fn report(&mut self, index: usize, event: ControllerEvent) {
+        let source_key = self.links[index].address.source_key.clone();
+        match event {
+            ControllerEvent::Hello { .. } | ControllerEvent::Clock { .. } => {}
             ControllerEvent::Task {
                 task_id,
                 state,
@@ -562,7 +639,6 @@ impl Cobots {
             } => {
                 let (state, reason) = match state.known() {
                     Some(state) => (state, reason),
-                    // The controller has no record. The task is never sent again.
                     None => (
                         TaskState::Indeterminate,
                         Some("controller_has_no_record".into()),
@@ -582,11 +658,11 @@ impl Cobots {
                 self.task_report(&task_id, &source_key, report);
             }
             ControllerEvent::Control { op, outcome, .. } => {
-                let pending = &mut self.links[index].pending;
-                if let Some(position) = pending.iter().position(|(_, sent, _)| *sent == op)
-                    && let Some((request_id, _, _)) = pending.remove(position)
+                if let Some((_, pending)) = self.links[index].connection.controls()
+                    && let Some(position) = pending.iter().position(|control| control.op == op)
+                    && let Some(control) = pending.remove(position)
                 {
-                    self.outbox.push(ack(&request_id, outcome));
+                    self.outbox.push(ack(&control.request_id, outcome));
                 }
             }
             ControllerEvent::Fault { code, text, .. } => self.outbox.push(json!({
@@ -632,9 +708,6 @@ impl Cobots {
         }
     }
 
-    /// Records a controller's report in the journal and passes it to Pantry.
-    /// A report with a sequence that is not above the journal's goes to
-    /// Pantry as evidence of stale data, and the journal keeps its state.
     fn task_report(&mut self, task_id: &str, source_key: &str, report: Report) {
         if !is_dispatch_id(task_id) {
             eprintln!("{source_key}: a report for {task_id}, which Pantry did not send");
@@ -657,24 +730,44 @@ impl Cobots {
     }
 
     fn send(&mut self, index: usize, op: &DeviceOp) -> bool {
-        let link = &mut self.links[index];
-        let Some(writer) = link.writer.as_mut() else {
-            return false;
+        let sent = match &mut self.links[index].connection {
+            Connection::Ready(session) => write_line(&mut session.writer, op),
+            Connection::Away
+            | Connection::Greeting { .. }
+            | Connection::OtherDevice
+            | Connection::Draining => return false,
         };
-        let Ok(line) = serde_json::to_string(op) else {
-            return false;
-        };
-        let written = writeln!(writer, "{line}").and_then(|()| writer.flush());
-        if written.is_err() {
-            // The connection thread sees the end and dials again.
-            link.writer = None;
+        if !sent {
+            self.enter(index, Connection::Draining);
         }
-        written.is_ok()
+        sent
     }
 
     fn persist(&self) -> Result<(), String> {
         journal::save(&self.journal_path, &self.journal)
     }
+}
+
+impl DeviceClock {
+    fn advance(&mut self, event: &ControllerEvent) {
+        let (sequence, clock_ms) = event.stamp();
+        if sequence <= self.sequence {
+            return;
+        }
+        self.sequence = sequence;
+        self.clock_ms = clock_ms;
+        if let ControllerEvent::Clock { state, .. } = event {
+            self.state = *state;
+        }
+    }
+}
+
+fn write_line(writer: &mut TcpStream, op: &DeviceOp) -> bool {
+    serde_json::to_string(op).is_ok_and(|line| {
+        writeln!(writer, "{line}")
+            .and_then(|()| writer.flush())
+            .is_ok()
+    })
 }
 
 fn connect_loop(index: usize, address: ControllerAddress, sender: Sender<Incoming>) {
@@ -742,7 +835,6 @@ fn ack(request_id: &str, outcome: ControlOutcome) -> Value {
     json!({ "type": "ack", "requestId": request_id, "outcome": outcome })
 }
 
-/// The protocol's dispatch identity: `dsp_` and 24 lower-case hex digits.
 fn is_dispatch_id(text: &str) -> bool {
     text.strip_prefix("dsp_").is_some_and(|hex| {
         hex.len() == 24
@@ -752,13 +844,11 @@ fn is_dispatch_id(text: &str) -> bool {
     })
 }
 
-/// A controller's text, cut to the protocol's 120 characters.
 fn short_text(text: &str) -> String {
     let cut: String = text.chars().take(120).collect();
     if cut.is_empty() { "-".into() } else { cut }
 }
 
-/// A controller's reason as the protocol's reason code.
 fn reason_code(text: &str) -> String {
     let valid = !text.is_empty()
         && text.len() <= 40
@@ -772,7 +862,6 @@ fn reason_code(text: &str) -> String {
     }
 }
 
-/// A controller's fault code as the Devices page's fault code.
 fn fault_code(text: &str) -> String {
     let code: String = text
         .chars()

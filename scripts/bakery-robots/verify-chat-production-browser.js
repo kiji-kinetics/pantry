@@ -1,11 +1,4 @@
-// Plan 42E: chat authors a financier production run through the real mounted
-// route and effect bridge, over a controlled HTTP transport. Chat edits the
-// draft, previews and applies it; Edit scenario shows each change, and the
-// operator's own edits share the same draft.
 async function verifyProductionChatParity(page) {
-  // This journey mounts its own connected workspace, so the preview entry
-  // only loads the styles: no second React root and its WebGL resources. The
-  // effect bridge polls only for the conversation that the URL names.
   await page.route("**/src/dev/workflow-preview.tsx", serveParityStyles, {
     times: 1,
   });
@@ -146,15 +139,12 @@ async function verifyProductionChatParity(page) {
       ),
     );
   });
-  // The page keeps one engine worker for all its jobs, so the result gate
-  // must wrap Worker before the first job opens that worker.
   await page.evaluate(installSimulationResultGate);
   await page.getByRole("button", { name: "Play shift", exact: true }).waitFor();
   const evidence =
     globalThis.bakeryEvidence ?? "output/playwright/plan42e-production-chat";
 
   async function receiptFor(command) {
-    // This long journey shares the real 32-entry duplicate-delivery ledger.
     await page.waitForFunction(
       function ledgerHasRoom() {
         let retained = 0;
@@ -213,7 +203,6 @@ async function verifyProductionChatParity(page) {
       .filter({ hasText: text })
       .waitFor();
   }
-  // A chat edit keeps the run and its epoch and changes the draft digest.
   async function edit(change) {
     const before = await capture();
     await run({
@@ -302,7 +291,6 @@ async function verifyProductionChatParity(page) {
       "View controls changed the shift or failed to restore the interface",
     );
 
-  // The operator opens a financier production run.
   await openRecordingViewer(page);
   await page.getByRole("button", { name: /^Table to rack/ }).click();
   const recordingCamera = await verifyWorkspaceCamera(
@@ -495,8 +483,6 @@ async function verifyProductionChatParity(page) {
     .waitFor();
   const last = initial.assignments.at(-1);
 
-  // Chat edits the draft: one tray fewer, a second baker for A1, B1 after
-  // A1, a manual stage task and the assumed oven outage.
   const edits = [
     await edit({
       kind: "unassign_tray",
@@ -528,7 +514,6 @@ async function verifyProductionChatParity(page) {
     "stale_draft",
   );
 
-  // Edit scenario shows chat's draft. Each label wraps its control.
   await editInputs(page);
   const trayA1 = page.getByRole("group", { name: "Batch A · tray 1" });
   if (
@@ -559,7 +544,6 @@ async function verifyProductionChatParity(page) {
     throw new Error("Edit scenario does not show chat's manual task");
   await page.screenshot({ path: `${evidence}/chat-edits.png` });
 
-  // The operator's edit lands in the same draft chat sees.
   await page
     .getByRole("group", { name: "Batch B · tray 1" })
     .getByLabel(/^Earliest staging time/)
@@ -568,7 +552,6 @@ async function verifyProductionChatParity(page) {
   if (tray(clicked.active.draft, "B", 1).earliestStartSeconds !== 60)
     throw new Error("The operator's edit is not in chat's draft");
 
-  // Chat previews the draft; Edit scenario shows the preview.
   await run({
     kind: "preview_production",
     draftDigest: clicked.active.draft.digest,
@@ -589,7 +572,6 @@ async function verifyProductionChatParity(page) {
     throw new Error(JSON.stringify(previewed.active.draft));
   await page.screenshot({ path: `${evidence}/chat-preview.png` });
 
-  // A baseline pins the displayed preview, with the old applied run rejected.
   await refused(
     { kind: "control_baseline", action: "pin", comparison: opened.comparison },
     "stale_surface",
@@ -613,7 +595,6 @@ async function verifyProductionChatParity(page) {
   if ((await capture()).comparison.baseline !== null)
     throw new Error("Production baseline clear failed");
 
-  // Chat applies exactly that preview as a fresh run on the next epoch.
   await run({
     kind: "apply_production",
     draftDigest: previewed.active.draft.digest,
@@ -630,7 +611,6 @@ async function verifyProductionChatParity(page) {
   )
     throw new Error(JSON.stringify(applied.active));
 
-  // Chat changes the draft back to the normal oven, then discards it.
   edits.push(await edit({ kind: "set_variant", variant: "normal" }));
   edits.push(await edit({ kind: "discard_draft" }));
   const discarded = await capture();
@@ -743,8 +723,6 @@ async function verifyProductionChatParity(page) {
     draftDigest: accepted.active.draft.digest,
   });
   const reviewed = await capture();
-  // Over accepted results, chat's Apply opens the operator's replacement
-  // review, as the Apply button does: it replaces nothing by itself.
   await run({
     kind: "apply_production",
     draftDigest: reviewed.active.draft.digest,
@@ -789,7 +767,6 @@ async function verifyProductionChatParity(page) {
     draftDigest: kept.active.draft.digest,
     edit: { kind: "prepare_replacement", source: "preview" },
   });
-  // Changing the draft invalidates the proposal before it can be confirmed.
   await chooseOption(page, page.getByLabel(/^Oven availability/), {
     value: "outage",
   });
@@ -804,7 +781,6 @@ async function verifyProductionChatParity(page) {
     draftDigest: invalidated.active.draft.digest,
   });
   const refreshed = await capture();
-  // The operator's apply button prepares the same review over accepted results.
   await page
     .getByRole("button", {
       name: "Apply preview and prepare new requests",
@@ -981,7 +957,6 @@ async function verifyProductionChatParity(page) {
       operationCount: preview.operationCount,
       epochs: [previewed.surfaceEpoch, applied.surfaceEpoch],
     },
-    // A duplicate delivery replays its stored receipt; count each effect once.
     settledCommands: await page.evaluate(function commands() {
       const receipts = window.chatParityAcceptance.receipts;
       return receipts
@@ -1157,7 +1132,6 @@ async function verifyWorkspaceCamera(
   name,
 ) {
   const workspace = page.locator(selector);
-  // The camera bar's Top view; the inspection panel has one of its own.
   const top = workspace
     .getByRole("group", { name: /^(3D camera|Camera controls)$/u })
     .getByRole("button", { name: "Top view", exact: true });
@@ -1312,8 +1286,6 @@ function installSimulationResultGate() {
       super(...args);
       this.addEventListener("message", this.holdResult.bind(this));
     }
-    // The engine worker answers each request in an envelope; the last reply
-    // of a job is "job-completed".
     holdResult(event) {
       if (
         !fixture.holdingResults ||
@@ -1480,7 +1452,6 @@ async function verifyRecordingNavigation(
   await workspace
     .getByRole("button", { name: "Setup & files", exact: true })
     .click();
-  // Switching to an oven-only recording retires the exact task and rack identities.
   await openRecordingExamples(workspace);
   await workspace.getByRole("button", { name: /^Table to oven/ }).click();
   await workspace
@@ -1597,9 +1568,6 @@ async function verifyDoorInspection(page, capture, run, refused, evidence) {
     });
     await waitForRecordedDoor(page);
   }
-  // The recorded door can stand at one of the two angles, and SwiftShader
-  // then draws the same picture. The two previews prove that a preview moves
-  // the door.
   if (await sameView(page, previews[0], previews[1]))
     throw new Error("Door preview did not change the door geometry");
   await run({
@@ -1660,7 +1628,6 @@ async function verifyDoorInspection(page, capture, run, refused, evidence) {
     .getByRole("slider", { name: "Preview door angle (degrees)", exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${evidence}/door-floor-plan.png` });
-  // Replacing an inspected source also retires its inspector callbacks and pending commands.
   await workspace
     .getByRole("button", { name: "Setup & files", exact: true })
     .click();
@@ -1960,15 +1927,6 @@ async function serveParityStyles(route) {
   });
 }
 
-// Two WebGL renders of one camera can differ by 1/255 in some colour values
-// (shadow and anti-aliasing rounding). A person sees the same picture, so a
-// view is the same when no value differs by more than 2/255.
-/**
- * A screenshot of the canvas once two shots in a row show the same view. A
- * camera move or a door preview draws in the next frames, and under
- * SwiftShader on a CI runner one frame takes seconds, so the first shot can
- * still show the view before the change (CI run 47851233972).
- */
 async function settledShot(page, canvas, options) {
   let previous = await canvas.screenshot(options);
   for (let attempt = 0; attempt < 10; attempt++) {

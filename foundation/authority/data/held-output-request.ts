@@ -13,26 +13,27 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { parseStoredRequestAuthority } from "../request-authority";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * Something that the exit check stopped and that waits for a person (Plan
- * 27C). An output stays in the Case outbox. Allow sends that one output, and
- * deny and expiry drop it. A tool effect cannot wait inside its turn, so its
- * turn ends. Allow gives one pass to that effect of that Session, which a
- * later turn uses for the rest of that turn. The row holds no agent text: only
- * where it goes, why it waits and the label that decides who may answer, and
- * which content the pass covers.
- */
-type HeldOutputStatus = "pending" | "allowed" | "denied" | "expired";
+type HeldOutputStatus =
+  | Readonly<{ status: "pending" }>
+  | (Ended &
+      Readonly<{
+        status: "allowed" | "denied";
+        decidedByUserId: string;
+      }>)
+  | (Ended & Readonly<{ status: "expired" }>);
 
-/**
- * Why it waits. `outside_written` is an effect of a Session that read text of
- * a person outside the Organisation (Plan 89): the person who asked decides if
- * they wanted this action.
- */
+type Ended = Readonly<{
+  decidedAt: number;
+  releasedAt: number | null;
+}>;
+
+type HeldSubject =
+  | Readonly<{ subject: "output"; outputId: string }>
+  | Readonly<{ subject: "effect"; effect: HeldEffect }>;
+
 export type HeldOutputReason =
   "private_source" | "outside_organisation" | "outside_written";
 
-/** The one tool effect that an allow lets through, and its Session. */
 export type HeldEffect = Readonly<{
   sessionId: string;
   authorityPartitionDigest: string;
@@ -40,35 +41,31 @@ export type HeldEffect = Readonly<{
   integrationAccountId: string;
   resourceScope: string;
   consumedAt: number | null;
-  /**
-   * The exact action of an `outside_written` step: the digest of its operation
-   * and arguments, and what the prompt shows (Plan 89). A pass of that reason
-   * lets only this action through. Null for each other reason.
-   */
   action: Readonly<{ digest: string; view: HeldEffectAction }> | null;
 }>;
 
-export type HeldOutputRequest = Readonly<{
-  organisationId: string;
+type HeldRequestFacts = Readonly<{
   requestId: string;
-  subject: "output" | "effect";
   caseId: string | null;
   connectorId: string | null;
   channelId: string | null;
-  outputId: string | null;
-  effect: HeldEffect | null;
   reason: HeldOutputReason;
   requesterPersonId: string | null;
   requestAuthority: RequestAuthority;
   flowLabelJson: string;
-  status: HeldOutputStatus;
-  decidedByUserId: string | null;
   createdAt: number;
-  decidedAt: number | null;
-  releasedAt: number | null;
 }>;
 
-/** A request older than this can no longer be decided. */
+export type HeldOutputRequest = HeldRequestFacts &
+  Readonly<{ organisationId: string }> &
+  HeldSubject &
+  HeldOutputStatus;
+
+export type EndedHeldOutputRequest = Exclude<
+  HeldOutputRequest,
+  Readonly<{ status: "pending" }>
+>;
+
 export const HELD_OUTPUT_REQUEST_LIFETIME_MS = 7 * 24 * 60 * 60_000;
 
 type StoreError = Readonly<{ code: "held_output_store_failed" }>;
@@ -102,27 +99,11 @@ function fenceBindings(
   ];
 }
 
-type HeldOutputRequestInsert = Pick<
-  HeldOutputRequest,
-  | "requestId"
-  | "subject"
-  | "caseId"
-  | "connectorId"
-  | "outputId"
-  | "channelId"
-  | "effect"
-  | "reason"
-  | "requesterPersonId"
-  | "requestAuthority"
-  | "flowLabelJson"
-  | "createdAt"
->;
-
-/** Store a held output. The same output again keeps the first row. */
 export async function insertHeldOutputRequest(
   scope: OrganisationExecutionScope,
-  request: HeldOutputRequestInsert,
+  request: HeldRequestFacts & HeldSubject,
 ): Promise<Result<HeldOutputRequest, StoreError>> {
+  const effect = request.subject === "effect" ? request.effect : null;
   try {
     const db = scope.database.withSession("first-primary");
     await db
@@ -145,17 +126,17 @@ export async function insertHeldOutputRequest(
         request.subject,
         request.caseId,
         request.connectorId,
-        request.outputId,
+        request.subject === "output" ? request.outputId : null,
         request.channelId,
-        request.effect?.sessionId ?? null,
-        request.effect?.authorityPartitionDigest ?? null,
-        request.effect?.capabilityId ?? null,
-        request.effect?.integrationAccountId ?? null,
-        request.effect?.resourceScope ?? null,
-        request.effect?.action?.digest ?? null,
-        request.effect?.action === null || request.effect?.action === undefined
+        effect?.sessionId ?? null,
+        effect?.authorityPartitionDigest ?? null,
+        effect?.capabilityId ?? null,
+        effect?.integrationAccountId ?? null,
+        effect?.resourceScope ?? null,
+        effect?.action?.digest ?? null,
+        effect === null || effect.action === null
           ? null
-          : JSON.stringify(request.effect.action.view),
+          : JSON.stringify(effect.action.view),
         request.reason,
         request.requesterPersonId,
         JSON.stringify(request.requestAuthority),
@@ -192,7 +173,6 @@ export async function readHeldOutputRequest(
   return parseHeldOutputRequest(row);
 }
 
-/** The held outputs that may still be decided, newest first. */
 export async function listPendingHeldOutputRequests(
   db: OrganisationDatabase | OrganisationDatabaseSession,
   organisationId: string,
@@ -209,17 +189,13 @@ export async function listPendingHeldOutputRequests(
   return parseRows(rows.results);
 }
 
-/**
- * Record the end of a request. Only a pending request changes; the stored row
- * is returned either way, so the caller sees the first decision. Expiry has
- * no person, so it stores no user.
- */
 export async function decideHeldOutputRequest(
   scope: OrganisationExecutionScope,
   input: Readonly<{
     requestId: string;
-    status: "allowed" | "denied" | "expired";
-    userId: string | null;
+    end:
+      | Readonly<{ status: "allowed" | "denied"; userId: string }>
+      | Readonly<{ status: "expired" }>;
     now: number;
   }>,
 ): Promise<Result<HeldOutputRequest, StoreError>> {
@@ -233,8 +209,8 @@ export async function decideHeldOutputRequest(
            AND ${PLACEMENT_FENCE}`,
       )
       .bind(
-        input.status,
-        input.userId,
+        input.end.status,
+        input.end.status === "expired" ? null : input.end.userId,
         input.now,
         scope.organisationId,
         input.requestId,
@@ -254,27 +230,10 @@ export async function decideHeldOutputRequest(
   }
 }
 
-/** Where a pass is used: the turn, and whether its content may use it. */
 export type HeldEffectPassUse = Readonly<{
-  /** The turn that asks. The pass that it uses records this turn. */
   turnId: string;
-  /**
-   * Whether a pass that this turn used covers its later calls of the same
-   * effect: true for a board edit, one request of the person (Plan 40B
-   * phase 7). Other effects use one pass for each call.
-   */
   repeatInRequest: boolean;
-  /**
-   * Whether the content of this edit is no more than what the person allowed,
-   * from the label stored with the request. An edit with more private content
-   * needs a new Allow.
-   */
   covers: (allowedFlowLabelJson: string) => Promise<boolean>;
-  /**
-   * The block that the pass must answer. A pass that a person gave for
-   * outside-written text lets through the exact action that they saw, and no
-   * other pass answers that block (Plan 89).
-   */
   outsideWritten: Readonly<{ actionDigest: string | null }> | null;
 }>;
 
@@ -284,10 +243,6 @@ type PassRow = Readonly<{
   consumedTurnId: string | null;
 }>;
 
-/**
- * The allowed passes of this effect that this turn may use: the pass that
- * this turn already used first, then the oldest unused one.
- */
 async function usablePasses(
   scope: OrganisationExecutionScope,
   effect: Pick<
@@ -335,13 +290,6 @@ async function usablePasses(
   );
 }
 
-/**
- * Use an allowed pass of this effect, while the effect's content stays within
- * what the person allowed. For a board edit one Allow covers one request of
- * the person: the turn that uses the pass may make the same edit again, and
- * a later turn needs a new Allow. It returns false when no such pass waits,
- * so that two calls or two turns cannot use the same pass.
- */
 export async function consumeHeldEffectPass(
   scope: OrganisationExecutionScope,
   effect: Pick<
@@ -349,11 +297,6 @@ export async function consumeHeldEffectPass(
     "sessionId" | "capabilityId" | "integrationAccountId" | "resourceScope"
   >,
   now: number,
-  /**
-   * A Portal chat runs each message in its own Session, and the person asks
-   * again in a later one. So the pass of a chat belongs to the person who
-   * asked. A Slack thread keeps one Session, and its pass stays there.
-   */
   portalChatRequester: string | null,
   use: HeldEffectPassUse,
 ): Promise<boolean> {
@@ -367,9 +310,6 @@ export async function consumeHeldEffectPass(
   for (const pass of passes) {
     if (!(await use.covers(pass.flowLabelJson))) continue;
     if (pass.consumedTurnId === use.turnId) return true;
-    // One statement decides a race: two calls of one turn run at the same
-    // time, and the call that reads the pass before the other takes it may
-    // still use it when the pass repeats within the request.
     const result = await scope.database
       .prepare(
         `UPDATE held_output_request
@@ -394,11 +334,6 @@ export async function consumeHeldEffectPass(
   return false;
 }
 
-/**
- * Whether an allowed pass waits for this effect, as `consumeHeldEffectPass`
- * finds it, without taking it (Plan 40B phase 7: a draft preview shows only
- * what the edit will be allowed to change).
- */
 export async function hasHeldEffectPass(
   scope: OrganisationExecutionScope,
   effect: Pick<
@@ -421,7 +356,6 @@ export async function hasHeldEffectPass(
   return false;
 }
 
-/** Record that the output left, or that the Case dropped it. */
 export async function markHeldOutputRequestReleased(
   scope: OrganisationExecutionScope,
   requestId: string,
@@ -437,11 +371,6 @@ export async function markHeldOutputRequestReleased(
     .run();
 }
 
-/**
- * The work that the scheduled reconciliation owes: pending requests whose
- * time ended, and decisions that did not reach their output yet. A decision
- * stops being tried after one more lifetime.
- */
 export async function listHeldOutputReconciliation(
   db: OrganisationDatabase,
   organisationId: string,
@@ -479,10 +408,8 @@ function parseHeldOutputRequest(row: unknown): HeldOutputRequest | null {
     !isRecord(row) ||
     typeof row.organisationId !== "string" ||
     typeof row.requestId !== "string" ||
-    (row.subject !== "output" && row.subject !== "effect") ||
     !isTextOrNull(row.caseId) ||
     !isTextOrNull(row.connectorId) ||
-    !isTextOrNull(row.outputId) ||
     !isTextOrNull(row.channelId) ||
     (row.reason !== "private_source" &&
       row.reason !== "outside_organisation" &&
@@ -491,39 +418,57 @@ function parseHeldOutputRequest(row: unknown): HeldOutputRequest | null {
       typeof row.requesterPersonId !== "string") ||
     typeof row.requestAuthorityJson !== "string" ||
     typeof row.flowLabelJson !== "string" ||
-    (row.status !== "pending" &&
-      row.status !== "allowed" &&
-      row.status !== "denied" &&
-      row.status !== "expired") ||
-    (row.decidedByUserId !== null && typeof row.decidedByUserId !== "string") ||
-    !isNonNegativeInteger(row.createdAt) ||
-    (row.decidedAt !== null && !isNonNegativeInteger(row.decidedAt)) ||
-    (row.releasedAt !== null && !isNonNegativeInteger(row.releasedAt))
+    !isNonNegativeInteger(row.createdAt)
   )
     return null;
   const requestAuthority = parseRequestAuthorityJson(row.requestAuthorityJson);
-  if (requestAuthority === null) return null;
-  const effect = parseEffect(row);
-  if (row.subject === "effect" && effect === null) return null;
+  const subject = parseSubject(row);
+  const status = parseStatus(row);
+  if (requestAuthority === null || subject === null || status === null)
+    return null;
   return {
+    ...subject,
+    ...status,
     organisationId: row.organisationId,
     requestId: row.requestId,
-    subject: row.subject,
     caseId: row.caseId,
     connectorId: row.connectorId,
-    outputId: row.outputId,
     channelId: row.channelId,
-    effect,
     reason: row.reason,
     requesterPersonId: row.requesterPersonId,
     requestAuthority,
     flowLabelJson: row.flowLabelJson,
-    status: row.status,
-    decidedByUserId: row.decidedByUserId,
     createdAt: row.createdAt,
-    decidedAt: row.decidedAt,
-    releasedAt: row.releasedAt,
   };
+}
+
+function parseSubject(row: Record<string, unknown>): HeldSubject | null {
+  if (row.subject === "output")
+    return typeof row.outputId === "string"
+      ? { subject: "output", outputId: row.outputId }
+      : null;
+  if (row.subject !== "effect") return null;
+  const effect = parseEffect(row);
+  return effect === null ? null : { subject: "effect", effect };
+}
+
+function parseStatus({
+  status,
+  decidedByUserId,
+  decidedAt,
+  releasedAt,
+}: Record<string, unknown>): HeldOutputStatus | null {
+  if (status === "pending") return { status };
+  if (
+    !isNonNegativeInteger(decidedAt) ||
+    (releasedAt !== null && !isNonNegativeInteger(releasedAt))
+  )
+    return null;
+  if (status === "expired") return { status, decidedAt, releasedAt };
+  return (status === "allowed" || status === "denied") &&
+    typeof decidedByUserId === "string"
+    ? { status, decidedByUserId, decidedAt, releasedAt }
+    : null;
 }
 
 function parseEffect(row: Record<string, unknown>): HeldEffect | null {
@@ -580,11 +525,6 @@ function parseRequestAuthorityJson(json: string): RequestAuthority | null {
   return parsed.ok ? parsed.value.requestAuthority : null;
 }
 
-/**
- * Whether one Allow covers every call of this effect in one request of the
- * person: true for a board edit (Plan 40B phase 7). Other effects use one
- * pass for each call. The pass and the prompt's text both use this rule.
- */
 export function heldEffectCoversRequest(resourceScope: string): boolean {
   return resourceScope.startsWith("menu-board:");
 }

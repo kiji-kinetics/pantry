@@ -1,5 +1,3 @@
-// Runs the built test Worker of the ledger engine in Miniflare, as a
-// deployment runs the production Worker: the journey talks HTTP only.
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -19,15 +17,12 @@ const service = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export type LedgerTestWorker = Readonly<{
   operatorToken: string;
   fetch(request: Request): Promise<Response>;
-  /** A POST to a test hook of one set of books: `sql`, `clock` or `migrate`. */
   hook(
     booksId: string,
     name: "sql" | "clock" | "migrate",
     body: unknown,
   ): Promise<Response>;
-  /** Fixes the time of a set of books, or gives it back to the machine. */
   setClock(booksId: string, at: string | null): Promise<void>;
-  /** The keys of the files in R2 under a prefix. */
   files(prefix: string): Promise<string[]>;
   dispose(): Promise<void>;
 }>;
@@ -104,7 +99,6 @@ export async function startLedgerTestWorker(): Promise<LedgerTestWorker> {
   };
 }
 
-/** Writes the artifact of a journey under `output/` of the repository. */
 export function writeLedgerArtifact(path: string, value: unknown): void {
   const target = join(service, "../..", "output", path);
   mkdirSync(dirname(target), { recursive: true });

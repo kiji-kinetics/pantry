@@ -109,15 +109,11 @@ async function verifyTwoCellWorkspaceBrowser(page) {
   await page
     .getByLabel(/^Open recipe, oven route or saved production run/)
     .evaluate(reopenTwoCellFile);
-  // The Portal checks every artifact of the saved archive before it offers
-  // the run; that took 31 s here under SwiftShader.
   await page
     .getByRole("button", { name: "Continue saved run", exact: true })
     .click({ timeout: 120000 });
   await page.waitForFunction(twoCellRestoreReceived, null, { timeout: 120000 });
   const restored = await page.evaluate(checkTwoCellRestore);
-  // The restored overload run takes 140 s on a Mac under SwiftShader and more
-  // than 720 s on a slow CI runner; the wait ends only if the run stops.
   await waitForRunState(page, runCompleted);
   const completed = await page.evaluate(twoCellState);
   const returned = await page
@@ -126,7 +122,6 @@ async function verifyTwoCellWorkspaceBrowser(page) {
   for (const carrier of ["tray-a", "tray-b", "tray-c", "tray-d"])
     if (!returned.includes(carrier))
       throw new Error(`Missing returned tray ${carrier}.`);
-  // The completed quantities are the Results panel's reported output.
   await openFactoryPanel(page, "Results");
   const quantities = await page
     .getByRole("table", { name: "Reported output", exact: true })
@@ -156,8 +151,6 @@ async function verifyTwoCellWorkspaceBrowser(page) {
     !(await comparison.textContent()).includes("6240.000")
   )
     throw new Error("Closing the run lost its completed comparison result.");
-  // The checks above are the proof. The screenshot is evidence only, so the
-  // scroll does not wait for a layout that a slow runner still paints.
   await comparison.evaluate((section) =>
     section.scrollIntoView({ block: "center" }),
   );
@@ -303,8 +296,6 @@ async function twoCellStyles(route) {
   });
 }
 
-// The stubbed preview module would turn on the evidence views; the mount
-// does it on the Portal's own module instance.
 async function mountTwoCellWorkspace(simulationSource) {
   const { sourceUrl } = await import("/source-url.js");
   if (document.documentElement.dataset.factoryFixture === "compiled") return;
@@ -343,7 +334,6 @@ function twoCellPaused() {
       "paused"
   );
 }
-// Each canvas pane reports its scene, and the cell picker names each cell.
 function twoCellScenesReady() {
   const scene = document.querySelector(
     '[aria-label="Shared recorded factory"]',

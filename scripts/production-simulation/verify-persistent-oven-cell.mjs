@@ -1,11 +1,3 @@
-// Two carriers traverse loading, a physical wait, retrieval and racking.
-// Every interrupted segment restores in a fresh native process or Wasm module.
-//
-// Refactor 16 step 7: each operation reports its margins against the UR5e's
-// rated limits. Each joint stays below its rated speed. The retrieval warns:
-// its right clamp pad presses about 1.1 mm into the tray's side wall. An
-// operation that pauses and resumes in a fresh process reports the same
-// margins as the uninterrupted one.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -41,7 +33,6 @@ const cellSpec =
 const isSpanner = cellSpec.fixture === "spanner-oven-rack";
 let sequence = 0;
 
-/** A new native `serve` process or a new Wasm module: nothing carries over. */
 async function freshHost() {
   if (runtime !== undefined)
     return new WasmHost(await runtimeModule(resolve(runtime)));
@@ -50,8 +41,6 @@ async function freshHost() {
   return new NativeHost(resolve("."), binary, directory);
 }
 
-// Refactor 16 step 11: each request runs through the host commands, which
-// the Portal's engine worker also uses (engine-hosts.mjs, `cellRequest`).
 async function cell(name, initial, actions, reject = false) {
   const filename = `${++sequence}-${name}.json`;
   writeFileSync(
@@ -89,8 +78,6 @@ function start(task, attemptId) {
   return { kind: "start", task, attemptId };
 }
 
-// Refactor 18, step 12: a busy cell refuses a boundary change and keeps its
-// segment number, so that the next segment follows the last one.
 const busyRefusals = [];
 async function refuseBusyChange(name, paused, carrier) {
   ++sequence;
@@ -135,7 +122,6 @@ async function refuseBusyChange(name, paused, carrier) {
     await host.close();
   }
 }
-/** The margins of each attempt, by its identity. */
 const margins = new Map();
 function completed(result) {
   for (const outcome of result.results) {
@@ -148,7 +134,6 @@ function completed(result) {
         !isSpanner && id.endsWith("-retrieve") ? ["penetration"] : [],
         id,
       );
-      // The second run of an attempt pauses and resumes in a new process.
       if (margins.has(id))
         assert.deepEqual(outcome.outcome.margins, margins.get(id), id);
       else margins.set(id, outcome.outcome.margins);
@@ -168,10 +153,6 @@ const definition =
     : defineCell(definitionHost.module, "cold-cell-1", cellSpec);
 await definitionHost.close();
 writeFileSync(join(output, "0-definition.json"), JSON.stringify(definition));
-// The uninterrupted reference runs each carrier's three operations in one
-// call. One call for both carriers records six dense segments, about 152 MiB:
-// above the native 128 MiB cell limit, and more than the Wasm module can
-// encode. The empty cell between the carriers is the only boundary.
 let baseline = null;
 for (const carrier of ["tray-a", "tray-b"]) {
   baseline = await cell(

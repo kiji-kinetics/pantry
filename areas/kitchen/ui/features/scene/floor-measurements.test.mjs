@@ -8,7 +8,6 @@ import {
   toggleShowFloorMeasurements,
 } from "./floor-measurements-data.ts";
 
-/** Synthetic L-shaped room with standard freestanding equipment and a setback. */
 const L_SHAPED_ROOM_SPEC = {
   id: "asakusabashi-t101940",
   label: "L-Shaped Room",

@@ -1,4 +1,3 @@
-// The shop of the journeys that ask about any screen of the Portal (FND-12).
 import { http } from "msw";
 import { expect } from "vitest";
 
@@ -14,15 +13,12 @@ import {
 } from "./square-cafe-support";
 
 const DAY_MS = 86_400_000;
-/** The date that is this number of days from now. */
 export const day = (days: number): string =>
   new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
 export const CLOSED_ON = day(9);
 export const ARRIVES_ON = day(2);
-/** Three card sales, less the fee of Square. */
 export const SENT = { gross: 41_600, fee: 1_352 };
 
-/** The shop: its recipes, one closed day, and money that is on its way. */
 export async function openAnyScreenShop(
   owner: Pick<Member, "organisationId" | "userId" | "session">,
 ): Promise<void> {

@@ -1,12 +1,3 @@
-// Who used Kiji AI this month, and for what (BIL-01). The owner asks a long
-// question. Mika, an admin, asks a short one, and a second admin asks a short
-// one in a project of their own. Billing shows the owner all three: by work, by
-// member and by project. The owner may not open the admin's project, so its
-// name stays out. The owner then makes Mika a member of staff, and from then on
-// Mika sees only their own use. A viewer who asked
-// nothing sees none, and a person outside the shop gets no answer. When the
-// owner moves the chat, its use moves with it. A count that arrives again
-// changes nothing. The agent gives the admin the numbers of the page.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
@@ -65,7 +56,6 @@ it(
       return isRecord(body) ? body.view : null;
     };
 
-    // 1. A month with no answer has no use.
     expect(await use(owner)).toMatchObject({
       of: "organisation",
       answers: 0,
@@ -74,10 +64,6 @@ it(
       projects: { list: [] },
     });
 
-    // 2. The owner's answer takes two calls of the model. The first reads
-    //    10,000 new tokens and writes 200. The second reads 10,000 tokens from
-    //    the cache and 200 new ones, and writes 100. A short answer is one call
-    //    with 2,000 new tokens and 100 written.
     const chat = newConversationId();
     await createConversation(owner, chat, fixture.route);
     await instruct(owner, chat, "request_long", LONG_QUESTION);
@@ -88,10 +74,6 @@ it(
     const adminChat = await chatInProject(admin, adminProject, fixture.route);
     await instruct(admin, adminChat, "request_short_too", SHORT_QUESTION);
 
-    // 3. The long answer cost 18,300 millionths of a dollar and a short one
-    //    3,750, so 71%, 15% and 15%. Kiji AI is free for this shop, and the page
-    //    shows the price: two times the cost, at 160 yen for a dollar. The
-    //    admin's project has no name here.
     const shop = await use(owner);
     expect(shop).toMatchObject({
       of: "organisation",
@@ -123,8 +105,6 @@ it(
     expect(JSON.stringify(shop)).not.toContain(ADMIN_PROJECT);
     expect(JSON.stringify(shop)).not.toContain(adminProject);
 
-    // 4. As an admin, Mika sees the shop too. The owner makes Mika a member of
-    //    staff. Mika then sees their own use and nothing of another person.
     expect(await use(mika)).toMatchObject({ of: "organisation", answers: 3 });
     const changed = await memberMutation(organisationId, owner, mika, "PATCH", {
       role: "operator",
@@ -147,7 +127,6 @@ it(
     );
     expect(await use(owner, { month: "last" })).toMatchObject({ answers: 0 });
 
-    // 5. The owner moves the chat to another project. Its use moves with it.
     const tarts = await makeProject(owner, TART_PROJECT);
     await moveChat(owner, chat, tarts);
     const moved = await use(owner);
@@ -167,8 +146,6 @@ it(
       },
     });
 
-    // 6. The last count of the owner's answer arrives again, and an older
-    //    count arrives late. The use stays as it was.
     const [counted] = await runInDurableObject(
       fixture.organisation,
       (_actor: unknown, state: DurableObjectState) =>
@@ -200,8 +177,6 @@ it(
       ).toEqual({ ok: true, value: null });
     expect(await use(owner)).toEqual(moved);
 
-    // 7. The admin asks the agent. It gives the numbers of the page, with the
-    //    name of the admin's own project.
     const agent = new ReadAgent();
     agent.listen();
     const asked = await agent.ask(fixture, admin, {
@@ -227,7 +202,6 @@ it(
   },
 );
 
-/** The model: a long question takes a tool call and an answer, a short one an answer. */
 async function answerWithUse({
   request,
 }: Parameters<HttpResponseResolver>[0]): Promise<Response> {

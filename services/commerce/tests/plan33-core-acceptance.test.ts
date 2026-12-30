@@ -579,8 +579,6 @@ async function plan33ShippingAcceptance(): Promise<void> {
   const fixture = createShippingFixture();
   try {
     await createShippingItems(fixture.admin);
-    // A parcel needs a carton: a storefront that consumes no packaging is
-    // refused.
     const storefrontCommand = baseShippingStorefrontCommand(2);
     const withoutCarton: ConfigureCommerceShippingStorefrontV1 = {
       ...storefrontCommand,
@@ -627,7 +625,6 @@ async function plan33ShippingAcceptance(): Promise<void> {
       },
     );
     if (!session.ok) throw new Error(JSON.stringify(session.error));
-    // The box is listed, but it does not sell before its stock arrives.
     const emptyCatalog = await fixture.storefront.readCatalog(
       MERCHANT_ID,
       SHIPPING_STOREFRONT_ID,
@@ -802,7 +799,6 @@ async function plan33ShippingAcceptance(): Promise<void> {
       "plan33_domestic",
     );
 
-    // The buyer types a double space, and validation proposes a correction.
     const singaporeEnteredAddress: CommerceBuyerShippingAddressV1 = {
       countryCode: "SG",
       recipientName: "Plan 33 Export Buyer",
@@ -835,7 +831,6 @@ async function plan33ShippingAcceptance(): Promise<void> {
       { variantId: SHIPPING_MATCHA_VARIANT_ID, quantity: 1 },
       { variantId: SHIPPING_TARO_VARIANT_ID, quantity: 1 },
     ];
-    // An accepted correction does not cover the address as it was entered.
     expect(
       await createShippingCheckoutFromLines(
         fixture.storefront,
@@ -853,8 +848,6 @@ async function plan33ShippingAcceptance(): Promise<void> {
         message: "Shipping address acceptance is unavailable",
       },
     });
-    // While the EMS carrier is down, the Singapore services ask the buyer to
-    // try again later, and a Singapore checkout gets no quote.
     fixture.carrierHealth.unavailableCapability =
       "carrier_rate_japan_post_ems_test";
     expect(
@@ -1061,14 +1054,6 @@ it(
   exportShippingAcceptance,
 );
 
-/**
- * Plan 76 phase 5 slice 2. One storefront ships from Tokyo to Japan,
- * Singapore and the general international zones. Each zone quotes its own
- * carrier rate, consumption tax and duty: Australian GST, US duty at the
- * Japan rate, and the VAT of the buyer's EU country. A US order goes through
- * payment, label and tracking. A country outside every zone and a malformed
- * postal code are refused.
- */
 async function exportShippingAcceptance(): Promise<void> {
   const fixture = createShippingFixture();
   try {
@@ -1206,7 +1191,6 @@ async function exportShippingAcceptance(): Promise<void> {
       ]),
     );
     expect(evidence).toEqual({
-      // GST 10% on goods and postage; no duty up to AUD 1,000.
       AU: {
         service: "ems_test",
         subtotal: 8_000,
@@ -1216,7 +1200,6 @@ async function exportShippingAcceptance(): Promise<void> {
         total: 12_265,
         customsLines: 2,
       },
-      // No consumption tax; duty 15% on the goods.
       US: {
         service: "ems_test",
         subtotal: 8_000,
@@ -1226,7 +1209,6 @@ async function exportShippingAcceptance(): Promise<void> {
         total: 13_100,
         customsLines: 2,
       },
-      // German VAT 19%; French VAT 20%; no duty up to EUR 150.
       DE: {
         service: "ems_test",
         subtotal: 8_000,
@@ -1247,7 +1229,6 @@ async function exportShippingAcceptance(): Promise<void> {
       },
     });
 
-    // A country outside every zone, and a postal code of the wrong form.
     const refused = await Promise.all(
       [
         {
@@ -1266,7 +1247,6 @@ async function exportShippingAcceptance(): Promise<void> {
           postalCode: "1011",
         },
       ].map(async (address, index) => {
-        // Raw HTTP: the client refuses both before it sends them.
         const response = await fixture.fetch(
           `https://commerce.test/v1/public/merchants/${MERCHANT_ID}/storefronts/${SHIPPING_STOREFRONT_ID}/address-validations`,
           {
@@ -1306,7 +1286,6 @@ async function exportShippingAcceptance(): Promise<void> {
     fixture.close();
   }
 
-  // The same store in a core with no shipping extension: no buyer sees it.
   const bare = createShippingFixture({ shipping: false });
   try {
     await configureShippingBase(bare.admin, exportShippingStorefrontCommand);
@@ -1332,7 +1311,6 @@ async function exportShippingAcceptance(): Promise<void> {
   }
 }
 
-/** The base storefront with export zones and the export tax account. */
 function exportShippingStorefrontCommand(
   expectedMerchantRevision: number,
 ): ConfigureCommerceShippingStorefrontV1 {

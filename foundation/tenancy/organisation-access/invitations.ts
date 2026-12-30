@@ -21,22 +21,10 @@ import type { OrganisationExecutionScope } from "../organisation-execution-scope
 import { organisationLifecycleParts } from "../data/organisation-lifecycle-port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * Plan 95 step 2: Pantry keeps the invitations of an organisation. An admin
- * or the owner invites an email with a role. Pantry gives back a link with a
- * random token and keeps only the SHA-256 of the token. The person who
- * accepts signs in with a verified Google email equal to the invitation
- * email. Pantry sends no e-mail (decision 5).
- *
- * Each issue, revoke and accept writes its control mutation receipt and one
- * onboarding_audit_event row in the batch of its change. No receipt keeps a
- * token: a replay of an issue answers the invitation without its link.
- */
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type InvitationRole = "admin" | "operator" | "viewer";
 
-/** The pending invitation as the Portal shows it. */
 export type PendingInvitation = Readonly<{
   organisationInvitationId: string;
   invitedEmail: string;
@@ -46,19 +34,13 @@ export type PendingInvitation = Readonly<{
   kind: "pending";
 }>;
 
-/** An invitation that a person closed, and who closed it. */
 export type RevokedInvitation = Omit<PendingInvitation, "kind"> &
   Readonly<{ kind: "revoked"; revokedAt: number; revokedByUserId: UserId }>;
 
-/**
- * The answer of an issue: a new link one time, or the open invitation of the
- * email without its link. An open link stays until a person revokes it.
- */
 export type IssuedInvitation =
   | Readonly<{ kind: "issued"; invitation: PendingInvitation; token: string }>
   | Readonly<{ kind: "open"; invitation: PendingInvitation }>;
 
-/** The idempotency boundary, the replay scope and the audit identity of a change. */
 export type InvitationMutation = Readonly<{
   boundary: ControlMutationBoundary;
   scope: ControlMutationReceiptScope;
@@ -89,7 +71,6 @@ const INVITATION_COLUMNS = `invitation_id AS invitationId, email, role,
   token_hash AS tokenHash, created_at AS createdAt, expires_at AS expiresAt,
   state, accepted_user_id AS acceptedUserId`;
 
-/** The open invitations of the organisation, newest first. */
 export async function listPendingInvitations(
   scope: OrganisationExecutionScope,
   now: number,
@@ -105,12 +86,6 @@ export async function listPendingInvitations(
   return rows.results.map(pendingInvitation);
 }
 
-/**
- * Issues an invitation and returns its token once. While the email has an
- * open invitation, a new issue answers that invitation without its link and
- * changes nothing: a person revokes it to make a new link. An expired open
- * invitation of the email closes with the issue.
- */
 export async function issueInvitation(
   scope: OrganisationExecutionScope,
   input: Readonly<{
@@ -202,7 +177,6 @@ export async function issueInvitation(
   if (!(await scope.isActive()))
     return { ok: false, error: { code: "organisation_placement_conflict" } };
   if (inserted?.meta.changes !== 1) {
-    // Another issue opened a link for the email first.
     const raced = await readOpenInvitation(db, scope, input.email);
     return raced === null
       ? { ok: false, error: { code: "organisation_invitation_closed" } }
@@ -214,7 +188,6 @@ export async function issueInvitation(
   return { ok: true, value: { kind: "issued", invitation, token } };
 }
 
-/** Closes an open invitation, so that its link no longer works. */
 export async function revokeInvitation(
   scope: OrganisationExecutionScope,
   input: Readonly<{
@@ -272,12 +245,6 @@ export async function revokeInvitation(
   return { ok: true, value: invitation };
 }
 
-/**
- * Accepts an invitation for the signed-in person. One batch writes the
- * person, the role, the default project membership and the accepted state.
- * A second accept by the same person answers the same membership. A person
- * who is already a member keeps the role they have.
- */
 export async function acceptInvitation(
   scope: OrganisationExecutionScope,
   input: Readonly<{
@@ -291,7 +258,6 @@ export async function acceptInvitation(
   const primary = scope.database.withSession("first-primary");
   const row = await readInvitation(primary, scope, input.invitationId);
   const tokenHash = await sha256Hex(input.token);
-  // A wrong token answers as a missing invitation, so a link cannot be guessed.
   if (row === null || row.tokenHash !== tokenHash)
     return { ok: false, error: { code: "organisation_invitation_not_found" } };
   if (row.state === "accepted")
@@ -314,8 +280,6 @@ export async function acceptInvitation(
   const role = parseAssignableControlRole(row.role);
   if (!role.ok) throw new Error("Invalid stored invitation role");
   const db = scope.database;
-  // Each write holds only while the invitation is still open and the
-  // organisation can take a member.
   const open = `EXISTS (SELECT 1 FROM organisation_invitation i
       JOIN organisation_onboarding o ON o.organisation_id = i.organisation_id
       WHERE i.organisation_id = ? AND i.invitation_id = ? AND i.state = 'pending'
@@ -345,7 +309,6 @@ export async function acceptInvitation(
       scope.organisationId,
       input.user.userId,
     );
-  // The receipt and the audit row hold only when the close above applied.
   const audit = await auditState(primary, scope);
   const recorded = [
     prepareControlMutationReceiptAfterWrite(db, {
@@ -376,7 +339,6 @@ export async function acceptInvitation(
   if (existing !== null) {
     await db.batch([scope.prepareMutationFence(), close, ...recorded]);
   } else {
-    // A removed member keeps their person; a new member gets one.
     const personId = newPersonId();
     await db.batch([
       scope.prepareMutationFence(),
@@ -458,7 +420,6 @@ async function readInvitation(
     .first<InvitationRow>();
 }
 
-/** The open invitation of an email, expired or not. */
 async function readOpenInvitation(
   db: OrganisationQuerySource,
   scope: OrganisationExecutionScope,
@@ -473,7 +434,6 @@ async function readOpenInvitation(
     .first<InvitationRow>();
 }
 
-/** The organisation, environment and versions that an audit row records. */
 async function auditState(
   db: OrganisationQuerySource,
   scope: OrganisationExecutionScope,

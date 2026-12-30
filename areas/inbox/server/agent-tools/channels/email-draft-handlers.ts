@@ -42,10 +42,6 @@ export async function readEmailDraftForEmbeddedHarness(
   return result.value;
 }
 
-/**
- * The read of the draft is open in the Slack thread that an owner or an admin
- * connected to it, for a member of that thread's turn.
- */
 async function authorizeEmailDraftThreadRead(
   env: Env,
   storage: DurableObjectStorage,

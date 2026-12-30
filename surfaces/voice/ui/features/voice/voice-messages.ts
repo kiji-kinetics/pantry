@@ -1,10 +1,8 @@
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The key that a person holds to talk: Right Option on a Mac, else Right Alt. */
 export type VoiceTalkKey = "right_option" | "right_alt";
 
-/** What one speech engine heard on this device in the last days. */
 type HeardTotal = Readonly<{
   engine: string;
   onShopMac: boolean;
@@ -12,11 +10,6 @@ type HeardTotal = Readonly<{
   noise: number;
 }>;
 
-/**
- * The text of voice control that a person reads (Plan 101), in the Portal's
- * language. The sentences that voice control speaks are in
- * `spoken-sentences.ts`, in the voice language of the device.
- */
 export const VOICE_MESSAGES = defineMessages({
   en: {
     voiceControl: "Voice control",
@@ -334,7 +327,6 @@ export const VOICE_MESSAGES = defineMessages({
 
 export type VoiceMessages = (typeof VOICE_MESSAGES)["en"];
 
-/** The voice text in the Portal's language, for code outside a component. */
 export function voiceMessages(): VoiceMessages {
   return VOICE_MESSAGES[portalLanguage()];
 }

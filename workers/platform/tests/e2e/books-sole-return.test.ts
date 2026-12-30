@@ -1,53 +1,3 @@
-// Plan 113 phase 9: the return of a sole proprietor with a blue return for
-// the calendar year 2025, through the control routes of the Books page. Two
-// shops: one whose books start on 1 January with a workbench from 2018, and
-// one that opened on 1 July. The year 2025 has ended, so its write-off posts.
-//
-// The expected numbers are calculated by hand from the form and its guide
-// (所得税青色申告決算書（一般用）, 令和5年分以降用; 令和7年分 青色申告決算書
-// （一般用）の書き方, https://www.nta.go.jp/taxes/shiraberu/shinkoku/tebiki/
-// 2025/pdf/037.pdf; 令和7年分 青色申告の決算の手引き（一般用）, 025.pdf of the
-// same folder) and the law at e-Gov, read on 14 December 2026.
-//
-// Shop A, books from 1 January 2025:
-// - The workbench (ステンレス作業台, その他の家具 金属製, 15 years) was bought
-//   on 20 March 2018 (平成30年3月) and used from April. The owner filed for
-//   定率法 (200%: rate 0.133, revised 0.143, guarantee 0.04565). By year:
-//   2018 1,000,000 × 0.133 × 9/12 = 99,750 (所得税法施行令 第132条); 2019
-//   119,733; 2020 103,808; 2021 90,002; 2022 78,032; 2023 67,653; 2024
-//   58,655. So 617,633 before the books, and the opening entry has it on
-//   減価償却累計額. 2025: 382,367 × 0.133 = 50,854, above the guarantee
-//   1,000,000 × 0.04565 = 45,650. Page 3: ロ is 382,367, the book value at
-//   the end of 2024 (the guide, page 4), not the cost; ヌ 331,513.
-// - The oven: 1,200,000, bought on 20 March (取得年月 令和7年3月), used from
-//   1 April, 定額法 10 years (0.100): 1,200,000 × 0.100 × 9 / 12 = 90,000.
-// - Bread for the household, 30,000 at cost (事業主貸 / 他勘定振替高): revenue
-//   (所得税法 第39条; the 手引き, page 2) in ① and 家事消費等. Samples for an
-//   event, 20,000 at cost (広告宣伝費 / 他勘定振替高): out of ③.
-// - ① 7,000,000 + 30,000 + 50,000 = 7,080,000. The bank interest of 1,000 is
-//   利子所得: the balance sheet shows it in 事業主借. ③ 1,000,000 − 20,000 =
-//   980,000; ⑤ 100,000; ⑥ 880,000; ⑦ 6,200,000.
-// - Expenses: ⑩ 240,000, ⑬ 20,000, ⑰ 200,000, ⑱ 50,854 + 90,000 = 140,854,
-//   ㉓ 1,200,000, ㉕ 支払手数料 30,000, ㉖ 会議費 20,000, ㉛ 10,000: ㉜
-//   1,860,854; ㉝ = ㊸ 4,339,146. e-Tax: ㊹ 650,000, ㊺ 3,689,146.
-// - Business tax: 4,339,146 − 2,900,000 = 1,439,146, to 1,439,000, × 5% =
-//   71,950, to 71,900 (地方税法 第72条の49の14, 第72条の49の17, 第20条の4の2).
-// - The balance sheet at book value (the example of the guide, page 6): at
-//   the start 3,000,000 + 382,367 = 3,382,367 = 元入金; at the end 5,851,000
-//   + 100,000 + 1,110,000 + 331,513 + 事業主貸 530,000 = 7,922,513 = 事業主借
-//   201,000 + 3,382,367 + 4,339,146.
-//
-// Shop B opened on 1 July 2025; the books start that month:
-// - The opening entry: the bank 2,000,000 and 開業費 300,000 that the owner
-//   paid, against 元入金 2,000,000 and 事業主借 300,000. 元入金 is the assets
-//   less the debts at the start (the note of the form): 2,300,000.
-// - An oven of 600,000 from July: 600,000 × 0.100 × 6/12 = 30,000. ハ is the
-//   rate of a whole year, 0.100, and ニ is 6.
-// - ① 4,000,000; ③ 500,000; ⑰ 50,000, ⑱ 30,000, ㉓ 600,000: ㊸ 2,820,000.
-// - Business tax for 6 months: 2,820,000 − 2,900,000 × 6/12 = 1,370,000, ×
-//   5% = 68,500.
-// - At the end: 4,000,000 + 570,000 + 300,000 + 事業主貸 300,000 = 5,170,000
-//   = 事業主借 50,000 + 2,300,000 + 2,820,000.
 import { expect, it } from "vitest";
 import { parseLedgerFixedAsset } from "@kiji-kinetics/ledger-contracts";
 
@@ -64,7 +14,6 @@ import { installMemoryFixture, joinMember } from "./memory-support";
 const BANK = "ordinary_deposits";
 const YEAR = "2025-01";
 const STATEMENTS = "sole_blue_statements";
-/** 減価償却費の計算, page 3 of the statements, a form of its own. */
 const PAGE_3 = "青色申告決算書 3ページ";
 
 type Line = Readonly<{
@@ -73,7 +22,6 @@ type Line = Readonly<{
   amount: number;
 }>;
 
-/** A sole proprietor's books from `firstMonth`, with an admin. */
 async function soleShop(firstMonth: string, openingLines: readonly Line[]) {
   const fixture = await installMemoryFixture();
   const admin = await joinMember(fixture.organisationId, "sole-admin", "admin");
@@ -86,7 +34,6 @@ async function soleShop(firstMonth: string, openingLines: readonly Line[]) {
     openingLines,
   });
   expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
-  /** One entry of two lines; the answer is its id. */
   const entry = async (
     day: string,
     memo: string,
@@ -117,7 +64,6 @@ async function soleShop(firstMonth: string, openingLines: readonly Line[]) {
 
 type SoleShop = Awaited<ReturnType<typeof soleShop>>;
 
-/** An oven from the bank, on the straight line of the asset route. */
 async function buyOven(
   shop: SoleShop,
   cost: number,
@@ -155,7 +101,6 @@ async function buyOven(
   });
 }
 
-/** The write-off of 2025, which has ended. */
 async function writeOff(shop: SoleShop): Promise<void> {
   const posted = await books(
     shop.fixture,
@@ -171,7 +116,6 @@ it(
   "gives the blue return statements with each asset at its book value, the household use as revenue and the balance sheet that balances, also for books that start in July",
   { timeout: 300_000 },
   async (): Promise<void> => {
-    // Shop A: books from 1 January, with the workbench of 2018.
     const a = await soleShop(YEAR, [
       { accountCode: BANK, side: "debit", amount: 3_000_000 },
       { accountCode: "tools_and_fixtures", side: "debit", amount: 1_000_000 },
@@ -355,7 +299,6 @@ it(
       "①": 3_689_146,
     });
 
-    // A paper return of 2025 gets the deduction of 550,000.
     const paper = await books(
       a.fixture,
       a.admin,
@@ -369,7 +312,6 @@ it(
       "㊹": 550_000,
       "㊺": 3_789_146,
     });
-    // An exempt shop has no consumption tax entry: the year end posts nothing.
     const taxEntries = await books(
       a.fixture,
       a.admin,
@@ -380,8 +322,6 @@ it(
     );
     expect(taxEntries.status, JSON.stringify(taxEntries.body)).toBe(200);
     expect(taxEntries.body).toEqual({ year: YEAR, posted: 0 });
-    // The list of dates has the income return; an exempt shop has no
-    // consumption tax return.
     const dates = await books(a.fixture, a.admin, "GET", "/dates");
     expect(dates.status, JSON.stringify(dates.body)).toBe(200);
     const codes = (dates.body as { dates: { code: string }[] }).dates.map(
@@ -389,13 +329,11 @@ it(
     );
     expect(codes).toContain("income_return");
     expect(codes).not.toContain("sole_consumption_return");
-    // An operator reads no return.
     expect(
       (await books(a.fixture, operator, "GET", `/years/${YEAR}/returns/income`))
         .status,
     ).toBe(404);
 
-    // Shop B: opened on 1 July 2025, with 開業費 that the owner paid.
     const b = await soleShop("2025-07", [
       { accountCode: BANK, side: "debit", amount: 2_000_000 },
       { accountCode: "opening_costs", side: "debit", amount: 300_000 },

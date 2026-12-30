@@ -28,21 +28,9 @@ import {
   startSimulationJob,
 } from "./jobs";
 
-/**
- * The step of a server MuJoCo job (Plan 107, Phase 4). The job's Actor runs
- * one step at each alarm: one chunk in the container, then the save of the
- * chunk to R2, then the progress and a new lease to D1. A step that fails
- * writes no state: the Actor tries again, and the lease ends a job that
- * makes no progress (D13).
- */
-
-/** The wall time that one chunk drives the run, in milliseconds. */
 const DEFAULT_CHUNK_MS = 20_000;
-/** The start of a container and the save of a chunk, beside its budget. */
 const CHUNK_ALLOWANCE_MS = 90_000;
-/** The wait before the next try of a chunk that failed. */
 const RETRY_MS = 5_000;
-/** The physics step of the run time: 2 ms. */
 const STEP_MICROSECONDS = 2_000;
 const MAX_SUMMARIES_PER_WRITE = 64;
 const MAX_REPLY_LINE_CHARACTERS = MAX_ENCODED_ARTIFACT_BYTES;
@@ -51,26 +39,17 @@ const MAX_REPLY_BYTES = MAX_REFERENCED_BYTES;
 export type SimulationJobEnv = Pick<Env, "ARCHIVE"> &
   BakerySimulationEnv &
   Readonly<{
-    /** The wall time of one chunk in milliseconds, for a test run. */
     KITCHEN_SIMULATION_CHUNK_MS?: string;
   }>;
 
-/** What the Actor of a job keeps between two steps. */
 export type SimulationJobMemory = Readonly<{
   organisationId: string;
   jobId: string;
-  /** The snapshot id of the last stored save. */
   snapshot: string | null;
-  /** The wall time of every container call of the job, in milliseconds. */
   usedWallMs: number;
-  /** Physics summaries that the job stored. */
   storedSummaries: number;
 }>;
 
-/**
- * The input of a job, stored at its submit under the job's prefix: the
- * start of its first chunk, and the run time at which the job ends.
- */
 export type SimulationJobInput = Readonly<{
   start: Variant<SimulationChunkRequest["start"], "scenario" | "workcell">;
   untilMicroseconds: number;
@@ -80,7 +59,6 @@ type JobContext = Readonly<{
   env: SimulationJobEnv;
   scope: OrganisationExecutionScope;
   memory: SimulationJobMemory;
-  /** Stores the memory before the step writes the progress to D1. */
   remember(memory: SimulationJobMemory): Promise<void>;
 }>;
 
@@ -103,22 +81,18 @@ function usedSeconds(memory: SimulationJobMemory): number {
 async function destroy(container: SimulationContainer | null): Promise<void> {
   try {
     await container?.destroy();
-  } catch {
-    // The container is gone already, or it ends by itself after 60 s.
-  }
+  } catch {}
 }
 
 function inputKey(scope: OrganisationExecutionScope, jobId: string): string {
   return `${simulationJobPrefix(scope.organisationId, jobId)}input.json`;
 }
-/** The key of the last save of a job: its run document. */
 export function simulationRunKey(
   scope: OrganisationExecutionScope,
   jobId: string,
 ): string {
   return `${simulationJobPrefix(scope.organisationId, jobId)}run.json`;
 }
-/** The key of the static scenes of a job's robot cells. */
 export function simulationScenesKey(
   scope: OrganisationExecutionScope,
   jobId: string,
@@ -154,7 +128,6 @@ async function readJson(
   return isRecord(raw) ? raw : null;
 }
 
-/** The start of the next chunk: the run that the container holds, or a new run. */
 async function chunkStart(
   context: JobContext,
 ): Promise<SimulationChunkRequest["start"] | null> {
@@ -174,7 +147,6 @@ async function chunkStart(
   };
 }
 
-/** The words of a refusal of the job server, when it gives some. */
 function refusalWords(detail: unknown): string | null {
   if (typeof detail === "string") return detail;
   return isRecord(detail) && typeof detail.message === "string"
@@ -182,7 +154,6 @@ function refusalWords(detail: unknown): string | null {
     : null;
 }
 
-/** The first task of a saved run that failed; null when none did. */
 function firstFailedTask(document: unknown): string | null {
   const events =
     isRecord(document) && isRecord(document.state)
@@ -199,7 +170,6 @@ function firstFailedTask(document: unknown): string | null {
   return null;
 }
 
-/** The last save of the job, for a container that does not hold the run. */
 async function snapshotStart(
   context: JobContext,
 ): Promise<SimulationChunkRequest["start"] | null> {
@@ -234,11 +204,6 @@ const REPLY_TOO_LARGE: ChunkOutcome = {
   },
 };
 
-/**
- * One chunk request. It stores each artifact as its line arrives, and it
- * gives the last line. A reply that ends with no result is `unreachable`. A
- * reply over a size limit is a refusal that ends the job.
- */
 async function requestChunk(
   context: JobContext,
   container: SimulationContainer,
@@ -281,7 +246,6 @@ async function requestChunk(
           continue;
         }
         const { digest, content } = line.artifact;
-        // The digest is the name of the object: a changed artifact is refused.
         if ((await sha256Hex(content)) !== digest)
           return { kind: "unreachable" };
         await env.ARCHIVE.put(
@@ -319,7 +283,6 @@ async function storeSummaries(
   return stored;
 }
 
-/** The refusals of a job server that a new try cannot change. */
 const FINAL_REFUSALS = new Set([
   "cell_refused",
   "save_refused",
@@ -332,10 +295,6 @@ const FINAL_REFUSALS = new Set([
   "reply_too_large",
 ]);
 
-/**
- * One step of the job. It never throws for a fault of the container: the
- * caller arms the alarm again from the answer.
- */
 export async function runSimulationJobStep(
   context: JobContext,
   now: () => number,
@@ -358,7 +317,6 @@ export async function runSimulationJobStep(
     await destroy(container);
     return DONE;
   }
-  /** Ends the job: with a fault and its words, or with its saved run. */
   const end = async (
     errorCode: string | null,
     detail: Readonly<{ words?: string | null; document?: unknown }> = {},
@@ -409,7 +367,6 @@ export async function runSimulationJobStep(
       untilMicroseconds: until,
       start,
     });
-    // A new container does not hold the run: it continues from the last save.
     if (
       outcome.kind !== "line" ||
       outcome.line.kind !== "refused" ||
@@ -440,19 +397,16 @@ export async function runSimulationJobStep(
             ? (refusalWords(outcome.line.refusal.detail) ?? reason)
             : reason,
       });
-    // No stored chunk, so no new lease: the lease ends a job that stays here.
     return { kind: "again", at: now() + RETRY_MS };
   }
 
   const { result, bundle, scenes } = outcome.line;
-  // A summary of another controller source has a key that no schedule reads.
   if (
     bundle.controllerSourceHash !==
     PRODUCTION_EXECUTION_MANIFEST.bundle.controllerSourceHash
   )
     return end("engine_build_differs");
   const json = { contentType: "application/json; charset=utf-8" };
-  // The scenes do not change during a job: the first stored chunk has them.
   if (memory.snapshot === null)
     await env.ARCHIVE.put(
       simulationScenesKey(scope, jobId),
@@ -482,7 +436,6 @@ export async function runSimulationJobStep(
     now(),
   );
   if (!recorded) {
-    // A person cancelled the job, or its lease ended, during the chunk.
     await destroy(container);
     return DONE;
   }
@@ -492,10 +445,6 @@ export async function runSimulationJobStep(
   return { kind: "again", at: now() };
 }
 
-/**
- * Cancels a job that waits or runs, with the seconds that its Actor
- * counted, and destroys its container. False when the job already ended.
- */
 export async function cancelSimulationJob(
   context: Pick<JobContext, "env" | "scope" | "memory">,
   now: number,

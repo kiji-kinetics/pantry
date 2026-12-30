@@ -1,9 +1,3 @@
-// Pantry, installed on the café as an app, asks who changed the price of a tea
-// after a busy hour. Two people changed prices through Pantry, a partner app
-// changed the name of the product, and a buyer bought it. The read names each
-// person, keeps the sale out of the list, follows a product to the prices of its
-// variants, says when more changes exist and changes nothing. Set
-// SHOP_CHANGES_ARTIFACT_DIR to keep the run's evidence.
 import {
   COMMERCE_API_SCOPES,
   CommerceAdminClient,
@@ -101,7 +95,6 @@ async function shopChanges(): Promise<void> {
         as().readChanges(merchantId, { ...window, limit: 100, ...query }),
       );
 
-    // Who changed the price of this tea: the product gives its variants' prices.
     const product = await read({ resource: { kind: "product", id: PRODUCT } });
     const prices = product.changes.filter(
       ({ kind }) => kind === "offer.updated",
@@ -116,7 +109,6 @@ async function shopChanges(): Promise<void> {
       LARGE,
       SMALL,
     ]);
-    // The name came from another app, which named no person.
     expect(product.changes).toContainEqual(
       expect.objectContaining({
         kind: "product.updated",
@@ -124,7 +116,6 @@ async function shopChanges(): Promise<void> {
       }),
     );
 
-    // The changes of the shop hold no step of the sale.
     const all = await read({});
     expect(
       all.changes.filter(({ kind }) =>
@@ -138,7 +129,6 @@ async function shopChanges(): Promise<void> {
       "offer.updated",
     ]);
 
-    // One type of record: the prices of the shop, and no sale.
     const offers = await read({ resource: { kind: "offer", id: null } });
     expect(offers.changes.slice(0, 3).map(({ kind }) => kind)).toEqual(
       Array.from({ length: 3 }, () => "offer.updated"),
@@ -146,7 +136,6 @@ async function shopChanges(): Promise<void> {
     const orders = await read({ resource: { kind: "order", id: null } });
     expect(orders.changes).toEqual([]);
 
-    // One person, one window and a short page.
     const ofKen = await read({ person: "person_ken" });
     expect(ofKen.changes.map(({ resources }) => resources[0]?.id)).toEqual([
       LARGE,
@@ -157,7 +146,6 @@ async function shopChanges(): Promise<void> {
     expect(await read({ from: window.to, to: "2099-01-01T00:00:00Z" })).toEqual(
       { schemaVersion: "commerce.changes.v1", changes: [], more: false },
     );
-    // The reads changed nothing.
     expect(await revision()).toEqual(before);
     evidence.changes = all.changes.slice(0, 4);
   } finally {

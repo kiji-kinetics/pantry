@@ -1,10 +1,3 @@
-// Plan 76 phase 7: a quoted checkout holds stock until its quote lapses.
-// Ana quotes most of the tea tins and leaves; Ben pays for one; Cai is
-// refused for want of stock. Before Ana's quote lapses the alarm changes
-// nothing. After it, the alarm expires Ana's checkout and her tins return:
-// Cai buys, Ana's old checkout cannot be paid, and the event feed shows the
-// expiry. A checkout whose payment is under way keeps its hold; once its
-// quote lapses, the alarm reads the payment and places the paid order.
 import { expect, it } from "vitest";
 
 import {
@@ -46,10 +39,8 @@ it("returns the stock of a lapsed checkout to buyers who wait for it", async () 
     const ben = await Buyer.start(backend.buyer, "lapse_ben");
     await ben.buyLines([sencha]);
     const cai = await Buyer.start(backend.buyer, "lapse_cai");
-    // The tea shows as sold out, so Cai cannot even fill a cart.
     expect((await cai.tryQuote([sencha])).kind).toBe("refused");
 
-    // Before Ana's quote lapses, the alarm only learns when to come back.
     const lapse = Date.parse(anaCheckout.quote.expiresAt);
     expect(await backend.runDueWork()).toBe(anaCheckout.quote.expiresAt);
     expect(await available()).toBe(0);
@@ -60,8 +51,6 @@ it("returns the stock of a lapsed checkout to buyers who wait for it", async () 
     const caiCheckout = await cai.quote([sencha]);
     await cai.pay(caiCheckout);
     expect(await ana.tryPay(anaCheckout)).toBeDefined();
-    // Dee's payment was under way: her tin stayed held for her, and after
-    // her quote lapsed the alarm read the paid payment and placed her order.
     const snapshot = await required(backend.admin.readSnapshot(merchantId));
     expect(
       snapshot.resources.orders.filter(

@@ -1,21 +1,3 @@
-// The job server of the Kitchen simulation container (Plan 107, Phase 4).
-//
-// It holds one run of the production engine with real MuJoCo cells. The
-// engine runs here, in Node. The controller is the native `bakery-native
-// serve` process, which answers one cell command for each line. The Platform
-// reaches this server on port 8080 and sends one chunk request at a time:
-//
-//   GET  /health     -> 200 {"ok":true}
-//   POST /v1/chunk   -> 200, one JSON line for each artifact of the chunk's
-//                       save, then one line with the chunk's result or its
-//                       refusal (packages/production-simulation/src/simulation-job.ts)
-//
-// The server keeps the run between two chunks. A server that does not hold
-// the run answers `session_lost`, and the caller sends the last save.
-//
-// Environment: PORT (8080), BAKERY_NATIVE_BINARY (the native runner),
-// BAKERY_NATIVE_ROOT (the folder with `assets/`), BAKERY_SIMULATION_WORK (a
-// writable folder, default the system temporary folder).
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -62,11 +44,6 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/**
- * The native runner: one process that keeps the cells and answers one
- * command for each line. A process that ends fails each open exchange, and
- * the next run starts a new process.
- */
 class Controller {
   #child = null;
   #waiting = [];
@@ -81,7 +58,6 @@ class Controller {
         join(work, `serve-${process.pid}-${randomUUID()}.json`),
         "serve",
       ],
-      // MuJoCo writes its warning log into the working folder.
       { cwd: work, stdio: ["pipe", "pipe", "inherit"] },
     );
     const waiting = [];
@@ -126,7 +102,6 @@ const controller = new Controller();
 const transport = { send: (command) => controller.send(command) };
 
 let bundle = null;
-/** The identity of this build: the engine file and the runner's own pins. */
 async function executionBundle() {
   if (bundle !== null) return bundle;
   const reply = await controller.send({
@@ -149,11 +124,6 @@ async function executionBundle() {
   return bundle;
 }
 
-/**
- * The static scene of each robot cell: the Portal draws a recording from it
- * with no engine. A fixed cell has its scene in the model files of this
- * package. A composed cell has the scene of its layout.
- */
 async function scenesOf(cells) {
   const assets = JSON.parse(
     await readFile(join(assetRoot, SCENE_ASSET_LIST), "utf8"),
@@ -181,7 +151,6 @@ async function scenesOf(cells) {
   return scenes;
 }
 
-/** The run that this server holds: { jobId, host, snapshot, scenes }. */
 let session = null;
 
 async function endSession() {
@@ -190,9 +159,7 @@ async function endSession() {
   if (held === null) return;
   try {
     await held.host.handle({ kind: "dispose" });
-  } catch {
-    // The runner is gone. A new run starts a new runner.
-  }
+  } catch {}
 }
 
 function refusal(reason, detail = null) {
@@ -208,7 +175,6 @@ function identity(runId, parent) {
   };
 }
 
-/** The `begin` request of a chunk, or a refusal; null continues the run. */
 async function beginOf(request) {
   const { start, jobId } = request;
   if (start.kind === "continue") {
@@ -222,7 +188,6 @@ async function beginOf(request) {
   }
   await endSession();
   const pinned = await executionBundle();
-  /** A new run of a scenario on cells that the controller defined. */
   const scenarioRun = async (cells, scenario) => ({
     scenes: await scenesOf(cells),
     begin: {
@@ -265,7 +230,6 @@ async function beginOf(request) {
       return { refused: refusal("cell_refused", scenario.error) };
     return scenarioRun([reply.definition], scenario.value);
   }
-  // Only the build that wrote a checkpoint restores it.
   const opened = await openResumable(start.document, "headless", [pinned]);
   if (!opened.ok) return { refused: refusal("save_refused", opened.error) };
   const document = opened.value;
@@ -304,7 +268,6 @@ async function beginOf(request) {
   };
 }
 
-/** Runs one chunk and writes its lines. It never throws. */
 async function chunk(request, write) {
   let opened;
   try {

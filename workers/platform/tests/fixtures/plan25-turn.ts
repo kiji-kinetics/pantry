@@ -28,9 +28,6 @@ import {
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { createMigratedDatabase } from "../sqlite-d1";
 
-// Serialization and Case-state fixtures have no shared binding. Their real port
-// denies live access. Composed E2E journeys supply the current account authority.
-// The database opens on first use: Node SQLite is unavailable in the Workers pool.
 let fixtureAccountDatabaseInstance: SingleDatabase | null = null;
 function fixtureAccountDatabase(): SingleDatabase {
   fixtureAccountDatabaseInstance ??= createMigratedDatabase();
@@ -79,7 +76,6 @@ export const TEST_HARNESS_LEASE_AUTHORITY: Pick<
   authorityPartitionDigest: TEST_AUTHORITY_PARTITION_DIGEST,
 };
 
-/** Whose run it is, for a test that needs a model key and no use of it. */
 export const TEST_MODEL_USE_SOURCE: ModelUseSource = {
   turnId: "turn_fixture",
   caseId: "case_fixture",

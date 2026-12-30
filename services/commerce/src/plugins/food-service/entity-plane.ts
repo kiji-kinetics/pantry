@@ -1,11 +1,5 @@
-// The food-service plugin's system entity types in the entity plane (Plan 77
-// step 6). The plugin keeps each revision of its resources as one JSON row
-// in its own table. The entity plane reads those types only through what
-// this file contributes: the type list, the row shape, and the SQL that
-// selects the latest revision of a resource.
 import type { CommerceDatabase } from "../../database.ts";
 
-/** The entity types that the food-service plugin contributes, in list order. */
 export const FOOD_SERVICE_ENTITY_TYPES = [
   "menu",
   "recipe_revision",
@@ -18,7 +12,6 @@ export const FOOD_SERVICE_ENTITY_TYPES = [
 
 type FoodServiceEntityType = (typeof FOOD_SERVICE_ENTITY_TYPES)[number];
 
-/** Where an entity of a food-service type lives, for the entity plane. */
 export const FOOD_SERVICE_ENTITY_ROWS = {
   table: "food_service_resource",
   idColumn: "resource_id",
@@ -28,7 +21,6 @@ export const FOOD_SERVICE_ENTITY_ROWS = {
     "COALESCE(json_extract(resource_json, '$.occurredAt'), json_extract(resource_json, '$.provenance.occurredAt'))",
 } as const;
 
-/** SQL: the row named `alias` is the latest revision of its resource. */
 export function foodServiceLatestRevision(alias: string): string {
   return `${alias}.revision = (
       SELECT MAX(latest.revision)
@@ -39,10 +31,6 @@ export function foodServiceLatestRevision(alias: string): string {
     )`;
 }
 
-/**
- * SQL after FROM: the latest revision of each resource of `kinds`, as the
- * row `resource`.
- */
 export function latestFoodServiceResources(
   kinds: readonly FoodServiceEntityType[],
 ): string {
@@ -51,7 +39,6 @@ export function latestFoodServiceResources(
        AND ${foodServiceLatestRevision("resource")}`;
 }
 
-/** The shipment of each production batch made for a shipment's demand. */
 export function readShipmentProductionBatches(
   database: CommerceDatabase,
   merchantId: string,
@@ -70,7 +57,6 @@ export function readShipmentProductionBatches(
     .all<Readonly<{ sourceId: string; targetId: string }>>(merchantId);
 }
 
-/** The JSON of a resource's latest revision, or undefined. */
 export function readLatestFoodServiceResourceJson(
   database: CommerceDatabase,
   merchantId: string,
@@ -88,7 +74,6 @@ export function readLatestFoodServiceResourceJson(
     ?.resourceJson;
 }
 
-/** The stock policies of the item and the location of one stock position. */
 export function readStockPoliciesOfPosition(
   database: CommerceDatabase,
   merchantId: string,

@@ -1,12 +1,3 @@
-// The price test of Costs & margins (Plan 109): how the units sold a day and
-// the profit a day of one product change with its price. The units follow a
-// line through the planned price and units; the profit at each price comes
-// from the cost model itself, so batch rounding, unsold pieces and bulk tiers
-// count. The model plans whole pieces, so the profit at an expected 16.4
-// pieces is the mix of the profit at 16 and at 17 pieces: else each step of
-// the rounding would look like a better price. The Portal page and
-// `costs_read` use the same function.
-
 import {
   calculateBakeryCostsAndMargins,
   currencyMinorDigits,
@@ -17,17 +8,13 @@ import {
   type PriceSensitivity,
 } from "./costs-sensitivity.ts";
 
-/** The lowest and the highest test price, as shares of the planned price. */
 const LOWEST_SHARE = 0.7;
 const HIGHEST_SHARE = 1.6;
-/** A price whose profit is within this share of the best is "as good". */
 const GOOD_RANGE_SHARE = 0.02;
-/** The count of prices that the quick search of a table row runs first. */
 const QUICK_SEARCH_POINTS = 16;
 
 type EngineInput = Parameters<typeof calculateBakeryCostsAndMargins>[0];
 
-/** The formula columns that would set the price or the units of the test. */
 const TEST_CLEARED_FORMULAS = [
   "units",
   "price",
@@ -38,18 +25,11 @@ const TEST_CLEARED_FORMULAS = [
 
 type PriceTestPoint = Readonly<{
   priceMinor: number;
-  /** The whole pieces that the plan gets at this price. */
   dailyUnits: number;
-  /** The pieces that the demand line expects, for the chart. */
   expectedUnits: number;
-  /** The contribution of one piece after the costs, waste, tax and fee. */
   unitContributionMinor: number;
   netMarginPct: number;
   batchesPerDay: number;
-  /**
-   * The profit a day that the product brings: its own contribution, and the
-   * change that its volume makes to the other products (a bulk tier).
-   */
   profitMinor: number;
 }>;
 
@@ -60,22 +40,17 @@ export type ProductPriceTest = Readonly<{
   stepMinor: number;
   current: PriceTestPoint;
   best: PriceTestPoint;
-  /** The change of the profit a day from the current price to the best one. */
   profitChangeMinor: number;
-  /** The prices whose profit is within 2% of the best. */
   goodLowMinor: number;
   goodHighMinor: number;
-  /** Every tested price, from the lowest; empty when the call asks for the best only. */
   points: readonly PriceTestPoint[];
 }>;
 
-/** The price step of a currency: ¥10 for JPY, 0.10 for a currency with cents. */
 function priceTestStepMinor(currency: string): number {
   const digits = currencyMinorDigits(currency);
   return 10 ** Math.max(1, digits - 1);
 }
 
-/** The expected units of the linear demand model at a price, never below zero. */
 export function unitsAtPrice(
   plannedUnits: number,
   plannedPriceMinor: number,
@@ -87,12 +62,6 @@ export function unitsAtPrice(
   return Math.max(0, plannedUnits * (1 + elasticity * change));
 }
 
-/**
- * The price test of one product. `engine` is the input of the calculation
- * that `base` came from; each tested price runs the cost model again with
- * only this product's price and units changed. `detail: "best"` runs a quick
- * search for the table; `"curve"` tests every step for the chart.
- */
 export function calculateProductPriceTest(
   input: Readonly<{
     engine: EngineInput;
@@ -105,7 +74,6 @@ export function calculateProductPriceTest(
   const row = input.base.products.find(
     (product) => product.productId === input.productId,
   );
-  // No price or no planned units: no line to test along.
   if (
     row === undefined ||
     row.grossPriceMinor <= 0 ||
@@ -139,7 +107,6 @@ export function calculateProductPriceTest(
 
   type Run = Readonly<{ point: PriceTestPoint; total: number }>;
   const cache = new Map<string, Run>();
-  // One run of the cost model with whole units at a price.
   const runWhole = (priceMinor: number, units: number): Run => {
     const key = `${priceMinor}:${units}`;
     const known = cache.get(key);
@@ -176,7 +143,6 @@ export function calculateProductPriceTest(
     cache.set(key, result);
     return result;
   };
-  // The expected units mix the runs at the whole units below and above.
   const run = (priceMinor: number): Run => {
     const expected = unitsAtPrice(
       plannedUnits,
@@ -209,8 +175,6 @@ export function calculateProductPriceTest(
     };
   };
 
-  // The profit of the product at a price: its contribution at the planned
-  // price, plus the change of the whole plan's contribution.
   const reference = run(plannedPrice);
   const pointAt = (priceMinor: number): PriceTestPoint => {
     const tested = run(priceMinor);
@@ -232,7 +196,6 @@ export function calculateProductPriceTest(
   if (input.detail === "curve") {
     tested = prices;
   } else {
-    // A quick search: a coarse pass, then every step around its best price.
     const stride = Math.max(1, Math.ceil(prices.length / QUICK_SEARCH_POINTS));
     const coarse = prices.filter((_, index) => index % stride === 0);
     coarse.push(plannedPrice);
@@ -265,7 +228,6 @@ export function calculateProductPriceTest(
   };
 }
 
-/** The point with the highest profit; a tie goes to the price nearest the planned one. */
 function bestOf(
   points: readonly PriceTestPoint[],
   plannedPriceMinor: number,

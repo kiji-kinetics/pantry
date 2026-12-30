@@ -140,18 +140,9 @@ export async function beginGoogleOidc(input: {
   return { state, authorizationUrl: url.toString(), expiresAt };
 }
 
-/** A sign-in state stays this long after it ends, used or not. */
 const ENDED_OIDC_STATE_RETENTION_MS = 24 * 60 * 60 * 1000;
-/** One run deletes at most this many states. */
 const ENDED_OIDC_STATE_PAGE = 500;
 
-/**
- * Deletes the sign-in states that ended more than one day ago, oldest first,
- * a page at a time. A state ends `OIDC_STATE_TTL_MS` after its start, and a
- * callback uses it before that or never, so this takes used and unused states
- * alike. The 15-minute onboarding run calls it. With nothing that old, it
- * reads one index and writes nothing.
- */
 export async function deleteEndedGoogleOidcStates(
   db: GlobalDatabase,
   now: number,
@@ -577,10 +568,6 @@ function decodeJson(encoded: string): unknown {
   }
 }
 
-/**
- * Lenient base64url for the Google ID token: like atob it also takes padding
- * and the standard alphabet, and it throws on input that atob refuses.
- */
 function decodeLenientBase64Url(encoded: string): Uint8Array {
   return Uint8Array.from(atob(paddedStandardBase64(encoded)), charCode);
 }

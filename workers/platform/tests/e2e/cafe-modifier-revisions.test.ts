@@ -1,10 +1,3 @@
-// Plan 108 phase 1: a modifier group changes by a new revision, and a guest
-// sees the change only after a menu publication pins it. The shop raises oat
-// milk from +¥100 to +¥120. Before the publication, a guest and the Register
-// still see +¥100, and the guest pays it. The café menu publication of the
-// Portal then pins the new revision; the next guest pays +¥120, and the first
-// order keeps its price. A second write that names the old revision is
-// refused.
 import { expect, it } from "vitest";
 import {
   type CommerceBuyerMenuV1,
@@ -80,8 +73,6 @@ it(
         },
       });
 
-    // 1. The shop raises oat milk to +¥120 as revision 2. A second editor
-    //    who still has revision 1 is refused.
     expect(milk.revision).toBe(1);
     const raised = await oatAt(120, 1);
     expect(raised.ok && raised.value.outcome, JSON.stringify(raised)).toBe(
@@ -91,8 +82,6 @@ it(
     expect(stale.ok && stale.value.outcome).toBe("rejected");
     expect(JSON.stringify(stale)).toContain("stale_resource_revision");
 
-    // 2. No publication yet: a guest and the Register still see +¥100, and
-    //    the guest pays it.
     const before = oatAsGuestSees(await guestCafeMenu(merchantId));
     expect(before).toEqual({ revision: 1, oat: 100 });
     expect(oatAtRegister(await register(base, staff.session))).toEqual({
@@ -101,7 +90,6 @@ it(
     });
     const earlier = await orderOatLatte(merchantId, "before-publication");
 
-    // 3. The café menu publication of the Portal pins the new revision.
     const now = await stockSnapshot();
     const storefront = await admin.readStorefront(
       merchantId,
@@ -161,8 +149,6 @@ it(
       JSON.stringify(published),
     ).toBe("applied");
 
-    // 4. After the publication, the next guest and the Register see +¥120,
-    //    and the guest pays ¥20 more than the first guest.
     await catalogSnapshotExpires();
     const after = oatAsGuestSees(await guestCafeMenu(merchantId));
     expect(after).toEqual({ revision: 2, oat: 120 });
@@ -172,8 +158,6 @@ it(
     });
     const later = await orderOatLatte(merchantId, "after-publication");
 
-    // 5. Before tax, the later order costs ¥20 more. The first order keeps
-    //    the price that it was sold at.
     const orders = await admin.readSnapshot(merchantId);
     if (!orders.ok) throw new Error(JSON.stringify(orders.error));
     const order = (orderId: string) => {
@@ -199,7 +183,6 @@ it(
   },
 );
 
-/** The milk revision and the oat milk price that a guest sees on the drink. */
 function oatAsGuestSees(menu: CommerceBuyerMenuV1) {
   const group = menu.entries
     .find((entry) => entry.menuEntryId === DRINK_ENTRY)
@@ -223,7 +206,6 @@ async function register(
   return extractRegister(answer.body);
 }
 
-/** The milk revision and the oat milk price that the Register shows. */
 function oatAtRegister(snapshot: CounterRegisterSnapshot) {
   const group = snapshot.menu?.sections
     .flatMap((section) => section.entries)

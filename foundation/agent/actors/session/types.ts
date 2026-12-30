@@ -55,10 +55,6 @@ import type {
 } from "@kiji-kinetics/authority/policy/index";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The fields that every transient turn gives to the harness: the identity of
- * the turn, its authority, its prompt and its limits.
- */
 export type TransientHarnessTurnInput = {
   readonly requestingOrganisationId: OrganisationId;
   readonly turnId: string;
@@ -73,7 +69,6 @@ export type TransientHarnessTurnInput = {
   readonly authorityPartitionDigest: string;
   readonly harnessInstructions: string;
   readonly turnPrompt: string;
-  /** Images of records that the turn shows after the prompt, such as a receipt. */
   readonly recordImages?: readonly Readonly<{
     dataUrl: string;
     label: string;
@@ -282,23 +277,15 @@ export type SessionInterruptTurnInput = {
 export type SessionInterruptTurnResult =
   { kind: "interrupted"; turnId: string } | { kind: "no_active_turn" };
 
-/** A message from the running turn's requester that joins that turn (Plan 71). */
 export type SessionSteerTurnInput = {
   readonly organisationId: OrganisationId;
   readonly sessionId: SessionId;
   readonly requestId: RequestId;
   readonly requester: SteeringRequester;
-  /** The person's words, as the model reads them. */
   readonly text: string;
-  /** The same message as the surface records it: text and links, no files. */
   readonly message: UserMessage;
 };
 
-/**
- * `accepted`: the turn holds the message and the model reads it before its
- * next request. `refused`: the message did not join the turn; the surface
- * runs it as the next turn.
- */
 export type SessionSteerTurnResult =
   | {
       readonly kind: "accepted";
@@ -433,11 +420,6 @@ export type CanonicalEmbeddedHarnessInputError =
     }
   | { readonly code: "embedded_harness_input_identity_invalid" };
 
-/**
- * Why a turn's state did not allow the step (Refactor 15, refactor 3). The
- * code stays one code for its callers; the reason names the check, so a
- * trace or a retry reason says which one refused.
- */
 type TurnStateInvalidReason =
   | "assignment_missing"
   | "attachments_invalid"

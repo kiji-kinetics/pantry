@@ -55,26 +55,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * Refactor 16, step 10 (F26): the agent runs a Kitchen schedule from Slack with
- * no open browser page.
- *
- * 1. A viewer in Slack is refused with no turn and no schedule run, and a
- *    non-operator POST to /bakery/physics-summaries is refused.
- * 2. An operator asks "Can we make 60 financiers by 9:00?" with no grant: the
- *    agent asks for `kitchen.schedule.run` via request_permission.
- * 3. Owner allows the permission: the continued Slack turn runs the 60-financier
- *    schedule with no stored physics summary. All 8 native robot tasks fall back
- *    to declared duration and are marked `not_verified`.
- * 4. Owner posts a verified Step 4 physics summary to /bakery/physics-summaries
- *    (immutable single write; repeat reports existing: 1). The next Slack run
- *    reuses that summary so all 8 native tasks are verified with the stored
- *    duration.
- * 5. Owner applies a Plan 84 workflow (`latte-step-10`), and Slack runs it
- *    headlessly by workflowId.
- * 6. Revoking the `kitchen.schedule.run` grant removes `kitchen_schedule_run`
- *    from the next turn's offered tools.
- */
 it(
   "runs Kitchen schedules from Slack with no open browser, marks unverified native tasks, reuses stored physics summaries, and enforces permissions",
   { timeout: 240_000 },
@@ -136,7 +116,6 @@ async function kitchenScheduleSlackJourney({
     slack.handler,
   );
 
-  // 1a. A viewer in Slack is refused with no turn and no simulation.
   await setSlackActorRole("viewer");
   const viewerMentionResponse = await exports.default.fetch(
     await signedSlackRequest(
@@ -157,7 +136,6 @@ async function kitchenScheduleSlackJourney({
     .toBe(1);
   expect(recorded.requests).toHaveLength(0);
 
-  // 1b. A viewer cannot POST physics summaries (fail-closed 404).
   const viewerUserId = parseUserId("user_ddea8ec2-b424-5505-a2f4-8f66b89b13ab");
   if (!viewerUserId.ok) throw new Error("Viewer user id invalid");
   const viewerSession = await issueControlSession({
@@ -169,10 +147,8 @@ async function kitchenScheduleSlackJourney({
   const viewerUpload = await postPhysicsSummaries(viewerSession, []);
   expect(viewerUpload.status).toBe(404);
 
-  // Restore operator role for the Slack user.
   await setSlackActorRole("operator");
 
-  // 2. Operator asks in Slack with no open browser and no capability grant.
   await postMention("Ev_KITCHEN_SCHED_ASK", ROOT_TS, QUESTION_FIRST);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   expect(recorded.offeredByTurn[0]).not.toContain("kitchen_schedule_run");
@@ -187,7 +163,6 @@ async function kitchenScheduleSlackJourney({
   );
   expect(permissionRequest).toMatchObject({ requesterRole: "operator" });
 
-  // 3. Owner allows the grant; the continued Slack turn runs with empty summary store.
   const allowed = await allowAsPortal(ORGANISATION_ID, owner, requestId);
   expect(allowed.status, await allowed.clone().text()).toBe(200);
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
@@ -223,9 +198,6 @@ async function kitchenScheduleSlackJourney({
   const unverifiedCompletedAt = Number(unverifiedOutput?.completedAtSeconds);
   expect(unverifiedCompletedAt).toBeGreaterThan(10_800);
 
-  // 4. Owner stores a verified Step 4 physics summary (12.5 s = 6250 steps) via control route.
-  // The model of the FR10 rack cell, by the rule of the engine: the hash of
-  // the present model assets, as a browser run reports it.
   const modelHash = parseSha256Hex(
     await workcellModelHash("fairino-fr10", "separate"),
   );
@@ -263,12 +235,10 @@ async function kitchenScheduleSlackJourney({
   const firstUpload = await postPhysicsSummaries(owner, [summaryPayload]);
   expect(firstUpload.status, JSON.stringify(firstUpload.body)).toBe(200);
   expect(firstUpload.body).toEqual({ stored: 1, existing: 0 });
-  // Second upload of the same summary writes nothing new.
   const repeatUpload = await postPhysicsSummaries(owner, [summaryPayload]);
   expect(repeatUpload.status).toBe(200);
   expect(repeatUpload.body).toEqual({ stored: 0, existing: 1 });
 
-  // Operator asks again in the same Slack thread -> verified summary hit.
   await postMention(
     "Ev_KITCHEN_SCHED_VERIFIED",
     "1787600010.000001",
@@ -296,7 +266,6 @@ async function kitchenScheduleSlackJourney({
   const verifiedCompletedAt = Number(verifiedOutput?.completedAtSeconds);
   expect(verifiedCompletedAt).toBeGreaterThan(unverifiedCompletedAt);
 
-  // 5. Apply a Plan 84 workflow and run it headlessly from Slack by workflowId.
   const latteScenario = await compileLatte({ revision: 1, milkG: 180 });
   const latteDoc = importScenario(latteScenario, {
     title: "Latte Step 10",
@@ -340,7 +309,6 @@ async function kitchenScheduleSlackJourney({
     },
   });
 
-  // 6. Revoke the kitchen.schedule.run grant via Access API -> tool is no longer offered.
   await revokeGrant(
     ORGANISATION_ID,
     owner,
@@ -424,7 +392,6 @@ async function replyToModel(
         includeNativeCell: null,
       });
     }
-    // Turn 5: after revocation, kitchen_schedule_run is no longer offered.
     return openRouterText(
       "I no longer have permission to run Kitchen schedules.",
       id,

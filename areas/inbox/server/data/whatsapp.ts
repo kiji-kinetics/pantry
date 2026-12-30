@@ -56,13 +56,6 @@ import type {
 
 export type { WhatsAppPhoneNumber } from "@kiji-kinetics/area-inbox-contract/server/connection-parts";
 
-/**
- * Durable WhatsApp metadata. Every row here holds identifiers, digests,
- * counters, lifecycle facts, and instants. Customer text, proposal bodies,
- * prompts, and model output never reach D1: the active envelope lives
- * application-encrypted in `ConnectorActor` storage for the open Case only.
- */
-
 export type WhatsAppSupportBinding = {
   readonly supportBindingId: string;
   readonly organisationId: OrganisationId;
@@ -74,7 +67,6 @@ export type WhatsAppSupportBinding = {
   readonly updatedAt: number;
 };
 
-/** V1 sends operator notices to the organisation's already-selected destination. */
 type OperatorDestination = {
   readonly kind: "organisation_communication_destination";
 };
@@ -149,7 +141,6 @@ export type WhatsAppCaseConversationWindow = {
   readonly bindingRevision: number;
   readonly policyVersion: number;
   readonly ownership: WhatsAppConversationOwnership;
-  /** Set while the agent has asked for a human and no operator has answered. */
   readonly handoffRequestedAt: number | null;
   readonly handoffReason: string | null;
   readonly serviceWindowExpiresAt: number;
@@ -255,11 +246,6 @@ export function whatsappConnectorId(
       };
 }
 
-/**
- * One Case per support conversationWindow. The conversationWindow sequence is part of the key so a
- * customer who returns after the service window opens a new Case instead of
- * reviving a closed one.
- */
 export function whatsappConversationWindowCaseId(
   integrationAccountId: string,
   customerWaId: string,
@@ -293,12 +279,6 @@ export async function readWhatsAppPhoneNumberClaimant(input: {
     }>();
 }
 
-/**
- * Webhook routing. Meta addresses the payload by phone-number asset id, and
- * that id is globally unique at this boundary, so exactly one organisation account
- * can ever answer for it. The WABA id in the payload must also match the
- * stored asset; a mismatch is an unroutable event, not a fallback.
- */
 export async function routeWhatsAppWebhookAccount(input: {
   readonly db: OrganisationDatabase;
   readonly wabaId: string;
@@ -390,12 +370,6 @@ export async function registerWhatsAppPhoneNumberAccount(
   });
 }
 
-/**
- * Turns a discovered candidate into a live number. This is the owner's
- * selection step: it is the only place a phone-number id becomes globally
- * claimed, so a number already answered for by another organisation rejects here —
- * and rejects alone, without taking the rest of the connection with it.
- */
 export async function selectWhatsAppPhoneNumberAccount(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -434,9 +408,6 @@ export async function selectWhatsAppPhoneNumberAccount(input: {
       )
       .run();
   } catch {
-    // The partial unique index is the real arbiter: two organisations selecting the
-    // same number concurrently both pass the read above, and exactly one write
-    // survives.
     return { ok: false, error: { code: "whatsapp_phone_number_claimed" } };
   }
   return readWhatsAppPhoneNumberAccount({
@@ -721,7 +692,6 @@ function prepareWhatsAppSupportContextGrant(
       placementCellId: input.scope.placement.placementCellId,
       fenceToken: input.scope.fenceToken,
     },
-    // The binding is still at the revision that the grant names.
     bindingIsCurrent: {
       condition: `EXISTS (SELECT 1 FROM whatsapp_support_binding WHERE organisation_id = ? AND integration_account_id = ?
          AND support_binding_id = ? AND current_revision = ?)`,
@@ -1022,8 +992,6 @@ export function parseWhatsAppIngressPolicyPublishRequest(
   if (raw.overflow !== "pause_and_notify") return invalidField("overflow");
   if (notificationDestination === null)
     return invalidField("notificationDestination");
-  // A form that does not name them keeps today's sends, with the default
-  // topics that always wait for a person.
   const agentMode = raw.agentMode ?? "answer";
   if (!isWhatsAppAgentMode(agentMode)) return invalidField("agentMode");
   const alwaysWaitTopics =
@@ -1060,22 +1028,6 @@ function isWhatsAppAgentMode(value: unknown): value is WhatsAppAgentMode {
   return value === "off" || value === "draft" || value === "answer";
 }
 
-/**
- * Opens or joins the current support conversationWindow. A customer message inside the
- * open conversationWindow's service window joins that Case; anything later starts the
- * next conversationWindow with a fresh Case.
- */
-/**
- * Projects the Connector's conversationWindow decision into D1. The Connector, not this
- * function, decides which Case a message belongs to: it holds the durable
- * envelope and it is the only store consulted when an agent turn runs. If D1
- * re-derived its own sequence the two would drift apart the first time they
- * disagreed — after a disable and re-enable, or across a clock skew that
- * straddles the service window — and every later send for that customer would
- * be refused with `case_missing`, with no operator action able to clear it.
- *
- * An open row under a different Case id is therefore closed, not joined.
- */
 export async function openWhatsAppCaseConversationWindow(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1124,8 +1076,6 @@ export async function openWhatsAppCaseConversationWindow(input: {
     };
   }
   if (current !== null) {
-    // The Connector abandoned this conversationWindow; D1 must not keep it open, or the
-    // next admission would join a Case that no longer exists.
     await closeWhatsAppCaseConversationWindow({
       db: input.db,
       organisationId: input.organisationId,
@@ -1214,10 +1164,6 @@ export async function readOpenWhatsAppCaseConversationWindow(input: {
   return row === null ? null : parseWhatsAppCaseConversationWindowRow(row);
 }
 
-/**
- * The conversation windows that the one Inbox lists, newest first: each open
- * one and the latest closed ones. It holds no message text.
- */
 export async function listWhatsAppCaseConversationWindows(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1284,11 +1230,6 @@ export async function setWhatsAppCaseOwnership(input: {
     : { ok: true, value: null };
 }
 
-/**
- * The agent stopped and asked for a human. Ownership stays `agent_active`
- * until an operator actually takes the Case, so no fabricated identity is
- * ever written as an owner.
- */
 export async function requestWhatsAppCaseHandoff(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1334,8 +1275,6 @@ export async function closeWhatsAppCaseConversationWindow(input: {
   readonly caseId: string;
   readonly now: number;
 }): Promise<void> {
-  // The handoff reason is model output derived from customer text. It is
-  // active content, not a lifecycle fact, so it does not outlive the Case.
   await input.db
     .prepare(
       `UPDATE whatsapp_case_conversation_window
@@ -1370,13 +1309,6 @@ type WhatsAppSendAuthority =
     }
   | { readonly kind: "unauthorized"; readonly reason: WhatsAppSendRefusal };
 
-/**
- * One join that revalidates every durable precondition immediately before a
- * send: the organisation account and organisation credential are active, the policy still
- * enables processing, the agent binding still exists, and the Case conversationWindow is
- * still open. The caller compares the returned generations and revisions
- * against the generation frozen into the proposal.
- */
 export async function readWhatsAppSendAuthority(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1480,11 +1412,6 @@ type WhatsAppRevocation = {
   readonly accounts: readonly WhatsAppPhoneNumber[];
 };
 
-/**
- * Revokes the customer business token and every phone-number account derived
- * from that connection. The generic credential revocation transaction fences
- * in-flight work before the provider cleanup result is known.
- */
 export async function revokeWhatsAppConnection(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -1536,13 +1463,6 @@ export async function revokeWhatsAppConnection(input: {
   };
 }
 
-/**
- * Durable receipts record a coarse size band, never the exact byte count.
- * An exact length plus a digest collapses the search space for short
- * messages — an order number, a yes/no, a postcode — into something a holder
- * of the database could enumerate. The band is enough to diagnose a limit
- * without being that lever.
- */
 type WhatsAppBodySizeBucket = "tiny" | "small" | "medium" | "large";
 
 function whatsAppBodySizeBucket(bytes: number): WhatsAppBodySizeBucket {
@@ -1672,24 +1592,6 @@ export async function listWhatsAppReplyProposalProjections(input: {
     .filter(isPresent);
 }
 
-/**
- * Every WhatsApp row that carries a customer identifier, a business phone
- * label, or the global phone-number claim. Account removal and organisation erasure
- * both delete these: leaving the claim behind would permanently block that
- * number from being connected again, by this organisation or any other.
- *
- * The statements are ordered so a referencing row is always deleted before
- * the row it points at.
- */
-/**
- * Empties every WhatsApp Connector this organisation owns. The Connector, not D1,
- * holds the encrypted active envelope and any open proposal body, so organisation
- * erasure has to reach it: deleting only the D1 rows would leave the
- * ciphertext behind with nothing left pointing at it.
- *
- * Runs before the D1 rows are deleted, because those rows are how the
- * Connectors are found.
- */
 export async function purgeOrganisationWhatsAppConnectors(input: {
   readonly db: OrganisationDatabase;
   readonly namespace: Env["CONNECTOR"];
@@ -1704,8 +1606,6 @@ export async function purgeOrganisationWhatsAppConnectors(input: {
     .bind(input.organisationId)
     .all<{ readonly integrationAccountId: string }>();
   if ((accounts.results ?? []).length === 0) return 0;
-  // A relocated Connector answers to its placement's name, which the registry
-  // holds. The name built from the identifiers alone is the instance it left.
   const entries = await listOrganisationActorRegistryEntries({
     db: input.db,
     organisationId: input.organisationId,
@@ -1723,7 +1623,6 @@ export async function purgeOrganisationWhatsAppConnectors(input: {
         candidate.identity.logicalObjectId === connectorId.value
       );
     });
-    // One the registry has not adopted is still the instance it started as.
     const stub =
       entry === undefined
         ? input.namespace.get(

@@ -119,11 +119,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The customer orders of the shift, in a side drawer that the Inputs tab
- * opens: move, add or remove an order, change its items, channel and drink,
- * and export or import the schedule as JSON.
- */
 export function OrderArrivalsDrawer(
   props: Readonly<{
     open: boolean;
@@ -285,17 +280,10 @@ export function OrderArrivalsDrawer(
   );
 }
 
-/**
- * The buttons that move, add and reset the customer orders and export or
- * import their schedule as JSON, with the JSON panel. The order drawer and
- * the vitrine details of the inspector share them.
- */
 export function OrderScheduleControls(
   props: Readonly<{
     vitrine: ReturnType<typeof vitrineStockAt>;
-    /** More buttons after Reset arrivals. */
     afterReset?: React.ReactNode;
-    /** More buttons at the end of the row. */
     end?: React.ReactNode;
   }>,
 ): React.ReactNode {

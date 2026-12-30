@@ -6,15 +6,9 @@ import { isRead, ok, type DemoArea } from "./answers";
 import { DEMO_LANGUAGE, demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 
-/*
- * The session, the Organisation and the shell of the demo. The real
- * Organisations page lists the same Organisation (`demoOrganisation`).
- */
 const ORGANISATION = demoOrganisation(DEMO_LANGUAGE);
 export const ORGANISATION_ID = ORGANISATION.organisationId;
-/** A brand name: it stays the same in each language. */
 export const ORGANISATION_NAME = ORGANISATION.name;
-/** The one workspace of the demo is the shop. */
 const [WORKSPACE] = ORGANISATION.workspaces;
 if (WORKSPACE === undefined) throw new Error("The demo has no workspace");
 const WORKSPACE_NAME = WORKSPACE.name;
@@ -70,7 +64,6 @@ const STEPS = [
   "review_activation",
 ] as const;
 
-/** The services that the demo shop connected. */
 export const ACCOUNTS = [
   {
     provider: "slack",

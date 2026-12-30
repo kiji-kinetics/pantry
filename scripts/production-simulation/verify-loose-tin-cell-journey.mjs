@@ -1,6 +1,3 @@
-// Multi-body loose-tin payload limits cell on the native engine (Plan 42B M3).
-// Verifies nominal 1.0x safe carry across FR10, UR5e, and CRX-10iA/L, plus
-// high-speed tall-mould slip/tip onset and mid-carry checkpoint restore.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

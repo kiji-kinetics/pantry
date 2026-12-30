@@ -1,5 +1,3 @@
-// Plan 78: generated once from the ts-rs bindings of the Rust contracts.
-// TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -286,14 +284,12 @@ const paymentLifecycleSchema = Type.Union([
     state: Type.Literal("partially_refunded"),
     refundedAt: commerceTimestampSchema,
     refundedAmount: moneySchema,
-    /** Carried from the captured lifecycle (Plan 110 phase 2); absent before then. */
     capturedAt: Type.Optional(commerceTimestampSchema),
   }),
   OpenObject({
     state: Type.Literal("refunded"),
     refundedAt: commerceTimestampSchema,
     refundedAmount: moneySchema,
-    /** Carried from the captured lifecycle (Plan 110 phase 2); absent before then. */
     capturedAt: Type.Optional(commerceTimestampSchema),
   }),
 ]);
@@ -310,8 +306,6 @@ export type InternationalDutyIncoterm = Static<
 const countryCodeSchema = Type.String();
 export type CountryCode = Static<typeof countryCodeSchema>;
 
-// The client reads the shipping and checkout records below with the rules of
-// commerce-resources.ts (Plan 78 step 2); these local field schemas carry them.
 const recordTextSchema = normalizedTextSchema;
 const recordQuantitySchema = quantityRecordSchema(quantityUnitSchema);
 const recordMoneySchema = nonNegativeMoneySchema;
@@ -486,16 +480,13 @@ const shippingQuoteSnapshotSchema = Type.Refine(
   OpenObject({
     shippingQuoteId: recordTextSchema,
     routeBinding: shippingRouteBindingSchema,
-    /** The rate as the buyer pays it. Free shipping makes its amount 0. */
     carrierRate: carrierRateSnapshotSchema,
-    /** The carrier's price that free shipping took off `carrierRate`. */
     waivedShipping: Type.Optional(recordMoneySchema),
     taxQuote: taxQuoteSnapshotSchema,
     dutyQuote: dutyQuoteSnapshotSchema,
     itemSubtotal: recordMoneySchema,
     total: recordMoneySchema,
     estimatedDelivery: estimatedDeliverySnapshotSchema,
-    /** The ship day, while the shop has a delivery schedule (Plan 190). */
     deliveryPlan: Type.Optional(deliveryPlanSchema),
     address: protectedShippingAddressSchema,
     packagePlan: packagePlanSnapshotSchema,
@@ -513,10 +504,6 @@ type ChargeAllocation = Readonly<{
   amount: Readonly<{ amountMinor: number; currency: string }>;
 }>;
 
-/**
- * Whether the line allocations of one quote component are unique lines in
- * its currency that sum, without leaving the safe range, to its amount.
- */
 function chargeAllocationsMatch(
   total: Readonly<{ amountMinor: number; currency: string }>,
   allocations: readonly ChargeAllocation[],
@@ -567,7 +554,6 @@ function chargeAllocationsError(): string {
   return "line allocations must be unique lines in the component currency that sum to its amount";
 }
 
-/** Whether each allocation group names every package line exactly once. */
 function shippingQuoteCoversPackageLines(
   quote: Readonly<{
     carrierRate: Readonly<{ lineAllocations: readonly ChargeAllocation[] }>;
@@ -627,7 +613,6 @@ export const shippingFulfillmentBindingSchema = Type.Union([
   }),
 ]);
 
-// The states that the fulfillment lifecycles share.
 const fulfillmentRequestedState = OpenObject({
   state: Type.Literal("requested"),
   requestedAt: commerceTimestampSchema,
@@ -825,7 +810,6 @@ const menuEntrySchema = OpenObject({
   consumptionPlanRevision: SafeInteger,
   modifierGroupRevisions: Type.Array(modifierGroupRevisionReferenceSchema),
   lifecycle: menuEntryLifecycleSchema,
-  /** Plan 103: the menu's own name and description of the item. */
   name: Type.Optional(Type.String()),
   description: Type.Optional(Type.String()),
   translations: Type.Optional(menuEntryTranslationsSchema),
@@ -853,7 +837,6 @@ const menuSchema = OpenObject({
   sections: Type.Array(menuSectionSchema),
   entries: Type.Array(menuEntrySchema),
   lifecycle: menuLifecycleSchema,
-  /** Plan 103: absent for a menu that a shop published in one language. */
   sourceLanguage: Type.Optional(menuLanguageSchema),
   languages: Type.Optional(menuLanguagesSchema),
   translations: Type.Optional(menuNameTranslationsSchema),
@@ -865,7 +848,6 @@ const modifierOptionSchema = OpenObject({
   name: Type.String(),
   priceDelta: moneySchema,
   requirementAdjustments: Type.Array(inventoryRequirementAdjustmentSchema),
-  /** Plan 103: the option's name in other languages. */
   translations: Type.Optional(menuNameTranslationsSchema),
 });
 const modifierGroupRevisionLifecycleSchema = Type.Union([
@@ -889,7 +871,6 @@ const modifierGroupRevisionSchema = OpenObject({
   maximumSelections: SafeInteger,
   options: Type.Array(modifierOptionSchema),
   lifecycle: modifierGroupRevisionLifecycleSchema,
-  /** Plan 103: the group's name in other languages. */
   translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierGroupRevision = Static<typeof modifierGroupRevisionSchema>;
@@ -924,9 +905,7 @@ const recipeRevisionSchema = OpenObject({
   inputs: Type.Array(inventoryRequirementSchema),
   output: recipeOutputSchema,
   lifecycle: recipeRevisionLifecycleSchema,
-  /** The steps that a person follows; a recipe with no steps has none. */
   method: Type.Optional(recipeMethodSchema),
-  /** The set that this recipe is a flavour of; a recipe alone has none. */
   flavour: Type.Optional(recipeFlavourSchema),
 });
 export type RecipeRevision = Static<typeof recipeRevisionSchema>;
@@ -1029,14 +1008,12 @@ const stockPolicySchema = OpenObject({
 });
 export type StockPolicy = Static<typeof stockPolicySchema>;
 
-/** A cart or checkout line quantity: a positive count of `each`. */
 const eachLineQuantitySchema = Type.Refine(
   recordQuantitySchema,
   isPositiveEachQuantity,
   positiveEachQuantityError,
 );
 
-/** A published checkout profile and revision, and nothing else. */
 export const checkoutProfileRecordReferenceSchema = StrictObject({
   checkoutProfileId: recordTextSchema,
   revision: PositiveInteger,
@@ -1093,10 +1070,6 @@ const protectedBuyerContactSchema = Type.Union([
 ]);
 export type ProtectedBuyerContact = Static<typeof protectedBuyerContactSchema>;
 
-/**
- * Who is buying at a terminal. An anonymous sale owns no customer identity,
- * so none can be read from it.
- */
 const pointOfSaleBuyerSchema = Type.Union([
   StrictObject({ kind: Type.Literal("anonymous") }),
   StrictObject({
@@ -1106,12 +1079,6 @@ const pointOfSaleBuyerSchema = Type.Union([
 ]);
 export type PointOfSaleBuyer = Static<typeof pointOfSaleBuyerSchema>;
 
-/**
- * Where a Checkout came from. Core Checkout and Order logic switches on this
- * once, at placement, rather than inferring a channel from absent fields.
- * The branches share no fields, so an online checkout cannot carry a terminal
- * assignment and a counter sale cannot carry a storefront.
- */
 const checkoutSourceSchema = Type.Union([
   StrictObject({
     kind: Type.Literal("online"),
@@ -1132,7 +1099,6 @@ const checkoutSourceSchema = Type.Union([
 ]);
 export type CheckoutSource = Static<typeof checkoutSourceSchema>;
 
-/** An inventory item and a positive quantity of it, and nothing else. */
 const checkoutInventoryRequirementSchema = StrictObject({
   inventoryItemId: recordTextSchema,
   quantity: Type.Refine(
@@ -1237,20 +1203,9 @@ const checkoutLineSnapshotSchema = Type.Refine(
     quantity: eachLineQuantitySchema,
     unitPrice: recordMoneySchema,
     lineTotal: recordMoneySchema,
-    allocationIds: Type.Array(recordTextSchema) /**
-     * The catalog title at quote time. Order placement copies it, so a later
-     * catalog edit cannot change the order. Quotes made before the title was
-     * frozen have none and must be refreshed before payment.
-     */,
-    title: Type.Optional(recordTextSchema) /**
-     * A staff price that replaces the offer price, for example on a draft
-     * order. The unit price is the staff price; this keeps what the catalog
-     * asked and why it changed.
-     */,
-    priceOverride: Type.Optional(checkoutPriceOverrideSchema) /**
-     * The discounts on this line. The line total is the unit price times
-     * the quantity, less this amount.
-     */,
+    allocationIds: Type.Array(recordTextSchema),
+    title: Type.Optional(recordTextSchema),
+    priceOverride: Type.Optional(checkoutPriceOverrideSchema),
     discount: Type.Optional(recordMoneySchema),
   }),
   checkoutLineIsConsistent,
@@ -1258,18 +1213,12 @@ const checkoutLineSnapshotSchema = Type.Refine(
 );
 
 const checkoutTotalsSchema = StrictObject({
-  /**
-   * The sum of the line totals, after line discounts.
-   */
   subtotal: recordMoneySchema,
   tax: recordMoneySchema,
   duty: recordMoneySchema,
   shipping: recordMoneySchema,
-  total: recordMoneySchema /**
-   * The sum of the line discounts already taken from the subtotal.
-   */,
+  total: recordMoneySchema,
   discount: Type.Optional(recordMoneySchema),
-  /** The listed prices include the tax, so the total does not add it. */
   taxIncluded: Type.Optional(Type.Literal(true)),
 });
 type CheckoutTotals = Static<typeof checkoutTotalsSchema>;
@@ -1296,17 +1245,12 @@ export type CheckoutFulfillmentQuoteSnapshot = Static<
 const checkoutMarketSnapshotSchema = StrictObject({
   marketId: recordTextSchema,
   marketRevision: PositiveInteger,
-  shopCurrency: marketCurrencySchema /**
-   * Market currency for one unit of shop currency; none for a price list.
-   */,
-  rate: Type.Union([marketRateSchema, Type.Null()]) /**
-   * The same lines at shop prices, before discounts and tax.
-   */,
+  shopCurrency: marketCurrencySchema,
+  rate: Type.Union([marketRateSchema, Type.Null()]),
   shopSubtotal: StrictObject({
     amountMinor: NonNegativeInteger,
     currency: marketCurrencySchema,
   }),
-  /** The rounding of a converted rate; quotes from before it have none. */
   roundingIncrement: Type.Optional(PositiveInteger),
 });
 
@@ -1316,16 +1260,10 @@ const storedValueKindSchema = Type.Union([
 ]);
 type StoredValueKind = Static<typeof storedValueKindSchema>;
 
-/**
- * One gift card or store credit account and what it pays of a quote. Only a
- * gift card has, and must have, its last characters.
- */
 const checkoutStoredValueTenderSchema = Type.Refine(
   StrictObject({
     accountId: recordTextSchema,
-    kind: storedValueKindSchema /**
-     * The last characters of a gift card code; never the code.
-     */,
+    kind: storedValueKindSchema,
     lastCharacters: Type.Optional(recordTextSchema),
     amount: OpenObject({
       amountMinor: PositiveInteger,
@@ -1339,44 +1277,25 @@ export type CheckoutStoredValueTender = Static<
   typeof checkoutStoredValueTenderSchema
 >;
 
-/**
- * What gift cards and store credit pay of a quote, and what is left due. The
- * quote checks it against its total.
- */
 const checkoutStoredValueSchema = StrictObject({
   tenders: Type.Array(checkoutStoredValueTenderSchema, {
     minItems: 1,
-  }) /**
-   * The sum of the tenders.
-   */,
-  amount: recordMoneySchema /**
-   * The total less the tenders; zero when they pay everything.
-   */,
+  }),
+  amount: recordMoneySchema,
   due: recordMoneySchema,
 });
 export type CheckoutStoredValue = Static<typeof checkoutStoredValueSchema>;
 
-/**
- * How one merchant plugin function ended for a quote. Engine schema 99
- * removed merchant plugins; a quote before it may still name its runs.
- */
 const checkoutPluginRunOutcomeSchema = Type.Union([
   Type.Literal("passed"),
   Type.Literal("skipped"),
 ]);
 
-/**
- * One run of a merchant plugin function on a quote.
- */
 const checkoutPluginRunSchema = StrictObject({
   pluginId: recordTextSchema,
   version: PositiveInteger,
-  functionId: recordTextSchema /**
-   * SHA-256 of the function source.
-   */,
-  codeDigest: sha256HexSchema /**
-   * SHA-256 of the canonical input.
-   */,
+  functionId: recordTextSchema,
+  codeDigest: sha256HexSchema,
   inputDigest: sha256HexSchema,
   outcome: checkoutPluginRunOutcomeSchema,
 });
@@ -1389,22 +1308,10 @@ const checkoutQuoteSnapshotSchema = Type.Refine(
     totals: checkoutTotalsSchema,
     fulfillment: checkoutFulfillmentQuoteSnapshotSchema,
     quotedAt: utcTimestampSchema,
-    expiresAt: utcTimestampSchema /**
-     * The market a quote in another currency was priced for, with the rate
-     * it used; it keeps that rate until it expires.
-     */,
-    market: Type.Optional(checkoutMarketSnapshotSchema) /**
-     * Gift cards and store credit that pay part or all of the total; the
-     * buyer pays the rest with a payment provider.
-     */,
-    storedValue: Type.Optional(checkoutStoredValueSchema) /**
-     * The merchant plugin functions that checked a quote before engine
-     * schema 99. The quote digest covers them; no new quote has them.
-     */,
-    pluginRuns: Type.Optional(Type.Array(checkoutPluginRunSchema)) /**
-     * The gift of a buyer checkout (Plan 190). The quote digest covers it,
-     * and placement copies it to the order.
-     */,
+    expiresAt: utcTimestampSchema,
+    market: Type.Optional(checkoutMarketSnapshotSchema),
+    storedValue: Type.Optional(checkoutStoredValueSchema),
+    pluginRuns: Type.Optional(Type.Array(checkoutPluginRunSchema)),
     orderDetails: Type.Optional(orderDetailsSchema),
   }),
   checkoutQuoteIsConsistent,
@@ -1425,13 +1332,8 @@ const checkoutLifecycleSchema = Type.Union([
   Type.Refine(
     StrictObject({
       state: Type.Literal("accepted"),
-      quote: checkoutQuoteSnapshotSchema /**
-       * None when gift cards and store credit, or a manual tender, paid
-       * the whole total.
-       */,
-      paymentAttemptId: Type.Optional(recordTextSchema) /**
-       * The payment that staff took in cash or by bank transfer.
-       */,
+      quote: checkoutQuoteSnapshotSchema,
+      paymentAttemptId: Type.Optional(recordTextSchema),
       manualPaymentId: Type.Optional(recordTextSchema),
       orderId: recordTextSchema,
       acceptedAt: utcTimestampSchema,
@@ -1447,15 +1349,6 @@ const checkoutLifecycleSchema = Type.Union([
 ]);
 export type CheckoutLifecycle = Static<typeof checkoutLifecycleSchema>;
 
-/**
- * One Checkout, from either channel.
- *
- * `source` holds everything that differs by channel, including what priced
- * the sale: an online Checkout pins a published checkout profile, a counter
- * sale pins its own published point-of-sale configuration. Neither is a field
- * the other has to carry as empty, and a counter therefore needs no storefront
- * profile to exist.
- */
 export const checkoutSchema = StrictObject({
   checkoutId: recordTextSchema,
   source: checkoutSourceSchema,
@@ -1472,21 +1365,14 @@ const checkoutPaymentBindingSchema = StrictObject({
   paymentBinding: checkoutPaymentProviderBindingSchema,
   providerRequestId: recordTextSchema,
   idempotencyKey: recordTextSchema,
-  /**
-   * The online method that the buyer chose (Plan 98). An attempt from before
-   * it, and every counter attempt, has none: a card.
-   */
   method: Type.Optional(commercePaymentMethodSchema),
 });
 export type CheckoutPaymentBinding = Static<
   typeof checkoutPaymentBindingSchema
 >;
 
-/** The times of a payment that is due and that its provider keeps open. */
 const dueTimes = {
-  /** Since when the payment is due. */
   dueSince: Type.Optional(utcTimestampSchema),
-  /** When the provider was first asked to end it, and did not. */
   endAskedAt: Type.Optional(utcTimestampSchema),
 };
 
@@ -1557,11 +1443,6 @@ function positiveAmountError(): string {
   return "amount must be positive";
 }
 
-/**
- * The line total is the unit price times the quantity, less the discount, in
- * one currency; the override uses that currency too. Allocations hold only
- * the inventory a line reserves (`validateCheckoutLineAllocations`).
- */
 function checkoutLineIsConsistent(
   line: Readonly<{
     source: CheckoutLineSource;
@@ -1600,12 +1481,6 @@ function checkoutLineError(): string {
   return "line amounts, currencies or allocations are inconsistent";
 }
 
-/**
- * The totals share the subtotal currency with every line, the subtotal is the
- * sum of the line totals and the total is the sum of its components
- * (`validateQuoteTotals`). Stored value pays at most the total, in its
- * currency (`parseCheckoutStoredValue`).
- */
 function checkoutQuoteIsConsistent(
   quote: Readonly<{
     lines: readonly Readonly<{ lineTotal: RecordMoney }>[];
@@ -1677,10 +1552,6 @@ function lastCharactersError(): string {
   return "only a gift card has last characters";
 }
 
-/**
- * An accepted Checkout names its payment attempt, or a manual payment that
- * paid alone, or stored value that left nothing due.
- */
 function acceptedCheckoutIsPaid(
   lifecycle: Readonly<{
     quote: Readonly<{ storedValue?: CheckoutStoredValue }>;
@@ -2000,8 +1871,6 @@ export const storefrontTaxConfigurationSchema = Type.Union([
   OpenObject({
     kind: Type.Literal("percentage"),
     basisPoints: Type.Integer({ minimum: 0, maximum: 10_000 }),
-    // "included": listed prices already hold the tax, as Japan requires;
-    // the buyer pays the subtotal. Absent means "added" on top.
     inclusion: Type.Optional(
       Type.Union([Type.Literal("added"), Type.Literal("included")]),
     ),

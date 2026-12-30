@@ -1,4 +1,3 @@
-// The mutations of checkouts and their payments, as the ledger commits them.
 import {
   advancePaymentDispute,
   reservePaymentDispute,
@@ -83,7 +82,6 @@ export function inPersonCheckoutMutation(
     },
     observations: plan.positions.map(inventoryPositionObservation),
     write: (database) => {
-      // No cart is written: a counter basket exists only as the Checkout.
       writeCheckout(database, command.merchantId, plan.checkout);
       for (const allocation of plan.allocations) {
         writeInventoryAllocation(
@@ -134,7 +132,6 @@ export function pickupCheckoutMutation(
     observations: plan.positions.map(inventoryPositionObservation),
     write: (database) => {
       writeCheckoutHolds(database, command.merchantId, plan, committedAt);
-      // The buyer's own pickup time, which a refresh keeps.
       if ("pickupAt" in command && command.pickupAt !== undefined)
         database
           .prepare(
@@ -175,8 +172,6 @@ export function shippingCheckoutMutation(
   };
 }
 
-// The cart and checkout of a buyer checkout, with what its quote holds:
-// stock, discounts and stored value.
 function writeCheckoutHolds(
   database: CommerceDatabase,
   merchantId: string,
@@ -187,7 +182,6 @@ function writeCheckoutHolds(
   writeCheckout(database, merchantId, plan.checkout);
   for (const allocation of plan.releasedAllocations ?? [])
     writeInventoryAllocation(database, merchantId, "release", allocation);
-  // A refresh moves the holds of the lines that it keeps.
   for (const allocation of plan.allocations) {
     writeInventoryAllocation(
       database,
@@ -443,7 +437,6 @@ export function checkoutReleaseMutation(
     observations,
     write: (database) => {
       writeCheckout(database, command.merchantId, checkout);
-      // An expired checkout gives back the gift cards and credit it held.
       if (checkout.lifecycle.state === "expired")
         releaseStoredValue(database, command.merchantId, checkout.checkoutId);
       if (paymentAttempt !== undefined) {

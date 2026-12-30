@@ -2,21 +2,11 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { addMissingColumn } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import type { ArchivedMenuBoard } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
-/**
- * Archived menu boards (Plan 40B, board removal). An owner or admin archives
- * a board that no screen shows; it leaves the board list, its editor and the
- * screen picker, and its image stops being public. Restore brings it back
- * with its draft, versions, comments and releases. Nothing is deleted, so an
- * archive is always undone.
- */
-
-/** Adds the archive columns to a board table from before board removal. */
 export function addMenuBoardArchiveColumns(sql: SqlStorage): void {
   addMissingColumn(sql, "menu_board", "archived_at", "INTEGER");
   addMissingColumn(sql, "menu_board", "archived_by_app_user", "TEXT");
 }
 
-/** Whether a board row exists, and whether it is archived. */
 export function boardArchiveState(
   sql: SqlStorage,
   boardId: string,
@@ -44,7 +34,6 @@ export function writeBoardArchived(
   );
 }
 
-/** The archived boards, newest archive first. */
 export function listArchivedBoards(sql: SqlStorage): ArchivedMenuBoard[] {
   return sql
     .exec<{ board_id: string; title: string; archived_at: number }>(

@@ -1,9 +1,3 @@
-/**
- * The sound of the Portal: two short notes, the second one higher. The
- * kitchen screen plays it for a new order, and a bench timer plays it at its
- * end. A browser plays a sound only after a touch, so the caller makes or
- * resumes its `AudioContext` in a tap.
- */
 const NOTES = [
   { hertz: 660, at: 0 },
   { hertz: 880, at: 0.16 },

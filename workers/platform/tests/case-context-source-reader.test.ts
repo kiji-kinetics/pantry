@@ -62,7 +62,6 @@ const SHARED_OPERATOR = {
   conversationId: "C0CONTEXTREADER",
 } as const;
 
-/** A partition of `SHARED_OPERATOR` with a digest that no entry names. */
 const SHARED_OPERATOR_PARTITION = {
   key: authorityPartitionKey(SHARED_OPERATOR),
   selectedGrantSetDigest: "c".repeat(64),

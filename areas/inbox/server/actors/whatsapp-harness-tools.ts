@@ -18,14 +18,6 @@ import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { HarnessToolHost } from "@kiji-kinetics/agent/actors/embedded-harness";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The complete WhatsApp agent authority: read the exact admitted Case, return
- * one text proposal, or ask a human to take over. There is no send tool, no
- * recipient argument, no template, no Graph API client, and no provider
- * credential anywhere in this host. The customer's own words are evidence in
- * the read result and cannot select a destination or approve anything.
- */
-
 export type WhatsAppCaseMessage = {
   readonly direction: "inbound" | "outbound";
   readonly occurredAt: number;
@@ -137,7 +129,6 @@ export async function createWhatsAppHarnessToolHost(
   };
 }
 
-/** No tool of this host claims a capability: the turn holds its authority. */
 async function refuseCapabilityClaim(): ReturnType<HarnessCapabilityClaim> {
   return {
     ok: false,

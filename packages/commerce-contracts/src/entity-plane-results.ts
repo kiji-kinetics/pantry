@@ -94,7 +94,6 @@ export type CommerceCommandResult = StrictUnion<
 const commandResultWire = Type.Union([
   StrictObject({
     status: Type.Literal("accepted"),
-    // The SDK delegates missing/malformed receipts to the receipt parser's refusal.
     receipt: Type.Optional(Type.Unknown()),
   }),
   StrictObject({

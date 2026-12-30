@@ -5,11 +5,6 @@ type CapabilityRef = Readonly<{
   capabilityVersion: number;
 }>;
 
-/**
- * The grant that gives the refused person the capability: on one published
- * commerce target (a product or a list entry), on one provider resource (a
- * WhatsApp number), or on the whole platform.
- */
 export type PermissionRequiredGrantTarget =
   | Readonly<{
       kind: "published_commerce_target";
@@ -24,14 +19,6 @@ export type PermissionRequiredGrantTarget =
     }>
   | Readonly<{ kind: "platform"; capabilityRef: CapabilityRef }>;
 
-/**
- * What a person needs before a refused action can run: the capability, its
- * current mode for the organisation, and the grant that gives it to that
- * person. A null grant means that the capability only needs to be switched
- * on. A control route answers it as `{ ok: false, error:
- * "<action>_permission_required", permission }` with status 403, and the
- * Portal shows the permission prompt in place.
- */
 export type PermissionRequired = Readonly<{
   capabilityId: string;
   capabilityVersion: number;
@@ -44,7 +31,6 @@ export type PermissionRequired = Readonly<{
   }> | null;
 }>;
 
-/** Reads the permission from a `*_permission_required` answer. */
 export function parsePermissionRequiredProblem(
   raw: unknown,
 ): PermissionRequired | null {

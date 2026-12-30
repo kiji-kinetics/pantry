@@ -29,10 +29,6 @@ export async function handleRecipes(
   return controlJson(recipeCollectionOf(snapshot.value));
 }
 
-/**
- * The socket of the room of the Recipes page (Plan 111): each member who
- * reads the recipes, from the Portal's origin.
- */
 export function openRecipeSheetSocket(
   request: Request,
   env: Env,

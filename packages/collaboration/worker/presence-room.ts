@@ -27,15 +27,6 @@ import {
 
 type Join = Variant<PresenceRoomClientMessage<unknown>, "join">;
 
-/**
- * A room of presence only (FND-10, Plan 111), for a page with no shared
- * document, such as the Books. It shares the sockets, the presence, the
- * access checks and the sweep of a document room, and it has no document, no
- * sync and no storage. A client joins; the room checks its access live and
- * answers with its session. The page tells the room of an event, such as a
- * change of its data, and the room sends it to each socket whose access
- * holds. An event carries no content.
- */
 class PresenceRoom<
   Selection,
   Event extends Readonly<{ kind: string }>,
@@ -112,18 +103,12 @@ class PresenceRoom<
     return this.#sockets.sweep();
   }
 
-  /**
-   * Sends `events` to each socket of the room whose access holds, checked as
-   * for presence: at most `PRESENCE_ACCESS_REUSE_MS` late. One job checks
-   * the sockets one time for all the events.
-   */
   send(events: readonly Event[]): Promise<void> {
     return this.#sockets.signal(
       events.map((event) => this.#protocol.encodeServerMessage(event)),
     );
   }
 
-  /** A client joins: its access, checked live, and its session. */
   async #join(socket: WebSocket): Promise<void> {
     const admission = await this.#sockets.captureScope();
     if (!admission.ok) {
@@ -150,13 +135,6 @@ type ParticipantAccess = (
   scope: OrganisationExecutionScope,
 ) => Promise<CollaborationParticipantAccess>;
 
-/**
- * The presence rooms of one page in the Organisation actor, such as the Books
- * and the recipe sheets: one room for each Organisation. A person joins
- * through the socket route; a change of the page's data reaches each open
- * page through `send`. With no page open, no room is built and `send` runs
- * nothing.
- */
 export class PresenceRooms<
   Selection,
   Event extends Readonly<{ kind: string }>,
@@ -172,11 +150,8 @@ export class PresenceRooms<
       protocol: PresenceProtocol<Selection, Event>;
       frameLimit: number;
       closeReason: string;
-      /** The path of the socket. Its first group is the Organisation. */
       path: RegExp;
-      /** The least role that opens a socket. */
       role: ControlRole;
-      /** The feature's own check, after the role (see `RoomSockets`). */
       participantAccess?: ParticipantAccess;
     }>,
   ) {
@@ -196,10 +171,6 @@ export class PresenceRooms<
     this.#role = input.role;
   }
 
-  /**
-   * Sends `events` to the open pages of the Organisation, if any, in one
-   * job of the room.
-   */
   async send(
     organisationId: OrganisationId,
     ...events: readonly Event[]
@@ -208,10 +179,6 @@ export class PresenceRooms<
     await this.openRoom(organisationId)?.send(events);
   }
 
-  /**
-   * The route of the socket, for the Organisation actor. The actor finds the
-   * room of a socket after a wake through `socketRoom`.
-   */
   route(): CollaborationRoomRoute {
     return (pathname) => {
       const organisationId = organisationOfPath(this.#path, pathname);
@@ -242,7 +209,6 @@ export class PresenceRooms<
   }
 }
 
-/** The Organisation that the first group of `path` names, or null. */
 function organisationOfPath(
   path: RegExp,
   pathname: string,

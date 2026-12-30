@@ -1,17 +1,9 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/** The longest lease of a job that waits or runs, in milliseconds. */
 export const SIMULATION_JOB_LEASE_MS = 120_000;
 
-/** The most wall seconds that the table lets one job reserve. */
 const SIMULATION_JOB_MAX_WALL_SECONDS = 3_600;
 
-/**
- * One server MuJoCo job of the Kitchen simulation (Plan 107, Phase 4). The
- * job's Actor moves it from its alarm. A job whose Actor or container is lost
- * does not stay: its lease ends, and the next submit or read of the
- * Organisation expires it, which frees its place and its reserved seconds.
- */
 export const SIMULATION_JOB_MACHINE = {
   name: "kitchen_simulation_job",
   owner: "areas/kitchen/server/simulation/jobs.ts",

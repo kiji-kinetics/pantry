@@ -1,6 +1,3 @@
-/* The toast of a minimized permission prompt (prompt-toast.tsx), in the look
-   of the Portal's other Sonner toasts: a paper card with the card shadow, a
-   tone icon, a title and one line of detail. */
 .prompt-toast {
   width: var(--width, 356px);
   max-width: 100%;
@@ -16,7 +13,6 @@
   opacity: 0;
 }
 
-/* A morph lands on the toast's final place, so the toast must not slide. */
 [data-sonner-toast][data-prompt-placed] {
   transition: none !important;
 }
@@ -39,7 +35,6 @@
   font-size: 13px;
   line-height: 1.4;
   text-align: start;
-  /* The Portal's buttons keep their label on one line; a toast wraps. */
   white-space: normal;
 }
 
@@ -112,8 +107,6 @@ button.prompt-toast-body:hover .prompt-toast-open {
   }
 }
 
-/* Sonner turns its own motion off for reduced motion; the toast still fades
-   in, in place of the morph. */
 @media (prefers-reduced-motion: reduce) {
   .prompt-toast {
     animation: prompt-toast-fade 200ms ease-out both;

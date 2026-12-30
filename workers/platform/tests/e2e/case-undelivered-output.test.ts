@@ -16,16 +16,6 @@ import {
 } from "./slack-journey-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
-/**
- * An answer that nothing delivered ends (Refactor 15, refactor 2).
- *
- * A person asks Pantry a question in Slack, and the thread gets the answer.
- * The Case then also holds an answer that waited a day for a delivery that
- * never came, as after a Connector that gave up on its Case work. The Case
- * alarm drops that answer as undelivered, so no later path sends it, and the
- * answer that the thread got stays settled. The census of Actor states
- * counts the pending answer before the alarm and none after it.
- */
 it(
   "drops an answer that waited a day for its delivery, and keeps the delivered one",
   undeliveredOutputJourney,
@@ -67,21 +57,16 @@ async function undeliveredOutputJourney(test: TestContext): Promise<void> {
     .first<{ name: string }>();
   if (registry === null) throw new Error("Case Actor missing");
   const caseActor = env.CASE.getByName(registry.name);
-  // The thread shows the answer before the Connector's receipt settles it in
-  // the Case. On a slow machine the seed below found no settled answer yet
-  // (CI run 45147079820).
   await expect
     .poll(() => runInDurableObject(caseActor, readOutputs), { timeout: 30_000 })
     .toEqual([{ outputId: expect.any(String), kind: "settled", reason: null }]);
 
-  // The fault: an answer from a day ago that is still pending.
   await runInDurableObject(caseActor, seedStalePendingOutput);
   expect(await runInDurableObject(caseActor, readOutputs)).toEqual([
     { outputId: STALE_OUTPUT, kind: "pending", reason: null },
     { outputId: expect.any(String), kind: "settled", reason: null },
   ]);
 
-  // The census of Actor states counts it (Refactor 15, S5).
   expect(await pendingOutputCount()).toBe(1);
 
   await runArmedAlarm(caseActor);
@@ -95,10 +80,6 @@ async function undeliveredOutputJourney(test: TestContext): Promise<void> {
   Object.assign(test.task.meta, { caseUndeliveredOutput: { outputs } });
 }
 
-/**
- * Copies the settled answer as a second answer that is still pending, and
- * dates the journal entry that both name one day and one minute back.
- */
 function seedStalePendingOutput(
   _actor: unknown,
   state: DurableObjectState,
@@ -142,7 +123,6 @@ function readOutputs(
     .toArray();
 }
 
-/** The pending Case outputs that the admin census route counts. */
 async function pendingOutputCount(): Promise<number> {
   const response = await exports.default.fetch(
     new Request("https://localhost/v1/admin/machine-census", {

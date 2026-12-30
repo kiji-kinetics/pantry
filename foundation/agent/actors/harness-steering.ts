@@ -12,28 +12,12 @@ import {
   parseJsonOrNull,
 } from "@kiji-kinetics/std";
 
-/**
- * The steering inputs of a Session's turns (Plan 71). A steering input is a
- * message from the turn's requester that joins the running turn. The Session
- * admits it here before the harness sees it, and the history authority
- * accepts a later user input of a turn only when it names an admitted
- * steering input with the same content. When the turn ends, the Session
- * journals each placed input in the Case, so the Case records only the
- * messages that reached a turn.
- *
- * States: `admitted` (recorded, not yet with the harness), `queued` (the
- * harness holds it for the next boundary), `placed` (in the transcript), and
- * `withdrawn` (the turn ended first; the surface runs it as the next turn).
- */
-/** The longest steering text: the limit of a Portal chat message. */
 export const MAX_STEERING_TEXT_CHARS = 8_000;
 
-/** Who sends a steering input: a Portal user, or a person in a Slack thread. */
 export type SteeringRequester =
   | Readonly<{ kind: "user"; userId: string; personId?: never }>
   | Readonly<{ kind: "person"; personId: string; userId?: never }>;
 
-/** Only the turn's own requester may steer it. */
 export function steeringRequesterMatches(
   authority: RequestAuthority,
   requester: SteeringRequester,
@@ -54,7 +38,6 @@ export function steeringRequesterMatches(
   }
 }
 
-/** A steering message has text and links, and no files. */
 export function steeringMessageHasNoFiles(message: UserMessage): boolean {
   return (
     isRecord(message) &&
@@ -67,11 +50,6 @@ function isTextOrLinkPart(part: UserMessagePart): boolean {
   return isRecord(part) && (part.kind === "text" || part.kind === "link");
 }
 
-/**
- * The journal entry of the trigger that started a turn. A Portal turn
- * (`turn_trigger_…`) and a Slack turn (`turn_ingress_slack_…`) name their
- * triggers from the turn id. Other turns cannot be steered.
- */
 export function turnTriggerEntryId(turnId: string): string | null {
   if (turnId.startsWith("turn_trigger_"))
     return `trigger:${turnId.slice("turn_".length)}`;
@@ -126,10 +104,6 @@ export function createSessionTurnSteeringSchema(sql: SqlStorage): void {
   );
 }
 
-/**
- * Record a steering input, or return the input that the same request
- * admitted before. A different input under a known request id is a conflict.
- */
 export function admitSteeringInput(
   sql: SqlStorage,
   input: Readonly<{
@@ -224,7 +198,6 @@ export function readSteeringInputByRequest(
   );
 }
 
-/** The inputs of a turn that the harness has not placed yet. */
 export function unplacedSteeringInputs(
   sql: SqlStorage,
   sessionId: string,
@@ -289,16 +262,6 @@ export function markSteeringInputWithdrawn(
   );
 }
 
-/**
- * The state of a steering input as a surface must see it. An input that is
- * still `admitted` or `queued` after its turn has ended can no longer be
- * placed, whatever ended the turn: a failure, a cancel, a process loss that
- * the recovery quarantined, or a recovery that cancelled it. Only a live
- * runtime's close withdraws inputs, so the read withdraws them here. A turn
- * that can still place an input holds the Session's harness lease: the live
- * turn, or a turn that a process lost and that the recovery resumes with a
- * fresh lease. Every turn end deletes that lease.
- */
 export function settledSteeringInput(
   sql: SqlStorage,
   input: SteeringInput,
@@ -320,7 +283,6 @@ export function settledSteeringInput(
   return { ...input, state: "withdrawn" };
 }
 
-/** A placed input of a turn that the Case has not journaled yet. */
 type SteeringInputToJournal = Readonly<{
   inputId: string;
   inputRef: AcceptedInputRef;
@@ -356,7 +318,6 @@ export function steeringInputsToJournal(
     const inputRef = parseJsonOrNull(row.input_ref_json);
     const message = parseJsonOrNull(row.case_message_json);
     if (!isRecord(inputRef) || !isRecord(message)) continue;
-    // The row was written from these types; the casts only restore them.
     inputs.push({
       inputId: row.input_id,
       inputRef: inputRef as AcceptedInputRef,
@@ -383,10 +344,6 @@ export function markSteeringInputJournaled(
   );
 }
 
-/**
- * Whether a later user input of a turn is a steering input that the harness
- * queued or placed, with the content that the Session admitted.
- */
 export function steeringInputAccepts(
   sql: SqlStorage,
   input: Readonly<{
@@ -427,7 +384,6 @@ function parseSteeringInputRow(
     !isSteeringInputState(row.state)
   )
     return null;
-  // The row was written from these types; the generic casts only restore them.
   return {
     sessionId: row.session_id,
     turnId: row.turn_id,

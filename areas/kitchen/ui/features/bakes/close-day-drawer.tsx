@@ -29,25 +29,13 @@ import {
 type Text = BakesText["sellOuts"];
 type OpenDay = Extract<ShopDayView, { state: "open" }>;
 
-/**
- * Close the day (KIT-05, Plan 110 phase 2), one flat sheet in three steps.
- * Leftovers: each product with pieces left on the counter is discarded as
- * waste or kept for tomorrow. Cash: the person counts the drawer and gives
- * the cash paid from it and the float for tomorrow; the sheet shows the
- * cash that the drawer should hold and the difference. Summary: the sales,
- * the refunds and how customers paid. **Close the day** keeps the day in the
- * engine, and the Books post it. The Bakes page and the Register open it.
- */
 export function CloseDayDrawer(
   props: Readonly<{
     organisationId: string;
-    /** The counter stock of the page; null when the sheet reads it itself. */
     board: BakeBoard | null;
     open: boolean;
     close: () => void;
-    /** After a discard or a close, for the views behind the sheet. */
     changed: () => Promise<void>;
-    /** The Hours & roster page, when the shop has no hours yet. */
     hoursHref: string | null;
   }>,
 ): React.ReactNode {
@@ -89,7 +77,6 @@ export function CloseDayDrawer(
   );
 }
 
-/** The leftovers of a sheet that the Register opens: it reads the counter. */
 function ReadLeftovers(
   props: Readonly<{
     organisationId: string;
@@ -123,7 +110,6 @@ function ReadLeftovers(
   );
 }
 
-/** Discard or keep each product that is left on the counter (Plan 106). */
 function Leftovers(
   props: Readonly<{
     organisationId: string;
@@ -215,7 +201,6 @@ function Leftovers(
   );
 }
 
-/** The cash step and the summary step of the day that is open now. */
 function Day(
   props: Readonly<{
     organisationId: string;
@@ -233,7 +218,6 @@ function Day(
   const { read: loaded, reload } = useLatestRead(read);
   if (loaded.kind === "loading")
     return <p className="bakes-close-day-intro">{text.loading}</p>;
-  // The Platform's reason, such as a shop that sells nothing yet.
   if (loaded.kind === "failed")
     return (
       <p className="bakes-close-day-error" role="alert">
@@ -387,8 +371,6 @@ function CashAndSummary(
               businessDate: day.summary.businessDate,
             })
             .then((outcome) => {
-              // A sale since the read: read the day again, and the person
-              // counts with the new figure.
               if (outcome.kind === "failed" && shopDayChanged(outcome.error))
                 void props.reload();
             });
@@ -431,7 +413,6 @@ function CashField(
   );
 }
 
-/** The sales by channel and rate, the refunds and how customers paid. */
 function Summary(
   props: Readonly<{ summary: OpenDay["summary"]; text: Text }>,
 ): React.ReactNode {
@@ -536,7 +517,6 @@ function differenceText(text: Text, minor: number, currency: string): string {
   return minor < 0 ? text.short(amount) : text.over(amount);
 }
 
-/** The digits after the point of a currency: 0 for yen, 2 for dollars. */
 function fractionDigits(currency: string): number {
   return (
     new Intl.NumberFormat("en", {
@@ -546,11 +526,6 @@ function fractionDigits(currency: string): number {
   );
 }
 
-/**
- * The minor units of an amount that a person typed, or null when it is not
- * one. Full-width digits of a Japanese input method count, and a comma or
- * a currency sign is ignored.
- */
 function minorOf(typed: string, currency: string): number | null {
   const text = typedCellText(typed).replace(/[,\s¥円$]/gu, "");
   const digits = fractionDigits(currency);
@@ -561,7 +536,6 @@ function minorOf(typed: string, currency: string): number | null {
   return Number(match[1]) * 10 ** digits + Number(fraction || "0");
 }
 
-/** An amount in minor units as a person types it, with no sign. */
 function majorText(minor: number, currency: string): string {
   const digits = fractionDigits(currency);
   return digits === 0 ? String(minor) : (minor / 10 ** digits).toFixed(digits);

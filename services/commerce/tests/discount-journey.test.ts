@@ -1,10 +1,3 @@
-// Plan 76A step 7: an automatic 300 yen off tea and a code WELCOME10 (10% off
-// the order, one use per customer, two uses in all). A signed-in buyer gets
-// both, with tax on the discounted amounts; the same buyer cannot use the
-// code again; a guest takes the last use and the next guest is refused. A
-// refund of one line gives back its discounted amount, not its list price.
-// Set DISCOUNT_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
 import type {
   CreateCommerceDiscountV1,
   CommerceAdminClient,
@@ -39,7 +32,6 @@ const CART = [
   catalogLine("variant_gift_box"),
 ];
 
-/** The quote of a refresh that the engine took. */
 function quotedOf(answer: Awaited<ReturnType<Buyer["refreshCodes"]>>) {
   if (answer === undefined || !("quote" in answer))
     throw new Error(`Refused: ${JSON.stringify(answer)}`);
@@ -85,7 +77,6 @@ async function discountsAtCheckout(): Promise<void> {
       },
       { usageLimit: 2, oncePerCustomer: true },
     );
-    // A code names one discount.
     expect(
       await staff.create(
         "discount_again",
@@ -98,13 +89,10 @@ async function discountsAtCheckout(): Promise<void> {
       ),
     ).toMatchObject(rejectedWith({ field: "discount.code.taken" }));
 
-    // Ana signs in and enters the code in lower case.
     const anaAccess = await signIn(buyer, emails, "ana@example.test");
     const ana = await Buyer.signedIn(buyer, "ana", anaAccess);
     ana.discountCodes = ["welcome10"];
     const quoted = await ana.quote(CART);
-    // Tea: 2,400 less 300 first, then both lines less 10% of 4,600 (460),
-    // spread 210 and 250. Tax is 10% of the 4,140 that is paid.
     expect(
       quoted.quote.lines.map((line) =>
         line.kind === "order_balance"
@@ -140,7 +128,6 @@ async function discountsAtCheckout(): Promise<void> {
       ["GIFT-BOX", 250],
     ]);
 
-    // Ana cannot use the code a second time; an unknown code is refused.
     const again = await Buyer.signedIn(buyer, "ana_again", anaAccess);
     again.discountCodes = ["WELCOME10"];
     await again.fillCart([catalogLine("variant_gift_box")]);
@@ -152,7 +139,6 @@ async function discountsAtCheckout(): Promise<void> {
       field: "discount.code.unknown",
     });
 
-    // Without the code, Ana still gets the automatic tea discount.
     again.discountCodes = [];
     const automaticOnly = await again.quote([
       catalogLine("variant_tea_small_sencha"),
@@ -162,7 +148,6 @@ async function discountsAtCheckout(): Promise<void> {
       discount: jpy(300),
     });
 
-    // Bo takes the last use; Cy is refused.
     const bo = await Buyer.start(buyer, "bo");
     bo.discountCodes = ["WELCOME10"];
     await bo.buyLines([catalogLine("variant_gift_box")]);
@@ -180,8 +165,6 @@ async function discountsAtCheckout(): Promise<void> {
       ["discount_welcome", 2],
     ]);
 
-    // Eli is a new guest who opens the shop in two tabs. The first tab holds
-    // Eli's one use of the code, so the second tab cannot hold another.
     await staff.create(
       "discount_first_order",
       "First order",
@@ -202,14 +185,10 @@ async function discountsAtCheckout(): Promise<void> {
       field: "discount.code.used",
     });
     await eli.pay(firstTab);
-    // Another guest still has a use.
     const fay = await Buyer.start(buyer, "fay");
     fay.discountCodes = ["FIRST"];
     await fay.buyLines([catalogLine("variant_gift_box")]);
 
-    // Gus enters a code when the price is there already. The refresh takes
-    // the codes that it names; one that names none keeps what the quote has.
-    // A refused code leaves the quote as it was, and Gus has one use as well.
     await staff.create(
       "discount_late",
       "At the payment",
@@ -243,7 +222,6 @@ async function discountsAtCheckout(): Promise<void> {
     );
     expect(freed.quote.totals.discount).toEqual(jpy(250));
 
-    // A refund of the gift line gives back what Ana paid for it, not more.
     const gift = order.lineItems.find((line) => line.sku === "GIFT-BOX");
     if (gift === undefined) throw new Error("Ana's order has no gift line");
     expect(

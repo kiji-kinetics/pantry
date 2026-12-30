@@ -20,11 +20,6 @@ import {
   isNumericCommerceValue,
 } from "./presentation";
 
-/**
- * The table column for one attribute of a page of commerce records. Money in
- * one currency sorts and sums by its amount; a time sorts by when it was, not
- * by its text; any other number only displays.
- */
 export function commerceEntityAttributeColumn(
   entities: readonly CommerceEntity[],
   attributeId: string,
@@ -69,12 +64,6 @@ export function commerceEntityAttributeColumn(
   };
 }
 
-/**
- * The attributes present on a page, in the order that the records declare
- * them, with the state (`lifecycle`) last: a row reads from its facts to the
- * state that it is in, whatever order a source lists them in. The parts of a
- * gift have no column of their own: the Gift column says them.
- */
 export function entityTableAttributeIds(
   entities: readonly CommerceEntity[],
 ): readonly string[] {
@@ -101,27 +90,19 @@ export function findEntityAttribute(
   return undefined;
 }
 
-/** The mark of a gift order (Plan 190): `true`, absent when not a gift. */
 const ORDER_GIFT_ATTRIBUTE = "gift";
-/** The card message, the code of the noshi words and the noshi name. */
 const ORDER_GIFT_PARTS: ReadonlySet<string> = new Set([
   "gift_message",
   "gift_noshi",
   "gift_noshi_name",
 ]);
 
-/** True for the mark of a gift and for each of its parts. */
 export function isOrderGiftAttribute(attributeId: string): boolean {
   return (
     attributeId === ORDER_GIFT_ATTRIBUTE || ORDER_GIFT_PARTS.has(attributeId)
   );
 }
 
-/**
- * The gift of an order record, or null when the order is not a gift. A record
- * does not say how the order reaches the buyer, so the place of the noshi is
- * absent; the packing slip read has it.
- */
 export function orderGiftOfEntity(
   entity: CommerceEntity,
 ): OrderGiftFacts | null {
@@ -129,7 +110,6 @@ export function orderGiftOfEntity(
     return null;
   const code = entityText(entity, "gift_noshi");
   const known = NOSHI_OMOTEGAKI.find((candidate) => candidate === code);
-  // A code that this page does not know yet shows as it is.
   const words =
     known === undefined
       ? { ja: code ?? "", en: code ?? "" }
@@ -158,7 +138,6 @@ function entityText(
     : null;
 }
 
-/** "御歳暮 · 田中", "Card message" or "Wrapping only"; null: not a gift. */
 function orderGiftCell(entity: CommerceEntity): string | null {
   const gift = orderGiftOfEntity(entity);
   return gift === null ? null : orderGiftSummary(gift, portalLanguage());
@@ -168,10 +147,8 @@ function renderOrderGiftCell(entity: CommerceEntity): React.ReactNode {
   return orderGiftCell(entity) ?? COMMERCE_VALUE_ABSENT;
 }
 
-/** Narrow columns for short values, so a five-column table fits 920 pixels. */
 function columnWidth(value: AttributeValue | undefined): number {
   switch (value?.kind) {
-    // "Dec 23, 2026, 12:10 PM" on one line.
     case "timestamp":
       return 200;
     case "money":
@@ -189,7 +166,6 @@ function entityAttributeValues(
   return attribute === undefined ? [] : [attribute.value];
 }
 
-/** The currency of a money column, or null when it holds other values or mixes currencies. */
 function singleCurrency(values: readonly AttributeValue[]): string | null {
   let currency: string | null = null;
   for (const value of values) {

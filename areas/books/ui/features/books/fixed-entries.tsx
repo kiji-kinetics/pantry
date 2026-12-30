@@ -34,15 +34,6 @@ import { addFixedEntry, endFixedEntry, readFixedEntries } from "./requests";
 import { accountName } from "./entry-draft";
 import { SectionBody } from "./section-body";
 
-/*
- * The fixed entries of the books (Plan 110 phase 6), under the trial balance
- * of the Accounts sheet: the contracts that the books post each month. An
- * admin adds one in a dialog (rent, insurance, a subscription, or a loan with
- * the CSV of its repayment schedule) and ends one from a month on. "Post the
- * fixed entries" in the month view puts a month that has ended in the books.
- * The demo shows the list with no control that writes.
- */
-
 const ADD = "add";
 const END = "end";
 
@@ -57,7 +48,6 @@ type Form = Readonly<{
   endMonth: string;
   contract: File | null;
   scheduleCsv: string | null;
-  /** The sub-account of the bank account that pays; "" for none. */
   bank: string;
 }>;
 
@@ -80,10 +70,6 @@ function emptyForm(timeZone: string): Form {
 const WHOLE = /^[0-9]{1,12}$/u;
 const T_NUMBER = /^T[0-9]{13}$/u;
 
-/**
- * The request of the form, or null while a field is missing or wrong. A
- * shop with two or more bank accounts names the one that pays.
- */
 function requestOf(form: Form, banks: number): BooksFixedEntryRequest | null {
   const loan = form.kind === "loan";
   const amount = form.amount.replaceAll(",", "").trim();
@@ -118,9 +104,7 @@ export function FixedEntries(
   props: Readonly<{
     organisationId: string;
     view: SetUpBooks;
-    /** Whether the controls that write show (not in the demo). */
     live: boolean;
-    /** A count that grows with each change of the books: read again. */
     changes: number;
   }>,
 ): React.ReactNode {
@@ -172,8 +156,6 @@ export function FixedEntries(
 
   const entries =
     list.read.kind === "ready" ? list.read.value.fixedEntries : [];
-  // Each cell has the key of its fixed entry and column, the same on each
-  // screen, for the other people (Plan 111).
   const fixedCell = (
     row: LedgerFixedEntry,
     index: number,

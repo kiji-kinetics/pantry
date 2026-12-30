@@ -1,9 +1,3 @@
-// A shop answers its mail on its own AI account (INB-01, FND-04): OpenAI,
-// Anthropic or Gemini API key, ChatGPT sign-in, or Claude sign-in via Pi.
-// Before new mail goes to a provider, the mailbox setup names the model and
-// recipients and an owner or admin confirms it. Each change of the provider
-// asks again, and the mail that waited gets its draft from the provider that
-// the owner confirmed. Kiji AI gets no mail of a shop that uses its own account.
 import { expect, it, type TestContext } from "vitest";
 import { http, HttpResponse } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
@@ -47,7 +41,6 @@ const ANTHROPIC_KEY = "sk-ant-api03-e2e-mailbox-own-key-0001";
 const GEMINI_KEY = "AIzaE2EMailboxOwnKeyJourney000000000001";
 const CLAUDE_OAUTH_TOKEN = "sk-ant-oat01-e2e-mailbox-claude-0001";
 
-/** Each API-key account, with what its setup shows before the owner confirms. */
 const KEY_ACCOUNTS = [
   {
     source: "organisation_openai_api_key",
@@ -147,7 +140,6 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
     gemini.answers.push(() => geminiParts(replyTurnStep("google", index)));
   signIn.answer = (_request, index) => replyTurnStep("chatgpt_signin", index);
 
-  /** The requests that each provider got, as text. */
   const received = () => ({
     openai: openai.modelRequests.map(({ body }) => JSON.stringify(body)),
     anthropic: anthropic.requests.map((body) => JSON.stringify(body)),
@@ -186,8 +178,6 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
       ),
     ).toMatchObject({ status: 200 });
 
-  // 1. The shop uses its own OpenAI key. The mailbox does not turn on before
-  //    the owner confirms OpenAI, and it does with the confirmation.
   const [first] = KEY_ACCOUNTS;
   await useAccount({ selection: { kind: first.source }, apiKey: first.apiKey });
   await expect(turnOn(null)).rejects.toThrow();
@@ -213,10 +203,6 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   await finishReplyTurns(connector);
   expect(drafts(gmail)).toEqual([draftOf("openai")]);
 
-  // 2. The owner moves the shop to its Anthropic key, then to its Gemini key.
-  //    Each time the setup asks to confirm the new provider, and new mail
-  //    waits: the provider gets none of it. A viewer cannot confirm. The owner
-  //    does, and the mail that waited gets its draft from the new provider.
   for (const { source, apiKey, label, review } of KEY_ACCOUNTS.slice(1)) {
     await useAccount({ selection: { kind: source }, apiKey });
     const setup = await plan();
@@ -237,8 +223,6 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
     expect(drafts(gmail)).toEqual([...waiting, draftOf(label)]);
   }
 
-  // 3. The shop moves to a ChatGPT sign-in. Setup asks to confirm OpenAI,
-  //    mail waits until the owner confirms, and then ChatGPT drafts the reply.
   signIn.install();
   await signInWithChatGpt(signIn, {
     organisationId,
@@ -272,9 +256,6 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   await finishReplyTurns(connector);
   expect(drafts(gmail)).toEqual([...beforeChatGpt, draftOf("chatgpt_signin")]);
 
-  // 4. The shop moves to a Claude subscription sign-in (via Pi). Setup asks
-  //    to confirm Anthropic, D1 stores the organisation_oauth acceptance, and
-  //    Claude drafts the reply.
   const claudeUrl = `/v1/control/organisations/${organisationId}/inference/claude`;
   const started = await sendAs(owner, claudeUrl, { kind: "start" });
   expect(started.status).toBe(200);
@@ -321,8 +302,6 @@ async function ownKeyMailJourney({ task }: TestContext): Promise<void> {
   await finishReplyTurns(connector);
   expect(drafts(gmail)).toEqual([...beforeClaude, draftOf("claude_oauth")]);
 
-  // 5. Each provider got the customer's text of its own turn. Kiji AI got
-  //    no request.
   const requests = received();
   for (const provider of [
     "openai",
@@ -357,7 +336,6 @@ function draftOf(provider: string): string {
   return `We added ten cases of butter (${provider}).`;
 }
 
-/** One reply turn of a provider: read the Case, draft the reply, stop. */
 function replyTurnStep(provider: string, index: number): ChatGptAnswer {
   switch (index) {
     case 0:
@@ -385,7 +363,6 @@ function geminiParts(answer: ChatGptAnswer): readonly unknown[] {
     : [{ functionCall: { name: answer.name, args: answer.arguments } }];
 }
 
-/** The text of each draft that waits in Gmail, in the order of creation. */
 function drafts(gmail: FakeGmailMailbox): string[] {
   return [...gmail.drafts.values()].map(({ raw }) => draftBody(raw).trim());
 }

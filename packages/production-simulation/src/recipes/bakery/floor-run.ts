@@ -1,8 +1,3 @@
-// The floor shift as a run of the engine. The engine decides each start, each
-// baker and each bake cycle. This module shows that run in the shape that the
-// floor views read (`Run`): tasks, waits, oven cycles and checkpoints. The
-// wait reasons come from the rules that the schedule planner also uses
-// (`schedule-rules.ts`); a rule here decides no start.
 import type { Settings, StationId } from "@kiji-kinetics/bakery-model/bakery";
 import { assertNever } from "@kiji-kinetics/std";
 import { admitScenario, type AdmissionProblem } from "../../admission.ts";
@@ -66,7 +61,6 @@ export type FloorRunError =
       problems: readonly AdmissionProblem[];
     }>
   | Readonly<{ code: "engine_refused"; error: EngineError }>
-  /** The engine run and the floor rules disagree; the view shows neither. */
   | Readonly<{
       code: "view_mismatch";
       time: number;
@@ -74,7 +68,6 @@ export type FloorRunError =
       detail: string;
     }>;
 
-/** A floor run and the moments at which a view of it changes. */
 type FloorRun = Readonly<{
   run: Run;
   steps: readonly SimulationStep[];
@@ -88,7 +81,6 @@ const FLOOR_IDENTITY = {
   parent: null,
 } as const;
 
-/** Runs the floor shift on the engine and returns the view of that run. */
 export async function floorRun(
   input: FinancierRunInput,
 ): Promise<Result<FloorRun, FloorRunError>> {
@@ -103,7 +95,6 @@ export async function floorRun(
   );
 }
 
-/** Runs the floor shift of `settings` on `layout`; null is the built-in one. */
 export async function floorShiftRun(
   settings: Settings,
   variant: ScheduleVariant,
@@ -112,10 +103,6 @@ export async function floorShiftRun(
   return runOf(await floorRun(resolveFinancierRun(settings, variant, layout)));
 }
 
-/**
- * The input of a floor run. A run carries its whole input, so an undo entry
- * or a pinned comparison keeps this value and not the run.
- */
 export function floorRunInput(run: Run): FinancierRunInput {
   if (run.source !== "financier")
     throw new Error("Only a floor run has a floor input");
@@ -137,7 +124,6 @@ export function floorRunInput(run: Run): FinancierRunInput {
   };
 }
 
-/** Runs a floor input again, for example from an undo entry. */
 export async function rerunFloor(
   input: FinancierRunInput,
 ): Promise<Result<Run, FloorRunError>> {
@@ -150,7 +136,6 @@ function runOf(
   return result.ok ? ok(result.value.run) : result;
 }
 
-/** A floor run error as one English sentence for a notice. */
 export function floorRunErrorText(error: FloorRunError): string {
   switch (error.code) {
     case "scenario_not_admitted":
@@ -164,7 +149,6 @@ export function floorRunErrorText(error: FloorRunError): string {
   }
 }
 
-/** What the engine recorded for one task, in seconds. */
 type TaskRecord = {
   started: number;
   completed: number | null;
@@ -234,10 +218,6 @@ function isAttended(step: Step): boolean {
   return step.kind === "transfer" || (step.kind === "process" && step.attended);
 }
 
-/**
- * Shows a finished engine run as a floor run. It walks the same moments as the
- * schedule planner, so that a wait has the same parts and the same reason.
- */
 export function floorView(
   input: FinancierRunInput,
   engine: RunState,
@@ -528,7 +508,6 @@ export function floorView(
   }
 }
 
-/** The view must end as the engine run ended. */
 function settled(
   run: Run,
   steps: readonly SimulationStep[],

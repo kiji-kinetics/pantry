@@ -49,14 +49,8 @@ import { fixtureDatabase } from "./organisation-database";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
-/** The Connector Actor of a mailbox. */
 export type MailboxConnector = DurableObjectStub<ConnectorDO>;
 
-/**
- * A Gmail mailbox as the connection leaves it: the account, its credential,
- * the mailbox resource and the mailbox record. No agent, no grant, no policy.
- * `label` names the Google account and the tokens of the journey.
- */
 export async function connectGmailMailbox(
   organisationId: OrganisationId,
   owner: Pick<Member, "userId">,
@@ -64,7 +58,6 @@ export async function connectGmailMailbox(
     label: string;
     address: string;
     capabilities?: readonly string[];
-    /** When the stored access token ends. A past time makes a read refresh it. */
     accessExpiresAt?: number;
   }>,
 ): Promise<IntegrationAccountId> {
@@ -154,11 +147,6 @@ export async function connectGmailMailbox(
   return account.value;
 }
 
-/**
- * The Portal's mailbox setup transport, with the session of one person. A
- * refused read or change throws, as the Portal's control client does.
- * `made` hears each change that succeeded.
- */
 export function portalSetupTransport(
   person: Member,
   made: (path: string, body: unknown) => void = () => {},
@@ -182,7 +170,6 @@ export function portalSetupTransport(
   };
 }
 
-/** One press of the setup action with the Portal's own runner. */
 export async function setUpMailbox(
   person: Member,
   organisationId: OrganisationId,
@@ -197,7 +184,6 @@ export async function setUpMailbox(
   expect(plan.next).toBeNull();
 }
 
-/** One POST of one person, with its own idempotency key unless one is given. */
 export async function sendAs(
   person: Member,
   path: string,
@@ -214,7 +200,6 @@ export async function sendAs(
   return { status: response.status, body: await response.json() };
 }
 
-/** The Organisation and the account of a mailbox path of the control API. */
 function mailboxOfPath(
   mailboxPath: string,
 ): Readonly<{ organisationId: string; accountId: string }> {
@@ -226,12 +211,6 @@ function mailboxOfPath(
   return { organisationId, accountId };
 }
 
-/**
- * A person asks Gmail for the new mail of a mailbox now, as Check now does in
- * the Inbox (the operation `agent_mailbox.check`). The answer has the form
- * that the Inbox reads: scheduled with its time, or observed. A refusal is
- * the answer of the operation.
- */
 export async function checkMailbox(
   person: Member,
   mailboxPath: string,
@@ -256,7 +235,6 @@ export async function checkMailbox(
   };
 }
 
-/** A person presses Resume on a paused mailbox (`agent_mailbox.resume`). */
 export function resumeMailbox(
   person: Member,
   mailboxPath: string,
@@ -268,7 +246,6 @@ export function resumeMailbox(
   });
 }
 
-/** A person turns the agent of a mailbox off (`agent_mailbox.turn_off`). */
 export function turnOffMailbox(
   person: Member,
   mailboxPath: string,
@@ -279,7 +256,6 @@ export function turnOffMailbox(
   });
 }
 
-/** The active Connector Actor of one mailbox account. */
 export async function mailboxConnector(
   organisationId: OrganisationId,
   account: IntegrationAccountId,
@@ -297,14 +273,12 @@ export async function mailboxConnector(
   return connector.value;
 }
 
-/** The mail runtime that a mailbox's Connector stores. */
 export async function mailRuntime(connector: MailboxConnector) {
   const stored = await runInDurableObject(connector, readRuntime);
   if (stored === null) throw new Error("The mailbox has no mail runtime");
   return stored;
 }
 
-/** Where the Connector's mail processing stands. */
 export async function mailProcessing(
   connector: MailboxConnector,
 ): Promise<EmailProcessingState> {
@@ -315,7 +289,6 @@ function readRuntime(_actor: unknown, state: DurableObjectState) {
   return readEmailRuntime(state.storage.sql);
 }
 
-/** The Connector's own evaluation, on a clock at the given time. */
 export async function evaluateAt(
   organisationId: OrganisationId,
   now: number,
@@ -331,7 +304,6 @@ export async function evaluateAt(
   });
 }
 
-/** The time of the evaluation that a check scheduled. */
 export function scheduledAt(
   checked: Readonly<{ status: number; body: unknown }>,
 ): number {
@@ -346,7 +318,6 @@ export function scheduledAt(
   return body.at;
 }
 
-/** The Case of each mail that the Connector gave a reply turn. */
 export function readReplyTurns(_actor: unknown, state: DurableObjectState) {
   return state.storage.sql
     .exec<{ messageId: string; caseId: string }>(
@@ -356,7 +327,6 @@ export function readReplyTurns(_actor: unknown, state: DurableObjectState) {
     .toArray();
 }
 
-/** How many self-tests of its mailboxes the Organisation holds. */
 export async function selfTestCount(
   organisationId: OrganisationId,
 ): Promise<number> {
@@ -369,7 +339,6 @@ export async function selfTestCount(
   return row?.total ?? 0;
 }
 
-/** The text of a base64url raw message, as Gmail takes it. */
 export function decodeRaw(encoded: string): string {
   return new TextDecoder().decode(
     decodeBase64(encoded.replaceAll("-", "+").replaceAll("_", "/")) ??
@@ -377,7 +346,6 @@ export function decodeRaw(encoded: string): string {
   );
 }
 
-/** One header of a raw message, or null when it has none. */
 export function header(encoded: string, name: string): string | null {
   const head = decodeRaw(encoded).split("\r\n\r\n")[0] ?? "";
   return (
@@ -388,7 +356,6 @@ export function header(encoded: string, name: string): string | null {
   );
 }
 
-/** The decoded body of a raw message whose body is base64. */
 export function draftBody(encoded: string): string {
   return new TextDecoder().decode(
     decodeBase64(
@@ -397,10 +364,6 @@ export function draftBody(encoded: string): string {
   );
 }
 
-/**
- * The ID token of Google's token answer for one account. Pantry checks its
- * claims only, because the answer comes over its own TLS request.
- */
 export function googleIdToken(subject: string, email: string): string {
   const now = Math.floor(Date.now() / 1_000);
   return [
@@ -424,11 +387,6 @@ function base64UrlJson(value: unknown): string {
     .replace(/=+$/u, "");
 }
 
-/**
- * The owner accepts the data terms of the workspace's reviewed model for
- * new mail, as the checkbox beside Turn on does. The product's own consent
- * writes the record.
- */
 export async function acceptMailboxModel(
   organisationId: OrganisationId,
   owner: Pick<Member, "userId">,
@@ -440,10 +398,6 @@ export async function acceptMailboxModel(
   });
 }
 
-/**
- * Makes the Connector's held reply turns due now and runs one alarm of the
- * Connector to its end.
- */
 export async function runDueMailWork(
   connector: MailboxConnector,
 ): Promise<void> {
@@ -455,17 +409,13 @@ export async function runDueMailWork(
   await runAlarmHandler(connector);
 }
 
-/** The one kind of mail that arrives in a fake Gmail mailbox. */
 export type FakeGmailMail = Readonly<{
-  /** The mailbox's own address. */
   address: string;
-  /** The address of the person who writes each arriving mail. */
   sender: string;
   subject: string;
   text: string;
 }>;
 
-/** A file of an arriving mail, as Gmail serves it by its attachment id. */
 type FakeGmailAttachment = Readonly<{
   attachmentId: string;
   filename: string;
@@ -473,21 +423,12 @@ type FakeGmailAttachment = Readonly<{
   bytes: Uint8Array;
 }>;
 
-/** What one arriving mail has of its own: another sender, or files. */
 export type FakeGmailArrival = Readonly<{
   sender?: string;
   attachments?: readonly FakeGmailAttachment[];
-  /** The sender's Date header; Gmail's own time of receipt stays now. */
   date?: string;
 }>;
 
-/**
- * Gmail for one mailbox: its Inbox history, its messages and its drafts.
- * Each arriving mail comes from the same sender with the same text, unless
- * the arrival names another sender or carries files. A call that the fake
- * does not serve is recorded in `unexpected`; each read of a file is
- * recorded in `attachmentReads`.
- */
 export class FakeGmailMailbox {
   historyId = 1000;
   arrivals: {
@@ -508,7 +449,6 @@ export class FakeGmailMailbox {
     this.arrivals.push({ id, threadId, historyId: this.historyId, mail });
   }
 
-  /** One arrived mail as Gmail gives it. */
   private message(arrival: (typeof this.arrivals)[number]) {
     const headers = [
       { name: "From", value: arrival.mail.sender ?? this.mail.sender },
@@ -720,10 +660,6 @@ export class FakeGmailMailbox {
   }
 }
 
-/**
- * One model answer in a mailbox agent's reply turn, by the count of tool
- * results so far: read the Case, draft `body` for approval, then stop.
- */
 export function draftReplyTurn(results: number, body: string): Response {
   if (results === 0)
     return openRouterToolCall("read_email_case", {}, "reply_case");
@@ -736,10 +672,6 @@ export function draftReplyTurn(results: number, body: string): Response {
     : openRouterText("Prepared for review.", "reply_done");
 }
 
-/**
- * New mail arrives in Gmail, the owner checks the mailbox, and the
- * Connector's evaluation runs at the time that the check scheduled.
- */
 export async function arriveAndEvaluate(
   gmail: FakeGmailMailbox,
   owner: Member,
@@ -756,7 +688,6 @@ export async function arriveAndEvaluate(
   );
 }
 
-/** Runs the Connector's due work until no reply turn waits. */
 export async function finishReplyTurns(
   connector: MailboxConnector,
 ): Promise<void> {
@@ -771,14 +702,12 @@ export async function finishReplyTurns(
     .toBe(0);
 }
 
-/** The review that a setup plan asks a person to accept. */
 export function reviewOf(plan: MailboxSetupPlan | null): MailboxModelReview {
   if (plan === null || plan.model.kind !== "consent_needed")
     throw new Error(`No review to accept: ${JSON.stringify(plan?.model)}`);
   return plan.model.review;
 }
 
-/** The mailbox setup plan as a person reads it in the Portal. */
 export async function readPlan(
   person: Member,
   path: string,
@@ -794,10 +723,6 @@ export async function readPlan(
   };
 }
 
-/**
- * The mailbox agent: each reply turn reads its Case and drafts `draft`. It
- * keeps the model that each request named.
- */
 export class DraftingAgent {
   replyTurns = 0;
   readonly models: unknown[] = [];

@@ -146,7 +146,6 @@ async function whatsappGoalJourney(context: TestContext): Promise<void> {
       "WA_PRIVATE_REPLY",
     );
     await evictDurableObject(session);
-    // The alarm is due within a second, so the runtime can run it first.
     await runAlarmHandler(session);
     expect(await owner.readGoal(identity)).toEqual(goal);
     if (phase === "timeout") {
@@ -555,7 +554,6 @@ async function whatsappPlacementJourney({ task }: TestContext): Promise<void> {
     fixtureDatabase(),
   );
   if (!frozen.ok) throw new Error(frozen.error.code);
-  // Relocation freezes the source database's copy too.
   expect(
     await freezeRegionalOrganisationPlacement(fixtureDatabase(), frozen.value),
   ).toMatchObject({ ok: true });

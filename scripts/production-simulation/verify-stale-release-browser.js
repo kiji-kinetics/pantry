@@ -1,28 +1,6 @@
-// A Portal tab stays open while a release replaces the Portal's code files.
-// The tab then opens a page that it did not open before. The person must see
-// the page, not the error page "Something went wrong": the tab reloads into
-// the new release (surfaces/portal/ui/stale-release.ts).
-//
-// It runs on the built Portal, served by serve-portal-assets.mjs, whose
-// `POST /__release` is the release. The pages are those of the demo, so no
-// backend runs. Each case has its own browser context: its own session
-// storage and HTTP cache.
-//
-//   node scripts/production-simulation/run-journeys.mjs --id stale-release-browser
-//
-// The cases:
-//   release         a release, then a new page.
-//   earlier-reload  one code request of the tab failed and the tab reloaded,
-//                   in the same release; then a release, then a new page.
-//   old-code-error  after a release, the old code of a page loads but cannot
-//                   render.
-//   missing-file    a code file is missing from the current release itself:
-//                   the tab reloads one time, the error page stays, and "Try
-//                   again" loads the page when the file is back.
 const DEMO = "/demo";
 const PAGE_WAIT_MS = 20_000;
 
-/** The pages that the cases open: the sidebar link and a part of the page. */
 const REGISTER = {
   link: "Register",
   part: (tab) => tab.getByRole("button", { name: /Maple financier/u }).first(),
@@ -42,14 +20,6 @@ async function release(page, to) {
     );
 }
 
-/**
- * Runs in the tab from the first paint, so that a click on the sidebar that
- * cannot land says why. It reports each load of the tab, each time that the
- * link left the page (the element that took it, and the links after it), the
- * changes of the page and the place of the link in each second, and the first
- * errors of the page. This report gave the cause of two CI failures of
- * December 2026: see `demoTab`.
- */
 function watchSidebar() {
   if (window !== window.top) return;
   const start = performance.now();
@@ -110,19 +80,8 @@ function watchSidebar() {
   }).observe(document, { childList: true, subtree: true });
 }
 
-/**
- * A tab on the demo's first page, with the count of its page loads. The
- * voice button is the last part that the page loads: its code comes after
- * the heading shows. Without the wait, `codeOf` counted that code as code of
- * the Register. On a slow runner, missing-file then took it away before the
- * click: the first page itself became the error page, without a sidebar.
- */
 async function demoTab(page) {
   const context = await page.context().browser().newContext();
-  // A new context starts at Playwright's 30 s. Give it the wait of the
-  // harness's own page (JOURNEY_WAIT_MS of scripts/lib/browser-journey.mjs):
-  // on a CI runner the demo page rendered again for more than 30 s, and a
-  // click on the sidebar waited for it (CI run 47851233972).
   context.setDefaultTimeout(120_000);
   const tab = await context.newPage();
   await tab.addInitScript(watchSidebar);
@@ -167,7 +126,6 @@ async function openPage(tab, target) {
   }
 }
 
-/** What the person sees after the page had time to load. */
 async function seen(tab, target) {
   const page = await target
     .part(tab)
@@ -182,7 +140,6 @@ async function seen(tab, target) {
   return { page, errorPage, entry: await entryOf(tab) };
 }
 
-/** The code files that a page asks for when the tab first opens it. */
 async function codeOf(page, target) {
   const { context, tab } = await demoTab(page);
   const files = new Set();
@@ -198,7 +155,6 @@ async function codeOf(page, target) {
   return files;
 }
 
-/** Answers the requests for `files` with `answer` until the returned function runs. */
 async function answerCode(tab, files, answer) {
   const handler = (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -231,8 +187,6 @@ async function earlierReloadCase(page, registerCode) {
   await release(page, 0);
   const { context, tab, state } = await demoTab(page);
   const before = await entryOf(tab);
-  // One failed request for the code of the Register, as on a network that
-  // drops. The requests work again from the reload.
   let fails = true;
   tab.on("request", (request) => {
     if (request.isNavigationRequest()) fails = false;
@@ -265,7 +219,6 @@ async function oldCodeErrorCase(page, registerCode) {
   const { context, tab, state } = await demoTab(page);
   const before = await entryOf(tab);
   await release(page, 1);
-  // The old files of the Register still load, but the page cannot render.
   await answerCode(tab, registerCode, (route, path) =>
     path.endsWith(".css")
       ? route.fulfill({ status: 200, contentType: "text/css", body: "" })
@@ -295,7 +248,6 @@ async function missingFileCase(page, registerCode) {
     () => true,
     () => false,
   );
-  // The error page stays: the tab does not reload again.
   await tab.waitForTimeout(4_000);
   const stays = await error.isVisible();
   const loadsWithError = state.loads;
@@ -327,7 +279,6 @@ async function verifyStaleReleaseBrowser(page) {
   ];
   await release(page, 0);
   const problems = [];
-  // After a release, the person sees the page, in the new release, after one reload.
   for (const result of cases.slice(0, 3)) {
     if (!result.page || result.errorPage)
       problems.push(

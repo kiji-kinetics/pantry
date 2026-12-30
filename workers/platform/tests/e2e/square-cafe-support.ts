@@ -1,8 +1,3 @@
-// A production café that takes cards through Square in Commerce (Plan 80
-// step 4), for the journeys that need one: Square's production API as a
-// fake that only answers, the café's counter and its cookies, the Square
-// connection through Pantry, the Terminal and a card sale at the counter,
-// and Square's payouts to the café's bank (Plan 110 phase 3).
 import { env, exports } from "cloudflare:workers";
 import { HttpResponse } from "msw";
 import { expect } from "vitest";
@@ -25,10 +20,6 @@ export const DEVICE = "device:995CS397A6475287";
 export const COUNTER = "location_cafe";
 export const TOKENS = ["sq-access-1", "sq-refresh-1"];
 
-/**
- * Pantry runs Square's production application for the café. The answer
- * puts the sandbox application back.
- */
 export function useSquareProduction(): () => void {
   const settings = env as unknown as Record<string, string | undefined>;
   const sandboxApplication = {
@@ -40,38 +31,28 @@ export function useSquareProduction(): () => void {
   return () => Object.assign(settings, sandboxApplication);
 }
 
-/** One entry of a payout: its type, its gross and Square's fee, in yen. */
 type FakePayoutEntry = Readonly<{
   type: string;
   gross: number;
   fee: number;
 }>;
 
-/** A payout of the café's location, as Square lists it. */
 export type FakePayout = Readonly<{
   id: string;
   status: "SENT" | "PAID" | "FAILED";
-  /** The calendar day at the bank. */
   arrivalDate: string;
   entries: readonly FakePayoutEntry[];
 }>;
 
-/** Square's production API as the café's seller account answers it. */
 export class FakeSquare {
   readonly exchanges: Record<string, unknown>[] = [];
   readonly revocations: Record<string, unknown>[] = [];
   readonly terminalCheckouts: Record<string, unknown>[] = [];
   readonly orderReads: string[] = [];
-  /** The payouts of the café's location, the newest last. */
   readonly payouts: (FakePayout & Readonly<{ createdAt: string }>)[] = [];
-  /** Each read of a payout's entries. */
   payoutEntryReads = 0;
   #posPayment: Record<string, unknown> | undefined;
 
-  /**
-   * What the Square Point of Sale app does when the buyer pays on the
-   * Reader: Square keeps an order with one tender and its payment.
-   */
   takePosPayment(
     amountMinor: number,
   ): Readonly<{ transactionId: string; clientTransactionId: string }> {
@@ -99,7 +80,6 @@ export class FakeSquare {
     this.#paired = true;
   }
 
-  /** Square sends a payout to the café's bank now, or at `createdAt`. */
   pay(payout: FakePayout & Readonly<{ createdAt?: string }>): void {
     this.payouts.push({
       ...payout,
@@ -291,7 +271,6 @@ export class FakeSquare {
     );
   }
 
-  /** The payouts that Square made in the window of the call. */
   #listPayouts(url: URL): Response {
     if (url.searchParams.get("location_id") !== CAFE)
       return HttpResponse.json({ payouts: [] });
@@ -357,7 +336,6 @@ function location(id: string, cards: boolean): Record<string, unknown> {
   };
 }
 
-/** The cafe demo shop and the counter policy of its pickup location. */
 export async function openCafeCounter(
   organisationId: string,
   merchantId: string,
@@ -409,7 +387,6 @@ export async function openCafeCounter(
   if (!published.ok) throw new Error(JSON.stringify(published.error));
 }
 
-/** Staff receive a lot of twelve cookies at the counter location. */
 export async function receiveCookies(
   organisationId: string,
   merchantId: string,
@@ -443,7 +420,6 @@ export async function receiveCookies(
   expect(received.status, JSON.stringify(received.body)).toBe(200);
 }
 
-/** The owner connects Square from the Portal; Commerce exchanges the code. */
 export async function connectSquare(
   organisationId: string,
   session: IssuedControlSession,
@@ -475,7 +451,6 @@ export async function connectSquare(
   );
 }
 
-/** The version of the settings now, as the page sends it with a change. */
 async function configurationVersion(organisationId: string): Promise<string> {
   const row = await fixtureDatabase()
     .prepare(
@@ -517,7 +492,6 @@ export async function refreshResources(
   expect(refreshed.status, await refreshed.clone().text()).toBe(200);
 }
 
-/** The owner pairs the café's Terminal at the counter through Commerce. */
 export async function pairTerminal(
   organisationId: string,
   session: IssuedControlSession,
@@ -543,11 +517,6 @@ export async function pairTerminal(
   expect(activated.status, JSON.stringify(activated.body)).toBe(200);
 }
 
-/**
- * A barista sells one cookie; the Terminal takes the card, and Commerce's
- * alarm reads it and places the order. The answer is the sale as the
- * Register reads it when it is complete, and the quote that it collected.
- */
 export async function sellCookieOnTerminal(
   organisationId: string,
   session: IssuedControlSession,
@@ -615,10 +584,6 @@ export function terminalControl(
   );
 }
 
-/**
- * Rings up one sesame cookie at the counter, through the operation
- * `counter_sale.open` (FND-12). The counter sells catalog items.
- */
 export function openCookieSale(
   organisationId: string,
   session: IssuedControlSession,

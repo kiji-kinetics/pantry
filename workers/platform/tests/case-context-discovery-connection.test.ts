@@ -117,10 +117,6 @@ function response(model = "jev-1.13.0"): Response {
   });
 }
 
-/**
- * A fetch with the rule of the Workers runtime: it throws when it is called
- * as a property of another object. The Actor passes the runtime's own fetch.
- */
 function receiverSensitiveFetch(responses: Response[]) {
   return vi.fn<typeof fetch>(function fetchLikeTheRuntime(this: unknown) {
     if (this !== undefined && this !== globalThis)

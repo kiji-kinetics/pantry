@@ -26,21 +26,6 @@ import {
 } from "../../scenarios/floor-layouts";
 import { readProductWorkflowBoard } from "../../scenarios/product-workflows";
 
-/**
- * Plan 107 control routes (Phase 1B + Phase 2): the reads of the Simulator,
- * its runs that keep nothing, and the import of a legacy scenario. Each
- * other change is an operation (FND-12, `server/operations/`).
- * - GET  /v1/control/organisations/:id/kitchen/product-workflows
- * - POST /v1/control/organisations/:id/kitchen/scenarios/from-analytics
- * - GET  /v1/control/organisations/:id/kitchen/floor-layouts
- * - GET  /v1/control/organisations/:id/kitchen/floor-layouts/:layoutId
- * - GET  /v1/control/organisations/:id/kitchen/scenarios
- * - POST /v1/control/organisations/:id/kitchen/scenarios/import-legacy
- * - GET  /v1/control/organisations/:id/kitchen/scenarios/:scenarioId
- * - GET  /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/revisions
- * - POST /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/sweep
- * - GET  /v1/control/organisations/:id/kitchen/scenarios/:scenarioId/costs-projection
- */
 export type KitchenScenarioControlRoute = Readonly<{
   kind: "kitchenScenarios";
   organisationIdRaw: string;
@@ -347,10 +332,6 @@ async function handleReadFloorLayout(
   return controlJson({ ok: true, ...found });
 }
 
-/**
- * The answer of an admitted Kitchen mutation: the record with its receipt,
- * or the refusal with the status of its code.
- */
 export async function respondSavedKitchenRecord<
   TValue extends Record<string, unknown>,
   TError extends Readonly<{ code: string; message: string }>,

@@ -37,12 +37,6 @@ import { toolValue } from "./tool-answer-support";
 const ADDRESS = "orders@example.test";
 const RUN = "brain.agent_test.run";
 
-// A run of a test of the agents is an operation (FND-12): the Tests page and
-// Sous Chef ask for the same step. The agent of the chat starts a run only
-// after one press of the owner who asked. A second send of one request starts
-// one run. An admin who may not read what the test was built from, and a
-// viewer, start nothing. A run that ended gets no card for a cancel. The mail
-// journey cancels a run in progress.
 it(
   "lets the agent start a run of a test only after a press of the person who asked, starts one run for a repeated request, and gives no cancel card for a run that ended",
   { timeout: 240_000 },
@@ -61,14 +55,11 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
     paths,
   } = fixture;
 
-  // 1. The owner states a rule in a private chat. Pantry opens a test from
-  //    that message, so only the owner may read what the test was built from.
   const taught = newConversationId();
   await createConversation(owner, taught, route);
   await instruct(owner, taught, "agent_test_runs_instruction");
   const entry = await instructionEntry(owner, taught);
 
-  // 2. A mailbox whose agent is on: a run belongs to that agent.
   new FakeGmailMailbox({
     address: ADDRESS,
     sender: "Supplier <supplier@example.test>",
@@ -99,7 +90,6 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
   expect(on).toMatchObject({ status: 200, body: { ok: true } });
   const connector = await mailboxConnector(organisationId, account);
 
-  // 3. The test with one scenario, which the owner accepts.
   const content: EvalContent = {
     title: "Next-day order cutoff",
     subject: { kind: "mailbox_reply", integrationAccountId: account },
@@ -168,17 +158,12 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
     proposedMemoryId: null,
     proposedMemoryRevision: null,
   };
-  // The cancel names the run that the first step makes.
   const cancel = { testId, runId: "" };
   const journey = installScriptedModel({
     RUNTEST: { tool: "agent_test_run_start", args: start, ask: [RUN] },
     STOPTEST: { tool: "agent_test_run_cancel", args: cancel, ask: [RUN] },
   });
 
-  // 4. The owner asks the chat for a run. The step waits on one card of the
-  //    owner, which says what runs and that it uses tokens. The card holds
-  //    no title of the test. The admin, who did not ask, has no card. Until
-  //    the press no run exists.
   const runChat = await scriptedChat(fixture, owner, "RUNTEST");
   expect(toolValue(lastScriptedOutput(journey, "RUNTEST"))).toMatchObject({
     kind: "operation_staged",
@@ -210,7 +195,6 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
   expect(await waitingOperations(fixture, admin)).toEqual([]);
   expect(await runs()).toEqual([]);
 
-  // 5. The owner allows it: one run begins.
   const started = await allowWaitingOperation(fixture, owner, runChat);
   expect(started).toMatchObject({
     status: 200,
@@ -223,19 +207,15 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
     routes: ["pantry_platform"],
     configurations: [{ kind: "current" }],
   });
-  // The agent learns that the run began, and where it reads the results.
   expect(journey.followUps.at(-1)).toMatch(
     /agent_test_run\.start.*the change happened.*agent_test_read/su,
   );
-  // A second answer to the same card finds nothing that waits.
   if (runCard === undefined) throw new Error("No card waited");
   expect((await decideOperation(fixture, owner, runCard, "allow")).status).toBe(
     409,
   );
   expect(await runs()).toHaveLength(1);
 
-  // 6. The Tests page starts a run with one press. The same request a second
-  //    time, with its key, has the first answer and starts no second run.
   const pressed = await operate(
     fixture,
     owner,
@@ -255,8 +235,6 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
   ).toEqual(pressed);
   expect(await runs()).toHaveLength(2);
 
-  // 7. The admin may not read the private chat that the test cites, so the
-  //    test is absent for the admin: no run. A viewer has no such step.
   const hidden = await operate(fixture, admin, "agent_test_run.start", start);
   expect(hidden).toMatchObject({
     status: 404,
@@ -280,8 +258,6 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
   ).toMatchObject({ status: 404, body: { error: "agent_test_run_missing" } });
   expect(await runs()).toHaveLength(2);
 
-  // 8. The mailbox ends the first run. The sender of its scenario is no
-  //    verified contact of this shop, so its one reply could not run.
   const ended = async (): Promise<unknown> => {
     await runAlarmHandler(connector);
     const run = (await runs()).find((one) => one.runId === first.runId);
@@ -293,15 +269,11 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
     .poll(ended, { timeout: 30_000, interval: 500 })
     .toEqual({ state: "completed", tries: ["unavailable"] });
 
-  // 9. The owner asks the chat to cancel that run. A run that ended has
-  //    nothing to cancel: the agent gets the reason in words, and no card
-  //    waits for the owner.
   cancel.runId = first.runId;
   await scriptedChat(fixture, owner, "STOPTEST");
   const refusedCancel = lastScriptedOutput(journey, "STOPTEST");
   expect(refusedCancel).toContain("That run ended already");
   expect(await waitingOperations(fixture, owner)).toEqual([]);
-  // A run that does not exist is absent, also for the owner.
   expect(
     await operate(fixture, owner, "agent_test_run.cancel", {
       testId,
@@ -323,7 +295,6 @@ async function agentTestRunJourney({ task }: TestContext): Promise<void> {
   });
 }
 
-/** How one try of a run ended, or that it did not end yet. */
 function tryEnd(task: EvalRunView["tasks"][number]): string {
   return "outcome" in task ? task.outcome.kind : task.state;
 }

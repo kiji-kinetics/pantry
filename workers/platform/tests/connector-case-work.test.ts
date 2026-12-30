@@ -443,7 +443,6 @@ function caseWorkRequest(): SlackCaseWorkRequest {
   };
 }
 
-/** The control identity a verified Slack account resolves to in these tests. */
 function fixtureUserId(): UserId {
   const parsed = parseUserId("user_ddf5f192-f221-54a1-a39b-cbffe520d2e5");
   if (!parsed.ok) throw new Error("fixture control identity is invalid");

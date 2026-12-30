@@ -1,10 +1,3 @@
-// Keys for customer data (Plan 76A step 3). Each customer's fields are sealed
-// with AES-GCM under a key that belongs to that customer alone. That key is
-// stored wrapped by a merchant key, and the merchant key comes from the
-// Worker's root secret through HKDF. Erasure deletes the wrapped customer key,
-// so every sealed copy, in SQLite or an archive, can no longer be opened.
-// Lookups use HMAC with a merchant lookup key: one email gives one value for
-// the merchant, and the value does not reveal the email.
 import {
   createCipheriv,
   createDecipheriv,
@@ -27,14 +20,12 @@ export class CustomerVault {
     this.#root = Buffer.from(rootSecret, "utf8");
   }
 
-  /** The merchant's value for an email or phone, for lookup only. */
   lookup(merchantId: string, field: "email", value: string): string {
     return createHmac("sha256", this.#derive(`lookup-key.v1:${merchantId}`))
       .update(`${field}:${value}`)
       .digest("hex");
   }
 
-  /** A keyed digest of a one-time code; codes are never stored. */
   codeDigest(merchantId: string, challengeId: string, code: string): string {
     return createHmac("sha256", this.#derive(`sign-in-code.v1:${merchantId}`))
       .update(`${challengeId}:${code}`)
@@ -83,7 +74,6 @@ export class CustomerVault {
     );
   }
 
-  /** Seals short-lived merchant data, such as a sign-in code in flight. */
   sealForMerchant(merchantId: string, field: string, value: unknown): string {
     return seal(
       this.#merchantKey(merchantId),

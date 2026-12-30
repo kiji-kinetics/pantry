@@ -74,9 +74,6 @@ describe("Portal counter-sale boundary", function counterSaleBoundarySuite() {
   });
 
   it("never re-derives collectability from the state name", async function trusted() {
-    // A payload claiming a collectable captured sale is nonsense, but the
-    // portal reports what the platform said rather than second-guessing it in
-    // a second place. One authority, not two that can disagree.
     const parsed = await readCounterSale(ORGANISATION, CHECKOUT, async () =>
       sale({
         state: "captured_unplaced",
@@ -130,7 +127,6 @@ describe("Portal counter-sale boundary", function counterSaleBoundarySuite() {
         quoteDigest: DIGEST,
         amount: { amountMinor: 1320, currency: "JPY" },
       });
-      // The control API takes a key of at most 128 characters.
       expect(intent).toMatch(/^counter-collect:[0-9a-f]{64}$/u);
       return {
         ok: true,
@@ -183,7 +179,6 @@ describe("Portal counter-sale boundary", function counterSaleBoundarySuite() {
     await markCounterSalePickupReady(ORGANISATION, CHECKOUT, mutate);
     await handOverCounterSale(ORGANISATION, CHECKOUT, mutate);
     await refundCounterSale(ORGANISATION, CHECKOUT, mutate);
-    // A second press of the same action is a retry: it repeats its key.
     await refundCounterSale(ORGANISATION, CHECKOUT, mutate);
 
     expect(calls.map((call) => call.path)).toEqual([

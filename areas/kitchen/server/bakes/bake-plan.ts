@@ -1,11 +1,3 @@
-// The bake plan (Plan 106 phase 2): for the next sale day, a better counter
-// level for each product with a level, with its reasons, from the last 4 same
-// weekdays. It is the newsvendor rule in its simplest form: one more piece
-// pays when the chance to sell it is higher than its cost share. The rule
-// reads the engine's sell-out report, Costs & margins, the lots (shelf life),
-// the shop hours (the close), the accepted steps and the dismissals, and the
-// oven of each product with a recipe workflow (phase 3). It writes nothing;
-// Accept and Dismiss are `plan-commands.ts`.
 import type {
   CommerceOrderCurveV1,
   CommerceSellOutDayV1,
@@ -43,19 +35,13 @@ import {
 import type { BakeStockLevel } from "./records";
 import { moveOvenTime, ovenFit, type OvenProfile } from "./oven-time";
 
-/** The same weekdays that the rule reads, and the fewest with sales. */
 const PAST_WEEKS = 4;
 const FEWEST_DAYS = 3;
-/** D6: the product's own curve needs 2 days with no sell-out and 20 pieces. */
 const PRODUCT_CURVE_DAYS = 2;
 const PRODUCT_CURVE_PIECES = 20;
-/** D9: a 1-day product that sells out in the last hour is on target. */
 const ON_TARGET_MINUTES = 60;
-/** A dismissed suggestion comes back after 4 more weeks of data. */
 const DISMISS_DAYS = 28;
-/** One price step of D12, in percent. */
 const PRICE_STEP_PERCENT = 5;
-/** D10 without shop hours: the oven window of the mock. */
 const DEFAULT_OVEN_WINDOW = { fromMinute: 6 * 60, toMinute: 9 * 60 };
 const OVEN_WINDOW_MINUTES = 3 * 60;
 
@@ -92,7 +78,6 @@ type ItemDays = Readonly<{
   days: ReadonlyMap<string, CommerceSellOutDayV1>;
 }>;
 
-/** The bake plan of tomorrow, in the shop's time zone. */
 export function bakePlanOf(input: BakePlanInput): BakePlan {
   const { now, timeZone } = input;
   const today = localDate(now, timeZone);
@@ -189,10 +174,6 @@ function rowOf(input: BakePlanInput, context: RowContext): BakePlanRow {
   const decideBy = decideByOf(level, date, input);
   const firstDate =
     decideBy !== null && decideBy.passed ? shiftDate(date, 7) : date;
-  // The days since the last change of the level count; older days show
-  // what the old level did, and the rule waits for the new one. A price step
-  // whose new price holds changes the price of every weekday, so the rule
-  // also waits for days at the new price (D12).
   const lastStep = input.steps
     .filter(
       (step) =>
@@ -270,10 +251,6 @@ type Curve = Readonly<{
   report: Pick<CommerceSellOutReportV1, "orderCurves" | "timeZone">;
 }>;
 
-/**
- * D6: the product's own curve when it sold on enough days with no sell-out,
- * else the shop's curve of all orders.
- */
 function curveOf(
   report: CommerceSellOutReportV1,
   item: ItemDays | null,
@@ -392,8 +369,6 @@ function suggestionOf(
   const curveReason: BakePlanReason = { kind: "curve", curve: args.curve };
   const keepsReason: BakePlanReason[] =
     keepsDays >= 2 ? [{ kind: "keeps", days: keepsDays }] : [];
-  // Raise: a 1-day product sold out on more than its cost share of the days;
-  // a product that keeps aims at no sell-out. Nothing was left on those days.
   const raise =
     soldOut.length > 0 &&
     (keepsDays >= 2 || soldOut.length / n > costShare) &&
@@ -434,8 +409,6 @@ function suggestionOf(
       }
     }
     if (atLimit || ovenFull) {
-      // D12: a product that cannot grow and sells out on every day gets a
-      // price step instead of a larger level.
       if (soldOut.length < n || context.price === null) return null;
       const toMinor = priceStepOf(context.price.priceMinor);
       const reasons: BakePlanReason[] = [
@@ -483,8 +456,6 @@ function suggestionOf(
       reasonText: levelText(context, levelPieces, toPieces, reasons, lower),
     };
   }
-  // Lower: a tray or more was left on more than 1 - c of the days, and the
-  // product never sold out before its target.
   const neverSoldOut = counted.every(
     (day) => day.soldOutAt === null || day.onTarget,
   );
@@ -527,11 +498,6 @@ function suggestionOf(
   return null;
 }
 
-/**
- * D10: whether a raise fits the oven of the product, and which product with
- * leftovers on the same oven gives oven time when it does not. Null when the
- * product has no oven profile.
- */
 function ovenMove(
   input: BakePlanInput,
   context: RowContext,
@@ -551,8 +517,6 @@ function ovenMove(
     (candidate) => candidate.ovenKey === profile.ovenKey,
   );
   if (load === undefined) return null;
-  // The products of the same oven that left a tray or more on their last
-  // same weekday give their time first.
   const leftovers = input.levels
     .filter((level) => level.inventoryItemId !== context.level.inventoryItemId)
     .filter((level) => {
@@ -613,7 +577,6 @@ function ovenMove(
   };
 }
 
-/** The waste of a product on the last same weekday, in pieces. */
 function leftOnLastWeekday(level: BakeStockLevel, context: RowContext): number {
   const day = context.items
     .get(level.inventoryItemId)
@@ -621,7 +584,6 @@ function leftOnLastWeekday(level: BakeStockLevel, context: RowContext): number {
   return day?.wastePieces ?? 0;
 }
 
-/** The deadline of a level on its sale date (D8). */
 function decideByOf(
   level: BakeStockLevel,
   date: string,
@@ -639,12 +601,6 @@ function decideByOf(
   };
 }
 
-/**
- * D7: what each accepted step of the product earned on the later same
- * weekdays: the pieces sold above the old level times the margin of one
- * piece; for a price step, every piece sold times the price difference, once
- * the new price holds.
- */
 function paidOffOf(
   input: BakePlanInput,
   level: BakeStockLevel,
@@ -716,11 +672,6 @@ function paidOffOf(
   });
 }
 
-/**
- * The lost margin and the waste of the last 28 days, every product. A day's
- * lost pieces come from the same curve as the rows (D6), so the line agrees
- * with the rows below it.
- */
 function lastFourWeeksOf(
   input: BakePlanInput,
   items: ReadonlyMap<string, ItemDays>,
@@ -745,10 +696,6 @@ function lastFourWeeksOf(
   return { lostProfitMinor, wasteMinor };
 }
 
-/**
- * The days of each counted item of the report, by its canonical id. An item
- * sold as several variants keeps the variant that sold the most.
- */
 function itemDaysOf(
   report: CommerceSellOutReportV1,
   merchantId: string,
@@ -778,11 +725,6 @@ function itemDaysOf(
   return items;
 }
 
-/**
- * D9: the days that a lot of each item keeps: the middle value of expiry
- * minus receipt of its lots of the last 8 weeks. An item without such a lot
- * keeps 1 day.
- */
 function keepsDaysOf(
   snapshot: CommerceStockSnapshot | null,
   merchantId: string,
@@ -813,11 +755,6 @@ type PriceAction = Readonly<{
   priceMinor: number;
 }>;
 
-/**
- * The listed price of each variant on the published café menu, as the
- * Commerce price action names it (D12). A variant with a deal gets no price
- * step: the deal is the owner's own price decision.
- */
 function priceActionsOf(
   snapshot: CommerceStockSnapshot | null,
 ): ReadonlyMap<string, PriceAction> {
@@ -858,7 +795,6 @@ function priceActionsOf(
   return prices;
 }
 
-/** D12: 5% more, rounded to 10 minor units (¥10), and at least 10 more. */
 function priceStepOf(priceMinor: number): number {
   const stepped =
     Math.round((priceMinor * (100 + PRICE_STEP_PERCENT)) / 100 / 10) * 10;
@@ -867,7 +803,6 @@ function priceStepOf(priceMinor: number): number {
 
 type OvenWindow = Readonly<{ fromMinute: number; toMinute: number }>;
 
-/** D10: the 3 hours before the shop opens on the sale date, or 06:00–09:00. */
 function ovenWindow(hours: ShopHours | null, date: string): OvenWindow {
   const day = hours === null ? null : shopHoursOn(hours, date);
   if (day === null || day.closed) return DEFAULT_OVEN_WINDOW;

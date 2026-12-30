@@ -1,6 +1,3 @@
-// A person asks an agent in a chat, and the agent answers from a read
-// (FND-12). Only the model answers from a script: it searches for a tool with
-// the person's own words, calls the read, and answers with what it got.
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
@@ -39,44 +36,29 @@ import {
 import { toolAnswer } from "./tool-answer-support";
 import { foundTools } from "./model-request-support";
 
-/** The direct message of the Slack person with Pantry. */
 export const DM_CHANNEL_ID = "D0E2EACTOR";
 
 export type AskedRead = Readonly<{
-  /** The words of the person. The agent searches with the same words. */
   question: string;
-  /** The words of the search, for a turn that Pantry starts. */
   search?: string;
   tool: string;
   input?: Record<string, unknown>;
-  /**
-   * The page that the agent reads before it searches, as its instructions
-   * say. It then searches for the tool with the name that the page gives.
-   */
   page?: Readonly<{ page: PortalPage; tab?: string; filter?: string }>;
-  /** The page on the person's screen when they ask. */
   onScreen?: SurfaceObservationV2;
 }>;
 
 type ReadOutcome = Readonly<{
-  /** The first request of the turn, as the model got it. */
   request: string;
-  /** What `page_read` gave, when the agent read a page first. */
   page: unknown;
-  /** The tools that the agent had before it searched. */
   offeredFirst: readonly string[];
-  /** The tools that the search named, best first. */
   found: readonly string[];
-  /** What the agent got: the view, or the words of a refusal. */
   answer: unknown;
-  /** All of it as text, to prove what is not in it. */
   text: string;
 }>;
 
 type ChatReadOutcome = ReadOutcome &
   Readonly<{ conversationId: ConversationId }>;
 
-/** One turn of the scripted model, for each question that a chat asks. */
 class ReadScript {
   request = "";
   page: unknown = null;
@@ -128,7 +110,6 @@ class ReadScript {
     return openRouterText("Here is what I read.", `answer_${id}`);
   }
 
-  /** What the agent got. The question must have its answer. */
   outcome(): ReadOutcome {
     if (this.output === null)
       throw new Error(`${this.read.question}: the agent got no answer`);
@@ -143,12 +124,10 @@ class ReadScript {
   }
 }
 
-/** The scripted model of a journey, in a Portal chat and in Slack. */
 export class ReadAgent {
   readonly #scripts: ReadScript[] = [];
   #replies = 0;
 
-  /** The model answers from the scripts from now on. */
   listen(): void {
     network.use(
       http.post(
@@ -158,14 +137,12 @@ export class ReadAgent {
     );
   }
 
-  /** The script of a question that a journey sends itself, as in Slack. */
   expectQuestion(read: AskedRead): ReadScript {
     const script = new ReadScript(read);
     this.#scripts.push(script);
     return script;
   }
 
-  /** The person asks in a new private chat, and the agent answers. */
   async ask(
     fixture: MemoryFixture,
     person: Member,
@@ -176,7 +153,6 @@ export class ReadAgent {
     return this.askIn(fixture, person, conversationId, read);
   }
 
-  /** The person asks one more time in a chat that is open. */
   async askIn(
     fixture: MemoryFixture,
     person: Member,
@@ -216,7 +192,6 @@ export class ReadAgent {
   }
 }
 
-/** The page on the screen, as the browser sends it: a place, no content. */
 export function pageOnScreen(
   page: PortalPage,
   record: SurfaceRecord | null,
@@ -244,7 +219,6 @@ export function pageOnScreen(
   };
 }
 
-/** The answer of the page route of a read, for this person. */
 export function readOnPage(
   person: Pick<Member, "organisationId" | "session">,
   id: string,
@@ -257,7 +231,6 @@ export function readOnPage(
   );
 }
 
-/** The rows of one list of a view. */
 export function rowsOf(view: unknown, name: string): readonly unknown[] {
   const rows = isRecord(view) ? view[name] : null;
   if (!Array.isArray(rows))
@@ -265,7 +238,6 @@ export function rowsOf(view: unknown, name: string): readonly unknown[] {
   return rows;
 }
 
-/** A café with Commerce, its demo stock and a published menu. */
 export async function openReadShop(
   owner: Pick<Member, "organisationId" | "userId" | "session">,
 ): Promise<PlanJourney> {
@@ -284,7 +256,6 @@ export async function openReadShop(
   return shop;
 }
 
-/** The operator writes to Pantry, as the Slack app delivers it. */
 export async function askInSlack(
   eventId: string,
   channelId: string,
@@ -308,7 +279,6 @@ export async function askInSlack(
   expect(response.status).toBe(200);
 }
 
-/** Keeps what a journey read, as the artifact of the run. */
 export async function keepAnswers(
   name: string,
   answers: object,

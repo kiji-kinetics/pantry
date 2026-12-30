@@ -114,7 +114,6 @@ const ROW = 116;
 const WIDTH = 204;
 const HEIGHT = 88;
 
-/** Presentation only. The retained worker remains the sole owner of run state. */
 export function OvenTaskViews(props: Props): React.ReactNode {
   if (props.view.kind === "unavailable") return null;
   const available: AvailableProps = {
@@ -360,7 +359,6 @@ export type Span = Readonly<{
   end: number;
 }>;
 
-/** Completed task history is exact; live spans stop at the committed clock. */
 export function taskSpans(task: TaskView, time: number): readonly Span[] {
   switch (task.kind) {
     case "waiting":

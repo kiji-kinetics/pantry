@@ -1,44 +1,4 @@
 #!/usr/bin/env node
-// The ratchet of the dead exports of package entry files (Refactor 17, the
-// exit row "No public export without a user in another module").
-//
-// knip (scripts/check-unused.mjs) judges the export of a file that an entry
-// file reaches. It does not judge an export of an entry file itself. This
-// check does. An entry file is:
-//   - a file that the `exports` map of a workspace package.json names. A
-//     target with `*` names each file of its folder that matches, not the
-//     files of a deeper folder (the reading of knip);
-//   - a file that an `entry` pattern of knip.json names.
-//
-// An export of an entry file is dead when no other file of the repository
-// imports it. The check reads each tracked source file with the parser of
-// TypeScript (syntax only, no type check) and follows each import to the
-// file that declares the name:
-//   - `export { a as b } from "x"`, `import { a } from "x"; export { a }` and
-//     `export * from "x"` are links of a chain, so an import of the end file
-//     through the entry marks the name of the entry;
-//   - `import * as ns from "x"` marks each `ns.name` that the file reads, and
-//     each name of x when the file uses `ns` in another way;
-//   - `import("x")` marks the names that the file reads from the result
-//     (`(await import("x")).a`, `const { a } = await import("x")`), and each
-//     name of x in another form; `typeof import("x")` and `require("x")` mark
-//     each name; `import("x").A` in a type or a JSDoc comment marks A;
-//   - `declare module "x" { interface A {} }` marks A, which it merges into.
-// A use inside the entry file itself is not an import: the export keyword is
-// then dead, but the declaration stays.
-//
-// scripts/entry-exports-ratchet.json holds one count for each package, and
-// the groups of exports that stay with no importer, each with its reason (a
-// Worker entry that the runtime reads, a wire shape of an outside client).
-// A count may not grow, and a new package is refused. An export with a
-// `@public` tag in its doc comment is in no count: the tag names its reader.
-//
-//   node scripts/check-entry-exports.mjs                    check
-//   node scripts/check-entry-exports.mjs --update           lower the counts
-//   node scripts/check-entry-exports.mjs --report           print the counts and the kept groups
-//   node scripts/check-entry-exports.mjs --report <package> print the dead exports of one package
-//                                                           ("all" for each), with the file that
-//                                                           declares a re-exported name
 import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -59,8 +19,6 @@ if (!["check", "--update", "--report"].includes(mode)) {
   process.exit(2);
 }
 
-// --- The files and the packages ----------------------------------------
-
 const tracked = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], {
   cwd: root,
   encoding: "utf8",
@@ -75,7 +33,6 @@ const tracked = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], {
   );
 const known = new Set(tracked);
 
-/** The workspace packages: folder, name and `exports`, deepest folder first. */
 const packages = workspaceFolders()
   .map((folder) => {
     const manifest = JSON.parse(
@@ -109,7 +66,6 @@ function packageOf(file) {
   );
 }
 
-/** Each file that an `exports` map or a knip.json `entry` names. */
 function entryFiles() {
   const entries = new Set();
   for (const entry of packages) {
@@ -152,8 +108,6 @@ function expandTarget(folder, target) {
   );
 }
 
-// --- Resolution ----------------------------------------------------------
-
 const EXTENSIONS = [
   ".ts",
   ".tsx",
@@ -187,7 +141,6 @@ function resolve(from, specifier) {
   for (const target of exportMapTargets(entry.exports, subpath)) {
     const found = fileAt(posix.join(entry.folder, target));
     if (found !== null) return found;
-    // A built target (dist/x.js) of a source file (src/x.ts).
     const source = fileAt(
       posix.join(
         entry.folder,
@@ -201,7 +154,6 @@ function resolve(from, specifier) {
     : null;
 }
 
-/** The targets of a subpath in an `exports` map, by Node's rules. */
 function exportMapTargets(exportsMap, subpath) {
   if (exportsMap === undefined || exportsMap === null) return [];
   const map =
@@ -233,8 +185,6 @@ function exportMapTargets(exportsMap, subpath) {
   );
 }
 
-// --- The parse of one file -----------------------------------------------
-
 /**
  * The exports and the uses of one file.
  *   local:   export name -> true (a declaration of this file)
@@ -263,10 +213,10 @@ function readFile(file) {
     stars: [],
     uses: [],
     publics: new Set(),
-    ports: new Set(), // the type arguments of `definePort<T>(…)`
+    ports: new Set(),
   };
-  const bindings = new Map(); // local name -> { file, name }
-  const namespaces = new Map(); // local name -> file
+  const bindings = new Map();
+  const namespaces = new Map();
   const target = (specifier) => resolve(file, specifier);
   const use = (resolved, name) => {
     if (resolved !== null) info.uses.push({ file: resolved, name });
@@ -304,7 +254,6 @@ function readFile(file) {
         : undefined;
       const clause = statement.exportClause;
       if (resolved === null) {
-        // A re-export of an outside package: a declaration of this file.
         if (clause && ts.isNamedExports(clause)) {
           for (const element of clause.elements)
             addLocal(element.name.text, statement);
@@ -332,8 +281,6 @@ function readFile(file) {
       }
       continue;
     }
-    // `declare module "x" { interface A {} }` merges into the export A of
-    // x, so it uses A.
     if (
       ts.isModuleDeclaration(statement) &&
       ts.isStringLiteral(statement.name) &&
@@ -371,7 +318,6 @@ function readFile(file) {
     }
   }
 
-  // `export { a }` of an imported binding is a link of a chain.
   for (const [exported, link] of info.links) {
     if (link.local === undefined) continue;
     if (bindings.has(link.local))
@@ -383,8 +329,6 @@ function readFile(file) {
       info.local.set(exported, true);
     }
   }
-  // An imported binding is a use, but for one that only an `export { a }`
-  // names: that one is a link, and its export decides.
   const referenced = new Set();
   const reexported = new Set(
     [...info.links.values()].filter((link) => link.file !== undefined),
@@ -461,7 +405,6 @@ function readFile(file) {
     ts.forEachChild(node, visit);
   };
   visit(source);
-  // JSDoc types of a script: `{import("x").Name}`.
   if (kind === ts.ScriptKind.JS) {
     for (const match of text.matchAll(
       /import\(\s*["']([^"']+)["']\s*\)(?:\.(\w+))?/gu,
@@ -483,7 +426,6 @@ function leftmost(name) {
   return ts.isIdentifier(name) ? name.text : leftmost(name.left);
 }
 
-/** A name in an import or an export list, which is not a reference. */
 function isBindingName(node) {
   const parent = node.parent;
   return (
@@ -506,7 +448,6 @@ function isDeclarationName(node) {
   );
 }
 
-/** The names that the code reads from the module of `import("x")`. */
 function dynamicNames(call) {
   let node = call;
   if (ts.isAwaitExpression(node.parent)) node = node.parent;
@@ -525,7 +466,6 @@ function dynamicNames(call) {
   return [ALL];
 }
 
-/** `import("x").then((m) => m.a)` and `.then(({ a }) => …)`. */
 function thenNames(call) {
   const callback = ts.isCallExpression(call) ? call.arguments[0] : undefined;
   if (
@@ -573,11 +513,8 @@ function objectPatternNames(pattern) {
   return names;
 }
 
-// --- The graph -----------------------------------------------------------
-
 const files = new Map(tracked.map((file) => [file, readFile(file)]));
 
-/** Each export name of a file, through its `export *` chains. */
 const namesCache = new Map();
 function exportNames(file, seen = new Set()) {
   if (namesCache.has(file)) return namesCache.get(file);
@@ -594,7 +531,6 @@ function exportNames(file, seen = new Set()) {
   return names;
 }
 
-/** file -> the export names that another file imports. */
 const used = new Map();
 function mark(file, name) {
   const info = files.get(file);
@@ -623,10 +559,6 @@ for (const [file, info] of files) {
   }
 }
 
-/**
- * The file that declares an export name, at the end of its re-export chain,
- * or null for a namespace or a name of an outside package.
- */
 function declaration(file, name, seen = new Set()) {
   const info = files.get(file);
   if (info === undefined || seen.has(file)) return null;
@@ -642,8 +574,6 @@ function declaration(file, name, seen = new Set()) {
   return null;
 }
 
-// --- The dead exports ----------------------------------------------------
-
 const baseline = existsSync(join(root, BASELINE))
   ? JSON.parse(readFileSync(join(root, BASELINE), "utf8"))
   : { keep: {}, counts: {} };
@@ -654,8 +584,6 @@ const keepGroups = Object.entries(baseline.keep ?? {}).map(
   }),
 );
 
-// A group names its files, and either its names or `"ports": true`: the
-// interface types that a definePort call of the same file names.
 function keptBy(entry) {
   const [file, name] = entry.split("#");
   return (
@@ -671,10 +599,8 @@ function keptBy(entry) {
   );
 }
 
-// A kept export and a `@public` one have a reader outside the import
-// graph, so the names at the end of their chains are in use too.
 const entries = [...entryFiles()].sort();
-const kept = new Map(); // group -> count
+const kept = new Map();
 for (const file of entries) {
   const info = files.get(file);
   if (info === undefined) continue;
@@ -688,7 +614,7 @@ for (const file of entries) {
     if (group !== null || info.publics.has(name)) mark(file, name);
   }
 }
-const dead = new Map(); // package -> [entry]
+const dead = new Map();
 for (const file of entries) {
   const usedNames = used.get(file) ?? new Set();
   for (const name of [...exportNames(file)].sort()) {
@@ -710,9 +636,6 @@ if (mode === "--report") {
       reportPackage === "all"
         ? [...dead.values()]
         : [dead.get(reportPackage) ?? []];
-    // A name that an `export *` forwards cannot leave the entry file
-    // alone: the line names the file that declares it, and if another file
-    // imports it from there.
     for (const entry of lists.flat()) {
       const [file, name] = entry.split("#");
       const info = files.get(file);

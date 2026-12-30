@@ -22,9 +22,6 @@ type ProductionExecution =
       task?: never;
     }>;
 
-// The scheduler decides which native operation runs next: the one it holds at
-// its earliest dispatch boundary. Accepting it recompiles the logical schedule
-// before a later boundary can dispatch, including work in another cell.
 export function nextProductionExecution(
   plan: ProductionWorkcells,
   run: Run,
@@ -47,7 +44,6 @@ export function nextProductionExecution(
       };
     return { kind: "execute", operation, task };
   }
-  // An assumed recovery releases the cell, so independent trays continue.
   for (const hold of run.nativeHolds) {
     if (hold.kind === "failed" && hold.recoveredAt === null)
       return {
@@ -69,7 +65,6 @@ export function nextProductionExecution(
       kind: "stopped",
       message: `${remaining} native ${remaining === 1 ? "operation cannot" : "operations cannot"} start in this run. Review the Timeline waits.`,
     };
-  // Recovered failures leave nothing to execute, but their trays never finish.
   for (const failure of run.handlingFailures)
     return {
       kind: "stopped",
@@ -87,8 +82,6 @@ export function nextProductionExecution(
   };
 }
 
-// A completed run can run again in browser MuJoCo when every root tray or
-// batch starts from a browser-runnable fixture request after clearing results.
 export function canRerunProductionInBrowser(
   plan: ProductionWorkcells,
 ): boolean {
@@ -105,13 +98,10 @@ function isBrowserRunnableRoot(operation: ProductionWorkcell): boolean {
   return kind === "transfer" || kind === "native-cycle";
 }
 
-// A first skill starts from its prepared fixture; a continuation resumes the
-// exact state its predecessor handed off.
 function browserTask(
   operation: ExecutableProductionOperation,
 ): BrowserPhysicsTask | null {
   const input = operation.attempt.input;
-  // A restored continuation without its handoff cannot resume physics state.
   if (operation.start.kind === "continued") return null;
   if (operation.start.kind === "continuation")
     return {

@@ -1,5 +1,3 @@
-// Plan 78: generated once from the ts-rs bindings of the Rust contracts.
-// TypeScript is now the source; edit these schemas by hand.
 import { Type, type Static } from "typebox";
 import { OpenObject } from "@kiji-kinetics/contract-schema";
 import {
@@ -15,16 +13,8 @@ import {
   wiseFundingModeSchema,
 } from "./supplier-payout.ts";
 
-/**
- * An exact decimal FX rate. Rates are compared and re-checked against
- * provider responses, so they are never floating point.
- */
 const decimalRateSchema = Type.String();
 
-/**
- * Who the payout is for, shared by both rails. These identities are the same
- * question on every provider, so they are not duplicated per branch.
- */
 const supplierPayoutSubjectSchema = OpenObject({
   payoutId: resourceIdSchema,
   organisationId: organisationIdSchema,
@@ -34,20 +24,11 @@ const supplierPayoutSubjectSchema = OpenObject({
   purchaseRequestId: resourceIdSchema,
 });
 
-/**
- * A fee the provider quoted, and when it was seen. A GMO fee is observed
- * before approval rather than locked by the provider, so the observation time
- * is part of the evidence.
- */
 const observedProviderFeeSchema = OpenObject({
   amount: moneySchema,
   observedAt: commerceTimestampSchema,
 });
 
-/**
- * What the approval authorized, and until when. A plan whose deadline has
- * passed is not executable and returns to proposal preparation.
- */
 const supplierPayoutApprovalSealSchema = OpenObject({
   approvalDigest: Type.String(),
   executionDeadline: commerceTimestampSchema,
@@ -57,9 +38,6 @@ export type SupplierPayoutApprovalSeal = Static<
   typeof supplierPayoutApprovalSealSchema
 >;
 
-/**
- * A domestic JPY transfer from the merchant's own GMO Aozora account.
- */
 const gmoAozoraPayoutPlanSchema = OpenObject({
   subject: supplierPayoutSubjectSchema,
   integrationAccountId: integrationAccountIdSchema,
@@ -75,9 +53,6 @@ const gmoAozoraPayoutPlanSchema = OpenObject({
   seal: supplierPayoutApprovalSealSchema,
 });
 
-/**
- * A cross-border transfer through the merchant's Wise enterprise profile.
- */
 const wiseBusinessPayoutPlanSchema = OpenObject({
   subject: supplierPayoutSubjectSchema,
   integrationAccountId: integrationAccountIdSchema,
@@ -103,10 +78,6 @@ const wiseBusinessPayoutPlanSchema = OpenObject({
   seal: supplierPayoutApprovalSealSchema,
 });
 
-/**
- * The exact instruction handed to the executor. Adding a rail means adding a
- * branch here, which forces every consumer to handle it.
- */
 const supplierPayoutExecutionPlanSchema = Type.Union([
   Type.Intersect([
     OpenObject({ kind: Type.Literal("gmo_aozora") }),

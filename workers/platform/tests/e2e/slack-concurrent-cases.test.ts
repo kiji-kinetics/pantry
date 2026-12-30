@@ -13,13 +13,6 @@ import {
   acceptSlack,
 } from "./slack-journey-support";
 
-/**
- * Two Slack threads in one workspace share one Connector. A turn that waits
- * on its model must not hold back the other thread. A second message in the
- * waiting thread never starts a turn beside the first: from the same person,
- * it joins the running turn (Plan 71), and the thread gets one answer that
- * follows both messages.
- */
 const TURNS = {
   alphaFirst: { marker: "ALPHA-FIRST", reply: "Alpha first is done." },
   alphaSecond: { marker: "ALPHA-SECOND", reply: "Alpha second is done." },
@@ -59,7 +52,6 @@ async function concurrentCasesJourney(test: TestContext): Promise<void> {
   );
   test.onTestFinished(releaseHeldModel.bind(null, model));
 
-  // Thread Alpha opens and its turn waits on the model.
   await acceptSlack({
     eventType: "app_mention",
     eventId: "Ev55E_CONCURRENT_ALPHA_1",
@@ -71,7 +63,6 @@ async function concurrentCasesJourney(test: TestContext): Promise<void> {
     .poll(startedTurns.bind(null, model), { timeout: 15_000 })
     .toEqual(["alphaFirst"]);
 
-  // Thread Bravo opens while Alpha waits. Its whole turn completes.
   await acceptSlack({
     eventType: "app_mention",
     eventId: "Ev55E_CONCURRENT_BRAVO",
@@ -84,8 +75,6 @@ async function concurrentCasesJourney(test: TestContext): Promise<void> {
     .toEqual([{ threadTs: BRAVO_TS, text: TURNS.bravo.reply }]);
   const startedWhileAlphaWaited = [...model.started];
 
-  // A second Alpha message is accepted but does not start a turn beside the
-  // first.
   await acceptSlack({
     eventType: "message",
     eventId: "Ev55E_CONCURRENT_ALPHA_2",
@@ -97,8 +86,6 @@ async function concurrentCasesJourney(test: TestContext): Promise<void> {
   const startedBeforeRelease = [...model.started];
   expect(startedBeforeRelease).toEqual(["alphaFirst", "bravo"]);
 
-  // Alpha's model answers. The second message joined the running turn, so
-  // the model then answers it in the same turn, and Alpha gets one answer.
   model.releaseAlphaFirst.resolve();
   await expect
     .poll(deliveredReplies.bind(null, delivered), { timeout: 20_000 })
@@ -121,7 +108,6 @@ async function concurrentCasesJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** A failed run must not leave the held model request waiting. */
 function releaseHeldModel(model: Model): void {
   model.releaseAlphaFirst.resolve();
 }
@@ -146,7 +132,6 @@ function deliveredReply(message: Record<string, string>): {
   };
 }
 
-/** The turn a model request belongs to: the one its newest user message names. */
 function requestedTurn(body: unknown): TurnName {
   const messages =
     isRecord(body) && Array.isArray(body.messages) ? body.messages : [];

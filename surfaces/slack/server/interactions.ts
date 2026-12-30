@@ -48,18 +48,6 @@ import { denyPermissionRequestFromSlack } from "./permission-request-deny";
 import { tellClicker } from "./interaction-reply";
 import { verifySlackSignature } from "./signature";
 
-/**
- * Slack interactions: clicks on the buttons of Pantry's messages: the Start
- * button of a side Case proposal (Plan 74) and the Approve and Decline buttons
- * of a commerce change that waits for approval (Plan 56).
- *
- * Slack waits three seconds for the answer. The handler verifies the
- * signature, reads the click, and answers at once. The start then runs in
- * the Connector of the proposal's thread. Each step of a start keeps its
- * result, so a click whose start stopped part of the way is finished by the
- * next click. A refusal goes to the person who clicked, and to nobody else,
- * through the interaction's response URL.
- */
 export async function handleSlackInteractions(
   request: Request,
   env: Env,
@@ -114,19 +102,13 @@ export async function handleSlackInteractions(
   return new Response(null, { status: 200 });
 }
 
-/** A click on the Start button of a side Case proposal. */
 type SideCaseStartClick = SlackClick & Readonly<{ proposalId: string }>;
 
 const SLACK_MESSAGE_TS = /^\d+\.\d+$/u;
 const SLACK_RESPONSE_URL_PREFIX = "https://hooks.slack.com/";
 
-/** The fields of a button click that every Pantry button needs. */
 type ClickEnvelope = SlackClick & Readonly<{ actions: readonly unknown[] }>;
 
-/**
- * The click, read from Slack's form body. Null for every other interaction
- * and for a click that is not in a thread.
- */
 function parseClickEnvelope(rawBody: string): ClickEnvelope | null {
   const payload = parseJsonOrNull(
     new URLSearchParams(rawBody).get("payload") ?? "",
@@ -146,8 +128,6 @@ function parseClickEnvelope(rawBody: string): ClickEnvelope | null {
     !payload.response_url.startsWith(SLACK_RESPONSE_URL_PREFIX)
   )
     return null;
-  // The message names its thread; the container names it too. A card that
-  // opens its own thread, such as a bake proposal's, is the thread's root.
   const threadTs =
     [payload.message, payload.container].map(threadOf).find(isSlackMessageTs) ??
     [payload.message, payload.container].map(rootOf).find(isSlackMessageTs);
@@ -168,7 +148,6 @@ function parseClickEnvelope(rawBody: string): ClickEnvelope | null {
   };
 }
 
-/** A click on Start: a side Case proposal in a thread. */
 function parseSideCaseStartClick(rawBody: string): SideCaseStartClick | null {
   const envelope = parseClickEnvelope(rawBody);
   const action = envelope?.actions.find(isSideCaseStartAction);
@@ -177,7 +156,6 @@ function parseSideCaseStartClick(rawBody: string): SideCaseStartClick | null {
   return { ...fields, proposalId: action.value };
 }
 
-/** A click on Approve or Decline: the click's fields, with the action nonce. */
 type CommerceDecisionClick = SlackClick &
   Readonly<{ decision: "approve" | "decline"; actionNonce: string }>;
 
@@ -213,10 +191,6 @@ function isCommerceDecisionAction(
   );
 }
 
-/**
- * Decide the change through the Organisation of the card's thread. The
- * thread's pin names the Organisation and its Slack account.
- */
 async function decideFromClick(
   env: Env,
   click: CommerceDecisionClick,
@@ -237,10 +211,6 @@ async function decideFromClick(
   });
 }
 
-/**
- * A click on Approve or Reject of a bake proposal's card (Plan 24 S1), with
- * the text of the card's reason field.
- */
 function parseBakeDecisionClick(rawBody: string): BakeDecisionClick | null {
   const envelope = parseClickEnvelope(rawBody);
   const action = envelope?.actions.find(isBakeDecisionAction);
@@ -263,7 +233,6 @@ function parseBakeDecisionClick(rawBody: string): BakeDecisionClick | null {
   };
 }
 
-/** Approve or Reject of a proposal's card, or Pause of its run's card. */
 function isBakeDecisionAction(
   action: unknown,
 ): action is Readonly<{ action_id: string; value: string }> {
@@ -280,7 +249,6 @@ function isBakeDecisionAction(
 
 const BAKE_PROPOSAL_ID = /^bake_[a-f0-9]{24}$/u;
 
-/** The text of the card's reason field when the person clicked. */
 function bakeReasonOf(rawBody: string): string | null {
   const payload = parseJsonOrNull(
     new URLSearchParams(rawBody).get("payload") ?? "",
@@ -294,7 +262,6 @@ function bakeReasonOf(rawBody: string): string | null {
     : null;
 }
 
-/** A click on Deny: the click's fields, with the permission request's id. */
 type PermissionDenyClick = SlackClick &
   Readonly<{ permissionRequestId: string }>;
 
@@ -320,7 +287,6 @@ function isPermissionDenyAction(
   );
 }
 
-/** Deny through the Organisation of the card's thread. */
 async function denyFromClick(
   env: Env,
   click: PermissionDenyClick,
@@ -339,7 +305,6 @@ async function denyFromClick(
   });
 }
 
-/** A press on Allow or Refuse of an operation's card (FND-12). */
 function parseOperationDecisionClick(
   rawBody: string,
 ): OperationDecisionClick | null {
@@ -383,11 +348,6 @@ function isSideCaseStartAction(
   );
 }
 
-/**
- * Ask the Connector of the proposal's thread to start the side Case. The
- * thread's pin names the Organisation and its Connector. Every outcome other
- * than a start is told to the person who clicked.
- */
 async function startSideCaseFromClick(
   env: Env,
   click: SideCaseStartClick,
@@ -479,7 +439,6 @@ const REFUSALS: Readonly<Record<SlackSideCaseStartRefusal, string>> = {
 const START_FAILED =
   "The server could not start this side Case. Click Start again to continue.";
 
-/** A message that only the person who clicked sees. */
 async function tellStarter(
   click: SideCaseStartClick,
   requestId: RequestId,

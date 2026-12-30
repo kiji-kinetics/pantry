@@ -2,21 +2,10 @@ import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/**
- * The records of the bake plan (Plan 106 phase 2): the level of each weekday,
- * the steps that a person accepted and the suggestions that a person
- * dismissed. This module is the one writer of `bake_stock_level_day`,
- * `bake_plan_step` and `bake_plan_dismissal`. The one level of a product stays
- * in `bake_stock_level` (`records.ts`); a weekday without a row keeps it.
- */
-
 export type BakeDayLevel = Readonly<{
-  /** 0 is Sunday. */
   weekday: number;
   levelPieces: number;
-  /** The level before `effectiveFrom`; null means the one level. */
   previousPieces: number | null;
-  /** The first local date of the level, in `timeZone`. */
   effectiveFrom: string;
   timeZone: string;
   revision: number;
@@ -32,9 +21,7 @@ export type BakePlanStep = Readonly<{
   kind: "level" | "price";
   fromValue: number;
   toValue: number;
-  /** The margin of one piece when the person accepted the step, if known. */
   marginMinor: number | null;
-  /** The first sale date that the step changes. */
   firstDate: string;
   reason: string;
   acceptedBy: string;
@@ -110,16 +97,10 @@ function stepFromRow(row: StepRow): BakePlanStep {
   };
 }
 
-/** The weekday (0 is Sunday) of a local date `YYYY-MM-DD`. */
 export function weekdayOf(date: string): number {
   return new Date(`${date}T00:00:00.000Z`).getUTCDay();
 }
 
-/**
- * The level of a product on one local sale date: the weekday's level from its
- * first date, the level before it until then, and the one level on a weekday
- * without a row.
- */
 export function levelOnDate(
   basePieces: number,
   days: readonly BakeDayLevel[],
@@ -132,21 +113,17 @@ export function levelOnDate(
     : (day.previousPieces ?? basePieces);
 }
 
-/** The level of a product now, on the local date of its weekday row. */
 export function levelNow(
   basePieces: number,
   days: readonly BakeDayLevel[],
   now: number,
 ): number {
-  // Each row keeps the time zone that its weekday means; a product has rows
-  // of one shop, so the first row's zone names today.
   const zone = days[0]?.timeZone;
   return zone === undefined
     ? basePieces
     : levelOnDate(basePieces, days, localDate(now, zone));
 }
 
-/** The weekday levels of the named products, or of every product (null). */
 export async function readDayLevels(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -183,7 +160,6 @@ export type LevelStepInput = Readonly<{
   inventoryItemId: string;
   productName: string;
   weekday: number;
-  /** The level that the person saw for the first date; a change since refuses. */
   fromPieces: number;
   toPieces: number;
   basePieces: number;
@@ -193,12 +169,6 @@ export type LevelStepInput = Readonly<{
   reason: string;
 }>;
 
-/**
- * Accepts one level step: the weekday's level becomes `toPieces` from
- * `firstDate`, and the step keeps its receipt. The level that applies on the
- * first date must still be `fromPieces`; otherwise nothing is written. The
- * same step id again writes nothing and answers as before.
- */
 export async function acceptLevelStep(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -264,8 +234,6 @@ export async function acceptLevelStep(
     insertStep(db, organisationId, step),
   ]);
   if ((results[0]?.meta.changes ?? 0) === 0) {
-    // Another person changed the weekday between the read and the write:
-    // take the step back, so that its receipt names no level.
     await db
       .prepare(
         `DELETE FROM bake_plan_step WHERE organisation_id = ? AND step_id = ?`,
@@ -286,7 +254,6 @@ export async function acceptLevelStep(
   return { kind: "accepted", step };
 }
 
-/** Keeps the receipt of a price step (D12) that a person proposed. */
 export async function recordPriceStep(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -342,7 +309,6 @@ async function readStep(
   return row === null ? null : stepFromRow(row);
 }
 
-/** The steps accepted since an instant, oldest first. */
 export async function listPlanSteps(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -382,10 +348,6 @@ export async function listPlanDismissals(
   }));
 }
 
-/**
- * A person dismisses the suggestion for one product and weekday. It comes
- * back after 28 days. A second dismissal on the same date writes nothing.
- */
 export async function dismissSuggestion(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

@@ -1,7 +1,3 @@
-/* The Portal date field: a button with the date in words, and a calendar of
-   one month in a popover. The small buttons of the calendar take neither the
-   height nor the ring of a Portal button. */
-
 .pantry-date-trigger {
   display: inline-flex;
   align-items: center;

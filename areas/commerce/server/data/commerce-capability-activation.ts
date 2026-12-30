@@ -26,11 +26,6 @@ export type CapabilityContractRevision = string & {
   readonly [capabilityContractRevisionBrand]: "CapabilityContractRevision";
 };
 
-/**
- * The commerce capabilities that an admission asks for. A feature that asks
- * for another capability, or for a scope other than the Organisation, adds it
- * here and to the CHECK of commerce_capability_activation.
- */
 export type CommerceCapability = "core" | "online_commerce";
 
 export type CapabilityScope = Readonly<{ kind: "organisation" }>;

@@ -1,6 +1,3 @@
-// What the hand-run merchant scripts share: the command line (the
-// organisation and the merchant, and the Commerce Worker's address and
-// service token from the environment) and the checks of a client answer.
 import type { CommerceMutationResultV1 } from "@kiji-kinetics/commerce-client";
 import { pathToFileURL } from "node:url";
 
@@ -16,7 +13,6 @@ type ClientFailure = Readonly<{
   error: Readonly<{ kind: string; message: string }>;
 }>;
 
-/** Whether the script at `moduleUrl` is the one that node runs. */
 export function isMainModule(moduleUrl: string): boolean {
   const scriptPath = process.argv[1];
   return (
@@ -30,7 +26,6 @@ export function clientFailure(operation: string, result: ClientFailure): Error {
   );
 }
 
-/** `--organisation <id> --merchant <id>`, for the package script `command`. */
 export function parseMerchantScriptArguments(
   command: string,
   argv: readonly string[],
@@ -63,7 +58,6 @@ export function parseMerchantScriptArguments(
   };
 }
 
-/** The Commerce Worker's address and service token, from the environment. */
 export function commerceTarget(
   env: NodeJS.ProcessEnv,
 ): Pick<MerchantScriptArguments, "baseUrl" | "serviceToken"> {
@@ -73,10 +67,6 @@ export function commerceTarget(
   };
 }
 
-/**
- * Waits for a command that must apply and move the merchant to
- * `expectedRevision`, and returns that revision.
- */
 export async function applyAtRevision(
   pending: Promise<
     Readonly<{ ok: true; value: CommerceMutationResultV1 }> | ClientFailure

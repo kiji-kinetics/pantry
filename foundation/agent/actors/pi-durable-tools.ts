@@ -78,22 +78,11 @@ import { CODE_MODE_SANDBOX_MEMORY_BYTES } from "../code-mode-sandbox/limits";
 
 type EnabledCodeMode = Variant<HarnessNativeCodeMode, "enabled">;
 
-/** One Code Mode execution that this process runs. */
 type LiveExecution = {
   readonly lease: HarnessCodeModeExecutionLease;
-  /** The capability calls of this process that hold a claim. */
   readonly calls: Set<Promise<void>>;
-  /** Set when the script has ended. No further call may claim. */
   closed: boolean;
-  /**
-   * Set when a capability call met a refusal that the script must not
-   * outlive. The exchange then stops the script at the next result.
-   */
   denial: CodeModeExchangeDenial | null;
-  /**
-   * Set when a claim or a completion of a call failed. The Organisation can
-   * then hold a call in flight, or counts that this process did not receive.
-   */
   unconfirmed: boolean;
 };
 
@@ -103,15 +92,9 @@ type ToolState = {
   readonly turnId: string;
   readonly rules: (name: string) => PiToolRules;
   readonly foundTools: FoundToolDelivery;
-  /**
-   * The executions of this process, by the call ID of their Code Mode call.
-   * A nested call waits here for its execution: after a restart, Pi can run an
-   * interrupted nested call before the Code Mode call that owns it.
-   */
   readonly executions: Map<string, PromiseWithResolvers<LiveExecution>>;
 };
 
-/** The Code Mode attempt of a turn. Scratch values are in Pi's store document. */
 type CodeStore = {
   execution:
     { kind: "none" } | { kind: "used"; turnId: string; harnessTaskId: TaskId };
@@ -137,24 +120,9 @@ function toolName(tool: { name: string }) {
 }
 
 const WHOLE_CATALOG_TOOLS = 16;
-// The chat of an operator on the Register page holds the four Register
-// commands, the Portal tools and the read and the close of the shop's day:
-// about 10.5 KiB. It stays a whole catalog, so a barista's order takes one
-// model call.
 const WHOLE_CATALOG_BYTES = 12 * 1024;
-/** The bytes of script output that one execution may return to the model. */
 const MAX_CODE_MODE_RESULT_BYTES = CODE_MODE_PILOT_BUDGET.maxOutputBytes;
 
-/**
- * A small catalog is enabled as a whole when Code Mode is enabled. A deferred
- * tool costs one more model call for its first use in a conversation, and a
- * small catalog adds little to the prompt. Each call is authorized when it
- * runs, so an enabled tool carries no authority.
- *
- * The limits count only the tools that a whole catalog adds to the first
- * request. The permission request and the read of a page are enabled before
- * any search in every catalog, so they do not make a small catalog deferred.
- */
 export function wholeCatalogEnabled(
   definitions: readonly HarnessToolDefinition[],
   rules: ToolState["rules"],
@@ -169,22 +137,10 @@ export function wholeCatalogEnabled(
   );
 }
 
-/**
- * The host tools that a large catalog enables before any search: the
- * permission request and the read of a page. A turn that lacks a capability
- * cannot find the tool for it, so the agent sees from the start that it may
- * ask. And a person asks about the page on the screen from each page, so the
- * answer needs no search first.
- */
 export function isInitialHostToolName(name: string): boolean {
   return name === PERMISSION_REQUEST_TOOL_NAME || name === PAGE_READ_TOOL_NAME;
 }
 
-/**
- * Whether the agent only finds a tool with `tool_search`. The reads of the
- * pages are such tools (FND-12): there are many of them, so no turn carries
- * them in its first request, and they do not make a small catalog large.
- */
 export function isSearchedTool({ search }: Pick<PiToolRules, "search">) {
   return search !== null;
 }
@@ -214,7 +170,6 @@ export function createDurableHostTools(
         query: textLimit(Type.String({ minLength: 1, maxLength: 512 })),
         limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
       }),
-      // A script finds tools with its own searchTools().
       callers: ["model"],
       replay: "safe",
       execute: searchTools.bind(null, state),
@@ -231,7 +186,6 @@ export function createDurableHostTools(
           "utf8_bytes",
         ),
       }),
-      // A script cannot start a script.
       callers: ["model"],
       replay: "safe",
       executionMode: "sequential",
@@ -265,10 +219,7 @@ function hostTool(
         executeHostTool(state, definition.name, args, api, context),
       ),
   };
-  // A capability that changes what the operator sees runs only as a direct
-  // call. Leaving it out of a script's tools enforces that.
   if (rules.modelOnly) return defineTool({ ...common, callers: ["model"] });
-  // This tool declares its value. A script receives that value, validated.
   if (rules.structuredOutput !== undefined)
     return defineTool({
       ...common,
@@ -291,15 +242,10 @@ async function executeHostTool(
     : executeNested(state, name, args, api, context, parentCallId);
 }
 
-/**
- * The call ID of the Code Mode call that made this call, or `null` for a call
- * that the model made. Pi's own task record decides it, not the call ID.
- */
 async function nestedParentCallId(
   api: ToolExecutionApi,
   context: Context,
 ): Promise<string | null> {
-  // Pi names a nested call `<parent call ID>/<key>`.
   if (!api.callId.includes("/")) return null;
   const task = await api.getTask(api.taskId, context);
   const input: unknown = task?.input;
@@ -326,17 +272,11 @@ async function executeDirect(
   context.abortSignal?.throwIfAborted();
   const authorized = authorizedResult(result);
   if (state.rules(name).structuredOutput === undefined) return authorized;
-  // A tool that declares a value returns it on every result that succeeded.
   return result instanceof StructuredToolResult
     ? { ...authorized, structuredOutput: jsonValue(result.structuredContent) }
     : { ...authorized, isError: true };
 }
 
-/**
- * One capability call of a script. The claim binds the call to the admitted
- * execution before the Tool Host runs it. The call ID derives from Pi's stable
- * nested identity, so a call that runs again after a restart keeps its claim.
- */
 async function executeNested(
   state: ToolState,
   name: string,
@@ -353,7 +293,6 @@ async function executeNested(
   const input = JSON.stringify(args);
   if (execution.closed)
     return nestedFailure("The script has ended", [], refusedCall(name));
-  // The execution settles only after this call has released its claim.
   const call = Promise.withResolvers<void>();
   execution.calls.add(call.promise);
   try {
@@ -415,11 +354,7 @@ async function executeClaimedCall(
   }
   await state.preflight();
   context.abortSignal?.throwIfAborted();
-  // The sources are stored with the result, before Pi can deliver it.
   const sources = mode.claimedCapabilities(callId);
-  // The outcome in the words of the action record, for the call list that
-  // the model reads after the script. A call that was refused before its
-  // handler changed nothing.
   const summary =
     mode.callSummary(callId) ??
     (result?.status === "succeeded"
@@ -434,7 +369,6 @@ function refusedCall(tool: string): ToolCallSummary {
   return { tool, status: "failed", reference: null };
 }
 
-/** Waits for the Code Mode call that owns a nested call to hold its lease. */
 function liveExecution(
   state: ToolState,
   parentCallId: string,
@@ -466,7 +400,6 @@ function executionEntry(
   let entry = state.executions.get(callId);
   if (entry === undefined) {
     entry = Promise.withResolvers<LiveExecution>();
-    // A nested call that outlives its execution is aborted by Pi.
     entry.promise.catch(ignore);
     state.executions.set(callId, entry);
   }
@@ -479,9 +412,7 @@ type NestedDetails = {
   pantryAuthority: AuthorizedHarnessToolResult["authority"];
   pantryOutput: AuthorizedHarnessToolResult["output"];
   pantryStatus: AuthorizedHarnessToolResult["status"];
-  /** The capabilities whose data the result can hold. */
   pantrySources: readonly string[];
-  /** The call in the words of the action record: tool, status and id. */
   pantryCall: ToolCallSummary;
 };
 
@@ -541,11 +472,6 @@ function nestedDetails(details: NestedDetails): JsonValue {
   return jsonValue(details);
 }
 
-/**
- * What a script receives from a tool without a declared value. The Tool Host
- * wraps a tool's value for the model. A script receives the value itself, as
- * text: a string as it is, and any other value as JSON.
- */
 function scriptText(text: string): string {
   const envelope = parseJsonOrNull(text);
   if (!isRecord(envelope) || !Object.hasOwn(envelope, "code_mode_value"))
@@ -594,12 +520,6 @@ async function searchTools(
   };
 }
 
-/**
- * The Code Mode call of a turn. Pi runs the script and records what it
- * delivers, so a later process continues the same script. This function owns
- * what Pi cannot: the attempt of the turn, the admission, the authority over
- * every message of the script, and the settlement.
- */
 async function executeCode(
   state: ToolState,
   args: { code: string },
@@ -610,7 +530,6 @@ async function executeCode(
   const stored = await api.snapshot(CodeModeResult, api.taskId, context);
   const saved = stored === undefined ? null : readCodeModeReceipt(stored.state);
   if (saved?.kind === "completed") {
-    // A rerun after a loss offers the tool again until Pi ends this call.
     await api.commit(removeCodeModeTool.bind(null, api), context);
     return receiptToolResult(saved.result);
   }
@@ -622,8 +541,6 @@ async function executeCode(
     new TextEncoder().encode(args.code).byteLength > MAX_CODE_MODE_SOURCE_BYTES
   )
     throw new Error("Code Mode source exceeds its limit");
-  // A started receipt belongs to this same call: its script continues, and
-  // the attempt of the turn is not spent again.
   if (saved?.kind !== "started")
     await api.commit(startExecution.bind(null, state.turnId, api), context);
   if (mode.sandbox === null)
@@ -636,7 +553,6 @@ async function executeCode(
   try {
     admitted = await mode.admission.begin(args.code, api.callId);
   } catch (error) {
-    // A resumed execution holds a reservation that only a lease can settle.
     if (saved?.kind === "started") throw error;
     return failBeforeAdmission(api, context, String(error));
   }
@@ -652,13 +568,8 @@ async function executeCode(
     : incompatibleRun();
   await state.preflight();
   context.abortSignal?.throwIfAborted();
-  // A process that lost the lease has no authority to settle.
   if (run.observed.denial?.code === "code_mode_lease_stale")
     throw new Error("Code Mode execution lease is stale");
-  // A lost process can leave a call in flight that this replay did not make
-  // again, and a failed claim or completion can leave a call in flight or
-  // counts that this process did not receive. Such a call ends here, and the
-  // Session takes the counts of the Organisation, before the settlement.
   if (saved?.kind === "started" || run.unconfirmedCalls)
     await mode.admission.abandon(lease);
   const outcome = executionOutcome(run);
@@ -666,7 +577,6 @@ async function executeCode(
   const content = boundedContent(run, outcome);
   const text = JSON.stringify({
     content,
-    // A script that lost access to a read keeps none of its reads here.
     nestedResults:
       run.observed.denial?.code === "code_mode_access_denied"
         ? []
@@ -676,8 +586,6 @@ async function executeCode(
   const authorized: PendingCodeModeReceipt["authorized"] = {
     content: [
       ...content,
-      // The script printed only what it chose to print. The model also gets
-      // the calls that the script made, whatever became of its output.
       {
         type: "text",
         text: scriptCallList(await scriptCalls(api, context, run.result)),
@@ -718,11 +626,9 @@ type Observed = {
 };
 
 type ScriptRun = {
-  /** Pi's result, or `null` when Pi failed outside the script. */
   readonly result: ToolExecutionResult | null;
   readonly failure: string | null;
   readonly observed: Observed;
-  /** A claim or a completion of a call failed. */
   readonly unconfirmedCalls: boolean;
 };
 
@@ -755,8 +661,6 @@ async function runScript(
     }),
     memoryLimitBytes: CODE_MODE_SANDBOX_MEMORY_BYTES,
   });
-  // The model APIs of Pi's tool stay off: a script reaches governed
-  // capabilities only.
   const native = createCodemodeTool({ sandbox, models: false });
   executionEntry(state, api.callId).resolve(live);
   let ran: Pick<ScriptRun, "result" | "failure">;
@@ -768,34 +672,23 @@ async function runScript(
   } catch (error) {
     ran = { result: null, failure: errorMessage(error) };
   } finally {
-    // Pi aborts the calls that a script left running, and does not wait for
-    // them. Each still holds a claim until its Tool Host call returns.
     live.closed = true;
     state.executions.delete(api.callId);
     await Promise.allSettled([...live.calls]);
     await sandbox.close().catch(ignore);
   }
-  // Read after the calls ended: a call that the script left running can fail
-  // its completion after the script.
   return { ...ran, observed, unconfirmedCalls: live.unconfirmed };
 }
 
-/**
- * Pi lets a tool park instead of returning a result. This host runs the
- * script inline and cannot resume a parked script, and no Pantry tool parks,
- * so a park ends the script as a failure.
- */
 const CODE_MODE_PARK_FAILURE =
   "Code Mode parked the script, and this host does not resume a parked script";
 
 function isToolPark(
   outcome: ToolExecutionResult | ToolPark,
 ): outcome is ToolPark {
-  // Only a park has a `kind` (`sleep` or `wait`). Pi tells them apart the same way.
   return outcome.kind !== undefined;
 }
 
-/** An execution that another catalog or policy admitted. No VM starts. */
 function incompatibleRun(): ScriptRun {
   return {
     result: null,
@@ -812,11 +705,6 @@ function incompatibleRun(): ScriptRun {
   };
 }
 
-/**
- * The authority over one attempt. A lease check is local and precedes every
- * message. A tool result also needs its recorded sources to be readable now,
- * whether the Tool Host produced it in this process or in an earlier one.
- */
 function exchangeGate(
   state: ToolState,
   mode: EnabledCodeMode,
@@ -859,9 +747,7 @@ async function admitResult(
 ): Promise<CodeModeExchangeDenial | null> {
   const stale = await requireLease(state);
   if (stale !== null) return stale;
-  // A refused capability call ends the script before it reads any result.
   if (live.denial !== null) return live.denial;
-  // A discovery answer comes from the catalog that the turn already offers.
   if (call.target === "global") return null;
   const nested = await api.snapshot(
     NestedCallDoc,
@@ -890,11 +776,6 @@ function rejectedSources(error: unknown) {
   return { ok: false as const, error: { detail: errorMessage(error) } };
 }
 
-/**
- * The sources of a recorded nested result. A failure that Pi wrote itself,
- * such as invalid arguments, holds no tool data and has no sources. Any other
- * result without recorded sources cannot be delivered.
- */
 function recordedSources(result: unknown): readonly string[] | null {
   if (!isRecord(result)) return null;
   const details = result.details;
@@ -903,7 +784,6 @@ function recordedSources(result: unknown): readonly string[] | null {
   return Array.isArray(sources) && sources.every(isString) ? sources : null;
 }
 
-/** Codes and an error class only: a script's text and its data stay out of logs. */
 function logScriptFailure(
   lease: HarnessCodeModeExecutionLease,
   outcome: CodeModeExecutionOutcome,
@@ -947,14 +827,11 @@ function executionOutcome(run: ScriptRun): CodeModeExecutionOutcome {
       default:
         return denial.code satisfies never;
     }
-  // Pi refused to run or to replay the script, or failed outside it.
   if (terminal === null) return "platform_failed";
   switch (terminal.kind) {
     case "done":
-      // The script threw.
       return "organisation_failed";
     case "failure":
-      // The script used up its computation or its deadline.
       return terminal.error === "timeout"
         ? "organisation_failed"
         : "platform_failed";
@@ -970,11 +847,6 @@ type ResultContent = PendingCodeModeReceipt["authorized"]["content"];
 
 const NO_OUTPUT_FILE = /\n*\[Could not save the full output: [^\]]*\]/gu;
 
-/**
- * What the model reads of the script's result. Pi bounds it by tokens, and
- * Pantry's allowance is in bytes: a larger result becomes a bounded error. Pi
- * names a file for output that it cut, and this runtime has no files.
- */
 function boundedContent(
   run: ScriptRun,
   outcome: CodeModeExecutionOutcome,
@@ -987,7 +859,6 @@ function boundedContent(
         : { type: "image", data: item.data, mimeType: item.mimeType },
     );
   if (run.failure !== null) content.push({ type: "text", text: run.failure });
-  // Pi reports every stop as the same sandbox failure. The reason is here.
   if (outcome !== "succeeded" && run.observed.denial !== null)
     content.push({
       type: "text",
@@ -1010,10 +881,6 @@ type NestedResult = {
   result: JsonValue;
 };
 
-/**
- * The authorized results of the script's capability calls, in call order. Pi
- * keeps each with its nested call, also the calls of an earlier process.
- */
 async function nestedResults(
   api: ToolExecutionApi,
   context: Context,
@@ -1052,20 +919,11 @@ async function nestedResults(
   return results;
 }
 
-/** The nested call IDs that are read when Pi gives no list of the calls. */
 const MAX_PROBED_SCRIPT_CALLS = 32;
-/** The calls that the list names, and the bytes of the whole list. */
 const MAX_LISTED_SCRIPT_CALLS = 16;
 const MAX_SCRIPT_CALL_LIST_BYTES = 2 * 1024;
 const MAX_LISTED_ID_CHARS = 160;
 
-/**
- * The capability calls of a script in call order: tool, status and the id
- * that a later read needs. Pi lists the calls in its result. When Pi failed
- * outside the script it gives no result, so the nested call records are read
- * by their IDs, which Pi counts from 1. A call with no recorded result did
- * not return, so nobody knows what it changed.
- */
 async function scriptCalls(
   api: ToolExecutionApi,
   context: Context,
@@ -1104,8 +962,6 @@ async function scriptCalls(
     if (tool === null) continue;
     calls.push({
       tool,
-      // A failure that Pi wrote itself, such as invalid arguments, ran no
-      // handler. A call with no result did not return.
       status: nested.result === undefined ? "unknown" : "failed",
       reference: null,
     });
@@ -1148,7 +1004,6 @@ function recordedCall(details: unknown): ToolCallSummary | null {
   };
 }
 
-/** The call list as the model reads it, inside its own byte limit. */
 function scriptCallList(calls: readonly ToolCallSummary[]): string {
   if (calls.length === 0) return "This script made no tool call.";
   const encoder = new TextEncoder();
@@ -1178,7 +1033,6 @@ function scriptCallList(calls: readonly ToolCallSummary[]): string {
   return `Tool calls that this script made, in call order (status: done, staged, failed or unknown): [${rows.join(",")}].${more}`;
 }
 
-/** Ends a call that reserved nothing. The attempt of the turn stays spent. */
 async function failBeforeAdmission(
   api: ToolExecutionApi,
   context: Context,
@@ -1259,8 +1113,6 @@ function authorizedResult(
   result: AuthorizedHarnessToolResult,
 ): ToolExecutionResult {
   requireTrustedResult(result);
-  // The pictures go to the model beside the text. The details, and so the
-  // accepted history, hold the text only.
   const pictures = result instanceof PictureToolResult ? result.pictures : [];
   return {
     output: [
@@ -1274,8 +1126,6 @@ function authorizedResult(
     isError: result.status === "failed",
   };
 }
-// Stored receipts keep their own content shape. Convert to the upstream tool
-// result only where a receipt crosses into the harness.
 function receiptToolResult(result: AuthorizedResult): ToolExecutionResult {
   return {
     output: result.content,
@@ -1299,7 +1149,6 @@ async function readResult(text: string): Promise<AuthorizedResult> {
   };
 }
 
-/** A value of a trusted record, as the JSON that Pi stores. */
 function jsonValue(value: unknown): JsonValue {
   return JSON.parse(canonicalJson(value));
 }

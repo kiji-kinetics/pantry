@@ -7,23 +7,13 @@ import { parseUserId, type UserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
-/**
- * The organisation_plan_subscription row (BIL-01): the plan that an
- * Organisation pays at Stripe. The Stripe customer is in the billing account,
- * and Jev has its own subscription there. The row starts with the first paid
- * month. A plan that ended keeps its row as `canceled`.
- */
 export type PlanSubscription = Readonly<{
   subscriptionId: string;
-  /** When Stripe made the subscription, in milliseconds. */
   subscriptionCreatedAt: number;
   planId: NonNullable<BillingSales["subscription"]>["planId"];
   paymentState: NonNullable<BillingSales["subscription"]>["paymentState"];
-  /** The end of the month that runs, in milliseconds. */
   periodEnd: number;
-  /** False: the plan ends at `periodEnd`. */
   renews: boolean;
-  /** The person who paid at Stripe Checkout. */
   startedBy: UserId;
 }>;
 
@@ -65,7 +55,6 @@ export async function readPlanSubscription(
   };
 }
 
-/** Stores the plan. The caller compares first, so a repeat writes nothing. */
 export async function writePlanSubscription(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,

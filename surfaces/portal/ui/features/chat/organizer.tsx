@@ -252,7 +252,6 @@ const ORGANIZER_MESSAGES = defineMessages({
   },
 });
 
-/** The organizer text in the Portal's language. */
 function organizerText(): (typeof ORGANIZER_MESSAGES)["en"] {
   return ORGANIZER_MESSAGES[portalLanguage()];
 }
@@ -266,15 +265,12 @@ type Props = Readonly<{
   selectedId: string | null;
   openingId: string | null;
   onSelect: (conversationId: ConversationId | null) => Promise<void>;
-  /** The pointer rests on this row, and a click on it may follow. */
   onPreview: (conversationId: ConversationId) => void;
   onPreviewEnd: () => void;
   onChanged: () => Promise<void>;
   onRemoved: (conversationId: ConversationId) => Promise<void>;
   onProject: (project: Project) => void;
 }>;
-// Shown to a member who cannot open the Organisation's default Project. Its
-// own name stays with the members who can.
 function defaultProjectLabel(): string {
   return chatText().defaultProject;
 }
@@ -367,7 +363,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
   private pointerPosition: PointerPosition | null = null;
   private pointerFrame: number | null = null;
   private pointerFrameAt: number | null = null;
-  /** What the editor dialog shows, kept while the dialog fades out. */
   private shownEditor: Pick<State, "editor" | "busy" | "error"> | null = null;
   private readonly editorClosed = (): void => {
     this.shownEditor = null;
@@ -921,7 +916,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
       return null;
     const destination = destinationFromElement(group);
     if (destination === null) return null;
-    // Chats show newest first, so a drop picks a Project, not a place in it.
     return {
       destination,
       insertion: { kind: "end" },
@@ -1035,7 +1029,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
       ?.querySelector(".chat-insertion-line")
       ?.scrollIntoView({ block: "nearest" });
   }
-  /** Every active chat of a Project, pinned ones too, newest first. */
   private chatsIn(
     destination: ChatDestination,
   ): readonly ChatConversationSummary[] {
@@ -1044,14 +1037,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
       .slice()
       .sort(compareRecent);
   }
-  /** A pinned chat shows one time, under its pin, so its Project leaves it out. */
   private rowsFor(
     chats: readonly ChatConversationSummary[],
   ): readonly ChatConversationSummary[] {
     const pinned = new Set(this.props.data.pinnedConversations.map(chatId));
     return nestSideCases(chats.filter(notIn.bind(null, pinned)));
   }
-  /** One drop per Project: chats show newest first inside it. */
   private dropPositions(): DropPosition[] {
     const positions: DropPosition[] = [];
     for (const project of this.groups())
@@ -1085,7 +1076,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
   private renderRow(
     conversation: ChatConversationSummary,
     shortcut = false,
-    /** The top chat that this side Case came from, when it shows under it. */
     nestedUnder: ChatConversationSummary | null = null,
   ): React.ReactNode {
     const active = conversation.lifecycle === "active";
@@ -1315,8 +1305,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
       projectHasId.bind(null, this.props.data.projectDirectory.defaultProjectId),
     );
   }
-  // A null group is the default Project of a member who cannot open it: their
-  // own chats still land there, under a plain label.
   private groups(): readonly (Project | null)[] {
     return this.defaultProjectIsOpen()
       ? this.props.data.projectDirectory.projects
@@ -1336,7 +1324,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
     const chats = this.chatsIn(destination);
     const rows = this.rowsFor(chats);
     const collapsed = project !== null && this.state.collapsed.has(id);
-    // A Project whose only chat is pinned is not empty.
     const text = organizerText();
     const showEmptyState =
       !collapsed &&
@@ -1685,10 +1672,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
       </>
     );
   }
-  /**
-   * The archived view: the old chats first, soonest delete first, then the
-   * chats that the person archived (Plan 112).
-   */
   private renderArchived(): React.ReactNode {
     const old = mergeChats(this.state.extraOld, this.props.data.oldConversations);
     const conversations = mergeChats(
@@ -1754,7 +1737,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
       this.setState({ busy: null });
     }
   }
-  /** The next page of each list of the open tab; null when none has more. */
   private nextCursors(): ChatListCursors | null {
     const cursors: ChatListCursors =
       this.state.tab === "chats"
@@ -1814,7 +1796,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
           activePagination: { kind: "loaded", next: page.nextActiveCursor },
         });
       else
-        // A list with no more pages asked for its first page again: keep it.
         this.setState({
           busy: null,
           extraArchived:
@@ -1845,7 +1826,6 @@ export class ChatOrganizer extends React.Component<Props, State> {
   ): React.ReactNode {
     return this.renderRow(conversation, shortcut);
   }
-  /** A group's rows: each side Case one level in, under its source chat. */
   private renderGroupRows(
     rows: readonly ChatConversationSummary[],
   ): React.ReactNode {
@@ -1869,7 +1849,6 @@ function rememberOrganizerTab(organisationId: string, tab: State["tab"]): void {
   try {
     sessionStorage.setItem(`pantry:chat-tab:${organisationId}`, tab);
   } catch {
-    // Storage restrictions do not prevent switching tabs in the open panel.
   }
 }
 function renderOrganizerRow(
@@ -1907,12 +1886,6 @@ function notIn(
 ): boolean {
   return !ids.has(conversation.id);
 }
-/**
- * Places each side Case right under the top chat that it came from, when that
- * chat is in the same list (Plan 74). The sidebar has one level: a side Case
- * of a side Case shows under the top chat too. Every other row keeps its
- * place, and a side Case whose source chat is not in the list is a normal row.
- */
 function nestSideCases<T extends ChatConversationSummary>(
   rows: readonly T[],
 ): readonly T[] {
@@ -1932,7 +1905,6 @@ function nestSideCases<T extends ChatConversationSummary>(
   return ordered;
 }
 
-/** The top chat in `rows` that each side Case in `rows` came from. */
 function sideCaseParents<T extends ChatConversationSummary>(
   rows: readonly T[],
 ): ReadonlyMap<string, T> {
@@ -1955,7 +1927,6 @@ function sideCaseParents<T extends ChatConversationSummary>(
   return parents;
 }
 
-/** The chat with the latest turn comes first. */
 function compareRecent(
   a: ChatConversationSummary,
   b: ChatConversationSummary,
@@ -2009,7 +1980,6 @@ function differentReference(
   return !sameReference(a, b);
 }
 
-/** The next cursor of a list: the page data's until a load replaced it. */
 function pageCursor(
   pagination: Pagination,
   initial: string | null,

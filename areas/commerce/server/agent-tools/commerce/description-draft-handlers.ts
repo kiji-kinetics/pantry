@@ -26,10 +26,6 @@ import {
   selectInternalQuerySourceGrant,
 } from "./read-support";
 
-/**
- * A draft tool reads its product under a product read grant. When no grant
- * admits the read, a permission request may ask for that grant.
- */
 function requestableProductRead(error: unknown): never {
   if (
     error instanceof CommerceReadRequestError &&
@@ -107,10 +103,6 @@ export async function readProductDescriptionDraftForEmbeddedHarness(
   return result.value;
 }
 
-/**
- * The product of the description draft that an owner connected to this
- * turn's Slack thread. The model may correct each refusal.
- */
 async function connectedDraftProduct(
   env: Env,
   execution: SessionExecutionAdmission,
@@ -148,7 +140,6 @@ async function connectedDraftProduct(
   return only;
 }
 
-/** A refusal the model can correct, or the generic failure. */
 function draftReadFailure(productId: string, code: string): Error {
   return code === "product_not_found"
     ? new DescriptionDraftRequestError(

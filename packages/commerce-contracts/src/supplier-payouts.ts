@@ -19,16 +19,6 @@ import type { SupplierPayable } from "./records/supplier-payable.ts";
 import type { SupplierPayoutState } from "./records/supplier-payout.ts";
 import type { SupplierPayoutExecutionPlan } from "./records/supplier-payout-plan.ts";
 
-/**
- * Plan 78: `supplier_payout_plan_parse.rs`, `supplier_payout.rs`,
- * `supplier_payable.rs` and `supplier_payable_command.rs`. Every rule that
- * decides whether money may move keeps its Rust order and its Rust error.
- */
-
-/**
- * A refused value. Each check below throws it with the code of the value,
- * and `respond` turns it into the boundary's error.
- */
 class CommerceRejection extends Error {
   readonly error: CommerceValidationError;
 
@@ -69,7 +59,6 @@ function respond(run: () => unknown): CommerceBoundaryResponse {
   }
 }
 
-/** Runs a serde read; a shape error becomes the boundary's own refusal. */
 function decoded<T>(read: () => T, refusal: CommerceValidationError): T {
   try {
     return fromSource("direct", read);
@@ -134,8 +123,6 @@ function readStrings(
     result[key] = text(required(object, key), `${path}.${key}`);
   return result;
 }
-
-// Payout plans
 
 const SUBJECT = [
   "payoutId",
@@ -224,7 +211,6 @@ function readPlan(value: unknown): Raw {
   return raw;
 }
 
-/** Rust `parse_supplier_payout_execution_plan`. */
 function parseSupplierPayoutExecutionPlan(
   value: unknown,
 ): SupplierPayoutExecutionPlan {
@@ -369,7 +355,6 @@ function gmoPlan(raw: Raw): SupplierPayoutExecutionPlan {
 function decimalRate(value: string): string {
   let digits = 0;
   let points = 0;
-  // Rust reads bytes; any non-ASCII character is refused, so code units suffice.
   for (let index = 0; index < value.length; index++) {
     const character = value[index]!;
     if (character >= "0" && character <= "9") digits++;
@@ -423,7 +408,6 @@ function wisePlan(raw: Raw): SupplierPayoutExecutionPlan {
   sameCurrency(sourceTotal, feeTotal);
   sameCurrency(sourceTotal, taxTotal);
   sameCurrency(sourceTotal, feeCeiling);
-  // Release Wasm wraps on i64 overflow.
   const charged = BigInt.asIntN(
     64,
     BigInt(feeTotal.amountMinor) + BigInt(taxTotal.amountMinor),
@@ -470,7 +454,6 @@ function wisePlan(raw: Raw): SupplierPayoutExecutionPlan {
   } as SupplierPayoutExecutionPlan;
 }
 
-/** Rust `validateSupplierPayoutPlan`: the plan, its economics digest, and whether the seal carries it. */
 export function validateSupplierPayoutPlan(
   input: unknown,
 ): CommerceBoundaryResponse {
@@ -484,8 +467,6 @@ export function validateSupplierPayoutPlan(
     };
   });
 }
-
-// Payout observations
 
 const OBSERVATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
   provider_pending: ["providerTransferId", "providerState", "observedAt"],
@@ -531,7 +512,6 @@ function resource(value: string): string {
   return value;
 }
 
-/** Rust `parse_payout_observation`. */
 function parsePayoutObservation(value: unknown): SupplierPayoutState {
   const raw = decoded(
     readTagged.bind(null, value, "observation", OBSERVATION_FIELDS),
@@ -605,8 +585,6 @@ export function validateSupplierPayoutObservation(
 ): CommerceBoundaryResponse {
   return respond(parsePayoutObservation.bind(null, input));
 }
-
-// Supplier payables
 
 const PAYABLE_FIELDS = [
   "payableId",
@@ -760,7 +738,6 @@ function payableFromRaw(raw: Raw): Payable {
   if (!LIFECYCLES.includes(raw.lifecycle))
     rejectCommerce(invalid("supplierPayable.lifecycle"));
   const lifecycle = raw.lifecycle as Lifecycle;
-  // SupplierPayable::draft
   const grossAmount = ensureNonNegative(grossRaw);
   if (grossAmount.amountMinor === 0)
     rejectCommerce({
@@ -775,7 +752,6 @@ function payableFromRaw(raw: Raw): Payable {
     raw.evidenceReference,
     "supplierPayable.evidenceReference",
   );
-  // SupplierPayable::from_parts
   if (raw.revision === 0)
     rejectCommerce(lifecycleRule("supplierPayable.revision"));
   const inFlight = storedAmount(
@@ -978,7 +954,6 @@ function applyCommand(payable: Payable, command: PayableCommand): Payable {
   }
 }
 
-/** Only a failed or cancelled payout can authorize a release. */
 function releaseState(raw: Raw): void {
   if (raw.kind === "cancelled") {
     timestampOr(raw.cancelledAt, "payableCommand.payoutState.cancelledAt");
@@ -1000,7 +975,6 @@ function releaseState(raw: Raw): void {
   timestampOr(raw.failedAt, "payableCommand.payoutState.failedAt");
 }
 
-/** Rust `apply_supplier_payable_command`. */
 function applySupplierPayableCommandValue(value: unknown): SupplierPayable {
   const request = decoded(
     readPayableRequest.bind(null, value),
@@ -1015,8 +989,6 @@ export function applySupplierPayableCommand(
 ): CommerceBoundaryResponse {
   return respond(applySupplierPayableCommandValue.bind(null, input));
 }
-
-// Reconciliation
 
 const LEGAL_PAYOUT_TRANSITIONS: readonly (readonly [string, string])[] = [
   ["approval_pending", "approved"],
@@ -1054,7 +1026,6 @@ const LEGAL_PAYOUT_TRANSITIONS: readonly (readonly [string, string])[] = [
   ["reversal_pending", "settled"],
 ];
 
-/** Rust `SupplierPayoutState::accepts_kind`. */
 function payoutAcceptsKind(from: string, next: string): boolean {
   return LEGAL_PAYOUT_TRANSITIONS.some(
     ([left, right]) => left === from && right === next,
@@ -1076,7 +1047,6 @@ function readReconciliation(value: unknown): Raw {
   };
 }
 
-/** Rust `reconcile_payout`: the observed state and the payable it implies. */
 export function reconcileSupplierPayout(
   input: unknown,
 ): CommerceBoundaryResponse {

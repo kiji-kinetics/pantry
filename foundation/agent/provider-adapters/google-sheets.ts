@@ -26,10 +26,6 @@ export type GoogleSheetsProtocolError =
       retryable: false;
     }>;
 
-/**
- * Extracts a Google Spreadsheet ID from either a full docs.google.com URL or a
- * raw spreadsheet ID string, or returns null when invalid.
- */
 export function extractGoogleSpreadsheetId(raw: string): string | null {
   const trimmed = raw.trim();
   if (trimmed.length === 0) return null;

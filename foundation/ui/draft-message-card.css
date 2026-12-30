@@ -1,6 +1,3 @@
-/* A message the agent drafted for another app, waiting for a person to send
-   it. Colors come from the portal theme tokens, so light and dark follow the
-   active theme. */
 .draft-message {
   display: grid;
   gap: 12px;
@@ -162,8 +159,6 @@
   color: var(--ink-3);
 }
 
-/* About nine lines, then fold. Folding is decided by measuring, so a short
-   message never shows a Show more control. */
 .draft-message-body:not([data-expanded]) {
   max-height: calc(14px * 1.5 * 9 + 28px);
   overflow: hidden;

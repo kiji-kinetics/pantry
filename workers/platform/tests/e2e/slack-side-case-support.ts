@@ -18,28 +18,18 @@ import {
   installSlackActorFixture,
 } from "./slack-journey-support";
 
-/** A second member of the Slack actor fixture, with a linked Slack account. */
 export const PEER_SLACK_USER_ID = "U0E2EPEER";
 const PEER_PERSON_ID = "person_e2e-side-case-peer";
 
-/** One call that Pantry made to Slack, as the fake recorded it. */
 export type SlackCall = Readonly<{
   method: "chat.postMessage" | "chat.update" | "chat.startStream";
   channel: string;
-  /** Absent for a new top-level message. */
   threadTs: string | null;
-  /** The message's own timestamp. */
   ts: string;
   text: string;
   blocks: readonly Record<string, unknown>[];
 }>;
 
-/**
- * The fake Slack of a side Case journey. It answers every call that Pantry
- * makes and records each post, change and stream. A streamed answer is one
- * message: its text is the text of its parts. It also records what Pantry
- * tells one person through an interaction's response URL.
- */
 export function sideCaseSlack(): {
   readonly handlers: readonly ReturnType<typeof http.post>[];
   readonly calls: SlackCall[];
@@ -151,7 +141,6 @@ function requireBotToken(request: { readonly headers: Headers }): void {
   );
 }
 
-/** The text and blocks of a post, as Slack shows them. */
 function shown(
   body: Record<string, unknown>,
 ): Pick<SlackCall, "text" | "blocks"> {
@@ -167,12 +156,10 @@ function shown(
   };
 }
 
-/** Every text of a message: its blocks, or its text when it has none. */
 export function shownText(call: SlackCall): string {
   return call.blocks.length === 0 ? call.text : JSON.stringify(call.blocks);
 }
 
-/** The proposal id of the Start button of a post, or null without one. */
 export function startButtonValue(call: SlackCall): string | null {
   for (const block of call.blocks) {
     if (block.type !== "actions" || !Array.isArray(block.elements)) continue;
@@ -187,7 +174,6 @@ export function startButtonValue(call: SlackCall): string | null {
   return null;
 }
 
-/** A Slack call as the journeys record it: where it went, its text, its Start. */
 export function summary(call: SlackCall) {
   return {
     method: call.method,
@@ -199,10 +185,6 @@ export function summary(call: SlackCall) {
   };
 }
 
-/**
- * A click on Start as Slack sends it: a signed form body that holds the
- * interaction payload. The proposal is a message in the thread `threadTs`.
- */
 export function signedStartClick(
   input: Readonly<{
     proposalId: string;
@@ -219,17 +201,14 @@ export function signedStartClick(
   });
 }
 
-/** A click on one of Pantry's buttons in the message `proposalTs`. */
 export async function signedButtonClick(
   input: Readonly<{
     actionId: string;
     value: string;
     user: string;
     channel: string;
-    /** Null for a card that is the root of its own thread. */
     threadTs: string | null;
     proposalTs: string;
-    /** The values of the card's input fields when the person clicked. */
     state?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   }>,
 ): Promise<Request> {
@@ -291,10 +270,6 @@ export async function signedButtonClick(
   });
 }
 
-/**
- * The Slack ingress Worker with the bindings of its own profile. Slack sends
- * the clicks to it, and it gives them to the platform Worker.
- */
 export function slackIngressWorker(): {
   readonly fetch: (request: Request) => Promise<Response>;
   readonly forwarded: string[];
@@ -332,10 +307,6 @@ export function slackIngressWorker(): {
 
 function ignore(): void {}
 
-/**
- * The Slack actor fixture with a second operator, who has a linked Slack
- * account. The account authority admits that person as its private member.
- */
 export async function installSlackSideCaseFixture(): Promise<
   Awaited<ReturnType<typeof installSlackActorFixture>> & {
     readonly peerUserId: string;
@@ -381,7 +352,6 @@ export async function installSlackSideCaseFixture(): Promise<
   };
 }
 
-/** The last user message of one model request. */
 export function lastUserText(body: Record<string, unknown>): string {
   if (!Array.isArray(body.messages)) throw new Error("Model messages missing");
   for (let index = body.messages.length - 1; index >= 0; index -= 1) {
@@ -392,11 +362,6 @@ export function lastUserText(body: Record<string, unknown>): string {
   throw new Error("Model request has no user message");
 }
 
-/**
- * The person's request of the last user message, without the organisational
- * context that Pantry puts before it. That context may name other Cases'
- * messages, as for any new Case.
- */
 export function currentRequest(body: Record<string, unknown>): string {
   const text = lastUserText(body);
   const start = text.indexOf("Current request:");
@@ -404,7 +369,6 @@ export function currentRequest(body: Record<string, unknown>): string {
   return text.slice(start);
 }
 
-/** The roles of the messages of one model request, in order. */
 export function messageRoles(body: Record<string, unknown>): unknown[] {
   if (!Array.isArray(body.messages)) throw new Error("Model messages missing");
   return body.messages.map((message) =>
@@ -412,7 +376,6 @@ export function messageRoles(body: Record<string, unknown>): unknown[] {
   );
 }
 
-/** The text of each assistant message of one model request. */
 export function assistantTexts(body: Record<string, unknown>): string[] {
   if (!Array.isArray(body.messages)) throw new Error("Model messages missing");
   return body.messages

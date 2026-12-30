@@ -814,8 +814,6 @@ export function prepareRevokedFileGrantCleanup(
     now: number;
   }>,
 ): D1PreparedStatement[] {
-  // Cleanup follows receipt settlement in the same batch. Its row counts vary,
-  // so each statement checks the committed operation and its placement directly.
   const condition = ` AND EXISTS (
     SELECT 1 FROM control_mutation_receipt WHERE receipt_id = ? AND organisation_scope = ?
       AND operation = 'access_control.grant.revoke'
@@ -1143,10 +1141,6 @@ function d1Changes(result: D1Result<unknown>): number {
   return typeof result.meta?.changes === "number" ? result.meta.changes : 0;
 }
 
-/**
- * Adds the pending sync of an active file grant at its current revision,
- * when the statement before it in the batch changed one row.
- */
 export function prepareChangedFileGrantSync(
   db: Pick<OrganisationDatabase, "prepare">,
   input: Readonly<{
@@ -1175,7 +1169,6 @@ export function prepareChangedFileGrantSync(
     );
 }
 
-/** Adds the pending sync of a new file grant at its first revision. */
 export function prepareNewFileGrantSync(
   db: Pick<OrganisationDatabase, "prepare">,
   input: Readonly<{
@@ -1201,7 +1194,6 @@ export function prepareNewFileGrantSync(
     );
 }
 
-/** Deletes the admissions and then the sync of a revoked file grant. */
 export function prepareRevokedFileGrantRows(
   db: Pick<OrganisationDatabase, "prepare">,
   input: Readonly<{ organisationId: string; grantId: string }>,

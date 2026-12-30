@@ -14,7 +14,6 @@ import { Type } from "typebox";
 
 const RESOURCES = 50;
 
-/** What Pantry found in one connected account. */
 export const accountResourcesRead = defineRead({
   id: "account_resources.read",
   title: { en: "Contents of a connected account", ja: "接続先の内容" },

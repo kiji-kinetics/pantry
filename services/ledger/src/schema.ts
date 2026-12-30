@@ -1,16 +1,5 @@
-// The SQLite of one books object (Plan 110). The object is the only writer of
-// these tables. The SQLite of a Durable Object enforces no foreign key, so no
-// rule depends on one: the post function checks each reference, and the
-// triggers and the unique indexes keep the rest. This is the baseline of a
-// new set of books; each later change is a step of migrations.ts.
-
-/** The version of the baseline. Each migration step adds one. */
 export const LEDGER_BASELINE_VERSION = 1;
 
-/**
- * The life of the books (books-life.machine.ts): one row. The erase drops
- * every other table and keeps this one as the tombstone of the books.
- */
 const LIFE_TABLE = `
 CREATE TABLE ledger_life (
   state TEXT NOT NULL
@@ -137,11 +126,6 @@ CREATE TABLE ledger_entry_document (
 );
 `;
 
-/**
- * One first entry for each source, one reversal for each entry, and one
- * replacement for each reversed entry. So a source can be reversed and posted
- * again, and no row changes.
- */
 const INDEXES = `
 CREATE UNIQUE INDEX ledger_entry_first_for_source
   ON ledger_entry (source_kind, source_id)
@@ -155,7 +139,6 @@ CREATE INDEX ledger_line_account ON ledger_line (account_code, period);
 CREATE INDEX ledger_entry_document_document ON ledger_entry_document (document_id);
 `;
 
-/** A posted row never changes. Only the erase of the whole object removes it. */
 const IMMUTABLE_TABLES = [
   "ledger_entry",
   "ledger_line",
@@ -163,7 +146,6 @@ const IMMUTABLE_TABLES = [
   "ledger_entry_document",
 ] as const;
 
-/** The baseline tables, and the tables of later steps that only add rows. */
 export type LedgerImmutableTable =
   | (typeof IMMUTABLE_TABLES)[number]
   | "ledger_clearing"
@@ -173,7 +155,6 @@ export type LedgerImmutableTable =
   | "ledger_statement_match"
   | "ledger_year";
 
-/** The triggers that refuse each change of a posted row of `table`. */
 export function immutableTriggers(table: LedgerImmutableTable): string {
   return `
 CREATE TRIGGER ${table}_no_update BEFORE UPDATE ON ${table}
@@ -182,18 +163,12 @@ CREATE TRIGGER ${table}_no_delete BEFORE DELETE ON ${table}
 BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;`;
 }
 
-/** Drops the triggers of `table`; only a migration step does it (migrations.ts). */
 export function dropImmutableTriggers(table: LedgerImmutableTable): string {
   return `
 DROP TRIGGER ${table}_no_update;
 DROP TRIGGER ${table}_no_delete;`;
 }
 
-/**
- * An account or a sub-account under a posted line keeps its code, its kind
- * and its normal side, and it stays: a line must always read as it was
- * posted. A rename stays possible.
- */
 const ACCOUNT_TRIGGERS = `
 CREATE TRIGGER ledger_account_fixed_under_lines
 BEFORE UPDATE OF code, kind, normal_side ON ledger_account
@@ -215,17 +190,14 @@ WHEN EXISTS (SELECT 1 FROM ledger_line
 BEGIN SELECT RAISE(ABORT, 'account_has_lines'); END;
 `;
 
-/** True when the object holds books. A read; it writes nothing. */
 export function schemaExists(sql: SqlStorage): boolean {
   return tableExists(sql, "ledger_schema");
 }
 
-/** True when the object has an installation, also after the erase. */
 export function installationExists(sql: SqlStorage): boolean {
   return tableExists(sql, "ledger_installation");
 }
 
-/** The state of the life of the books, or `none` before the provision. */
 export function lifeState(
   sql: SqlStorage,
 ): "none" | "provisioned" | "set_up" | "erasing" | "erased" {
@@ -250,12 +222,6 @@ function tableExists(sql: SqlStorage, name: string): boolean {
   );
 }
 
-/**
- * Drops each table of the books but the life row and the installation, in
- * the transaction of the erase. They stay as the tombstone, so the app's
- * token still opens the books and reads `books_erased`. A dropped table
- * takes its triggers and its indexes with it.
- */
 export function dropBooksTables(sql: SqlStorage): void {
   const tables = sql
     .exec(
@@ -266,7 +232,6 @@ export function dropBooksTables(sql: SqlStorage): void {
   for (const table of tables) sql.exec(`DROP TABLE ${table}`);
 }
 
-/** Creates the baseline tables of a new set of books. */
 export function createSchema(sql: SqlStorage): void {
   sql.exec(LIFE_TABLE);
   sql.exec(TABLES);

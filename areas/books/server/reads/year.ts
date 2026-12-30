@@ -32,7 +32,6 @@ import {
   YEN,
 } from "./scope";
 
-/** What each check of a month close asks, in the order of the Close sheet. */
 const ASKS: Readonly<Record<BooksMonthCloseCheckCode, string>> = {
   earlier: "Each earlier month is closed.",
   opening: "The books have their opening entry.",
@@ -49,7 +48,6 @@ const CHECKS = 60;
 const DAYS = 31;
 const POSTS = 40;
 
-/** The checks that a month passes before it closes. */
 export const booksMonthChecksRead = defineRead({
   id: "books_month_checks.read",
   title: { en: "Checks of a month close", ja: "月次締めの確認" },
@@ -66,7 +64,6 @@ export const booksMonthChecksRead = defineRead({
   view: Type.Object({
     month: BOOKS_MONTH,
     state: oneOf(["not_ended", "open", "closing", "closed"]),
-    /** The first day on which the month can close. */
     closesFrom: ISO_DAY,
     closedAt: orNull(ISO_TIME),
     checks: Type.Object(
@@ -81,7 +78,6 @@ export const booksMonthChecksRead = defineRead({
           count: orNull(Type.Integer()),
           books: orNull(YEN),
           expected: orNull(YEN),
-          /** The bank account or the card of the check. */
           account: orNull(writtenText("member", 80)),
           accountCode: orNull(BOOKS_CODE),
         }),
@@ -136,12 +132,10 @@ export const booksMonthChecksRead = defineRead({
   },
 });
 
-/** The most entries that the sums of one read add up, for each of its parts. */
 const YEAR_ENTRIES = 20_000;
 const FILES = 12;
 const COLUMNS = 40;
 
-/** The files of a business year for the tax office, without their content. */
 export const booksYearFilesRead = defineRead({
   id: "books_year_files.read",
   title: { en: "Tax files of a year", ja: "e-Taxの提出ファイル" },
@@ -229,7 +223,6 @@ const CLASS = Type.Integer({ minimum: 1, maximum: 6 });
 const CLASSES = 20;
 const USES = 60;
 
-/** The facts of a year that a person typed for the returns. */
 export const booksYearFactsRead = defineRead({
   id: "books_year_facts.read",
   title: { en: "Facts for the tax returns", ja: "申告に使う入力内容" },
@@ -298,8 +291,6 @@ export const booksYearFactsRead = defineRead({
   }),
   run: async (context: ReadContext<Env>, { year }) => {
     const scope = booksScopeOf(context);
-    // The page asks only for a year of the books. The facts have defaults for
-    // each year, so the read looks for the year first.
     const bound = await bindBooksYear(scope, year);
     if (!bound.ok) return booksRefusal(bound.error);
     const read = await readBooksYearFacts(scope, year);

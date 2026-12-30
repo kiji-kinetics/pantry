@@ -1,8 +1,3 @@
-// Plan 90 Phase 4A: GMO stera LAN gateway binding (gmo_stera / lan_gateway),
-// gateway_terminal_checkout collection session, settlement into Commerce via
-// record_checkout_payment_capture + place_paid_checkout, FeliCa manual cash
-// refund, and decline / indeterminate recovery boundaries.
-// Set GMO_STERA_LAN_ARTIFACT_DIR to keep repeatable evidence.
 import type {
   CommerceAdminClient,
   CommerceCounterSaleV1,
@@ -65,7 +60,6 @@ async function gmoSteraLanGatewayJourney(): Promise<void> {
     const desk = new SteraGatewayDesk(admin);
     await desk.publishPosPolicy();
 
-    // 1. Card sale via gateway_terminal_checkout.
     const cardSale = await desk.sellViaGateway("stera_card_1", "card", {
       providerPaymentReference: "stera_pay_card_1",
       tenderBrand: "VISA",
@@ -83,7 +77,6 @@ async function gmoSteraLanGatewayJourney(): Promise<void> {
       providerRefundable: true,
     });
 
-    // 2. FeliCa sale via gateway_terminal_checkout -> providerRefundable: false.
     const felicaSale = await desk.sellViaGateway("stera_felica_1", "felica", {
       providerPaymentReference: "stera_pay_felica_1",
       tenderBrand: "SUICA",
@@ -130,7 +123,6 @@ async function gmoSteraLanGatewayJourney(): Promise<void> {
       }),
     ]);
 
-    // 3. QR sale via gateway_terminal_checkout.
     const qrSale = await desk.sellViaGateway("stera_qr_1", "qr_code", {
       providerPaymentReference: "stera_pay_qr_1",
       tenderBrand: "PAYPAY",
@@ -143,7 +135,6 @@ async function gmoSteraLanGatewayJourney(): Promise<void> {
       providerRefundable: true,
     });
 
-    // 4. Declined gateway attempt -> checkout can be replaced by a cash checkout.
     const declinedOpen = await desk.openAndStartCollection(
       "stera_declined_1",
       "card",
@@ -181,7 +172,6 @@ async function gmoSteraLanGatewayJourney(): Promise<void> {
       1000 - fallbackQuote.totals.total.amountMinor,
     );
 
-    // 5. Indeterminate gateway attempt (network drop) -> cannot settle checkout in cash.
     const unknownOpen = await desk.openAndStartCollection(
       "stera_unknown_1",
       "card",

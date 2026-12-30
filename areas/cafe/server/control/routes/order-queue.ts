@@ -10,10 +10,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 
-/**
- * The staff order queue on the page (Plan 40B phase 3). A step of an order is
- * the operation `order_queue.advance` (FND-12).
- */
 export type OrderQueueControlRoute = Readonly<{
   kind: "orderQueue";
   organisationIdRaw: string;
@@ -39,7 +35,6 @@ export function handleOrderQueueControlRoute(
   return readOrderQueue(request, env, route.organisationIdRaw);
 }
 
-/** The page's signal socket: the Organisation Actor checks it again and keeps it. */
 export async function handleOrderQueueSocketRoute(
   request: Request,
   env: Env,

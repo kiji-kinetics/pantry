@@ -54,11 +54,6 @@ export function parseRecipeCollection(value: unknown): RecipeCollection {
   return result.value;
 }
 
-/**
- * The input of the operation `recipe.save` for this write. The operation takes
- * each field: a `method` or a `flavour` of null keeps what the recipe has, an
- * empty method removes the steps, and a base of null leaves the set.
- */
 export function recipeSaveInput({
   expectedRecipeRevision,
   recipe,

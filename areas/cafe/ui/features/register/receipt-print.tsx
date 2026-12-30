@@ -8,12 +8,6 @@ import { REGISTER_MESSAGES } from "./register-messages";
 
 import { printOnPrinter, readSaleReceipt } from "./receipt-requests";
 
-/**
- * "Print receipt" on the Register (Plan 90 Phase 5). With a bound receipt
- * printer that is online, the printer prints the receipt. With no printer, or
- * with a printer that cannot print now, the browser prints it. A print error
- * never changes the sale; this control only says what happened.
- */
 export function ReceiptPrintControl(
   props: Readonly<{ organisationId: string; checkoutId: string }>,
 ): React.ReactNode {
@@ -33,7 +27,6 @@ export function ReceiptPrintControl(
       .then((read) => {
         if (!current) return;
         setReceipt(read);
-        // The drawer opened with the cash sale. Say so only when it did not.
         const drawer = read.jobs
           .filter((job) => job.task === "cash_drawer_kick")
           .at(-1);

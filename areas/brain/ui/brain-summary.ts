@@ -12,13 +12,8 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { brainSummaryPath } from "@kiji-kinetics/control/portal/control-paths";
 
-/**
- * What waits for the signed-in person in the Brain. The navigation and the
- * Brain page read one copy for each Organisation, so both show one number.
- */
 const summaries = new Map<string, BrainSummary>();
 const listeners = new Set<() => void>();
-/** The read that runs for an Organisation, and whether one more must follow. */
 const reads = new Map<string, { again: boolean; done: Promise<void> }>();
 
 forgetWithControlReads(() => {
@@ -49,16 +44,11 @@ async function readSummary(
       parseBrainSummaryResponse(await read(brainSummaryPath(organisationId))),
     );
   } catch {
-    // The count is supplementary. A failed read shows no count.
     summaries.delete(organisationId);
   }
   notify();
 }
 
-/**
- * Reads the summary again. A call that arrives while a read runs starts one
- * more read after it, so the last answer was asked for after the last change.
- */
 export function refreshBrainSummary(
   organisationId: string,
   read: SummaryRead = controlRead,
@@ -80,7 +70,6 @@ export function refreshBrainSummary(
   return state.done;
 }
 
-/** The summary this tab holds for an Organisation, or null before a read. */
 export function useBrainSummary(organisationId: string): BrainSummary | null {
   const snapshot = (): BrainSummary | null =>
     summaries.get(organisationId) ?? null;
@@ -98,12 +87,6 @@ function watchBrainSummary(organisationId: string): () => void {
   return () => window.clearInterval(timer);
 }
 
-/**
- * How many items wait for this person, for the Brain entry of the
- * navigation. Null means that no count is known. The count is read when the
- * workspace opens, every five minutes while the tab is in view, and when the
- * Brain page changes a record.
- */
 export function useBrainItemsToReview(organisationId: string): number | null {
   React.useEffect(() => watchBrainSummary(organisationId), [organisationId]);
   const summary = useBrainSummary(organisationId);

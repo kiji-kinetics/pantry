@@ -1,20 +1,3 @@
-// The places of the boxes of the consumption tax return (Plan 113 phase 7):
-// 第一表 and 第二表 of each method, and the schedules 付表1-3, 2-3, 4-3 and
-// 5-3, on the blank forms of the tax office. The page
-// 「消費税及び地方消費税の申告書・添付書類等」 of the tax office
-// (https://www.nta.go.jp/taxes/tetsuzuki/shinsei/shinkoku/shohi/06.htm,
-// read on 14 December 2026) holds the forms of a tax period that ends from
-// 1 October 2023. It gives 第一表 and 第二表 「令和８年９月30日以前に開始した
-// 課税期間用」, which these layouts measure, and a new print 「令和８年10月１日
-// 以後に開始する課税期間用」 (with the 3割特例 line), which has no layout yet;
-// it gives one print of each schedule for both. See tax-paper.ts for the
-// units.
-//
-// Each number below is a pixel of the page rendered at 300 dpi (`pdftoppm
-// -r 300`), from the top left; `amount` turns it into points. Each box of
-// these forms is a free field, with no cell for each digit: an amount ends
-// at the right of its box, or before the zeros that the form prints, on the
-// middle of the box. The forms ask for a minus sign on a refund.
 import type {
   BooksPaperField,
   BooksPaperLayout,
@@ -24,17 +7,13 @@ import { circled } from "./tax-return.ts";
 
 const FORMS = "https://www.nta.go.jp/law/tsutatsu/kobetsu/kansetsu/951225/pdf";
 const READ_ON = "2026-12-14";
-/** The schedules: one print for each period on the page. */
 const SCHEDULE_PERIODS = { endsFrom: "2023-10-01" } as const;
-/** 第一表 and 第二表: the print of a period that starts before 1 October 2026. */
 const SHEET_PERIODS = {
   endsFrom: "2023-10-01",
   startsBefore: "2026-10-01",
 } as const;
-/** The pages are A4: 595.22 × 842 points. */
 const PAGE_HEIGHT = 842;
 const PX = 72 / 300;
-/** The size of the digits on 第一表 and 第二表, and on the schedules. */
 const SHEET_SIZE = 12;
 const SCHEDULE_SIZE = 10;
 
@@ -47,7 +26,6 @@ type More = Readonly<{
 
 const points = (value: number) => Math.round(value * 100) / 100;
 
-/** One amount that ends at `right` on the middle of its box: pixels at 300 dpi. */
 function amount(
   right: number,
   middle: number,
@@ -62,7 +40,6 @@ function amount(
         kind: "line",
         page,
         right: points(right * PX),
-        // The digits stand a little above the middle, as the printed zeros do.
         baseline: points(PAGE_HEIGHT - middle * PX - 0.3 * size),
         size,
       },
@@ -71,11 +48,6 @@ function amount(
   ];
 }
 
-/**
- * The boxes `<id>A`, `<id>B` and `<id>C` of a row of a schedule: one column
- * for each rate and their sum. `middles` holds the middle of the box in each
- * column, null for a column that the row lacks.
- */
 function row(
   id: string,
   middles: readonly [number | null, number | null, number | null],
@@ -96,15 +68,12 @@ function row(
   return boxes;
 }
 
-/** The box `<id>C` of a row that has only the sum. */
 function total(id: string, middle: number, right: number, more: More = {}) {
   return { [`${id}C`]: amount(right, middle, SCHEDULE_SIZE, more) };
 }
 
-/** The PDF of a print: its file and its SHA-256. */
 type Blank = readonly [file: string, sha256: string];
 
-/** 第一表 and 第二表, with a print for each method. */
 function sheet(
   code: string,
   [file, sha256]: Blank,
@@ -137,18 +106,12 @@ function schedule(
   };
 }
 
-/**
- * 第一表: the same grid in both prints. ③ is 控除過大調整税額 in the print of
- * the standard method and 貸倒回収に係る消費税額 in the simplified one; ⑮ and
- * ⑯ differ in the same way.
- */
 function firstSheet(): Boxes {
   const middles = [
     1460, 1534, 1607, 1681, 1754, 1827, 1900, 1974, 2047, 2121, 2194, 2268,
     2341, 2415, 2488, 2562, 2684, 2758, 2831, 2905, 2978, 3052, 3125, 3199,
     3272, 3395,
   ];
-  // The form prints 000 after ① and 00 after the amounts in hundreds.
   const hundreds = new Set([9, 10, 11, 12, 14, 18, 20, 21, 22, 23, 25]);
   const boxes: Boxes = {};
   middles.forEach((middle, index) => {
@@ -165,7 +128,6 @@ function firstSheet(): Boxes {
   return boxes;
 }
 
-/** 第二表: the same grid in both prints. ⑳ to ㉓ take a minus sign on a refund. */
 function secondSheet(): Boxes {
   const rows: readonly (readonly [string, number])[] = [
     ["②", 1521],
@@ -207,7 +169,6 @@ function secondSheet(): Boxes {
   };
 }
 
-/** 付表1-3: the columns A, B and C, and the result in C from ⑧ down. */
 function scheduleOneThree(): Boxes {
   const rights = [1269, 1794, 2319] as const;
   return {
@@ -231,20 +192,16 @@ function scheduleOneThree(): Boxes {
   };
 }
 
-/** 付表2-3: the ratio of ① to ⑧ in C, the input tax from ⑨ in each column. */
 function scheduleTwoThree(): Boxes {
   const rights = [1499, 1873, 2247] as const;
   return {
     ...row("①", [516, 516, 516], rights),
     ...total("②", 599, 2247),
     ...total("③", 688, 2247),
-    // ④ and ⑦ have a thick border.
     ...total("④", 805, 2245),
     ...total("⑤", 890, 2247),
     ...total("⑥", 981, 2247),
     ...total("⑦", 1100, 2245),
-    // The ratio is a percent with no fraction: its digits go before the
-    // printed %.
     "⑧C": [
       {
         value: "digits",
@@ -281,7 +238,6 @@ function scheduleTwoThree(): Boxes {
   };
 }
 
-/** 付表4-3: as 付表1-3, for the simplified method. */
 function scheduleFourThree(): Boxes {
   const rights = [1229, 1747, 2265] as const;
   return {
@@ -302,14 +258,8 @@ function scheduleFourThree(): Boxes {
   };
 }
 
-/**
- * 付表5-3: the first page holds the basis, the rule of one kind of business
- * and the sales and taxes of each kind; the second page the special rules
- * of 75% and the chosen credit.
- */
 function scheduleFiveThree(): Boxes {
   const first = [1315, 1765, 2307] as const;
-  // From ⑥ to ⑫, the column of the shares of the sales narrows C.
   const kinds = [1315, 1765, 2140] as const;
   const second = [1573, 1948, 2323] as const;
   const page = { page: 1 };

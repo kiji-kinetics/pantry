@@ -12,13 +12,6 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 
 const WATCH_RENEWAL_MARGIN_MS = 24 * 3_600_000;
 
-/**
- * Scheduled email-watch reconciliation subject: every enabled mailbox policy
- * keeps a live Gmail watch. A mailbox whose Connector runtime is missing or
- * disabled re-activates from a fresh floor (activation failures at publish
- * time converge here), and a watch expiring inside the renewal margin is
- * renewed. One mailbox failing never blocks the rest of the sweep.
- */
 export async function reconcileOrganisationEmailWatches(
   input: Readonly<{
     env: Env;
@@ -41,8 +34,6 @@ export async function reconcileOrganisationEmailWatches(
     if (outcome === "failed")
       failure = failure ?? "email_watch_reconciliation_failed";
   }
-  // As for the onboarding subjects, a run that repaired nothing and did not
-  // fail leaves no record: it repeats each quarter of an hour.
   if (repairs === 0 && failure === null) return;
   const environment =
     enabled[0]?.environment === "production" ? "production" : "development";

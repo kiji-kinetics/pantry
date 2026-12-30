@@ -17,7 +17,6 @@ export type TerminalConfiguration =
   | Readonly<{
       kind: "ready";
       merchantId: string;
-      /** Development binds Sandbox test devices; production pairs Terminals. */
       environment: "development" | "production";
       pantryLocations: readonly Readonly<{
         pantryLocationId: string;

@@ -9,7 +9,6 @@ import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
 import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
-// The pages come through page-code, as the Portal loads them.
 import {
   CheckoutBuilder,
   MenuDraftRoute,
@@ -29,25 +28,6 @@ import {
 } from "./cafe-preview-terminals";
 import { shopPhoto } from "../demo/shop-photo";
 
-/*
- * The Café pages with example data, in the Portal frame. The page answers
- * every control read itself and runs the shared rooms of the menu and the
- * boards, so no Worker is needed. Choices:
- *   ?page=menus            the board canvas (the default)
- *   ?page=menus&scenario=start   a shop with no board: the start screen
- *   ?page=menus&tab=all-menus   the gallery of every board, over the canvas
- *   ?page=menus&tab=items  or &tab=screens: a sheet over the canvas
- *   ?page=menus&menu=toast  a demo menu (see cafe-preview-menus.ts), with
- *                          &photos=<address>/ for its photos and
- *                          &design=leaflet for the first board's design;
- *                          &layout=canvas_portrait or canvas_tablet
- *   ?page=order-queue
- *   ?page=register         &sale=card or &sale=cash: a paid sale;
- *                          &pay=none: cash off and no terminal;
- *                          &tax=added: the tax goes on top of the prices
- *   ?page=terminals        &counterSale=card: one counter sale below;
- *                          &scenario=… (see cafe-preview-terminals.ts)
- */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Café preview is development-only.");
@@ -83,7 +63,6 @@ type PreviewArchivedBoard = Readonly<{
   archivedAt: number;
 }>;
 
-// The gallery deletes and restores a board in the page's own lists.
 let BOARDS: PreviewBoard[] = noBoards
   ? []
   : [
@@ -141,7 +120,6 @@ function boardTitle(boardId: string): string {
   );
 }
 
-/** The gallery's Delete (an archive) or Restore, as the Worker answers it. */
 function setBoardArchived(body: unknown): Promise<Response> {
   const text = typeof body === "string" ? body : "";
   const archived = text.includes('"archived":true');
@@ -205,7 +183,6 @@ function menuPublication(): unknown {
       { productId: "product_scone", title: "Earl Grey scone", image: null },
     ],
     published: { revision: 5, entries: 8 },
-    // Plan 108 phase 3: the stock items that an option's stock change names.
     stockItems: [
       { id: "item_whole_milk", name: "Whole milk", unit: "milliliter" },
       { id: "item_oat_milk", name: "Oat milk", unit: "milliliter" },
@@ -213,7 +190,6 @@ function menuPublication(): unknown {
       { id: "item_espresso_beans", name: "Espresso beans", unit: "gram" },
     ],
     hours: null,
-    // `?shop=<address>` names a local storefront for the checkout preview.
     shopUrl:
       new URLSearchParams(window.location.search).get("shop") ??
       "https://kissa-kiji.order.kiji.sh/",
@@ -345,7 +321,6 @@ function soldOut(): unknown {
   };
 }
 
-/** A shop photo of the storefront's own files, for a Register key. */
 function registerPhoto(file: string, altText: string) {
   return {
     url: shopPhoto(file),
@@ -353,7 +328,6 @@ function registerPhoto(file: string, altText: string) {
   };
 }
 
-/** Some keys have a photo and some have none, as in a real shop. */
 const REGISTER_PHOTOS: Readonly<
   Record<string, ReturnType<typeof registerPhoto>>
 > = {
@@ -367,7 +341,6 @@ const REGISTER_PHOTOS: Readonly<
   ),
 };
 
-/** A counter with no terminal, as `?pay=none` shows it. */
 const NO_TERMINAL = {
   assigned: false,
   provider: null,
@@ -601,7 +574,6 @@ window.fetch = function previewFetch(
       ok: true,
       picture: previewBoardPicture(board, boardTitle(board)),
     });
-  // The gallery archives a board with the operation `menu_board.archive`.
   if (
     url.pathname.endsWith("/operations/menu_board.archive") &&
     init?.method === "POST"
@@ -616,7 +588,6 @@ window.fetch = function previewFetch(
   return json({ ok: false, error: "not_in_preview" }, 404);
 };
 
-// A control write needs the session's token; this page answers the write.
 document.cookie = "pantry_csrf=preview; path=/";
 
 installPreviewRooms(

@@ -25,19 +25,6 @@ import {
   timelineOf,
 } from "./chat-queued-steer-support";
 
-/**
- * A queued Portal message whose AI connection went away fails where the
- * person sees it (Refactor 15, refactor 9).
- *
- * The owner asks a question, and a second message from another tab waits in
- * the queue. The owner then switches the workspace's AI connection to a
- * ChatGPT sign-in that nobody has made, and stops the running answer. The
- * queued message is due, but no model can run it. Within a minute the chat
- * shows the queued message as a failed turn that names the AI connection,
- * with a retry. Once the owner switches back, the retry gets an answer. The
- * old code left the message in the queue with no failure while the Case's
- * alarm tried it every 15 seconds.
- */
 it(
   "shows a queued message's failure while the AI connection is unavailable",
   unavailableRouteJourney,
@@ -61,13 +48,10 @@ async function unavailableRouteJourney(test: TestContext): Promise<void> {
     "request_queued",
   ]);
 
-  // The owner moves the workspace to a ChatGPT sign-in that nobody made,
-  // and stops the running answer.
   await selectInference(owner, "codex_subscription");
   await stopTurn(owner, conversationId);
   const stoppedAt = Date.now();
 
-  // The person sees the queued message fail, with the reason.
   await expect
     .poll(() => workOf(owner, conversationId), {
       timeout: 60_000,
@@ -81,7 +65,6 @@ async function unavailableRouteJourney(test: TestContext): Promise<void> {
   expect(textsOf("run_failed", timeline)).toEqual([UNAVAILABLE]);
   expect(await queuedRequests(owner, conversationId)).toEqual([]);
 
-  // The owner restores the connection and retries the message.
   await selectInference(owner, "pantry_platform");
   const retried = await post(owner, controlPaths(owner.organisationId).chat, {
     kind: "retry",

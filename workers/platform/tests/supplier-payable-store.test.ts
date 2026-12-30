@@ -10,9 +10,9 @@ import {
   readActiveSupplierDestination,
   readSupplierDestinationRevision,
   readSupplierPayable,
-  writeSupplierDestinationRevision,
+  activateSupplierDestinationRevision,
+  proposeSupplierDestinationRevision,
   writeSupplierPayable,
-  type SupplierDestinationRow,
   type SupplierPayableRow,
 } from "@kiji-kinetics/area-commerce/server/data/supplier-payable-store";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -39,23 +39,45 @@ function payable(
   };
 }
 
-function destination(
-  overrides: Partial<SupplierDestinationRow> = {},
-): SupplierDestinationRow {
-  return {
-    revisionId: "destination_revision_1",
-    destinationId: "destination_1",
-    supplierId: "supplier_1",
-    rail: "gmo_aozora_domestic",
-    maskedSummary: "Sumitomo ****1234",
-    configurationRef: "vault_ref_1",
-    state: "verified",
-    proposedBy: "operator_maker",
-    activatedBy: null,
-    revision: 1,
-    destinationJson: "{}",
-    ...overrides,
-  };
+const CHECKER = "user_31f9ff59-f15d-5e24-a376-5a8d42b7af68";
+
+function propose(revision: number, supplierId = "supplier_1") {
+  return proposeSupplierDestinationRevision({
+    db,
+    organisationId: ORGANISATION,
+    destination: {
+      revisionId: `destination_revision_${revision}`,
+      destinationId: "destination_1",
+      supplierId,
+      rail: "gmo_aozora_domestic",
+      maskedSummary: `Sumitomo ****123${revision}`,
+      configurationRef: `vault_ref_${revision}`,
+      proposedBy: "operator_maker",
+      revision,
+      destinationJson: "{}",
+    },
+    now: 1,
+  });
+}
+
+function revision(number: number) {
+  return readSupplierDestinationRevision(
+    db,
+    ORGANISATION,
+    `destination_revision_${number}`,
+  );
+}
+
+async function activate(number: number, activatedBy = CHECKER) {
+  const destination = await revision(number);
+  if (destination?.state !== "draft") throw new Error("No draft account");
+  return activateSupplierDestinationRevision({
+    db,
+    organisationId: ORGANISATION,
+    destination,
+    activatedBy,
+    now: 2,
+  });
 }
 
 describe("supplier payable and destination persistence", function supplierStoreSuite() {
@@ -75,7 +97,6 @@ describe("supplier payable and destination persistence", function supplierStoreS
         now: 1,
       }),
     ).toBe(true);
-    // 6,000 in flight plus 5,000 settled is more than the 10,000 owed.
     await expect(
       writeSupplierPayable({
         db,
@@ -108,7 +129,6 @@ describe("supplier payable and destination persistence", function supplierStoreS
         now: 2,
       }),
     ).toBe(true);
-    // The loser read revision 1 too; it must not also commit money.
     expect(
       await writeSupplierPayable({
         db,
@@ -125,100 +145,34 @@ describe("supplier payable and destination persistence", function supplierStoreS
   });
 
   it("refuses to activate an account its own author wrote", async function makerChecker() {
-    await writeSupplierDestinationRevision({
-      db,
-      organisationId: ORGANISATION,
-      destination: destination(),
-      now: 1,
-    });
-    // The person who typed the bank details cannot be the one who approves them.
-    await expect(
-      writeSupplierDestinationRevision({
-        db,
-        organisationId: ORGANISATION,
-        destination: destination({
-          state: "active",
-          activatedBy: "operator_maker",
-        }),
-        now: 2,
-      }),
-    ).rejects.toThrow();
-
-    expect(
-      await writeSupplierDestinationRevision({
-        db,
-        organisationId: ORGANISATION,
-        destination: destination({
-          state: "active",
-          activatedBy: "user_31f9ff59-f15d-5e24-a376-5a8d42b7af68",
-        }),
-        now: 3,
-      }),
-    ).toBe(true);
-    expect(
-      (await readActiveSupplierDestination(db, ORGANISATION, "destination_1"))
-        ?.activatedBy,
-    ).toBe("user_31f9ff59-f15d-5e24-a376-5a8d42b7af68");
-  });
-
-  it("refuses an active destination with no approver", async function activeNeedsApprover() {
-    await expect(
-      writeSupplierDestinationRevision({
-        db,
-        organisationId: ORGANISATION,
-        destination: destination({ state: "active", activatedBy: null }),
-        now: 1,
-      }),
-    ).rejects.toThrow();
-  });
-
-  it("pays a supplier to one account at a time", async function oneActiveAccount() {
-    await writeSupplierDestinationRevision({
-      db,
-      organisationId: ORGANISATION,
-      destination: destination({
-        state: "active",
-        activatedBy: "user_31f9ff59-f15d-5e24-a376-5a8d42b7af68",
-      }),
-      now: 1,
-    });
-    await expect(
-      writeSupplierDestinationRevision({
-        db,
-        organisationId: ORGANISATION,
-        destination: destination({
-          revisionId: "destination_revision_2",
-          revision: 2,
-          state: "active",
-          activatedBy: "user_31f9ff59-f15d-5e24-a376-5a8d42b7af68",
-        }),
-        now: 2,
-      }),
-    ).rejects.toThrow();
-  });
-
-  it("keeps a superseded revision readable for an approved payout", async function revisionStaysReadable() {
-    await writeSupplierDestinationRevision({
-      db,
-      organisationId: ORGANISATION,
-      destination: destination({
-        state: "retired",
-        activatedBy: "user_31f9ff59-f15d-5e24-a376-5a8d42b7af68",
-      }),
-      now: 1,
-    });
-    // A payout approved against this revision must still resolve it.
-    expect(
-      (
-        await readSupplierDestinationRevision(
-          db,
-          ORGANISATION,
-          "destination_revision_1",
-        )
-      )?.maskedSummary,
-    ).toBe("Sumitomo ****1234");
+    expect(await propose(1)).toBe(true);
+    expect(await activate(1, "operator_maker")).toBe(false);
+    expect(await activate(1)).toBe(true);
     expect(
       await readActiveSupplierDestination(db, ORGANISATION, "destination_1"),
-    ).toBeUndefined();
+    ).toMatchObject({ state: "active", activatedBy: CHECKER });
+    expect(await propose(1)).toBe(false);
+    expect((await revision(1))?.state).toBe("active");
+  });
+
+  it("pays a supplier to one account at a time and keeps the old one readable", async function oneActiveAccount() {
+    await propose(1);
+    await activate(1);
+    expect(await propose(2)).toBe(true);
+    expect(await propose(2)).toBe(true);
+    expect(await activate(2, "operator_maker")).toBe(false);
+    expect((await revision(1))?.state).toBe("active");
+    expect(await activate(2)).toBe(true);
+    expect(
+      (await readActiveSupplierDestination(db, ORGANISATION, "destination_1"))
+        ?.revisionId,
+    ).toBe("destination_revision_2");
+    expect(await revision(1)).toMatchObject({
+      state: "retired",
+      maskedSummary: "Sumitomo ****1231",
+    });
+    await propose(3, "supplier_other");
+    expect(await activate(3)).toBe(false);
+    expect((await revision(2))?.state).toBe("active");
   });
 });

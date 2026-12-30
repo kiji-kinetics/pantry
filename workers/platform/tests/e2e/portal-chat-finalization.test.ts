@@ -311,8 +311,6 @@ async function sessionOriginJourney(
         turnId: stream.turnId,
       }),
     ).toEqual({ ok: true, value: { kind: "present", state: "failed" } });
-    // The woken Session arms its checkpoint finalization 1 s ahead, so the
-    // runtime can take that alarm before this call on a slow runner.
     await runAlarmHandler(retiredSession.value);
     expect(model.calls).toBe(revokedModelRequests + 1);
     expect(await readOriginBinding(stream.sessionId, stream.turnId)).toBe(
@@ -823,7 +821,6 @@ it(
       now: Date.now(),
     });
     if (!resumedActor.ok) throw new Error(resumedActor.error.code);
-    // The journey stops this alarm below, so only the second run must end.
     let recovery = runDurableObjectAlarm(resumedActor.value).then(
       automaticAlarmSucceeded,
       automaticAlarmFailed,
@@ -991,8 +988,6 @@ it(
     });
     expect(counts?.retrievedContextBytes).toBeLessThanOrEqual(6_250);
     expect(counts?.userInputBytes).toBeLessThanOrEqual(11_000);
-    // The Case's execution shows the turn as the Session's journal records
-    // it. The Pi route records each interruption as its own attempt.
     const executed = await readConversation(
       fixtureDatabase(),
       scope,
@@ -1051,7 +1046,6 @@ it(
       actor: resumedActor.value,
       acceptedProject,
     });
-    // Draft validation symbols stay internal; evidence crosses Vitest RPC as JSON.
     Object.assign(
       task.meta,
       JSON.parse(
@@ -1351,7 +1345,6 @@ async function saveLatestAutomaticContextRun(): Promise<string> {
   }
   expect(lowerKeys).toBeGreaterThanOrEqual(8);
   expect(higherKeys).toBeGreaterThanOrEqual(8);
-  // Give the selection fixture distinct R2 upload timestamps.
   await scheduler.wait(2);
   await storeAutomaticContextRun(prepared);
   const firstPage = await env.ARCHIVE.list({
@@ -1925,8 +1918,6 @@ async function blockedContext(
     kind: browser === "excluded" ? "excluded" : "available",
     binding,
   };
-  // The user's chat page, whose signal socket announces each browser
-  // command at once (Plan 87 phase 3).
   const page = await openSocket(
     `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat/signals`,
     session,
@@ -1954,7 +1945,6 @@ async function blockedContext(
     .all<{ effect_json: string; receipt_json: string | null }>();
   expect(deliveries.results).toHaveLength(browser === "absent" ? 1 : 0);
   page.close();
-  // An excluded browser gets no command, so its page hears none.
   if (browser === "absent") expect(announced.length).toBeGreaterThan(0);
   else expect(announced).toEqual([]);
   for (const delivery of deliveries.results) {
@@ -1997,7 +1987,6 @@ async function blockedContext(
   });
 }
 
-/** When each `surface_effect` signal reached the page. */
 function surfaceEffectSignals(socket: WebSocket): number[] {
   const received: number[] = [];
   socket.addEventListener("message", (event: MessageEvent) => {
@@ -2187,8 +2176,6 @@ async function reliableFinalization({ task }: TestContext): Promise<void> {
     .poll(modelPhase.bind(null, model), { timeout: 20000 })
     .toBe("root");
   expect((await send(session, first)).status).toBe(200);
-  // A text-only follow-up would steer the running turn (Plan 71). A changed
-  // effort cannot steer, so this follow-up queues and drains after the turn.
   expect(
     (
       await send(session, {
@@ -2200,7 +2187,6 @@ async function reliableFinalization({ task }: TestContext): Promise<void> {
     ).status,
   ).toBe(200);
 
-  // A real D1 failure after canonical Session/Case completion, before publication.
   await fixtureDatabase()
     .prepare(
       `CREATE TRIGGER fail_chat_projection BEFORE UPDATE ON portal_conversation
@@ -2246,7 +2232,6 @@ async function reliableFinalization({ task }: TestContext): Promise<void> {
     wakeBefore,
   );
 
-  // No stream consumer, HTTP polling, or manual Stop/reload keeps this turn alive.
   await expect
     .poll(inspectSessionTurn.bind(null, actorSession.value, stream.turnId), {
       timeout: 45_000,
@@ -2398,7 +2383,6 @@ async function reliableFinalization({ task }: TestContext): Promise<void> {
     now: Date.now(),
   });
   if (!capacityCase.ok) throw new Error(capacityCase.error.code);
-  // The Case ends its wakeups during these passes, so a pass can find no alarm.
   for (let count = 0; count < 3; count += 1)
     await runDurableObjectAlarm(capacityCase.value);
   expect(await runInDurableObject(capacityCase.value, readWake)).toBeNull();
@@ -2681,8 +2665,6 @@ async function reliableFinalization({ task }: TestContext): Promise<void> {
   });
   if (preparedWorkcell.kind !== "applied")
     throw new Error("Workcell was not applied");
-  // Chat opens a one-tray rehearsal on the production scheduler whose first
-  // step awaits a result, staged no earlier than the requested dispatch.
   const preparedWorkspace = preparedWorkcell.state.workspace;
   if (
     preparedWorkspace.kind !== "production" ||
@@ -3430,7 +3412,6 @@ function send(
           }
         : message;
     body = withBrowser;
-    // The Kitchen sends its current view as the state of its observation.
     if (kitchen !== undefined) {
       const attachment = parseBakerySurfaceAttachment(kitchen);
       if (attachment.kind !== "valid")
@@ -3466,7 +3447,6 @@ function send(
   );
 }
 
-/** The Organisation keeps its default AI budget unless `maxTokens` is given. */
 async function fixture(maxTokens?: number): Promise<{
   scope: ConversationScope;
   session: IssuedControlSession;
@@ -3711,7 +3691,6 @@ async function moveProjectContextChat(
       operationId: crypto.randomUUID(),
       expectedDirectoryRevision: directory.revision,
       expectedMembershipRevision: stored.placement.membershipRevision,
-      // Null returns the chat to the Organisation's default Project.
       destination: {
         projectId:
           projectId ??
@@ -4095,7 +4074,6 @@ function stageLegacyProjectContext(_actor: unknown, state: DurableObjectState) {
     )
     .toArray()[0];
   if (row === undefined) throw new Error("Retained project journal missing");
-  // This persistence fixture represents populated history predating labelled admission.
   state.storage.sql.exec(
     "UPDATE session_turn_context SET bundle_json = json_remove(bundle_json, '$.projectContext.layer.admission') WHERE turn_id = ?",
     pending.lease.turn.turnId,
@@ -4276,8 +4254,6 @@ async function verifyProjectChatDeletion(
     keys: ["portal-chat-erasure"],
     retainedRows: 0,
   });
-  // The delete empties the chat's own Case (Plan 112, D6); a record that
-  // the chat does not own stays.
   expect(
     await fixtureDatabase()
       .prepare(
@@ -4494,7 +4470,6 @@ async function proveThreadForking(
       )
     )?.conversation.work.kind,
   ).toBe("running");
-  // Recreate the persisted interruption window after publication, before receipt settlement.
   await fixtureDatabase()
     .prepare(
       "UPDATE portal_chat_fork SET status = 'prepared', conversation_json = ? WHERE destination_conversation_id = ?",
@@ -4734,7 +4709,6 @@ async function proveThreadForking(
       })
     ).status,
   ).toBe(200);
-  // Simulate grant revocation after both branches have completed.
   await fixtureDatabase()
     .prepare(
       "UPDATE access_grant SET lifecycle = 'revoked', reason = 'fork access test', revision = revision + 1 WHERE organisation_id = ? AND lifecycle = 'active' AND json_extract(target_json, '$.capabilityId') = ?",
@@ -5142,7 +5116,6 @@ async function restoreForkWithTextAttachment(
   const digest = await chatForkHistoryDigest(restored);
   await env.ARCHIVE.put(attachment.value.objectKey, bytes);
   await env.ARCHIVE.put(image.value.objectKey, imageBytes);
-  // Restore a retained-file fixture before its first destination turn; Portal has no file-upload command.
   await fixtureDatabase().batch([
     fixtureDatabase()
       .prepare(
@@ -5672,9 +5645,6 @@ async function capturedReadOriginJourney(
     expect(completed.successfulResults).toBe(1);
     if (boundary.startsWith("commerce"))
       expect(completed.proposableOrders).toBe(1);
-    // The execution projection of both chats agrees with the Sessions'
-    // accepted histories: the revoked turn failed with the tool results it
-    // had, and the fresh turn completed with its own.
     const chatCase = async (conversation: string) => {
       const row = await fixtureDatabase()
         .prepare(

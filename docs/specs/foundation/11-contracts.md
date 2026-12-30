@@ -333,10 +333,10 @@ Neighbours:
 
 ## Sources
 
-- [Plan 78](../../history/plan-78-contracts-in-typescript.md). Where it differs from the code,
+- Plan 78. Where it differs from the code,
   this spec follows the code. Its evidence in the archive:
   [the status ledger](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-78-foundations.md).
-- Plan 78 replaced step 7 of [Plan 77](../../history/plan-77-underclerk-modular-core.md)
+- Plan 78 replaced step 7 of Plan 77
   (COM-02). [The layers page](../../layers.md) gives the module of each package.
 - E2E journeys in `workers/platform/tests/e2e/`: `checkpoint-restart.test.ts` and
   `checkpoint-atomic-acceptance.test.ts` (Session restore and checkpoints),

@@ -58,7 +58,6 @@ export type ChatContextDetails =
     }>
   | Readonly<{
       kind: "observed";
-      /** Workspace: a connected file or another resource of no product area. */
       area: "commerce" | "cafe" | "kitchen" | "Workspace";
       source: Readonly<{
         id: string;
@@ -246,12 +245,6 @@ export type ChatToolView = {
   readonly detailsExpandable: boolean;
 };
 
-/**
- * The reasoning tiers of the model providers, lowest first, by the
- * providers' own names. A model offers its own part of the list
- * (`effortOptions`): Claude Opus 5.5 offers each tier, a Gemini model stops
- * at `high` or `xhigh`.
- */
 export const CHAT_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 
 export type ChatEffort = (typeof CHAT_EFFORTS)[number];
@@ -264,13 +257,6 @@ function effortIs(raw: unknown, effort: ChatEffort): boolean {
   return raw === effort;
 }
 
-/**
- * The tier of a turn on a model that offers `options`. The preferred tier
- * when the model offers it. A tier above the model's own steps down to the
- * highest one below it, so a chat that moves to another model keeps its
- * depth as far as that model goes. With no preference, `medium` when the
- * model offers it, else the model's first tier.
- */
 export function chooseChatEffort(
   preferred: ChatEffort | null,
   options: readonly ChatEffort[],
@@ -316,23 +302,11 @@ export type ChatTurnUsage = {
   readonly outputTokens: number;
   readonly cachedInputTokens: number | null;
   readonly totalTokens: number;
-  /**
-   * How full the turn's latest model call left the context window: every
-   * token of that call. Null for a turn from before the measure.
-   */
   readonly contextTokens: number | null;
-  /**
-   * The part of `contextTokens` that the instructions and the tool
-   * definitions took, an estimate from their length. Null with it.
-   */
   readonly instructionTokens: number | null;
   readonly measuredAt: number;
 };
 
-/**
- * The usage of a stored or served turn, or null when it is not one. Usage
- * from before the context measure has no context fields; it reads as null.
- */
 export function parseChatTurnUsage(raw: unknown): ChatTurnUsage | null {
   if (
     !isRecord(raw) ||
@@ -363,7 +337,6 @@ export function parseChatTurnUsage(raw: unknown): ChatTurnUsage | null {
   };
 }
 
-/** Both context figures, or both null; null when they do not agree. */
 function parseContextTokens(
   contextTokens: unknown,
   instructionTokens: unknown,
@@ -396,14 +369,6 @@ export type ChatApproval =
       readonly settledAt: number;
     };
 
-/**
- * What a paused run needs. A `capability` item is a workspace capability that
- * a chat action needs; allowing it turns the capability on. An
- * `agent_request` item belongs to the agent permission request whose id is
- * the request's `permissionRequestId`; allowing it turns capabilities on and
- * adds grants through that request. The run stays paused until a person
- * allows the request or stops the run.
- */
 export type ChatPermissionItem =
   | {
       readonly kind: "capability";
@@ -424,9 +389,7 @@ export type ChatPermissionItem =
 
 export type ChatPermissionRequest = {
   readonly permissionRequestId: string;
-  /** What the agent tried to do, e.g. "Read a public link". */
   readonly action: string;
-  /** The exact target of the attempt, e.g. the URL, when it has one. */
   readonly object: string | null;
   readonly items: readonly ChatPermissionItem[];
   readonly requestedAt: number;
@@ -468,7 +431,6 @@ export function parseChatPermissionRequest(
       return null;
     items.push(parsed);
   }
-  // One request holds one kind of item.
   if (items.some((item) => item.kind !== items[0]?.kind)) return null;
   return {
     permissionRequestId: raw.permissionRequestId,
@@ -520,7 +482,6 @@ function parseChatPermissionItem(raw: unknown): ChatPermissionItem | null {
   return null;
 }
 
-/** The unique key of an item within one request. */
 function chatPermissionItemKey(item: ChatPermissionItem): string {
   return item.kind === "capability" ? item.capabilityId : item.itemId;
 }

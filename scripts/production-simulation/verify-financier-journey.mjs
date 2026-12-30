@@ -1,5 +1,3 @@
-// Compile the current financier recipe and compare persistent execution with
-// its established scheduler, through fresh retained hosts and finite buffers.
 import {
   beginRun,
   evidenceWriter,
@@ -396,8 +394,6 @@ function preparationInput(holdingCapacityMg) {
     revision: 1,
     evidence: "assumed",
     flavour: "hazelnut",
-    // The hazelnut financier: 40 g of the almond flour is roasted hazelnut
-    // flour, plus 20 g chopped roasted hazelnut.
     ingredientsMg: {
       butter: 180_000,
       "egg-whites": 180_000,
@@ -478,7 +474,6 @@ async function preparationJourney(capacity) {
   save(`${name}-baseline.json`, baseline);
   await baselineHost.handle({ kind: "dispose" });
 
-  // Reopen during butter browning, mixing, cleaning, and a vessel transfer.
   const boundaries = [];
   for (const key of ["brown-butter", "mix", "clean", "put-away"]) {
     const task = preparationTask(baseline, 0, key);

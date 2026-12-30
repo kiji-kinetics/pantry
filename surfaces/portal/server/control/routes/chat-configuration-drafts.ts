@@ -1,9 +1,3 @@
-/**
- * Setup changes and price allowances that the agent staged in a Portal chat
- * (Plan 81 slice 5). The agent writes a draft with `configuration_propose`.
- * The person who asked confirms it on a card, through the same store that a
- * Slack reply uses, so one draft applies one time on either surface.
- */
 import { isConversationId } from "@kiji-kinetics/control-api";
 import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
@@ -51,10 +45,6 @@ export async function readConversationConfigurationDrafts(
   );
 }
 
-/**
- * POST `confirm` applies the exact change that the card showed; POST `cancel`
- * closes it. Only the person who asked can do either, as in Slack.
- */
 export async function handlePortalChatConfigurationDraft(
   request: Request,
   env: Env,
@@ -86,11 +76,8 @@ export async function handlePortalChatConfigurationDraft(
     scope.organisationId,
     draftIdRaw,
   );
-  // A draft of another Case answers as a missing one.
   if (stored === null || stored.caseId !== caseId)
     return controlError("configuration_draft_not_found", 404);
-  // A setup change needs an admin. Staff may restrict or resume a device, and
-  // record a bake.
   if (
     !isStaffDraft(stored.command) &&
     !roleMayConfigure(authorized.membership.role)
@@ -150,11 +137,6 @@ async function draftResponse(
       });
 }
 
-/**
- * The product name of an allowance's offer, for the card, as the shop has it
- * now. An offer id means nothing to the person who confirms. With no product,
- * the id stays.
- */
 async function offerName(
   env: Env,
   scope: ConversationScope,

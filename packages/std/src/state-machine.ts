@@ -1,31 +1,10 @@
-// One shape for every lifecycle that Pantry and Commerce write down as data
-// (Refactor 15, S1). A definition names its states, its events and the guards
-// of each move, the store that holds the state, the one module that writes
-// that store, and how each state that is not terminal ends.
-
 type MachineStateKind = "initial" | "intermediate" | "terminal" | "external";
 
-/**
- * How a state that is not terminal ends. `due`: the named alarm reconciler
- * moves it after `afterMs` at the latest. `person`: a person sees the state on
- * `surface` and acts on it there. `repeat`: the caller sends `command` again,
- * as a purge or a queue retry does, and the command goes on from the state.
- * No state ends only by time without a reconciler.
- */
 export type MachineExit =
   | Readonly<{ kind: "due"; reconciler: string; afterMs: number }>
   | Readonly<{ kind: "person"; surface: string }>
   | Readonly<{ kind: "repeat"; command: string }>;
 
-/**
- * Where the state is stored: a column, or a JSON path inside a column.
- * `since` is an SQL expression over `table` for the time in milliseconds
- * when the row entered its state, or the nearest time that the store keeps.
- * The census reads it for the age of each row; it is null for a row that
- * keeps no time. `rows` is the SQL condition that selects the machine's rows
- * when the table also holds other records, as a shared outbox does. It names
- * the value that marks those rows as a quoted literal.
- */
 export type MachineStore = Readonly<{
   table: string;
   key: string;
@@ -51,7 +30,6 @@ type MachineTransitionDefinition<State extends string = string> = Readonly<{
 
 export type MachineDefinition<State extends string = string> = Readonly<{
   name: string;
-  /** The repository path of the one module that writes `store`. */
   owner?: string;
   store?: MachineStore;
   states: Readonly<Record<State, MachineStateDefinition>>;
@@ -73,7 +51,6 @@ export type MachineGuard<
   Event extends MachineEvent<Definition>,
 > = TransitionOf<Definition, Event>["guards"][number];
 
-/** One check for each guard that the event names. */
 export type MachineGuardChecks<
   Definition extends MachineDefinition,
   Event extends MachineEvent<Definition>,
@@ -105,13 +82,6 @@ export type MachineTransitionResult<
     }>
   | Readonly<{ allowed: false; refusal: MachineRefusal<Definition> }>;
 
-/**
- * Checks that `event` may move a record in `state`, and runs the guards of
- * that move. A move that the machine does not allow is an
- * `invalid_transition`; a guard that answers false is a
- * `transition_guard_refused`. The caller writes the move only when it is
- * allowed.
- */
 export function machineTransition<
   Definition extends MachineDefinition,
   Event extends MachineEvent<Definition>,
@@ -157,7 +127,6 @@ export function machineTransition<
   };
 }
 
-/** True when no event moves a record in `state` to another state. */
 export function isTerminalMachineState<Definition extends MachineDefinition>(
   definition: Definition,
   state: MachineState<Definition>,
@@ -165,13 +134,6 @@ export function isTerminalMachineState<Definition extends MachineDefinition>(
   return definition.states[state]?.kind === "terminal";
 }
 
-/**
- * The problems of one machine: every state that a transition names exists,
- * a terminal state leads only to itself, no transition touches an external
- * state, one state and one event lead to one target, and every state can be
- * reached from an initial state. With `requireExits`, every state that is
- * not terminal or external also names its exit.
- */
 export function machineProblems(
   machine: MachineDefinition,
   options: Readonly<{ requireExits: boolean }> = { requireExits: false },

@@ -202,14 +202,8 @@ async function readChatAttachment(
   return parsed.value;
 }
 
-/** The most links of one Portal message that become link parts. */
 const PORTAL_MESSAGE_LINK_LIMIT = 10;
 
-/**
- * Each distinct http(s) URL that the person wrote in the text, in order, as
- * the person wrote it without the punctuation that closes a sentence. The
- * link read (FND-05) then reads only these links, as for a Slack message.
- */
 function portalMessageLinks(text: string): readonly string[] {
   const links: string[] = [];
   for (const match of text.matchAll(/https?:\/\/[^\s<>"'`]+/giu)) {
@@ -228,7 +222,6 @@ export async function chatUserMessage(
 ): Promise<UserMessage> {
   const remainingParts = [];
   for (const url of portalMessageLinks(text)) {
-    // A URL that the message contract refuses stays text only.
     const link = {
       kind: "link" as const,
       link: { url, presentation: { kind: "url" as const } },
@@ -249,14 +242,8 @@ export async function chatUserMessage(
   return message.value.message;
 }
 
-/** The chats that one read of the file collection holds in memory. */
 const ATTACHMENT_READ_PAGE = 100;
 
-/**
- * The files that the chats of an Organisation name, for the file
- * collection. It reads the chats in pages, so a shop with many chats does
- * not hold each chat in memory at once.
- */
 export async function readPortalChatAttachmentKeys(
   db: OrganisationDatabase,
   bucket: R2Bucket,

@@ -443,8 +443,6 @@ async function turnInput(sql: ReturnType<typeof sqlStorage>) {
     placement: TEST_INITIAL_ORGANISATION_PLACEMENT,
     now: 0,
   });
-  // Each reply is held to the organisation's current policy, so the
-  // organisation has one that allows the mailbox to propose a reply.
   const policy = defaultDenyPolicy({ now: 0 });
   policy.version = 4;
   policy.authz.allowedTools = [CAPABILITY_KEYS.emailReplyPropose];

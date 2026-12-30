@@ -1,12 +1,3 @@
-// Plan 76A step 5: a merchant sells one order a month for fourteen months.
-// The archive moves the finished orders older than 180 days and the
-// acknowledged events older than 90 days to files that never change. Orders
-// read the same from the archive; the event feed is unchanged; a run that
-// stops after the upload writes no new file when it runs again. A webhook
-// delivery that died before the archive moved its event ends `gone` when
-// staff restart the subscription: it is not posted and not due again. Set
-// ARCHIVE_ARTIFACT_DIR to keep the run's evidence; the file repeats byte for
-// byte for the same commit.
 import { clientInput } from "./command-input.ts";
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
@@ -38,11 +29,9 @@ import {
 const START = Date.parse("2025-06-02T01:00:00.000Z");
 const MONTH = 30 * 24 * 60 * 60 * 1_000;
 
-/** An in-memory R2: it only stores bytes and counts writes. */
 class MemoryArchive implements ArchiveStore {
   readonly objects = new Map<string, Readonly<{ body: Uint8Array; sha256: string }>>();
   readonly writes = new Map<string, number>();
-  /** The next write of a matching key stores the bytes, then fails. */
   loseResponseFor: RegExp | undefined;
 
   async head(key: string) {
@@ -83,7 +72,6 @@ async function archiveOldRecords(): Promise<void> {
     const staff = new ArchiveStaff(admin, now);
     await staff.createTea();
 
-    // One order a month. Months 2 and 9 are cancelled; the last stays open.
     const orderIds: string[] = [];
     for (let month = 0; month < 14; month += 1) {
       clock = START + month * MONTH;
@@ -95,7 +83,6 @@ async function archiveOldRecords(): Promise<void> {
       else if (month !== 13) await staff.collect(order);
     }
     clock = START + 14 * MONTH;
-    // Platform acknowledges what it has read; only acknowledged events move.
     await staff.acknowledgeDeliveries();
 
     const before = new Map<string, CommerceOrderRecordV1>();
@@ -105,18 +92,15 @@ async function archiveOldRecords(): Promise<void> {
     const liveBefore = (await required(admin.readSnapshot(merchantId))).resources
       .orders.length;
 
-    // The first run stops after an upload and before its commit.
     archive.loseResponseFor = /\/orders\/.*\.ndjson\.gz$/;
     expect((await admin.runArchive(merchantId)).ok).toBe(false);
     const firstFile = [...archive.writes.keys()][0];
     const run = await required(admin.runArchive(merchantId));
-    // The interrupted file is found in R2 and reused, not written again.
     expect(archive.writes.get(firstFile ?? "")).toBe(1);
     expect(run.files.find((file) => file.fileKey === firstFile)?.written).toBe(false);
     expect(run.orders).toBeGreaterThan(0);
     expect(run.events).toBeGreaterThan(0);
 
-    // Orders whose last change is older than 180 days left the DO.
     const live = (await required(admin.readSnapshot(merchantId))).resources.orders;
     expect(live.length).toBe(liveBefore - run.orders);
     const archivedIds = orderIds.filter(
@@ -125,17 +109,14 @@ async function archiveOldRecords(): Promise<void> {
     expect(archivedIds.length).toBe(run.orders);
     expect(archivedIds).toContain(orderIds[0]);
     expect(archivedIds).toContain(orderIds[2]);
-    // A recent finished order and the open order stay live.
     expect(archivedIds).not.toContain(orderIds[12]);
     expect(archivedIds).not.toContain(orderIds[13]);
-    // Each order reads the same, now from the archive.
     for (const orderId of orderIds) {
       const after = await required(admin.readOrderRecord(merchantId, orderId));
       const archived = archivedIds.includes(orderId);
       expect(after.source).toBe(archived ? "archived" : "live");
       expect({ ...after, source: "live", archive: null }).toEqual(before.get(orderId));
     }
-    // The lists still open: they show the live records and no archived one.
     const plane = new CommerceEntityPlaneClient({
       baseUrl: BASE_URL,
       serviceToken: SERVICE_TOKEN,
@@ -154,10 +135,8 @@ async function archiveOldRecords(): Promise<void> {
     );
     expect(listed.payment?.length).toBe(live.length);
     expect(listed.fulfillment?.length).toBe(live.length);
-    // The feed returns the same events in the same order.
     const feedAfter = await readFeed(admin);
     expect(feedAfter).toEqual(feedBefore);
-    // Every file is complete: its index digests match its gzip members.
     for (const file of run.files) {
       const body = archive.objects.get(file.fileKey)?.body;
       const index = archive.objects.get(`${file.fileKey}.index.json`)?.body;
@@ -176,7 +155,6 @@ async function archiveOldRecords(): Promise<void> {
         JSON.parse(gunzipSync(member).toString("utf8"));
       }
     }
-    // A later run with nothing new writes no file.
     const writes = archive.writes.size;
     expect((await required(admin.runArchive(merchantId))).files).toEqual([]);
     expect(archive.writes.size).toBe(writes);
@@ -202,7 +180,6 @@ it(
   restartAfterArchive,
 );
 
-/** An endpoint that is down: it counts the posts and answers 503. */
 class DownEndpoint {
   readonly posts: string[] = [];
 
@@ -232,8 +209,6 @@ async function restartAfterArchive(): Promise<void> {
     ]);
     await staff.collect(order);
 
-    // The endpoint stays down; after 48 hours of failed posts the events
-    // are dead and the subscription fails.
     for (let hour = 0; hour < 60; hour += 1) {
       clock += 60 * 60 * 1_000;
       await backend.dispatchWebhooks();
@@ -242,9 +217,6 @@ async function restartAfterArchive(): Promise<void> {
     expect(failing).toMatchObject({ state: "failing", pending: 0 });
     expect(failing.failedEvents).toBeGreaterThan(0);
 
-    // Four months later the archive moves the acknowledged events, the dead
-    // ones too. Staff restart the subscription: each delivery whose event is
-    // gone ends, so nothing is posted and nothing stays due.
     clock = START + 4 * MONTH;
     await staff.acknowledgeDeliveries();
     const run = await required(admin.runArchive(merchantId));
@@ -400,7 +372,6 @@ class ArchiveStaff extends StaffDesk {
     return found;
   }
 
-  /** A feed reader applies every event and moves its cursor past them. */
   async acknowledgeDeliveries(): Promise<void> {
     const reader = "archive-journey";
     let cursor = (

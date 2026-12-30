@@ -98,7 +98,6 @@ import {
   vitrineDemand,
 } from "../vitrine-demand-store";
 
-/** Minutes and seconds, as "12分30秒". */
 const MESSAGES = defineMessages({
   en: {
     inspector: "Selection inspector",
@@ -513,7 +512,6 @@ type Props = Readonly<{
   open: boolean;
   state: InspectorState;
   actions: InspectorActions;
-  /** The floor plan renders its selection and fit details into this. */
   layoutDetails: React.RefObject<HTMLDivElement | null>;
   openInputs: () => void;
 }>;

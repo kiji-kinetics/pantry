@@ -33,7 +33,6 @@ const BAR = authoredId("location", "bar");
 const COBOT = authoredId("resource", "latte-cobot");
 
 type Step = Readonly<{
-  /** The stage of the latte; its length is the time of this step. */
   key: keyof typeof LATTE_STAGES.seconds;
   after: readonly string[];
   arm: boolean;
@@ -42,12 +41,6 @@ type Step = Readonly<{
   outputs?: readonly MaterialOutput[];
 }>;
 
-/**
- * One latte at one bar. The shot and the steamed milk are separate arms, and
- * both must finish before the pour. The one cobot arm still keeps its own work
- * in order. The length of each step is its stage in `LATTE_STAGES`, which
- * the playback model of the latte reads too.
- */
 export async function compileLatte(
   input: LatteRecipe,
 ): Promise<CompiledScenario> {

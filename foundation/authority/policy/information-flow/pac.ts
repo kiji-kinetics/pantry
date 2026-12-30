@@ -14,13 +14,6 @@ import type {
   FlowRecipient,
 } from "./types";
 
-/**
- * Whether a turn may read a source through a tool that its grants allow (Plan
- * 27C). The exit is the check. A Slack or scheduled turn reads anything, and
- * an answer that may not leave waits for a person in the Case outbox. A Portal
- * chat, a mailbox and WhatsApp have no such wait for their own answer, so
- * they do not read private content that their readers may not see.
- */
 export async function decideContextAdmission(
   input: Readonly<{
     readonly subject: ContextAdmissionSubject;
@@ -39,12 +32,6 @@ export async function decideContextAdmission(
   );
 }
 
-/**
- * Whether a source enters a turn with no request from the agent: its context,
- * Memory and Project context. Private content stays out unless the turn's
- * readers may see it, or else every answer of the turn would ask for approval.
- * Content bound to one recipient stays with a turn that writes to that person.
- */
 export async function decideAutomaticContextAdmission(
   input: Readonly<{
     subject: ContextAdmissionSubject;

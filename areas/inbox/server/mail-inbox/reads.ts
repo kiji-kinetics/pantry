@@ -165,7 +165,6 @@ export async function readDecision(
   const currentDigest = await digestCanonical(
     mailClassificationEvidence(content.value),
   );
-  // A rule edit or mailbox reconnect during hydration invalidates the result.
   const live = await authorizedHead(context, input);
   if (!live.ok) return live;
   return {

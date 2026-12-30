@@ -34,9 +34,6 @@ import {
 } from "../../payments/unplaced-captures.ts";
 import { PaymentFamily } from "./payments.ts";
 
-/**
- * The buyer checkout of a storefront, through BuyerCheckoutAuthority.
- */
 export abstract class BuyerFamily extends PaymentFamily {
   readBuyerStorefrontContext(
     merchantId: string,
@@ -174,7 +171,6 @@ export abstract class BuyerFamily extends PaymentFamily {
     return this.buyerCheckout.readBuyerRecoverableCheckout(claims, checkoutId);
   }
 
-  /** The buyer's checkout with the methods that it can pay with now. */
   readBuyerCheckout(
     claims: BuyerCheckoutProfileClaims,
     checkoutId: string,
@@ -188,7 +184,6 @@ export abstract class BuyerFamily extends PaymentFamily {
     return this.buyerCheckout.createBuyerPaymentSession(input);
   }
 
-  /** Where the payment of a buyer's checkout stands, for the payment frame. */
   readBuyerCheckoutPayment(
     claims: BuyerCheckoutProfileClaims,
     checkoutId: string,
@@ -196,21 +191,18 @@ export abstract class BuyerFamily extends PaymentFamily {
     return this.buyerCheckout.readBuyerCheckoutPayment(claims, checkoutId);
   }
 
-  /** Asks the provider about the payment that a buyer's checkout waits for. */
   refreshBuyerPayment(
     input: Parameters<BuyerCheckoutAuthority["refreshBuyerPayment"]>[0],
   ): ReturnType<BuyerCheckoutAuthority["refreshBuyerPayment"]> {
     return this.buyerCheckout.refreshBuyerPayment(input);
   }
 
-  /** Ends a payment that is not paid, to pay another way. */
   cancelBuyerPayment(
     input: Parameters<BuyerCheckoutAuthority["cancelBuyerPayment"]>[0],
   ): ReturnType<BuyerCheckoutAuthority["cancelBuyerPayment"]> {
     return this.buyerCheckout.cancelBuyerPayment(input);
   }
 
-  /** Places a captured online payment's order from a provider notification. */
   settleOnlineCheckoutPayment(
     merchantId: string,
     paymentAttemptId: string,
@@ -221,18 +213,10 @@ export abstract class BuyerFamily extends PaymentFamily {
     );
   }
 
-  /**
-   * The `payment_due` pass of the alarm: settles the online payments that are
-   * due, and returns when the next one is due.
-   */
   reconcileDuePayments(): Promise<string | null> {
     return this.buyerCheckout.reconcileDuePayments();
   }
 
-  /**
-   * The captures that placed no order and the refunds with no answer, for
-   * staff (spec section 12).
-   */
   listUnplacedCaptures(
     merchantId: string,
   ): CommerceUnplacedCapturesV1 | undefined {
@@ -241,7 +225,6 @@ export abstract class BuyerFamily extends PaymentFamily {
       : listUnplacedCaptures(this.database, merchantId);
   }
 
-  /** Staff record what they did for an item of that list. */
   resolveUnplacedCapture(
     merchantId: string,
     paymentAttemptId: string,

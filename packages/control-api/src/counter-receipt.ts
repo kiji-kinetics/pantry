@@ -8,16 +8,9 @@ import {
   type PrinterTask,
 } from "./device-gateway.ts";
 
-/**
- * The receipt printer of a café counter (Plan 90 Phase 5): its binding, the
- * state of each print or drawer task and the receipt settings. A print error
- * never changes a sale; the Register shows it and offers the browser print.
- */
-
 const strict = { additionalProperties: false } as const;
 const text = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
 
-/** A Japanese Qualified Invoice registration number: T and 13 digits. */
 const INVOICE_REGISTRATION_NUMBER_PATTERN = "^T[0-9]{13}$";
 
 export function isInvoiceRegistrationNumber(value: unknown): value is string {
@@ -28,12 +21,9 @@ export function isInvoiceRegistrationNumber(value: unknown): value is string {
 }
 
 const counterPrinterJobStateSchema = Type.Union([
-  /** Sent to the gateway, with no answer yet. */
   Type.Literal("sent"),
   printerOutcomeSchema,
-  /** No active receipt printer is bound to this counter's location. */
   Type.Literal("no_printer"),
-  /** The printer's gateway has no connection now, so nothing was sent. */
   Type.Literal("gateway_offline"),
 ]);
 export type CounterPrinterJobState = Static<
@@ -67,7 +57,6 @@ export type CounterReceiptPrinter = Static<typeof counterReceiptPrinterSchema>;
 const counterSaleReceiptSchema = Type.Object(
   {
     ok: Type.Literal(true),
-    /** Null when no active printer is bound: the browser prints. */
     printer: Type.Union([Type.Null(), counterReceiptPrinterSchema]),
     jobs: Type.Array(counterPrinterJobSchema),
   },
@@ -109,7 +98,6 @@ export function parseCounterReceiptPrintResponse(
   return Value.Check(counterReceiptPrintResponseSchema, raw) ? raw : null;
 }
 
-/** What the Register tells the person about a task, in plain words. */
 export function counterPrinterJobMessage(job: CounterPrinterJob): string {
   const thing: Record<PrinterTask, string> = {
     receipt_print: "The receipt",

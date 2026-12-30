@@ -19,35 +19,17 @@ type ShopHoursWrite = Readonly<{
   now: number;
 }>;
 
-/** One save of the whole week and the special days. */
 type ShopHoursSaveInput = ShopHoursWrite &
   Readonly<{
-    /** `ShopHoursSave` of `@kiji-kinetics/control-api`. */
     save: unknown;
   }>;
 
 type ShopHoursSaved = Readonly<{
   hours: ShopHours;
-  /** True when a row of the Organisation changed. */
   changed: boolean;
-  /**
-   * The QR order page: the engine took the hours (`updated`), had them
-   * already (`unchanged`), the Organisation has no shop (`no_shop`), or the
-   * engine did not answer (`failed`; the saved hours stay, and a save again
-   * tries again).
-   */
   orderPage: ShopHoursOrderPage;
 }>;
 
-/**
- * Saves the shop hours of an Organisation, then sends them to its shop in
- * the commerce engine, so that the QR order page shows them and takes no
- * order outside them (Plan 102). The Organisation's rows are the record: a
- * failed send keeps them, and the answer says so. Each save sends the
- * hours, also a save that changed no row, so a save again repairs a failed
- * send; the engine writes nothing for the hours that it has. A read sends
- * nothing, and nothing sends on a timer.
- */
 export async function saveShopHoursWithOrderPage(
   input: ShopHoursSaveInput,
 ): Promise<Result<ShopHoursSaved, "shop_hours_invalid">> {
@@ -71,11 +53,6 @@ export async function saveShopHoursWithOrderPage(
   };
 }
 
-/**
- * Saves one change of the hours: the stored hours with the change, and the
- * special days from the shop's today on. `shop_hours_not_set` until a person
- * saved the week.
- */
 export async function saveShopHoursChange(
   input: ShopHoursWrite & Readonly<{ change: ShopHoursChange }>,
 ): Promise<
@@ -104,11 +81,6 @@ async function sendToOrderPage(
   return sent.value.outcome === "set" ? "updated" : "unchanged";
 }
 
-/**
- * The commerce merchant of the Organisation and a client for it. `no_shop`:
- * the Organisation has no merchant, or this Worker has no engine. Null: the
- * merchant binding could not be read.
- */
 async function organisationShop(
   env: Env,
   scope: OrganisationExecutionScope,

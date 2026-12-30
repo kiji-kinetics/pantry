@@ -21,14 +21,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { readShopHoursOfWeek, readShopToday } from "./shop-hours";
 
-/**
- * The staff roster of the café (Plan 102 phase 2): `staff_person` and
- * `staff_shift`. The Hours & roster page and the agent read one week here and
- * change it here, so both see the same gaps and the same refusals. A save
- * writes only the rows that change: a save of the stored roster writes
- * nothing.
- */
-
 type PersonRow = Readonly<{
   staff_person_id: string;
   name: string;
@@ -79,18 +71,11 @@ async function readShifts(
   return rows.results.map(shiftOf);
 }
 
-/** The roster of one week, with the shop hours that its gaps come from. */
 export type StaffRosterWeek = Readonly<{
   view: StaffRosterView;
   hours: ShopHours | null;
 }>;
 
-/**
- * The roster of the week of a date, or of this week in the shop: the active
- * people, then the archived people (the page restores one from its past
- * staff), the shifts of the week and of the week before, and the gaps of the
- * week.
- */
 export async function readStaffRosterWeek(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -132,12 +117,6 @@ export async function readStaffRosterWeek(
   };
 }
 
-/**
- * Why a save changed nothing: the body is not a roster save, a record is no
- * longer what the writer read, a shift names a person that the shop does not
- * have or an archived one, or the shop would have more active people than
- * `STAFF_PERSON_LIMIT`.
- */
 export type StaffRosterSaveError =
   | "staff_roster_invalid"
   | "staff_roster_changed"
@@ -153,25 +132,15 @@ type SaveInput = Readonly<{
 
 type StaffRosterSaved = Readonly<{
   changed: boolean;
-  /** The shifts before the save, for each change of shifts in its order. */
   replaced: readonly DayShifts[];
 }>;
 
-/**
- * One change of the staff list. `before` is the record that the writer read;
- * null takes the stored record, for a new person and for a writer that read
- * no page.
- */
 export type StaffPersonSet = Readonly<{
   personId: string;
   before: StaffDetails | null;
   after: StaffDetails;
 }>;
 
-/**
- * Saves the changes of the staff list, all or none. The operation
- * `roster.people_set` runs it for the page and for the agent.
- */
 export async function setStaffPeople(
   db: OrganisationDatabase,
   input: SaveInput & Readonly<{ people: readonly StaffPersonSet[] }>,
@@ -196,11 +165,6 @@ export async function setStaffPeople(
   );
 }
 
-/**
- * Each change names the value that the writer read: a record that is now that
- * value takes the change, a record that already holds the change writes
- * nothing, and any other record refuses the whole save.
- */
 async function saveRoster(
   db: OrganisationDatabase,
   input: SaveInput,
@@ -211,11 +175,6 @@ async function saveRoster(
     : applyRosterSave(db, input, save);
 }
 
-/**
- * The shifts of one person on one date: none, one, or two that do not
- * overlap. `before` is the value that the writer read; null takes the stored
- * value, for a writer that read no page.
- */
 type StaffDaySet = Readonly<{
   personId: string;
   date: string;
@@ -223,10 +182,6 @@ type StaffDaySet = Readonly<{
   before: DayShifts | null;
 }>;
 
-/**
- * Sets the shifts of people on dates, all in one save or none. The operation
- * `roster.shifts_set` runs it for the page and for the agent.
- */
 export async function setStaffShifts(
   db: OrganisationDatabase,
   input: SaveInput & Readonly<{ days: readonly StaffDaySet[] }>,
@@ -262,7 +217,6 @@ export async function setStaffShifts(
   );
 }
 
-/** The people and the shifts of today for a change of these days. */
 export async function readStaffDays(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -283,7 +237,6 @@ export async function readStaffDays(
   }));
 }
 
-/** Each person of the staff list by id, also the archived ones. */
 export async function readStaffPeople(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -309,8 +262,6 @@ async function applyRosterSave(
   const people = await readStaffPeople(db, organisationId);
   const activeBefore = activeCount(people);
   const statements: D1PreparedStatement[] = [];
-  // The people of one save keep the order of the save: the read lists the
-  // people by the time when they joined.
   let added = 0;
   let today: string | undefined;
   for (const change of save.people) {
@@ -321,8 +272,6 @@ async function applyRosterSave(
       return { ok: false, error: "staff_roster_changed" };
     people.set(change.personId, { personId: change.personId, ...change.after });
     if (stored === undefined) added += 1;
-    // An archived person keeps the past shifts and loses the shifts from the
-    // shop's today on, also those of a week that the page did not show.
     if (stored !== undefined && !stored.archived && change.after.archived)
       statements.push(
         db
@@ -394,8 +343,6 @@ async function applyRosterSave(
       return { ok: false, error: "staff_person_unknown" };
     if (change.after.length > 0 && person.archived)
       return { ok: false, error: "staff_person_archived" };
-    // A shift is the row of its start: a start that goes is a delete, and a
-    // start that stays with a new end is an update. An equal row writes nothing.
     for (const stored of before) {
       if (
         change.after.some(

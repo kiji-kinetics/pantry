@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-// Each D1 handle in the platform says which database it is (Refactor 12).
-//
-// 1. Only foundation/kernel/database-handles.ts makes a handle: no other
-//    source file may cast to GlobalDatabase, OrganisationDatabase or
-//    SingleDatabase (or their sessions), and only the placement selection in
-//    organisation-execution-scope.ts may call organisationDatabase().
-// 2. A plain D1Database or D1DatabaseSession may not spread: the count in each
-//    source file may not grow past scripts/database-handles-ratchet.json. A
-//    plain handle is right only for code that names the tables in both
-//    databases (organisation, organisation_placement,
-//    control_mutation_receipt) or that copies rows between them. Give a new
-//    handle the type GlobalDatabase or OrganisationDatabase of
-//    foundation/kernel/database-handles.ts by the tables that its SQL names.
-// 3. Only foundation/tenancy/data/shared-rows/ writes the three tables that
-//    are in both baselines: no other source file may INSERT, UPDATE, DELETE or
-//    REPLACE a row of organisation, organisation_placement or
-//    control_mutation_receipt (docs/history/refactor-12.md, part 2).
-//
-//   node scripts/check-database-handles.mjs            check
-//   node scripts/check-database-handles.mjs --update   lower entries, drop zero or deleted files
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";

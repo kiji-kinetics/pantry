@@ -1,5 +1,3 @@
-// The shop day of the food service plugin (Plan 110 phase 2): the paths and
-// the readers that the admin client's shop day methods use.
 import {
   parseCloseShopDayCommand as parseCloseShopDayCommandRecord,
   parseCommerceShopDayCloseV1,
@@ -18,7 +16,6 @@ export type CommerceShopDayV1 = apiCommerceShopDayV1;
 export type CommerceShopDayCloseV1 = apiCommerceShopDayCloseV1;
 export type CommerceShopDayClosesV1 = apiCommerceShopDayClosesV1;
 
-/** Local dates `YYYY-MM-DD` of the shop, both included. */
 export type ShopDayCloseListInput = Readonly<{ from: string; to: string }>;
 
 function shopDaysPath(merchantId: string): string {

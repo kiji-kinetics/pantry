@@ -1,12 +1,3 @@
-/**
- * The low-stock rule of COM-01 over the engine feed (Refactor 19 step 4). A
- * decrease movement that takes the available stock of an item at a location
- * from above the reorder point of an active `threshold` stock policy to the
- * point or below makes one `inventory_low_stock` cue fact. The movement and
- * the position after it come from the same feed delivery; the policies and
- * the item names come from the engine. A second fact needs the stock above
- * the point again first, so no second fact follows until the stock recovers.
- */
 import type {
   CommerceAdminClient,
   CommerceDeliveryV1,
@@ -20,7 +11,6 @@ import type { CommerceLowStockCueFact } from "./actors/commerce-cues";
 
 type Quantity = Readonly<{ amount: number; scale: number; unit: string }>;
 
-/** The shop's stock policies and items, as the engine has them now. */
 export type LowStockRules = Readonly<{
   policies: readonly CommerceStockPolicyV1[];
   items: readonly CommerceInventoryItemV1[];
@@ -31,7 +21,6 @@ type Decrease = Readonly<{
   quantity: Quantity;
 }>;
 
-/** The decrease movements of one delivery, in the order of the delivery. */
 export function stockDecreases(
   delivery: CommerceDeliveryV1,
 ): readonly Decrease[] {
@@ -49,7 +38,6 @@ export function stockDecreases(
   return decreases;
 }
 
-/** Reads the rules of the shop: one read of each kind for a feed drain. */
 export async function readLowStockRules(
   client: CommerceAdminClient,
   merchantId: string,
@@ -66,7 +54,6 @@ export async function readLowStockRules(
     : null;
 }
 
-/** The low-stock facts of one feed delivery. Ids are Pantry's canonical ids. */
 export function lowStockCueFacts(
   input: Readonly<{
     delivery: CommerceDeliveryV1;
@@ -86,8 +73,6 @@ export function lowStockCueFacts(
         candidate.locationId === movement.locationId,
     );
     if (position === undefined) continue;
-    // The position is the stock after the whole delivery: the later
-    // decreases of the same item and location are added back.
     const resulting = laterDecreases(decreases, index).reduce<Quantity | null>(
       (sum, later) =>
         sum === null ? null : addQuantities(sum, later.quantity),

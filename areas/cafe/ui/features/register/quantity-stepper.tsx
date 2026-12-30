@@ -2,14 +2,8 @@ import React from "react";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { REGISTER_MESSAGES } from "./register-messages";
 
-/**
- * A count with a minus key and a plus key, for a finger on the counter tablet.
- * At the least count the minus key is off; a basket line gives a least count
- * of zero, so its minus key removes the line.
- */
 export function QuantityStepper(
   props: Readonly<{
-    /** What the keys count: "Café latte", or "quantity". */
     of: string;
     quantity: number;
     least: number;

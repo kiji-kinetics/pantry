@@ -22,9 +22,6 @@ import {
 import { workingPaymentBindingIds } from "../../working-payment-bindings.ts";
 import { OrderFamily } from "./orders.ts";
 
-/**
- * Checkout profiles and point-of-sale configurations.
- */
 export abstract class CheckoutProfileFamily extends OrderFamily {
   createCheckoutProfileDraft(
     input: CreateCheckoutProfileDraft,
@@ -52,12 +49,6 @@ export abstract class CheckoutProfileFamily extends OrderFamily {
     return refusal ?? this.checkoutProfiles.publish(input);
   }
 
-  /**
-   * Plan 98: each route of a profile names a binding that can charge now
-   * and that takes the route's method. Publish and activation check it
-   * again, because an account can change between the two. A revision of the
-   * old kind (`external_provider`) has no routes; the payment checks it.
-   */
   async #unroutablePayment(
     merchantId: string,
     profile: CheckoutProfile | undefined,
@@ -85,12 +76,6 @@ export abstract class CheckoutProfileFamily extends OrderFamily {
     return undefined;
   }
 
-  /**
-   * Publish the policy a counter sells under.
-   *
-   * Separate from a checkout profile: a counter has no storefront to activate
-   * against, so publication is the whole of its lifecycle.
-   */
   publishPointOfSaleConfiguration(
     input: PublishPointOfSaleConfiguration,
   ): PointOfSaleConfigurationResult<PointOfSaleConfiguration> {
@@ -133,10 +118,6 @@ export abstract class CheckoutProfileFamily extends OrderFamily {
     return refusal ?? this.checkoutProfiles.activate(input);
   }
 
-  /**
-   * After a payment account links: each storefront that still sells on the
-   * template's profile and cannot charge moves to the account (spec §4).
-   */
   followWorkingPaymentBinding(
     merchantId: string,
     paymentProviderBindingId: string,

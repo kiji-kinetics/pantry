@@ -1,11 +1,6 @@
 import type { SurfaceObservationV2 } from "@kiji-kinetics/control-api";
 import type { BakerySurfaceContextV1 } from "@kiji-kinetics/bakery-model/bakery-surface";
 
-/**
- * The screen observation that the Portal sends from the Kitchen (Plan 87
- * phase 2): the Kitchen's current state, which the server checks and makes
- * the commands from.
- */
 export function kitchenObservation(
   context: BakerySurfaceContextV1,
   browserInstanceId: string,

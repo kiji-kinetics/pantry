@@ -1,11 +1,3 @@
-// Writes the icon pack of a brand mark: favicons, app icons and PNG marks.
-//
-// The build scripts of the marks share this module. Each one makes its own
-// SVG sources, and this module turns them into the same set of files.
-//
-// The PNG and ICO files need `sharp`. No package declares it; pnpm hoists it
-// for another package.
-
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +19,6 @@ function loadSharp() {
   }
 }
 
-/** An ICO file that holds PNG images. Each entry is at most 256 px wide. */
 function ico(images) {
   const header = Buffer.alloc(6 + 16 * images.length);
   header.writeUInt16LE(1, 2);
@@ -46,14 +37,6 @@ function ico(images) {
   return Buffer.concat([header, ...images.map((image) => image.png)]);
 }
 
-/**
- * Writes the pack into `packDir` through `save(file, data)`.
- *
- * `sources` holds five square SVG texts, each `box` units wide:
- * `favicon` (round tile, large mark), `icon` (round tile), `touch` and
- * `maskable` (full squares, because the system cuts its own shape) and `mark`
- * (no tile). `ground` is the colour of the tile.
- */
 export async function writeIconPack({
   packDir,
   name,

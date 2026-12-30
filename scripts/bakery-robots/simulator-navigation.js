@@ -1,23 +1,3 @@
-// Shared navigation and page fixtures for the bakery simulator browser
-// journeys. browser-acceptance.mjs puts these functions in front of every
-// journey, so a journey calls them as it calls its own helpers.
-//
-// Each function uses the control that a person sees and clicks. The Recipes
-// panel opens a production or a recipe setup. The recording viewer opens
-// the multi-tray rehearsal from its examples. "Back to
-// recipes" of a recipe view returns to the panel that prepared the recipe.
-// Details → Inputs opens the tray and scenario editor.
-//
-// Scenarios, Compare and the recording examples (Robot rehearsal) are items of
-// the "More" menu of the simulator's top bar. "Back to examples" is a
-// 1-pixel screen-reader alias (tabIndex -1) of a production opened from an
-// example; a person leaves through "← Back" in the Workflow panel. For that
-// alias, the journey takes the keyboard path of a screen-reader user: focus
-// it and press Enter.
-
-// The bakery scene loads after the page. Under SwiftShader its load blocks the
-// page for about 50 seconds, and a click in that time fails. A person waits
-// until "Loading bakery assets…" goes away; the journey does the same.
 async function waitForBakeryScene(page) {
   await page
     .locator("#workflow-toggle-workflow")
@@ -32,8 +12,6 @@ function bakerySceneLoaded() {
   return !document.body.textContent.includes("Loading bakery assets…");
 }
 
-// The production opens its own bakery scene, with the same block. The camera
-// controls stay disabled until that scene is ready.
 async function waitForProductionScene(page) {
   await page.waitForFunction(productionSceneLoaded, null, {
     polling: 250,
@@ -41,8 +19,6 @@ async function waitForProductionScene(page) {
   });
 }
 
-// A scene is "idle" until the workspace mounts it, then "loading"; it has
-// settled when it is ready or unavailable.
 function productionSceneLoaded() {
   const status = document
     .querySelector(".production-scene")
@@ -50,18 +26,11 @@ function productionSceneLoaded() {
   return status === "ready" || status === "unavailable";
 }
 
-// The address of a checkout file on the dev server, from its path in the
-// repository, for the code of a journey that runs in Node. Page code gets the
-// same address from sourceUrl of /source-url.js (apps/portal/vite.config.ts).
 function checkoutUrl(path) {
   const evidence = globalThis.bakeryEvidence;
   return `/@fs${evidence.slice(0, evidence.lastIndexOf("/output/"))}/${path}`;
 }
 
-// The Portal imports @kiji-kinetics/production-simulation as /@fs/<checkout>/... and
-// keeps state in some of its modules (the live floor plan's walk routes, the
-// evidence views). A journey that reads or sets that state imports the same
-// module instance through this path, not through /@id/.
 function portalSimulationSource() {
   return checkoutUrl("packages/production-simulation/src");
 }
@@ -73,7 +42,6 @@ async function openWorkflowCatalog(page) {
     await toggle.click();
   const dock = page.locator("#workflow-dock-workflow");
   await dock.waitFor();
-  // A loaded procedure opens the panel on its steps; Back shows the catalog.
   if (
     (await dock.locator('.production-menu-track[data-depth="1"]').count()) > 0
   )
@@ -86,37 +54,28 @@ async function openWorkflowCard(page, name) {
   await dock.getByRole("button", { name }).click();
 }
 
-// Robot tray rehearsal: the production with procedure "rehearsal".
 async function openRobotRehearsal(page) {
   await openRecordingViewer(page);
   await page.getByRole("button", { name: /^Multi-tray rehearsal/ }).click();
   await waitForProductionScene(page);
 }
 
-// Financier batches with robot: the Financier production.
 async function openMultiBatchProduction(page) {
   await openWorkflowCard(page, /^Financier batches with robot/);
   await waitForProductionScene(page);
 }
 
-// Café shift: the bakery shift, café shift and two-cell route authors. The
-// Recipes panel of the floor shows them; the floor stays behind the panel.
 async function openRecipeAuthors(page) {
   await openWorkflowCard(page, /^Café shift/);
 }
 
-// The root of the production's Workflow panel: its catalog and the picker
-// "Open recipe, oven route or saved production run".
 async function showProductionCatalog(page) {
-  // The arrow beside the production's name, not one of its views.
   await page
     .locator(".production-topbar .workflow-title-picker")
     .getByRole("button", { name: "Workflow", exact: true })
     .click();
 }
 
-// Edit trays (rehearsal) and Edit scenario (production) are the Inputs tab of
-// the Details panel.
 async function editInputs(page) {
   await page
     .getByRole("navigation", { name: "Production workcell views" })
@@ -128,8 +87,6 @@ async function editInputs(page) {
     .click();
 }
 
-// The simulator's Inputs dock is the Inputs tab of its Details panel. The
-// "Inputs" button of the top bar is a 1-pixel screen-reader alias.
 async function openSimulatorInputs(page) {
   const dock = page.locator("#workflow-dock-inputs");
   if (await dock.isVisible()) return;
@@ -143,8 +100,6 @@ async function openSimulatorInputs(page) {
   await dock.waitFor();
 }
 
-// The heading of the More menu states the run's finish: "Finish ~07:42 · 0
-// unfinished".
 async function simulatorFinish(page) {
   await page.locator("#workflow-more").click();
   const menu = page.getByRole("menu", {
@@ -153,7 +108,6 @@ async function simulatorFinish(page) {
   });
   const text = await menu.locator(".action-menu-heading").first().innerText();
   await page.keyboard.press("Escape");
-  // A click during the close animation does not open the menu again.
   await menu.waitFor({ state: "detached" });
   return text;
 }
@@ -172,7 +126,6 @@ async function chooseMoreSimulatorTool(page, item) {
     .click();
 }
 
-// The recording viewer with its examples, Setup & files and Compare & files.
 async function openRecordingViewer(page) {
   await chooseMoreSimulatorTool(page, "Robot rehearsal");
   await page
@@ -188,7 +141,6 @@ async function openComparison(page) {
   await chooseMoreSimulatorTool(page, "Compare");
 }
 
-// From a production opened from an example, back to the recording examples.
 async function backToExamples(page) {
   await pressHiddenAlias(
     page
@@ -197,8 +149,6 @@ async function backToExamples(page) {
   );
 }
 
-// The factory workspace's detail panels: Scenario, Logistics, Results,
-// Inspector and Save.
 async function openFactoryPanel(page, name) {
   const pill = page
     .getByRole("group", { name: "Detail panels", exact: true })
@@ -206,8 +156,6 @@ async function openFactoryPanel(page, name) {
   if ((await pill.getAttribute("aria-expanded")) !== "true") await pill.click();
 }
 
-// The factory workspace's task graph shows in its Workflow and Split views.
-// Each factory canvas pane reports its scene; a loading scene blocks the page.
 function factoryScenesLoaded() {
   const panes = document.querySelectorAll(".factory-pane[data-scene]");
   for (const pane of panes)
@@ -229,14 +177,11 @@ async function showFactoryWorkflow(page) {
       .click({ timeout: 120000 });
 }
 
-// Open a closed <details> section by its summary, as a person does.
 async function openDisclosure(details, summary) {
   if (!(await details.evaluate((element) => element.open)))
     await details.getByText(summary, { exact: true }).click();
 }
 
-// The physics inspection controls sit in the Inspector panel's closed
-// "Physics details" section.
 async function openPhysicsDetails(page) {
   await openFactoryPanel(page, "Inspector");
   await openDisclosure(
@@ -245,8 +190,6 @@ async function openPhysicsDetails(page) {
   );
 }
 
-// The factory's recorded history (resources, scheduling, storage) is the
-// History panel of its playback bar.
 async function openFactoryHistory(page) {
   const history = page
     .locator(".factory-playback-actions")
@@ -255,14 +198,12 @@ async function openFactoryHistory(page) {
     await history.click();
 }
 
-// The factory timeline renders its task rows only while it is open.
 async function showFactoryTimeline(page) {
   const toggle = page.locator(".factory-playback .production-timeline-toggle");
   if ((await toggle.getAttribute("aria-expanded")) !== "true")
     await toggle.click();
 }
 
-// The factory workspace keeps its save file in the Save detail panel.
 async function downloadFactorySave(page) {
   await openFactoryPanel(page, "Save");
   const download = page.waitForEvent("download");
@@ -272,7 +213,6 @@ async function downloadFactorySave(page) {
   return download;
 }
 
-// A live run asks before it stops. The journey accepts that question.
 async function backToRecipes(page) {
   const accept = (dialog) => dialog.accept();
   page.on("dialog", accept);
@@ -285,7 +225,6 @@ async function backToRecipes(page) {
   }
 }
 
-// Physics diagnostics render only in the workflow preview with ?evidence.
 async function openPhysicsEvidence(page) {
   const url = new URL(page.url());
   if (url.searchParams.has("evidence")) {
@@ -296,9 +235,6 @@ async function openPhysicsEvidence(page) {
   await page.goto(url.href);
 }
 
-// Holds one worker's asset fetch so Stop or Apply lands at a known task
-// boundary: the journey routes the fetches to handle(), waits for `blocked`
-// and calls release().
 class WorkerFetchGate {
   count = 0;
   releaseWait = null;
@@ -322,16 +258,13 @@ class WorkerFetchGate {
     }
     try {
       await route.continue();
-    } catch {
-      /* Stop terminates the fetching worker. */
-    }
+    } catch {}
   }
   release() {
     this.releaseWait();
   }
 }
 
-// A saved run opens from the Files panel.
 async function openRackRun(page, file) {
   await page.getByRole("button", { name: "Files", exact: true }).click();
   await page
@@ -346,7 +279,6 @@ async function openRackRun(page, file) {
     .waitFor();
 }
 
-// The Files panel saves the run as <directory>/<name>.json.
 async function saveRackRun(page, directory, name) {
   await page.getByRole("button", { name: "Files", exact: true }).click();
   const pending = page.waitForEvent("download");
@@ -357,9 +289,6 @@ async function saveRackRun(page, directory, name) {
   await download.saveAs(`${directory}/${name}.json`);
 }
 
-// A journey that mounts the workflow simulator itself routes
-// "**/src/dev/workflow-preview.tsx" here: the preview module then only loads
-// the Portal's styles.
 async function previewStyles(route) {
   await route.fulfill({
     contentType: "application/javascript",
@@ -367,9 +296,6 @@ async function previewStyles(route) {
   });
 }
 
-// Page code: mounts the Portal's workflow simulator route with `connection`
-// ({ kind: "preview" }, { kind: "standalone" } or a "workspace"). A workspace
-// saves through window.saveRecipeCopy, which installRecipeMutation sets.
 async function mountWorkflowSimulator(connection) {
   const { sourceUrl } = await import("/source-url.js");
   const { default: React } = await import("/@id/react");
@@ -392,15 +318,12 @@ async function mountWorkflowSimulator(connection) {
   );
 }
 
-// Puts `save` in the page as window.saveRecipeCopy, the workspace's mutation.
 async function installRecipeMutation(page, save = saveRecipeCopy) {
   await page.addScriptTag({
     content: `${save.toString()}\nwindow.saveRecipeCopy = ${save.name};`,
   });
 }
 
-// Page code: the oven workspace's save of a recipe copy, which may only post
-// a run of the "oven-ui-acceptance" Organisation.
 async function saveRecipeCopy(path, body) {
   if (path !== "/v1/control/organisations/oven-ui-acceptance/bakery/runs") {
     throw new Error("This journey must not mutate commerce.");
@@ -416,12 +339,6 @@ async function saveRecipeCopy(path, body) {
   return response.json();
 }
 
-/**
- * An init script (page.addInitScript). It counts the engine workers that the
- * page starts and ends. When `hang` names a request kind, the next request
- * of that kind does not reach the worker. This stands in only for a worker
- * that does not answer; the page decides what follows.
- */
 function watchEngineWorkers() {
   const watch = { started: 0, ended: 0, dropped: 0, hang: null };
   globalThis.engineWorkerWatch = watch;

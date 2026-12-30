@@ -1,9 +1,3 @@
-// The KOMOJU accounts that merchants connect with their own keys (Plan 98).
-// KOMOJU has no platform product and no restricted key, so the merchant's
-// secret key reaches its whole KOMOJU account. Commerce keeps it and the
-// webhook secret sealed with the merchant key of the customer vault, opens
-// them only for a KOMOJU call or a webhook check, and never puts them in an
-// answer, a log or an error.
 import type { CommerceKomojuPaymentAccountV1 } from "@kiji-kinetics/commerce-contracts/records/api-admin";
 import {
   readPaymentMethods,
@@ -22,7 +16,6 @@ import {
 } from "../provider-http.ts";
 
 const KOMOJU_API_ORIGIN = "https://komoju.com/api/v1";
-/** The API version that this gateway was written against. */
 const KOMOJU_API_VERSION = "2025-01-28";
 const DEFAULT_OFFLINE_PAYMENT_DAYS = 3;
 const SECRET_FIELD = "komoju.secret_key";
@@ -37,7 +30,6 @@ export type KomojuOnlineBinding = VariantBy<
 
 type KomojuEnvironment = "development" | "production";
 
-/** KOMOJU's REST API, called with one merchant's secret key. */
 export class KomojuApi {
   readonly #fetch: typeof fetch;
 
@@ -56,7 +48,6 @@ export class KomojuApi {
       authorization: `Basic ${btoa(`${secretKey}:`)}`,
       "x-komoju-api-version": KOMOJU_API_VERSION,
     });
-    // KOMOJU keeps an idempotency key for 24 hours.
     if (options.idempotencyKey !== undefined)
       headers.set("x-komoju-idempotency", options.idempotencyKey);
     if (options.json !== undefined)
@@ -86,7 +77,6 @@ type AccountRow = Readonly<{
   updatedAt: string;
 }>;
 
-/** What the gateway needs to call KOMOJU for one binding. */
 export type KomojuCredentials = Readonly<{
   paymentProviderBindingId: string;
   publishableKey: string;
@@ -118,16 +108,10 @@ export class KomojuPaymentAccounts {
     return this.#api;
   }
 
-  /** The engine's clock, for the time that a webhook arrived. */
   now(): string {
     return this.#now();
   }
 
-  /**
-   * Connects or replaces the KOMOJU account of a payment binding. The keys
-   * must be a publishable key and a secret key of the same mode. Nothing is
-   * sent to KOMOJU; the first payment proves the keys.
-   */
   link(
     merchantId: string,
     body: unknown,
@@ -202,7 +186,6 @@ export class KomojuPaymentAccounts {
       .map((row) => summary(merchantId, row, origin));
   }
 
-  /** The checkout payment binding of a connected account. */
   activeBinding(
     merchantId: string,
     paymentProviderBindingId: string,
@@ -211,7 +194,6 @@ export class KomojuPaymentAccounts {
     return row === undefined ? null : komojuBinding(row);
   }
 
-  /** The keys of the account that a binding names, or none. */
   credentials(
     merchantId: string,
     binding: KomojuOnlineBinding,
@@ -237,7 +219,6 @@ export class KomojuPaymentAccounts {
     };
   }
 
-  /** The secret that signs the webhooks of a binding, or none. */
   webhookSecret(
     merchantId: string,
     paymentProviderBindingId: string,
@@ -254,7 +235,6 @@ export class KomojuPaymentAccounts {
     return secret;
   }
 
-  /** The binding that a KOMOJU payment of an attempt was made under. */
   bindingOfPayment(
     merchantId: string,
     paymentAttemptId: string,
@@ -268,10 +248,6 @@ export class KomojuPaymentAccounts {
       ?.bindingId;
   }
 
-  /**
-   * One payment of a binding's KOMOJU account, read with its secret key; none
-   * when the binding has no account.
-   */
   async readPayment(
     merchantId: string,
     paymentProviderBindingId: string,
@@ -323,7 +299,6 @@ type LinkInput = Readonly<{
   offlinePaymentDays: number;
 }>;
 
-// Each refusal names the field, never its value.
 function parseLink(
   body: unknown,
 ): LinkInput | Readonly<{ kind: "error"; status: 422; message: string }> {
@@ -412,8 +387,6 @@ function komojuBinding(row: AccountRow): KomojuOnlineBinding {
     provider: "komoju_online",
     account: {
       integrationAccountId: `commerce_komoju_${row.paymentProviderBindingId}`,
-      // KOMOJU names no account id to a merchant's key; the public key
-      // names the account and its mode.
       providerAccountId: row.publishableKey,
       environment: row.environment,
       capabilityRevision: 1,

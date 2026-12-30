@@ -43,10 +43,8 @@ type CollectionAuthorityOptions =
       commit: (request: CollectionCommitRequest) => CommerceMutationResultV1;
     }>;
 
-/** A product as a collection sees it on one sales channel. */
 type ProductFacts = Readonly<{
   product: CommerceProductV1;
-  /** The lowest listed price on the channel, or null when not on sale. */
   price: Readonly<{ amountMinor: number; currency: string }> | null;
   available: boolean;
 }>;
@@ -164,10 +162,6 @@ export class CollectionAuthority {
       );
   }
 
-  /**
-   * Inside a catalog command's transaction: brings every automated
-   * collection's members up to date with the catalog it just wrote.
-   */
   refreshAutomated(merchantId: string): void {
     const collections = this.listCollections(merchantId).filter(
       (collection) => collection.selection.kind === "automated",
@@ -216,7 +210,6 @@ export class CollectionAuthority {
         item,
       ]),
     );
-    // A product off sale or not active stays a member but is not shown.
     const visible: ProductFacts[] = [];
     for (const productId of collection.productIds) {
       const item = facts.get(productId);
@@ -305,8 +298,6 @@ export class CollectionAuthority {
     );
   }
 
-  // Manual members keep the staff order; automated members are the products
-  // the rule selects, in catalog order.
   #replaceMembers(
     merchantId: string,
     collection: CommerceCollectionV1,
@@ -544,7 +535,6 @@ function invalid(field: string): CommerceMutationErrorV1 {
   return { code: "resource_relationship_invalid", field };
 }
 
-/** Removes a product that no longer exists from every collection. */
 export function removeProductFromCollections(
   database: CommerceDatabase,
   merchantId: string,

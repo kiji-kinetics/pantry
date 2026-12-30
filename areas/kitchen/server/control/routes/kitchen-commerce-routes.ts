@@ -11,10 +11,6 @@ import {
 } from "./inventory-receipts";
 import { handleRecipes, openRecipeSheetSocket } from "./recipes";
 
-/**
- * The Kitchen routes under `commerce/`: the bakery sample and scenarios,
- * recipes, costs and the stock that the Kitchen receives.
- */
 export type KitchenCommerceRoute =
   | Readonly<{
       kind: "commerceBakery";

@@ -436,7 +436,6 @@ function sameRequest(
   first: PhysicsRecording["request"] | PhysicsSequence["unloading"]["request"],
   second: PhysicsRecording["request"] | PhysicsSequence["unloading"]["request"],
 ): boolean {
-  // The parser normalizes request field order at ingress.
   return JSON.stringify(first) === JSON.stringify(second);
 }
 
@@ -522,10 +521,6 @@ export function workcellAt(
   return settledAttemptAt(attempt, time);
 }
 
-/**
- * The projection of a settled attempt. A settled attempt has started: a time
- * before its dispatch reads as its dispatch time.
- */
 export function settledAttemptAt(
   attempt: CompletedAttempt | HeldAttempt,
   at: number,
@@ -732,7 +727,6 @@ export function workcellResourceAt(
   }
 }
 
-// A native task of the attempt: its recorded span, or unknown until evidence.
 export type WorkcellTask = Readonly<{
   id: WorkcellTaskId;
   name: string;
@@ -923,8 +917,6 @@ function rackCycleTasks(
   return [first, ...tasks];
 }
 
-// The attempt's native span ends when its accepted evidence does, or at
-// dispatch while evidence is awaited.
 export function workcellEnd(
   input: WorkcellInput,
   recording: PhysicsReplay | null,

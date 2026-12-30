@@ -1,12 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One command that the Portal chat agent sends to a person's Kitchen page
- * (Plan 81, Refactor 18 step 20). The Session stores it in its outbox, the
- * page runs it and sends a receipt, and the Session copies the outcome to the
- * Portal projection in D1. The outbox also holds the effects of other tools,
- * so `rows` selects the surface effects by the kind of their request.
- */
 export const BAKERY_SURFACE_EFFECT_MACHINE = {
   name: "bakery_surface_effect",
   owner: "areas/kitchen/server/actors/bakery-surface-effect.ts",

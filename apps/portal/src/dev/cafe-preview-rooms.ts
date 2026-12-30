@@ -28,12 +28,6 @@ import {
   PREVIEW_MENU,
 } from "./cafe-preview-menus";
 
-/*
- * The shared rooms of the café preview: the menu draft and each board. A
- * room answers the editor's protocol frames in the page, in place of the
- * Platform, so the real editors render a real document.
- */
-
 function menuDocument(): MenuDraftDoc {
   const created = MenuDraftDoc.create(PREVIEW_MENU.title);
   if (!created.ok) throw new Error("The preview menu could not be made.");
@@ -56,10 +50,6 @@ function menuDocument(): MenuDraftDoc {
   return created.value;
 }
 
-/**
- * Plan 108 phases 2 and 3: a milk group on the latte. Oat milk costs ¥100
- * more and uses 210 ml oat milk in place of 210 ml whole milk.
- */
 function addPreviewOptions(document: MenuDraftDoc): void {
   const group = "option_group_milk";
   const ml = (amount: number) => ({
@@ -97,7 +87,6 @@ function addPreviewOptions(document: MenuDraftDoc): void {
     throw new Error("The preview options could not be made.");
 }
 
-/** The designed menu that each preview board starts from. */
 const BOARD_DESIGNS: Readonly<Record<string, MenuBoardDesign>> = {
   board_pickup: "night_market",
   board_weekend: "catalogue",
@@ -167,7 +156,6 @@ function previewBoard(boardId: string, title: string): MenuBoardDoc {
   return document;
 }
 
-/** What the picture route answers for the board gallery. */
 export function previewBoardPicture(boardId: string, title: string): unknown {
   const board = previewBoard(boardId, title).read();
   return {
@@ -195,7 +183,6 @@ function boardRoom(boardId: string, title: string): Room {
   });
 }
 
-/** The saved menu draft, as the control route reads it. */
 export function savedMenu(): Readonly<{
   revision: number;
   draft: MenuDraftSnapshot;
@@ -205,7 +192,6 @@ export function savedMenu(): Readonly<{
 
 const BOARD_TITLES = new Map<string, string>();
 
-/** Answers every collaboration socket of the page from the preview rooms. */
 export function installPreviewRooms(titles: ReadonlyMap<string, string>): void {
   for (const [boardId, title] of titles) BOARD_TITLES.set(boardId, title);
   installRooms((path) => {

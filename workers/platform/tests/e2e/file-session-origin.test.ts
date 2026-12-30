@@ -871,7 +871,6 @@ async function respondToModel(
   const raw: unknown = await request.request.json();
   if (!isRecord(raw) || !Array.isArray(raw.tools))
     throw new Error("Missing file tools");
-  // Configure only the native Actor's provider fixture. Authority and persistence stay real.
   const origin = await fixtureDatabase()
     .prepare(
       "SELECT control_session_id FROM session_turn_access WHERE organisation_id = ? ORDER BY rowid DESC LIMIT 1",

@@ -8,7 +8,6 @@ import { parseStationOutcome } from "../station-sample.ts";
 import { readCellRecordingDocument, type PhysicsView } from "../../index.ts";
 import type { PersistentPourOverCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 
-/** A pose in MuJoCo order: position, then a WXYZ quaternion. */
 export type StationPose = readonly [
   number,
   number,
@@ -31,7 +30,6 @@ export type PourOverOutcome =
   | Readonly<{ kind: "completed"; beverageMg: number; reason?: never }>
   | Readonly<{ kind: "failed"; reason: string; beverageMg?: never }>;
 
-/** One accepted solver step of the station, as the controller recorded it. */
 export type PourOverSample = Readonly<{
   step: number;
   joints: readonly number[];
@@ -164,7 +162,6 @@ const WATER = [
   "flowGS",
 ] as const;
 
-/** Parses one recorded sample once, before the display reads it. */
 export function parsePourOverSample(raw: unknown): PourOverSample {
   if (!isRecord(raw)) invalid();
   const { scale, water, stream, control } = raw;
@@ -235,7 +232,6 @@ export function parsePourOverSample(raw: unknown): PourOverSample {
   };
 }
 
-/** The station's current state from the worker, before any recording. */
 export function readPourOverObservation(
   raw: unknown,
   cell: PersistentPourOverCell,
@@ -249,7 +245,6 @@ export function readPourOverObservation(
   return parsePourOverSample(raw.sample);
 }
 
-/** Every accepted 20 ms sample of a recording the engine retained. */
 export async function readPourOverSamples(
   view: Exclude<PhysicsView, { kind: "unavailable" }>,
   cell: PersistentPourOverCell,
@@ -279,7 +274,6 @@ export async function readPourOverSamples(
   return samples.map(parsePourOverSample);
 }
 
-/** The latest accepted sample of a recording the engine retained. */
 export async function readPourOverFrame(
   view: Exclude<PhysicsView, { kind: "unavailable" }>,
   cell: PersistentPourOverCell,

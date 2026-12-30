@@ -26,7 +26,6 @@ type Row = Record<string, SqlStorageValue>;
 
 const MAX_JOURNAL_ROWS = 2_000;
 const FAILURE_CODE = /^[a-z0-9_.:-]{1,120}$/u;
-/** One run of a turn that keeps no turn record: `<turn>#<bundle digest>`. */
 const CONTEXT_RUN = /^(.+)#[0-9a-f]{64}$/u;
 const TOOL_AUTHORITIES: readonly CaseExecutionToolAuthority[] = [
   "read",
@@ -36,29 +35,6 @@ const TOOL_AUTHORITIES: readonly CaseExecutionToolAuthority[] = [
   "workspace_revision",
 ];
 
-/**
- * The execution records of this Session, as its tables hold them.
- *
- * A turn is a row of the turn stream. The assignment it serves is the one
- * its accepted input names in the journal. An attempt is one runtime the
- * journal records for a turn: an activation or a resumption, with the
- * runtime generation it names. A recovery that fences that generation ends
- * the attempt as interrupted, at the time the recovery was accepted. No other
- * end has a time here: the journal's time for a completion is the one its
- * caller set when the turn was accepted, and the turn stream copies it. A
- * tool operation is a tool call of the
- * accepted history, joined to its result by the call identity. Each history
- * entry names the runtime generation that accepted it, so a call and its
- * result each name their attempt. An entry from before that record names
- * none.
- *
- * The Memory result of a turn is the outcome its accepted context records.
- * Only its kind, its reason and the count of its revisions leave this read.
- * A mail turn and an Eval turn keep no turn record. Such a turn is known by
- * the context its Session records for each run of it, and it is read from
- * the latest of those, with the stored label of each Memory revision in it.
- * A context row that does not have the stored shape is left out.
- */
 export function readSessionExecutionRecords(
   sql: SqlStorage,
   sessionId: string,
@@ -124,7 +100,6 @@ export function readSessionExecutionRecords(
           typeof row.active_turn === "string" &&
           isNonNegativeInteger(row.generation)
         ) {
-          // A new runtime for the same Session ends the one before it.
           end(current, null);
           attempts.push({
             turnId: row.active_turn,
@@ -137,7 +112,6 @@ export function readSessionExecutionRecords(
         }
         break;
       case "execution_recovery_started": {
-        // The recovery names the runtime it fences by its generation.
         let fenced: number | null = null;
         for (const [index, attempt] of attempts.entries())
           if (attempt.generation === row.fenced && attempt.state === "running")
@@ -188,8 +162,6 @@ export function readSessionExecutionRecords(
     truncated = true;
     turnRows.length = MAX_EXECUTION_TURNS;
   }
-  // The accepted context of a turn holds its Memory outcome. A turn with no
-  // context row, or with one accepted before Memory admission, records none.
   const memoryOfTurn = new Map<string, CaseExecutionTurnMemory>();
   for (const row of sql
     .exec<Row>(
@@ -236,10 +208,6 @@ export function readSessionExecutionRecords(
       : [],
   );
 
-  // Each run of a turn that keeps no turn record has its own context row.
-  // The rows are read newest first, so the first row of a turn is its latest
-  // run. A prompt that left out a revision for its byte limit records that
-  // beside the context, and the result is then what the prompt carried.
   const runs = sql
     .exec<Row>(
       `SELECT turn_id,
@@ -290,7 +258,6 @@ export function readSessionExecutionRecords(
         : null;
       return index === null ? [] : [index];
     });
-    // A Memory revision with no stored label has nothing to decide it by.
     if (memoryLabels.length !== stored.length) continue;
     contextTurns.push({
       turnId,
@@ -302,7 +269,6 @@ export function readSessionExecutionRecords(
       labels: memoryLabels,
     });
   }
-  // Oldest first, as the turns of the turn stream are.
   contextTurns.reverse();
 
   const results = sql
@@ -321,8 +287,6 @@ export function readSessionExecutionRecords(
       MAX_EXECUTION_TOOL_OPERATIONS + 1,
     )
     .toArray();
-  // A result past the bound is not read. A call with no result here then has
-  // an outcome that this read does not know, so the call is left out.
   const resultsCut = results.length > MAX_EXECUTION_TOOL_OPERATIONS;
   if (resultsCut) {
     truncated = true;
@@ -403,11 +367,6 @@ export function readSessionExecutionRecords(
   };
 }
 
-/**
- * The arguments and the result of one tool call of this Session. The caller
- * has already decided that its reader may see the turn. Model reasoning is
- * never read here.
- */
 export function readSessionExecutionContent(
   sql: SqlStorage,
   sessionId: string,
@@ -464,11 +423,6 @@ export function readSessionExecutionContent(
   return content;
 }
 
-/**
- * The Memory outcome a stored context holds, without its revisions. A
- * context with no such key recorded none. Null means that the stored value
- * is not an outcome.
- */
 function storedTurnMemory(
   raw: SqlStorageValue | undefined,
 ): CaseExecutionTurnMemory | null {

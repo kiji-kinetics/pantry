@@ -1,7 +1,3 @@
-// The Worker cannot compile Wasm from bytes, so it imports the SDK core as a
-// module and hands it to the loader that `vault-onepassword:prepare` writes
-// (scripts/vault-onepassword-worker.mjs). Keep this import first: the loader
-// reads the module when the SDK is first imported.
 import sdkCore from "../../.generated/vault-onepassword/core_bg.wasm";
 
 import type * as sdkTypes from "@1password/sdk";
@@ -12,16 +8,6 @@ import {
   type OnePasswordClient,
 } from "@kiji-kinetics/authority/vault-onepassword/handler";
 
-/**
- * The 1Password store Worker (Plan 79). The Platform posts one operation
- * with the Organisation's service account token; this Worker runs it with
- * the 1Password SDK and answers with item views. It keeps no state except
- * signed-in SDK clients in memory, keyed by a hash of the token, and it never
- * logs a request, a token or an item.
- *
- * Placement applies to the fetch handler only, so the Platform calls this
- * handler through its service binding VAULT_ONEPASSWORD.
- */
 export default {
   fetch: handleRequest,
 } satisfies ExportedHandler<VaultOnePasswordEnv>;
@@ -30,7 +16,6 @@ type VaultOnePasswordEnv = { readonly PANTRY_DEPLOYMENT_PROFILE: string };
 
 Reflect.set(globalThis, "__opSdkWasm", sdkCore);
 
-/** A sign-in costs several 1Password requests; reuse it while it is fresh. */
 const CLIENT_LIFETIME_MS = 10 * 60_000;
 const clients = new Map<
   string,
@@ -79,7 +64,6 @@ async function createClient(token: string): Promise<OnePasswordClient> {
     integrationName: "Kiji Vault",
     integrationVersion: "1",
   });
-  // The SDK's enums are strings with the same values as the store's.
   return {
     vaults: { list: () => client.vaults.list() },
     items: {

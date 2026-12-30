@@ -1,8 +1,3 @@
-// The stock changes that Commerce commits: receive and count stock, and change
-// a production request or a purchase request (Plan 81 slice 6). An operation
-// (FND-12) builds one from the records of now and runs it. The action ledger
-// holds one from before the operations: its frozen change is what the approval
-// card shows, and Commerce checks the revisions at commit.
 import type {
   ListEntryAttributeValue,
   Quantity,
@@ -19,14 +14,8 @@ export type StockReceiveOperation = Readonly<{
   lot:
     | Readonly<{ kind: "not_tracked" }>
     | Readonly<{ kind: "tracked"; lotCode: string; expiresAt: string | null }>;
-  /** The purchase request that this delivery answers, if any. */
   purchaseRequestEntryId: string | null;
-  /** Null records the time of the approved execution. */
   receivedAt: string | null;
-  /**
-   * The delivery, as its slip names it. The engine records one line of one
-   * delivery one time. Without it, the key of the run names the delivery.
-   */
   delivery?: Readonly<{ receiptId: string; receiptLineId: string }>;
 }>;
 
@@ -36,7 +25,6 @@ export type StockCountOperation = Readonly<{
   expectedPositionRevision: number;
   itemName: string;
   locationName: string;
-  /** What the record said when the agent proposed the change. */
   onHandAtProposal: Quantity | null;
   target:
     | Readonly<{ kind: "aggregate" }>
@@ -107,7 +95,6 @@ export type StockOperation =
 
 export type StockOperationAction = Readonly<{
   kind: "stock_operation";
-  /** The sentence that the approver reads, and the count's explanation. */
   reason: string;
   operation: StockOperation;
 }>;

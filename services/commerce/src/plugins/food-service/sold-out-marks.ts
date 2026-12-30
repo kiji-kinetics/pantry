@@ -1,6 +1,3 @@
-// "Sold out today" (Plan 40B phase 3): staff mark a drink that has no stock
-// count. The mark belongs to one variant at one location, so that it holds on
-// every menu of that shop, and it ends by itself at the shop's next midnight.
 import type { CommerceSoldOutMarksV1 } from "@kiji-kinetics/commerce-client";
 
 import type { CommerceDatabase } from "../../database.ts";
@@ -36,7 +33,6 @@ export function variantIsMarkedSoldOut(
   return row !== undefined && markIsActive(row.soldOutUntil, now);
 }
 
-/** All the marks of a location: one read for a whole catalog. */
 export function variantsMarkedSoldOut(
   database: CommerceDatabase,
   merchantId: string,
@@ -75,11 +71,6 @@ export function readSoldOutMarkRevision(
     ?.revision;
 }
 
-/**
- * Writes the mark and its period (Plan 106). A mark opens a period unless one
- * is open already; a cleared mark closes the open period. A period that no
- * one clears ends at its `until`.
- */
 export function writeSoldOutMark(
   database: CommerceDatabase,
   merchantId: string,
@@ -179,12 +170,10 @@ export function readSoldOutMarks(
 export type SoldOutMarkPeriod = Readonly<{
   variantId: string;
   markedAt: string;
-  /** When staff cleared the mark, or the midnight that ended it. */
   endedAt: string;
   cleared: boolean;
 }>;
 
-/** The mark periods of a location that overlap the window. */
 export function readSoldOutMarkPeriods(
   database: CommerceDatabase,
   merchantId: string,
@@ -214,7 +203,6 @@ export function readSoldOutMarkPeriods(
     }));
 }
 
-/** Removes the marks, their periods and the asks of a variant that no longer exists. */
 export function deleteVariantSoldOutMarks(
   database: CommerceDatabase,
   merchantId: string,

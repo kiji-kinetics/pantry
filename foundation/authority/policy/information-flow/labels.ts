@@ -32,11 +32,6 @@ import {
 export class FlowLabel {
   readonly policies: readonly CanonicalFlowPolicy[];
   readonly digest: string;
-  /**
-   * `outside` when a source of this label holds free text that a person
-   * outside the Organisation wrote (Plan 89). A join keeps it, as it keeps
-   * each policy. The readers of the label do not depend on it.
-   */
   readonly writer: FlowWriter | undefined;
   readonly #flowLabel = true;
 
@@ -61,7 +56,6 @@ export class FlowLabel {
     if (writer !== undefined && writer !== "outside")
       return invalidLabel("writer");
     const canonical = canonicalPolicies(normalized.value);
-    // A label with no writer keeps the digest that it was stored with.
     const digest = await digestCanonical(
       writer === undefined ? canonical : { policies: canonical, writer },
     );
@@ -80,9 +74,6 @@ export class FlowLabel {
     }
     if (raw.writer !== undefined && raw.writer !== "outside")
       return invalidLabel("writer");
-    // A stored policy has exactly an owner, readers and maybe a level. A policy
-    // stored with other fields, such as the tool rules that labels once copied,
-    // is refused, and so is the record that holds it.
     for (const policy of raw.policies)
       if (
         !isRecord(policy) ||
@@ -94,7 +85,6 @@ export class FlowLabel {
         )
       )
         return invalidLabel("policies");
-    // `create` checks every field, so the stored policies go to it as they are.
     const created = await FlowLabel.create(
       raw.policies as readonly FlowPolicyInput[],
       raw.writer,
@@ -147,12 +137,6 @@ export async function outsideWrittenFlowLabel(
   return marked.value;
 }
 
-/**
- * The label of a record that a person read and accepted, such as an accepted
- * Memory (Plan 89). The person's decision made the text a record of the
- * Organisation, so the label keeps its readers and loses its writer. Only the
- * read of an accepted record calls this. A summary by a model never does.
- */
 export async function acceptedByPersonFlowLabel(
   label: FlowLabel,
 ): Promise<FlowLabel> {
@@ -179,15 +163,6 @@ export function audiencesForDestination(
   return isRecord(authority) ? audiencesForAuthority(authority) : [];
 }
 
-/**
- * The level of one policy. A policy that states no level was stored before
- * levels, or its source does not need to state one. It is private only when
- * every reader is a person, a Portal chat or a Slack conversation, because
- * Pantry cannot tell from such a reader that the whole Organisation may read.
- * Any other reader belongs to the whole Organisation. A record for some roles
- * only, such as the books, states `private` with its roles as the readers
- * (`organisationRolePolicy` in `source-labels.ts`).
- */
 export function policyLevel(policy: CanonicalFlowPolicy): FlowLevel {
   if (policy.level !== undefined) return policy.level;
   return policy.readers.every(
@@ -210,7 +185,6 @@ export function labelAllowsAudiences(
   );
 }
 
-/** Whether one of these audiences is a reader of the policy. */
 export function policyAllowsAudiences(
   policy: CanonicalFlowPolicy,
   audiences: readonly FlowAudience[],
@@ -219,11 +193,6 @@ export function policyAllowsAudiences(
   return policy.readers.some((reader) => keys.has(readerKey(reader)));
 }
 
-/**
- * The serialized form of each label that was serialized before. A label does
- * not change, so its serialized form does not change. The form is frozen,
- * because every caller that serializes the label gets the same object.
- */
 const SERIALIZED_LABELS = new WeakMap<FlowLabel, SerializedFlowLabel>();
 
 export function canonicalFlowLabel(label: FlowLabel): SerializedFlowLabel {
@@ -466,7 +435,6 @@ function canonicalPolicy(policy: CanonicalFlowPolicy): SerializedFlowPolicy {
   return {
     owner: canonicalOwner(policy.owner),
     readers: policy.readers.map(canonicalReader),
-    // A policy with no level keeps the digest that it was stored with.
     ...(policy.level === undefined ? {} : { level: policy.level }),
   };
 }

@@ -1,12 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/*
- * The notices of the Simulator's shift and production workspace, which the
- * state and the route set when a person acts (Plan 101). A notice is made in
- * the language of the moment and stays as it is. The answers to an agent's
- * command stay English in the route; the agent reads them.
- */
 const NOTICES = defineMessages({
   en: {
     shiftReady: "Shift ready",
@@ -169,10 +163,8 @@ const NOTICES = defineMessages({
   },
 });
 
-/** The notice after a shift run, in English, for the agent's answer. */
 export const SHIFT_RUN_NOTICE = NOTICES.en.shiftRun;
 
-/** The notices in the Portal's language. */
 export function simulatorNotices(): (typeof NOTICES)["en"] {
   return NOTICES[portalLanguage()];
 }

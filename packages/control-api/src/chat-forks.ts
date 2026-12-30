@@ -20,7 +20,6 @@ export type ChatThreadLineage =
       digest: string;
       proposalId?: never;
     }>
-  /** A side Case: an agent proposed it in the source chat, and a person started it (Plan 74). */
   | Readonly<{
       kind: "side_case";
       sourceConversationId: ConversationId;

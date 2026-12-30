@@ -1,6 +1,3 @@
-// A model that answers from a queue of steps. A step only chooses the tool
-// call or the words of the answer: product code finds the tools, runs them
-// and writes their values.
 import { http, type HttpResponseResolver } from "msw";
 import { expect } from "vitest";
 import type { ConversationId } from "@kiji-kinetics/control-api";
@@ -12,7 +9,6 @@ import { network } from "./network";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { toolValue } from "./tool-answer-support";
 
-/** One answer of the scripted model, from the request that it got. */
 export type Step = (
   body: Record<string, unknown>,
 ) => Response | Promise<Response>;
@@ -21,20 +17,16 @@ const MODEL_URL = "https://openrouter.ai/api/v1/chat/completions";
 const TURN_TIMEOUT = { timeout: 90_000 } as const;
 
 export class ChatSteps {
-  /** Each request that the model got, as text, in order. */
   readonly requests: string[] = [];
-  /** The tool result that each `reply` read, in order. */
   readonly outputs: string[] = [];
   private readonly queue: Step[] = [];
   private made = 0;
 
-  /** `format` gives an answer its form: a Portal chat reads it as JSON. */
   constructor(
     private readonly format: (text: string) => string = (text) =>
       JSON.stringify({ kind: "reply", text }),
   ) {}
 
-  /** Answers each model request from the queue, or through `wrap` first. */
   install(
     wrap: (respond: HttpResponseResolver) => HttpResponseResolver = (respond) =>
       respond,
@@ -56,12 +48,10 @@ export class ChatSteps {
     return output;
   }
 
-  /** The value of the tool in the last result. */
   lastValue<Value>(): Value {
     return toolValue<Value>(this.lastOutput());
   }
 
-  /** Finds tools by their names, so that the next step can call them. */
   find(tools: string): Step {
     return () =>
       openRouterToolCall(
@@ -75,7 +65,6 @@ export class ChatSteps {
     return () => openRouterToolCall(tool, args, this.id(tool));
   }
 
-  /** Keeps the result of the latest tool, and answers the person. */
   reply(text: string): Step {
     const tell = this.tell(text);
     return (body) => {
@@ -84,12 +73,10 @@ export class ChatSteps {
     };
   }
 
-  /** Answers the person. The turn has called no tool. */
   tell(text: string): Step {
     return () => openRouterText(this.format(text), this.id("reply"));
   }
 
-  /** One message of a Portal chat, to its end. Gives its first request. */
   async turn(
     fixture: Pick<MemoryFixture, "paths" | "route">,
     person: Member,
@@ -111,7 +98,6 @@ export class ChatSteps {
     return this.requests[first] ?? "";
   }
 
-  /** Waits until the queue is empty and the chat takes the next message. */
   async settled(person: Member, chat: ConversationId): Promise<void> {
     await expect.poll(() => this.left(), TURN_TIMEOUT).toBe(0);
     await expect
@@ -136,7 +122,6 @@ export class ChatSteps {
   }
 }
 
-/** The text of the latest tool message that the model got. */
 export function lastToolText(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -153,7 +138,6 @@ export function lastToolText(body: Record<string, unknown>): string {
   throw new Error("No tool message");
 }
 
-/** The agent got these words for its last call, and it calls again. */
 export function heard(words: string, next: Step): Step {
   return (body) => {
     expect(lastToolText(body)).toContain(words);

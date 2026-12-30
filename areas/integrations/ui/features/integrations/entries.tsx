@@ -260,8 +260,6 @@ function integrationEntries(
       status: props.canManage
         ? onePasswordStatusLabel(onePassword.state)
         : { kind: "idle", label: shared.adminsOnly },
-      // The panel lists items through 1Password, so it loads only when the
-      // card opens.
       panel: (
         <React.Suspense fallback={<p>{messages.loadingOnePassword}</p>}>
           <OnePasswordIntegrationPanel
@@ -311,8 +309,6 @@ function integrationEntries(
               {renderCommerceConfigurationFeedback(props.feedback)}
             </IntegrationSetup>
           ) : null}
-          {/* A chosen system offers no change here, so the choice shows only
-              while no system is chosen. */}
           {props.canManage && props.commerceSystem === null ? (
             <IntegrationSetup title={messages.chooseCommerceSystem}>
               <p className="notice-text">{messages.checkoutStartsWithDemo}</p>
@@ -334,8 +330,6 @@ function integrationEntries(
       ),
     },
     {
-      // The shop's own KOMOJU account (Plan 98). It is not a Pantry
-      // integration account: Kiji Checkout keeps its keys.
       id: "komoju",
       label: "KOMOJU",
       description: messages.komojuDescription,
@@ -398,13 +392,7 @@ function integrationEntries(
       ...app("slack"),
       accounts: slack,
       connected: slack.some(integrationAccountIsConnected),
-      // One healthy workspace is a line under the title, so the line replaces
-      // the sentence about what Slack is for.
       dialogDescription: slackLine === null ? undefined : null,
-      // Before a workspace is connected the panel offers the connection. After
-      // that the channel is the task, so it comes first. One healthy workspace
-      // keeps its rare commands behind "…"; a workspace that needs a repair,
-      // or several, keep their cards and "Connect another" at the end.
       panel: (
         <>
           {slack.length === 0 ? renderSlackFirstConnection(props) : null}
@@ -529,7 +517,6 @@ function whatsappIntegrationStatus(
     : undefined;
 }
 
-/** The name, the card text and the mark of a provider's entry. */
 function providerEntryText(
   language: Language,
   provider: Provider,

@@ -7,7 +7,6 @@ import type { StorageContents } from "./storage-document.ts";
 export type StorageInterval = StorageContents &
   Readonly<{ start: number; end: number; ongoing: boolean }>;
 
-/** Occupancy and admission reservations use slot-seconds. */
 export type StorageUsage = Readonly<{
   storage: StorageId;
   slots: number;
@@ -92,7 +91,6 @@ function summarize(ledger: StorageLedger, duration: number): StorageUsage {
   };
 }
 
-/** Integrate accepted carrier-store snapshots. Material stores are separate. */
 export function storageHistory(
   run: RunState,
   interval: ReportingInterval,
@@ -119,7 +117,6 @@ export function storageHistory(
     const ledger = ledgers.get(event.storage);
     if (ledger === undefined)
       throw new Error("Unknown carrier store in history");
-    // A complete history starts with an accepted snapshot at time zero.
     if (ledger.current === null && event.time !== 0)
       return { kind: "unavailable" };
     appendInterval(ledger, after, through, event.time, false);

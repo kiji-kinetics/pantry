@@ -70,7 +70,6 @@ export type LatteSample = Readonly<{
     wandAngleDeg: number;
   }>;
   cup: Readonly<{
-    /** Z-up station coordinates `[mx, my, mz]`. */
     posZUp: readonly [number, number, number];
     espressoMassG: number;
     milkMassG: number;
@@ -80,11 +79,8 @@ export type LatteSample = Readonly<{
     latteArtProgress: number;
   }>;
   pitcher: Readonly<{
-    /** Z-up station coordinates `[mx, my, mz]`. */
     posZUp: readonly [number, number, number];
-    /** Pitch tilt in radians around Z for steaming and pouring (`+tilt` tips `-X` spout down). */
     tiltRad: number;
-    /** Roll angle in radians for lateral rosetta oscillation. */
     wobbleRad: number;
     milkMassG: number;
     temperatureC: number;
@@ -93,7 +89,6 @@ export type LatteSample = Readonly<{
     pouringRateGS: number;
   }>;
   cobot: Readonly<{
-    /** Z-up end-effector pad-center target `[mx, my, mz]`. */
     toolZUp: readonly [number, number, number];
     wristYawRad: number;
     wristPitchRad: number;
@@ -106,10 +101,6 @@ export type LatteSample = Readonly<{
 
 type Vec3 = readonly [number, number, number];
 
-/**
- * Shared Z-up barista station geometry calibrated to La Marzocco Linea Classic S,
- * Victoria Arduino Eagle One, porcelain latte bowl, 600 mL milk pitcher, and FAIRINO FR10.
- */
 export const LATTE_GEOMETRY = {
   robotBaseZUp: [-0.56, -0.66, -0.03] as Vec3,
   gripperTipOffsetM: 0.127,
@@ -156,11 +147,6 @@ export function latteTimelineStages(): readonly LatteTimelineStage[] {
   ];
 }
 
-/**
- * Deterministic thermodynamic & kinematic simulation engine for the FAIRINO FR10
- * Caffe Latte station (9-bar espresso extraction + 1.35-bar steam wand aeration
- * & whirlpool texturing + rosetta free-pour latte art).
- */
 export class LatteSimulationEngine {
   private stepCount = 0;
   private readonly playback = new RecipePlayback<LatteSample>(
@@ -272,7 +258,6 @@ export class LatteSimulationEngine {
       this.peakMilkTempC = 4.0;
       this.latteArtProgress = 0;
     } else if (at.id === "place-cup") {
-      // 1a. Place porcelain latte bowl onto left group drip grate (0..2.4 s)
       phase = "place-cup";
       cupPosZUp = arcVec3(coasterCupZUp, dripCupZUp, at.progress, 0.018);
       toolZUp = cupTcp(cupPosZUp);
@@ -281,7 +266,6 @@ export class LatteSimulationEngine {
       fingerOpeningM = 0.028;
       stage = "FR10 placing 240 mL porcelain latte bowl on drip grate";
     } else if (at.id === "espresso-shot") {
-      // 1b. 16-second 9-bar double espresso extraction (2.4..18.4 s)
       phase = "espresso-shot";
       cupPosZUp = dripCupZUp;
       shotElapsedS = clamp(at.elapsedS, 0, shotDurationS);
@@ -338,7 +322,6 @@ export class LatteSimulationEngine {
         stage = "Completing 36 g espresso base · grasping latte bowl";
       }
     } else if (at.id === "transfer-cup") {
-      // 1c. Transfer espresso bowl to front brass coaster (18.4..20.6 s)
       phase = "transfer-cup";
       shotElapsedS = shotDurationS;
       this.cupEspressoG = 36.0;
@@ -349,7 +332,6 @@ export class LatteSimulationEngine {
       fingerOpeningM = 0.028;
       stage = "FR10 transferring 36 g espresso bowl to front service coaster";
     } else if (at.id === "grasp-pitcher") {
-      // 2a. Move across bar, grasp 600 mL stainless milk pitcher +X strap handle, and position at right steam wand (20.6..23.2 s)
       phase = "grasp-pitcher";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
@@ -391,7 +373,6 @@ export class LatteSimulationEngine {
         stage = "Submerging right steam wand tip below chilled milk meniscus";
       }
     } else if (at.id === "steam-stretch") {
-      // 2b. Steam stretch / paper-tearing microfoam aeration (23.2..31.0 s)
       phase = "steam-stretch";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
@@ -433,7 +414,6 @@ export class LatteSimulationEngine {
           : 1.38 - stretchProgress * 0.06;
       stage = `Steam aeration stretch · entraining microfoam (${this.milkTempC.toFixed(1)} °C · ${Math.round((this.foamExpansion - 1) * 100)}% expansion)`;
     } else if (at.id === "steam-whirlpool") {
-      // 3. Whirlpool texturing roll to target sweetness temperature (31.0..41.0 s)
       phase = "steam-whirlpool";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
@@ -482,7 +462,6 @@ export class LatteSimulationEngine {
         stage = `Whirlpool microfoam texturing roll (${this.milkTempC.toFixed(1)} °C / ${finalTargetC.toFixed(0)} °C)`;
       }
     } else if (at.id === "pour-latte") {
-      // 4. Free-pour Rosetta latte art into the 36 g espresso bowl (41.0..53.0 s)
       phase = "pour-latte";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
@@ -562,7 +541,6 @@ export class LatteSimulationEngine {
       holding = "pitcher";
       fingerOpeningM = 0.004;
     } else {
-      // 5. Return empty stainless pitcher to counter rinser & retract Cobot (53.0..56.0 s)
       const rawU = clamp(at.progress, 0, 1);
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;

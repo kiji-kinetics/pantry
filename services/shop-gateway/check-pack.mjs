@@ -1,7 +1,3 @@
-// Checks that a Portal build holds each shop gateway build with its digest in the install script,
-// and that the builds come from the gateway source of this checkout. A production upload without
-// them serves an installer that fails on every shop computer, or a gateway older than the release.
-// Usage: node services/shop-gateway/check-pack.mjs <Portal dist>/shop-gateway
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -13,7 +9,6 @@ import {
   sha256,
 } from "./builds.mjs";
 
-/** The targets that the packed install script cannot install. */
 function missingGatewayBuilds(directory) {
   const script = join(directory, "install.sh");
   if (!existsSync(script)) return [...GATEWAY_TARGETS];

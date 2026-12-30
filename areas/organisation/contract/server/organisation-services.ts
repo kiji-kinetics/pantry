@@ -15,6 +15,7 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 import type {
   ConfirmOperatorDraftInput,
   OperatorConfigurationDraft,
+  OperatorConfigurationDraftIn,
   OperatorDraftError,
   OperatorDraftReceipt,
 } from "./operator-drafts";
@@ -36,7 +37,6 @@ export type RemoveIntegrationAccountResult = {
 
 type RemoveIntegrationAccount = (input: {
   readonly db: OrganisationDatabase;
-  // The global directory, which holds the Slack connection records.
   readonly directory: GlobalDatabase;
   readonly organisationId: OrganisationId;
   readonly integrationAccountId: IntegrationAccountId;
@@ -53,7 +53,6 @@ type ReadOperatorDraft = (
   draftId: string,
 ) => Promise<OperatorConfigurationDraft | null>;
 
-/** The pending draft of a Case that a reply in its thread confirms. */
 type ReadPendingOperatorDraft = (
   input: Readonly<{
     db: OrganisationDatabase;
@@ -61,9 +60,8 @@ type ReadPendingOperatorDraft = (
     caseId: string;
     now: number;
   }>,
-) => Promise<OperatorConfigurationDraft | null>;
+) => Promise<OperatorConfigurationDraftIn<"pending" | "expired"> | null>;
 
-/** The drafts of a Case that its Portal chat shows. */
 type ListOperatorDraftsForCase = (
   input: Readonly<{
     db: OrganisationDatabase;
@@ -73,14 +71,13 @@ type ListOperatorDraftsForCase = (
   }>,
 ) => Promise<readonly OperatorConfigurationDraft[]>;
 
-/** The newest decided draft of a Case, for a repeated confirmation. */
 type ReadLatestDecidedOperatorDraft = (
   input: Readonly<{
     db: OrganisationDatabase;
     organisationId: OrganisationId;
     caseId: string;
   }>,
-) => Promise<OperatorConfigurationDraft | null>;
+) => Promise<OperatorConfigurationDraftIn<"confirmed" | "settled"> | null>;
 
 type CancelOperatorConfigurationDraft = (
   input: Readonly<{
@@ -98,7 +95,6 @@ type ConfirmOperatorConfigurationDraft = (
   Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
 >;
 
-/** A finished run of the email watch reconciliation of the Inbox. */
 export type EmailWatchReconciliationRun = Readonly<{
   reconciliationRunId: string;
   organisationId: string;
@@ -114,23 +110,11 @@ type PrepareEmailWatchReconciliationRun = (
   input: EmailWatchReconciliationRun,
 ) => D1PreparedStatement;
 
-/**
- * The language that a person chose for Kiji Pantry, English when they chose
- * none. One read of the global directory, no write.
- */
 type ReadPersonLanguage = (
   db: GlobalDatabase,
   userId: UserId,
 ) => Promise<Language>;
 
-/**
- * The Organisation records that other areas use: the removal of an
- * integration account, the configuration drafts that a Kitchen workflow
- * change waits on and that a Slack reply or a Portal chat card confirms,
- * the record of an email watch reconciliation run, and the language of a
- * person for Sous Chef's answers. The Organisation area owns them, and the
- * Worker registers the implementation (`worker-ports.ts`).
- */
 export type OrganisationServices = Readonly<{
   removeIntegrationAccount: RemoveIntegrationAccount;
   readOperatorDraft: ReadOperatorDraft;
@@ -139,7 +123,6 @@ export type OrganisationServices = Readonly<{
   readLatestDecidedOperatorDraft: ReadLatestDecidedOperatorDraft;
   cancelOperatorConfigurationDraft: CancelOperatorConfigurationDraft;
   confirmOperatorConfigurationDraft: ConfirmOperatorConfigurationDraft;
-  /** The short code that a person compares before a confirmation. */
   previewCode: (commandDigest: string) => string;
   prepareEmailWatchReconciliationRun: PrepareEmailWatchReconciliationRun;
   readPersonLanguage: ReadPersonLanguage;

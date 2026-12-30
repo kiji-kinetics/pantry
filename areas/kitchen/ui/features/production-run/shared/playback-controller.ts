@@ -24,15 +24,12 @@ export type RecipeRunSample = Readonly<{
   outcome: RecipeRunOutcome | null;
 }>;
 
-/** The frames of a recipe run. They live outside React state. */
 export type RecipeFrames<Sample> = Readonly<{
   sample: Sample;
-  /** The samples of the last tick, for a scene that plays them smoothly. */
   samples: readonly Sample[];
   history: readonly Sample[];
 }>;
 
-/** The part of a recipe view's React state that its run owns: coarse values only. */
 export type RecipeRunState = Readonly<{
   status: RecipeRunStatus;
   notice: string;
@@ -42,7 +39,6 @@ export function recipeFrames<Sample>(sample: Sample): RecipeFrames<Sample> {
   return { sample, samples: [sample], history: [sample] };
 }
 
-/** The clock of the workflow cards, the timeline and the notice. */
 function recipeClock<Sample extends RecipeRunSample>(
   frames: LiveSource<RecipeFrames<Sample>>,
 ): LiveSource<RecipeClock> {
@@ -59,39 +55,22 @@ function clockOf<Sample extends RecipeRunSample>(
 }
 
 type RecipePlaybackOptions<Sample extends RecipeRunSample, Recipe> = Readonly<{
-  /** The recipe that a restart and a new animation plan run. */
   recipe: () => Recipe;
-  /** A new model engine for a recipe. */
   model: (recipe: Recipe) => RecipeEngine<Sample>;
-  /** The timeline stages that an animation plan maps a draft onto. */
   stages: (recipe: Recipe) => Parameters<AnimationPlanBuilder>[0];
-  /** The notice when the run ends. */
   outcomeNotice: (outcome: NonNullable<Sample["outcome"]>) => string;
-  /** The notice after Run again. */
   resetNotice: string;
-  /** The notice of a running run; none clears the notice. */
   runningNotice?: () => string;
-  /** The notice of a paused run, at its time; none keeps the notice. */
   pausedNotice?: (timeS: number) => string;
-  /** The model steps of one timer tick, and the time between ticks. */
   stepsPerTick?: number;
   tickMs?: number;
-  /** The model step of a warped animation, in seconds. */
   warpStepS?: number;
 }>;
 
-/** The batch that one timer tick plays, and the time between ticks. */
 const STEPS_PER_TICK = 5;
 const TICK_MS = 36;
-/** The model step of a warped animation, in seconds. */
 const WARP_STEP_S = 0.04;
 
-/**
- * The run of a recipe view: its engine, its animation plan and its timer.
- * A timer tick writes the frames, which the scene, the clocks and the
- * timeline read outside React. Start, pause, the outcome, Run again, a new
- * scenario, a new animation plan and a scrub set the view's coarse state.
- */
 export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
   private engine: RecipeEngine<Sample>;
   private plan: AnimationPlan = ORIGINAL_ANIMATION;
@@ -109,7 +88,6 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     this.clock = recipeClock(this.frames);
   }
 
-  /** The animation plan that the view draws the timeline with. */
   get animation(): AnimationPlan {
     return this.plan;
   }
@@ -125,7 +103,6 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     }
   }
 
-  /** Each change of the status is an event of `stepRecipeRun`. */
   private send(event: RecipeRunEvent, notice?: string): void {
     this.view.setState((state) => ({
       status: stepRecipeRun(state.status, event),
@@ -176,7 +153,6 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     );
   }
 
-  /** Run again: a new run of the recipe, from its prepared state. */
   restart(): void {
     this.stop();
     this.engine = this.animated(this.options.recipe());
@@ -185,7 +161,6 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     this.play();
   }
 
-  /** A new scenario plays the original animation from its prepared state. */
   applyScenario(next: Recipe): void {
     this.stop();
     this.plan = ORIGINAL_ANIMATION;
@@ -193,7 +168,6 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     this.frames.set(recipeFrames(this.engine.initialSample()));
   }
 
-  /** A draft ran: the next start plays it, as far as this animation can. */
   planned(build: AnimationPlanBuilder): void {
     this.stop();
     const recipe = this.options.recipe();
@@ -215,9 +189,6 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
       }
     }
     this.frames.set({ sample: best, samples: [best], history: frames.history });
-    // The view reads the outcome of the shown sample when it renders. A scrub
-    // away from the outcome sample, or back to it, renders the view again.
-    // This model only steps on, so a seek keeps an ended run.
     if (!running && best.outcome !== frames.sample.outcome)
       this.view.forceUpdate();
   }

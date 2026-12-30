@@ -1,20 +1,3 @@
-// Plan 110 phase 3, slice 1: the bills of the shop's suppliers. An admin gives
-// a supplier its T-number on the Suppliers route; a bad form is refused. A
-// bill of that supplier with a file posts 仕入高 at 8% and 10% as 適格, with
-// 買掛金 of the supplier, its name and its T-number, and it writes the invoice
-// cost of the ingredient lot that it names. A second admin has Costs & margins
-// open while the owner saves a recipe on the Recipes page, changes a price on
-// the Products page and confirms the bill: the open page hears one `changed`
-// frame for each request, and its read after it shows the new recipe, price
-// and lot cost. A Costs page of an older
-// bundle, which does not say in its socket URL that it reads signals, gets
-// no such frame and stays open. A bill of a supplier with
-// no T-number at ¥12,000 posts with 経過措置, and one under ¥10,000 with
-// 少額特例. The agent lists the unpaid bills; a payment that clears one bill
-// leaves the other open, and its reversal opens the bill again. The agent
-// stages a bill on account as a row that waits. The agent corrects the
-// mill's bill on a card with accounts and amounts only: the corrected entry
-// keeps 8% and 10%, 適格, the mill's name and its T-number.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { recipeSaveInput } from "@kiji-kinetics/kitchen-control-api";
@@ -78,8 +61,6 @@ it(
     const now = new Date();
     const today = booksDate(now);
 
-    // An ingredient with pack terms receives a lot with no invoice cost: the
-    // mill sells it.
     const native = providerClient();
     const before = await readPortalCosts(owner, fixture.paths.organisation);
     const stock = await native.readStockSnapshot(MERCHANT_ID);
@@ -131,9 +112,6 @@ it(
       value: { outcome: "applied" },
     });
 
-    // 1. Purchasing on, two suppliers. An admin gives the mill its T-number
-    //    in full-width digits with hyphens; the directory keeps the plain form.
-    //    A number of the wrong form is refused.
     expect(
       (
         await commercePost(fixture, "operations/purchasing.activate", {
@@ -160,7 +138,6 @@ it(
         inventoryItemIds: items,
       });
       expect(created.status, JSON.stringify(created.body)).toBe(200);
-      // The name gives the supplier its id.
       expect(created.body).toMatchObject({ outcome: { supplierId } });
     }
     const badNumber = await setTNumber(fixture, MILL, "T12345");
@@ -172,8 +149,6 @@ it(
     );
     expect(tNumber.status, JSON.stringify(tNumber.body)).toBe(200);
 
-    // 2. The books, and the ingredient's pack terms name the mill, so its
-    //    lot with no invoice cost is a lot that a bill of the mill pays for.
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 4,
@@ -219,11 +194,6 @@ it(
     const lot = mill?.lots.find((each) => each.lotId === "lot_books_bill_1");
     if (lot === undefined) throw new Error(JSON.stringify(mill));
 
-    // 3. A bill of the mill with its file: it waits with 買掛金 of the mill,
-    //    the mill's name and T-number. Confirmed with 8% flour and 10%
-    //    packing, each line is 適格; the bill pays for the new lot. A second
-    //    admin has Costs & margins open while the owner confirms, and also a
-    //    tab of the bundle from before the `changed` frame.
     const costsSocket = `https://localhost${fixture.paths.organisation}/commerce/costs/sheet/socket`;
     const costsPage = new CostsSheetRoomClient(
       await openSocket(
@@ -236,8 +206,6 @@ it(
       await openSocket(costsSocket, fixture.reviewer.session),
     );
     await oldCostsPage.sync();
-    // The owner saves a recipe on the Recipes page: one frame, and the
-    // second admin's read shows the new revision.
     const shown = await readPortalCosts(
       fixture.reviewer,
       fixture.paths.organisation,
@@ -284,8 +252,6 @@ it(
     expect(savedRecipe?.inputs[0]?.quantity.amount).toBe(
       firstInput.quantity.amount + 1,
     );
-    // The owner raises a product's price on the Products page: one frame,
-    // and the second admin's read shows the new price.
     const product = afterRecipe.products[0];
     if (product === undefined)
       throw new Error("The demo has no product with a price");
@@ -374,8 +340,6 @@ it(
         null,
       ],
     ]);
-    // The open Costs page hears one `changed` frame, and its read shows the
-    // lot's invoice cost from the bill.
     await costsPage.sync();
     expect(costsPage.changes).toBe(3);
     const pricedLot = (
@@ -388,8 +352,6 @@ it(
     });
     expect(costsPage.failures).toEqual([]);
     const costsPageFrames = costsPage.changes;
-    // The tab of the older bundle got no `changed` frame, and its socket
-    // still answers a sync.
     await oldCostsPage.sync();
     expect(oldCostsPage.kinds).not.toContain("changed");
     expect(oldCostsPage.failures).toEqual([]);
@@ -398,8 +360,6 @@ it(
     await oldCostsPage.close();
     await costsPage.close();
 
-    // 4. Bills of the dairy, which has no T-number, with no file (the paper
-    //    is the original): ¥12,000 takes 経過措置, ¥8,640 takes 少額特例.
     const dairyBill = async (amount: number, key: string) => {
       const posted = await books(
         fixture,
@@ -431,12 +391,10 @@ it(
       counterparty: "Corner Dairy",
       registrationNumber: null,
     });
-    // The same request again posts nothing new.
     expect((await dairyBill(12_000, "bill-dairy-large-0001")).entryId).toBe(
       large.entryId,
     );
 
-    // 5. The agent lists the unpaid bills: each supplier's 買掛金.
     const journey = installScriptedModel({
       UNPAID: {
         tool: "ledger_read",
@@ -511,8 +469,6 @@ it(
       ]),
     );
 
-    // 6. A payment of the ¥12,000 bill from the bank clears it: the bill of
-    //    ¥8,640 stays open. The reversal of the payment opens it again.
     const paid = await books(
       fixture,
       owner,
@@ -558,7 +514,6 @@ it(
       12_000,
     ]);
 
-    // 7. The agent stages a bill on account: it waits with 買掛金 of the dairy.
     await scriptedChat(fixture, owner, "STAGEBILL");
     expect(lastScriptedOutput(journey, "STAGEBILL")).toContain(
       "waits on the Books page",
@@ -579,10 +534,6 @@ it(
       ],
     });
 
-    // 8. The agent corrects the mill's bill: the flour was ¥30,000. Its lines
-    //    name only the accounts and the amounts. After the owner confirms
-    //    the card, the corrected entry keeps the tax of each line, 適格, the
-    //    mill's name and its T-number.
     const fixChat = await scriptedChat(fixture, owner, "CORRECTMILL");
     expect(lastScriptedOutput(journey, "CORRECTMILL")).toContain(
       "operation_staged",
@@ -657,7 +608,6 @@ it(
   },
 );
 
-/** One line as the agent gives it: the books keep the tax of the entry. */
 function agentLine(
   accountCode: string,
   subAccountCode: string | null,
@@ -676,7 +626,6 @@ function agentLine(
   };
 }
 
-/** The account, sub-account, side, amount, tax category and invoice state of each line. */
 function lineFacts(entry: LedgerEntry) {
   return entry.lines.map((line) => [
     line.accountCode,
@@ -700,7 +649,6 @@ async function entryOf(
   return entry;
 }
 
-/** Add a receipt with "Bill, pay later" and its supplier, as the band sends it. */
 async function addBill(
   fixture: MemoryFixture,
   bytes: Uint8Array,
@@ -736,7 +684,6 @@ async function commercePost(
   return { status: response.status, body: await response.json() };
 }
 
-/** The T-number of a supplier, as the Suppliers page sets it. */
 function setTNumber(
   fixture: MemoryFixture,
   supplierId: string,

@@ -17,17 +17,6 @@ import {
 } from "./contract/mail-model-notice-delivery";
 import { readGmailModelState } from "./gmail-model-consent";
 
-/**
- * New mail goes only to a model whose data terms an owner or admin accepted
- * (Google's Limited Use rules, INB-01). When the model changes or Kiji's
- * review of it ends, new mail waits. The mailbox's Inbox says so, and one
- * card in the operations channel tells the shop at the first reply turn that
- * waits. Each mailbox gets one card for each wait: a new model, or a new
- * review of the same model, is a new wait. When mail may go to the model
- * again, the same card says so. The card holds no mail content.
- */
-
-/** The Connector's record of the waits that it told the channel about. */
 export function createMailModelNoticeSchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS connector_email_model_notice (
     delivery_id TEXT PRIMARY KEY,
@@ -43,12 +32,6 @@ type NoticeInput = Readonly<{
   now: number;
 }>;
 
-/**
- * Tells the operations channel that new mail of this mailbox waits for its
- * model, unless it already did for this wait. A shop with no Slack channel
- * sees the wait in Inbox only. A card that did not go out is tried again at
- * the next reply turn that waits.
- */
 export async function noticeMailModelWait(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -84,12 +67,6 @@ export async function noticeMailModelWait(
   if (sent) markNoticed(input.sql, deliveryId, input.now, true);
 }
 
-/**
- * Says on each open card of this mailbox that mail goes to the model again,
- * once an owner or admin accepted its terms. A card whose change did not go
- * out is tried again at the next call. A shop that removed its channel has
- * no card to change.
- */
 export async function settleMailModelNotices(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -162,10 +139,6 @@ async function mailboxAddress(
   return mailbox.ok ? mailbox.value.observedAddress : null;
 }
 
-/**
- * One card and its change share the identity that the notice's delivery id
- * names. True when the card went out.
- */
 async function deliverCard(
   env: Env,
   scope: OrganisationExecutionScope,

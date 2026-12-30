@@ -18,10 +18,8 @@ import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { heardKey } from "@kiji-kinetics/operations/spoken";
 import { Type } from "typebox";
 
-/** The most orders of one answer: the queue of a shop is short. */
 const ORDERS = 60;
 
-/** The open pickup orders, as the order queue page shows them to staff. */
 export const orderQueueRead = defineRead({
   id: "order_queue.read",
   title: { en: "Order queue", ja: "注文キュー" },
@@ -56,7 +54,6 @@ export const orderQueueRead = defineRead({
           "preparing",
           "completed",
         ]),
-        /** When the order entered its stage. */
         since: ISO_TIME,
         placedAt: ISO_TIME,
         expectedBy: orNull(ISO_TIME),
@@ -66,7 +63,6 @@ export const orderQueueRead = defineRead({
           Type.Object({
             title: writtenText("member", 160),
             quantity: Type.Integer(),
-            /** The options that the buyer chose, in one text. */
             options: orNull(writtenText("member", 400)),
           }),
           20,

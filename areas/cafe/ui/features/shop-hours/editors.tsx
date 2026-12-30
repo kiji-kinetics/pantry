@@ -37,30 +37,19 @@ import {
   type DayChange,
 } from "./week-draft";
 
-/**
- * The editors of the Hours & roster page (Plan 102): a shift, the shop hours
- * of a day and a person. Each opens as a popover under the cell or the bar
- * that a person selects, and each change waits for the one Save of the page.
- */
-
-/** What the popover of the page edits; null when none is open. */
 export type Editing =
   | Readonly<{ kind: "shift"; personId: string; date: string; index: number }>
   | Readonly<{ kind: "shop"; date: string }>
   | Readonly<{ kind: "person"; personId: string }>
   | null;
 
-/** The page as its parts read and change it. */
 export type PageEdit = Readonly<{
   hours: ShopHours;
-  /** Null for a person who does not read the roster. */
   roster: ShownRoster | null;
-  /** The seven dates of the week shown. */
   dates: readonly string[];
   today: string;
   editing: Editing;
   setEditing: (editing: Editing) => void;
-  /** A tag joins the steps of one typed field into one step of Undo. */
   editHours: (next: ShopHours, tag?: string) => void;
   editRoster: (
     change: (draft: RosterDraft, view: StaffRosterView) => RosterDraft,
@@ -83,10 +72,6 @@ export function editingShift(
   );
 }
 
-/**
- * A cell or a bar that opens its editor under it. `hold` refuses one open:
- * the Day view sets it after a drag, so that the drag opens no editor.
- */
 export function EditPopover(
   props: Readonly<{
     open: boolean;
@@ -119,11 +104,6 @@ export function EditPopover(
   );
 }
 
-/**
- * One shift of a person on a date: its start and its end, the usual choices,
- * a copy to the open days of the week, a second shift and its removal. A
- * shift stops at the other shift of the day.
- */
 export function ShiftEditor(
   props: Readonly<{
     page: PageEdit;
@@ -266,11 +246,6 @@ export function ShiftEditor(
   );
 }
 
-/**
- * The shop hours of a day. A change applies to each such weekday, or to the
- * date only: then the date is a special day, with a reason. The weekday gets
- * back the hours that it had when the editor opened.
- */
 export function ShopHoursEditor(
   props: Readonly<{ page: PageEdit; date: string }>,
 ): React.ReactNode {
@@ -281,7 +256,6 @@ export function ShopHoursEditor(
   const [scope, setScope] = React.useState<ChangeScope>(
     day.special ? "date" : "weekday",
   );
-  /** The weekday as it was when the editor opened. */
   const [base] = React.useState(() => hours.week[shopWeekday(date)]);
   const current: DayChange = {
     closed: day.closed,
@@ -386,10 +360,6 @@ export function ShopHoursEditor(
   );
 }
 
-/**
- * The name and the role of a person, and the removal from the roster. A
- * person of the roster is not a member: most staff have no Portal account.
- */
 export function PersonEditor(
   props: Readonly<{ page: PageEdit; person: StaffPerson }>,
 ): React.ReactNode {

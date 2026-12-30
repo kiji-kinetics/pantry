@@ -1,6 +1,5 @@
 import type { PayoutRecoveryProvider } from "../payouts/recovery";
 
-/** No provider contract is certified. This adapter supplies no delivery evidence. */
 class UnavailableSupplierPayoutProvider implements PayoutRecoveryProvider {
   readonly rail: string;
 

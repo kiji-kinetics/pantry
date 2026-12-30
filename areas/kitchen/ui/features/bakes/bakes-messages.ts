@@ -6,14 +6,6 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the Bakes page (Plan 101): the views, the Bake tab, the stock
- * levels, the robot bakes, the proposal drawer and the bake run. Product
- * names, kitchen locations and oven names are data. The Platform's sentences
- * (a refusal, a hold, why a run did not start) have their Japanese in
- * `BAKE_TEXTS`. Times and dates come from `Intl` in the Portal's language.
- */
-
 function minutesEnglish(count: number): string {
   return count === 1 ? "1 minute" : `${count} minutes`;
 }
@@ -22,12 +14,10 @@ function daysEnglish(count: number): string {
   return count === 1 ? "1 day" : `${count} days`;
 }
 
-/** "3 on the counter, level 24", or "Level 24" when the stock is not counted. */
 function counterAndLevel(counter: string | null, level: number): string {
   return counter === null ? `Level ${level}` : `${counter}, level ${level}`;
 }
 
-/** Why a product with a recipe workflow has no oven time (Plan 106 D10). */
 const OVEN_GAPS_EN: Readonly<Record<string, string>> = {
   recipe_not_applied: "its recipe workflow has no applied revision",
   recipe_unreadable: "its recipe could not be read",
@@ -65,7 +55,6 @@ export const BAKES_MESSAGES = defineMessages({
     },
     plan: {
       title: (day: string) => `Plan for ${day}`,
-      /** Sentences in one line: English puts a space between them. */
       sentences: (lines: readonly string[]) => lines.join(" "),
       loading: "Loading the bake plan",
       failed: "The bake plan could not be read.",
@@ -272,7 +261,6 @@ export const BAKES_MESSAGES = defineMessages({
       refunds: "Refunds",
       paidWith: "Paid with",
       saleRow: (channel: string, rate: number) => `${channel}, ${rate}%`,
-      /** A sale that ships out of Japan, free of consumption tax. */
       exportRow: (channel: string) => `${channel}, export`,
       channels: {
         counter: "Counter",
@@ -453,7 +441,6 @@ export const BAKES_MESSAGES = defineMessages({
       undo: "Undo",
       bakedAt: (name: string, time: string) => `${name}, baked at ${time}`,
       recipeCard: "Recipe card",
-      /** After "Recipe card", for a screen reader. */
       recipeCardOf: (name: string, pieces: number) =>
         ` of ${name} for ${pieces} ${pieces === 1 ? "piece" : "pieces"}`,
     },

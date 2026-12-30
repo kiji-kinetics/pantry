@@ -54,10 +54,8 @@ import type { VoiceWorkerEvent } from "./worker-protocol";
 const LOCK_NAME = "pantry-voice-control";
 const DEVICE_KEY = "pantry.voice.device";
 const MICROPHONE_KEY = "pantry.voice.microphone";
-/** Safari leaves resume() open until a tap, so the start cannot wait on it. */
 const RESUME_WAIT_MS = 1000;
 const SPEAKER_RESUME_WAIT_MS = 300;
-/** A shorter press is a slip or the start of a shortcut, and it makes no sound. */
 const HOLD_MINIMUM_MS = 180;
 
 export type VoiceStatus =
@@ -70,20 +68,14 @@ export type VoiceStatus =
       hold: boolean;
     }>
   | Readonly<{ kind: "transcribing"; path: ChatTranscriptionPath }>
-  /** The browser wants one tap before it opens audio. */
   | Readonly<{ kind: "needs_tap" }>
   | Readonly<{ kind: "blocked"; reason: "other_tab" | "microphone" | "failed" }>
   | Readonly<{
       kind: "blocked";
       reason: "voice_disabled";
-      /**
-       * The person turned voice on or spoke a command in this page, so the
-       * chat asks for access. A start after a reload only shows the state.
-       */
       asked: boolean;
     }>;
 
-/** The click on an approval card. It returns a sentence when it fails. */
 type VoiceApproval = Readonly<{
   conversationId: string;
   target: VoiceConfirmationTarget;
@@ -91,7 +83,6 @@ type VoiceApproval = Readonly<{
   approve: () => Promise<VoiceApprovalEnd>;
 }>;
 
-/** The end of a spoken approval: a problem, or what the change did. */
 export type VoiceApprovalEnd = string | null | Readonly<{ said: string }>;
 
 export function voiceIsListening(status: VoiceStatus): boolean {
@@ -102,7 +93,6 @@ export function voiceIsListening(status: VoiceStatus): boolean {
   );
 }
 
-/** The chat's existing send and stop functions, with the transcript as the text. */
 export type VoiceCommandSink = (
   command: Exclude<VoiceCommand, Readonly<{ kind: "empty" }>>,
   heard: VoiceHeard,
@@ -122,35 +112,27 @@ export function chosenMicrophone(): string | null {
   return readStored(MICROPHONE_KEY);
 }
 
-/** Right Option alone types nothing. Fn counts on a browser that reports it. */
 function isTalkKey(event: KeyboardEvent): boolean {
   return event.code === "AltRight" || event.code === "Fn" || event.key === "Fn";
 }
 
-/** The talk key to name, or null on a device with no keyboard to speak of. */
 export function voiceTalkKey(): VoiceTalkKey | null {
   if (!matchMedia("(pointer: fine)").matches) return null;
   return /Mac/u.test(navigator.userAgent) ? "right_option" : "right_alt";
 }
 
-/**
- * Owns the open microphone. Audio stays in the worker until the wake phrase, and
- * a command's audio is dropped when its transcript returns (Plan 82 D4).
- */
 export class VoiceSession {
   private current: VoiceStatus = { kind: "off" };
   private readonly listeners = new Set<() => void>();
   private stream: MediaStream | null = null;
   private audio: AudioContext | null = null;
   private meter: (() => number) | null = null;
-  /** The capture runs at 16 kHz, which would cut the top of the Mac's voice. */
   private speaker: AudioContext | null = null;
   private answerSound: AudioBufferSourceNode | null = null;
   private speechTurn = 0;
   private speechQueue: Promise<void> = Promise.resolve();
   private worker: Worker | null = null;
   private transport: VoiceTransport | null = null;
-  /** The start that opened the microphone, or the start that runs now. */
   private attempt: StartAttempt | null = null;
   private screenLock: WakeLockSentinel | null = null;
   private generation = 0;
@@ -159,13 +141,11 @@ export class VoiceSession {
   private epoch = 0;
   private holdingAnnouncements = false;
   private announcements: string[] = [];
-  /** The talk key is down, and this press has not ended or been given up. */
   private talkKeyDown = false;
   private hold: { timer: number; started: boolean } | null = null;
   private lastStart: "wake" | "hold" = "wake";
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (!isTalkKey(event)) {
-      // A shortcut or a character such as é, not a command.
       if (this.talkKeyDown) this.giveUpHold();
       return;
     }
@@ -180,14 +160,12 @@ export class VoiceSession {
       this.giveUpHold();
       return;
     }
-    // Windows would open the browser's menu on the release of Alt.
     event.preventDefault();
     this.talkKeyDown = false;
     this.clearHold();
     this.worker?.postMessage({ type: "hold_end" });
     this.set({ kind: "transcribing", path: this.path() });
   };
-  /** The key's release goes to the app in front, so this page never sees it. */
   private readonly onBlur = () => {
     if (this.talkKeyDown) this.giveUpHold();
   };
@@ -195,7 +173,6 @@ export class VoiceSession {
     if (document.visibilityState === "visible" && this.stream !== null)
       void this.holdScreen();
   };
-  /** iOS plays speech only after one speak() inside a tap. Any tap on the page counts. */
   readonly unlockSpeech = () => {
     document.removeEventListener("click", this.unlockSpeech);
     if (this.speechUnlocked) return;
@@ -206,7 +183,6 @@ export class VoiceSession {
     this.speaker ??= new AudioContext();
     void this.speaker.resume().catch(() => undefined);
   };
-  /** The device stops audio for a call or a locked screen, and a tap starts it. */
   private readonly onAudioState = () => {
     const audio = this.audio;
     if (audio === null) return;
@@ -222,7 +198,6 @@ export class VoiceSession {
   constructor(
     private readonly organisationId: string,
     private readonly sink: VoiceCommandSink,
-    /** Runs a short command of the bench; null while no page can run one. */
     private readonly bench: (
       command: BenchCommand,
     ) => Promise<string | null> | null = () => null,
@@ -235,41 +210,26 @@ export class VoiceSession {
 
   readonly status = (): VoiceStatus => this.current;
 
-  /** The microphone's loudness now, 0 to 1. Zero while the microphone is closed. */
   readonly level = (): number => this.meter?.() ?? 0;
 
-  /** Changes when a card should read its phrase again, after a refusal. */
   readonly approvalEpoch = (): number => this.epoch;
 
   get organisation(): string {
     return this.organisationId;
   }
 
-  /** The language of the commands that this device takes: English or Japanese. */
   readonly voiceLanguage = (): Language =>
     voiceLanguageChoice(this.organisationId);
 
-  /** The sentences that voice control speaks itself, in the voice language. */
   get sentences(): SpokenSentences {
     return spokenSentences(this.organisationId);
   }
 
-  /**
-   * Why the shop Mac takes no command in the voice language, from its last
-   * check on this device: its service is older, or its engine takes English
-   * only. Null means that the Mac takes the language. Undefined means that no
-   * check answered, as on a device that is off or that chose the cloud.
-   */
   readonly macLanguageLimit = (): VoiceMacLanguageLimit | null | undefined =>
     this.transport?.macLanguageLimit;
 
-  /**
-   * A spoken approval is an English phrase (VOX-01, Spoken approvals). A
-   * device that takes Japanese commands gets no phrase: its approval is a click.
-   */
   readonly takesSpokenApprovals = (): boolean => this.voiceLanguage() === "en";
 
-  /** A card that a phrase can confirm, for as long as it stays open. */
   registerApproval(approval: VoiceApproval): () => void {
     const key = `${approval.target.kind}:${approval.target.id}`;
     this.approvals.set(key, approval);
@@ -278,7 +238,6 @@ export class VoiceSession {
     };
   }
 
-  /** A new phrase is spoken with the answer that goes with it, not over it. */
   holdAnnouncements(): void {
     this.holdingAnnouncements = true;
   }
@@ -302,11 +261,6 @@ export class VoiceSession {
     );
   }
 
-  /**
-   * The Mac's voice first, and the browser's voice when the Mac has no answer.
-   * The Mac's voice is English only, so a text with kana or kanji goes to the
-   * browser's Japanese voice, and the Mac gets no request for it.
-   */
   private async sayInOrder(sentence: string, turn: number): Promise<void> {
     if (turn !== this.speechTurn) return;
     const japanese = holdsJapaneseScript(sentence);
@@ -321,7 +275,6 @@ export class VoiceSession {
     speechSynthesis.speak(utterance);
   }
 
-  /** False when the device has not opened audio. It ends when the sound ends. */
   private async playOnSpeaker(
     wav: ArrayBuffer,
     turn: number,
@@ -354,9 +307,7 @@ export class VoiceSession {
     speechSynthesis.cancel();
     try {
       this.answerSound?.stop();
-    } catch {
-      // The sound had not started.
-    }
+    } catch {}
     this.answerSound = null;
   }
 
@@ -364,7 +315,6 @@ export class VoiceSession {
     transcript: string,
     heard: VoiceHeard,
   ): Promise<string> {
-    // A chat and a spoken command can each have a card that waits.
     const waiting = [...this.approvals.values()];
     const spoken = normalizeVoicePhrase(transcript);
     const conversationId = (
@@ -373,7 +323,6 @@ export class VoiceSession {
     )?.conversationId;
     if (conversationId === undefined) return "That card is gone.";
     try {
-      // The check reads its answer, accepted or refused, as one body.
       const answer = await controlAnswer(
         controlWrite(
           `/v1/control/organisations/${encodeURIComponent(this.organisationId)}/voice/confirmations/check`,
@@ -398,7 +347,6 @@ export class VoiceSession {
         `${check.target.kind}:${check.target.id}`,
       );
       if (approval === undefined) return "That card is gone.";
-      // The phrase is spent. A card that stays open needs a new one.
       const end = await approval
         .approve()
         .catch(() => "That did not work. The card stays open.");
@@ -425,35 +373,27 @@ export class VoiceSession {
     return this.transport?.nextPath ?? "workers_ai";
   }
 
-  /** Turns voice on from a person's choice, and remembers it on this device. */
   async turnOn(microphone: string | null): Promise<void> {
     rememberVoiceControl(this.organisationId, true);
     writeStored(MICROPHONE_KEY, microphone);
     await this.start(true);
   }
 
-  /** The host that this device chose: the shop Mac, or the cloud only. */
   get hostChoice(): ChatTranscriptionPath {
     return voiceHostChoice(this.organisationId);
   }
 
-  /** A person's choice of host, which this device remembers. A running session keeps its microphone. */
   chooseHost(host: ChatTranscriptionPath): void {
     rememberVoiceHost(this.organisationId, host);
     this.transport?.useHost(host);
   }
 
-  /**
-   * A person's choice of the command language, which this device remembers. It
-   * takes effect at the next command, and a running session keeps its microphone.
-   */
   chooseLanguage(language: Language): void {
     rememberVoiceLanguage(this.organisationId, language);
     this.transport?.useLanguage(language);
     this.notify();
   }
 
-  /** Off closes the microphone and deletes the voice files. */
   async turnOff(): Promise<void> {
     rememberVoiceControl(this.organisationId, false);
     this.shutDown();
@@ -461,25 +401,19 @@ export class VoiceSession {
     await deleteVoiceModels();
   }
 
-  /** The page closes or changes workspace. The setting stays. */
   close(): void {
     this.shutDown();
   }
 
-  /** After a reload, the setting starts the session with no new choice. */
   async resume(): Promise<void> {
-    // The page mark and the chat both resume one session. A second start while
-    // the first runs would find the first start's lock and read as another tab.
     if (voiceControlIsOn(this.organisationId) && this.attempt === null)
       await this.start(false);
   }
 
-  /** The tap that the browser wants before it opens audio. */
   async tap(): Promise<void> {
     await this.audio?.resume();
   }
 
-  /** The release of the device's listening lock, or null while another tab holds it. */
   private async takeLock(): Promise<(() => void) | null> {
     if (navigator.locks === undefined) return ignore;
     return new Promise((resolve) => {
@@ -488,7 +422,6 @@ export class VoiceSession {
           resolve(null);
           return undefined;
         }
-        // The lock lasts until its release runs.
         return new Promise<void>((release) => resolve(() => release()));
       });
     });
@@ -497,7 +430,6 @@ export class VoiceSession {
   private async holdScreen(): Promise<void> {
     try {
       const screenLock = (await navigator.wakeLock?.request("screen")) ?? null;
-      // Voice turned off while the browser answered.
       if (this.stream === null) void screenLock?.release();
       else this.screenLock = screenLock;
     } catch {
@@ -505,11 +437,6 @@ export class VoiceSession {
     }
   }
 
-  /**
-   * Each resource belongs to this start's attempt from the moment it exists.
-   * When voice turns off during a wait, such as the microphone prompt, the
-   * attempt closes what it holds and each resource that arrives later.
-   */
   private async start(asked: boolean): Promise<void> {
     this.attempt?.cancel();
     const attempt = new StartAttempt();
@@ -518,7 +445,6 @@ export class VoiceSession {
     this.set({ kind: "starting" });
     if (!this.speechUnlocked)
       document.addEventListener("click", this.unlockSpeech);
-    // One device listens once, so that one command gives one message.
     const releaseLock = await this.takeLock();
     if (releaseLock === null) {
       if (!attempt.cancelled)
@@ -581,7 +507,6 @@ export class VoiceSession {
     });
     if (attempt.cancelled) return;
     document.addEventListener("visibilitychange", this.onVisibility);
-    // The capture phase, so that a page's own key handler cannot hide the release.
     window.addEventListener("keydown", this.onKeyDown, true);
     window.addEventListener("keyup", this.onKeyUp, true);
     window.addEventListener("blur", this.onBlur);
@@ -602,7 +527,6 @@ export class VoiceSession {
 
   private shutDown(): void {
     this.generation += 1;
-    // The lock, the transport, the stream, the AudioContext and the worker.
     this.attempt?.cancel();
     this.attempt = null;
     document.removeEventListener("visibilitychange", this.onVisibility);
@@ -634,7 +558,6 @@ export class VoiceSession {
       status.kind === "transcribing"
     )
       this.set({ ...status, path: this.path() });
-    // The dialog also shows what the Mac takes while voice waits, as for a tap.
     else this.notify();
   }
 
@@ -650,11 +573,9 @@ export class VoiceSession {
         ? { kind: "listening", path: this.path() }
         : { kind: "needs_tap" },
     );
-    // The key went down during the last command. Its tone says when to speak.
     this.startHold();
   }
 
-  /** The audio counts from the press, and the tone and the status wait for a real hold. */
   private startHold(): void {
     if (
       !this.talkKeyDown ||
@@ -681,7 +602,6 @@ export class VoiceSession {
     this.hold = null;
   }
 
-  /** This press sends nothing. Its audio stays in the worker and goes. */
   private giveUpHold(): void {
     this.talkKeyDown = false;
     if (this.hold === null) return;
@@ -690,7 +610,6 @@ export class VoiceSession {
     this.listenAgain();
   }
 
-  /** The worker ended the capture at its time limit, with the key still down. */
   private spendHold(): void {
     if (this.hold === null) return;
     this.talkKeyDown = false;
@@ -712,7 +631,6 @@ export class VoiceSession {
         return;
       case "no_speech":
         this.spendHold();
-        // A wake with no command is probably a false wake. A silent hold says nothing.
         if (this.lastStart === "wake") addVoiceCount("noCommand");
         this.tone(440, 2);
         this.listenAgain();
@@ -735,7 +653,6 @@ export class VoiceSession {
     const transport = this.transport;
     if (transport === null) return;
     const generation = this.generation;
-    // The default follows the Portal's language, which can change with no choice here.
     transport.useLanguage(this.voiceLanguage());
     this.set({ kind: "transcribing", path: this.path() });
     const result = await transport.transcribe(
@@ -756,7 +673,6 @@ export class VoiceSession {
       if (command.kind === "empty") {
         this.tone(440, 2);
       } else {
-        // A phrase is English, so Japanese speech is never an attempt to confirm.
         const phrases = this.takesSpokenApprovals()
           ? [...this.approvals.values()].map((approval) => approval.phrase)
           : [];
@@ -779,10 +695,6 @@ export class VoiceSession {
     this.listenAgain();
   }
 
-  /**
-   * A short command runs with no turn of the agent and enters no chat. Null
-   * for any other speech, which is a message for the agent.
-   */
   private async runShort(command: VoiceCommand): Promise<string | null> {
     if (command.kind !== "send") return null;
     const { text } = command;
@@ -795,14 +707,12 @@ export class VoiceSession {
     }
   }
 
-  /** A short sentence in the Mac's voice, or on the device's own speech synthesis. */
   speak(sentence: string): void {
     if (this.stream !== null) this.cancelSpeech();
     this.utter(sentence);
     this.releaseAnnouncements();
   }
 
-  /** A finished sentence of an answer that is still coming. False while the person speaks. */
   speakPart(sentence: string): boolean {
     if (
       this.stream === null ||
@@ -815,7 +725,6 @@ export class VoiceSession {
     return true;
   }
 
-  /** The end of an answer that has started: it plays after the sentences before it. */
   finishSpeech(sentence: string): void {
     this.utter(sentence);
     this.releaseAnnouncements();

@@ -14,8 +14,6 @@
   box-shadow: none;
   color: var(--ink-2);
 }
-/* The toggle sits at the top right of the composer: beside the context row,
-   or beside the text when the composer has no such row. */
 .chat-composer-surface:has(.voice-toggle) > .chat-composer-context,
 .chat-composer-surface:has(.voice-toggle):not(
     :has(> .chat-composer-context:not(:empty))
@@ -26,8 +24,6 @@
 .chat-composer .voice-toggle:hover {
   background: var(--surface);
 }
-/* On, the button shows the wave in ink, with no fill: the composer's edge
-   already glows. The wave takes the accent while it hears a command. */
 .chat-composer
   .voice-toggle:is(
     [data-state="listening"],
@@ -50,15 +46,10 @@
 .voice-status[data-state="capturing"] {
   color: var(--pantry-accent-text);
 }
-/* wave.tsx: five bars in a lens shape, the glyph of a voice. Only their
-   scale changes, so the compositor draws the CSS motion; the live level
-   writes the same scale from one frame callback. */
 .voice-wave {
   display: inline-flex;
   flex: none;
   align-items: center;
-  /* Whole pixels: the browser rounds each animated bar on its own, so a
-     half-pixel gap shows as 2 and 3 pixels in turn. */
   gap: 2px;
   height: 18px;
 }
@@ -70,12 +61,9 @@
   scale: 1 var(--voice-wave-rest);
   transition: scale var(--motion-quick);
 }
-/* The microphone's level sets each frame: a transition would only lag it. */
 .voice-wave[data-live] > span {
   transition: none;
 }
-/* At rest the bars are 6, 10, 14, 10 and 6 pixels. A voice lifts each bar
-   toward its own peak, at its own pace, so the bars do not move as one. */
 .voice-wave > span:nth-child(1) {
   --voice-wave-index: 0;
   --voice-wave-rest: 0.34;
@@ -107,18 +95,14 @@
   --voice-wave-pace: 580ms;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Waiting for the wake phrase: a slow ripple from left to right. */
   .voice-wave[data-state="listening"] > span {
     animation: voice-wave-ripple 2.4s ease-in-out infinite;
     animation-delay: calc(var(--voice-wave-index) * 160ms);
   }
-  /* Hearing a command with no level to follow: each bar rises and falls at
-     its own pace. */
   .voice-wave[data-state="hearing"]:not([data-live]) > span {
     animation: voice-wave-speak var(--voice-wave-pace) ease-in-out infinite
       alternate;
   }
-  /* Transcribing: one pulse crosses the bars, as the light crosses the edge. */
   .voice-wave[data-state="transcribing"] > span {
     animation: voice-wave-pulse 1s ease-in-out infinite;
     animation-delay: calc(var(--voice-wave-index) * 90ms);
@@ -173,9 +157,6 @@
   font-size: 14px;
   text-decoration: underline;
 }
-/* A live state ("Listening", "Transcribing…", the cloud mark) and the tap to
-   start sit on the line of the microphone, to its left. They float over the
-   composer, so the text and the controls never move. */
 .chat-composer-surface > .voice-status,
 .chat-composer-surface > .voice-tap {
   position: absolute;
@@ -318,7 +299,6 @@
 .voice-terms-fold .voice-terms {
   margin: 8px 0 0;
 }
-/* Two folds in a row read as one list. */
 .voice-terms-fold + .voice-terms-fold {
   margin-top: -12px;
 }
@@ -385,7 +365,6 @@
   width: 16px;
   height: 16px;
 }
-/* The same field as the microphone: a label, a full-width control and a note. */
 .voice-field {
   display: grid;
   gap: 6px;
@@ -619,9 +598,6 @@
 .voice-approval-line strong {
   color: var(--ink);
 }
-/* Voice control on every page while the chat is closed (page-button.tsx). The
-   button is one of the tools of the top row, so the row sets its size with
-   `--console-tool-size`. The halo is a ring of light around the button. */
 .voice-page-tool {
   --voice-halo-apricot: #f0a877;
   --voice-halo-lavender: var(--pantry-agent-violet-line);
@@ -673,11 +649,6 @@
   ).voice-page-mark[data-state="capturing"] {
   color: var(--pantry-accent-text);
 }
-/* The halo: a 2px ring 3px outside the button, and a blurred copy of it as
-   the glow. Both carry the brand's apricot and lavender around the circle,
-   and the halo turns, so the colours travel round. It shows only while voice
-   control is on, and the button is then a circle. The top row hides the
-   labels of its tools on a phone; the halo is no label, so it stays. */
 .voice-page-tool .voice-page-halo {
   position: absolute;
   display: block;
@@ -720,7 +691,6 @@
   .voice-page-halo {
   opacity: 1;
 }
-/* Waiting for the wake phrase: the ring is softer and the glow breathes. */
 .voice-page-tool[data-state="listening"] .voice-page-halo-ring {
   opacity: 0.7;
 }
@@ -728,7 +698,6 @@
   opacity: 0.3;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* One turn for every state, so a change of state never makes it jump. */
   .voice-page-halo {
     animation: voice-halo-turn 4s linear infinite;
   }

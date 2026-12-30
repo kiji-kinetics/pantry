@@ -1,26 +1,15 @@
 #!/usr/bin/env node
-// The Portal's own voice code for the benches (Plan 82C): esbuild bundles
-// `features/voice/command.ts` with `@kiji-kinetics/control-api`, so a bench scores with
-// the shipped rules and keeps no copy of them. The Japanese text rules come with it
-// (`features/voice/japanese.ts`), for the Japanese phrase bank of Plan 82 Phase 5.
-//
-// As a module: `const voice = await loadPortalVoice()`.
-// As a program, for a Python bench: `node scripts/shop-voice/portal-voice.mjs kept`
-// reads `{"names": [...], "texts": [...]}` on stdin and writes the kept text of
-// each, as `keptVoiceText` gives it ("" when the Portal drops the text).
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const portal = join(repository, "apps/portal");
-// The voice command code, by its path in the repository.
 const feature = join(repository, "surfaces/voice/ui/features/voice");
 const command = join(feature, "command.ts");
 const japanese = join(feature, "japanese.ts");
 
 export async function loadPortalVoice() {
-  // esbuild comes with the Portal's Vite.
   const fromPortal = createRequire(join(portal, "package.json"));
   const { build } = createRequire(fromPortal.resolve("vite"))("esbuild");
   const bundle = await build({

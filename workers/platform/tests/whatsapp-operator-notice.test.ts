@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import { createActorExecutionBarrierSchema } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import { requireOrganisationExecutionScope } from "./organisation-execution-fixture";
@@ -23,12 +22,6 @@ import {
 } from "./whatsapp/environment";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 import { platformEnv } from "./worker-fakes";
-
-/**
- * `pause_and_notify` is two obligations. These cover the notify half: one
- * notice per cause per published policy, and a delivery path that degrades
- * quietly when the organisation has no destination or no usable credential.
- */
 
 const NOW = WHATSAPP_TEST_NOW;
 
@@ -86,12 +79,9 @@ function dedupeTest(): void {
   expect(first.kind).toBe("paused");
   expect(first.pendingNoticeKey).not.toBeNull();
 
-  // Still undelivered, so the same cause stays claimable: deduplication must
-  // not mean "give up after one failed Slack post".
   const second = pauseWhatsAppRuntime(sql, { reason, now: NOW + 1_000 });
   expect(second.pendingNoticeKey).toBe(first.pendingNoticeKey);
 
-  // Once it has actually been delivered, it stops being raised again.
   markWhatsAppNoticeDelivered(sql, first.pendingNoticeKey ?? "", NOW + 1_500);
   const afterDelivery = pauseWhatsAppRuntime(sql, { reason, now: NOW + 2_000 });
   expect(afterDelivery).toEqual({
@@ -99,7 +89,6 @@ function dedupeTest(): void {
     pendingNoticeKey: null,
   });
 
-  // A different cause is its own notice.
   const other = recordWhatsAppOperatorNotice(sql, {
     reason: { kind: "active_case_limit", observed: 3, limit: 3 },
     policyVersion: 1,
@@ -107,7 +96,6 @@ function dedupeTest(): void {
   });
   expect(other).not.toBeNull();
 
-  // Per-item causes are keyed by the item they name.
   const firstMessage = recordWhatsAppOperatorNotice(sql, {
     reason: {
       kind: "unsupported_message_type",
@@ -128,8 +116,6 @@ function dedupeTest(): void {
   });
   expect(firstMessage).not.toBe(secondMessage);
 
-  // Republishing the policy is the operator saying they have seen the last
-  // notice, so the same cause can raise a fresh one.
   const republished = updateWhatsAppRuntimePolicy(sql, {
     policyVersion: 2,
     limits: limits(),
@@ -173,7 +159,6 @@ async function noDestinationTest(): Promise<void> {
     kind: "undeliverable",
     reason: "destination_unselected",
   });
-  // An undelivered notice stays open so the next occurrence tries again.
   expect(
     readWhatsAppOperatorNotice(sql, noticeKey ?? "")?.deliveredAt,
   ).toBeNull();
@@ -218,7 +203,6 @@ async function noCredentialTest(): Promise<void> {
   ).toBeNull();
 }
 
-/** Delivery must never reach the network on these paths. */
 const unreachableFetcher = (async () => {
   throw new Error("operator notice delivery attempted a network call");
 }) as unknown as typeof fetch;

@@ -57,7 +57,6 @@ type PurchasingControlIntent =
   | Readonly<{
       kind: "failed";
       message: string;
-      /** The permission that the refusal named, and the save to run again. */
       permission?: Readonly<{
         required: PermissionRequired;
         retry: () => void;
@@ -79,11 +78,6 @@ type PurchasingControlsProps = Readonly<{
   refresh: React.Dispatch<React.SetStateAction<number>>;
 }>;
 
-/**
- * The purchasing actions for this workspace. The directory itself is the page's
- * content and renders below; adding a supplier is one action here rather than a
- * standing form, because a directory is read far more often than appended to.
- */
 export function PurchasingControls(
   props: PurchasingControlsProps,
 ): React.ReactNode {
@@ -100,8 +94,6 @@ export function PurchasingControls(
   const [itemsRevision, setItemsRevision] = React.useState(0);
   const error = React.useRef<HTMLParagraphElement>(null);
   const formId = React.useId();
-  // The drawer forgets its fields when it closes. A supplier has many, so what
-  // a person typed stays until the supplier is saved.
   const draft = React.useRef<FormData | null>(null);
   React.useEffect(focusSupplierError.bind(null, error, open, intent), [
     open,
@@ -207,7 +199,6 @@ export function PurchasingControls(
         >
           <p className="shop-form-note">{words.dialogIntro}</p>
           {supplierFields(text).map(renderSupplierField.bind(null, draft))}
-          {/* The label names the amount; the unit beside it has its own name. */}
           <label className="shop-form-field">
             <span>{words.minimumOrder}</span>
             <span className="commerce-supplier-minimum">
@@ -282,7 +273,6 @@ type SupplierField = Readonly<{
     Readonly<{ name: string }>;
 }>;
 
-/** The fields of one line each, in the order of the form. */
 function supplierFields(
   text: ReturnType<typeof entityPlaneText>,
 ): readonly SupplierField[] {
@@ -393,10 +383,6 @@ function focusSupplierError(
   if (open && intent.kind === "failed") error.current?.focus();
 }
 
-/**
- * Loads the inventory items a supplier can be linked to, so the operator picks
- * from what exists rather than typing identifiers they cannot know.
- */
 function loadInventoryItemsEffect(
   organisationId: string,
   fetcher: CommerceGraphFetch | undefined,
@@ -446,13 +432,8 @@ function closeSupplierDialog(
   setOpen(false);
 }
 
-/**
- * The list row of one purchase request: the supplier under the item, then the
- * amount, the due day and who orders it.
- */
 export function purchaseRequestRowSummary(
   entry: CommerceListEntry,
-  /** The value as the board shows it, or "" when the entry has none. */
   text: (attributeId: string) => string,
 ): Readonly<{
   secondary: string | null;
@@ -487,7 +468,6 @@ export function purchaseRequestRowSummary(
   };
 }
 
-/** "Due 3 Sep", or that the request has no date yet. */
 function purchaseRequestDue(entry: CommerceListEntry): string {
   const words = entityPlaneText().purchasing;
   const delivery = listEntryLocalTimestamp(entry, "expected_delivery_at");
@@ -499,18 +479,12 @@ function purchaseRequestDue(entry: CommerceListEntry): string {
   return words.due(day);
 }
 
-/** The facts that the order form edits, so the drawer shows them one time. */
 const ORDER_FORM_FACTS: ReadonlySet<string> = new Set([
   "owner",
   "expected_delivery_at",
   "notes",
 ]);
 
-/**
- * One purchase request in a drawer: its facts, its lane and, for a person who
- * may operate purchasing, the order: who orders it, the expected delivery and
- * notes, saved from the footer.
- */
 export function PurchaseRequestDrawer(
   props: Readonly<{
     open: boolean;
@@ -663,7 +637,6 @@ async function submitSupplierFromPanel(
     toast.success(entityPlaneText().purchasing.added(supplier.displayName));
     props.refresh(incrementRevision);
   } catch (error) {
-    // The drawer stays open so the operator keeps everything they typed.
     setIntent({ kind: "failed", message: purchasingErrorMessage(error) });
   }
 }
@@ -675,7 +648,6 @@ async function submitPurchaseRequestCard(
     organisationId: string;
     mutate: CommerceMutationTransport | undefined;
     refresh: React.Dispatch<React.SetStateAction<number>>;
-    /** Closes the drawer. A refused save keeps it open with the edits. */
     saved: () => void;
   }>,
   setIntent: React.Dispatch<React.SetStateAction<PurchasingControlIntent>>,
@@ -742,7 +714,6 @@ function retryPurchaseRequest(
 function supplierFieldsFromForm(form: FormData): SupplierFields {
   const words = entityPlaneText().purchasing;
   const displayName = requiredFormText(form, "displayName", words.enterName);
-  // The name gives the supplier its id, so it needs a letter or a digit.
   if (supplierIdFromName(displayName) === null)
     throw new Error(words.nameNeedsLetters);
   const inventoryItemIds = form
@@ -793,11 +764,6 @@ function supplierFieldsFromForm(form: FormData): SupplierFields {
   };
 }
 
-/**
- * The order of the form for `purchase_request.update`. The operation keeps
- * the number of the request, or gives it one, and refuses the save when the
- * request changed since the page showed this revision.
- */
 function purchaseRequestUpdateFromForm(
   form: FormData,
   entry: CommerceListEntry,
@@ -915,7 +881,6 @@ function renderPurchasingIntent(
   );
 }
 
-/** The words of the operation that refused, or the sentence of the error. */
 function purchasingErrorMessage(error: unknown): string {
   return operationFailure(error, entityPlaneText().purchasing.notUpdated);
 }

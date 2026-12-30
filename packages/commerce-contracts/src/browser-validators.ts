@@ -47,7 +47,6 @@ function jsonValue(value: unknown): unknown {
   return JSON.parse(text);
 }
 
-/** The Wasm module's output: plain JSON, with `integer` values as bigints. */
 function reviveIntegers(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(reviveIntegers);
   if (!isRecord(value)) return value;

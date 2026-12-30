@@ -15,9 +15,7 @@ import {
 } from "./appliance-execution.ts";
 import { seconds } from "./scenario-builder.ts";
 
-/** Minimum rework or thermal stabilization allowance added when a MuJoCo check fails. */
 const RISK_REWORK_MIN_SECONDS = 30;
-/** Fractional rework allowance of a task's declared duration when a MuJoCo check fails. */
 const RISK_REWORK_FRACTION = 0.15;
 
 type ApplianceScheduleAdjustment = Readonly<{
@@ -37,7 +35,6 @@ type ApplianceScheduleAdjustment = Readonly<{
 export type ApplianceScheduleFeedbackResult = Readonly<{
   scenario: CompiledScenario;
   adjustments: readonly ApplianceScheduleAdjustment[];
-  /** Number of tasks whose evidence upgraded from assumed to model. */
   calibratedTaskCount: number;
   totalDeltaSeconds: number;
   atRiskCount: number;
@@ -191,12 +188,6 @@ function executorEvidence(
   }
 }
 
-/**
- * Feeds executed MuJoCo appliance physics outcomes (simulated minimums, fault
- * recovery delays, and rework margins for at-risk checks) back into a
- * `CompiledScenario`, upgrading affected task provenance from `assumed` to
- * `model`.
- */
 export function applyApplianceFeedbackToScenario(
   scenario: CompiledScenario,
   report: RecipeApplianceExecutionReport,
@@ -344,10 +335,6 @@ export function applyApplianceFeedbackToScenario(
   };
 }
 
-/**
- * Returns a fresh `OvenRunSource` whose schedule incorporates MuJoCo appliance
- * physics feedback, or `null` for saved snapshots.
- */
 export function applyApplianceFeedbackToSource(
   source: OvenRunSource,
   report: RecipeApplianceExecutionReport,

@@ -33,10 +33,6 @@ import type {
 import { prepareGuardedVaultSecretRevocation } from "@kiji-kinetics/authority/credential-vault/secret-revocation";
 export type { ClaudeConnection, ClaudeAuthorization } from "@kiji-kinetics/control-api";
 
-/**
- * `keys` holds the vault roots and the model exit Worker, which sends each
- * token request to Anthropic (Plan 73).
- */
 type Context = Readonly<{
   scope: OrganisationExecutionScope;
   keys: CredentialVaultBindings & ModelExitBinding;
@@ -275,8 +271,6 @@ export async function resolveClaudeAccessToken(
   if (tokens.expiresAt > Date.now())
     return { ok: true, value: tokens.accessToken };
 
-  // Only one request may consume the refresh token. New tokens use a fresh vault
-  // handle, and the lease fences publication after a disconnect or reconnect.
   if (connection.kind === "refreshing")
     return waitForClaudeRefresh(context, route);
   const placement = organisationPlacementPredicate(context.scope);
@@ -302,8 +296,6 @@ export async function resolveClaudeAccessToken(
     tokens.refreshToken,
   );
   if (!refreshed.ok) {
-    // A request can consume the refresh token even if its response is lost.
-    // Require a reconnect instead of replaying an uncertain token exchange.
     await context.scope.database
       .prepare(
         `UPDATE organisation_claude_connection SET state = 'action_required', refresh_lease = NULL, refresh_until = NULL

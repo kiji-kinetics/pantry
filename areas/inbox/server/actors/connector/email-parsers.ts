@@ -59,11 +59,8 @@ export type EmailReplyProposalCreateRequest = ConnectorEmailIdentityRequest & {
   readonly threadId: string;
   readonly messageId: string;
   readonly body: string;
-  /** The records that the draft cites, as the chat's Session verified them. */
   readonly sources: EmailReplySources;
-  /** Every source that the chat read before it drafted. */
   readonly chatSources: readonly EmailChatSource[];
-  /** The Memories and Projects that the chat's context showed. */
   readonly chatContext: EmailChatContext;
 };
 

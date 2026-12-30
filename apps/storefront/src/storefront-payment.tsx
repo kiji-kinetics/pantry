@@ -46,7 +46,6 @@ const PAYMENT_NOT_ENDED: Readonly<Record<Language, string>> = {
   ja: "現在お支払いを取り消せません。しばらくしてから、もう一度お試しください。",
 };
 
-/** The frame of a checkout that cannot be paid any more. */
 const CLOSED_FRAME: PaymentCollection = {
   kind: "frame",
   squareCard: false,
@@ -58,7 +57,6 @@ const CHECK_OUT_AGAIN: Readonly<Record<Language, string>> = {
   ja: "見積もりの有効期限が切れました。もう一度ご注文手続きをしてください。",
 };
 
-/** Square takes the card of this checkout, and the frame cannot hold it. */
 export function squareTakesCard(
   payment: CommerceBuyerCheckoutPaymentV1,
 ): boolean {
@@ -71,7 +69,6 @@ export function squareTakesCard(
   );
 }
 
-/** The payment that waits is Square's card. Only its fields go on with it. */
 export function waitsForSquareCard(
   payment: CommerceBuyerCheckoutPaymentV1,
 ): boolean {
@@ -82,7 +79,6 @@ export function waitsForSquareCard(
   );
 }
 
-/** One payment of Square for each state of the checkout. */
 function squarePaymentKey(
   context: BuyerContext,
   quote: QuotedCheckout,
@@ -110,7 +106,6 @@ function paymentState(
 }
 
 export const storefrontPayment = {
-  /** The payment step of a quote: the payment frame, or Square's card. */
   async openPayment(
     this: StorefrontApp,
     context: BuyerContext,
@@ -123,7 +118,6 @@ export const storefrontPayment = {
       ...(quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
         ? pickupReceipt(quote, context, config, this.cafeLanguage)
         : shippingReceipt(quote, context)),
-      // Many guests use a kiosk, so it keeps nothing of one.
       ...(this.kioskMode
         ? {}
         : {
@@ -154,7 +148,6 @@ export const storefrontPayment = {
         );
         return;
       case "ended":
-        // The frame says why, also that the shop has the buyer's money.
         this.setState(paymentState(context, quote, CLOSED_FRAME));
         return;
       case "open":
@@ -183,7 +176,6 @@ export const storefrontPayment = {
     }
   },
 
-  /** How the payment frame ended. Only the engine's answer is an order. */
   async finishPayment(
     this: StorefrontApp,
     result: CheckoutResult,
@@ -200,7 +192,6 @@ export const storefrontPayment = {
       await this.readPlacedOrder(context, quote, result.order.recoveryToken);
       return;
     }
-    // The frame keeps its message while the buyer or the shop must act.
     if (result.kind !== "failed") return;
     switch (result.reason) {
       case "payment_received":
@@ -224,7 +215,6 @@ export const storefrontPayment = {
         return;
       }
       case "unavailable": {
-        // A session that ended cannot pay here: the shop opens a new one.
         const read = await this.client.readCheckoutPayment(
           this.props.config.merchantId,
           this.props.config.storefrontId,
@@ -247,7 +237,6 @@ export const storefrontPayment = {
     }
   },
 
-  /** The buyer edits the order. A payment that is not paid ends first. */
   async leavePayment(this: StorefrontApp): Promise<void> {
     const current = this.state;
     if (
@@ -274,11 +263,6 @@ export const storefrontPayment = {
     });
   },
 
-  /**
-   * Ends the payment that the checkout waits for, if any, but not one that the
-   * page goes on with (`keeps`). False: the page shows something else now, such
-   * as an order that was paid meanwhile.
-   */
   async endPayment(
     this: StorefrontApp,
     context: BuyerContext,
@@ -324,10 +308,6 @@ export const storefrontPayment = {
     return false;
   },
 
-  /**
-   * The buyer takes Square's card. A payment of the frame that waits ends
-   * first.
-   */
   async openSquareCard(this: StorefrontApp): Promise<void> {
     const current = this.state;
     if (
@@ -343,7 +323,6 @@ export const storefrontPayment = {
       return goesOn;
     });
     if (!ended) return;
-    // A payment that ended gave the quote a new revision.
     const fresh = goesOn ? quote : await this.readQuote(context, quote);
     if (fresh === undefined)
       this.restartOrder(context, {
@@ -406,7 +385,6 @@ export const storefrontPayment = {
     );
   },
 
-  /** Sends what Square's fields gave, or asks again about that payment. */
   async reconcilePayment(
     this: StorefrontApp,
     context: BuyerContext,
@@ -473,7 +451,6 @@ export const storefrontPayment = {
     }
   },
 
-  /** The quote of the checkout as the engine has it, if it can be paid. */
   async readQuote(
     this: StorefrontApp,
     context: BuyerContext,
@@ -507,7 +484,6 @@ export const storefrontPayment = {
     );
   },
 
-  /** The basket stays; checking out again quotes it on a new checkout. */
   restartOrder(
     this: StorefrontApp,
     current: BuyerContext,
@@ -558,7 +534,6 @@ export const storefrontPayment = {
     window.history.replaceState(null, "", access.returnUrl);
     saveOrderStatusUrl(config, access.returnUrl);
     clearStoredCheckoutContext(config);
-    // The phone keeps this order as "my usual". A kiosk keeps none.
     if (
       config.kind === "cafe" &&
       context.basket.kind === "cafe" &&

@@ -1,11 +1,5 @@
 import type { EmbeddedHarnessConstructionInput } from "./embedded-harness";
 
-/**
- * The answer text that a turn already wrote as answer deltas, read again
- * after a restart. A harness ends the turn with a completed answer that is
- * the exact join of all its deltas, because every reader assembles the
- * deltas and checks the completed text against them.
- */
 export function persistedAnswerDeltas(
   input: EmbeddedHarnessConstructionInput,
 ): string {

@@ -30,13 +30,11 @@ import { snapshotsAreEnabled } from "../snapshots";
 const ALARMS = 40;
 const MINUTE_MS = 60_000;
 
-/** The id of a gateway or of a device behind it. */
 export const DEVICE_ID = Type.String({
   pattern: "^(dgw|dev)_[a-f0-9]{24}$",
   description: "The deviceId of a gateway or a device, from device_read.",
 });
 
-/** When each alarm of the devices opened and closed. */
 export const deviceAlarmsRead = defineRead({
   id: "device_alarms.read",
   title: { en: "Alarms of the devices", ja: "機器のアラーム" },
@@ -102,7 +100,6 @@ export const deviceAlarmsRead = defineRead({
   },
 });
 
-/** When a device alarm reaches Slack, and whether cameras take pictures. */
 export const deviceAlertSettingsRead = defineRead({
   id: "device_alert_settings.read",
   title: { en: "Alert settings of the devices", ja: "機器の通知設定" },
@@ -118,7 +115,6 @@ export const deviceAlertSettingsRead = defineRead({
   subject: () => ({ type: "device_alert_settings", id: null }),
   view: Type.Object({
     offlineMinutes: Type.Integer(),
-    /** False: nobody saved a time, so the default of Pantry holds. */
     offlineMinutesSaved: Type.Boolean(),
     offlineOnlyInShopHours: Type.Boolean(),
     warningMinutes: Type.Integer(),

@@ -1,15 +1,7 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/** How long a chat waits for a person's permission (Refactor 15, decision 5). */
 export const PERMISSION_WAIT_MS = 24 * 60 * 60_000;
 
-/**
- * The work of one Portal conversation (Refactor 15, refactor 9). The work
- * is part of the conversation's stored state in D1, and the Case of the
- * conversation holds one wake row while the work can move by itself. A
- * move to a rest state (`ready` with no queued message, `failed` or
- * `awaiting_permission`) ends the wake: the next move comes from a person.
- */
 export const CONVERSATION_WORK_MACHINE = {
   name: "conversation_work",
   owner: "foundation/conversation/chat/store.ts",
@@ -107,8 +99,6 @@ export const CONVERSATION_WORK_MACHINE = {
       guards: [],
     },
     {
-      // The model route is unavailable when a queued message is due: the
-      // message becomes a failed turn that the person can retry.
       event: "block",
       from: ["ready"],
       to: "failed",

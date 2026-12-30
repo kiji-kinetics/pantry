@@ -39,26 +39,14 @@ import {
 } from "../costs-google-sheets/sync";
 import { TIME } from "./stock-parts";
 
-/**
- * The Google Sheet of Costs & margins (KIT-04), as operations (FND-12): the
- * link to a Sheet, its setting, the push of the saved model and the pull of
- * the cells that people changed there. Each one uses the Google Drive
- * connection of the shop. No token, no address of a Sheet and no text of it
- * is in an input that the agent did not get from the person, in an outcome or
- * in an activity line.
- */
-
-/** The id of a Sheet, as Google writes it in the address of the Sheet. */
 const SHEET_ID = "^[A-Za-z0-9_-]{10,200}$";
 
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.commerceSupplyCostSave,
-  // The page lets an operator link, push and pull.
   role: "operator",
   readRole: "viewer",
 } as const;
 
-/** The Sheet is in the Google Drive that the shop connected. */
 const CONTENT = {
   scope: "costs-google-sheet:shop",
   reaches: "organisation",
@@ -128,7 +116,6 @@ type SheetRefusal = keyof typeof SHEET_REFUSALS;
 
 type Unavailable = Readonly<{ kind: "unavailable" }>;
 
-/** The end of a step that the Sheets module refused. */
 function notDone(
   error: CostsGoogleSheetSyncError,
 ): OperationRefused<SheetRefusal> | Unavailable {
@@ -154,7 +141,6 @@ function notDone(
   }
 }
 
-/** What the Sheets module needs for one step. Null: Commerce is not reachable. */
 async function sheetContext(
   context: OperationCardContext<Env>,
 ): Promise<CostsGoogleSheetContext | null> {
@@ -185,7 +171,6 @@ async function sheetContext(
   };
 }
 
-/** The link of now for a card. An error: a card with no read shows nothing. */
 async function linkOfNow(
   context: OperationCardContext<Env>,
 ): Promise<CostsGoogleSheetLink | null> {
@@ -198,7 +183,6 @@ async function linkOfNow(
   return link.value;
 }
 
-// The title of a Sheet is text of a person: it is the value of the line.
 function sheetFact(link: CostsGoogleSheetLink): OperationFact {
   return {
     label: LABELS.sheet,
@@ -208,7 +192,6 @@ function sheetFact(link: CostsGoogleSheetLink): OperationFact {
   };
 }
 
-/** The card of a step that needs a linked Sheet. */
 async function linkedCard(
   context: OperationCardContext<Env>,
   facts: (link: CostsGoogleSheetLink) => readonly OperationFact[],
@@ -219,7 +202,6 @@ async function linkedCard(
     : { kind: "card", facts: [sheetFact(link), ...facts(link)] };
 }
 
-/** Runs one action of the Sheets module for the person of the step. */
 async function act(
   context: OperationContext<Env>,
   action: CostsGoogleSheetAction,
@@ -251,7 +233,6 @@ type LinkRefusal = keyof typeof LINK_REFUSALS;
 
 type Linked = Readonly<{
   spreadsheetId: string;
-  /** False: the Sheet was linked already. */
   changed: boolean;
   pushed: boolean;
   autoPushOnSave: boolean;
@@ -290,9 +271,7 @@ export const costsGoogleSheetLink = defineOperation({
   refusals: LINK_REFUSALS,
   subject: () => ({ type: "costs_google_sheet", id: null }),
   authority: AUTHORITY,
-  // The address of a Sheet is text that the person gave.
   content: { ...CONTENT, readers: "every_member" },
-  // The costs of the shop go into a document, and a push replaces its tabs.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -352,7 +331,6 @@ export const costsGoogleSheetLink = defineOperation({
     });
     if (!existing.ok) return { kind: "unavailable" };
     if (existing.value !== null) {
-      // A second run of the call finds the link of its first run.
       const { spreadsheetId } = existing.value;
       return spreadsheet !== null && spreadsheet.includes(spreadsheetId)
         ? {
@@ -410,7 +388,6 @@ export const costsGoogleSheetUnlink = defineOperation({
   subject: () => ({ type: "costs_google_sheet", id: null }),
   authority: AUTHORITY,
   content: CONTENT,
-  // The link, its setting and its times are gone after it.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -467,7 +444,6 @@ export const costsGoogleSheetUnlink = defineOperation({
 
 type AutoPushSet = Readonly<{
   autoPushOnSave: boolean;
-  /** The setting before the call: the undo gives it back. */
   before: boolean;
 }>;
 
@@ -492,7 +468,6 @@ export const costsGoogleSheetAutoPushSet = defineOperation({
   subject: () => ({ type: "costs_google_sheet", id: null }),
   authority: AUTHORITY,
   content: CONTENT,
-  // A switch: the other state takes it back, and it sends nothing by itself.
   level: 1,
   repeat: "value",
   undo: {
@@ -562,7 +537,6 @@ export const costsGoogleSheetPush = defineOperation({
   subject: () => ({ type: "costs_google_sheet", id: null }),
   authority: AUTHORITY,
   content: CONTENT,
-  // What people wrote in the Sheet since the last pull is replaced.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -602,7 +576,6 @@ export const costsGoogleSheetPush = defineOperation({
 const pulledSchema = Type.Object(
   {
     ...draftChangeOutcome(DRAFT_EDIT_ID_PATTERN).properties,
-    /** The cells that the Sheet changed, and the values that are no draft cell. */
     changedCount: Type.Integer({ minimum: 0 }),
     skippedCount: Type.Integer({ minimum: 0 }),
   },
@@ -617,7 +590,6 @@ type Pulled = Readonly<{
   skippedCount: number;
 }>;
 
-/** Writes the pulled cells as one change of the draft, with a record for its undo. */
 function pullWrite(context: OperationContext<Env>): CostsSheetPullWrite {
   return async (changes) => {
     const organisation =
@@ -634,7 +606,6 @@ function pullWrite(context: OperationContext<Env>): CostsSheetPullWrite {
     switch (changed.error.code) {
       case "access_revoked":
         return { ok: false, error: "ended" };
-      // The cells are in the draft, and the room gave no answer for them.
       case "stored_access_ended":
         throw new Error("The costs sheet did not confirm the pulled cells");
       default:
@@ -658,9 +629,7 @@ export const costsGoogleSheetPull = defineOperation({
   refusals: SHEET_REFUSALS,
   subject: () => ({ type: "costs_google_sheet", id: null }),
   authority: AUTHORITY,
-  // The cells of the Sheet go into a draft that each member reads.
   content: { ...CONTENT, scope: "costs-sheet:shop", readers: "every_member" },
-  // A draft: a person saves it, and the undo gives each cell back.
   level: 1,
   repeat: "value",
   undo: {

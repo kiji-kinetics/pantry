@@ -25,15 +25,6 @@ import {
   shownSlackPost,
 } from "./slack-journey-support";
 
-/**
- * Plan 55F. A Connector keeps one warm Case and one warm Session in memory,
- * and a new thread runs on them instead of starting two new Durable Objects.
- *
- * The journey shows the outcomes that matter to an operator: every new
- * thread gets exactly one answer, two new threads at the same time share no
- * object, a thread whose first attempt is refused answers on its retry in the
- * same objects, and an object that older code started is never used.
- */
 it(
   "runs new Slack threads on the Connector's warm Case and Session, one thread for each slot",
   warmActorPairJourney,
@@ -58,8 +49,6 @@ async function warmActorPairJourney(test: TestContext): Promise<void> {
   const fixture = await installSlackActorFixture();
   const recorded = observeProviders();
 
-  // The first thread finds no slot. It starts its own Case and Session, and
-  // the Connector then names a slot pair to its residency Actor.
   await acceptSlack("Ev55F_FIRST", FIRST_TS, FIRST_TS);
   await deliveries(recorded, 1);
   const first = await threadNames(FIRST_TS);
@@ -68,9 +57,6 @@ async function warmActorPairJourney(test: TestContext): Promise<void> {
   const residency = residencyOf(await connectorName(fixture.connectorId));
   const firstSlots = await slotsOf(connector, residency, []);
 
-  // Two new threads arrive together. Exactly one takes the slots. The other
-  // starts its own Actors, or takes the next pair if the first thread named
-  // it already. The two threads share no object, and each answers once.
   await Promise.all([
     acceptSlack("Ev55F_PAIR_A", PAIR_A_TS, PAIR_A_TS),
     acceptSlack("Ev55F_PAIR_B", PAIR_B_TS, PAIR_B_TS),
@@ -93,8 +79,6 @@ async function warmActorPairJourney(test: TestContext): Promise<void> {
     pairB,
   ]);
 
-  // The Case refuses a new thread's first attempt. The retry finds the rows
-  // that name the slots and answers in the same two objects.
   const refusals = refuseFirstAdmission(test);
   await acceptSlack("Ev55F_REFUSED", REFUSED_TS, REFUSED_TS);
   await expect
@@ -115,8 +99,6 @@ async function warmActorPairJourney(test: TestContext): Promise<void> {
     refilled,
   ]);
 
-  // A deploy changed the schema of the code that started the current slots.
-  // The next turn names new slots, and the next new thread runs on those.
   await runInDurableObject(connector, ageWarmSlots);
   await acceptSlack("Ev55F_REPLY", "1787500000.000002", FIRST_TS);
   await deliveries(recorded, 5);
@@ -165,14 +147,12 @@ function sameNames(left: ThreadNames, right: ThreadNames): boolean {
   return left.case === right.case && left.session === right.session;
 }
 
-/** The model's answers posted in one thread. A notice is not an answer. */
 function answersIn(recorded: Recorded, threadTs: string): number {
   return recorded.delivered.filter(
     (post) => post.thread_ts === threadTs && post.text === ANSWER,
   ).length;
 }
 
-/** The Case and Session names of one thread, from the registry. */
 async function threadNames(threadTs: string): Promise<ThreadNames> {
   const key = threadTs.replaceAll(".", "_");
   const entries = (await registryEntries()).filter((entry) =>
@@ -192,10 +172,6 @@ async function threadNames(threadTs: string): Promise<ThreadNames> {
   };
 }
 
-/**
- * The slot pair in the Connector's store once it differs from every earlier
- * pair. The residency Actor then keeps the same pair in memory.
- */
 async function slotsOf(
   connector: Awaited<ReturnType<typeof connectorOf>>,
   residency: ReturnType<typeof residencyOf>,
@@ -261,14 +237,12 @@ function pairOf(slots: readonly WarmSlotName[]): ThreadNames | null {
     : null;
 }
 
-/** Record the slots as started by older code, as after a schema change. */
 function ageWarmSlots(_actor: unknown, ctx: DurableObjectState): void {
   ctx.storage.sql.exec(
     "UPDATE warm_actor_slot SET schema_version = schema_version - 1",
   );
 }
 
-/** Make the Case refuse its first admission, as a competing trigger would. */
 function refuseFirstAdmission(test: TestContext): { count: number } {
   const refusals = { count: 0 };
   const admit = CaseDO.prototype.prepareOngoingTurn;
@@ -359,7 +333,6 @@ function residencyOf(connectorPhysicalObjectName: string) {
   );
 }
 
-/** The Connector's unsettled Slack work, as its state and attempt. */
 function caseWork(
   connector: Awaited<ReturnType<typeof connectorOf>>,
 ): Promise<readonly { readonly state: string; readonly attempt: number }[]> {
@@ -378,10 +351,6 @@ function readCaseWork(
     .map((row) => ({ state: row.state_kind, attempt: row.attempt }));
 }
 
-/**
- * Run the Connector's alarm if it holds one; it claims the retry once it is
- * due. The caller polls the outcome.
- */
 async function deliveriesAfterAlarm(
   connector: Awaited<ReturnType<typeof connectorOf>>,
   recorded: Recorded,

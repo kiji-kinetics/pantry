@@ -26,27 +26,6 @@ import {
 import { commerceEntityName } from "./entity-plane/entity-plane-shared";
 import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 
-/**
- * The open orders of the Today page, from one read: the customer orders that
- * are not fulfilled and not cancelled.
- *
- * `TodayOrders` is the Pack row of the To do list: the orders as one row with
- * their number. The note names the parcel that ships first, else the order
- * that waited longest, and says how many of the orders are gifts (Plan 190).
- * With one order the row opens that order; with more it opens Orders.
- *
- * `TodayPackTile` is the "To pack" tile of the strip: the number of the
- * orders, and one dot for each order. An order whose ship day is today or
- * earlier, or that has no ship day, ships now; the others ship later.
- *
- * A page of the list comes newest first. So the source reads one page and
- * sorts it here by the ship day, then by the placed time: with more than 50
- * open orders, the oldest are only on Orders.
- *
- * `TodayOpenOrders` reads the orders for both, again each minute while the
- * page is on screen.
- */
-
 const REFRESH_MS = 60_000;
 const READ_ORDERS = 50;
 
@@ -63,7 +42,6 @@ function useOpenOrders(): OpenOrders {
   return orders;
 }
 
-/** Reads the open orders for the orders blocks of Today below it. */
 export function TodayOpenOrders(
   props: Readonly<{ organisationId: string; children: React.ReactNode }>,
 ): React.ReactNode {
@@ -171,7 +149,6 @@ function ordersContent(
   const placed = commerceEntityAttributeValue("placed_at", first);
   const shipOn = commerceEntityAttributeValue("ship_on", first);
   const name = commerceEntityName(first);
-  // A gift needs wrapping and a noshi, so the row says how many there are.
   const gifts = orders.filter(isGift).length;
   const firstToPack =
     shipOn === null
@@ -205,18 +182,10 @@ function ordersContent(
   };
 }
 
-/**
- * The order to pack first: by the ship day, then by the placed time. An order
- * with no ship day waits since it was placed, so that day is its day.
- */
 function byShipDay(left: CommerceEntity, right: CommerceEntity): number {
   return dueTime(left) - dueTime(right) || placedTime(left) - placedTime(right);
 }
 
-/**
- * True for an order whose ship day is `today` or earlier, as calendar days.
- * An order with no ship day waits since it was placed, so it ships now.
- */
 function shipsNow(entity: CommerceEntity, today: string): boolean {
   const value = findEntityAttribute(entity, "ship_on")?.value;
   return value?.kind !== "date" || value.value.slice(0, 10) <= today;
@@ -227,7 +196,6 @@ function dueTime(entity: CommerceEntity): number {
   return value?.kind === "date" ? Date.parse(value.value) : placedTime(entity);
 }
 
-/** An order with no placed time comes after the others. */
 function placedTime(entity: CommerceEntity): number {
   const value = findEntityAttribute(entity, "placed_at")?.value;
   return value?.kind === "timestamp"
@@ -239,7 +207,6 @@ function isGift(entity: CommerceEntity): boolean {
   return orderGiftOfEntity(entity) !== null;
 }
 
-/** The name, the gift, the total and the time of the one open order. */
 function orderNote(
   entity: CommerceEntity,
   name: string,

@@ -1,12 +1,3 @@
-// A member reads the records of the shop from their own AI app (MCP-01). A
-// pâtisserie has a day of trade, a gift with a card of its buyer, a mailbox, a
-// WhatsApp chat and a Vault. The app is the official MCP client: it finds the
-// sign-in alone, the person connects it on a page of Pantry, and it answers
-// from the reads that the pages use. No tool gives a word of a customer, a
-// mail, a chat or the Vault. The next call is closed when the role is lost,
-// when a person disconnects, when a member leaves, when the shop turns the
-// outside apps off and when the shop closes. Only the client documents, Google
-// and the providers of the shop are fakes. No model runs.
 import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
@@ -44,7 +35,6 @@ import { ORGANISATION_ID } from "./slack-journey-support";
 import { installFixture } from "./whatsapp-connector-support";
 
 const OTHER_SHOP = "The other shop";
-/** The words that never leave Pantry, and where a person reads them there. */
 const CLOSED_WORDS = {
   "the card of a buyer": CARD.split("\n")[0] ?? CARD,
   "the name on a gift": "田中",
@@ -56,7 +46,6 @@ const CLOSED_WORDS = {
   "the user name of a login": LOGIN.username,
   "a password": LOGIN.second,
 } as const;
-/** The reads that need the role operator. */
 const OF_AN_OPERATOR = [
   "bank_payouts_read",
   "discounts_read",
@@ -90,8 +79,6 @@ it(
     const documents = serveClientDocuments();
     const address = shopAddress(ORGANISATION_ID);
 
-    // 1. No shop allows outside apps before an administrator says so. The app
-    //    finds the sign-in, and the page tells the person who can allow it.
     const claude = new OutsideApp("claude", address);
     const baristaBrowser = new PersonBrowser(barista.session);
     const closed = await baristaBrowser.open(await claude.findSignIn());
@@ -108,8 +95,6 @@ it(
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
     expect(documents).toEqual([]);
 
-    // 2. A person with no Pantry session signs in with Google and comes back
-    //    to the page that asks. A person of no shop connects nothing.
     const fresh = new PersonBrowser(null);
     const back = await signInWithGoogle(
       fresh,
@@ -127,9 +112,6 @@ it(
     const stranger = await new PersonBrowser(outsider.session).open(back);
     expect(stranger.status).toBe(404);
 
-    // 3. The page asked the barista, so it takes no answer from the owner. The
-    //    barista says no: the app gets no code, and nothing is connected.
-    //    Then the barista says yes.
     fresh.signInAs(owner.session);
     expect((await claude.sendAnswer(fresh, page, "allow")).status).toBe(400);
     fresh.signInAs(barista.session);
@@ -141,7 +123,6 @@ it(
     expect(claude.server().title).toContain("Kiji Pantry");
     expect(claude.server().instructions).toContain("operator");
 
-    // 4. Three jobs of the day. Each answer is the answer of the page.
     const { today } = trade;
     const day = {
       start: new Date(`${today}T00:00:00+09:00`).toISOString(),
@@ -174,8 +155,6 @@ it(
     expect(roster).toContain("Sota");
     expect(roster).toContain("Mei");
 
-    // 5. The owner sees the most. Pantry shows them each closed word, and no
-    //    tool and no page of their app gives one.
     await expectWordsInPantry(owner, trade.giftOrderId);
     const antigravity = new OutsideApp("antigravity", address, "legacy");
     await antigravity.connect(new PersonBrowser(owner.session));
@@ -196,7 +175,6 @@ it(
       for (const [question, text] of said)
         expect(text, `${question} gives ${what}`).not.toContain(word);
 
-    // 6. A viewer gets no read of an operator, by its name neither.
     const codex = new OutsideApp("codex", address);
     const local = await codex.connect(new PersonBrowser(viewer.session));
     expect(local).toContain("This computer");
@@ -207,7 +185,6 @@ it(
     expect(
       ofOperator.filter((name) => !ofViewer.includes(name)).sort(),
     ).toEqual(OF_AN_OPERATOR);
-    //    The page that asked each of them named the reads of their own role.
     for (const { name, title = "" } of operatorTools) {
       if (name === "page_read") continue;
       const named = escapeHtml(title);
@@ -223,8 +200,6 @@ it(
     const viewerToday = await codex.call("page_read", onPage("overview"));
     expect(viewerToday.text).not.toContain("9230");
 
-    // 7. The barista has a shop of their own. Its app never sees this shop,
-    //    and the key of one shop opens no other.
     const otherId = await commerceWorkspace(barista, OTHER_SHOP);
     await activateOrganisation(otherId);
     const other = { ...barista, organisationId: otherId };
@@ -244,8 +219,6 @@ it(
     );
     expect(await statusWith(second.accessToken(), address)).toBe(401);
 
-    // 8. An app that Pantry does not know, another document of a maker that
-    //    it knows, a page of another site, and many calls in one request.
     const unknown = new OutsideApp("stranger", address);
     const notKnown = await baristaBrowser.open(await unknown.findSignIn());
     expect(notKnown.status).toBe(400);
@@ -266,7 +239,6 @@ it(
       ]),
     ).toBe(400);
 
-    // 9. Settings shows each connection, and what each app read.
     const settings = await settingsOf(owner);
     expect(settings.connections.map(({ app }) => app).sort()).toEqual([
       "Antigravity",
@@ -281,7 +253,6 @@ it(
     const own = await settingsOf(barista);
     expect(own.connections.map(({ app }) => app)).toEqual(["Claude"]);
 
-    // 10. The barista loses the role. The next call has the new role.
     const demoted = await memberMutation(
       ORGANISATION_ID,
       owner,
@@ -297,9 +268,6 @@ it(
     );
     expect((await claude.call("shop_hours_read", WEEK)).refused).toBe(false);
 
-    // 11. An app renews its key alone while its connection lives. A member
-    //     cannot end the connection of another one. After a disconnect, the
-    //     next call is refused, and the app cannot renew its key.
     claude.forgetAccessToken();
     expect((await claude.call("shop_hours_read", WEEK)).refused).toBe(false);
     const notMine = await disconnect(
@@ -319,7 +287,6 @@ it(
       connectionOf(await settingsOf(barista), "Claude").connectionId,
     ).not.toBe(ofBarista.connectionId);
 
-    // 12. The administrator ends the connection of another person.
     expect(
       (
         await disconnect(
@@ -330,7 +297,6 @@ it(
     ).toBe(200);
     await codex.expectEnded();
 
-    // 13. A removed member: their app is closed at the next call.
     const leaving = new OutsideApp("claude", address);
     await leaving.connect(new PersonBrowser(leaver.session));
     expect((await leaving.call("shop_hours_read", WEEK)).refused).toBe(false);
@@ -344,12 +310,9 @@ it(
     expect(removed.status, await removed.clone().text()).toBe(200);
     await leaving.expectEnded();
 
-    // 14. An app in a loop is stopped for a minute. The others go on.
     expect(await loopUntilStopped(second)).toBe(429);
     expect((await claude.call("shop_hours_read", WEEK)).refused).toBe(false);
 
-    // 15. The administrator turns the outside apps off. Each connection of the
-    //     shop ends, a new allow brings none back, and the other shop stays.
     const off = await allow(owner, false);
     expect(off.body).toMatchObject({ outcome: { changed: true, ended: 2 } });
     await claude.expectEnded();
@@ -362,8 +325,6 @@ it(
     expect((await settingsOf(owner)).connections).toEqual([]);
     expect((await settingsOf(other)).connections).toHaveLength(1);
 
-    // 16. The other shop closes, and its owner opens it again. The apps ended,
-    //     and the owner decides again if the shop allows them.
     const third = new OutsideApp("codex", shopAddress(otherId));
     await third.connect(baristaBrowser);
     for (const command of ["archive", "restore"] as const) {
@@ -405,7 +366,6 @@ function disconnect(person: Member, connectionId: string) {
   return operate(person, person, "outside_app.disconnect", { connectionId });
 }
 
-/** What Settings › Connected apps shows to this person. */
 async function settingsOf(person: Member): Promise<OutsideAppsView> {
   const { status, body } = await readOnPage(person, "outside_apps.read", {});
   expect(status, JSON.stringify(body)).toBe(200);
@@ -425,7 +385,6 @@ const onPage = (page: string) => ({
   filter: null,
 });
 
-/** The answer of the app, which is the answer of the page to the person. */
 async function sameAsPage(
   app: OutsideApp,
   person: Member,
@@ -440,7 +399,6 @@ async function sameAsPage(
   return answer.view;
 }
 
-/** Each closed word is in a read of Pantry, so its absence says something. */
 async function expectWordsInPantry(
   owner: Member,
   giftOrderId: string,
@@ -464,10 +422,8 @@ async function expectWordsInPantry(
     expect(inPantry, what).toContain(CLOSED_WORDS[what]);
 }
 
-/** Each tool of the app with each page: the question and what it gave. */
 async function sayEverything(
   app: OutsideApp,
-  /** Each tool that is not `page_read`, with an input. */
   inputs: Readonly<Record<string, Record<string, unknown>>>,
 ): Promise<readonly (readonly [string, string])[]> {
   const tools = await app.tools();
@@ -522,7 +478,6 @@ function pagesOf(schema: unknown): readonly string[] {
 
 const LIST_TOOLS = { jsonrpc: "2.0", id: 1, method: "tools/list" };
 
-/** The status of a call that brings this key to this address. */
 async function statusWith(
   accessToken: string,
   address: string,
@@ -543,7 +498,6 @@ async function statusWith(
   return response.status;
 }
 
-/** The same call again and again, for at most two minutes of the limit. */
 async function loopUntilStopped(app: OutsideApp): Promise<number> {
   let status = 0;
   for (let call = 0; call < 125 && status !== 429; call += 1)
@@ -551,7 +505,6 @@ async function loopUntilStopped(app: OutsideApp): Promise<number> {
   return status;
 }
 
-/** The person signs in at Google. Gives the address where Pantry sends them. */
 async function signInWithGoogle(
   browser: PersonBrowser,
   sentAway: Response,

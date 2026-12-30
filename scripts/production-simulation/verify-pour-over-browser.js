@@ -1,6 +1,3 @@
-// The pour-over brew in the production workspace: prepare, start, pause in
-// the second pour, save to the workspace, reload, reopen and continue to the
-// measured beverage. A second brew loses the kettle grip and shows the failure.
 async function verifyPourOverBrowser(page) {
   globalThis.pourOverArchive = new Map();
   await page.route(
@@ -32,8 +29,6 @@ async function verifyPourOverBrowser(page) {
     .or(page.locator('[data-pour-over-phase="pour-2"]'))
     .first()
     .waitFor({ timeout: 240000 });
-  // Pause immediately when pour 2 arrives so a screenshot does not let the
-  // worker advance out of the mid-brew window on slow CI runners.
   await page
     .getByRole("button", { name: "Pause production run", exact: true })
     .click();
@@ -65,8 +60,6 @@ async function verifyPourOverBrowser(page) {
     .getByLabel("Execution status", { exact: true })
     .textContent();
   await page.screenshot({ path: "pour-over-reopened.png" });
-  // Continue resumes execution at once, so the first reopened frame follows
-  // the pause. The engine journey compares the restored checkpoint exactly.
   if (
     reopened.step < paused.step ||
     Number(reopened.beverageG) < Number(paused.beverageG) ||
@@ -245,8 +238,6 @@ async function checkBrew(path) {
   };
 }
 
-// The fake answers the workspace run store's staged protocol: prepare the
-// exact candidate, upload each missing artifact, publish, then read back.
 async function pourOverArchiveRequest(route) {
   const request = route.request();
   const url = new URL(request.url());

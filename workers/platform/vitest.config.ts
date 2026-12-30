@@ -6,7 +6,6 @@ export default defineConfig({
   test: {
     exclude: ["tests/e2e/**", "**/node_modules/**", "**/.git/**"],
     globalSetup: ["tests/commerce-fixture-worker-setup.ts"],
-    // The library imports `cloudflare:workers`, so it needs the alias below.
     server: { deps: { inline: ["@cloudflare/workers-oauth-provider"] } },
   },
   resolve: {

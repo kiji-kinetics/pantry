@@ -7,11 +7,6 @@ import { isNonNegativeInteger, sha256Hex } from "@kiji-kinetics/std";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * A plain-text Slack message that a Portal chat agent drafted. It is never
- * posted by the agent: a person sends it, edits it or discards it from the
- * card in the conversation that holds its Case.
- */
 type SlackMessageProposalLifecycle =
   | "awaiting_approval"
   | "sending"
@@ -27,7 +22,6 @@ export type SlackMessageProposal = Readonly<{
   integrationAccountId: string;
   sessionId: string;
   turnId: string;
-  /** What the agent named, such as "#general", before a person chose. */
   channelHint: string | null;
   channelId: string | null;
   body: string;
@@ -43,10 +37,8 @@ export type SlackMessageProposal = Readonly<{
   expiresAt: number;
 }>;
 
-/** One connected channel that a draft may go to. */
 export type SlackChannelOption = Readonly<{
   channelId: string;
-  /** The channel name from the latest discovery, without "#"; null if unknown. */
   name: string | null;
 }>;
 
@@ -91,7 +83,6 @@ export function slackMessageBodyDigest(body: string): Promise<string> {
   return sha256Hex(body);
 }
 
-/** A channel ID as Slack issues it, such as C0123ABCD. */
 export function isSlackChannelId(value: string): boolean {
   return /^[CG][A-Z0-9]{6,20}$/u.test(value);
 }
@@ -145,8 +136,6 @@ export async function insertSlackMessageProposal(
       organisationId: input.scope.organisationId,
       proposalId: input.proposalId,
     });
-    // A repeated tool call with the same identity keeps the first draft, and
-    // only a draft with the same text counts as the same call.
     if (
       stored === null ||
       stored.caseId !== input.caseId ||
@@ -179,7 +168,6 @@ export async function readSlackMessageProposal(
   return row === null ? null : parseProposalRow(row);
 }
 
-/** The drafts of one Case, oldest first. A draft past its time is expired. */
 export async function listSlackMessageProposalsForCase(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -204,7 +192,6 @@ export async function listSlackMessageProposalsForCase(
   return proposals.reverse();
 }
 
-/** A waiting draft past its expiry reads as expired; the row changes on use. */
 export function withExpiry(
   proposal: SlackMessageProposal,
   now: number,
@@ -215,10 +202,6 @@ export function withExpiry(
     : proposal;
 }
 
-/**
- * Replaces the text or the channel of a draft that is not sent. The version
- * goes up, so a Send that was prepared for the old text is refused.
- */
 export async function editSlackMessageProposal(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -255,11 +238,6 @@ export async function editSlackMessageProposal(
 
 type ConflictError = Readonly<{ code: "slack_message_conflict" }>;
 
-/**
- * Claims a draft for one Send of an exact version and text. A draft whose
- * earlier Send failed or did not finish can be claimed again: the Slack
- * delivery is keyed by the proposal version, so it posts at most once.
- */
 export async function claimSlackMessageSend(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -308,8 +286,6 @@ export async function settleSlackMessageSend(
   }>,
 ): Promise<Result<SlackMessageProposal, StoreError | ConflictError>> {
   const sent = input.outcome.kind === "sent";
-  // Slack refused a final failure, so its delivery key is spent. The next
-  // Send of this draft gets a new version and with it a new key.
   const nextVersion =
     input.outcome.kind === "failed" && input.outcome.final
       ? input.version + 1
@@ -391,13 +367,6 @@ async function changeProposal(
   }
 }
 
-/**
- * The channels that the organisation connected in this Slack workspace. Only
- * these can receive a drafted message. The connection lives in the global
- * database; the account name and the channel names from the latest discovery
- * live in the Organisation's regional database. A channel without a known
- * name shows by its ID.
- */
 export async function readSlackChannelOptions(
   input: Readonly<{
     globalDatabase: GlobalDatabase;
@@ -464,7 +433,6 @@ export async function readSlackChannelOptions(
       .all<Record<string, unknown>>(),
   ]);
   if (account === null || typeof account.name !== "string") return null;
-  // The newest snapshot names a channel first; an older name never wins.
   const names = new Map<string, string>();
   for (const row of labels.results ?? []) {
     if (
@@ -485,7 +453,6 @@ export async function readSlackChannelOptions(
   };
 }
 
-/** The connected channel that a name or an ID from the agent points to. */
 export function matchSlackChannel(
   options: SlackChannelOptions,
   hint: string,

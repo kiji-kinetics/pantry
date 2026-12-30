@@ -12,16 +12,10 @@ import type { ClaudeConnectionState } from "./claude-connection";
 import { integrationsMessages } from "./integrations-messages";
 import type { IntegrationRailStatus } from "./integrations-page";
 
-/**
- * The text of the AI account: the names of the sources, their states, and the
- * words that the Claude, ChatGPT, TypeSafe and Slack answer setups share.
- */
 export const AI_ACCOUNT_MESSAGES = defineMessages({
   en: {
     aiAccount: "AI account",
-    /** The name of a model key in a list: "OpenAI API key". */
     apiKeyLabel: (provider: string) => `${provider} API key`,
-    /** A save button that names what it chooses: "Use ChatGPT". */
     use: (name: string) => `Use ${name}`,
     useKey: (provider: string) => `Use this ${provider} key`,
     inUse: "In use",
@@ -30,7 +24,6 @@ export const AI_ACCOUNT_MESSAGES = defineMessages({
     checking: (name: string) => `Checking ${name}`,
     providedByKiji: "Provided by Kiji",
     sourceConnected: (name: string) => `${name} connected`,
-    /** Follows a sentence, so it starts with its own space in English. */
     agentsWaitForSignIn: " Agents cannot work until you sign in.",
     agentsStop: "Agents stop until you sign in again.",
     signInLater: "You can sign in again later.",
@@ -56,19 +49,15 @@ export const AI_ACCOUNT_MESSAGES = defineMessages({
 
 export type AiAccountMessages = (typeof AI_ACCOUNT_MESSAGES)["en"];
 
-/** The AI account text in the Portal's language, for code outside a component. */
 function aiAccountMessages(): AiAccountMessages {
   return AI_ACCOUNT_MESSAGES[portalLanguage()];
 }
 
-/** The AI source that runs the agents of the Organisation. */
 export type AiSource = OrganisationInferenceSelection["kind"];
 
-/** The four equal providers shown on the AI account sheet. */
 export type AiProvider = "chatgpt" | "claude" | "gemini" | "kiji_ai";
 
 type AiSourcePresentation = Readonly<{
-  /** The account, or the provider of a model key. */
   name: string;
   tile: ProviderTileName;
 }>;
@@ -82,7 +71,6 @@ export const AI_SOURCES: Readonly<Record<AiSource, AiSourcePresentation>> = {
   organisation_google_api_key: { name: "Gemini", tile: "gemini" },
 };
 
-/** The provider card that owns a given inference source. */
 export function aiProviderOf(source: AiSource): AiProvider {
   switch (source) {
     case "codex_subscription":
@@ -100,7 +88,6 @@ export function aiProviderOf(source: AiSource): AiProvider {
   }
 }
 
-/** The source opened first when a person chooses one of the four provider cards. */
 export function aiProviderDefaultSource(
   provider: AiProvider,
   selected: AiSource,
@@ -120,7 +107,6 @@ export function aiProviderDefaultSource(
   }
 }
 
-/** The name of a source in the list: "ChatGPT", or "OpenAI API key". */
 export function aiSourceLabel(
   source: AiSource,
   messages: AiAccountMessages,
@@ -129,7 +115,6 @@ export function aiSourceLabel(
   return aiKeySource(source) === null ? name : messages.apiKeyLabel(name);
 }
 
-/** The save button of a source, which names the change that it makes. */
 export function aiSourceUse(
   source: AiSource,
   messages: AiAccountMessages,
@@ -142,9 +127,7 @@ export function aiSourceUse(
 
 export type AiKeySource = Readonly<{
   kind: ApiKeyInferenceSelectionKind;
-  /** The form field that `parseInferenceSelectionCommand` reads. */
   field: "openAiApiKey" | "anthropicApiKey" | "googleApiKey";
-  /** The company that bills the key. */
   provider: string;
 }>;
 
@@ -166,7 +149,6 @@ const AI_KEY_SOURCES: readonly AiKeySource[] = [
   },
 ];
 
-/** The key source of `kind`, or null for a source that has no key. */
 export function aiKeySource(kind: AiSource): AiKeySource | null {
   return AI_KEY_SOURCES.find((source) => source.kind === kind) ?? null;
 }
@@ -177,7 +159,6 @@ export type AiConnections = Readonly<{
   claude: ClaudeConnectionState;
 }>;
 
-/** Whether agents can work with a source, and if not, what it waits for. */
 export type AiSourceState =
   | "ready"
   | "not_connected"
@@ -200,7 +181,6 @@ export function aiSourceState(
     case "organisation_openai_api_key":
     case "organisation_anthropic_api_key":
     case "organisation_google_api_key":
-      // Pantry holds a model key only while its source is selected.
       return connections.selected === source ? "ready" : "not_connected";
     default:
       return assertNever(source, "Unexpected settings state");
@@ -211,7 +191,6 @@ function claudeState(state: ClaudeConnectionState): AiSourceState {
   if (state.kind === "loading") return "loading";
   if (state.kind === "failed") return "unavailable";
   const { connection, authorization } = state.view;
-  // A connected account works while the person signs in to it again.
   if (connection.kind === "connected") return "ready";
   if (
     authorization.kind === "authorizing" &&
@@ -230,7 +209,6 @@ function chatGptState(connection: OrganisationCodexConnection): AiSourceState {
     case "authorizing":
       return "signing_in";
     case "connected":
-      // OpenAI refuses the old sign-in, so that account does not work.
       return connection.signIn === "codex_device" ? "sign_in_again" : "ready";
     case "action_required":
       return "sign_in_again";
@@ -239,10 +217,6 @@ function chatGptState(connection: OrganisationCodexConnection): AiSourceState {
   }
 }
 
-/**
- * The one state of a source in the list. "In use" needs both: the source is
- * the saved one, and agents can work with it.
- */
 export function aiSourceStatus(
   source: AiSource,
   connections: AiConnections,
@@ -275,7 +249,6 @@ export function aiSourceStatus(
   }
 }
 
-/** The one status chip shown on each of the four equal provider cards. */
 export function aiProviderStatus(
   provider: AiProvider,
   connections: AiConnections,
@@ -297,7 +270,6 @@ export function aiProviderStatus(
   }
 }
 
-/** The state of the saved source, for its row in the catalogue. */
 export function aiAccountRailStatus(
   connections: AiConnections,
 ): IntegrationRailStatus {

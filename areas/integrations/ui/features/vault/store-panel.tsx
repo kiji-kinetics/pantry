@@ -19,14 +19,12 @@ import {
   type VaultMessages,
 } from "./vault-messages";
 
-/** The vaults that a token reaches, when the person must choose one. */
 export type OnePasswordVaultChoice = Readonly<{
   vaultId: string;
   title: string;
   itemCount: number;
 }>;
 
-/** One quiet line: where items live, and a way to change it. */
 export function StoreLine(props: {
   readonly store: VaultStoreView;
   readonly canManage: boolean;
@@ -61,7 +59,6 @@ export function StoreLine(props: {
   );
 }
 
-/** The drawer form that connects a 1Password service account. */
 export function ConnectForm(props: {
   readonly token: string;
   readonly vaults: readonly OnePasswordVaultChoice[] | null;
@@ -167,7 +164,6 @@ export function ConnectForm(props: {
   );
 }
 
-/** The connected store: move items, disconnect, and the store's history. */
 export function StoreDetails(props: {
   readonly store: Variant<VaultStoreView, "onepassword">;
   readonly items: readonly VaultItemView[];
@@ -244,7 +240,6 @@ export function StoreDetails(props: {
   );
 }
 
-/** The audit log of one item, or of the whole Vault. */
 export function History(props: {
   readonly organisationId: string;
   readonly transport: VaultTransport;

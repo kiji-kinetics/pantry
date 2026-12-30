@@ -1,15 +1,3 @@
-/**
- * The one writer of `connector_whatsapp_proposal.state` (Refactor 15,
- * refactor 13). Every move goes through `advanceWhatsAppProposal`, which
- * checks it against `WHATSAPP_REPLY_PROPOSAL_MACHINE` and writes it as a
- * compare-and-set on the state, the version and the send attempt that the
- * caller read. A move that finds the row changed is `stale`: the caller
- * reads the row again and decides, and never writes again blindly.
- *
- * The body is kept only while the version waits for approval or is being
- * sent. Every other state deletes it in the same statement that records the
- * move, so no path can leave a readable draft behind.
- */
 import {
   machineTransition,
   type MachineEvent,
@@ -34,14 +22,9 @@ type ProposalMachine = typeof WHATSAPP_REPLY_PROPOSAL_MACHINE;
 export type WhatsAppProposalState = MachineState<ProposalMachine>;
 type WhatsAppProposalEvent = MachineEvent<ProposalMachine>;
 
-/**
- * A `sending` attempt that has not settled in this time stopped with its
- * Connector: the call to Meta times out after 20 seconds.
- */
 export const WHATSAPP_SEND_ATTEMPT_LEASE_MS =
   WHATSAPP_REPLY_PROPOSAL_MACHINE.states.sending.exit.afterMs;
 
-/** The fields of a stored version that a move compares. */
 type WhatsAppProposalClaim = Readonly<{
   proposalId: string;
   version: number;
@@ -49,7 +32,6 @@ type WhatsAppProposalClaim = Readonly<{
   sendAttemptId: string | null;
 }>;
 
-/** The data that each event writes besides the state. */
 type WhatsAppProposalMove<Event extends WhatsAppProposalEvent> =
   Event extends "claim"
     ? Readonly<{ event: Event; attemptId: string; approvedBodyDigest: string }>
@@ -58,16 +40,13 @@ type WhatsAppProposalMove<Event extends WhatsAppProposalEvent> =
       : Readonly<{ event: Event }>;
 
 type WhatsAppProposalMoveError =
-  | "whatsapp_proposal_transition_invalid"
-  /** The row changed since the caller read it; read it again and decide. */
-  | "whatsapp_proposal_transition_stale";
+  "whatsapp_proposal_transition_invalid" | "whatsapp_proposal_transition_stale";
 
 const BODY_STATES: ReadonlySet<WhatsAppProposalState> = new Set([
   "awaiting_approval",
   "sending",
 ]);
 
-/** Writes one move of a stored version, checked against its machine. */
 export function advanceWhatsAppProposal<Event extends WhatsAppProposalEvent>(
   sql: SqlStorage,
   from: WhatsAppProposalClaim,
@@ -77,8 +56,6 @@ export function advanceWhatsAppProposal<Event extends WhatsAppProposalEvent>(
     ? []
     : [MachineGuardChecks<ProposalMachine, Event>]
 ): Result<WhatsAppProposalState, WhatsAppProposalMoveError> {
-  // The signature types the checks for `Event`; the machine reads them by
-  // name, and a missing check refuses the move.
   const checks = guards[0] as never;
   const allowed = machineTransition(
     WHATSAPP_REPLY_PROPOSAL_MACHINE,
@@ -111,11 +88,6 @@ export function advanceWhatsAppProposal<Event extends WhatsAppProposalEvent>(
     : { ok: false, error: "whatsapp_proposal_transition_stale" };
 }
 
-/**
- * Stores a new version that waits for approval. The older versions of the
- * same proposal that still wait are superseded first; a version that is
- * being sent keeps its attempt.
- */
 export function insertWhatsAppProposal(
   sql: SqlStorage,
   input: Readonly<{
@@ -200,14 +172,6 @@ const PROPOSAL_COLUMNS = [
   "updated_at",
 ] as const;
 
-/**
- * Version 1 is the table that the Connector created before Refactor 15. It
- * held an attempt as `approved`, with the attempt's life only in memory.
- * Version 2 stores the attempt as `sending` with its id. An `approved` row
- * belongs to an attempt that stopped with the release, so it becomes a
- * `sending` row of the attempt `refactor_15_recovery`, and the alarm fences
- * it as `send_indeterminate` when its lease has passed.
- */
 const PROPOSAL_SCHEMA_PLAN: SchemaMigrationPlan = {
   key: "connector_whatsapp_proposal",
   currentVersion: 2,

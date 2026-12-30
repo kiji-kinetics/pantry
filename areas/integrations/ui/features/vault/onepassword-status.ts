@@ -8,12 +8,6 @@ import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { vaultStorePath } from "@kiji-kinetics/control/portal/control-paths";
 import { integrationsMessages } from "../integrations/integrations-messages";
 
-/**
- * The 1Password card's status on Integrations (Plan 79). It reads where the
- * Vault keeps its items from Pantry alone, so a page visit never calls
- * 1Password. The card's panel, which lists items and talks to 1Password,
- * loads only when someone opens the card.
- */
 export type OnePasswordStatusState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed" }>

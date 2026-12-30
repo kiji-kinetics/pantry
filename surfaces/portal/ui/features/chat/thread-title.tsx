@@ -17,7 +17,6 @@ export function ThreadTitle({
 function measureTitle(viewport: HTMLSpanElement): void {
   const text = viewport.firstElementChild;
   if (!(text instanceof HTMLElement)) return;
-  // A sidebar row gives the viewport a left padding that the title slides into.
   const inset = parseFloat(getComputedStyle(viewport).paddingInlineStart) || 0;
   const overflow = Math.max(0, text.scrollWidth + inset - viewport.clientWidth);
   viewport.dataset.overflow = String(overflow > 0);

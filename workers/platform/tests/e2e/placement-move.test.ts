@@ -1,8 +1,3 @@
-// Refactor 15, refactor 5: one placement move machine for restore and
-// relocation. Each journey drives the operator's admin routes and ends with
-// the outcome that the operator sees: an Organisation that has an active
-// placement again, a relocation that completes with a receipt for the Actor
-// that it left out, and a freeze that the 15-minute run no longer refuses.
 import { env, exports } from "cloudflare:workers";
 import {
   createExecutionContext,
@@ -71,8 +66,6 @@ async function restoreAbandonJourney({ task }: TestContext): Promise<void> {
     now: Date.now(),
   });
   if (!manifest.ok) throw new Error(manifest.error.code);
-  // The cell loses its Actor registry; the retained exports are the
-  // recovery point, as in the existing restore journeys.
   await env.DB.prepare(
     "DELETE FROM state_object_relocation_item WHERE relocation_id = ?",
   )
@@ -89,7 +82,6 @@ async function restoreAbandonJourney({ task }: TestContext): Promise<void> {
     now: Date.now(),
   });
   if (!restore.ok) throw new Error(restore.error.code);
-  // A relocation cannot start while the restore holds the placement.
   const competing = await relocationRequest({
     command: "start",
     organisationId: ORGANISATION_ID,
@@ -100,7 +92,6 @@ async function restoreAbandonJourney({ task }: TestContext): Promise<void> {
     error: { code: "placement_move_open" },
   });
 
-  // Fault after the start checked the exports: one archive copy is damaged.
   const damagedKey = manifest.value.objects[0]?.exportRef.key;
   if (damagedKey === undefined) throw new Error("Empty restore manifest");
   const archived = await env.ARCHIVE.get(damagedKey);
@@ -116,7 +107,6 @@ async function restoreAbandonJourney({ task }: TestContext): Promise<void> {
   expect(["importing", "quarantined"]).toContain(
     stoppedRestore.inspection.restore.status,
   );
-  // The source is frozen and the target reserved: no placement is active.
   expect(
     await OrganisationExecutionScope.resolve(env, ORGANISATION_ID),
   ).toMatchObject({ ok: false });
@@ -142,7 +132,6 @@ async function restoreAbandonJourney({ task }: TestContext): Promise<void> {
     abandonment.recovery.targetPlacementEpoch,
   );
   expect(recovered.placement.placementCellId).toBe("e2e");
-  // A repeat abandon changes nothing.
   const repeated = await restoreRequest({
     command: "abandon",
     restoreId: restore.value.restoreId,
@@ -153,8 +142,6 @@ async function restoreAbandonJourney({ task }: TestContext): Promise<void> {
       .placementEpoch,
   ).toBe(recovered.placement.placementEpoch);
 
-  // The archive is repaired, and the operator restores again from the same
-  // retained exports on top of the recovered placement.
   await env.ARCHIVE.put(damagedKey, archivedBytes);
   const retry = await restoreRequest({
     command: "start",
@@ -186,8 +173,6 @@ async function restoreAbandonJourney({ task }: TestContext): Promise<void> {
     now: Date.now(),
   });
 
-  // The first relocation's source copy is cleaned: the abandoned restore and
-  // the moves after it no longer hold the cleanup.
   const waived = await relocationRequest({
     command: "waive_retention",
     relocationId: relocation.value.relocationId,
@@ -233,7 +218,6 @@ async function quarantinedActorJourney({ task }: TestContext): Promise<void> {
     sessionId: movedId,
     now: Date.now(),
   });
-  // An Actor whose activation conflicted is quarantined in the registry.
   const quarantinedId = sessionIdentity("session_quarantined_before_move");
   const reserved = await reserveActor({
     db: fixtureDatabase(),
@@ -314,7 +298,6 @@ async function quarantinedActorJourney({ task }: TestContext): Promise<void> {
   expect(targetEntries.map(entryIdentity)).not.toContain(
     `session:${quarantinedId}`,
   );
-  // The quarantined entry stays at the source epoch, as the receipt says.
   expect(
     (await placementEntries(source.placement.placementEpoch)).find(
       (entry) => entry.registryId === reserved.value.registryId,
@@ -357,8 +340,6 @@ async function staleReservationJourney({ task }: TestContext): Promise<void> {
       relocation: { relocationId: string };
     }
   ).relocation.relocationId;
-  // A request stopped after it reserved this Actor and before it activated
-  // it. The reservation holds the source's freeze.
   const staleId = sessionIdentity("session_stale_reservation");
   const reserved = await reserveActor({
     db: fixtureDatabase(),
@@ -378,7 +359,6 @@ async function staleReservationJourney({ task }: TestContext): Promise<void> {
     error: { code: "organisation_placement_move_conflict" },
   });
 
-  // The 15-minute run, one period after the reservation.
   const scheduledTime = Date.now() + 16 * 60_000;
   const context = createExecutionContext();
   gateway.scheduled(

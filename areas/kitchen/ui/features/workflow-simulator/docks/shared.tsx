@@ -128,12 +128,10 @@ export function DockHeader(props: {
   );
 }
 
-/** The schedule of the shift as applied, before an experiment. */
 export function normalSchedule(shift: SimulatorShift): Run {
   return shift.kind === "sample" ? shift.normal : shift.normal.schedule;
 }
 
-/** The schedule of the shift for the normal run or the oven outage. */
 export function scheduleForVariant(
   shift: SimulatorShift,
   variant: "normal" | "outage",

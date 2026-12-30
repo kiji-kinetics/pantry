@@ -11,14 +11,6 @@ import {
   type WorkspacePageDescriptor,
 } from "./route";
 
-/*
- * The names of the pages, the sidebar entries and their groups in each
- * language (Plan 101). English stays in `route.ts`, because the routes, the
- * agent's screen context and the public docs read it. This file gives the
- * Japanese for each key: a new page or entry without Japanese stops the build.
- * Brand names (Pantry, Gantry, Vault, Jev, Brain) stay as they are.
- */
-
 type PageText = Readonly<{
   navigationLabel: string;
   title: string;
@@ -229,7 +221,6 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
   },
 };
 
-/** The second pages of a record: the packing slip of an order. */
 const JAPANESE_RESOURCE_VIEWS: Readonly<
   Record<ResourceView, Readonly<{ title: string; description: string }>>
 > = {
@@ -273,7 +264,6 @@ const JAPANESE_SECTIONS: Readonly<Record<NavigationSectionId, string>> = {
   workspace: "ワークスペース",
 };
 
-/** The tab label, the title and the description of a page. */
 export function workspacePageText(
   page: PortalPage,
   language: Language,
@@ -287,11 +277,6 @@ export function workspacePageText(
   };
 }
 
-/**
- * The head of a page: its title, and its description unless the page shows
- * its title alone. A page that shows one record has the record's head, and a
- * second page of a record, such as a packing slip, has its own.
- */
 export function workspacePageHeader(
   descriptor: WorkspacePageDescriptor,
   resourceId: string | null,
@@ -346,7 +331,6 @@ export function workspaceSectionLabel(
   return language === "ja" ? JAPANESE_SECTIONS[section.id] : section.label;
 }
 
-/** The name of a surface area, such as Kitchen: where a chat took place. */
 export function workspaceAreaLabel(
   area: WorkspaceNavigationGroupName,
   language: Language,

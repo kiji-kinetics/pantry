@@ -1,6 +1,3 @@
-// Plan 98: a page that draws its own checkout, in Chromium and WebKit. The
-// frame holds only the fields of the provider, and the page gets the methods,
-// each next step, each status and each error, and never a card or a token.
 import { expect, it } from "vitest";
 
 import { buyerCheckout, notifyKomoju, readPayment } from "../checkout-desk.ts";
@@ -53,7 +50,6 @@ async function ready(page: Page): Promise<unknown> {
   return page.evaluate(() => (window as unknown as { ready: unknown }).ready);
 }
 
-/** Waits for the last event of a kind, and forgets what came before it. */
 async function next(page: Page, kind: string): Promise<Event> {
   let found: Event | undefined;
   await until(
@@ -74,7 +70,6 @@ async function next(page: Page, kind: string): Promise<Event> {
   return found;
 }
 
-/** Waits until the page heard this status. */
 async function status(page: Page, wanted: string): Promise<void> {
   for (;;) if ((await next(page, "status")).status === wanted) return;
 }
@@ -99,11 +94,9 @@ inEachBrowser("a checkout that the page draws", (browser) => {
           { method: "konbini", fields: ["konbiniStore", "email"] },
         ]),
       });
-      // Nothing is drawn but the provider's fields, and nothing is at KOMOJU.
       expect(cafe.komoju.posts("/sessions")).toBe(0);
       const frame = frameOf(page);
       expect(await frame.getByRole("button", { name: /Pay/u }).count()).toBe(0);
-      // A press with no method.
       await act(page);
       expect(await next(page, "error")).toEqual({
         kind: "error",
@@ -120,13 +113,11 @@ inEachBrowser("a checkout that the page draws", (browser) => {
         message: "KOMOJU declined the card.",
       });
       await card.fill(CARD.good);
-      // Two presses pay one time.
       await act(page);
       await act(page);
       expect(await result(page)).toMatchObject({ kind: "paid" });
       expect(cafe.komoju.posts("/sessions")).toBe(1);
       expect((await sales(cafe)).orders).toHaveLength(1);
-      // What comes after the end does nothing.
       await act(page, "konbini");
       await page.waitForTimeout(300);
       expect(cafe.komoju.posts("/payments")).toBe(0);
@@ -145,7 +136,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
     try {
       const mio = await buyerCheckout(cafe, "mio", 1, later(cafe, 5 * DAY));
       await pay(page, mio, {}, "headless");
-      // A select before the checkout is read, as a page with one method does.
       await act(page, "konbini", { konbiniStore: "lawson" });
       await ready(page);
       expect(cafe.komoju.posts("/payments")).toBe(0);
@@ -172,7 +162,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       await status(page, "pending");
       expect(await resultNow(page)).toBeNull();
 
-      // Another store is another voucher, and the first one ends.
       await act(page, "konbini", { konbiniStore: "family_mart", email });
       expect(cafe.komoju.payment("pay_fake_1").status).toBe("authorized");
       await act(page);
@@ -181,7 +170,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       ]);
       expect(cafe.komoju.payment("pay_fake_1").status).toBe("cancelled");
 
-      // The card replaces the voucher only at a press. The next one submits.
       await act(page, "card");
       await page.waitForTimeout(300);
       expect(cafe.komoju.payment("pay_fake_2").status).toBe("authorized");
@@ -221,7 +209,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       expect(await notifyKomoju(cafe, "pay_fake_1")).toBe(200);
       expect(await result(page)).toMatchObject({ kind: "paid" });
 
-      // The app refuses: the page hears it, and another method pays.
       await openPage(page);
       const tae = await buyerCheckout(cafe, "tae", 1, pickup);
       await pay(page, tae, {}, "headless");
@@ -237,7 +224,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       await act(page);
       expect(await result(page)).toMatchObject({ kind: "paid" });
 
-      // A page that goes away while a payment waits gets "pending".
       await openPage(page);
       const uno = await buyerCheckout(cafe, "uno", 1, pickup);
       await pay(page, uno, {}, "headless");
@@ -255,7 +241,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       expect((await readPayment(cafe, uno)).state).toBe("paying");
       expectClean(shop);
 
-      // A method that is too late for the pickup, and a quote that ends.
       await openPage(page);
       const soon = await buyerCheckout(cafe, "soon", 1);
       await pay(page, soon, {}, "headless");
@@ -268,7 +253,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       cafe.advance(20 * 60_000);
       expect(await result(page)).toEqual({ kind: "failed", reason: "expired" });
 
-      // A checkout that is over when the page opens it has no methods.
       await openPage(page);
       await pay(page, soon, {}, "headless");
       expect(await result(page)).toEqual({ kind: "failed", reason: "expired" });
@@ -291,8 +275,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
       await aya.refresh(3);
       await act(page, "card");
       await act(page);
-      // The page gets the order and one error, and then the fields that are
-      // for the order that it draws now. Its press was for the old one.
       const card = frameOf(page).getByLabel("Card number");
       await card.waitFor();
       expect(
@@ -313,7 +295,6 @@ inEachBrowser("a checkout that the page draws", (browser) => {
           amount: { amountMinor: 3_960, currency: "JPY" },
         }),
       ]);
-      // What is unmounted does not come back.
       const refused = await page.evaluate(() => {
         const { mounted } = window as unknown as {
           mounted: { unmount(): void; mountCardFrame(element: Element): void };

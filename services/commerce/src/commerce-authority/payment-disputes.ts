@@ -72,18 +72,12 @@ export function resolvePaymentDisputeCorrelation(
   }
   const history = commandHistory(resources);
   const order = history.order(checkout.lifecycle.orderId);
-  // A card-present sale can be disputed too, so correlation resolves the
-  // Checkout from whichever channel placed the Order.
   if (
     order === undefined ||
     orderOriginCheckoutId(order.origin) !== command.checkoutId
   ) {
     return rejectedPaymentDisputeCorrelation("checkoutId");
   }
-  // Gift cards and store credit that paid part of the order are payments
-  // of their own, and so are later payments: a balance checkout's card or a
-  // manual payment, each with its order change. The checkout's card payment
-  // is the one other payment.
   const storedValuePayments = new Set(
     (checkout.lifecycle.quote.storedValue?.tenders ?? []).map((tender) =>
       storedValuePaymentId(order.id, tender.accountId),
@@ -111,7 +105,6 @@ export function resolvePaymentDisputeCorrelation(
   if (
     !sameMoney(paymentAttempt.binding.amount, payment.amount) ||
     !sameMoney(amountDue(checkout.lifecycle.quote), payment.amount) ||
-    // An edit or an exchange changes the order's total after its checkout.
     (listOrderChanges(database, command.merchantId, order.id).length === 0 &&
       !sameMoney(order.totals.total, checkout.lifecycle.quote.totals.total))
   ) {
@@ -209,7 +202,6 @@ export function buildObservedPaymentDispute(
   }
 }
 
-/** The dispute machine's event for the state that the provider reports. */
 function disputeEvent(
   state: PaymentDispute["lifecycle"]["state"],
 ): CommerceMachineEvent<"payment_dispute"> {

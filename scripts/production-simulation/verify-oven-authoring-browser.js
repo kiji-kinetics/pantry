@@ -30,7 +30,6 @@ async function verifyOvenAuthoringBrowser(page) {
   await author
     .getByRole("textbox", { name: "Oven route note", exact: true })
     .fill("Baker 2 waits for batch A to reach the oven rack.");
-  // A task cannot wait for its own downstream loading operation.
   await author
     .getByText("Additional task prerequisites (0)", { exact: true })
     .click();
@@ -133,14 +132,9 @@ async function verifyOvenAuthoringBrowser(page) {
   };
 }
 
-// Refactor 18, step 6: a production scenario copy saves and opens through the
-// session's typed actions. The journey holds the save, edits the draft during
-// it, and checks that the edit stays and is reported as newer. The copy then
-// opens with the draft it saved.
 async function verifyScenarioCopy(page, fixtureUrl, organisationId) {
   const name = "Step 6 scenario copy";
   await mountAuthorPage(page, organisationId);
-  // A scenario copy saves from a loaded procedure.
   await loadAuthorProcedure(page);
   await openAuthorProduction(page);
   await editInputs(page);
@@ -153,8 +147,6 @@ async function verifyScenarioCopy(page, fixtureUrl, organisationId) {
     name: "Save or open workspace scenario",
     exact: true,
   });
-  // The saved draft differs from the default in tray A1. A name edit clears
-  // the preview, so the name comes first.
   await saveRegion.getByLabel("Scenario name", { exact: true }).fill(name);
   await robot("A").click();
   const savedA = await robot("A").isChecked();
@@ -191,7 +183,6 @@ async function verifyScenarioCopy(page, fixtureUrl, organisationId) {
   };
   if (!during.saving || during.previewEnabled)
     throw new Error(`A save must hold the session: ${JSON.stringify(during)}`);
-  // A draft edit during the save.
   await robot("B").click();
   const editedB = await robot("B").isChecked();
   release();
@@ -214,7 +205,6 @@ async function verifyScenarioCopy(page, fixtureUrl, organisationId) {
       `The save must end and keep the newer draft: ${JSON.stringify(afterSave)}`,
     );
 
-  // The copy opens with the draft that it saved.
   await mountAuthorPage(page, organisationId);
   await openAuthorProduction(page);
   await editInputs(page);
@@ -256,7 +246,6 @@ async function verifyScenarioCopy(page, fixtureUrl, organisationId) {
     throw new Error("The UI must create exactly one scenario copy.");
   return { during, afterSave, opened, scenarioId: copies[0].id };
 }
-// Loads the fixture's saved Financier procedure.
 async function loadAuthorProcedure(page) {
   await openScenarios(page);
   await page
@@ -271,7 +260,6 @@ async function loadAuthorProcedure(page) {
     .filter({ hasText: "Procedure loaded" })
     .waitFor();
 }
-// Reloads the preview and mounts the workspace on the fixture's Organisation.
 async function mountAuthorPage(page, organisationId) {
   await page.reload();
   await page.addScriptTag({
@@ -318,7 +306,6 @@ async function mountAuthorWorkspace(organisationId) {
     ),
   );
 }
-// Installed separately so the fixture uses a standalone transport function.
 async function authorMutation(path, body) {
   const response = await fetch(path, {
     method: "POST",

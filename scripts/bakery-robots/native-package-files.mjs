@@ -1,9 +1,3 @@
-// The model files that a packaged native runner reads: the asset list of the
-// robot cells and the manifests of the gantry and two-arm workcells, with
-// each file that they name except the Three.js visuals, and each file of a
-// component pack, from which the runner composes a workcell. The native package
-// (package-native.mjs) and the image of the simulation job server
-// (scripts/production-simulation/build-simulation-server.mjs) hold these files.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,10 +8,8 @@ const MANIFESTS = [
   "assets/bakery-mujoco/overhead-workcell/manifest.json",
 ];
 
-/** The pinned manifest of the component packs (Plan 107, Phase 5). */
 const COMPONENT_PACKS = "crates/bakery-native/component-packs.json";
 
-/** Each file of a native package, as a path from the repository root. */
 export function nativePackageFiles(root) {
   const files = new Set(MANIFESTS);
   for (const [index, manifest] of MANIFESTS.entries())

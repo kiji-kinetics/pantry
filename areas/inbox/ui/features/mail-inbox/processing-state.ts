@@ -24,10 +24,6 @@ export function mailProcessingView(
   }
 }
 
-/**
- * The page's notice. A read or an update in progress has none: the header's
- * busy mark shows it without moving the list.
- */
 export function processingNotice(state: MailProcessingState): string {
   switch (state.kind) {
     case "loading":

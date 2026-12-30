@@ -23,10 +23,6 @@ export function canonicalFact(
   return parsed;
 }
 
-/**
- * A turn the platform stops before the model replies still ends with the
- * notice its user receives, so the accepted history has a completed boundary.
- */
 export function canonicalStopNotice(
   text: string,
   model: string,

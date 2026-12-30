@@ -324,7 +324,6 @@ export async function chatOperations(
     const operation = registry.find(decision.operation);
     if (operation === null) return [];
     const { role } = reader.membership;
-    const { refusalCode } = decision;
     return [
       {
         ...pendingOperation(operation, decision),
@@ -342,7 +341,9 @@ export async function chatOperations(
           mayDecide(decision, reader.membership) &&
           roleReaches(role, operation.authority.role),
         refusal:
-          refusalCode === null ? null : refusalWords(operation, refusalCode),
+          decision.state === "refused"
+            ? refusalWords(operation, decision.refusalCode)
+            : null,
       },
     ];
   });
@@ -409,7 +410,7 @@ function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
 
 function operationResponse<Bindings>(
   operation: Operation<Bindings>,
-  answer: AllowAnswer,
+  answer: GateAnswer | AllowAnswer,
 ): Response {
   switch (answer.kind) {
     case "done":

@@ -2,16 +2,10 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/**
- * The words that several screens of the Integrations area share: the common
- * words of the Portal (`COMMON_MESSAGES`), the state of a connection and the
- * common actions. Each screen keeps its other text in its own catalogue.
- */
 export const INTEGRATIONS_MESSAGES = defineMessages({
   en: {
     ...COMMON_MESSAGES.en,
     connect: "Connect",
-    /** The button of an app whose sign-in opens in a popup. */
     connectApp: (app: string) => `Connect ${app}`,
     connectAppInPopup: (app: string) => `Connect ${app} in a popup`,
     connectAnotherAccount: (app: string) => `Connect another ${app} account`,
@@ -25,7 +19,6 @@ export const INTEGRATIONS_MESSAGES = defineMessages({
     finishSetup: "Finish setup",
     adminsOnly: "Admins only",
     loading: "Loading",
-    /** The tag of the default account beside another account of its app. */
     defaultAccount: "Default",
     reconnect: "Reconnect",
     disconnect: "Disconnect",
@@ -76,15 +69,10 @@ export const INTEGRATIONS_MESSAGES = defineMessages({
 
 export type IntegrationsMessages = (typeof INTEGRATIONS_MESSAGES)["en"];
 
-/** The shared words in the Portal's language, for code outside a component. */
 export function integrationsMessages(): IntegrationsMessages {
   return INTEGRATIONS_MESSAGES[portalLanguage()];
 }
 
-/**
- * A name before a Japanese particle: a name that ends in a Latin letter or a
- * figure gets a space ("Slack を接続"), a name in Japanese gets none.
- */
 export function nameBeforeParticle(name: string): string {
   return /[A-Za-z0-9)]$/u.test(name) ? `${name} ` : name;
 }

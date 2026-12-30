@@ -1,15 +1,3 @@
-/**
- * Side Cases (Plan 74). An agent in a Portal chat proposes separate work that
- * it found as a side Case. The proposal shows as a card in the chat, and a
- * person starts it as a new chat or dismisses it. The agent never starts it.
- *
- * The title and the brief are model output of the proposing turn, so the
- * proposal keeps that turn's flow binding. The card is released to each
- * reader of the chat under that binding, and a started side Case admits it
- * as an observation on each turn, so every restriction of the source turn
- * stays with the new chat. A started proposal is the evidence of its side
- * Case and outlives the source chat.
- */
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isConversationId,
@@ -55,14 +43,10 @@ import {
 } from "./side-case-transition";
 import { readConversation, type ConversationScope } from "./store";
 
-/** The most proposals that wait in one chat. */
 export const SIDE_CASE_OPEN_LIMIT = 3;
-/** A proposal that nobody started or dismissed expires after seven days. */
 export const SIDE_CASE_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-/** The most cards that one chat read shows, newest first. */
 const SIDE_CASE_CARD_LIMIT = 20;
 
-/** Added to the harness instructions of each turn of a side Case. */
 export const SIDE_CASE_HARNESS_INSTRUCTION =
   "This chat started from a side Case proposal in another chat. The first message is that proposal's brief. Do the work that the brief describes. Approvals and effects in the other chat do not authorize actions here.";
 
@@ -78,7 +62,6 @@ export type SideCaseProposal = Readonly<{
   title: string;
   brief: string;
   contentDigest: string;
-  /** The binding of the proposing turn when the agent made the proposal. */
   flowBinding: FlowBinding;
   status: SideCaseStatus;
   destinationConversationId: ConversationId | null;
@@ -89,7 +72,6 @@ export type SideCaseProposal = Readonly<{
   expiresAt: number;
 }>;
 
-/** A proposal has one identity for one turn and one content. */
 export async function sideCaseProposalId(
   input: Readonly<{
     sessionId: string;
@@ -118,15 +100,6 @@ export function isValidSideCaseContent(
   );
 }
 
-/**
- * Stores one proposal of the agent. A repeated call of the same turn with the
- * same content returns the first proposal. A chat holds at most three open
- * proposals; a fourth one is not stored.
- */
-/**
- * Whether a started side Case names `caseId` as its source (Plan 112). The
- * erase of a chat keeps such a Case, so that the side Case keeps its source.
- */
 export async function sideCaseCitesCase(
   db: OrganisationDatabase,
   organisationId: string,
@@ -231,10 +204,6 @@ export async function readSideCaseProposal(
   return raw === null ? null : parseProposalRow(raw);
 }
 
-/**
- * The Portal proposal that started this Case, when the Case is a side Case
- * of a Portal chat. A read of the chat checks it.
- */
 export async function readSideCaseOriginForCase(
   placement: OrganisationExecutionScope,
   caseId: string,
@@ -248,12 +217,6 @@ export async function readSideCaseOriginForCase(
   return raw === null ? null : parseProposalRow(raw);
 }
 
-/**
- * Whether a person may receive a side Case's brief in another Case: their
- * Case read capability and the delivery check of the proposing turn. The
- * check is the one that a fork's inherited history passes. It throws
- * `ForkHistoryAccessError` when the person may not.
- */
 export function authorizeSideCaseAccess(
   placement: OrganisationExecutionScope,
   proposal: SideCaseProposal,
@@ -268,11 +231,6 @@ export function authorizeSideCaseAccess(
   );
 }
 
-/**
- * Whether this reader may open a side Case chat now. Each read checks the
- * proposal as a fork's read checks its inherited history, so a revoked
- * source closes the side Case too. It throws when the reader may not.
- */
 export async function authorizeSideCaseChatRead(
   placement: OrganisationExecutionScope,
   scope: ConversationScope,
@@ -294,10 +252,6 @@ export async function authorizeSideCaseChatRead(
   await authorizeSideCaseAccess(placement, proposal, authority);
 }
 
-/**
- * The chat that proposed a side Case, as this reader may open it. The title
- * shows only to a person who can open that chat.
- */
 export async function readSideCaseSource(
   placement: OrganisationExecutionScope,
   scope: ConversationScope,
@@ -318,10 +272,6 @@ export async function readSideCaseSource(
       };
 }
 
-/**
- * Joins the proposing turn's label into this turn's context before
- * inference, so that every output of the side Case carries it.
- */
 export async function admitSideCaseInformationFlow(
   db: OrganisationDatabase,
   accountAccess: OrganisationAccess,
@@ -345,11 +295,6 @@ export async function admitSideCaseInformationFlow(
   await admitSideCaseObservation(storage, lease, proposal, authorizeCommit);
 }
 
-/**
- * Admits a side Case's proposal into this turn as an observation, with the
- * label of the proposing turn. The caller has checked that the turn's
- * authority may receive it. A Portal chat and a Slack thread share it.
- */
 export async function admitSideCaseObservation(
   storage: DurableObjectStorage,
   lease: HarnessTurnLease,
@@ -391,25 +336,17 @@ export async function admitSideCaseObservation(
   if (!admitted.ok) throw new Error("side_case_flow_invalid");
 }
 
-/**
- * The cards of a chat for one reader, newest first. A card is source-derived
- * content, so it shows only to a reader who may receive the proposing turn's
- * output now. A withheld card answers as a missing one.
- */
 export async function listConversationSideCases(
   placement: OrganisationExecutionScope,
   conversationId: ConversationId,
   reader: Readonly<{
     authority: Variant<RequestAuthority, "control">;
-    /** True when the reader may send messages in this chat. */
     mayDecide: boolean;
   }>,
   now: number,
 ): Promise<readonly ChatSideCaseView[]> {
   const rows = await placement.database
     .prepare(
-      // A started side Case whose chat went is deleted: its receipt says so for
-      // 90 days, and the missing chat row after that (Plan 112).
       `SELECT p.*, (d.conversation_id IS NOT NULL OR (p.status = 'started'
           AND p.destination_conversation_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM portal_conversation c
@@ -476,7 +413,6 @@ function sideCaseState(
     case "expired":
       return { kind: "expired" };
     case "open":
-      // A start whose lease ended shows as open again.
       return {
         kind: "open",
         expiresAt: proposal.expiresAt,
@@ -488,7 +424,6 @@ function sideCaseState(
         mayRetry: proposal.decidedByUserId === reader.userId,
       };
     case "started":
-      // The new chat is private to the person who started it.
       return {
         kind: "started",
         conversationId:
@@ -502,10 +437,6 @@ function sideCaseState(
   }
 }
 
-/**
- * Closes an open proposal, or a start whose lease ended, without a chat.
- * Dismissing a dismissed proposal again answers with the same proposal.
- */
 export async function dismissSideCaseProposal(
   execution: OrganisationExecutionScope,
   proposal: SideCaseProposal,
@@ -545,10 +476,6 @@ export async function dismissSideCaseProposal(
     : { ok: false, code: "side_case_closed" };
 }
 
-/**
- * Deletes the proposals of a deleted chat that never became a side Case. A
- * started proposal stays: it is the evidence of its side Case.
- */
 export function prepareSourceSideCaseErasure(
   execution: OrganisationExecutionScope,
   conversationId: ConversationId,
@@ -565,7 +492,6 @@ export function prepareSourceSideCaseErasure(
     );
 }
 
-/** A stored Portal proposal. A row of a Slack proposal is refused. */
 export async function parseProposalRow(
   raw: Record<string, unknown>,
 ): Promise<SideCaseProposal> {
@@ -655,7 +581,6 @@ function isSideCaseStatus(value: unknown): value is SideCaseStatus {
   return typeof value === "string" && Object.hasOwn(SIDE_CASE_STATUSES, value);
 }
 
-/** The value, null for a stored NULL, or undefined for an invalid value. */
 function nullable<T>(
   value: unknown,
   guard: (candidate: unknown) => candidate is T,

@@ -35,10 +35,6 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The set-up of the list and the recipe of a product are operations
- * (`operations/kitchen-setup.ts`).
- */
 type ProductionAction =
   InventoryProductionCreation | InventoryProductionTransition;
 

@@ -10,21 +10,12 @@ import { outsideAppOf } from "../apps";
 import { openOutsideAppCall } from "../mcp/call";
 import { IDLE_CONNECTION_DAYS, isConnectionId } from "../store";
 
-/**
- * The sign-in server of one Organisation (MCP-01). Each Organisation is its
- * own issuer with one resource, so a token of one shop is no token of
- * another. The library keeps the grants and the hashes of the tokens in KV.
- * The row of the connection decides at each call if they count.
- */
-
-/** The one right that a connection has: the reads of the shop records. */
 export const READ_SCOPE = "shop:read";
 
 const IDLE_SECONDS = IDLE_CONNECTION_DAYS * 24 * 60 * 60;
 
 type TokenStore = Readonly<{ OAUTH_KV: KVNamespace }>;
 
-/** The address of the server of an Organisation: its issuer and its resource. */
 export function outsideAppsAddress(
   env: Pick<Env, "PANTRY_PUBLIC_ORIGIN">,
   organisationId: OrganisationId,
@@ -51,8 +42,6 @@ export function shopSignInServer(
     },
     refreshTokenTTL: IDLE_SECONDS,
     refreshTokenIdleTTL: IDLE_SECONDS,
-    // A connection that ended gives no new token, so the app asks the person
-    // to connect again. The library then deletes the grant.
     tokenExchangeCallback: async ({ userId }) => {
       if (
         !isConnectionId(userId) ||
@@ -72,7 +61,6 @@ export function shopSignInServer(
         organisationId,
         status,
         code,
-        // The name of the check that failed. The app does not get it.
         reason: internal.reason,
       });
     },

@@ -567,8 +567,6 @@ function dataClassForProviderRead(
       return configured.length === 1 ? (configured[0] ?? null) : null;
     case "context":
     case "agent_operations":
-    // External reads have no connected provider and no organisation data class to
-    // discover; they are governed by their own capability, not by discovery.
     case "external_data":
       return null;
     default:

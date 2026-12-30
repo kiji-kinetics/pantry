@@ -163,7 +163,6 @@ export function ovenOperation(
   throw new Error("Select a physical loading, retrieval, or racking task.");
 }
 
-/** Checks a disposable observation independently of the durable pack reader. */
 export async function readOvenLiveFrame(
   scene: PersistentPhysicsScene,
   view: Exclude<PhysicsView, { kind: "unavailable" }>,
@@ -311,7 +310,6 @@ async function readOvenCellFrame(
   }
   if (!isNonNegativeInteger(motion.step) || view.at !== time.at)
     throw new Error("Invalid handoff clock.");
-  // Endpoints stay separate. A renderer must never interpolate across a handoff.
   const before = parsePersistentPhysicsMotion(scene, [motion.before]);
   const after = parsePersistentPhysicsMotion(scene, [motion.after]);
   if (before.endStep !== motion.step || after.endStep !== motion.step)

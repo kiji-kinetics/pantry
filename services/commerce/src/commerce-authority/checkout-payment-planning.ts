@@ -73,10 +73,6 @@ import type { ManualTender } from "../payments/manual-tender.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * Places a quoted online checkout that gift cards and store credit pay in
- * full; the buyer's route builds it, so it is not a public command.
- */
 export type PlaceCommerceStoredValueCheckoutV1 = Readonly<{
   schemaVersion: "commerce.place-stored-value-checkout.v1";
   merchantId: string;
@@ -87,14 +83,12 @@ export type PlaceCommerceStoredValueCheckoutV1 = Readonly<{
   checkoutRevision: number;
   quoteDigest: string;
   orderId: string;
-  /** The first stored-value payment, as `storedValuePaymentId` names it. */
   paymentId: string;
   fulfillmentId: string;
   buyer: CommerceBuyerV1;
   placement: PlaceCommercePaidCheckoutV1["placement"];
 }>;
 
-/** A command that places a checkout whose amount due is paid. */
 export type PaidPlacementCommand =
   | PlaceCommercePaidCheckoutV1
   | PlaceCommerceStoredValueCheckoutV1
@@ -131,22 +125,14 @@ type CheckoutPaymentCapturePlanResult =
 
 type CheckoutPlacementCommon = Readonly<{
   checkout: Checkout;
-  /** None when stored value or a manual tender paid the whole total. */
   paymentAttempt: CheckoutPaymentAttempt | undefined;
   order: CommerceOrderV1;
-  /**
-   * The card payment, the manual payment, or the first stored-value payment
-   * when neither.
-   */
   payment: CommercePaymentV1;
-  /** The order's other payments: one for each further stored-value tender. */
   storedValuePayments: readonly CommercePaymentV1[];
-  /** The cash or bank transfer behind `payment`, when staff took it. */
   manualTender: ManualTender | undefined;
   allocations: readonly InventoryAllocation[];
 }>;
 
-/** What pays the amount due of a placed checkout, besides stored value. */
 type PlacementTender =
   | Readonly<{ kind: "card"; paymentAttempt: CheckoutPaymentAttempt }>
   | Readonly<{ kind: "stored_value" }>
@@ -166,7 +152,6 @@ export type CheckoutPlacementPlan = CheckoutPlacementCommon &
         change?: never;
       }>
     | Readonly<{
-        /** A balance checkout adds its payment to an existing order. */
         kind: "balance";
         previousOrderRevision: number;
         change: CommerceOrderPaymentChangeV1;
@@ -197,11 +182,9 @@ export type CheckoutPaymentResolutionPlan =
       paymentAttempt: CheckoutPaymentAttempt;
     }>
   | Readonly<{
-      /** A declined payment, or a payment that the buyer ended. */
       kind: "ended";
       checkout: Checkout;
       paymentAttempt: CheckoutPaymentAttempt;
-      /** What a checkout that ends gives back; none when it is quoted again. */
       allocations: readonly InventoryAllocation[];
       positions: readonly CommerceInventoryPositionV1[];
     }>;
@@ -283,10 +266,6 @@ export function planCheckoutPaymentStart(
     };
   }
   const quote = checkout.lifecycle.quote;
-  // A buyer pays the price that the catalog still offers. A quote from before
-  // an offer change, or from before titles were frozen, must be refreshed.
-  // A balance quote from before the order changed, for example by a payment
-  // that staff recorded, pays nothing any more.
   if (
     quote.lines.some(
       (line) =>
@@ -294,8 +273,6 @@ export function planCheckoutPaymentStart(
         (line.source.kind === "order_balance" &&
           currentOrderRevision(line.source.orderId) !==
             line.source.orderRevision) ||
-        // A staff price does not follow the offer, so only catalog-priced
-        // lines must still match the current offer.
         (line.priceOverride === undefined &&
           line.source.kind !== "order_balance" &&
           currentOfferRevision(line.source.offerId) !==
@@ -310,7 +287,6 @@ export function planCheckoutPaymentStart(
       },
     };
   }
-  // Gift cards and store credit that pay everything leave the card nothing.
   if (amountDue(quote).amountMinor === 0) {
     return {
       kind: "rejected",
@@ -320,7 +296,6 @@ export function planCheckoutPaymentStart(
       },
     };
   }
-  // An online payment names its method; the binding must take it.
   const method =
     command.schemaVersion === "commerce.begin-checkout-payment.v1"
       ? (command.method ?? "card")
@@ -380,7 +355,6 @@ export function planCheckoutPaymentStart(
 export function existingPlacementResource(
   command: PlacementCommand,
   resources: CommerceResourcesV1,
-  /** A balance payment joins an order that exists; only its payment is new. */
   balance: boolean,
 ): CommerceMutationErrorV1 | undefined {
   const history = commandHistory(resources);
@@ -459,8 +433,6 @@ export function planCheckoutPaymentCapture(
     record.from.quote.quoteDigest !== command.quoteDigest ||
     record.from.quote.quoteDigest !== checkoutQuoteDigest(record.from.quote) ||
     paymentAttempt.binding.checkoutId !== command.checkoutId ||
-    // Money that arrived is taken while the attempt is open, also before
-    // its `reconcileAfter`: a konbini voucher can be paid days early.
     !checkoutPaymentBindingMatchesQuote(paymentAttempt, record.from.quote)
   ) {
     return {
@@ -542,7 +514,6 @@ export function planPaidCheckoutPlacement(
   });
 }
 
-/** Places a quoted checkout that gift cards and store credit pay in full. */
 export function planStoredValueCheckoutPlacement(
   database: CommerceDatabase,
   command: PlaceCommerceStoredValueCheckoutV1,
@@ -627,10 +598,6 @@ export function planStoredValueCheckoutPlacement(
   });
 }
 
-/**
- * Places a quoted `point_of_sale` counter checkout paid in cash, recording the
- * tendered cash and exact change due as one idempotent transaction.
- */
 export function planCounterCashPlacement(
   database: CommerceDatabase,
   command: RecordCommerceCounterCashPaymentV1,
@@ -758,9 +725,6 @@ export function planCounterCashPlacement(
   );
 }
 
-// The order, its payments, fulfilment and stock of a checkout that is paid:
-// by a captured card payment or a manual tender for what was due, and by each
-// stored-value tender of its quote.
 function planOrderPlacement(
   database: CommerceDatabase,
   command: PlacementCommand,
@@ -769,8 +733,6 @@ function planOrderPlacement(
 ): CheckoutPlacementPlanResult {
   const paymentAttempt = paid.kind === "card" ? paid.paymentAttempt : undefined;
   const quote = checkout.lifecycle.quote;
-  // The sales channel comes from whichever policy the Checkout was accepted
-  // under: an online storefront, or the counter's own published configuration.
   const salesChannelId = placementSalesChannelId(
     database,
     command.merchantId,
@@ -792,8 +754,6 @@ function planOrderPlacement(
     }
     if (line.source.kind !== "catalog" && line.source.kind !== "food_service")
       return placementRejected("checkout.line.source");
-    // The order copies the quote, never the live catalog, so an edit between
-    // quote and placement cannot change what the buyer agreed to.
     if (line.title === undefined)
       return placementRejected("checkout.line.title");
     const orderLineId = orderLineIdFor(command.orderId, line.checkoutLineId);
@@ -954,8 +914,6 @@ function planOrderPlacement(
       },
     };
   }
-  // Shipping placement is online-only: it needs the storefront's origin
-  // location. A counter sale is pickup and never reaches here.
   const shippingStorefront =
     checkout.source.kind === "online"
       ? readStorefront(
@@ -1013,8 +971,6 @@ function planOrderPlacement(
   };
 }
 
-// A captured balance checkout pays part of an order that already exists. The
-// order gains the payment and one revision; no stock or fulfilment changes.
 function planBalancePlacement(
   command: PlaceCommercePaidCheckoutV1,
   checkout: Checkout,
@@ -1176,13 +1132,6 @@ type OpenPaymentAttemptLifecycle = Extract<
   Readonly<{ state: "pending" | "processing" | "indeterminate" }>
 >;
 
-/**
- * The `answer_time_valid` guard of the payment attempt machine, for every
- * answer but a capture. A pending attempt takes an answer from its creation
- * on; a slow or lost answer is read again only after its `reconcileAfter`. A
- * new slow answer must not move a pending attempt's next read before the
- * request.
- */
 function providerAnswerTimeValid(
   lifecycle: OpenPaymentAttemptLifecycle,
   requestedAt: string,
@@ -1339,10 +1288,6 @@ function allocateOrderLineTaxes(
   );
 }
 
-/**
- * Splits an order's tax over its lines in proportion to each line amount. The
- * units left by rounding go to the lines with the largest remainders.
- */
 export function allocateTaxAcrossLines(
   lines: readonly Readonly<{ id: string; amountMinor: number }>[],
   expectedSubtotal: number,
@@ -1502,7 +1447,6 @@ function allocationTransferRejected(field: string): AllocationTransferResult {
   };
 }
 
-/** The resolution that a provider answer other than a capture records. */
 export function providerResolutionOutcome(
   provider: Exclude<
     CommercePaymentCaptureResultV1,
@@ -1542,8 +1486,6 @@ export function planCheckoutPaymentResolution(
       "Payment resolution revision validation did not preserve resources",
     );
   }
-  // The buyer pays another way: the same checkout is quoted again, with its
-  // holds, while its quote lasts. A later end is as a declined payment's.
   const requoted =
     command.outcome.kind === "cancelled" &&
     timestampBefore(command.requestedAt, checkout.lifecycle.quote.expiresAt);
@@ -1568,8 +1510,6 @@ export function planCheckoutPaymentResolution(
     paymentAttempt.binding.checkoutId !== command.checkoutId ||
     paymentAttempt.binding.quoteDigest !== command.quoteDigest ||
     !checkoutPaymentBindingMatchesQuote(paymentAttempt, settle.from.quote) ||
-    // The provider has ended the payment already, so the end is taken at any
-    // time, as a capture is.
     (command.outcome.kind !== "cancelled" &&
       !providerAnswerTimeValid(
         answer.from,
@@ -1667,7 +1607,6 @@ function checkoutPaymentBindingMatchesQuote(
   );
 }
 
-// KOMOJU, Square and GMO take only the account currency.
 function paymentBindingMatchesQuote(
   paymentBinding: Readonly<{ account: Readonly<{ currency: string }> }>,
   quote: CheckoutQuoteSnapshot,
@@ -1801,7 +1740,6 @@ function declinedPaymentAttempt(
   });
 }
 
-/** The event of the payment attempt machine that each outcome is. */
 const PAYMENT_ATTEMPT_EVENTS = {
   processing: "report_processing",
   indeterminate: "report_indeterminate",
@@ -1809,11 +1747,6 @@ const PAYMENT_ATTEMPT_EVENTS = {
   cancelled: "cancel",
 } as const;
 
-/**
- * The same quote under the checkout's next revision, so that the payment that
- * ended and the next one never bind the same quote. Its holds, its prices and
- * its end stay.
- */
 function requotedCheckout(checkout: Checkout): Checkout {
   const { quoteDigest: _ended, ...quote } = checkout.lifecycle.quote;
   const next = { ...quote, checkoutRevision: checkout.revision + 1 };
@@ -1940,21 +1873,6 @@ function releaseRejected(field: string): CheckoutAllocationReleaseResult {
   return { kind: "rejected", error: checkoutRelationshipError(field) };
 }
 
-/**
- * Build the Order origin from the Checkout that produced it.
- *
- * This is the TypeScript mirror of `CheckoutSource::order_origin` in
- * `packages/commerce-contracts/src/commerce/point_of_sale.rs`, which is the spec. It is
- * exhaustive on purpose: a point-of-sale Checkout must never place an `online`
- * Order just because that was the only literal available.
- */
-/**
- * The sales channel an accepted Checkout places under.
- *
- * A counter sale reads the exact POS configuration revision it pinned, not
- * whatever is published now, so republishing the counter policy cannot move an
- * Order that was already rung up.
- */
 function placementSalesChannelId(
   database: CommerceDatabase,
   merchantId: string,
@@ -2003,11 +1921,7 @@ function placementOrderOrigin(
         salesChannelId,
         locationId: checkout.source.pantryLocationId,
         checkoutId: checkout.checkoutId,
-        // The terminal that actually took the money, read off the payment
-        // binding rather than restated by the caller.
         terminalId: placementTerminalId(paymentAttempt),
-        // Pantry's own receipt identity. The provider's printed slip is
-        // presentation; this is the commercial record.
         receiptNumber: orderId,
       };
     default:
@@ -2023,8 +1937,6 @@ function placementTerminalId(
   }
   const binding = paymentAttempt.binding.paymentBinding;
   if (binding.provider === "square_terminal") {
-    // The Square Point of Sale app takes the money on whichever iPad is
-    // signed in to the location; Commerce names no device for it.
     return binding.transport === "server_terminal" ? binding.deviceId : null;
   }
   if (binding.provider === "gmo_stera") {
@@ -2035,11 +1947,6 @@ function placementTerminalId(
   );
 }
 
-/**
- * The method of a payment that an online checkout took (Plan 98): what the
- * buyer chose, or a card for an attempt from before methods. A card reader
- * at the counter has none.
- */
 function onlinePaymentMethod(
   attempt: CheckoutPaymentAttempt,
 ): Readonly<{ method?: CommercePaymentMethodV1 }> {

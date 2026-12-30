@@ -287,7 +287,6 @@ tests became 302 files and 1,732 tests. This pass looked for what that sweep lef
 | -------------------------------------- | ----: | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `agent-session-persistence.test.ts`    |     3 | Agent session storage starts fresh, accepts current data and refuses an unknown future schema.                  | Keep: the only check of an authorization, money or data outcome |
 | `capability-catalogue.test.ts`         |     5 | The capability catalogue refuses duplicate keys and resources without a provider.                               | Keep: the only check of an authorization, money or data outcome |
-| `counter-register-integration.test.ts` |     1 | Payment terminal enrollments and LAN gateway assignments store correctly in the D1 schema and its patch script. | Keep: the only check of an authorization, money or data outcome |
 | `d1-schema.test.ts`                    |     3 | D1 schema enforces closed scope and grant payloads and seeds a Slack manifest that matches the adapter.         | Keep: the only check of an authorization, money or data outcome |
 | `d1-split-statements.test.ts`          |     4 | The combined test schema and statements name tables of the right deployed D1 database.                          | Keep: the only check of an authorization, money or data outcome |
 

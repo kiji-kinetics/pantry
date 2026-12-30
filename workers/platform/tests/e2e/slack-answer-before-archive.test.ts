@@ -35,13 +35,6 @@ import {
   acceptSlack,
 } from "./slack-journey-support";
 
-/**
- * A turn completes when its checkpoint is in the Session's own storage. The
- * archive write follows the answer, and the next turn restores from the
- * Session's copy. These journeys stop and fail the archive write, refuse the
- * archive read, and remove or damage the Session's copy, and show what the
- * user and the next turn see.
- */
 const ROOT_PROMPT = "open the delivery thread";
 const REPLY_TS = "1787500100.000002";
 const REPLY_PROMPT = "what did I ask first";
@@ -54,7 +47,6 @@ const ANSWERS = [
 ];
 
 type Recorded = {
-  /** Turn starts, model requests, Slack posts and archive writes, in order. */
   readonly timeline: string[];
   readonly modelBodies: string[];
   readonly delivered: Record<string, string>[];
@@ -64,9 +56,7 @@ type Publication = {
   readonly lifecycle: string;
   readonly stream: string;
   readonly publication: string;
-  /** The turn of the latest checkpoint. */
   readonly latestTurn: string;
-  /** The turns whose checkpoint payload the Session keeps. */
   readonly retainedTurns: readonly string[];
   readonly retainedBytes: number;
   readonly objectKeys: readonly string[];
@@ -80,15 +70,11 @@ type ArchiveWrite = (
 type ArchiveRead = (read: () => Promise<unknown>) => Promise<unknown>;
 
 type Archive = {
-  /** What a checkpoint write to the archive does. */
   write: ArchiveWrite;
-  /** What a read of a checkpoint's archive object does. */
   read: ArchiveRead;
   started: number;
   finished: number;
-  /** The checkpoint objects that a Session asked the archive for. */
   readonly reads: string[];
-  /** The Session's state when a stopping write stopped it. */
   stoppedAt: Publication | null;
 };
 
@@ -135,8 +121,6 @@ async function stoppedSessionJourney(test: TestContext): Promise<void> {
     });
   archive.write = passThrough;
 
-  // The answer was posted before the Session stopped. Nothing posts it
-  // again, and no model call repeats.
   const connector = await connectorOf(fixture.connectorId);
   await expect
     .poll(caseWorkAfterAlarm.bind(null, connector), {
@@ -151,8 +135,6 @@ async function stoppedSessionJourney(test: TestContext): Promise<void> {
   expect(stopped.publication).toBe("upload_pending");
   expect(await archivedKeys(stopped.objectKeys)).toEqual([]);
 
-  // The stopped Session lost its alarm, so the next turn publishes the
-  // checkpoint itself before it restores it.
   await acceptReply("Ev55E_ARCHIVE_STOP_REPLY");
   await expect
     .poll(countOf.bind(null, recorded.delivered), { timeout: 30_000 })
@@ -197,7 +179,6 @@ async function failedArchiveWriteJourney(test: TestContext): Promise<void> {
     thread_ts: ROOT_TS,
     text: ANSWERS[0],
   });
-  // The turn settles as a completed turn, with its checkpoint unpublished.
   const connector = await connectorOf(fixture.connectorId);
   await expect
     .poll(caseWorkCount.bind(null, connector), { timeout: 15_000 })
@@ -213,7 +194,6 @@ async function failedArchiveWriteJourney(test: TestContext): Promise<void> {
   expect(archive.started).toBeGreaterThan(0);
   expect(archive.finished).toBe(0);
 
-  // The archive returns. The Session's alarm publishes the checkpoint.
   archive.write = passThrough;
   await expect
     .poll(publicationAfterAlarm.bind(null, session.stub), {
@@ -245,11 +225,6 @@ async function failedArchiveWriteJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * Three turns in one thread. The archive takes each checkpoint write and
- * refuses each checkpoint read, so a reply is answered only if its turn
- * restores from the Session's own copy.
- */
 async function localRestoreJourney(test: TestContext): Promise<void> {
   const fixture = await installSlackActorFixture();
   const recorded = observeProviders();
@@ -287,8 +262,6 @@ async function localRestoreJourney(test: TestContext): Promise<void> {
   expect(recorded.modelBodies[2]).toContain(ANSWERS[1]);
   expect(third.retainedTurns).toEqual([third.latestTurn]);
 
-  // No turn asked the archive for a checkpoint. The archive still holds each
-  // one: it is the long-term copy.
   expect(archive.reads).toEqual([]);
   expect(archive.finished).toBe(3);
   expect(third.objectKeys).toHaveLength(3);
@@ -306,12 +279,6 @@ async function localRestoreJourney(test: TestContext): Promise<void> {
   });
 }
 
-/**
- * A relocation exports the Session's tables and copies its archive objects.
- * The payload copy is neither: the target Session starts without one, reads
- * the archive for its first restore, and keeps a copy from then on. A Session
- * with a damaged copy must not use it, and reads the archive again.
- */
 async function relocatedSessionJourney(test: TestContext): Promise<void> {
   const fixture = await installSlackActorFixture();
   const recorded = observeProviders();
@@ -379,7 +346,6 @@ async function relocatedSessionJourney(test: TestContext): Promise<void> {
   });
   expect(recorded.modelBodies[2]).toContain(REPLY_PROMPT);
   expect(recorded.modelBodies[2]).toContain(ANSWERS[1]);
-  // The restore read the second turn's checkpoint from the archive.
   const damagedCopyReads = archive.reads.slice(readsBeforeDamagedReply);
   expect([...first.objectKeys, ...damagedCopyReads].toSorted()).toEqual(
     second.objectKeys.toSorted(),
@@ -400,7 +366,6 @@ async function relocatedSessionJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** Start a move of the organisation to another placement, and freeze it. */
 async function freezePlacement() {
   const target = parseOrganisationPlacementMoveTarget({
     kind: "affinity",
@@ -442,10 +407,6 @@ async function freezePlacement() {
   return started.value.relocationId;
 }
 
-/**
- * Wait until the thread has this many answers, the Connector has settled the
- * turn and the Session has published its checkpoint.
- */
 async function settledTurn(
   recorded: Recorded,
   connector: Awaited<ReturnType<typeof connectorOf>>,
@@ -471,19 +432,12 @@ async function publicationOf(
   return (await runInDurableObject(session, readPublication)).publication;
 }
 
-/** Replace the kept payload with bytes of the same length. */
 function damageRetainedPayload(_actor: unknown, state: DurableObjectState) {
   state.storage.sql.exec(
     "UPDATE session_harness_checkpoint_payload SET payload = zeroblob(length(payload))",
   );
 }
 
-/**
- * Route every checkpoint write of a Session through `archive.write`, and
- * every checkpoint read through `archive.read`. The Session's archive binding
- * is wrapped when a turn starts and when the Session accepts a checkpoint,
- * which is before it reads or writes one.
- */
 function interceptCheckpointArchive(
   test: TestContext,
   recorded: Recorded,
@@ -509,9 +463,6 @@ function interceptCheckpointArchive(
       recorded.timeline.push(`turn start ${turnStarts(recorded) + 1}`);
       return start.apply(this, args);
     };
-  // A Session that wakes with no new turn reads its tools in its
-  // constructor, before it reads the archive. The wrap is on the Actor, so
-  // the modules of the Session see the same archive.
   const prototype = SessionDO.prototype as unknown as {
     sessionTools: (this: SessionDO) => unknown;
   };
@@ -617,11 +568,6 @@ async function refuseRead(): Promise<unknown> {
   throw new Error("The archive refuses the read");
 }
 
-/**
- * Stop the Session when its answer is in Slack and the archive holds no
- * checkpoint. The alarm is removed first, so only the next message wakes the
- * Session.
- */
 async function stopAfterPost(
   archive: Archive,
   recorded: Recorded,
@@ -692,10 +638,6 @@ function turnIdOf(row: { turn_id: string }): string {
   return row.turn_id;
 }
 
-/**
- * Run the Session's alarm if it holds one, then read whether its checkpoint is
- * published. The caller polls this outcome.
- */
 async function publicationAfterAlarm(
   session: Awaited<ReturnType<typeof threadSession>>["stub"],
 ): Promise<string> {
@@ -703,7 +645,6 @@ async function publicationAfterAlarm(
   return (await runInDurableObject(session, readPublication)).publication;
 }
 
-/** The keys of this list that the archive holds. */
 async function archivedKeys(keys: readonly string[]): Promise<string[]> {
   const archived: string[] = [];
   for (const key of keys) {
@@ -776,7 +717,6 @@ async function connectorOf(connectorId: string, placementEpoch = 1) {
   return actorStub(env.CONNECTOR, entry.physicalObjectName, entry.placement);
 }
 
-/** The thread's one Session. */
 async function threadSession(placementEpoch = 1) {
   const entry = (await registryEntries(placementEpoch)).find(
     function isSession(candidate) {
@@ -790,7 +730,6 @@ async function threadSession(placementEpoch = 1) {
   };
 }
 
-/** The number of Slack messages the Connector has not settled. */
 function caseWorkCount(
   connector: Awaited<ReturnType<typeof connectorOf>>,
 ): Promise<number> {
@@ -803,10 +742,6 @@ function countCaseWork(_actor: unknown, ctx: DurableObjectState): number {
     .one().n;
 }
 
-/**
- * Run the Connector's alarm if it holds one; it claims a retry once it is due.
- * The caller polls the outcome.
- */
 async function caseWorkAfterAlarm(
   connector: Awaited<ReturnType<typeof connectorOf>>,
 ): Promise<number> {

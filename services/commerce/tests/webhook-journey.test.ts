@@ -1,11 +1,3 @@
-// Plan 76A step 4B: three endpoints subscribe to order events. One is
-// healthy, one fails for an hour and then recovers, one never recovers. The
-// healthy and the recovered endpoints each get every matching event once,
-// with valid signatures; the feed returns the same events to any cursor; the
-// endpoint that fails for 48 hours becomes `failing` and gets no more posts.
-// A fourth endpoint gets each captured payment, naming its payment attempt.
-// Set WEBHOOK_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
-// for byte for the same commit.
 import { createHmac } from "node:crypto";
 
 import {
@@ -53,7 +45,6 @@ type Received = Readonly<{
   resources: readonly string[];
 }>;
 
-/** Fake endpoints: they only record posts and answer with a status. */
 class Endpoints implements WebhookSender {
   readonly posts = new Map<string, Received[]>();
   readonly secrets = new Map<string, string>();
@@ -107,7 +98,6 @@ async function deliverOrderWebhooks(): Promise<void> {
     const staff = new HookStaff(admin);
     await staff.createTea();
 
-    // A webhook may only post to a public HTTPS address.
     for (const url of ["https://10.0.0.5/hook", "https://localhost/hook"])
       expect(await staff.subscribe(`private_${url.length}`, url, ORDER_TOPICS))
         .toMatchObject(rejectedWith({ field: "webhookSubscription.url" }));
@@ -121,12 +111,9 @@ async function deliverOrderWebhooks(): Promise<void> {
       endpoints.secrets.set(url, secret);
     }
     const start = (await required(admin.readEvents(merchantId))).nextCursor;
-    // Beta is down for the first hour; gamma never comes back.
     endpoints.downUntil.set(BETA, clock + HOUR);
     endpoints.downUntil.set(GAMMA, Number.MAX_SAFE_INTEGER);
 
-    // In that hour: Mio orders and staff edit the order; Kai orders three
-    // tins, keeps one, and staff refund the difference.
     const mio = await Buyer.start(buyer, "mio");
     const mioOrder = await mio.buyLines([catalogLine("variant_tea_small_sencha")]);
     clock += 10 * MINUTE;
@@ -149,7 +136,6 @@ async function deliverOrderWebhooks(): Promise<void> {
       outcome: "applied",
     });
 
-    // The alarm runs every five minutes for three hours.
     for (let step = 0; step < 36; step += 1) {
       clock += 5 * MINUTE;
       await backend.dispatchWebhooks();
@@ -166,7 +152,6 @@ async function deliverOrderWebhooks(): Promise<void> {
         "refund.succeeded",
       ]),
     );
-    // Any page size returns the same events in the same order.
     expect((await readAll(admin, start, 50)).map((event) => event.eventId)).toEqual(
       feed.map((event) => event.eventId),
     );
@@ -178,7 +163,6 @@ async function deliverOrderWebhooks(): Promise<void> {
       );
       expect(delivered.every((post) => post.signed)).toBe(true);
     }
-    // Delta got each captured payment once, naming its payment attempt.
     const captured = feed.filter((event) => event.kind === "payment.captured");
     expect(captured).toHaveLength(2);
     expect(
@@ -190,7 +174,6 @@ async function deliverOrderWebhooks(): Promise<void> {
       ]),
     );
     expect(endpoints.delivered(DELTA).every((post) => post.signed)).toBe(true);
-    // Beta was refused at first and got everything once it recovered.
     const betaFailures = (endpoints.posts.get(BETA) ?? []).filter(
       (post) => post.status === 503,
     );
@@ -201,7 +184,6 @@ async function deliverOrderWebhooks(): Promise<void> {
         .every((post) => Date.parse(post.at) >= Date.parse(NOW) + HOUR),
     ).toBe(true);
 
-    // Gamma keeps failing; after 48 hours it is `failing` and gets no posts.
     for (let hour = 0; hour < 49; hour += 1) {
       clock += HOUR;
       await backend.dispatchWebhooks();

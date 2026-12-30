@@ -39,7 +39,6 @@ function rejectsStaleProfileMutation(): void {
       configuration: profileConfiguration("pickup_only"),
       updatedAt: UPDATED_AT,
     });
-    // A storefront cannot take a draft that nobody has published.
     expect(
       fixture.service.activate({
         merchantId: "merchant_cafe",

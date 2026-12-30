@@ -35,9 +35,7 @@ export type SupplierCreationError = Readonly<{
     | typeof INVOICE_REGISTRATION_NUMBER_INVALID
     | "purchasing_inactive"
     | "command_rejected"
-    /** A read failed before the first command: nothing changed. */
     | "unavailable"
-    /** The engine did not answer a command: the directory may hold a part. */
     | "commerce_unconfirmed";
   detail: string | null;
 }>;
@@ -57,7 +55,6 @@ type SupplierCreationClient = Pick<
 export function parseSupplierCreation(
   body: Readonly<Record<string, unknown>>,
 ): Result<SupplierCreation, SupplierCreationError> {
-  // The T-number is the one field that a request may leave out.
   const { invoiceRegistrationNumber: rawNumber, ...value } = body;
   const invoiceRegistrationNumber =
     normalizeInvoiceRegistrationNumber(rawNumber);
@@ -141,7 +138,6 @@ export function parseSupplierCreation(
 export type SupplierRegistrationError =
   | SupplierCreationError
   | Readonly<{
-      /** After the directory holds the supplier: a repeat finishes the rest. */
       code: "email_operational_contact_sync_failed" | "commerce_scope_mismatch";
       detail?: never;
     }>;
@@ -151,12 +147,6 @@ type SupplierRegistration = Readonly<{
   reconciliation: CommercePurchasingReconcileResponse;
 }>;
 
-/**
- * Adds one supplier: the directory record, its email contact and the
- * purchasing work that it opens. The operation `supplier.create` runs it for
- * the Suppliers page and for the agent (FND-12), and asks for the read of the
- * engine's feed after it.
- */
 export async function registerSupplier(
   input: Readonly<{
     client: SupplierCreationClient &
@@ -233,7 +223,6 @@ export async function createSupplier(
     supplier: SupplierCreation;
   }>,
 ): Promise<Result<SupplierCreationResult, SupplierCreationError>> {
-  // A T-number needs the current directory; a shop with the first one gets it.
   const directory = await ensurePurchasingList({
     client: input.client,
     organisationId: input.organisationId,

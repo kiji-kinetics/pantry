@@ -24,9 +24,6 @@ import type {
 } from "./types.ts";
 import { BuyerPlacementStage } from "./placement-stage.ts";
 
-/**
- * Stage 8 of a buyer checkout: the reconciliation of a payment with the provider.
- */
 export abstract class BuyerReconcileStage extends BuyerPlacementStage {
   async reconcileBuyerCheckoutPayment(
     input: Readonly<{
@@ -49,7 +46,6 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       input.claims.merchantId,
       input.checkoutId,
     );
-    // A balance checkout pays an order that exists, so it names that order.
     const balance =
       checkout === undefined ? undefined : balanceCheckoutOrder(checkout);
     const orderId = balance?.orderId ?? `order_${identityDigest}`;
@@ -118,8 +114,6 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       priorResult !== undefined &&
       priorResult.state !== "declined" &&
       Date.parse(this.options.now()) < Date.parse(priorResult.reconcileAfter);
-    // A due payment waits longer than its buyer should, so the buyer can ask
-    // at any time. Only a final answer counts before then.
     const asksEarly =
       waits &&
       paymentAttempt !== undefined &&
@@ -201,8 +195,6 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
       });
       let provider = await read();
       if (provider.kind === "declined") {
-        // The stock goes back, so nobody may pay it any more: another page can
-        // have its card fields open.
         const ended = await this.endForSure(
           input.claims.merchantId,
           paymentAttempt,
@@ -254,7 +246,6 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
           input.claims.merchantId,
           paymentAttemptId,
         )?.revision !== paymentAttempt.revision;
-      // Another check of the same payment recorded its answer first.
       if (
         meanwhile !== undefined &&
         movedMeanwhile &&
@@ -347,7 +338,6 @@ export abstract class BuyerReconcileStage extends BuyerPlacementStage {
         capturedAt: provider.capturedAt,
       });
       if (recorded.outcome === "rejected") {
-        // The payment ended while the provider took the money.
         if (paymentAttempt.lifecycle.state === "declined")
           await this.keepLateMoney(
             input.claims.merchantId,

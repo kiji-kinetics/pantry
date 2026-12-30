@@ -1,6 +1,3 @@
-/* The grant form: in the page-level dialog and in a system's drawer. The
-   fields are one flat column: a label above each choice, no step numbers. */
-
 .access35-grant-dialog {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

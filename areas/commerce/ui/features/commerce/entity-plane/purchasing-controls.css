@@ -1,7 +1,3 @@
-/* The Add supplier drawer: the fields of a shop form (shop-form.css), and the
-   items that the supplier supplies as one framed list of rows. */
-
-/* The minimum order amount and its unit share one field. */
 .commerce-supplier-minimum {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

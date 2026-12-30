@@ -24,7 +24,6 @@ class TestSqlCursor<Row extends TestRow> {
     return this.rows.length;
   }
 
-  /** The rows that a write changed, as workerd reports them. */
   get rowsWritten(): number {
     return this.written;
   }

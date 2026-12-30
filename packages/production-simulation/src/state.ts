@@ -47,21 +47,10 @@ import type {
 import type { MaterialQuantity } from "./quantity.ts";
 import type { Interval, LogicalTime, StepCount } from "./time.ts";
 
-/**
- * The records one run owns. Hosts hold this state and pass it to the engine;
- * views read projections of it and can never change it.
- */
-
-/**
- * `runId` is production ancestry. `executionId` is one writer: a fresh-host
- * continuation receives a new one and records what it continued from.
- */
 export type ExecutionIdentity = Readonly<{
   runId: RunId;
   executionId: ExecutionId;
-  /** The one host session that may command this execution. */
   hostSession: HostSessionId;
-  /** The approved bundle its physics runs through; null without a cell. */
   bundle: Sha256Hex | null;
   parent: Readonly<{
     snapshot: SnapshotId;
@@ -69,10 +58,6 @@ export type ExecutionIdentity = Readonly<{
   }> | null;
 }>;
 
-/**
- * `time` is the latest timestamp the engine has fully processed. Pause,
- * resume and recovery use that boundary; other commands use the next tick.
- */
 export type RunPosition = Readonly<{
   time: LogicalTime;
   eventSequence: number;
@@ -80,7 +65,6 @@ export type RunPosition = Readonly<{
   horizon: LogicalTime;
 }>;
 
-/** Why a task cannot start. Each names the record that must change. */
 export type Blocker = StrictUnion<
   | Readonly<{
       kind: "batch-cycle";
@@ -116,10 +100,6 @@ export type Blocker = StrictUnion<
   | Readonly<{ kind: "cell-state"; cell: CellId }>
 >;
 
-/**
- * What a task is: a step of a workflow instance, or a changeover the engine
- * created for the waiting task named as its cause.
- */
 export type TaskSubject =
   | Readonly<{
       kind: "workflow";
@@ -153,9 +133,7 @@ export type TaskState = Readonly<{
     | Readonly<{
         kind: "executing";
         startedAt: LogicalTime;
-        /** Present for native work: the exact attempt awaiting evidence. */
         attempt: AttemptId | null;
-        /** Known at dispatch for declared work, unknown for native work. */
         completesAt: LogicalTime | null;
       }>
     | Readonly<{
@@ -208,10 +186,6 @@ export type RecoveryState = RecoveryRequest &
     phase: "handling" | "returning";
   }>;
 
-/**
- * One claim on a resource's capacity. An occupation lasts while the task
- * runs, and a hold survives a failure.
- */
 export type Allocation = Readonly<{
   task: TaskId;
   units: number;
@@ -219,7 +193,6 @@ export type Allocation = Readonly<{
   since: LogicalTime;
 }>;
 
-/** An assignment persists through the approach and the complete work interval. */
 export type WorkerAssignment = Readonly<{
   task: TaskId;
   from: LocationId;
@@ -240,10 +213,8 @@ export type ResourceState = Readonly<{
   position: ResourcePosition;
   batch: BatchState | null;
   configuration: ConfigurationId | null;
-  /** Changeover tasks this resource has started, for their identities. */
   changeovers: number;
   allocations: readonly Allocation[];
-  /** Declared and commanded intervals in which no new task may start. */
   withheld: readonly Readonly<{
     cause: AvailabilityId | CommandId;
     interval: Interval;
@@ -276,18 +247,12 @@ export type BatchState = Readonly<{ sequence: number }> &
       }>
   >;
 
-/**
- * Occupancy is material actually present. A reservation is capacity promised
- * to an arriving carrier before it leaves its source. Together they never
- * exceed the position's capacity.
- */
 export type StorageState = Readonly<{
   id: StorageId;
   occupants: readonly CarrierId[];
   reservations: readonly Readonly<{ task: TaskId; carrier: CarrierId }>[];
 }>;
 
-/** A carrier is in exactly one custody location at any logical time. */
 export type CarrierCustody =
   | Readonly<{ kind: "stored"; storage: StorageId }>
   | Readonly<{
@@ -310,15 +275,12 @@ export type CarrierState = Readonly<{
 export type LotState = Readonly<{
   id: LotId;
   product: ProductId;
-  /** What remains in the lot, including quantity claimed but not yet consumed. */
   remaining: MaterialQuantity;
   claims: readonly Readonly<{ task: TaskId; quantity: MaterialQuantity }>[];
-  /** Lots consumed to produce this one. */
   lineage: readonly LotId[];
   origin:
     | Readonly<{ kind: "initial-stock" }>
     | Readonly<{ kind: "produced"; task: TaskId; at: LogicalTime }>;
-  /** A held lot cannot fulfil a claim. */
   disposition: "held" | "released";
   holder:
     | Readonly<{ kind: "storage"; storage: StorageId }>
@@ -339,10 +301,6 @@ export type WorkflowInstanceState = Readonly<{
     | Readonly<{ kind: "failed"; failedAt: LogicalTime; cause: TaskId }>
   >;
 
-/**
- * `next` is the sequence of the next instance this source creates. Closing a
- * source stops future arrivals; orders that already arrived stay eligible.
- */
 export type ArrivalSourceState = Readonly<{
   id: ArrivalSourceId;
   next: number;
@@ -353,57 +311,31 @@ export type ArrivalSourceState = Readonly<{
     | Readonly<{ kind: "closed"; closedAt: LogicalTime; command: CommandId }>
   >;
 
-/** One native operation of a cell, bound to the state it was dispatched from. */
 export type CellAttempt = Readonly<{
   id: AttemptId;
   task: TaskId;
   dispatchedAt: LogicalTime;
-  /** The exact state the attempt was dispatched from. */
   startingCheckpoint: Sha256Hex;
   origin: DispatchOrigin;
-  /** Accepted steps since dispatch, and accepted segments by sequence. */
   steps: StepCount;
   segments: readonly Sha256Hex[];
 }>;
 
 export type SettledHold = Variant<HoldState, "settled">;
 
-/** The end of an attempt that the engine accepted. */
 export type AttemptEnd = Variant<AttemptLifecycle, "completed" | "failed">;
 
-/**
- * Where a cell is in its lifecycle. Each phase holds only its own values.
- * `cell-phase.ts` holds the one transition function, `cellStep`.
- *
- * A recovery is no phase of its own: the cell runs the recovery attempt
- * through `dispatched`, `started`, `running` and `ended`, and the task
- * records that the attempt recovers a failure.
- */
 export type CellPhase = StrictUnion<
-  /** The cell steps with the factory clock under its held servo targets. */
   | Readonly<{ kind: "idle"; prepared: readonly BoundaryCandidate[] }>
-  /** A qualified hold keeps one state without steps. */
   | Readonly<{
       kind: "held";
       hold: SettledHold;
       prepared: readonly BoundaryCandidate[];
     }>
-  /** Bound to its starting state; the controller has not accepted a plan. */
   | Readonly<{ kind: "dispatched"; attempt: CellAttempt }>
-  /**
-   * The controller loaded the operation at `start`, and no segment is
-   * accepted yet. `committed` stays the state before the start, because the
-   * first segment names that state as its predecessor. A save takes the
-   * controller's state, which differs from it only by the loaded operation.
-   */
   | Readonly<{ kind: "started"; attempt: CellAttempt }>
   | Readonly<{ kind: "running"; attempt: CellAttempt }>
-  /** The end of the attempt is accepted and waits for its own logical time. */
   | Readonly<{ kind: "ended"; attempt: CellAttempt; end: AttemptEnd }>
-  /**
-   * A failure is settled. The cell keeps stepping under its stopped servo
-   * targets until a recovery dispatches.
-   */
   | Readonly<{
       kind: "faulted";
       attempt: CellAttempt;
@@ -412,7 +344,6 @@ export type CellPhase = StrictUnion<
     }>
 >;
 
-/** One physical world. `committed` is real state at the accepted boundary. */
 export type CellState = Readonly<{
   id: CellId;
   slot: CarrierSlot;
@@ -420,11 +351,6 @@ export type CellState = Readonly<{
   phase: CellPhase;
 }>;
 
-/**
- * The stored shape of a cell, in saves and host replies. A reader converts it
- * to a `CellState` (`cell-phase.ts`), so the shape and the digests of a save
- * stay. `pending` is always null and `prepared` is empty in a save.
- */
 export type StoredCellState = Readonly<{
   id: CellId;
   slot: CarrierSlot;
@@ -440,13 +366,11 @@ export type StoredCellState = Readonly<{
   prepared: readonly BoundaryCandidate[];
 }>;
 
-/** A transition already known to occur at a future logical time. */
 export type ScheduledEvent = Readonly<{ order: OrderKey }> &
   StrictUnion<
     | Readonly<{
         kind: "task-boundary";
         task: TaskId;
-        /** The carrier step a pickup or placement belongs to. */
         carrierStep: number | null;
       }>
     | Readonly<{ kind: "native-event"; task: TaskId; event: NativeEvent }>
@@ -462,15 +386,11 @@ export type ScheduledEvent = Readonly<{ order: OrderKey }> &
   >;
 
 export type RunStatus = StrictUnion<
-  /** Created; time zero has not been processed. */
   | Readonly<{ kind: "ready" }>
-  /** Able to process the next timestamp. */
   | Readonly<{ kind: "advancing" }>
   | Readonly<{ kind: "awaiting-inspection"; task: TaskId }>
-  /** Logical time waits on this exact evidence from physics. */
   | Readonly<{ kind: "awaiting-execution"; need: ExecutionNeed }>
   | Readonly<{ kind: "paused"; command: CommandId; boundary: LogicalTime }>
-  /** Unfinished work with no scheduled event able to release it. */
   | Readonly<{ kind: "blocked"; tasks: readonly [TaskId, ...TaskId[]] }>
   | Readonly<{ kind: "completed"; completedAt: LogicalTime }>
   | Readonly<{
@@ -494,7 +414,6 @@ export type RunState = Readonly<{
   lots: readonly LotState[];
   cells: readonly CellState[];
   scheduled: readonly ScheduledEvent[];
-  /** Admitted commands and their receipts, kept to deduplicate redelivery. */
   commands: readonly Readonly<{
     command: ControlCommand;
     receipt: CommandReceipt;
@@ -502,16 +421,10 @@ export type RunState = Readonly<{
   events: readonly AcceptedEvent[];
 }>;
 
-/** The stored shape of a run: its cells in the stored shape. */
 export type StoredRunState = Readonly<
   Omit<RunState, "cells"> & { cells: readonly StoredCellState[] }
 >;
 
-/**
- * Whether production has drained. It has only when every source is closed or
- * exhausted and every arrived instance is complete or resolved as failed,
- * with no carrier in use.
- */
 export type DrainStatus =
   | Readonly<{ kind: "drained"; at: LogicalTime }>
   | Readonly<{

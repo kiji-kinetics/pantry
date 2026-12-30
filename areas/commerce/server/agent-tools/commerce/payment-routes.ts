@@ -1,7 +1,3 @@
-// The tools of the online checkout: the agent reads which payment account takes
-// each method of the shop's checkout (Plan 98 Slice 3) and the design of its
-// page (Plan 170), and proposes a change of either. A change waits for an owner's or an admin's approval, as the
-// Checkout page's publish and activate do.
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { isRecord } from "@kiji-kinetics/std";

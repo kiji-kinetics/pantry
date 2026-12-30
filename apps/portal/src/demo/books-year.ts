@@ -42,16 +42,6 @@ import type {
 
 import { demoText } from "./language";
 
-/*
- * The year end of the demo's books (Plan 113 phase 2): the Assets sheet and
- * the Year sheet of the café company. The shop bought a deck oven, an
- * espresso machine and a cooled showcase in the first months of the books,
- * each with another write-off rule, and a dough sheeter in the month of
- * today that no asset names yet. The write-off of each asset comes from the
- * functions of the contracts, so the demo shows the figures that the books
- * calculate. The year is open: its months are not all closed.
- */
-
 const TEXT = demoText(
   defineMessages({
     en: {
@@ -69,11 +59,6 @@ const TEXT = demoText(
   }),
 );
 
-/**
- * A purchase of the shop on an asset account. `monthsIn` counts from the
- * first month of the books. A purchase with a class is a fixed asset with
- * that write-off rule; one with no class waits on the Assets sheet.
- */
 type AssetPurchase = Readonly<{
   key: string;
   name: string;
@@ -133,12 +118,10 @@ function dateOf(purchase: AssetPurchase, firstMonth: string): string {
   return `${month}-${String(purchase.day).padStart(2, "0")}`;
 }
 
-/** The source id of the entry of a purchase: the Assets sheet finds it by this. */
 function sourceOf(purchase: AssetPurchase): string {
   return `asset-${purchase.key}`;
 }
 
-/** The purchases to today, for the entries of the demo books. */
 export function demoAssetPurchases(
   firstMonth: string,
   today: string,
@@ -158,24 +141,17 @@ export function demoAssetPurchases(
   })).filter((each) => each.bookDate <= today);
 }
 
-/** The demo's books as the year end reads them. */
 export type DemoYearBooks = Readonly<{
   books: LedgerBooks;
   accounts: readonly LedgerAccount[];
   taxCategories: readonly LedgerTaxCategory[];
   entries: readonly LedgerEntry[];
-  /**
-   * The balance of each account at the start and the end of a month, on the
-   * normal side of the account.
-   */
   balances: (month: string) => readonly Readonly<{
     accountCode: string;
     opening: number;
     closing: number;
   }>[];
-  /** The first month that is not closed. */
   firstOpenMonth: string;
-  /** The count of the rows that wait in the journal. */
   waitingDrafts: number;
   today: string;
 }>;
@@ -205,19 +181,15 @@ function yearRead(demo: DemoYearBooks, year: string): LedgerYearRead {
   };
 }
 
-/** One asset of the demo in a business year: its terms and its write-off. */
 type DemoWriteOff = Readonly<{
   purchase: AssetPurchase;
   asset: NonNullable<AssetPurchase["asset"]>;
-  /** The day that the shop got the asset, which is its first day of use. */
   date: string;
   lifeYears: number | null;
   terms: ReturnType<typeof ledgerDepreciationTermsOf>;
-  /** Undefined when the asset has no write-off in the year. */
   row: LedgerDepreciationRow | undefined;
 }>;
 
-/** The write-off of each asset of the demo in a business year. */
 function writeOffs(demo: DemoYearBooks, year: string): DemoWriteOff[] {
   const { books } = demo;
   return PURCHASES.flatMap((purchase): DemoWriteOff[] => {
@@ -235,7 +207,6 @@ function writeOffs(demo: DemoYearBooks, year: string): DemoWriteOff[] {
     }).find((each) => each.rule === asset.rule);
     if (option === undefined || option.terms === null) return [];
     const terms = ledgerDepreciationTermsOf(option.terms);
-    // The years from the first use on, each with no write-off posted yet.
     const years = ledgerBusinessYears(books, year).filter(
       (each) => each.lastMonth >= date.slice(0, 7),
     );
@@ -247,10 +218,6 @@ function writeOffs(demo: DemoYearBooks, year: string): DemoWriteOff[] {
   });
 }
 
-/**
- * The fixed assets of the demo as the books hold them, for the return of
- * depreciable assets: each one that the shop has got by today.
- */
 export function demoFixedAssets(
   demo: DemoYearBooks,
   year: string,
@@ -270,7 +237,6 @@ export function demoFixedAssets(
   );
 }
 
-/** Each asset of the demo with its write-off in a business year. */
 function assetRows(demo: DemoYearBooks, year: string): BooksAssetRow[] {
   return writeOffs(demo, year).map(
     ({ purchase, asset, date, lifeYears, row }) => ({
@@ -298,10 +264,6 @@ function assetRows(demo: DemoYearBooks, year: string): BooksAssetRow[] {
   );
 }
 
-/**
- * Each asset of the demo as a row of the write-off sheets of the corporate
- * tax return (別表十六). The year has posted no write-off yet.
- */
 export function demoCompanyAssets(
   demo: DemoYearBooks,
   year: string,
@@ -332,7 +294,6 @@ export function demoCompanyAssets(
   });
 }
 
-/** The Assets sheet of a business year of the demo. */
 export function demoAssets(demo: DemoYearBooks, year: string): BooksAssetsView {
   const read = yearRead(demo, year);
   const rows = assetRows(demo, year);
@@ -375,10 +336,6 @@ export function demoAssets(demo: DemoYearBooks, year: string): BooksAssetsView {
   };
 }
 
-/**
- * The lines of one statement: each line of the layout is the sum of its
- * accounts on its side, and a total adds the lines before it.
- */
 function statementLines(
   layout: readonly LedgerStatementLayoutLine[],
   demo: DemoYearBooks,
@@ -496,11 +453,6 @@ function statements(
   };
 }
 
-/**
- * The Year sheet of a business year of the demo: the months that are not
- * closed and the rows that wait block the close, and each asset has a
- * write-off that the year has not posted.
- */
 export function demoYear(demo: DemoYearBooks, year: string): BooksYearView {
   const read = yearRead(demo, year);
   const item = (
@@ -545,7 +497,6 @@ export function demoYear(demo: DemoYearBooks, year: string): BooksYearView {
   };
 }
 
-/** The next dates of the tax choices and the returns of the demo company. */
 export function demoTaxDates(demo: DemoYearBooks): BooksTaxDatesView {
   const { books, today } = demo;
   const current = ledgerBusinessYear(books, today.slice(0, 7));
@@ -561,7 +512,6 @@ export function demoTaxDates(demo: DemoYearBooks): BooksTaxDatesView {
           ? ledgerBusinessYear(books, ledgerPreviousMonth(current.firstMonth))
           : null,
       today,
-      // The demo compares no consumption tax method.
       methodEffect: null,
     }),
   };

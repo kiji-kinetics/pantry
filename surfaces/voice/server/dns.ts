@@ -21,13 +21,11 @@ function voiceDns(env: Env): VoiceDns | null {
   return token && zoneId && zoneName ? { token, zoneId, zoneName } : null;
 }
 
-/** Each Mac's public name holds its private address (Plan 82 D8). */
 export function voiceMacHostname(env: Env, nameId: string): string | null {
   const dns = voiceDns(env);
   return dns === null ? null : `${nameId}.voice.${dns.zoneName}`;
 }
 
-/** Only a private IPv4 address enters a Pantry zone. */
 export function isPrivateVoiceAddress(address: string): boolean {
   const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(address);
   if (match === null) return false;
@@ -45,11 +43,6 @@ export function isPrivateVoiceAddress(address: string): boolean {
 
 type DnsStep = "list" | "write" | "delete";
 
-/**
- * A refused DNS call names its cause in Workers Logs, so that a token for the
- * wrong account or with no DNS edit right is not only `voice_dns_unavailable`
- * on the Mac. It logs the API's error codes and messages, never the token.
- */
 async function warnRefused(
   step: DnsStep,
   type: "A" | "TXT",
@@ -199,10 +192,6 @@ async function removeVoiceMacRecords(
   return address && challenge;
 }
 
-/**
- * The names of an Organisation that has ended. A repeat finds nothing to remove.
- * True when no name remains, which includes a deployment with no voice zone.
- */
 export async function removeVoiceMacNames(
   env: Env,
   nameIds: readonly string[],
@@ -216,10 +205,6 @@ export async function removeVoiceMacNames(
   return removed.every(Boolean);
 }
 
-/**
- * Removes the names of a revoked Mac. Its row forgets the private address only
- * when the names are gone, so a name that stays is tried again.
- */
 export async function removeRevokedVoiceMacName(
   env: Env,
   db: OrganisationDatabase,
@@ -232,12 +217,6 @@ export async function removeRevokedVoiceMacName(
   return true;
 }
 
-/**
- * The 15-minute run tries again each name that a revoke could not remove, in
- * each Organisation database, so the private address of a revoked Mac does not
- * stay in public DNS. With no voice zone it reads nothing, and with no such
- * name it writes nothing.
- */
 export async function retryRevokedVoiceMacNames(env: Env): Promise<void> {
   if (voiceDns(env) === null) return;
   for (const db of configuredOrganisationDatabases(env))

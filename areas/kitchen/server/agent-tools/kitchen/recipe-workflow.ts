@@ -10,7 +10,6 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
-/** The finding ids of one proposal, and the length of its reason and of each id. */
 const MAX_PROPOSAL_FINDINGS = 16;
 const MAX_PROPOSAL_TEXT = 300;
 
@@ -193,7 +192,6 @@ function parseRecipeWorkflowProposeArgs(
     workflowId: input.workflowId,
     baseDigest: input.baseDigest,
     reason,
-    // A repeated id names its finding once.
     findingIds: [...new Set(input.findingIds)],
     changes,
   };

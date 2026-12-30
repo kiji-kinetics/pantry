@@ -29,16 +29,9 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * The pages that own the inspection of Case context. The Brain page reads
- * nothing about context: it leads to its owners.
- */
 export type ContextLinks = Readonly<{
-  /** The collections of related records of a Case, and their review. */
   relatedCasesHref: string;
-  /** The connection that finds related records, and its status. */
   discoveryHref: string;
-  /** The pages that a Case's agent received from a screen (Plan 87). */
   onScreenHref: string;
 }>;
 
@@ -49,20 +42,12 @@ type ContextEntry = Readonly<{
   href: string;
 }>;
 
-/**
- * Where a person inspects the context that an agent may load for a Case:
- * the related records of a Case, the connection that finds them, and the
- * pages that an agent received from a screen. Each has its own page, and
- * this view links to them. The Knowledge page changes nothing here.
- */
 export function ContextView(props: {
-  /** Null where the workspace pages are not known, as in a preview. */
   readonly links: ContextLinks | null;
   readonly onOpenPage: (href: string) => void;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const language = useLanguage();
-  // Each entry names the page that owns it.
   const access = workspacePageText("access", language).title;
   const integrations = workspacePageText("integrations", language).title;
   const entries: readonly ContextEntry[] =
@@ -93,7 +78,6 @@ export function ContextView(props: {
       <h2 className="visually-hidden" id="brain-context" tabIndex={-1}>
         {messages.context}
       </h2>
-      {/* The one fact of this view: a relationship is not access. */}
       <p className="brain-muted">{messages.noAccess}</p>
       {entries.length === 0 ? (
         <p className="brain-kind-empty">{messages.unavailable}</p>

@@ -1,4 +1,3 @@
-// The Slack workspace, model and requests of the streamed-answer journeys.
 import { fixtureDatabase } from "./organisation-database";
 import { expect } from "vitest";
 import { exports } from "cloudflare:workers";
@@ -15,8 +14,6 @@ import {
 } from "./slack-journey-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
-// Six parts of a long answer. They arrive 400 ms apart, so the Connector
-// releases them in several parts of about one second each.
 export const ANSWER_PARTS = [
   "The morning bake starts with the laminated doughs, because they need the longest proof and the coolest room. ",
   "Croissants and pain au chocolat go into the proofer first, at twenty six degrees with high humidity. ",
@@ -27,8 +24,6 @@ export const ANSWER_PARTS = [
 ];
 export const ANSWER = ANSWER_PARTS.join("");
 const PART_GAP_MS = 400;
-// The Connector checks the requester's live authority again 10 s after its
-// last check. This answer lasts longer, so the check falls inside it.
 export const SLOW_PART_GAP_MS = 2_500;
 
 export async function grantOperatorOneMoreCapability(
@@ -81,7 +76,6 @@ type SlackCall = Readonly<{
   body: Record<string, unknown>;
 }>;
 
-/** A Slack workspace that accepts streamed answers and records every call. */
 export function slackStreamSimulator(
   options: Readonly<{
     loseFirstAppend?: boolean;
@@ -95,7 +89,6 @@ export function slackStreamSimulator(
     calls,
     methods: (): string[] => calls.map((call) => call.method),
     streamTs: (): string => streamTs,
-    /** The text that the thread shows in the streamed message. */
     streamedText: (): string =>
       calls
         .filter(
@@ -120,13 +113,11 @@ export function slackStreamSimulator(
             return HttpResponse.json({ ok: true, ts: streamTs });
           case "chat.appendStream":
             if (options.stopAtFirstAppend === true)
-              // The person pressed Stop: the message no longer streams.
               return HttpResponse.json({
                 ok: false,
                 error: "message_not_in_streaming_state",
               });
             if (options.loseFirstAppend === true && !lostAppend) {
-              // Slack applied the append, and its answer is lost on the way.
               lostAppend = true;
               return new HttpResponse("upstream failed", { status: 502 });
             }
@@ -155,7 +146,6 @@ export function slackStreamSimulator(
   }
 }
 
-/** A model that sends its answer in parts with a pause between them. */
 export function slowModel(parts: readonly string[], gapMs = PART_GAP_MS) {
   let requests = 0;
   let done = false;

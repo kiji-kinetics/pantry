@@ -119,7 +119,6 @@ import { validateCodeModeOrganisation } from "@kiji-kinetics/agent/actors/organi
 
 const CAFE_COMMERCE_ACCEPTANCE_FAULT_KEY = "acceptance:cafe-commerce-fault:v1";
 
-/** What follows the counter stock, outside Commerce. */
 type StockFollower = Readonly<{
   afterStockPositions(
     scope: OrganisationExecutionScope,
@@ -127,17 +126,9 @@ type StockFollower = Readonly<{
   ): Promise<void>;
 }>;
 
-/**
- * Commerce actions, cues, Code Mode leases and workspace executor allocation for the Organisation.
- */
 export class OrganisationCommerce {
   constructor(
     private readonly host: OrganisationModuleHost,
-    /**
-     * The areas that follow the counter stock (Plan 24 S1: the bake stock
-     * levels). It runs for each feed delivery with inventory positions, and
-     * it never fails the delivery.
-     */
     private readonly stock: StockFollower,
   ) {}
 
@@ -331,7 +322,6 @@ export class OrganisationCommerce {
     );
   }
 
-  /** One action for a read of the agent (FND-12). It writes nothing. */
   async peekAction(
     input: GetActionInput,
   ): Promise<
@@ -760,15 +750,10 @@ export class OrganisationCommerce {
     const completed = this.host.ctx.storage.transactionSync(
       completeClaimedCueDelivery.bind(null, this.host.ctx.storage.sql, input),
     );
-    // A completed claim needs no sweep; the alarm follows the claims left.
     if (completed.ok) await this.host.rearm();
     return completed;
   }
 
-  /**
-   * Gives the counter stock of one feed delivery to the areas that follow it
-   * (Plan 24 S1). The positions come from the engine delivery.
-   */
   async followStockPositions(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -843,11 +828,6 @@ export class OrganisationCommerce {
     return readRecoverableCommerceCues(this.host.ctx.storage.sql, input);
   }
 
-  /**
-   * Records the cue facts that the feed drain read from the engine
-   * (Refactor 19 step 4), one time for each native id, and answers them as
-   * pending for the drain to send.
-   */
   async recordCommerceCues(
     input: Readonly<{
       source: CommerceCueFactSource;
@@ -1145,10 +1125,6 @@ export class OrganisationCommerce {
     );
   }
 
-  /**
-   * Ends the capability calls that a lost Session Actor process left in
-   * flight. It is settlement work, so it does not require an active Organisation.
-   */
   async abandonCodeModeCapabilityCalls(
     input: CodeModeCapabilityAbandonInput,
   ): Promise<
@@ -1169,10 +1145,6 @@ export class OrganisationCommerce {
     );
   }
 
-  /**
-   * Binds a live reservation to the lease of the Session Actor's next runtime
-   * generation. It admits further work, so the Organisation must be active.
-   */
   async rebindCodeModeLease(
     input: CodeModeLeaseRebindInput,
   ): Promise<
@@ -1335,7 +1307,6 @@ export class OrganisationCommerce {
   }
 }
 
-/** The RPC methods of this module. The Actor class has one method for each. */
 export type OrganisationCommerceRpc = Pick<
   OrganisationCommerce,
   | "proposeAction"

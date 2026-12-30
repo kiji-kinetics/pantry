@@ -42,7 +42,6 @@ import { RECIPE_MESSAGES } from "./recipe-messages";
 
 export type RecipeGraphStage = Readonly<{
   id: string;
-  /** The stage's card state, which a step shows as its own. */
   state: string;
   stateLabel: string;
   startS: number;
@@ -60,14 +59,9 @@ export function buildPlan(
   return animationPlan(stages, binding, base, snapshot, skipped);
 }
 
-/**
- * One lane for each task that ran, named by its step. A task of a step that the
- * draft added takes the accent, so the reader finds the change on the timeline.
- */
 export function taskTimeline(
   tasks: readonly TaskView[],
   end: number,
-  /** The name of the run that the lanes show: the draft or the proposal. */
   run: string,
   graph: RecipeGraph,
   diff: WorkflowDiff,
@@ -138,7 +132,6 @@ function timelineBar(
   );
 }
 
-/** Steps that a decision skipped in every instance of the run. */
 export function skippedKeys(
   run: DraftComparison["draft"],
 ): ReadonlySet<string> {
@@ -282,7 +275,6 @@ export function port(side: "in" | "out", kind: PortKind): React.ReactNode {
   );
 }
 
-/** The tile on a card names its kind in the same hue as its ports. */
 export function kindIcon(kind: PortKind): React.ReactNode {
   return (
     <span className="recipe-graph-kind" data-kind={kind} aria-hidden="true">
@@ -312,7 +304,6 @@ export function portIcon(kind: PortKind, size = 12): React.ReactNode {
   }
 }
 
-/** The corner mark repeats the state word, so a run reads at a glance. */
 export function stateMark(state: string): React.ReactNode {
   switch (state) {
     case "current":
@@ -351,7 +342,6 @@ export function stageMatches(
   return node.stages.includes(stage.id);
 }
 
-/** A step that spans several stages runs from its first until its last is done. */
 export function nodeState(
   stages: readonly RecipeGraphStage[],
 ): Pick<RecipeGraphStage, "state" | "stateLabel"> {
@@ -373,7 +363,6 @@ function stageInState(state: string, stage: RecipeGraphStage): boolean {
   return stage.state === state;
 }
 
-/** Who or what does a step: its workers, or else the equipment that it holds. */
 export function stepDoer(body: DraftNode["body"]): string {
   const workers = stepWorkers(body);
   if (workers !== null && workers.length > 0) return workers.join(", ");

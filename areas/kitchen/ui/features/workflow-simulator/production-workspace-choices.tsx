@@ -5,10 +5,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
 
-// The items of the production workspace selects. production-workspace.tsx is
-// at its line limit, so its Select item lists live here.
-
-/** One item of a Select: its value and the label that the trigger shows. */
 export type SelectChoice = Readonly<{ value: string; label: string }>;
 
 export function renderItem(item: SelectChoice): React.ReactNode {
@@ -19,7 +15,6 @@ export function renderItem(item: SelectChoice): React.ReactNode {
   );
 }
 
-/** Baker 1 to Baker `count`; the value is the baker number. */
 export function workerChoices(count: number): SelectChoice[] {
   const workers: SelectChoice[] = [];
   for (let worker = 1; worker <= count; worker++)
@@ -84,7 +79,6 @@ type ProductionChoices = Readonly<{
   ovenVariants: readonly SelectChoice[];
 }>;
 
-/** The item lists of the production workspace selects, in the Portal's language. */
 export function productionChoices(): ProductionChoices {
   const text = CHOICES[portalLanguage()];
   return {

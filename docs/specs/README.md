@@ -7,16 +7,16 @@ State on 2026-11-24: each of the 33 specs is written (step S2 of Refactor 17). K
 came on 7 December 2026, BKS-01 on 13 December 2026, FND-12 on 23 December 2026, BIL-01
 on 24 December 2026, MCP-01 on 25 December 2026 and ENG-05 on 30 December 2026, so the
 index lists 39 specs. A
-written spec is the reference for its subsystem. 57 source plans and 3 other source
-documents are in `docs/history/`. A plan that describes work that is not built stays in
+written spec is the reference for its subsystem. The 57 source plans and 3 other source
+documents were in `docs/history/` until 31 December 2026; git history keeps them. A plan
+that describes work that is not built stays in
 `docs/` (the rows "A plan" in the table of old numbers). A source document stays where
 it is while live guidance tells a reader to follow it (for example
 `architecture/runtime.md`).
 
 How a spec is accepted: a writer makes it from its source plans and the code. A second
 reader checks each statement against the code, and the writer corrects each fault.
-Then `node scripts/move-plan-to-history.mjs <plan>` moves each source plan unchanged to
-`docs/history/` and corrects the links to it.
+Then the writer deletes each source plan and removes the links to it.
 
 ## The layers
 
@@ -94,54 +94,54 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 
 | Old number  | Now         | Document                                                                                                                  | Mentions |
 | ----------- | ----------- | ------------------------------------------------------------------------------------------------------------------------- | -------: |
-| Plan 3      | ENG-01      | [plan-3-decisions.md](../history/plan-3-decisions.md)                                                                     |        0 |
-| Plan 9      | COM-03      | [plan-9-commerce-lifecycle-lab.md](../history/plan-9-commerce-lifecycle-lab.md)                                           |        0 |
-| Plan 12     | FND-08      | [plan-12-policy-governed-harness-secrets-vault.md](../history/plan-12-policy-governed-harness-secrets-vault.md)           |        5 |
+| Plan 3      | ENG-01      | plan-3-decisions.md                                                                     |        0 |
+| Plan 9      | COM-03      | plan-9-commerce-lifecycle-lab.md                                           |        0 |
+| Plan 12     | FND-08      | plan-12-policy-governed-harness-secrets-vault.md           |        5 |
 | Plan 13     | The archive | —                                                                                                                         |        4 |
-| Plan 14     | FND-02      | [plan-14-actor-runtime-architecture.md](../history/plan-14-actor-runtime-architecture.md)                                 |        0 |
-| Plan 15     | FND-03      | [plan-15.md](../history/plan-15.md)                                                                                       |        6 |
-| Plan 16     | COM-05      | [plan-16-merchant-console-commerce-operations.md](../history/plan-16-merchant-console-commerce-operations.md)             |        3 |
+| Plan 14     | FND-02      | plan-14-actor-runtime-architecture.md                                 |        0 |
+| Plan 15     | FND-03      | plan-15.md                                                                                       |        6 |
+| Plan 16     | COM-05      | plan-16-merchant-console-commerce-operations.md             |        3 |
 | Plan 19     | The archive | —                                                                                                                         |        7 |
-| Plan 21     | PRT-01      | [plan-21-cafeos-ux-foundation.md](../history/plan-21-cafeos-ux-foundation.md)                                             |       21 |
-| Plan 22     | COM-01      | [plan-22-commerce-capabilities-and-storefront-demos.md](../history/plan-22-commerce-capabilities-and-storefront-demos.md) |       10 |
-| Plan 23     | COM-05      | [plan-23-flavored-export-catalog.md](../history/plan-23-flavored-export-catalog.md)                                       |        4 |
+| Plan 21     | PRT-01      | plan-21-cafeos-ux-foundation.md                                             |       21 |
+| Plan 22     | COM-01      | plan-22-commerce-capabilities-and-storefront-demos.md |       10 |
+| Plan 23     | COM-05      | plan-23-flavored-export-catalog.md                                       |        4 |
 | Plan 24     | Removed     | —                                                                                                                         |        6 |
 | Plan 25     | The archive | —                                                                                                                         |       31 |
 | Plan 25B    | The archive | —                                                                                                                         |        7 |
-| Plan 27     | FND-07      | [plan-27-ifc.md](../history/plan-27-ifc.md)                                                                               |        0 |
+| Plan 27     | FND-07      | plan-27-ifc.md                                                                               |        0 |
 | Plan 27B    | The archive | —                                                                                                                         |        1 |
-| Plan 27C    | FND-07      | [plan-27C-simple-information-flow.md](../history/plan-27C-simple-information-flow.md)                                     |       50 |
-| Plan 28     | FND-04      | [plan-28-organisation-codex-oauth.md](../history/plan-28-organisation-codex-oauth.md)                                     |        0 |
+| Plan 27C    | FND-07      | plan-27C-simple-information-flow.md                                     |       50 |
+| Plan 28     | FND-04      | plan-28-organisation-codex-oauth.md                                     |        0 |
 | Plan 29     | The archive | —                                                                                                                         |        1 |
 | Plan 30     | The archive | —                                                                                                                         |       11 |
 | Plan 31     | The archive | —                                                                                                                         |        3 |
-| Plan 31B    | COM-05      | [plan-31B-supplier-and-purchasing-operations.md](../history/plan-31B-supplier-and-purchasing-operations.md)               |        0 |
+| Plan 31B    | COM-05      | plan-31B-supplier-and-purchasing-operations.md               |        0 |
 | Plan 32     | The archive | —                                                                                                                         |       10 |
-| Plan 33     | COM-04      | [plan-33-merchant-configurable-production-checkout.md](../history/plan-33-merchant-configurable-production-checkout.md)   |       17 |
-| Plan 33C    | COM-04      | [plan-33C-POS-systems.md](../history/plan-33C-POS-systems.md)                                                             |        2 |
-| Plan 33D    | COM-04      | [plan-33D-square-release-acceptance.md](../history/plan-33D-square-release-acceptance.md)                                 |        0 |
+| Plan 33     | COM-04      | plan-33-merchant-configurable-production-checkout.md   |       17 |
+| Plan 33C    | COM-04      | plan-33C-POS-systems.md                                                             |        2 |
+| Plan 33D    | COM-04      | plan-33D-square-release-acceptance.md                                 |        0 |
 | Plan 34     | The archive | —                                                                                                                         |        2 |
 | Plan 35     | The archive | —                                                                                                                         |        3 |
 | Plan 35B    | The archive | —                                                                                                                         |        1 |
-| Plan 37     | FND-05      | [plan-37-typed-messages-and-attachments.md](../history/plan-37-typed-messages-and-attachments.md)                         |       16 |
-| Plan 39     | COM-05      | [plan-39-urk-merchant-agent-parity.md](../history/plan-39-urk-merchant-agent-parity.md)                                   |        2 |
-| Plan 40     | FND-10      | [plan-40-product-description-drafting.md](../history/plan-40-product-description-drafting.md)                             |       38 |
-| Plan 40B    | CAFE-01     | [plan-40B-collaborative-menu-editor.md](../history/plan-40B-collaborative-menu-editor.md)                                 |      291 |
-| Plan 40C    | FND-10      | [plan-40C-multiplayer-module.md](../history/plan-40C-multiplayer-module.md)                                               |        4 |
+| Plan 37     | FND-05      | plan-37-typed-messages-and-attachments.md                         |       16 |
+| Plan 39     | COM-05      | plan-39-urk-merchant-agent-parity.md                                   |        2 |
+| Plan 40     | FND-10      | plan-40-product-description-drafting.md                             |       38 |
+| Plan 40B    | CAFE-01     | plan-40B-collaborative-menu-editor.md                                 |      291 |
+| Plan 40C    | FND-10      | plan-40C-multiplayer-module.md                                               |        4 |
 | Plan 40D    | The archive | —                                                                                                                         |       43 |
 | Plan 41     | The archive | —                                                                                                                         |        2 |
-| Plan 42     | KIT-01      | [plan-42-bakery-workflow-simulator.md](../history/plan-42-bakery-workflow-simulator.md)                                   |        5 |
-| Plan 42B    | KIT-02      | [plan-42B-mujoco-workcell-simulation.md](../history/plan-42B-mujoco-workcell-simulation.md)                               |        0 |
+| Plan 42     | KIT-01      | plan-42-bakery-workflow-simulator.md                                   |        5 |
+| Plan 42B    | KIT-02      | plan-42B-mujoco-workcell-simulation.md                               |        0 |
 | Plan 42C    | The archive | —                                                                                                                         |        2 |
 | Plan 42D    | The archive | —                                                                                                                         |        7 |
-| Plan 42E    | KIT-01      | [plan-42E-chat-canvas-parity.md](../history/plan-42E-chat-canvas-parity.md)                                               |        2 |
-| Plan 42F    | KIT-01      | [plan-42F-general-orchestration.md](../history/plan-42F-general-orchestration.md)                                         |       14 |
-| Plan 42G    | FND-05      | [plan-42G-automatic-context-loading.md](../history/plan-42G-automatic-context-loading.md)                                 |        1 |
-| Plan 42H    | FND-03      | [plan-42H-thread-forking.md](../history/plan-42H-thread-forking.md)                                                       |        0 |
-| Plan 42J    | BRN-01      | [plan-42J-brain.md](../history/plan-42J-brain.md)                                                                         |       28 |
-| Plan 42K    | BRN-01      | [plan-42K-brain-ui.md](../history/plan-42K-brain-ui.md)                                                                   |        0 |
+| Plan 42E    | KIT-01      | plan-42E-chat-canvas-parity.md                                               |        2 |
+| Plan 42F    | KIT-01      | plan-42F-general-orchestration.md                                         |       14 |
+| Plan 42G    | FND-05      | plan-42G-automatic-context-loading.md                                 |        1 |
+| Plan 42H    | FND-03      | plan-42H-thread-forking.md                                                       |        0 |
+| Plan 42J    | BRN-01      | plan-42J-brain.md                                                                         |       28 |
+| Plan 42K    | BRN-01      | plan-42K-brain-ui.md                                                                   |        0 |
 | Plan 46     | The archive | —                                                                                                                         |        4 |
-| Plan 47     | COM-03      | [plan-47-connected-inventory-views.md](../history/plan-47-connected-inventory-views.md)                                   |        1 |
+| Plan 47     | COM-03      | plan-47-connected-inventory-views.md                                   |        1 |
 | Plan 48     | The archive | —                                                                                                                         |        1 |
 | Plan 50     | The archive | —                                                                                                                         |       32 |
 | Plan 50A    | The archive | —                                                                                                                         |       10 |
@@ -156,43 +156,43 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 57     | The archive | —                                                                                                                         |        1 |
 | Plan 60A    | KIT-02      | —                                                                                                                         |        4 |
 | Plan 61     | The archive | —                                                                                                                         |        1 |
-| Plan 61A    | KIT-03      | [plan-61A-financier-workflow.md](../history/plan-61A-financier-workflow.md)                                               |       16 |
+| Plan 61A    | KIT-03      | plan-61A-financier-workflow.md                                               |       16 |
 | Plan 61B    | The archive | —                                                                                                                         |        6 |
 | Plan 61C    | The archive | —                                                                                                                         |       17 |
 | Plan 61D    | The archive | —                                                                                                                         |       17 |
-| Plan 61E    | KIT-03      | [plan-61E-combined-cafe-shift.md](../history/plan-61E-combined-cafe-shift.md)                                             |       28 |
+| Plan 61E    | KIT-03      | plan-61E-combined-cafe-shift.md                                             |       28 |
 | Plan 70     | The archive | —                                                                                                                         |       36 |
 | Plan 70B    | The archive | —                                                                                                                         |        6 |
 | Plan 70C    | The archive | —                                                                                                                         |        3 |
 | Plan 70E    | The archive | —                                                                                                                         |        2 |
 | Plan 71     | The archive | —                                                                                                                         |       24 |
 | Plan 72     | The archive | —                                                                                                                         |       10 |
-| Plan 73     | FND-04      | [plan-73-model-exit-worker.md](../history/plan-73-model-exit-worker.md)                                                   |       20 |
-| Plan 74     | FND-03      | [plan-74-side-cases.md](../history/plan-74-side-cases.md)                                                                 |       67 |
+| Plan 73     | FND-04      | plan-73-model-exit-worker.md                                                   |       20 |
+| Plan 74     | FND-03      | plan-74-side-cases.md                                                                 |       67 |
 | Plan 74B    | The archive | —                                                                                                                         |       19 |
-| Plan 75     | FND-04      | [plan-75-chatgpt-exit-container.md](../history/plan-75-chatgpt-exit-container.md)                                         |       13 |
-| Plan 76     | COM-02      | [plan-76-standalone-underclerk.md](../history/plan-76-standalone-underclerk.md)                                           |       71 |
-| Plan 76A    | COM-02      | [plan-76A-shopify-parity.md](../history/plan-76A-shopify-parity.md)                                                       |       33 |
-| Plan 77     | COM-02      | [plan-77-underclerk-modular-core.md](../history/plan-77-underclerk-modular-core.md)                                       |      132 |
-| Plan 78     | FND-11      | [plan-78-contracts-in-typescript.md](../history/plan-78-contracts-in-typescript.md)                                       |      155 |
-| Plan 79     | FND-08      | [plan-79-agent-vault.md](../history/plan-79-agent-vault.md)                                                               |       19 |
-| Plan 80     | COM-02      | [plan-80-underclerk-multi-tenant-backend.md](../history/plan-80-underclerk-multi-tenant-backend.md)                       |       85 |
-| Plan 81     | FND-09      | [plan-81-agent-portal-control.md](../history/plan-81-agent-portal-control.md)                                             |       51 |
-| Plan 82     | VOX-01      | [plan-82-portal-voice-control.md](../history/plan-82-portal-voice-control.md)                                             |       68 |
+| Plan 75     | FND-04      | plan-75-chatgpt-exit-container.md                                         |       13 |
+| Plan 76     | COM-02      | plan-76-standalone-underclerk.md                                           |       71 |
+| Plan 76A    | COM-02      | plan-76A-shopify-parity.md                                                       |       33 |
+| Plan 77     | COM-02      | plan-77-underclerk-modular-core.md                                       |      132 |
+| Plan 78     | FND-11      | plan-78-contracts-in-typescript.md                                       |      155 |
+| Plan 79     | FND-08      | plan-79-agent-vault.md                                                               |       19 |
+| Plan 80     | COM-02      | plan-80-underclerk-multi-tenant-backend.md                       |       85 |
+| Plan 81     | FND-09      | plan-81-agent-portal-control.md                                             |       51 |
+| Plan 82     | VOX-01      | plan-82-portal-voice-control.md                                             |       68 |
 | Plan 82B    | Removed     | —                                                                                                                         |        0 |
-| Plan 82C    | VOX-01      | [plan-82C-speech-engines.md](../history/plan-82C-speech-engines.md)                                                       |       68 |
-| Plan 83     | INB-01      | [plan-83-one-inbox.md](../history/plan-83-one-inbox.md)                                                                   |       18 |
-| Plan 84     | KIT-03      | [plan-84-general-workflow-canvas.md](../history/plan-84-general-workflow-canvas.md)                                       |       32 |
-| Plan 85     | DEV-01      | [plan-85-device-fleet-page.md](../history/plan-85-device-fleet-page.md)                                                   |       29 |
-| Plan 86     | KIT-04      | [plan-86-bakery-costs-and-margins.md](../history/plan-86-bakery-costs-and-margins.md)                                     |        9 |
-| Plan 87     | FND-09      | [plan-87-screen-context.md](../history/plan-87-screen-context.md)                                                         |       89 |
-| Plan 88     | ORG-02      | [plan-88-satyr-funded-jev.md](../history/plan-88-satyr-funded-jev.md)                                                     |       65 |
-| Plan 89     | FND-07      | [plan-89-outside-written-content.md](../history/plan-89-outside-written-content.md)                                       |       32 |
+| Plan 82C    | VOX-01      | plan-82C-speech-engines.md                                                       |       68 |
+| Plan 83     | INB-01      | plan-83-one-inbox.md                                                                   |       18 |
+| Plan 84     | KIT-03      | plan-84-general-workflow-canvas.md                                       |       32 |
+| Plan 85     | DEV-01      | plan-85-device-fleet-page.md                                                   |       29 |
+| Plan 86     | KIT-04      | plan-86-bakery-costs-and-margins.md                                     |        9 |
+| Plan 87     | FND-09      | plan-87-screen-context.md                                                         |       89 |
+| Plan 88     | ORG-02      | plan-88-satyr-funded-jev.md                                                     |       65 |
+| Plan 89     | FND-07      | plan-89-outside-written-content.md                                       |       32 |
 | Plan 90     | A plan      | [plan-90-cafe-pos-checkout.md](../plan-90-cafe-pos-checkout.md)                                                           |       15 |
-| Plan 91     | ENG-03      | [plan-91-seams-atelier-rename.md](../history/plan-91-seams-atelier-rename.md)                                             |       39 |
-| Plan 92     | ENG-02      | [plan-92-new-pantry-repository.md](../history/plan-92-new-pantry-repository.md)                                           |       12 |
-| Plan 93     | ENG-03      | [plan-93-clean-cutover.md](../history/plan-93-clean-cutover.md)                                                           |        6 |
-| Plan 94     | ENG-02      | [plan-94-purin-labs-organisation.md](../history/plan-94-purin-labs-organisation.md)                                       |        4 |
+| Plan 91     | ENG-03      | plan-91-seams-atelier-rename.md                                             |       39 |
+| Plan 92     | ENG-02      | plan-92-new-pantry-repository.md                                           |       12 |
+| Plan 93     | ENG-03      | plan-93-clean-cutover.md                                                           |        6 |
+| Plan 94     | ENG-02      | plan-94-purin-labs-organisation.md                                       |        4 |
 | Plan 95     | A plan      | [plan-95-pantry-own-accounts.md](../plan-95-pantry-own-accounts.md)                                                       |        0 |
 | Plan 96     | A plan      | [plan-96-gemini-models.md](../plan-96-gemini-models.md)                                                                   |        0 |
 | Plan 97     | A plan      | [plan-97-kitchen-order-screen.md](../plan-97-kitchen-order-screen.md)                                                     |        9 |
@@ -204,13 +204,13 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 103    | A plan      | [plan-103-menu-languages.md](../plan-103-menu-languages.md)                                                               |       66 |
 | Plan 104    | A plan      | [plan-104-order-ahead.md](../plan-104-order-ahead.md)                                                                     |       22 |
 | Plan 105    | A plan      | [plan-105-google-maps-agent.md](../plan-105-google-maps-agent.md)                                                         |       19 |
-| Plan 106    | KIT-05      | [plan-106-sellout-demand.md](../history/plan-106-sellout-demand.md)                                                       |       38 |
+| Plan 106    | KIT-05      | plan-106-sellout-demand.md                                                       |       38 |
 | Plan 107    | A plan      | [plan-107-customer-scenarios-and-analytics-simulation.md](../plan-107-customer-scenarios-and-analytics-simulation.md)     |        0 |
 | Plan 108    | A plan      | [plan-108-menu-options.md](../plan-108-menu-options.md)                                                                   |        7 |
 | Plan 109    | A plan      | [plan-109-costs-chain.md](../plan-109-costs-chain.md)                                                                     |       16 |
 | Plan 110    | A plan      | [plan-110-daily-close-and-accountant-pack.md](../plan-110-daily-close-and-accountant-pack.md)                             |        0 |
 | Plan 111    | A plan      | [plan-111-sheet-multiplayer.md](../plan-111-sheet-multiplayer.md)                                                         |        0 |
-| Plan 112    | FND-03      | [plan-112-chat-expiry-and-history-plans.md](../history/plan-112-chat-expiry-and-history-plans.md)                         |       49 |
+| Plan 112    | FND-03      | plan-112-chat-expiry-and-history-plans.md                         |       49 |
 | Plan 113    | A plan      | [plan-113-year-end-and-self-filing.md](../plan-113-year-end-and-self-filing.md)                                           |        0 |
 | Plan 120    | A plan      | [plan-120-shop-onboarding-importer.md](../plan-120-shop-onboarding-importer.md)                                           |        0 |
 | Plan 130    | A plan      | [plan-130-review-and-reputation-signals.md](../plan-130-review-and-reputation-signals.md)                                 |        0 |
@@ -220,7 +220,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 170    | COM-04      | [plan-170-full-screen-checkout-and-checkout-builder.md](../plan-170-full-screen-checkout-and-checkout-builder.md)         |        8 |
 | Plan 190    | A plan      | [plan-190-checkout-options.md](../plan-190-checkout-options.md)                                                           |        5 |
 | Plan 200    | A plan      | [plan-200-agentic-native.md](../plan-200-agentic-native.md)                                                               |        0 |
-| Plan 210    | ENG-03      | [plan-210-kiji-docs-site.md](../history/plan-210-kiji-docs-site.md)                                                       |        0 |
+| Plan 210    | ENG-03      | plan-210-kiji-docs-site.md                                                       |        0 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |
@@ -228,10 +228,10 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Refactor 6  | The archive | —                                                                                                                         |        8 |
 | Refactor 7  | The archive | —                                                                                                                         |        7 |
 | Refactor 8  | The archive | —                                                                                                                         |        4 |
-| Refactor 9  | FND-03      | [refactor-9.md](../history/refactor-9.md)                                                                                 |       39 |
-| Refactor 10 | ENG-02      | [refactor-10.md](../history/refactor-10.md)                                                                               |       38 |
+| Refactor 9  | FND-03      | refactor-9.md                                                                                 |       39 |
+| Refactor 10 | ENG-02      | refactor-10.md                                                                               |       38 |
 | Refactor 11 | The archive | —                                                                                                                         |       11 |
-| Refactor 12 | FND-01      | [refactor-12.md](../history/refactor-12.md)                                                                               |       10 |
+| Refactor 12 | FND-01      | refactor-12.md                                                                               |       10 |
 | Refactor 13 | The archive | —                                                                                                                         |        4 |
 | Refactor 14 | The archive | —                                                                                                                         |        5 |
 | Refactor 15 | The archive | —                                                                                                                         |      163 |

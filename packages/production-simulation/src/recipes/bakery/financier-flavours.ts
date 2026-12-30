@@ -1,8 +1,3 @@
-/**
- * The four financiers that the shop sells. Each flavour is one batter batch of
- * the shared brown-butter base with the flavour's mix-ins. The mix-ins are
- * weighed on the scale and go into the bowl at the mix step.
- */
 export const FINANCIER_FLAVOURS = [
   "hazelnut",
   "coffee",
@@ -32,11 +27,8 @@ export type FinancierIngredient =
 
 type FinancierFlavourProduct = Readonly<{
   flavour: FinancierFlavour;
-  /** Product name as the shop shows it. */
   title: string;
-  /** Shop description. */
   description: string;
-  /** Shop price, tax included. */
   unitPriceJpy: number;
 }>;
 
@@ -69,16 +61,6 @@ export const FINANCIER_FLAVOUR_PRODUCTS: Readonly<
   },
 };
 
-/**
- * Reference formula for one batch that fills three 8-cavity loads, in
- * milligrams. The base is the earlier brown-butter financier without vanilla.
- * - hazelnut: 40 g almond flour becomes roasted hazelnut flour, plus 20 g
- *   chopped roasted hazelnut.
- * - coffee: 6 g instant espresso, dissolved in 10 g of the egg whites in the
- *   bowl before the rest of the batter goes in.
- * - matcha: 8 g matcha sifted in place of 8 g wheat flour.
- * - black sesame: 25 g toasted black sesame paste plus 5 g seeds.
- */
 const REFERENCE_LOADS = 3;
 const REFERENCE_FORMULA: Readonly<
   Record<
@@ -121,13 +103,10 @@ const REFERENCE_FORMULA: Readonly<
     "toasted-black-sesame-seeds": 5_000,
   },
 };
-/** Water that leaves 180 g butter while it browns. */
 const REFERENCE_BUTTER = 180_000;
 const REFERENCE_EVAPORATION = 22_000;
-/** Batter that stays on the bowl, beater and spatula. */
 const REFERENCE_RESIDUE = 8_000;
 
-/** Ingredients in weighing order: the shared base, then the mix-ins. */
 export function financierIngredients(
   flavour: FinancierFlavour,
 ): readonly FinancierIngredient[] {
@@ -148,10 +127,6 @@ type FinancierBatchFormula = Readonly<{
   batterMg: number;
 }>;
 
-/**
- * One flavour's batch, scaled to the loads it fills. Integer milligrams; the
- * batter mass is derived, so the browning and mixing balances are exact.
- */
 export function financierBatchFormula(
   flavour: FinancierFlavour,
   loads: number,
@@ -182,7 +157,6 @@ export function financierBatchFormula(
   };
 }
 
-/** Ids that other recipes, shifts and the Portal read for one flavour. */
 export function financierPreparationWorkflow(flavour: FinancierFlavour) {
   return `${flavour}-financier-preparation`;
 }
@@ -202,7 +176,6 @@ export function financierLoadId(flavour: FinancierFlavour, index: number) {
   return `load-${flavour}-${String.fromCharCode(97 + index)}`;
 }
 
-/** The flavour of a load or preparation workflow, instance or task id. */
 export function financierFlavourOf(id: string): FinancierFlavour | null {
   const subject = id.split("#")[0] ?? id;
   for (const flavour of FINANCIER_FLAVOURS) {

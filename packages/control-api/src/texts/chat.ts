@@ -1,18 +1,7 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 import { AI_BALANCE_USED_UP } from "../portal/ai-balance.ts";
 
-/**
- * The fixed sentences that the server writes into a Portal chat: the notes of
- * a turn, the progress of a response, the failures of a turn and of its
- * stream. The chat keeps the English sentence (`CHAT_TEXTS.text`), and each
- * reader sees the sentence of their own language (`CHAT_TEXTS.in`).
- *
- * The refusal of a chat request is in `CHAT_REQUEST_TEXTS`: a value of its
- * templates is a capability label, which a note template here such as
- * "Read {url}" would take for a note.
- */
 export const CHAT_TEXTS = defineServerTexts({
-  // Notes.
   "Response stopped.": "回答を停止しました。",
   "Permission allowed. Continuing.": "権限を許可しました。続行します。",
   "The settings of this workspace changed while the AI was working. The response started again with the current settings.":
@@ -59,7 +48,6 @@ export const CHAT_TEXTS = defineServerTexts({
   "I’ve saved the documentation and checks so far. Send a more specific API reference or ask me to continue researching.":
     "ここまでのドキュメントと確認結果を保存しました。より具体的な API リファレンスを送るか、調査の続きを依頼してください。",
 
-  // The areas that a context note names, as values.
   Workspace: "ワークスペース",
   Commerce: "コマース",
   Café: "カフェ",
@@ -67,14 +55,11 @@ export const CHAT_TEXTS = defineServerTexts({
   Agents: "エージェント",
   Settings: "設定",
 
-  // What a paused response asks a person to allow. A paused note names the
-  // action with a lower-case first letter.
   "Use what this request needs": "このリクエストに必要なものを使う",
   "use what this request needs": "このリクエストに必要なものを使う",
   "Read a public link": "公開リンクを読む",
   "read a public link": "公開リンクを読む",
 
-  // The progress of a response.
   "Starting…": "開始しています…",
   "Working…": "作業しています…",
   "Waiting for input.": "入力を待っています。",
@@ -82,7 +67,6 @@ export const CHAT_TEXTS = defineServerTexts({
   "Using {tool}.": "{tool} を使っています。",
   "Processing the response…": "回答を処理しています…",
 
-  // Failures of a turn.
   "The workspace must be active before its AI can run.":
     "AI を実行するには、ワークスペースを有効にする必要があります。",
   "The selected AI could not finish this response. Check its connection and budget, then retry.":
@@ -130,7 +114,6 @@ export const CHAT_TEXTS = defineServerTexts({
   "The permission request expired after 24 hours. Retry to ask again.":
     "権限リクエストは 24 時間で期限切れになりました。もう一度依頼するには、再試行してください。",
 
-  // Failures of a response stream.
   "Conversation unavailable.": "会話を利用できません。",
   "This response is unavailable or has been replaced by a newer request.":
     "この回答は利用できないか、新しいリクエストに置き換えられました。",

@@ -8,13 +8,6 @@ import type {
 } from "./books-view.ts";
 import type { BooksFixedEntryRequest } from "./fixed-entries.ts";
 
-/**
- * The input of each operation of the books (FND-12) from the request of the
- * Books page. An operation has no optional field, so a field that a request
- * leaves out is null there.
- */
-
-/** The lines of an entry: a field that the books fill by themselves is null. */
 function operationLines(lines: BooksManualEntryRequest["lines"]) {
   return lines.map((line) => ({
     accountCode: line.accountCode,
@@ -28,7 +21,6 @@ function operationLines(lines: BooksManualEntryRequest["lines"]) {
   }));
 }
 
-/** `ledger_entry.post`: a manual entry. */
 export function manualEntryInput(request: BooksManualEntryRequest) {
   return {
     bookDate: request.bookDate,
@@ -39,7 +31,6 @@ export function manualEntryInput(request: BooksManualEntryRequest) {
   };
 }
 
-/** `ledger_entry.correct`: an entry as the person edited it in place. */
 export function correctionInput(
   entryId: string,
   request: BooksCorrectionRequest,
@@ -49,18 +40,15 @@ export function correctionInput(
     reason: request.reason,
     bookDate: request.bookDate,
     memo: request.memo,
-    // Absent keeps the T-number of the entry; null clears a misread one.
     registrationNumber:
       request.registrationNumber === undefined
         ? "keep"
         : (request.registrationNumber ?? "clear"),
     lines: operationLines(request.lines),
-    // The page sends each line as the person edited it.
     keepEntryTax: false,
   };
 }
 
-/** `books_bill.pay`: open bills of one supplier, paid in full. */
 export function billPayInput(request: BooksBillPayRequest) {
   const { paidFrom } = request;
   return {
@@ -74,7 +62,6 @@ export function billPayInput(request: BooksBillPayRequest) {
   };
 }
 
-/** `no_receipt_expense.post`: an expense with no document. */
 export function noReceiptInput(request: BooksNoReceiptRequest) {
   return {
     bookDate: request.bookDate,
@@ -89,12 +76,10 @@ export function noReceiptInput(request: BooksNoReceiptRequest) {
   };
 }
 
-/** `books_bill.post`: a supplier's bill with no file. */
 export function billInput(request: BooksBillRequest) {
   return { ...request, lots: request.lots ?? null };
 }
 
-/** `books_fixed_entry.add`: a new fixed entry with no contract file. */
 export function fixedEntryInput(request: BooksFixedEntryRequest) {
   return {
     kind: request.kind,
@@ -110,7 +95,6 @@ export function fixedEntryInput(request: BooksFixedEntryRequest) {
   };
 }
 
-/** `books_asset.add`: a new fixed asset with the rule that the person chose. */
 export function assetInput(request: BooksAssetRequest) {
   return {
     ...request,

@@ -210,8 +210,6 @@ a {
   font-weight: 500;
   cursor: pointer;
 }
-/* An iPhone zooms the page when a list with text under 16 px takes the
-   focus. */
 @media (pointer: coarse) {
   .language-select select {
     font-size: 1rem;
@@ -586,7 +584,6 @@ p {
   outline: 1px solid oklch(0 0 0 / 10%);
   box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
 }
-/* A shop's item with no photo shows its first letter in the photo's place. */
 .cafe-menu-item-mark,
 .basket-line-mark {
   display: grid;
@@ -1202,7 +1199,6 @@ p {
   color: var(--ink);
   font-size: 1rem;
 }
-/* Order ahead: the day and the time of the pickup. */
 .pickup-time-field {
   margin-block-end: 1rem;
 }
@@ -1213,7 +1209,6 @@ p {
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: 0.6rem;
 }
-/* "My usual": the last order, above the menu or in the empty order. */
 .usual-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1302,7 +1297,6 @@ p {
 .square-card-form {
   margin-block-start: 1.5rem;
 }
-/* The frame is white, so that its text has contrast on each page. */
 .payment-frame {
   padding: 0.75rem;
   border-radius: 0.875rem;
@@ -1358,7 +1352,6 @@ p {
   margin: 0;
   text-align: start;
 }
-/* A thin line that runs while an order is placed; the card says what. */
 .progress-line {
   position: relative;
   height: 2px;
@@ -1684,8 +1677,6 @@ p {
   }
 }
 
-/* ---- Flavor accents ---------------------------------------------------- */
-
 .cafe-menu-item-sesame .cafe-menu-item-media {
   background: #eceae8;
 }
@@ -1704,8 +1695,6 @@ p {
   color: var(--muted);
   font-size: 0.75rem;
 }
-
-/* ---- Basket line steppers ---------------------------------------------- */
 
 .basket-summary li > div {
   align-self: center;
@@ -1732,13 +1721,9 @@ p {
   align-self: center;
 }
 
-/* ---- Mobile checkout bar ----------------------------------------------- */
-
 .mobile-checkout-bar {
   display: none;
 }
-
-/* ---- Quote countdown --------------------------------------------------- */
 
 .quote-countdown {
   display: flex;
@@ -1764,10 +1749,6 @@ p {
     opacity: 0.3;
   }
 }
-
-/* ---- Checkout facts ---------------------------------------------------- */
-
-/* ---- Order page: code, receipt, QR handoff ----------------------------- */
 
 .order-link-share {
   display: grid;
@@ -1828,8 +1809,6 @@ p {
   box-shadow: var(--ring), var(--shadow);
 }
 
-/* ---- Motion and delight ------------------------------------------------ */
-
 .cafe-menu-item {
   transition: box-shadow 180ms ease-out;
 }
@@ -1873,8 +1852,6 @@ p {
 .text-button:hover {
   color: var(--cocoa-dark);
 }
-
-/* ---- Responsive additions ---------------------------------------------- */
 
 @media (max-width: 47rem) {
   .mobile-checkout-bar {
@@ -1958,8 +1935,6 @@ p {
   }
 }
 
-/* ---- Aesthetic refinements --------------------------------------------- */
-
 .cafe-category-rail {
   scrollbar-width: none;
 }
@@ -2030,8 +2005,6 @@ p {
     transition: none;
   }
 }
-
-/* ---- Launch clarity and responsive flow -------------------------------- */
 
 main h1,
 #cafe-order-heading,

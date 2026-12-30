@@ -23,11 +23,6 @@ import type { ProductionPlanLine } from "@kiji-kinetics/area-commerce/ui/feature
 import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 
-/**
- * Plan 40D preview: two people on one location's plan. The page answers the
- * plan socket itself with the real document and protocol, so each panel is
- * the real client and the two panels merge as two browsers would.
- */
 const REQUESTS: readonly InventoryProductionRequest[] = [
   previewRequest("production_request_sesame", "Sesame cookie", 24),
   previewRequest("production_request_financier", "Ginger financier", 36),
@@ -115,8 +110,6 @@ class PreviewRoom {
       case "submit_update": {
         if (this.#fault === "next_save") {
           this.#fault = "none";
-          // The server did not receive this edit. The real client must keep
-          // its local copy and submit it after a fresh synchronization.
           socket.deliver("interrupted plan frame");
           return;
         }
@@ -160,7 +153,6 @@ class PreviewRoom {
 
 const room = new PreviewRoom();
 
-/** A socket that the page's room answers, in place of the platform. */
 class PreviewSocket extends EventTarget {
   static readonly CONNECTING = 0;
   static readonly OPEN = 1;

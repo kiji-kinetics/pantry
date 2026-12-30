@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// Fails when a module keeps its own copy of a shared helper:
-// - a local function or const with the name of an @kiji-kinetics/std export. One name
-//   keeps one meaning: a local definition with a shared name is either a copy
-//   (import it instead) or behaves differently (rename it);
-// - a renamed copy: a local function with the form of a shared helper under
-//   another name (see FORMS), or an inline backoff formula;
-// - `Extract<U, { kind: K }>`, which @kiji-kinetics/type-utils names `Variant<U, K>`.
-// It reads TypeScript and JavaScript. The name rule covers tests too; the
-// other rules cover product code (TESTS lists the test paths).
-// `--list` prints every finding and the count for each helper, and exits 0.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -19,15 +9,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const STD = "packages/std/src/index.ts";
 const listOnly = process.argv.includes("--list");
 
-// Packages that must not depend on the shared helpers: std itself, type-utils
-// (defines Variant) and async-control (ships a standalone dist).
 const EXEMPT = [
   /^packages\/std\//,
   /^packages\/type-utils\//,
   /^packages\/async-control\//,
 ];
-// Vendored code, built bundles and type declarations. Generated sources are
-// checked: fix a finding there in its generator.
 const SKIP = [
   /(^|\/)(bindings|vendor|dist|node_modules)\//,
   /^apps\/portal\/public\//,
@@ -36,9 +22,6 @@ const SKIP = [
 ];
 const TESTS = /(^|\/)(tests?|__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
-// Local definitions that still differ from the shared helper, with the reason.
-// The key is `file#name` (`file#Extract@line` is not allowed: use Variant).
-// Delete an entry when its definition is renamed or replaced.
 const ALLOWED = new Map([
   [
     "packages/collaboration/src/sync-protocol.ts#Extract",
@@ -62,9 +45,6 @@ const shared = new Set(
     .map((s) => s.name.text),
 );
 
-// The forms of a shared helper under another name. Each test gets a function
-// (a declaration, or a const set to an arrow or function expression) and its
-// first parameter name, and says whether the function is a copy.
 const FORMS = [
   { helper: "assertNever", test: isAssertNeverForm },
   { helper: "isRecord", test: isRecordForm },
@@ -88,7 +68,7 @@ for (const file of files) {
   try {
     text = readFileSync(join(root, file), "utf8");
   } catch {
-    continue; // listed by git but deleted in the working tree
+    continue;
   }
   const source = parse(file, text);
   const product = !TESTS.test(file);
@@ -135,7 +115,6 @@ for (const key of stale) console.error(`${key} is allowed in scripts/check-share
 if (findings.length || stale.length) process.exit(1);
 console.log(`shared helpers: ${shared.size} names and ${FORMS.length} forms checked across ${files.length} files`);
 
-// The top-level functions of a statement, with their names.
 function definitions(statement) {
   if (ts.isFunctionDeclaration(statement) && statement.name)
     return [{ name: statement.name, fn: statement.body ? statement : null }];
@@ -164,7 +143,6 @@ function firstParameter(fn) {
   return parameter && ts.isIdentifier(parameter.name) ? parameter.name.text : null;
 }
 
-/** The single returned expression of a function, or null. */
 function returnedExpression(fn) {
   if (!fn.body) return null;
   if (!ts.isBlock(fn.body)) return unwrap(fn.body);
@@ -177,12 +155,10 @@ function textOf(node) {
   return node.getText().replace(/\s+/g, "");
 }
 
-/** Whether a function is small: an expression body or at most four statements. */
 function isSmall(fn) {
   return !!fn.body && (!ts.isBlock(fn.body) || fn.body.statements.length <= 4);
 }
 
-/** The callee and argument texts of every call in a function body (strings stay out). */
 function callsIn(fn) {
   const calls = [];
   visit(fn.body, (node) => {
@@ -191,7 +167,6 @@ function callsIn(fn) {
   return calls;
 }
 
-/** `throw` as the whole body of a function whose parameter has the type `never`. */
 function isAssertNeverForm(fn) {
   if (!fn.parameters.some((parameter) => parameter.type?.kind === ts.SyntaxKind.NeverKeyword)) return false;
   if (!fn.body || !ts.isBlock(fn.body)) return false;
@@ -199,7 +174,6 @@ function isAssertNeverForm(fn) {
   return statements.length > 0 && ts.isThrowStatement(statements[statements.length - 1]) && statements.every((s) => !ts.isReturnStatement(s));
 }
 
-/** `typeof v === "object" && v !== null && !Array.isArray(v)`, in any order. */
 function isRecordForm(fn) {
   const value = firstParameter(fn);
   const expression = returnedExpression(fn);
@@ -216,7 +190,6 @@ function andTerms(node) {
   return [node];
 }
 
-/** A small function that writes a SHA-256 WebCrypto digest out as hex. */
 function isSha256HexForm(fn) {
   if (!isSmall(fn)) return false;
   const calls = callsIn(fn);
@@ -226,7 +199,6 @@ function isSha256HexForm(fn) {
   );
 }
 
-/** `typeof v === "string" && /^[0-9a-f]{64}$/.test(v)`. */
 function isSha256HexCheckForm(fn) {
   const value = firstParameter(fn);
   const expression = returnedExpression(fn);
@@ -239,7 +211,6 @@ function isSha256HexCheckForm(fn) {
   );
 }
 
-/** A small function that turns URL-safe base64 into standard base64 and decodes it. */
 function isDecodeBase64UrlForm(fn) {
   if (!isSmall(fn)) return false;
   const calls = callsIn(fn);
@@ -249,7 +220,6 @@ function isDecodeBase64UrlForm(fn) {
   );
 }
 
-/** `new Promise((resolve) => setTimeout(resolve, ms))`. */
 function isSleepForm(fn) {
   const expression = returnedExpression(fn);
   if (!expression || !ts.isNewExpression(expression) || textOf(expression.expression) !== "Promise") return false;
@@ -260,7 +230,6 @@ function isSleepForm(fn) {
   return !!resolve && !!body && new RegExp(`^\\{?setTimeout\\(${resolve},[^,]+\\);?\\}?$`).test(body);
 }
 
-/** `Math.min(base * 2 ** n, max)`. */
 function isBackoffFormula(node) {
   if (!ts.isCallExpression(node) || textOf(node.expression) !== "Math.min" || node.arguments.length !== 2) return false;
   const product = unwrap(node.arguments[0]);
@@ -269,7 +238,6 @@ function isBackoffFormula(node) {
   return ts.isBinaryExpression(power) && power.operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskToken && textOf(power.left) === "2";
 }
 
-/** `Extract<U, { kind: K }>` or `Extract<U, { readonly kind: K }>`. */
 function isExtractByKind(node) {
   if (!ts.isTypeReferenceNode(node) || textOf(node.typeName) !== "Extract" || node.typeArguments?.length !== 2) return false;
   const shape = node.typeArguments[1];

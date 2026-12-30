@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-// Plan 24 S2: the cobot controller simulator, through its own ports.
-//
-// The journey starts `cobot-controller`, connects to each device port as the
-// gateway adapter does, and checks what a controller reports: a move on each
-// arm, a bake and a retrieval go accepted, running and completed; a duplicate
-// submit runs nothing; each injected fault (lost grip, blocked door, arm stop,
-// emergency stop) and a door conflict give their task and fault events. It
-// runs the same physics cases again with the `bakery-native` command line and
-// checks that each move took the time of its engine run.
-//
-// It writes output/plan-24/controller-journey.json.
-//
-//   node scripts/plan-24/controller-journey.mjs
-//
-// The binary comes from PANTRY_COBOT_CONTROLLER_BINARY. If it is unset, the
-// journey builds the crate with MUJOCO_DIR (about 1 minute).
 import { spawn, spawnSync } from "node:child_process";
 import {
   mkdirSync,
@@ -76,7 +60,6 @@ function binaries() {
   };
 }
 
-/** One device connection, as the gateway adapter holds it. */
 async function device(port, name) {
   const socket = connect(port, "127.0.0.1");
   await new Promise((done, fail) => {
@@ -92,7 +75,6 @@ async function device(port, name) {
     events,
     send: (op) => socket.write(`${JSON.stringify(op)}\n`),
     close: () => socket.destroy(),
-    /** The events after `from`, without the clock. */
     since: (from) =>
       events.slice(from).filter((event) => event.event !== "clock"),
     async until(predicate, timeoutMs = 20_000) {
@@ -139,7 +121,6 @@ const move = (group, from, to) => ({
   to,
 });
 
-/** The task events of one task, in order. */
 function taskEvents(link, taskId) {
   return link.events.filter(
     (event) => event.event === "task" && event.taskId === taskId,
@@ -156,7 +137,6 @@ async function settled(link, taskId) {
   );
 }
 
-/** The time of one engine run, from the `bakery-native` command line. */
 function engineSeconds(engine, work) {
   const run = (args) => {
     const done = spawnSync(engine, ["--root", root, ...args], {
@@ -218,7 +198,6 @@ async function journey() {
     [
       "--root",
       root,
-      // The system picks the four ports; the ready line names them.
       "--port",
       "0",
       "--time-scale",
@@ -246,7 +225,6 @@ async function journey() {
       ready.physics.map((run) => [run.case, run]),
     );
 
-    // 1. Each device says what it is.
     for (const [link, kind, capability] of [
       [cobot1, "cobot", "move_mould_group"],
       [cobot2, "cobot", "move_mould_group"],
@@ -264,7 +242,6 @@ async function journey() {
       );
     }
 
-    // 2. The physics cases match a separate engine run.
     check(
       "load time is the engine's table-to-oven time",
       near(physics["table-to-oven-nominal"].seconds, engineRun.load),
@@ -274,8 +251,6 @@ async function journey() {
       near(physics["oven-to-table-nominal"].seconds, engineRun.unload),
     );
 
-    // 3. cobot-1 loads group 1: accepted, running, completed, with the time
-    //    of the physics run.
     const load1 = dispatchId();
     cobot1.send({
       op: "submit",
@@ -301,7 +276,6 @@ async function journey() {
       ),
     );
 
-    // 4. A duplicate submit runs nothing and answers the present state.
     const before = cobot1.events.length;
     cobot1.send({
       op: "submit",
@@ -330,7 +304,6 @@ async function journey() {
         recorded.physicsDigest === physics["table-to-oven-nominal"].digest,
     );
 
-    // 5. cobot-2 loads group 2, the oven bakes, cobot-1 unloads group 1.
     const load2 = dispatchId();
     cobot2.send({
       op: "submit",
@@ -385,8 +358,6 @@ async function journey() {
         near(unloadEnd.observedSeconds, engineRun.unload),
     );
 
-    // 6. The world refuses a move that does not fit it, and status of a task
-    //    that the device never saw is unknown.
     const again = dispatchId();
     cobot1.send({
       op: "submit",
@@ -415,7 +386,6 @@ async function journey() {
         "unknown",
     );
 
-    // 7. Lost grip: the engine's slip run decides when and where.
     await control.ask({ op: "inject", device: "cobot-1", fault: "grip_lost" });
     const slip = dispatchId();
     let from = cobot1.events.length;
@@ -458,7 +428,6 @@ async function journey() {
     );
     check("clear ends the lost grip", gripCleared.code === "GRIP_LOST");
 
-    // 8. Blocked door: the engine's closed-door run refuses the loading.
     await control.ask({
       op: "inject",
       device: "cobot-2",
@@ -487,7 +456,6 @@ async function journey() {
     );
     await control.ask({ op: "clear", device: "cobot-2" });
 
-    // 9. Arm stop at 40 % of a loading: the arm holds the tray on its tool.
     const stopped = dispatchId();
     from = cobot2.events.length;
     cobot2.send({
@@ -519,7 +487,6 @@ async function journey() {
     );
     await control.ask({ op: "clear", device: "cobot-2" });
 
-    // 10. Local emergency stop: every device stops, and only clear ends it.
     const estopped = dispatchId();
     const marks = [cobot1, cobot2, oven].map((link) => link.events.length);
     cobot1.send({
@@ -578,7 +545,6 @@ async function journey() {
       cleared.every((event) => event.code === "ESTOP"),
     );
 
-    // 11. Pause, resume and stop each get their own answer.
     await control.ask({ op: "reset" });
     pauseAt = cobot1.events.length;
     const held = dispatchId();
@@ -634,7 +600,6 @@ async function journey() {
       (event, index) => index >= pauseAt && event.event === "control",
     );
 
-    // 12. Two arms inside the oven door at the same time both stop.
     await control.ask({ op: "reset" });
     const conflictMarks = [cobot1.events.length, cobot2.events.length];
     const left = dispatchId();
@@ -671,8 +636,6 @@ async function journey() {
       { left: leftEnd, right: rightEnd },
     );
 
-    // 13. A stale event comes again with a lower sequence; a frozen device
-    //     sends nothing until a person clears it.
     const latest = Math.max(...cobot1.events.map((event) => event.sequence));
     const staleMark = cobot1.events.length;
     const stale = await control.ask({ op: "stale", device: "cobot-1" });

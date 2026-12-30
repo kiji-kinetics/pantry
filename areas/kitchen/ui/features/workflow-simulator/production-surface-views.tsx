@@ -438,7 +438,6 @@ export function content(
           >
             <div className="production-menu-page" data-active={depth === 0}>
               <div className="production-section-header">
-                {/* The page before, or the floor's Recipes panel. */}
                 <button
                   type="button"
                   className="production-menu-back"

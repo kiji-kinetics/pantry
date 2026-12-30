@@ -38,22 +38,12 @@ import {
 } from "./voice-mac-support";
 import { createBoard, boardOperation } from "./menu-board-journey-support";
 
-/**
- * Plan 85 Phase 1, journey J1. A shop has a menu screen, a shop Mac and a Square
- * Terminal, each made through its own product path. All three show in one
- * list. The list says which need attention, and a viewer does not learn where
- * the Mac is on the network. A Mac whose heartbeats change nothing stays
- * connected between its five-minute records, and goes offline after eight
- * silent minutes. A person outside the Organisation sees nothing, and a
- * revoked Mac leaves the list.
- */
 it(
   "shows a shop's screen, Mac and terminal in one list, with the Mac's address for admins only",
   { timeout: 180_000 },
   devicesJourney,
 );
 
-// The fake DNS API only answers. The Mac's name is not part of this journey.
 let removeVoiceDns: () => void = () => {};
 beforeEach(() => {
   removeVoiceDns = installAnsweringVoiceDns(
@@ -93,12 +83,10 @@ async function devicesJourney(): Promise<void> {
   ]);
   const base = `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}`;
 
-  // 1. A shop with no device has an empty list and no missing kind.
   const empty = await readList(base, owner.session);
   expect(empty.devices).toEqual([]);
   expect(empty.unavailableKinds).toEqual([]);
 
-  // 2. The owner pairs a screen. It has never connected, so it needs attention.
   const board = await createBoard(base, owner.session, {
     title: "Drinks",
     layout: "three_columns",
@@ -122,7 +110,6 @@ async function devicesJourney(): Promise<void> {
   });
   expect(paired.status, JSON.stringify(paired.body)).toBe(200);
 
-  // 3. The owner starts a Mac. Until it enrolls, it does not need attention.
   const macStart = await send(`${base}/voice/macs`, owner.session, "POST", {});
   expect(macStart.status, JSON.stringify(macStart.body)).toBeLessThan(300);
   if (!isRecord(macStart.body)) throw new Error("No Mac");
@@ -136,7 +123,6 @@ async function devicesJourney(): Promise<void> {
     connection: { state: "never_connected" },
   });
 
-  // 4. The Mac enrolls and sends a heartbeat through its own routes.
   const credential = await enrollVoiceMac(organisationId, macId, code);
   const heartbeat = await voiceMacRequest(credential, "heartbeat", "POST", {
     privateAddress: "192.168.1.20",
@@ -145,7 +131,6 @@ async function devicesJourney(): Promise<void> {
   });
   expect(heartbeat.status, await heartbeat.clone().text()).toBeLessThan(300);
 
-  // 5. A Square Terminal has an active assignment for its counter.
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   await activateTerminalAssignment({
     db: scope.database,
@@ -154,7 +139,6 @@ async function devicesJourney(): Promise<void> {
     now: Date.now(),
   });
 
-  // 6. The owner sees all three kinds in one list, and reads the Mac's address.
   const full = await readList(base, owner.session);
   expect(full.unavailableKinds).toEqual([]);
   expect(full.devices.map((device) => device.kind).sort()).toEqual([
@@ -184,7 +168,6 @@ async function devicesJourney(): Promise<void> {
     simulated: false,
   });
 
-  // 7. A viewer sees the same list, without the Mac's place on the network.
   const asViewer = await send(`${base}/devices`, viewer.session, "GET");
   expect(asViewer.status).toBe(200);
   expect(JSON.stringify(asViewer.body)).not.toContain("192.168.1.20");
@@ -193,13 +176,9 @@ async function devicesJourney(): Promise<void> {
   expect(viewerList.devices).toHaveLength(3);
   expect(requireDevice(viewerList, macId)).toMatchObject({ network: null });
 
-  // 8. A person outside this Organisation cannot read its list.
   const refused = await send(`${base}/devices`, outsider.session, "GET");
   expect(refused.status).toBe(404);
 
-  // 9. A heartbeat that changes nothing records the Mac at most every five
-  // minutes, and the Mac stays connected in between. A changed field shows at
-  // once.
   const setLastHeard = (at: number) =>
     scope.database
       .prepare("UPDATE voice_mac SET last_heartbeat_at = ? WHERE mac_id = ?")
@@ -237,7 +216,6 @@ async function devicesJourney(): Promise<void> {
   await beat("unloaded");
   expect((await connectedMac()).heard).toBeGreaterThanOrEqual(beforeInterval);
 
-  // 10. A silent Mac becomes offline and needs attention.
   await setLastHeard(Date.now() - VOICE_MAC_HEARTBEAT_FRESH_MS - 1_000);
   expect(
     requireDevice(await readList(base, owner.session), macId),
@@ -246,7 +224,6 @@ async function devicesJourney(): Promise<void> {
     connection: { state: "offline" },
   });
 
-  // 11. A revoked Mac leaves the list.
   const revoked = await send(
     `${base}/voice/macs/${macId}/revoke`,
     owner.session,
@@ -260,7 +237,6 @@ async function devicesJourney(): Promise<void> {
   );
   expect(afterRevoke.devices).toHaveLength(2);
 
-  // 12. The list only reads.
   const write = await send(`${base}/devices`, owner.session, "POST", {});
   expect(write.status).toBe(405);
 }

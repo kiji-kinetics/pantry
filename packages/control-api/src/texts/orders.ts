@@ -1,16 +1,6 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The refusals that the server words for a proposal of the Orders page: the
- * record of a refund that staff made in KOMOJU and the resolution of a
- * payment with no order. The price step of a menu item and the
- * missing-tracking rows of Agent operations are here too. Sous Chef reads the
- * same English sentences. The server sends the English sentence
- * (`ORDER_TEXTS.text`), and the Portal shows the sentence of its person's
- * language (`ORDER_TEXTS.in`).
- */
 export const ORDER_TEXTS = defineServerTexts({
-  // A refund, or the record of a refund that staff made in KOMOJU.
   "This order has no payment that can take a refund.":
     "この注文には、返金できる決済がありません。",
   "This order has more than one payment. A person must refund it from the order in the Portal.":
@@ -38,7 +28,6 @@ export const ORDER_TEXTS = defineServerTexts({
   "This order has no refund policy that Kiji Pantry can read. A person must refund it from the order in the Portal.":
     "この注文には、Kiji Pantry が読み取れる返金ポリシーがありません。Portal の注文から、担当者が返金してください。",
 
-  // A payment with no order.
   "No payment with this id waits for review. Read the review list again.":
     "この ID の決済は確認を待っていません。要確認の一覧を読み込み直してください。",
   "This payment is already resolved. Read the review list again.":
@@ -48,7 +37,6 @@ export const ORDER_TEXTS = defineServerTexts({
   "This payment changed since that read: it is now at revision {revision}. Read the review list again.":
     "読み込んだ後にこの決済が変わりました。現在はリビジョン {revision} です。要確認の一覧を読み込み直してください。",
 
-  // The price of a menu item.
   "That item is not on the published menu. Read the boards again with menu_board_read and use an itemId from its items.":
     "この商品は公開中のメニューにありません。menu_board_read でボードを読み込み直し、その商品の itemId を使ってください。",
   "That item has no listed price now, so its price cannot change here.":
@@ -56,7 +44,6 @@ export const ORDER_TEXTS = defineServerTexts({
   "The price of this item changed. Read the page again.":
     "この商品の価格が変わりました。ページを読み込み直してください。",
 
-  // A shipment that waits for its tracking number (Agent operations).
   "This fulfillment has a shipping label and is waiting for its tracking reference to be attached.":
     "この出荷には配送ラベルがあり、追跡番号の追加を待っています。",
   "Attach tracking": "追跡番号を追加",

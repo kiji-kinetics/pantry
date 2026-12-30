@@ -17,7 +17,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { MENU_BOARD_LAYOUTS } from "@kiji-kinetics/menu-board-crdt/board";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
-/** The page waits at most 8 seconds for the images of the board, then 5 for its fonts. */
 const PAGE_LIMIT_MS = 15_000;
 const EMPTY_INPUT = `<script type="application/json" id="${MENU_BOARD_SCREENSHOT_INPUT}"></script>`;
 const REPORT = new RegExp(
@@ -30,13 +29,6 @@ type MenuBoardScreenshot = Readonly<{
   report: MenuBoardScreenshotReport;
 }>;
 
-/**
- * Draws a board's draft in a browser, as a screen shows it, and takes a
- * screenshot. The page comes from the Portal's build and has the renderer of
- * the editor and the TV. The draft goes into the page here, so no address
- * serves a draft that nobody published. The page loads the fonts of the
- * boards from the Portal, as a screen does.
- */
 export async function takeMenuBoardScreenshot(
   env: Pick<Env, "ASSETS" | "BROWSER" | "PANTRY_PUBLIC_ORIGIN">,
   input: MenuBoardScreenshotInput,
@@ -47,7 +39,6 @@ export async function takeMenuBoardScreenshot(
       `https://assets.local${MENU_BOARD_SCREENSHOT_PAGE}`,
     );
     const html = await page.text();
-    // The assets answer the Portal for a file that they do not hold.
     if (
       !html.includes(EMPTY_INPUT) ||
       !html.includes(MENU_BOARD_SCREENSHOT_BASE)
@@ -93,7 +84,6 @@ export async function takeMenuBoardScreenshot(
 }
 
 function filledInput(input: MenuBoardScreenshotInput): string {
-  // No text of the menu may end the element.
   const json = JSON.stringify(input).replaceAll("<", "\\u003c");
   return EMPTY_INPUT.replace("></", () => `>${json}</`);
 }

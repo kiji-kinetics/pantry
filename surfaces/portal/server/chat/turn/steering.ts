@@ -41,8 +41,6 @@ import {
 } from "./admission";
 import { appendMessageTimelineEvents } from "./timeline";
 
-// A refusal of a chat request that has its Japanese in `CHAT_REQUEST_TEXTS`
-// (Plan 101).
 const requestText = CHAT_REQUEST_TEXTS.text;
 
 export function admitSteering(
@@ -131,17 +129,11 @@ export function admitSteering(
 type QueuedSteering =
   | {
       readonly ok: true;
-      /** "current": the message already left the queue, and nothing changes. */
       readonly kind: "current" | "admitted" | "cancelling";
       readonly conversation: Conversation;
     }
   | { readonly ok: false; readonly code: string; readonly message: string };
 
-/**
- * The cancel path of a queued message: the running turn stops and the message
- * runs first. It keeps its ids, its files and its context, so a failure at any
- * step leaves the message in the queue.
- */
 export function admitQueuedSteering(
   stored: StoredConversation | null,
   command: Variant<ChatCommand, "steer_queued">,
@@ -163,7 +155,6 @@ export function admitQueuedSteering(
     pendingInputHasId.bind(null, command.inputId),
   );
   if (pending === undefined) return { ok: true, kind: "current", conversation };
-  // A second click: the first one may still be settling, or may have finished.
   if (pending.mode === "steer")
     return {
       ok: true,
@@ -205,10 +196,6 @@ export function admitQueuedSteering(
   };
 }
 
-/**
- * A queued message as a steer that can join the running turn, on the
- * conversation without that message. Null when the message left the queue.
- */
 export function queuedInputAsSteering(
   stored: StoredConversation | null,
   command: Variant<ChatCommand, "steer_queued">,
@@ -247,23 +234,13 @@ export function queuedInputAsSteering(
   };
 }
 
-/**
- * Join a message to the running turn (Plan 71). The turn's Session admits it
- * when its harness steers and the sender is the turn's requester; the turn
- * then continues, and the model reads the message before its next request.
- * The message enters the timeline at once. Null means that the message did
- * not join the turn: a replay, a message with files or context, or a refusal
- * by the Session. The caller then uses the cancel-and-queue path.
- */
 export async function steerRunningConversation(input: {
   readonly env: Env;
   readonly placement: OrganisationExecutionScope;
   readonly scope: ConversationScope;
   readonly stored: StoredConversation | null;
-  /** A steer, or a message for the next turn that joins this one first. */
   readonly command: Variant<ChatCommand, "steer" | "next">;
   readonly model: OrganisationModelRoute;
-  /** A queued message is not the composer's text, so the draft stays. */
   readonly keepsDraft?: boolean;
 }): Promise<{
   readonly conversation: Conversation;
@@ -304,8 +281,6 @@ export async function steerRunningConversation(input: {
     ),
   });
   if (!steered.ok || steered.value.kind !== "accepted") return null;
-  // The turn holds the message now. Its timeline entry must not be lost to a
-  // save that ran beside this one.
   let latest = { conversation: stored.conversation, revision: stored.revision };
   for (let attempt = 0; attempt < STEERING_SAVE_ATTEMPTS; attempt += 1) {
     const steeredMessage = withSteeringMessage(
@@ -340,13 +315,11 @@ export async function steerRunningConversation(input: {
     if (reread === null) break;
     latest = reread;
   }
-  // A retry of the request finds the admitted input and saves it again.
   throw new Error("chat_steering_save_failed");
 }
 
 const STEERING_SAVE_ATTEMPTS = 5;
 
-/** A Session that cannot answer leaves the message to the cancel path. */
 async function steerSession(
   actor: Pick<SessionActorStub, "steerCanonicalEmbeddedHarnessTurn">,
   input: Parameters<SessionActorStub["steerCanonicalEmbeddedHarnessTurn"]>[0],
@@ -361,13 +334,6 @@ async function steerSession(
   }
 }
 
-/**
- * A message joins the running turn natively when it adds only text: it is
- * new, has no files, and keeps the turn's effort. The turn keeps the browser
- * and the Bakery surface of the message that started it, so the steer may
- * carry none of them or the same ones; the Portal sends its browser binding
- * with every message.
- */
 function steersNatively(
   conversation: Conversation,
   command: Variant<ChatCommand, "steer" | "next">,
@@ -393,7 +359,6 @@ function steersNatively(
   );
 }
 
-/** A steering message joined the request: it has a second user message. */
 export function requestWasSteered(
   conversation: Conversation,
   requestId: string,
@@ -411,10 +376,6 @@ function isUserChatMessage(
   return message.kind === "user";
 }
 
-/**
- * The message belongs to the request of the turn that it joined: that
- * request's history holds it. Its own request id is the event's id.
- */
 function withSteeringMessage(
   conversation: Conversation,
   command: Variant<ChatCommand, "steer" | "next">,
@@ -443,7 +404,6 @@ function withSteeringMessage(
       conversationTimeline(conversation),
       steeredRequestId,
     ),
-    // A queued message that joins the turn leaves the queue in the same save.
     pendingInputs: conversation.pendingInputs.filter(
       (input) => input.requestId !== command.requestId,
     ),

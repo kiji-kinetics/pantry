@@ -1,11 +1,3 @@
-// Run after mount-browser-fixture.js in the same Playwright CLI session.
-// Plan 83: email and WhatsApp in one list. A member reads what waits for an
-// owner or an admin. A person approves a WhatsApp draft, a send that the
-// window or a change of owner stops says why,
-// the next conversation opens, a composer reply takes the Case, the agent's
-// section and a closed Case in Done show, a refused number asks for a grant, the agent setting
-// saves, and with no agent a person writes the email reply.
-// Screenshots go to output/playwright/one-inbox-*.png; the result is the record.
 async function verifyOneInbox(page) {
   const inbox = page.getByRole("region", { name: "Mail inbox", exact: true });
   const needs = page.getByRole("list", {
@@ -27,10 +19,6 @@ async function verifyOneInbox(page) {
   async function actions() {
     return page.evaluate("window.mailFixtureWhatsAppState.actions");
   }
-  // The Portal Select (foundation/ui/select.tsx) is a button with role
-  // combobox that opens a listbox popup. Choose by { value }, { label } or
-  // { index }. { values } sets the items of a multiple Select, then Escape
-  // closes its popup.
   async function chooseOption(page, trigger, choice) {
     await trigger.click();
     const popup = page.locator(".pantry-select-popup[data-open]");
@@ -216,7 +204,6 @@ async function verifyOneInbox(page) {
   });
   await needs.getByRole("button").nth(4).waitFor();
 
-  // Both channels stand in one list, the longest wait first.
   const merged = await names();
   if (
     merged[0] !== "Mika · Packaging supplier" ||
@@ -229,8 +216,6 @@ async function verifyOneInbox(page) {
   await inbox.getByText(/^5 decisions need you\./).waitFor();
   await page.screenshot({ path: "output/playwright/one-inbox-list.png" });
 
-  // A member who is not an owner or admin reads the same count. It names
-  // what waits: drafts, WhatsApp conversations and mail with no reply.
   await page.evaluate(function asMember() {
     window.mailInboxRender({ key: "one-inbox-member", canManage: false });
   });
@@ -245,7 +230,6 @@ async function verifyOneInbox(page) {
   });
   await needs.getByRole("button").nth(4).waitFor();
 
-  // The channel filter narrows the same list.
   const channel = page.getByRole("combobox", { name: "Channel", exact: true });
   await chooseOption(page, channel, { value: "whatsapp" });
   if ((await names()).length !== 2)
@@ -255,7 +239,6 @@ async function verifyOneInbox(page) {
     throw new Error("The email filter shows WhatsApp");
   await chooseOption(page, channel, { value: "all" });
 
-  // A WhatsApp row opens beside the list with the limits that it must state.
   await needs.getByRole("button", { name: /\+819000004412/ }).click();
   await title.getByText("+819000004412", { exact: true }).waitFor();
   await conversation
@@ -269,7 +252,6 @@ async function verifyOneInbox(page) {
   await bar.waitFor();
   await page.screenshot({ path: "output/playwright/one-inbox-whatsapp.png" });
 
-  // The arrows follow the list across the channels.
   await conversation
     .getByRole("button", { name: "Next conversation", exact: true })
     .click();
@@ -280,7 +262,6 @@ async function verifyOneInbox(page) {
   await title.getByText("+819000004412", { exact: true }).waitFor();
   await bar.waitFor();
 
-  // Edit makes a new version. Approval names the version that the person saw.
   await bar.getByRole("button", { name: "Edit", exact: true }).click();
   await conversation
     .getByRole("textbox", { name: "Reply message", exact: true })
@@ -292,7 +273,6 @@ async function verifyOneInbox(page) {
   await bar
     .getByRole("button", { name: "Approve and send", exact: true })
     .click();
-  // The next conversation that needs a person opens.
   await title.getByText("+818000002087", { exact: true }).waitFor();
   const afterApprove = await actions();
   if (
@@ -306,7 +286,6 @@ async function verifyOneInbox(page) {
     )
     .waitFor();
 
-  // The composer is one person action: it takes the Case, then sends.
   await conversation
     .getByRole("textbox", { name: "Your reply" })
     .fill("This box contains hazelnuts.");
@@ -324,7 +303,6 @@ async function verifyOneInbox(page) {
   )
     throw new Error(`The composer did not take the Case first: ${afterReply}`);
 
-  // A section lists what the agent answered, below what waits.
   const views = page.getByRole("group", { name: "Other views", exact: true });
   await page
     .getByRole("list", {
@@ -335,7 +313,6 @@ async function verifyOneInbox(page) {
     .click();
   await title.getByText("+817000009931", { exact: true }).waitFor();
 
-  // The conversation's menu takes the Case and says what closing it costs.
   await conversation
     .getByRole("button", { name: "Conversation options", exact: true })
     .click();
@@ -358,7 +335,6 @@ async function verifyOneInbox(page) {
     );
   });
 
-  // A closed Case is done. It has no text, and the pane says why.
   await views.getByRole("button", { name: "Done", exact: true }).click();
   const handled = page.getByRole("list", {
     name: "WhatsApp conversations that are done",
@@ -369,7 +345,6 @@ async function verifyOneInbox(page) {
     .getByText(/This conversation is closed\. Kiji deleted its text\./)
     .waitFor();
 
-  // A failed source names itself, and the other source stays.
   await page.evaluate(function failEmail() {
     window.mailFixtureEmailFailed = true;
     window.mailInboxRender({ key: "one-inbox-email-failed" });
@@ -379,7 +354,6 @@ async function verifyOneInbox(page) {
       exact: true,
     })
     .waitFor();
-  // The page renders again, so it opens on the Inbox.
   await page
     .getByRole("list", { name: "The agent answered", exact: true })
     .getByText("+817000009931")
@@ -388,7 +362,6 @@ async function verifyOneInbox(page) {
     window.mailFixtureEmailFailed = false;
   });
 
-  // A number that the person may not read asks for the grant in the page.
   await page.evaluate(function refuse() {
     window.mailFixtureWhatsApp = {
       ...window.mailFixtureWhatsApp,
@@ -413,7 +386,6 @@ async function verifyOneInbox(page) {
   await page.getByRole("dialog").first().waitFor();
   await page.keyboard.press("Escape");
 
-  // The agent setting: email cannot answer alone, WhatsApp can hold each reply.
   await page.evaluate(function restore() {
     window.mailFixtureWhatsApp = {
       ...window.mailFixtureWhatsApp,
@@ -440,7 +412,6 @@ async function verifyOneInbox(page) {
     return window.mailFixtureWhatsAppState.actions.includes("agent:draft");
   });
 
-  // With no agent, new mail lists itself, and a person writes the reply.
   await page.evaluate(function noAgent() {
     window.mailReplyState = "rejected";
     window.mailFixtureDrafts = undefined;
@@ -457,8 +428,6 @@ async function verifyOneInbox(page) {
     window.mailInboxRender({ key: "one-inbox-no-agent" });
   });
   await needs.getByRole("button", { name: /Mika/ }).click();
-  // The reply stands open as an email composer. Escape there keeps the
-  // reply, and the toolbar's formats reach the sent document.
   const reply = conversation.getByRole("textbox", { name: "Your reply" });
   await reply.click();
   await page.keyboard.type("Friday is fine, ");
@@ -472,7 +441,6 @@ async function verifyOneInbox(page) {
   await page.keyboard.type("Pastry boxes");
   await page.keyboard.press("Escape");
   await reply.waitFor();
-  // A file goes with the reply; a program file stays out and says why.
   const files = conversation.locator('input[type="file"]');
   await files.setInputFiles([
     {
@@ -523,8 +491,6 @@ async function verifyOneInbox(page) {
       `The person reply is wrong: ${JSON.stringify(personReplies)}`,
     );
 
-  // Mail that waits for nobody shows under Other mail. A no-reply sender gets
-  // no reply box, and a long tracking address shows as its host.
   const tracking =
     "https://c.gle/AGSJxQx7SXRvhVEXu02ErhDGzlKKJDAmdlH4TV3O-L-coijrbFnV1_uzRJD4Xepz";
   await page.evaluate(function otherMail(address) {
@@ -557,7 +523,6 @@ async function verifyOneInbox(page) {
       .count()) !== 0
   )
     throw new Error("A no-reply sender shows a reply box or a long address");
-  // Mika's thread has a decided draft and no newer mail, so it is done.
   if (
     (await other.getByRole("button").count()) !== 1 ||
     (await other.getByRole("button", { name: /Mika/ }).count()) !== 0
@@ -565,8 +530,6 @@ async function verifyOneInbox(page) {
     throw new Error("A decided thread shows again in Other mail");
   await page.screenshot({ path: "output/playwright/one-inbox-other-mail.png" });
 
-  // A send that Pantry stops says why: the 24-hour window ended, or the
-  // conversation changed owner. Neither asks for a retry that cannot work.
   await page.evaluate(function stoppedSends() {
     const now = Date.now();
     const open = now + 20 * 3_600_000;

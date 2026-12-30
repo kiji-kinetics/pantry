@@ -1,21 +1,3 @@
-// Plan 77 step 8, on the real Square sandbox with Platform stopped: a partner
-// connects the café's Square account with its token (Plan 80 step 4), a
-// token that Square does not know is refused, and the café's location takes
-// payments. A buyer in the Australian market pays for tea from a card token;
-// the answer to Commerce's first payment request is lost, and the buyer's
-// retry places the order from the payment Square already made, so Square
-// holds one payment. Staff refund part of the order on Square. A declined
-// card places nothing. At the counter, a barista rings up an AUD tin and the
-// location's Square Terminal takes the card (Square's sandbox test device);
-// the counter sale places its order, and staff refund part of it.
-//
-// It calls Square's sandbox, so it runs only with
-//   COMMERCE_SQUARE_SANDBOX_TOKEN           a sandbox access token
-//   COMMERCE_SQUARE_SANDBOX_APPLICATION_ID  the token's sandbox application
-// The buyer's browser would tokenize the card with Square's Web Payments
-// SDK; the journey uses Square's sandbox test nonces instead. Set
-// SQUARE_ARTIFACT_DIR to keep the evidence; it repeats byte for byte, because
-// it holds no Square ids.
 import type {
   CommerceAdminClient,
   CommerceBuyerPaymentResultV1,
@@ -44,14 +26,11 @@ import { SquareCounterDesk } from "./square-counter-desk.ts";
 const TOKEN = process.env.COMMERCE_SQUARE_SANDBOX_TOKEN ?? "";
 const APPLICATION_ID =
   process.env.COMMERCE_SQUARE_SANDBOX_APPLICATION_ID ?? "";
-// A sandbox access token needs no refresh, so the secret is never sent.
 const SANDBOX_APPLICATION = {
   clientId: APPLICATION_ID,
   clientSecret: "not-used-by-this-journey",
 };
 const BINDING = "payment_binding_primary_online";
-// Square keeps idempotency keys, and the journey's other ids repeat from run
-// to run, so each run pays and refunds under its own keys.
 const RUN = Date.now();
 const SMALL = "variant_tea_small_sencha";
 
@@ -61,9 +40,7 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
   "takes and partly refunds a Square sandbox payment with Platform stopped, across a lost answer",
   { timeout: 180_000 },
   async () => {
-    // A minute early, for a difference between this clock and Square's.
     const startedAt = new Date(Date.now() - 60_000).toISOString();
-    // The connection drops after Square took the first payment request.
     let lose = true;
     const squareFetch: typeof fetch = async (input, init) => {
       const response = await fetch(input, init);
@@ -75,8 +52,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
       }
       return response;
     };
-    // Commerce asks Square again only after a try's `reconcileAfter`; the
-    // journey moves the clock past it.
     let clock = Date.parse(NOW);
     const later = () => {
       clock += 2 * 60_000;
@@ -95,8 +70,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         outcome: "applied",
       });
 
-      // 1. A partner app with settings:write connects the location; a token
-      //    that cannot see it is refused.
       const partnerKey = await installApp(backend.admin, "partner", [
         "settings:read",
         "settings:write",
@@ -124,8 +97,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         state: "active",
       });
 
-      // 2. A buyer in the Australian market starts a payment: the session
-      //    holds what Square's Web Payments SDK needs.
       const kai = await Buyer.start(backend.buyer, `square_kai_${RUN}`);
       kai.marketId = "market_au";
       const quoted = await kai.quote([catalogLine(SMALL)]);
@@ -138,8 +109,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         environment: "development",
       });
 
-      // 3. The answer to the first payment request is lost; the buyer's
-      //    retry places the order from the payment that Square made.
       const card = {
         kind: "square_source_token",
         sourceToken: "cnon:card-nonce-ok",
@@ -158,7 +127,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         session.paymentAttemptId,
       );
       expect(payments).toHaveLength(1);
-      // The list is behind on a payment's status; the payment itself is not.
       const read = await square.request(
         "development",
         TOKEN,
@@ -174,8 +142,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         },
       });
 
-      // 4. Staff refund five dollars on Square; the alarm reads the pending
-      //    refund again until Square completes it.
       const snapshot = await required(backend.admin.readSnapshot(merchantId));
       const order = snapshot.resources.orders.find(
         (item) => item.id === placed.orderId,
@@ -224,7 +190,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
           : 0;
       expect(refundedOnSquare).toBe(500);
 
-      // 5. A declined card places nothing.
       const mio = await Buyer.start(backend.buyer, `square_mio_${RUN}`);
       mio.marketId = "market_au";
       const mioQuote = await mio.quote([catalogLine(SMALL)]);
@@ -348,7 +313,6 @@ function reconcile(
   );
 }
 
-/** The sandbox account's first location that takes card payments. */
 async function sandboxLocation(
   square: SquareApi,
 ): Promise<Readonly<{ id: string; currency: string }>> {
@@ -377,11 +341,6 @@ async function sandboxLocation(
   return { id: location.id, currency: location.currency };
 }
 
-/**
- * Square's payments at the location since the run started, for one attempt.
- * Square's list shows a new payment after a few seconds, so the list is read
- * once more after the first payment shows, for a second one made just after.
- */
 async function paymentsFor(
   square: SquareApi,
   locationId: string,
@@ -435,7 +394,6 @@ async function call(
   };
 }
 
-/** Square's sandbox Terminal that completes every card checkout. */
 const SANDBOX_TERMINAL = "9fa747a2-25ff-48ee-b078-04381f7c828f";
 
 it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
@@ -480,7 +438,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
       );
       expect(linked.status).toBe(200);
 
-      // 1. A barista rings up the tin; the Terminal takes the card.
       const checkoutId = `checkout_counter_${RUN}`;
       expect(await counter.ring(checkoutId)).toMatchObject({
         outcome: "applied",
@@ -511,8 +468,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         },
       });
 
-      // 2. The counter sale reads the Terminal until its payment completes,
-      //    and places the order.
       let sale = rung;
       for (
         let attempt = 0;
@@ -546,7 +501,6 @@ it.skipIf(TOKEN.length < 16 || APPLICATION_ID.length === 0)(
         },
       });
 
-      // 3. Staff refund five dollars of the counter order on Square.
       const snapshot = await required(backend.admin.readSnapshot(merchantId));
       const order = snapshot.resources.orders.find(
         (item) =>

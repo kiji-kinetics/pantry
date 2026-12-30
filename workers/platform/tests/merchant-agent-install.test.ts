@@ -47,9 +47,6 @@ describe("Urk installation", () => {
 
   it("finishes an install that was interrupted after its first steps", async () => {
     const db = createDatabase();
-    // A crash between steps leaves exactly the rows of the steps that ran:
-    // each step commits in one batch, so present means done. Stand that state
-    // up by running the first two steps for real.
     const areaId = merchantAgentAreaId(ORGANISATION);
     const area = await applyAgentOperation(db, ORGANISATION, {
       kind: "create_area",
@@ -80,9 +77,6 @@ describe("Urk installation", () => {
       throw new Error(`seed skill failed: ${skill.error.code}`);
     }
 
-    // Every id is derived from the organisation, so the rows already present are
-    // this install's own progress. Refusing them as conflicts made a partial
-    // install impossible to finish.
     const resumed = await installMerchantAgent({
       db,
       organisationId: ORGANISATION,
@@ -107,8 +101,6 @@ describe("Urk installation", () => {
     const db = createAgentOperationsDatabase(ORGANISATION, [other]);
     await install(db);
 
-    // Every id Sous Chef writes is a bare primary key, so a fixed constant made the
-    // second organisation's very first command fail with a bare record conflict.
     const second = await installMerchantAgent({
       db,
       organisationId: other,
@@ -129,7 +121,6 @@ describe("Urk installation", () => {
     expect(
       snapshot.definitions.map((entry) => entry.agentDefinitionId),
     ).toEqual([merchantAgentAgentId(other)]);
-    // The first organisation's Sous Chef is untouched and still its own.
     const first = await readAgentOperations(db, ORGANISATION);
     expect(first.definitions.map((entry) => entry.agentDefinitionId)).toEqual([
       merchantAgentAgentId(ORGANISATION),

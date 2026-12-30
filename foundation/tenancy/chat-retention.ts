@@ -1,9 +1,3 @@
-/**
- * How long a Portal chat with no message stays (Plan 112). Kiji staff set
- * it for each plan through the operator route; it is data in the global
- * database (`plan_chat_retention`), not code, so a change needs no release.
- * A plan with no row keeps each chat.
- */
 import type {
   GlobalDatabase,
   OrganisationDatabase,
@@ -20,23 +14,11 @@ import {
 } from "./plans";
 
 export type ChatRetention = Readonly<{
-  /** Days with no message before a chat leaves the chat list. */
   listDays: number;
-  /** Days as an old chat, with its delete date, before the delete. */
   oldDays: number;
-  /**
-   * The last change of the rule, or the last move of the Organisation to
-   * this plan when it is later (Plan 112 phase 4). A change gives each chat
-   * at least `oldDays` of notice, so no chat goes in the first `oldDays`
-   * after a change.
-   */
   changedAt: number;
 }>;
 
-/**
- * The periods of a rule, as the chat list, Settings › Billing, the agent and
- * the operator route show them; null when the plan keeps each chat.
- */
 export function chatHistoryRule(
   retention: ChatRetention | null,
 ): ChatHistoryRule | null {
@@ -45,7 +27,6 @@ export function chatHistoryRule(
     : { listDays: retention.listDays, oldDays: retention.oldDays };
 }
 
-/** The bounds of a setting: one week of notice at least, ten years at most. */
 const CHAT_RETENTION_BOUNDS = Object.freeze({
   minListDays: 1,
   minOldDays: 7,
@@ -58,12 +39,6 @@ type RetentionRow = {
   changed_at: unknown;
 };
 
-/**
- * The rule of the plan of one Organisation, or null when it keeps each chat.
- * The plan comes from the regional row of the Organisation, which is the
- * record of a plan move; the directory copy can lag behind it. The rule of
- * the plan comes from the global database.
- */
 export async function readOrganisationChatRetention(
   databases: Readonly<{
     directory: Pick<GlobalDatabase, "prepare">;
@@ -98,7 +73,6 @@ export type PlanChatRetention = Readonly<{
   retention: ChatRetention | null;
 }>;
 
-/** The rule of each plan of the catalog. */
 export async function listPlanChatRetention(
   globalDatabase: Pick<GlobalDatabase, "prepare">,
 ): Promise<readonly PlanChatRetention[]> {
@@ -118,11 +92,9 @@ export async function listPlanChatRetention(
 
 type ChatRetentionChange = Readonly<{
   planId: OrganisationPlanId;
-  /** Null keeps each chat of the plan. */
   periods: ChatHistoryRule | null;
 }>;
 
-/** A change from the operator route, or null for a request out of bounds. */
 export function parseChatRetentionChange(
   raw: unknown,
 ): ChatRetentionChange | null {
@@ -144,10 +116,6 @@ export function parseChatRetentionChange(
   };
 }
 
-/**
- * Applies one change. A request that names the stored periods writes
- * nothing, so it does not start a new notice period.
- */
 export async function changePlanChatRetention(
   globalDatabase: Pick<GlobalDatabase, "prepare">,
   input: Readonly<{

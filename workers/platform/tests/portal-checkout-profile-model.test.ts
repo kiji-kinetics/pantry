@@ -321,8 +321,6 @@ describe("checkout profile screen model", () => {
       { preventDefault: () => {} },
     );
 
-    // A stale draft never reaches the server, so it cannot overwrite a newer
-    // revision that someone else saved.
     expect(mutate).not.toHaveBeenCalled();
     expect(actions).toEqual([
       {

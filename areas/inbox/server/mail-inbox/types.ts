@@ -119,7 +119,6 @@ function actionMatchesRules(
 }
 
 function parseMailAction(raw: unknown): MailAction | null {
-  // Existing organization-only publications normalize at the persistence boundary.
   if (raw === undefined) return { kind: "none" };
   if (!isRecord(raw)) return null;
   if (raw.kind === "none" && Object.keys(raw).length === 1)

@@ -1,8 +1,3 @@
-// The rows of the export coordinator that the commerce export preset installs
-// (Refactor 17: only the owner of a table writes it). The agent module owns
-// these tables. Each statement keeps the text of the export preset, so the
-// fixed values of the preset (its names, its budget and its delays) stay in
-// the SQL text, and each statement adds a row only while the guard holds.
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
@@ -11,10 +6,8 @@ import type {
 type Database =
   Pick<OrganisationDatabase, "prepare"> | OrganisationDatabaseSession;
 
-/** A condition that the statement checks, and its values. */
 type Guard = Readonly<{ condition: string; bindings: readonly unknown[] }>;
 
-/** Adds the operational area of the export coordination. */
 export function prepareExportCoordinationArea(
   db: Database,
   input: Readonly<{
@@ -44,7 +37,6 @@ export function prepareExportCoordinationArea(
     );
 }
 
-/** Adds one published responsibility scope of the export coordination area. */
 export function prepareExportResponsibilityScope(
   db: Database,
   input: Readonly<{
@@ -93,12 +85,6 @@ export function prepareExportResponsibilityScope(
     );
 }
 
-/**
- * The skill, the agent definition, the installation and its bindings of the
- * export coordinator, in the order of the batch: skill, skill revision,
- * definition, definition revision, installation, area assignment, skill
- * binding, cue binding and governance.
- */
 export function prepareExportCoordinatorInstallation(
   db: Database,
   input: Readonly<{

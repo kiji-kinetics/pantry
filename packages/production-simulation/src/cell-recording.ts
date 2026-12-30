@@ -11,7 +11,6 @@ import type {
 import type { CellRecording } from "./physics.ts";
 import { advance, stepsDuration, type LogicalTime } from "./time.ts";
 
-/** Factory time is explicit because a qualified hold skips solver steps. */
 export type CellRecordingTime = StrictUnion<
   | Readonly<{ kind: "idle"; after: LogicalTime; through: LogicalTime }>
   | Readonly<{
@@ -29,7 +28,6 @@ export type CellRecordingDocument = Readonly<{
   bundle: Sha256Hex;
   cellId: CellId;
   time: CellRecordingTime;
-  /** The native document keeps both sides of a zero-time handoff. */
   native: string;
 }>;
 
@@ -89,7 +87,6 @@ export function storeHandoffRecording(
   });
 }
 
-/** A saved pack is an untrusted persistence boundary. */
 export function readCellRecordingDocument(raw: unknown): CellRecordingDocument {
   const record = d.record(raw, [
     "kind",

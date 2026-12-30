@@ -86,7 +86,6 @@ export const storefrontCatalogViews = {
     const hasItems = cafeBasketHasItems(basket);
     const servingNow = shopServesNow(state.context.catalog.menus);
     const openCopy = cafeInterfaceCopy(this.cafeLanguage);
-    // A shop that serves later says so in the place of "Open for pickup".
     const copy = servingNow
       ? openCopy
       : { ...openCopy, pickupOpen: orderForLaterStatus(this.cafeLanguage) };
@@ -94,8 +93,6 @@ export const storefrontCatalogViews = {
       ? config.name
       : state.context.session.checkoutProfileConfiguration.presentationPolicy
           .merchantDisplayName;
-    // Outside the shop's hours the page takes no order for now (Plan 102); a
-    // later pickup time that the buyer chose is still an order (Plan 104).
     const hours = shopHoursNotice(
       state.context.catalog.shopHours,
       Date.now(),
@@ -103,9 +100,7 @@ export const storefrontCatalogViews = {
     );
     const closedNow = hours?.open === false;
     const closed = closedNow && this.heldPickupAt(state.context) === undefined;
-    // A shop's own pages open the cart as a drawer; the Nuki demo has a column.
     const cartDrawer = config.presentation !== "nuki";
-    // "My usual": only for an empty order that has no quote yet.
     const usual =
       selection.ok &&
       !hasItems &&
@@ -328,7 +323,6 @@ export const storefrontCatalogViews = {
     );
   },
 
-  /** The basket: a column on the Nuki demo, a drawer on a shop's own pages. */
   placeBasket(
     this: StorefrontApp,
     config: CafeConfiguration,
@@ -412,10 +406,6 @@ export const storefrontCatalogViews = {
     );
   },
 
-  /**
-   * A shop's QR order page: its name, then each section of its published
-   * menu with the section's items. No demo copy shows.
-   */
   renderPublishedMenu(
     this: StorefrontApp,
     selection: CafeSelection,
@@ -483,7 +473,6 @@ export const storefrontCatalogViews = {
     );
   },
 
-  /** The modifiers of one item, or nothing when the item has none. */
   renderCafeModifiers(
     this: StorefrontApp,
     product: CafeProductSelection,

@@ -1,32 +1,3 @@
-// Refactor 16 step 5: one engine worker for the jobs of a page. Run through
-// scripts/bakery-robots/browser-acceptance.mjs on workflow-preview.html.
-//
-// The journey records every request of the page and checks, in the robot
-// comparison and on the Linea and Eagle pages:
-//  - the first job fetches the Wasm module and the model data, and a second
-//    job fetches neither;
-//  - a running job shows its step ("step 4,000 of about 14,750");
-//  - Stop ends a job, and a new job then runs with no reload and no fetch.
-// It returns the start-time table: from the click to the first step that the
-// page shows, and to the result.
-//
-// Refactor 16 step 7: the comparison shows each run's margins against the
-// robot's rated limits in its "Robot limits" column. The journey checks a
-// run within the limits, the UR5e with 2 kg (a motor stays at its torque
-// limit: a warning), the CR10 (no rated torque), and a blocked destination
-// (no motion: not measured).
-//
-// Refactor 16 step 11: the engine files are the Wasm, the model index and
-// the model packs. A job fetches only the packs of its models: the FANUC
-// comparison fetches the core pack and the FANUC pack, an espresso page only
-// the core pack. The page fetches none of them; the worker does, one time.
-//
-// Refactor 18 step 5A: a worker that stops answering. The last case loads the
-// page again with a fake page clock. The page drops one `job-advance` request
-// on its way to the engine worker, so the worker never answers it, as a
-// worker in an endless loop. The clock moves past the 125-second limit. The
-// job then fails, its worker ends, and the next job runs to its end on a new
-// worker.
 const enginePattern =
   /\/bakery-physics\/bundles\/[0-9a-f]{64}\/(bakery_native\.(wasm|data)|models\.json|models-[a-z0-9-]+\.pack)$/u;
 
@@ -41,7 +12,6 @@ function engineRequests(log) {
   return engineFiles(log).length;
 }
 
-/** The bytes of the engine files that the page received. */
 function engineBytes(responses) {
   let bytes = 0;
   for (const [url, length] of responses)
@@ -67,11 +37,6 @@ async function openComparison(page) {
   return comparison;
 }
 
-/**
- * One comparison job. The page records each change of the status line with
- * its time, so the table gives the time from the click to the first step
- * that the page showed and to the result.
- */
 async function timedJob(page, comparison) {
   const status = comparison.getByRole("status");
   await status.evaluate((node) => {
@@ -124,7 +89,6 @@ async function timedJob(page, comparison) {
   };
 }
 
-/** Each dropdown of the comparison is in a label that starts with its name. */
 async function choose(page, comparison, field, label) {
   await comparison
     .locator("label")
@@ -134,10 +98,6 @@ async function choose(page, comparison, field, label) {
   await page.getByRole("option", { name: label, exact: true }).click();
 }
 
-/**
- * The "Robot limits" cell of the newest comparison row; a `screenshot` names
- * a picture of the cell.
- */
 async function limitsRun(page, comparison, screenshot = null) {
   await comparison
     .getByRole("button", { name: "Run selected robot", exact: true })
@@ -205,7 +165,6 @@ async function verifyLimits(page, comparison) {
   return { within, clamp, unrated, blocked };
 }
 
-/** Two appliance jobs on an espresso page: the second fetches nothing. */
 async function espressoPage(page, file, log) {
   const before = log.length;
   await page.goto(`${globalThis.bakeryBase}/${file}`);
@@ -261,7 +220,6 @@ async function hungWorker(page) {
     .waitFor({ timeout: 125000 });
   await page.waitForFunction(() => globalThis.engineWorkerWatch.dropped === 1);
   const hung = await status.innerText();
-  // The worker does not answer. Before the limit the job waits on it.
   await page.clock.runFor(10000);
   const waiting = await status.innerText();
   await page.clock.fastForward(126000);
@@ -310,8 +268,6 @@ async function verifyEngineJobsBrowser(page) {
   const second = await timedJob(page, comparison);
   const afterSecond = engineRequests(log);
   const bytesSecond = engineBytes(responses) - bytesFirst;
-  // The worker fetches and checks the Wasm, the index and the two packs of
-  // this job, each one time.
   const firstFiles = engineFiles(log);
   if (
     firstFiles.join(" ") !==
@@ -321,7 +277,6 @@ async function verifyEngineJobsBrowser(page) {
   if (afterSecond !== afterFirst)
     throw new Error("The second job fetched the engine again");
 
-  // Stop at a step boundary, then a new job with no reload.
   await comparison
     .getByRole("button", { name: "Compare existing arms", exact: true })
     .click();
@@ -336,7 +291,6 @@ async function verifyEngineJobsBrowser(page) {
   await status
     .filter({ hasText: "Comparison stopped." })
     .waitFor({ timeout: 10000 });
-  // "Compare existing arms" fetched the packs of the other arms, one time.
   const beforeAfterStop = engineRequests(log);
   const afterStop = await timedJob(page, comparison);
   const afterStopRequests = engineRequests(log);

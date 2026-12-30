@@ -3,7 +3,6 @@ import { errorMessage } from "@kiji-kinetics/std";
 import type { HostView } from "@kiji-kinetics/production-simulation";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
-/** A command that pins the control revision of its review. */
 type Pinned = Readonly<{ expectedControlRevision: number }>;
 
 export type Review<Command extends Pinned> = StrictUnion<
@@ -17,10 +16,6 @@ export type ReviewedControlProps<Command extends Pinned> = Readonly<{
   apply(command: Command): void;
 }>;
 
-/**
- * A production control that a person reviews before it applies. The review
- * pins the control revision, so a later change needs a new review.
- */
 export abstract class ReviewedControl<
   Command extends Pinned,
   Props extends ReviewedControlProps<Command>,
@@ -33,7 +28,6 @@ export abstract class ReviewedControl<
     this.setState({ review });
   }
 
-  /** A form that could not make its command shows why. */
   protected failed(error: unknown, fallback: string): void {
     this.setReview({ kind: "editing", message: errorMessage(error, fallback) });
   }
@@ -42,7 +36,6 @@ export abstract class ReviewedControl<
     this.setReview({ kind: "editing", message: "" });
   }
 
-  /** The reviewed command still matches the control revision. */
   protected current(command: Command): boolean {
     return command.expectedControlRevision === this.props.view.controlRevision;
   }

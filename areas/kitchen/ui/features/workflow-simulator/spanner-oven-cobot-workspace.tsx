@@ -198,11 +198,6 @@ type State = Readonly<{
   error: string;
 }>;
 
-/**
- * Standard RecipeWorkspaceLayout host for Plan 24 MBCO-4ME spanner-oven cobot
- * browser MuJoCo runs. Keeps the exact same toolbar, docked Details panel,
- * camera bar, and bottom playback rail as every other simulation workspace.
- */
 export class SpannerWorkspace extends React.Component<Props, State> {
   state: State = {
     view: recipeWorkspaceView(),

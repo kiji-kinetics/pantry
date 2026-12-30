@@ -18,7 +18,6 @@ type ReportedSales = Variant<ProductSalesReport, "reported">;
 type SalesGroup = ReportedSales["groups"][number];
 type UnmatchedLine = ReportedSales["unmatchedLines"][number];
 
-/** The orders that one read looks at, the most recent first. */
 const SCAN_LIMIT = 20_000;
 const ACCEPTANCE_MARGIN_MS = 24 * 60 * 60_000;
 
@@ -60,8 +59,6 @@ function readSnapshotReport(
     .get<{ organisationId: string; merchantRevision: number }>(merchantId);
   if (merchant === undefined) return undefined;
   const context = { ...merchant, merchantId, window };
-  // An order counts when its checkout was accepted in the window. It was
-  // placed at most a day before that, so the scan starts a day early.
   const scan = scanNewestFirst<
     Readonly<{ orderId: string; snapshot: string; placedAt: string }>
   >(
@@ -82,7 +79,6 @@ function readSnapshotReport(
   );
   if (scan.truncated)
     return { ...context, kind: "unavailable", reason: "population_limit" };
-  // The report keeps the order of the order ids, as before the scan.
   const rows = [...scan.rows].sort((first, second) =>
     first.orderId < second.orderId
       ? -1
@@ -144,8 +140,6 @@ function readSnapshotReport(
           });
           continue;
         }
-        // A variant never moves to another product, so its current row names
-        // the product of every revision that was sold, also after an edit.
         const variant = database
           .prepare(
             "SELECT product_id AS productId FROM sellable_variant WHERE merchant_id = ? AND resource_id = ?",

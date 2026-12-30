@@ -13,19 +13,11 @@ import {
 } from "../memory/access";
 import { listCaseExecutionCases, type CaseExecutionReadError } from "./access";
 
-/** What a Case is called for one reader, and the Case that proposed it. */
 export type CaseName = Readonly<{
   title: string | null;
   sideCaseOf: string | null;
 }>;
 
-/**
- * The Cases of the Activity list, each with the name this reader may see: the
- * title of a chat the reader can open, or of a side Case whose proposing turn
- * the reader may see. Each other Case has no title here, and the list names
- * it by its origin. The titles of the open records of a Case stay with the
- * timeline, which reads the projection of each Case.
- */
 export async function listNamedCaseExecutionCases(
   env: Env,
   scope: ConversationScope,
@@ -46,13 +38,6 @@ export async function listNamedCaseExecutionCases(
   };
 }
 
-/**
- * The title of each Case that this reader may see. A side Case shows its
- * title and the Case that proposed it only when the reader may see the
- * proposing turn in the Portal (Plan 27C), so a private source hides both. Any other chat shows its title as the chat list does,
- * to a person who can open it. Every other Case is named by its own records:
- * the title its open trigger or commerce proposal shows.
- */
 export async function readCaseNames(
   viewer: MemoryViewer,
   scope: ConversationScope,
@@ -78,8 +63,6 @@ export async function readCaseNames(
   for (const row of proposals.results) {
     if (typeof row.destination_case_id !== "string") continue;
     sideCases.add(row.destination_case_id);
-    // A side Case that this reader may not receive has no title at all: its
-    // records came from the proposing turn, so none of them may name it.
     names.set(
       row.destination_case_id,
       typeof row.source_case_id === "string" &&
@@ -102,7 +85,6 @@ export async function readCaseNames(
   return names;
 }
 
-/** Whether this reader may see the turn that proposed a side Case now. */
 async function mayReceiveProposal(
   viewer: MemoryViewer,
   bindingJson: unknown,

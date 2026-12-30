@@ -1,10 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/**
- * The words that several files of the Inbox share: the conversation pane, the
- * lists, the reply and the agent's state.
- */
 export const INBOX_TEXT = defineMessages({
   en: {
     inbox: "Inbox",
@@ -53,13 +49,11 @@ export const INBOX_TEXT = defineMessages({
       held: "Agent waiting",
       off: "Agent off",
     },
-    /** A rule's result on one message, in a sentence. */
     outcome: {
       matched: "matched",
       not_matched: "not matched",
       needs_review: "needs review",
     },
-    /** The refused action and the reach of its grant, in a permission prompt. */
     whatsappAccess: {
       readConversations: "Read WhatsApp conversations",
       readConversation: "Read this conversation",
@@ -128,11 +122,6 @@ export const INBOX_TEXT = defineMessages({
 
 export type InboxText = (typeof INBOX_TEXT)["en"];
 
-/**
- * The text of the Inbox page: its lists, views, notices and the rule results
- * of an open thread. It lives here, beside the shared words, so that the
- * route stays under the size limit of a file.
- */
 export const ROUTE_TEXT = defineMessages({
   en: {
     allChannels: "All channels",
@@ -365,17 +354,14 @@ export const ROUTE_TEXT = defineMessages({
 
 export type RouteText = (typeof ROUTE_TEXT)["en"];
 
-/** The page's text in the Portal's language, for code outside a component. */
 export function routeText(): RouteText {
   return ROUTE_TEXT[portalLanguage()];
 }
 
-/** The shared words in the Portal's language, for code outside a component. */
 export function inboxText(): InboxText {
   return INBOX_TEXT[portalLanguage()];
 }
 
-/** A rule's result on one message. An unknown result keeps its own words. */
 export function outcomeText(outcome: string): string {
   const words = inboxText().outcome;
   return Object.hasOwn(words, outcome)

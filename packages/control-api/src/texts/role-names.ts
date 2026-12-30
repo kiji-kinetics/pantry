@@ -1,9 +1,7 @@
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
-/** The roles of a member in an Organisation. */
 type MemberRole = "owner" | "admin" | "operator" | "viewer";
 
-/** The name of each role, for the member lists and the role choices. */
 const ROLE_NAMES = defineMessages({
   en: {
     owner: "Owner",

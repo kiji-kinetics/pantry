@@ -180,7 +180,6 @@
   border-block-start: 1px solid var(--border);
   color: var(--ink-2);
 }
-/* A summary row scrolls with the table; only the calculation row sticks. */
 .crm-table tfoot .crm-summary-row td {
   position: relative;
   inset-block-end: auto;
@@ -252,7 +251,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* The key of a column whose cells show two things, at the end of its label. */
 .crm-column-heading > .crm-column-note {
   display: inline-flex;
   flex: none;

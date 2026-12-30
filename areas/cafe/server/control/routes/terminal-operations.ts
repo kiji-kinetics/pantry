@@ -53,20 +53,9 @@ import type {
   TerminalPairingRequest,
 } from "@kiji-kinetics/control-api";
 
-/** The adapter version that a Square Terminal assignment records. */
 const SQUARE_TERMINAL_ADAPTER_VERSION = "square_terminal@2026-08-19";
-/** The Point of Sale API version that the Register's handoff link names. */
 const SQUARE_POS_APP_ADAPTER_VERSION = "square_pos_app@1.3";
 
-/**
- * The operator's view of card-present counters. Development organisations can bind a
- * Square Sandbox test scenario here. A production organisation pairs a
- * physical Square Terminal with a code (Plan 77 step 8): Pantry asks Square
- * for the code, the owner types it on the Terminal, and once Square names
- * the device the counter's assignment takes it. Square's device code is the
- * record of the ceremony; Pantry keeps no copy, and Square marks a code
- * expired after about five minutes.
- */
 export type TerminalOperationsControlRoute =
   | Readonly<{ kind: "terminalOperations"; organisationIdRaw: string }>
   | Readonly<{ kind: "terminalPairings"; organisationIdRaw: string }>
@@ -493,11 +482,9 @@ type PairingContext = Readonly<{
   configuration: Variant<TerminalConfiguration, "ready">;
   account: SquareAccountChoice;
   sourceAccount: IntegrationAccount;
-  /** Commerce holds the Square connection and asks Square (Plan 80 step 4). */
   square: CommerceMerchant;
 }>;
 
-/** A Square device code as Commerce reads it. */
 type PairingCode = Readonly<{
   id: string;
   code: string;
@@ -507,7 +494,6 @@ type PairingCode = Readonly<{
   deviceId: string | null;
 }>;
 
-/** POST …/terminal-operations/pairings: asks Square for a pairing code. */
 async function handleTerminalPairingStart(
   request: Request,
   env: Env,
@@ -548,10 +534,6 @@ async function handleTerminalPairingStart(
   return finishCounterMutation(request, authorized, mutation, responseBody);
 }
 
-/**
- * GET …/terminal-operations/pairings/:deviceCodeId?integrationAccountId=…:
- * the code as Square has it now.
- */
 async function handleTerminalPairingRead(
   request: Request,
   env: Env,
@@ -578,11 +560,6 @@ async function handleTerminalPairingRead(
   });
 }
 
-/**
- * POST …/terminal-operations/pairings/:deviceCodeId/activation: once Square
- * names the paired device, the counter's assignment takes it, and the
- * merchant's in-person payment authority follows.
- */
 async function handleTerminalPairingActivation(
   request: Request,
   env: Env,
@@ -622,12 +599,6 @@ async function handleTerminalPairingActivation(
   });
 }
 
-/**
- * Lets the Square Point of Sale app on the counter iPad take a counter's
- * card, e-money and PayPay payments on a Square Reader (Plan 90 Phase 3B).
- * Square's Sandbox has no Point of Sale API, so only a production
- * organisation can choose it.
- */
 async function handleSquarePosAppAssignment(
   request: Request,
   env: Env,
@@ -689,10 +660,6 @@ type SquareCounterChange<Selection> = Readonly<{
   selection: Selection;
 }>;
 
-/**
- * The start of a change to a production counter's Square payments: an
- * admin, the idempotent start of the mutation and the Square account.
- */
 async function beginSquareCounterChange<
   Selection extends Readonly<{
     pantryLocationId: string;
@@ -740,7 +707,6 @@ async function beginSquareCounterChange<
   return { env, authorized, mutation, context, selection };
 }
 
-/** The account's location for a counter, or null when the counter cannot use it. */
 function counterLocation(
   context: PairingContext,
   pantryLocationId: string,
@@ -760,10 +726,6 @@ function counterLocation(
     : null;
 }
 
-/**
- * Points the counter at a target, or keeps the active assignment that
- * already does, then answers with the counters.
- */
 async function assignCounterTarget(
   request: Request,
   change: SquareCounterChange<Readonly<{ pantryLocationId: string }>>,
@@ -795,8 +757,6 @@ async function assignCounterTarget(
     current.value.adapterVersion === next.adapterVersion &&
     JSON.stringify(current.value.target) === JSON.stringify(next.target) &&
     JSON.stringify(current.value.account) === JSON.stringify(account);
-  // A new target replaces the active assignment, which ends only when its
-  // last collection is resolved.
   const refusal =
     current.ok && !unchanged
       ? await counterCollectionRefusal(
@@ -850,7 +810,6 @@ type CounterMutation = Readonly<{
   }>;
 }>;
 
-/** The idempotent start of a counter change, or the response it replays. */
 async function beginCounterMutation(
   request: Request,
   env: Env,
@@ -877,7 +836,6 @@ async function beginCounterMutation(
   };
 }
 
-/** The counters after a change, as the answer that a replay also gets. */
 async function finishWithCounters(
   request: Request,
   env: Env,
@@ -915,7 +873,6 @@ async function finishCounterMutation(
   return controlJson(responseBody);
 }
 
-/** The production organisation's Square account that pairs a Terminal. */
 async function pairingContext(
   env: Env,
   authorized: AuthorizedRequest,
@@ -960,7 +917,6 @@ async function pairingContext(
   return { configuration, account, sourceAccount, square };
 }
 
-/** A code of this account at one of its payment locations. */
 async function readPairingCode(
   context: PairingContext,
   deviceCodeId: string,
@@ -972,7 +928,6 @@ async function readPairingCode(
     deviceCodeId,
   );
   if (!read.ok) return pairingProviderError(read.error);
-  // Square's code names its own location, which must be one of the account's.
   const location = findSquareLocation(
     context.account.locations,
     read.value.locationId,
@@ -1007,10 +962,6 @@ function providerAccountBinding(
   };
 }
 
-/**
- * A code is open until Square pairs it or its deadline passes; an open code
- * past its deadline is expired, whatever Square still says.
- */
 function pairingReadback(
   code: PairingCode,
   now: number,
@@ -1077,7 +1028,6 @@ function nonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
-/** Retire a counter's assignment (`retireCounterTerminal` holds the rule). */
 async function handleTerminalRetirement(
   request: Request,
   env: Env,

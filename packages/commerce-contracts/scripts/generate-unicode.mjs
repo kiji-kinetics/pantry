@@ -155,9 +155,6 @@ async function generate() {
   }
 }
 
-// The NFKC conformance test of NormalizationTest.txt for the tables that the
-// check just compared: column 4 is the NFKC form of each of the five
-// columns, and a code point that Part 1 does not list is its own NFKC form.
 async function nfkcConformanceProblems() {
   const { normalizeCommerceNfkc } = await import("../src/unicode.ts");
   const problems = [];

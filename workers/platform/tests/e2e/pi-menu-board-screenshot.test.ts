@@ -1,20 +1,3 @@
-// CAFE-01, "Sous Chef looks at a menu": the agent sees the menu that it made
-// and corrects it before a person publishes it. The owner has a published
-// menu, a board on the free canvas and a photo in the library. Sous Chef puts
-// the photo and a notice on the board. The notice is too long for its box and
-// lies on the list of drinks. The screenshot is a real one: a Chrome draws the
-// draft with the renderer of the editor and the TV, and the model request
-// carries the picture and the faults that the page measured. Sous Chef moves
-// the notice and looks again: no fault is left. All of this is a draft: the
-// public address of the photo answers nothing.
-//
-// Then the menu grows from 3 to 24 items for the winter. Sous Chef looks at a
-// board that the owner made for the small menu, and at a new Poster board.
-// Both show each item whole. When the owner takes the right to read the menu
-// draft away, Sous Chef gets no picture.
-//
-// Artifact: output/menu-board-screenshot/ with before.jpg, after.jpg,
-// winter-counter.jpg, winter-poster.jpg and journey.json.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { MENU_BOARD_SCREENSHOT_WINDOW } from "@kiji-kinetics/cafe-control-api";
@@ -50,17 +33,13 @@ import {
 const PHOTO_ALT = "Morning bake on the counter";
 const NOTICE =
   "Fresh from the oven at ten and at three. Ask at the counter for a warm one.";
-/** A small box on the first items of the drinks. */
 const BAD_PLACE = { x: 48, y: 250, width: 300, height: 64 };
-/** The free room below the drinks. */
 const GOOD_PLACE = { x: 48, y: 440, width: 480, height: 200 };
-/** The free room below the pastries. */
 const PHOTO_PLACE = { x: 560, y: 600, width: 480, height: 240 };
 const MENU = {
   section_drinks: ["Taro Milk Tea", "Matcha Tea"],
   section_pastries: ["Sesame Financier"],
 } as const;
-/** The items that the winter adds, by the title of their menu section. */
 const WINTER_MENU = {
   Drinks: [
     "Yuzu Honey Tea",
@@ -91,7 +70,6 @@ const WINTER_MENU = {
   ],
 } as const;
 
-/** The file of each look, in the order of the looks. */
 const PICTURES = [
   "before.jpg",
   "after.jpg",
@@ -111,7 +89,6 @@ type Script = {
   drinksId: string;
   noticeId: string;
   looks: Look[];
-  /** The pictures in the first request of the turn without the right. */
   picturesBefore: number;
   refused: Readonly<{ answer: string; pictures: number }> | null;
   steps: number;
@@ -157,8 +134,6 @@ it(
     await keep("before.jpg", new Uint8Array(before.picture));
     await keep("after.jpg", new Uint8Array(after.picture));
 
-    // Both pictures have the shape of the TV, and the first one has the two
-    // faults of the notice.
     for (const look of script.looks)
       expect(jpegSize(look.picture)).toEqual(
         MENU_BOARD_SCREENSHOT_WINDOW.landscape,
@@ -175,20 +150,16 @@ it(
         texts: [`${NOTICE.slice(0, 60)}…`],
       }),
     ]);
-    // The photo is in the picture, and the notice has its room.
     expect(after.answer.faults).toEqual([]);
     expect(after.answer.documentRevision).toBeGreaterThan(
       Number(before.answer.documentRevision),
     );
 
-    // The board is a draft, so no TV and no guest can load its photo.
     const publicPhoto = await exports.default.fetch(
       `${ORIGIN}/v1/screens/media/${encodeURIComponent(ORGANISATION_ID)}/${script.mediaId}`,
     );
     expect(publicPhoto.status).toBe(404);
 
-    // The winter menu has 24 items. The Counter board has the boxes that the
-    // small menu got, and the Poster gets its boxes from the full menu.
     await addWinterMenu(journey);
     script.posterId = await makeBoard(journey, "Winter", "poster");
     await sendListingMessage(
@@ -209,7 +180,6 @@ it(
     expect(counter.answer.faults).toEqual([]);
     expect(poster.answer.faults).toEqual([]);
 
-    // The owner takes the right to read the menu draft away.
     await revokeGrant(
       ORGANISATION_ID,
       journey.owner,
@@ -267,7 +237,6 @@ async function makeBoard(
   return boardIdOf(created.body);
 }
 
-/** The owner's menu: two sections with their items, open to guests. */
 async function publishMenu({ owner, products }: BoardJourney): Promise<void> {
   await addDraftSections(owner, ["Drinks", "Pastries"]);
   await changeDraft(owner, "add-items", (draft) => {
@@ -306,7 +275,6 @@ async function publishDraft(owner: BoardJourney["owner"]): Promise<void> {
   expect(published.status, JSON.stringify(published.body)).toBe(200);
 }
 
-/** Adds the winter items to the menu and opens it to guests. */
 async function addWinterMenu({ owner, products }: BoardJourney): Promise<void> {
   const productIds = [...products.values()];
   await changeDraft(owner, "add-winter", (draft) => {
@@ -331,7 +299,6 @@ async function addWinterMenu({ owner, products }: BoardJourney): Promise<void> {
   await publishDraft(owner);
 }
 
-/** A photo that a browser can draw, in the shop's library. */
 async function addPhoto({ owner }: BoardJourney): Promise<string> {
   const png = decodeBase64(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -405,7 +372,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         ...BAD_PLACE,
       });
     case 5: {
-      // The answer names the new element of the change.
       script.noticeId = boardEditElements(last)[0] ?? "";
       return lookAtBoard(script.boardId, "lk_look");
     }
@@ -468,7 +434,6 @@ function editBoard(
   );
 }
 
-/** The pictures that a model request carries, from the first to the last. */
 function picturesOf(body: Record<string, unknown>): readonly Uint8Array[] {
   return recordsOf(body, "messages").flatMap((message) =>
     recordsOf(message, "content").flatMap((part) => {
@@ -479,13 +444,11 @@ function picturesOf(body: Record<string, unknown>): readonly Uint8Array[] {
   );
 }
 
-/** The records of a list in a JSON answer; none when there is no list. */
 function recordsOf(value: unknown, key: string): Record<string, unknown>[] {
   const list = isRecord(value) ? value[key] : null;
   return Array.isArray(list) ? list.filter(isRecord) : [];
 }
 
-/** The size in the first frame header of a JPEG file. */
 function jpegSize(bytes: Uint8Array): { width: number; height: number } {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 2;

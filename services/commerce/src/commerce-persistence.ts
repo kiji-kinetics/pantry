@@ -334,7 +334,6 @@ export function readOfferRevision(
     .get<Readonly<{ revision: number }>>(merchantId, offerId)?.revision;
 }
 
-/** The order's revision, or undefined for an order the merchant lacks. */
 export function readOrderRevision(
   database: CommerceDatabase,
   merchantId: string,
@@ -533,11 +532,6 @@ export function listPayments(
   );
 }
 
-/**
- * The payments captured in a window (Plan 110 phase 2): by `capturedAt`,
- * which a captured payment has and a refunded one keeps, through the index
- * `payment_captured_at`.
- */
 export function listPaymentsCapturedIn(
   database: CommerceDatabase,
   merchantId: string,
@@ -569,10 +563,6 @@ export function listPaymentsCapturedIn(
   return payments;
 }
 
-/**
- * The refunded payments with no capture time: a refund before Plan 110
- * phase 2 dropped it. The index `payment_captured_at` holds them under NULL.
- */
 export function listRefundedPaymentsWithoutCaptureTime(
   database: CommerceDatabase,
   merchantId: string,
@@ -772,10 +762,6 @@ function parseOfferRow(row: OfferRow): CommerceOfferV1 {
   });
 }
 
-/**
- * The history tables: one row for each order, payment, fulfillment and
- * shipment, so they grow with every sale.
- */
 export type CommerceHistoryRecords = Readonly<{
   orders: CommerceOrderV1;
   payments: CommercePaymentV1;
@@ -814,11 +800,6 @@ const HISTORY_TABLES: Readonly<{
   },
 };
 
-/**
- * The history records of one merchant with one id (`resource_id`), or of
- * one order (`order_id`; an order is its own order). A command reads these
- * instead of the whole table.
- */
 export function readHistoryRecords<Kind extends CommerceHistoryKind>(
   database: CommerceDatabase,
   merchantId: string,
@@ -866,8 +847,6 @@ function requireDefinition(value: unknown): Readonly<{
   if (!("options" in value) || !("media" in value)) {
     throw new Error("Stored variant definition is incomplete");
   }
-  // Variants written before schema 51 carry no barcode or status; the parser
-  // reads that absence as an active variant with no barcode.
   return {
     options: value.options,
     media: value.media,

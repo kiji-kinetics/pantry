@@ -6,13 +6,6 @@ import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 
 const MAX_OBSERVATIONS = 200;
 
-/**
- * The pages that the agent of one Case received from a person's screen
- * (Plan 87 phase 5), newest first. It reads the Portal chats of the Case
- * that the reader may see, and each message's observation as the message
- * stored it after its admission, so a page that the chat's readers could not
- * receive is not there. It returns no value from the page.
- */
 export async function readCaseScreenObservations(
   db: OrganisationDatabase,
   scope: ConversationScope,

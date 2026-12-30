@@ -1,11 +1,3 @@
-// The hand of the appliance lab on the native engine (Plan 60A; Refactor 18,
-// step 12, F9). Each case sends one appliance request through the host: a
-// vessel is lifted, set back and coupled to its drive (blender, milk frother,
-// grinder catch cup), a dishwasher part goes into the rack, a mixer tool leaves its
-// coupling and returns, a portafilter is held, and a held vessel continues in
-// a new engine process. The refused cases name the rule that the hand state
-// enforces. Each case writes its recording; the summary holds a digest of the
-// body poses of every sample, so that two engine builds compare their motion.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -47,7 +39,6 @@ function fresh(appliance) {
   return { kind: "fresh", appliance, contents: { kind: "empty" } };
 }
 
-/** The pose of `body` in each sample, and a digest of every body pose. */
 function motion(file, body) {
   const poses = createHash("sha256");
   for (const sample of file.samples)
@@ -69,11 +60,6 @@ const near = (a, b, tolerance) =>
 
 const cases = {};
 
-/**
- * Moves a seated vessel 6 to 7 cm away (up, or out to the front where the
- * appliance is above it), sets it back on its socket, releases it and couples
- * it to the drive.
- */
 async function moveAndSeat(name, appliance, body, seat, away, access) {
   const host = open(name);
   try {
@@ -144,9 +130,6 @@ await moveAndSeat(
   [],
 );
 
-// The refusals of a vessel lab: a closed enclosure, a move before a grasp,
-// and a coupling while the hand still holds the jar (the socket then carries
-// no weight).
 {
   const host = open("blender-refusals");
   try {
@@ -214,8 +197,6 @@ await moveAndSeat(
   }
 }
 
-// A held jar continues in a new engine process: it stays at the lifted
-// height, then it is set back and coupled.
 {
   const name = "blender-continuation";
   const first = open(name);
@@ -284,8 +265,6 @@ await moveAndSeat(
   }
 }
 
-// A dishwasher part: the rack runs out, the bowl is carried into it, lowered
-// and loaded; a second grasp while the bowl is held is refused.
 {
   const name = "dishwasher-bowl";
   const host = open(name);
@@ -326,9 +305,6 @@ await moveAndSeat(
       ],
       "grasp-twice",
     );
-    // The hand holds one part: a grasp of the rack while the bowl is held is
-    // refused. Before Refactor 18 the grasp took the rack and left the bowl
-    // in the air with the last force of the hand.
     const rack = await request(
       host,
       name,
@@ -362,8 +338,6 @@ await moveAndSeat(
   }
 }
 
-// A planetary mixer holds attachments, not its bowl as a vessel: the beater
-// leaves its coupling, is lifted and coupled again.
 {
   const name = "mixer-beater";
   const host = open(name);
@@ -418,8 +392,6 @@ await moveAndSeat(
   }
 }
 
-// An espresso portafilter: the hand takes it out of the group; a guided lock
-// while it is held is refused.
 {
   const name = "portafilter";
   const host = open(name);

@@ -26,10 +26,6 @@ export type CommerceSystemRevision = number & {
   readonly [commerceSystemRevisionBrand]: "CommerceSystemRevision";
 };
 
-/**
- * The commerce system of an Organisation: the built-in commerce engine, one
- * merchant binding.
- */
 export type CommerceSystem = Readonly<{
   kind: "builtin_commerce";
   organisationId: OrganisationId;

@@ -23,10 +23,8 @@ import {
 
 export type { OrganisationAdmissionAction, OrganisationUserAuthority };
 
-/** Live sessions are global records. Everything else is regional. */
 export type OrganisationAccessBindings = Pick<Env, "DB">;
 
-/** The placement under which the scope of this access was admitted. */
 export type OrganisationAccessFence = Readonly<{
   placementEpoch: number;
   placementCellId: string;
@@ -53,12 +51,6 @@ export type OrganisationAccessFailure = Readonly<{
 
 type AccessAnswer = Promise<Result<null, OrganisationAccessFailure>>;
 
-/**
- * Request eligibility of one Organisation (Plan 95). Each call reads the
- * current records: an earlier answer grants no later access. The access of
- * one read, `organisationAccessOfOneRead`, is the one exception: it holds an
- * answer for that read only.
- */
 export interface OrganisationAccess {
   checkAuthority(
     input: Readonly<{
@@ -101,16 +93,6 @@ export function createOrganisationAccess(
   );
 }
 
-/**
- * The access of one read. One read asks the same question at several places:
- * the gate of its request, the authority of the person who reads and the
- * capability that the read needs. Here each question is asked one time, and
- * an answer that `access` received for this request less than
- * `READ_ANSWER_MS` ago is that answer.
- *
- * Give it the access of one request only. A caller that must see a change
- * between two of its own checks uses `access` itself, which asks each time.
- */
 export function organisationAccessOfOneRead(
   access: OrganisationAccess,
 ): OrganisationAccess {
@@ -119,13 +101,8 @@ export function organisationAccessOfOneRead(
     : access;
 }
 
-/** How long one read may use an answer that its request already holds. */
 const READ_ANSWER_MS = 5_000;
 
-/**
- * A disclosure is answered from the person and the action, not from the
- * evidence id, so each label of a read is one question.
- */
 function questionAuthority(authority: OrganisationUserAuthority): unknown {
   return authority.kind === "disclosure_recipient"
     ? { kind: authority.kind }
@@ -137,23 +114,14 @@ type AskedUserAnswers = Map<
   Readonly<{ at: number; answer: AccessAnswer }>
 >;
 
-/** The organisation fields that each check reads with its principal. */
 const ORGANISATION_COLUMNS = `EXISTS (SELECT 1 FROM organisation_placement p
       WHERE p.organisation_id = ? AND p.status = 'active' AND p.placement_epoch = ?
         AND p.placement_cell_id = ? AND p.fence_token = ?) AS fenceCurrent,
     (SELECT o.status FROM organisation o WHERE o.organisation_id = ?) AS organisationStatus,
     (SELECT b.lifecycle FROM organisation_onboarding b WHERE b.organisation_id = ?) AS lifecycle`;
 
-/**
- * The lifecycles of an Organisation that has ended. Each other lifecycle
- * admits a request. An archived Organisation stays eligible until its purge,
- * so that its owner can read it and restore it; the lifecycle checks of each
- * route and Actor refuse its other work. An archive writes the lifecycle, so
- * an Organisation with no lifecycle row was never archived.
- */
 const ENDED_LIFECYCLES: ReadonlySet<unknown> = new Set(["purging", "purged"]);
 
-/** An archived Organisation has the status `deleted` until its purge. */
 const ELIGIBLE_STATUSES: ReadonlySet<unknown> = new Set(["active", "deleted"]);
 
 type OrganisationRow = Readonly<{
@@ -168,7 +136,6 @@ class NativeOrganisationAccess implements OrganisationAccess {
     private readonly organisationId: OrganisationId,
     private readonly database: OrganisationDatabase,
     private readonly fence: OrganisationAccessFence,
-    /** What this access was asked, by question. Only one read reads it. */
     private readonly asked: AskedUserAnswers,
     private readonly asks: "each_call" | "one_time_for_one_read",
   ) {}
@@ -210,8 +177,6 @@ class NativeOrganisationAccess implements OrganisationAccess {
   private async askUser(
     input: Parameters<OrganisationAccess["checkUser"]>[0],
   ): AccessAnswer {
-    // A disclosure label admits only a disclosure, and a provider event only
-    // starts work.
     if (
       (input.authority.kind === "disclosure_recipient" &&
         input.action !== "disclose") ||
@@ -226,7 +191,6 @@ class NativeOrganisationAccess implements OrganisationAccess {
     if (!member.ok) return member;
     if (!session.ok) return session;
     const role = member.value;
-    // A viewer reads and replays. Only the other roles start work or restore.
     if (
       role === "viewer" &&
       input.action !== "disclose" &&
@@ -236,7 +200,6 @@ class NativeOrganisationAccess implements OrganisationAccess {
     return { ok: true, value: null };
   }
 
-  /** The active role of the person, read with the organisation in one statement. */
   private async readMember(
     userId: UserId,
   ): Promise<Result<string, OrganisationAccessFailure>> {
@@ -260,7 +223,6 @@ class NativeOrganisationAccess implements OrganisationAccess {
     }
   }
 
-  /** An authenticated session must still be this person's live session. */
   private async nativeSession(
     input: Parameters<OrganisationAccess["checkUser"]>[0],
   ): Promise<Result<null, OrganisationAccessFailure>> {
@@ -339,11 +301,6 @@ class NativeOrganisationAccess implements OrganisationAccess {
     }
   }
 
-  /**
-   * An automation acts while its own record is current: the enabled revision
-   * of a workflow, or the current revision of a mailbox or support binding
-   * whose integration account is active.
-   */
   async checkAutomation(
     input: Parameters<OrganisationAccess["checkAutomation"]>[0],
   ): AccessAnswer {
@@ -399,11 +356,6 @@ class NativeOrganisationAccess implements OrganisationAccess {
   }
 }
 
-/**
- * A placement that froze or moved since the scope was admitted leaves the
- * decision to the next placement. A suspended Organisation, and one that is
- * purging or purged, admits nobody.
- */
 function organisationEligibility(
   row: OrganisationRow | null,
 ): Result<null, OrganisationAccessFailure> {
@@ -417,10 +369,6 @@ function organisationEligibility(
   return { ok: true, value: null };
 }
 
-/**
- * The scope of a chat (`ConversationScope` of `chat/store.ts`) with the
- * authority of the person who reads it.
- */
 export type AuthorizedConversationScope = Readonly<{
   organisationId: OrganisationId;
   userId: UserId;

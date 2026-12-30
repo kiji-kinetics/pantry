@@ -1,8 +1,3 @@
-// The business years of the books (Plan 113 phase 2; migration step 10). A
-// year with no row is open. This module is the owner of the state of a year
-// (year.machine.ts): the close writes one row with the proof, one time, and
-// the row never changes. What keeps a year open is read each time: the
-// months that are not closed and the drafts that wait in it.
 import {
   ledgerBusinessYear,
   ledgerNextMonth,
@@ -16,7 +11,6 @@ import {
 
 import { type SqlRow, sqlActor, sqlNumber, sqlRows, sqlText } from "./sql.ts";
 
-/** The table of the closed years. A row comes with the close and stays. */
 export const LEDGER_YEAR_TABLE = `
 CREATE TABLE ledger_year (
   year TEXT PRIMARY KEY,
@@ -32,7 +26,6 @@ function yearRow(sql: SqlStorage, year: string): SqlRow | undefined {
   return sqlRows(sql, "SELECT * FROM ledger_year WHERE year = ?", year)[0];
 }
 
-/** A business year with its close, or as an open year. */
 export function yearOf(
   sql: SqlStorage,
   business: LedgerBusinessYear,
@@ -55,7 +48,6 @@ export function yearOf(
       };
 }
 
-/** Each closed year with its proof, the oldest first: the export carries them. */
 export function closedYears(
   sql: SqlStorage,
   books: Pick<LedgerBooks, "businessYearStartMonth" | "firstMonth">,
@@ -65,7 +57,6 @@ export function closedYears(
   );
 }
 
-/** The months of a year that are not closed, the oldest first. */
 function openMonthsOf(sql: SqlStorage, business: LedgerBusinessYear): string[] {
   const closed = new Set(
     sqlRows(
@@ -85,7 +76,6 @@ function openMonthsOf(sql: SqlStorage, business: LedgerBusinessYear): string[] {
   return open;
 }
 
-/** The count of the drafts that wait in the months of a year. */
 function waitingDraftsOf(
   sql: SqlStorage,
   business: LedgerBusinessYear,
@@ -101,7 +91,6 @@ function waitingDraftsOf(
   );
 }
 
-/** One year with what keeps it open; `thisMonth` is the month of today. */
 export function readYear(
   sql: SqlStorage,
   business: LedgerBusinessYear,
@@ -115,7 +104,6 @@ export function readYear(
   };
 }
 
-/** Writes the close of a year, inside the transaction of its caller. */
 export function insertYearClose(
   sql: SqlStorage,
   close: Readonly<{

@@ -15,10 +15,6 @@ import {
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { liveDeviceMember } from "./session-support";
 
-/**
- * The member who asked, now, while the Session still runs the turn. A person
- * who is no member now, or whom `may` refuses, gets `refusal()`.
- */
 export async function requireLiveMember(
   context: Pick<SessionToolContext, "execution" | "lease">,
   may: ((member: OrganisationMember) => boolean) | undefined,
@@ -35,7 +31,6 @@ export async function requireLiveMember(
   return member;
 }
 
-/** The record that a read of a member brings into the turn. */
 type MemberRecordSource =
   | Readonly<{
       kind:
@@ -52,22 +47,10 @@ type MemberRecordSource =
     }>
   | Readonly<{ kind: "page_record"; lowestRole: ControlRole }>;
 
-/** The place that a record gets in a turn. */
 type MemberRecordEntry = Readonly<{
-  /** Records what the turn sees, under the label of the source. */
-  observe: (
-    value: unknown,
-    /** The value holds text that a person outside the Organisation wrote. */
-    writtenOutside: boolean,
-  ) => Promise<void>;
+  observe: (value: unknown, writtenOutside: boolean) => Promise<void>;
 }>;
 
-/**
- * Asks the information-flow boundary if a record of this source may enter the
- * turn. Null: the readers of this conversation may not see it. `asked`: the
- * person asked for exactly this record. `automatic`: the record is a part of
- * a list, so private content stays out of a conversation that others read.
- */
 export async function enterMemberRecord(
   { storage, execution, lease, assignment }: SessionToolContext,
   source: MemberRecordSource,
@@ -132,26 +115,12 @@ export async function enterMemberRecord(
   };
 }
 
-/**
- * One agent read of an Organisation record that every member may read, such
- * as the Jev settings or the Bakes page, or of a record that only the person
- * who asked reads (`ingress`: the label of the person's own message, which a
- * shared conversation reads too; `asker_private`: that person only). The
- * person who asked must be a member now. The value enters the turn only after
- * the information-flow boundary admits it, under the record's source label.
- * A new read is a read operation (FND-12), and its gate does these steps.
- */
 export async function readMemberRecord<Value>(
   context: SessionToolContext,
   input: Readonly<{
     source: Exclude<MemberRecordSource["kind"], "page_record">;
     recordId: string;
-    /**
-     * Whether the member may read the record. A read that every member may
-     * do leaves it out.
-     */
     mayRead?: (member: OrganisationMember) => boolean;
-    /** The refusal when the person who asked is not a member who may read. */
     refusal: () => Error;
     read: (member: OrganisationMember) => Promise<Value>;
   }>,

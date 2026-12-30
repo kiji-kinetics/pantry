@@ -55,7 +55,6 @@ const ADDRESS = "orders@example.test";
 const MAIL_TEXT = "Can we still add ten cases of butter to tomorrow's order?";
 const PAID_DEFAULT = "google/gemini-4-hydrogen";
 const PAID_OTHER = "moonshotai/kimi-k3";
-/** The OpenRouter routing of a model that may receive mail. */
 const ZERO_RETENTION = {
   sort: "throughput",
   data_collection: "deny",
@@ -72,9 +71,6 @@ async function mailboxTurnOnJourney({
   task,
   onTestFinished,
 }: TestContext): Promise<void> {
-  // A new Organisation on the account authority, with the access defaults
-  // that each new Organisation gets. It has no agent and no area. It runs
-  // Pantry's paid route with its default model.
   const {
     organisationId,
     author: owner,
@@ -107,11 +103,6 @@ async function mailboxTurnOnJourney({
       `${mailboxPath}/setup?agent=${encodeURIComponent(encodeMailboxSetupAgentChoice({ kind: "automatic" }))}`,
     );
 
-  // 1. Nothing is ready. The plan settles on the mail agent that Pantry
-  //    creates, because the workspace has no agent. Kiji reviewed the
-  //    workspace's model for email, and nobody accepted its data terms yet.
-  //    The read changes nothing. A member below the admin role gets the
-  //    answer of an absent record.
   const first = await plan();
   expect(first.status).toBe(200);
   expect(first.plan).toMatchObject({
@@ -134,7 +125,6 @@ async function mailboxTurnOnJourney({
   expect((await plan(admin)).status).toBe(200);
   expect((await plan(viewer)).status).toBe(404);
   const review = reviewOf(first.plan);
-  // Without an agent the mailbox cannot turn on, whoever asks.
   expect(
     await sendAs(owner, `${mailboxPath}/policy`, {
       policy: { kind: "enabled" },
@@ -144,10 +134,6 @@ async function mailboxTurnOnJourney({
     body: { ok: false, error: "agent_mailbox_unassigned" },
   });
 
-  // 2. A member without the right checks the box and presses Turn on. The
-  //    Portal's own press stops at its first read. The consent route
-  //    refuses the member too. Nothing changes: no reply may be drafted,
-  //    the mailbox stays off and nobody accepted the terms.
   const refused = await press(viewer, organisationId, account, {
     turnOn: true,
     accepted: review,
@@ -169,10 +155,6 @@ async function mailboxTurnOnJourney({
   });
   expect(await acceptances(organisationId)).toEqual([]);
 
-  // 3. The owner checks the box and presses Turn on once. The Portal's own
-  //    press makes each change that the plan names, through the control
-  //    route that the change belongs to, records the acceptance, then turns
-  //    the mailbox on with no limits named.
   const pressed = await press(owner, organisationId, account, {
     turnOn: true,
     accepted: review,
@@ -202,8 +184,6 @@ async function mailboxTurnOnJourney({
   expect(Object.values(states(done.plan))).toEqual(
     Array.from({ length: 5 }, () => "met"),
   );
-  // The acceptance copies Kiji's review and names the owner and the
-  // receipt of the press.
   const accepted = await acceptances(organisationId);
   expect(accepted).toEqual([
     {
@@ -218,10 +198,6 @@ async function mailboxTurnOnJourney({
     },
   ]);
 
-  // 4. The mailbox is on with the server's limits. A turn of its agent
-  //    compiles its authority with the Case context. A reply may be
-  //    drafted. The owner and the admin read the mailbox in Pantry, and the
-  //    member with a lower role does not.
   const on = await readMailbox(owner, mailboxPath);
   expect(on.policy).toMatchObject({
     kind: "enabled",
@@ -242,9 +218,6 @@ async function mailboxTurnOnJourney({
   expect(await readsMailbox(admin, account)).toBe(true);
   expect(await readsMailbox(viewer, account)).toBe(false);
 
-  // 5. A new email reaches the agent on the accepted model. OpenRouter is
-  //    asked to route it only to an endpoint that trains on no prompt and
-  //    keeps none after the answer.
   const connector = await mailboxConnector(organisationId, account);
   const admit = async (messageId: string, threadId: string) => {
     gmail.arrive(messageId, threadId);
@@ -264,9 +237,6 @@ async function mailboxTurnOnJourney({
     .poll(() => gmail.drafts.size, { timeout: 60_000, interval: 500 })
     .toBe(1);
 
-  // 6. The workspace's model changes. Nobody accepted the new model's
-  //    terms, so the setup asks for the checkbox again and the agent reads
-  //    no new mail: its turn waits for another attempt.
   env.PANTRY_PLATFORM_PI_MODEL = PAID_OTHER;
   onTestFinished(() => {
     delete env.PANTRY_PLATFORM_PI_MODEL;
@@ -284,9 +254,6 @@ async function mailboxTurnOnJourney({
   ]);
   expect(agent.readsOn(PAID_OTHER)).toBe(false);
 
-  // 7. The owner checks the box for the new model and presses Continue:
-  //    the press records the acceptance and changes nothing else. The mail
-  //    that waited reaches the agent on the new model.
   const continued = await press(owner, organisationId, account, {
     turnOn: false,
     accepted: reviewOf(changed.plan),
@@ -296,8 +263,6 @@ async function mailboxTurnOnJourney({
   await agentReads(agent, connector, PAID_OTHER);
   expect(agent.routing()).toEqual([ZERO_RETENTION]);
 
-  // 8. Turn off withdraws each acceptance, because no mailbox of the
-  //    Organisation is on: the next Turn on asks again.
   expect(await turnOffMailbox(owner, mailboxPath)).toMatchObject({
     status: 200,
   });
@@ -323,11 +288,6 @@ async function mailboxTurnOnJourney({
   });
 }
 
-/**
- * The model of the mail agent. Each turn reads its Case, drafts one reply
- * and ends. It keeps each request's model and routing, and whether the
- * request held the arrived mail.
- */
 class MailAgent {
   readonly requests: {
     model: unknown;
@@ -345,14 +305,12 @@ class MailAgent {
     return draftReplyTurn(modelToolResults(raw), "Yes, we can add them.");
   }
 
-  /** Whether a request on this model held the arrived mail. */
   readsOn(model: string): boolean {
     return this.requests.some(
       (request) => request.model === model && request.holdsMail,
     );
   }
 
-  /** Each distinct routing that the requests asked OpenRouter for. */
   routing(): unknown[] {
     const seen = new Map<string, unknown>();
     for (const request of this.requests)
@@ -361,7 +319,6 @@ class MailAgent {
   }
 }
 
-/** Runs the Connector's due work until the agent read the mail on `model`. */
 async function agentReads(
   agent: MailAgent,
   connector: MailboxConnector,
@@ -378,7 +335,6 @@ async function agentReads(
     .toBe(true);
 }
 
-/** The reply turns that wait in the Connector for another attempt. */
 function waitingTurns(_actor: unknown, state: DurableObjectState) {
   return state.storage.sql
     .exec<{ messageId: string; attempts: number }>(
@@ -388,7 +344,6 @@ function waitingTurns(_actor: unknown, state: DurableObjectState) {
     .toArray();
 }
 
-/** The acceptances of the Organisation, as the dispatch check reads them. */
 async function acceptances(organisationId: OrganisationId) {
   const rows = await fixtureDatabase()
     .prepare(
@@ -418,12 +373,6 @@ async function acceptances(organisationId: OrganisationId) {
   }));
 }
 
-/**
- * One press of Turn on, or of Continue, with the checkbox as `accepted`
- * leaves it: the Portal's own action, with the session of one person. It
- * returns whether the press finished and the changes that it made, in
- * order.
- */
 async function press(
   person: Member,
   organisationId: OrganisationId,
@@ -467,7 +416,6 @@ async function readMailbox(
   return { policy: body.mailbox.policy };
 }
 
-/** A change by its control route and what it asks for. */
 function changeName(path: string, body: unknown): string {
   const record = isRecord(body) ? body : {};
   if (path.endsWith("/operations"))
@@ -490,7 +438,6 @@ function states(plan: MailboxSetupPlan | null): Record<string, string> {
   );
 }
 
-/** The authority that a turn of the mailbox's agent compiles. */
 async function turnAuthority(
   organisationId: OrganisationId,
   account: IntegrationAccountId,
@@ -536,7 +483,6 @@ async function turnAuthority(
     : { ok: false, capabilities: [compiled.error.code] };
 }
 
-/** Whether the Organisation's present policy lets a turn draft a reply. */
 async function mayDraftReplies(
   organisationId: OrganisationId,
 ): Promise<boolean> {
@@ -554,7 +500,6 @@ async function mayDraftReplies(
   );
 }
 
-/** The check that each mailbox read and each draft review of a person makes. */
 async function readsMailbox(
   person: Member,
   account: IntegrationAccountId,

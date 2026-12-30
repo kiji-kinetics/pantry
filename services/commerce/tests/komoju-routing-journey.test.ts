@@ -1,20 +1,3 @@
-// Plan 98 Slice 3, a provider for each method, on a fake KOMOJU that only
-// answers and records calls (`fake-komoju.ts`) and the deterministic test
-// card gateway, with Platform stopped.
-//
-// A café takes cards on its test card binding and connects KOMOJU for
-// konbini, bank transfer and PayPay. Staff route the methods on the Checkout
-// page: publication refuses a route to a binding that does not take the
-// method or that cannot charge. With card to the test binding and konbini and
-// bank transfer to KOMOJU, the buyer's checkout read lists exactly those
-// three. One buyer pays by card (no KOMOJU call), one gets a Lawson voucher
-// from KOMOJU, and PayPay, which KOMOJU takes but no route names, is refused
-// with no provider call. The Payments read names each method, and the
-// voucher's deadline once the engine has read it. A profile of the old kind
-// (`external_provider`, every method to one binding) still takes a payment.
-//
-// Set KOMOJU_ROUTING_ARTIFACT_DIR to keep the evidence; it repeats byte for
-// byte.
 import { expect, it } from "vitest";
 
 import {
@@ -55,11 +38,9 @@ it(
     const { komoju, backend } = cafe;
     const evidence: Evidence = {};
     try {
-      // The storefront's template routes only a card.
       const before = await quoteTins(cafe, "akira", 1, later(cafe, 5 * DAY));
       expect(await offered(cafe, before)).toEqual(["card"]);
 
-      // Publication refuses a route that no binding can take.
       const refusals: Record<string, unknown> = {};
       for (const [name, routes] of [
         [
@@ -97,8 +78,6 @@ it(
       }
       evidence.refusedRoutes = refusals;
 
-      // KOMOJU's routes come first, so an unrouted method that KOMOJU
-      // takes (PayPay) would reach KOMOJU if the routes were not followed.
       const routed = await routeMethods(cafe, "split", [
         { method: "konbini", paymentProviderBindingId: KOMOJU_BINDING },
         { method: "bank_transfer", paymentProviderBindingId: KOMOJU_BINDING },
@@ -106,14 +85,12 @@ it(
       ]);
       expect(routed.activated?.status).toBe(200);
 
-      // The buyer's read lists the three routed methods, not PayPay.
       const card = await quoteTins(cafe, "bunta", 1, later(cafe, 5 * DAY));
       expect(await offered(cafe, card)).toEqual([
         "card",
         "konbini",
         "bank_transfer",
       ]);
-      // A pickup in less than a day cannot wait for a voucher.
       const soon = await quoteTins(
         cafe,
         "chika",
@@ -122,7 +99,6 @@ it(
       );
       expect(await offered(cafe, soon)).toEqual(["card"]);
 
-      // A card goes to the test binding; KOMOJU hears nothing.
       const cardSession = await readySession(
         startPayment(cafe, card.buyer, card.checkout, "bunta_card", "card"),
       );
@@ -135,7 +111,6 @@ it(
         await reconcile(cafe, card.buyer, card.checkout, "bunta_card"),
       ).toMatchObject({ state: "placed" });
 
-      // Konbini goes to KOMOJU with its own key.
       const konbini = await quoteTins(cafe, "daiki", 2, later(cafe, 5 * DAY));
       const voucher = await readySession(
         startPayment(
@@ -153,8 +128,6 @@ it(
         true,
       );
 
-      // PayPay: KOMOJU takes it, but no route names it. Refused before any
-      // provider call.
       const paypay = await quoteTins(cafe, "emi", 1, later(cafe, 5 * DAY));
       const callsBefore = komoju.calls.length;
       const refused = await startPayment(
@@ -182,8 +155,6 @@ it(
         komojuCallsForPaypay: 0,
       };
 
-      // Staff see each method; the voucher waits, with its deadline once
-      // the engine read it after the quote expired.
       const window = { start: cafe.now(), end: later(cafe, DAY) };
       const first = await required(
         backend.admin.readPayments(merchantId, {
@@ -221,8 +192,6 @@ it(
       ]);
       evidence.waiting = read.waiting;
 
-      // A revision of the old kind sends every method to its one binding.
-      // (A revision of this kind was published before Plan 98.)
       const old = await publishPaymentPolicy(cafe, "before_routes", {
         kind: "external_provider",
         paymentProviderBindingId: KOMOJU_BINDING,
@@ -252,7 +221,6 @@ it(
   },
 );
 
-/** The methods that the buyer's checkout read offers. */
 async function offered(
   cafe: KomojuCafe,
   quoted: Awaited<ReturnType<typeof quoteTins>>,

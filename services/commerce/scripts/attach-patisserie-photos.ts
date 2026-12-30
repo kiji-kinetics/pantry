@@ -1,11 +1,3 @@
-// The photos of the pâtisserie menu of the demo shop at shop.kiji.sh. Each
-// menu item has a photo file with its slug among the storefront's own files.
-// This script gives each product that has no photo its file, so the Portal
-// shows the photo on Products, on Recipes and in Costs & margins. A product
-// that has a photo keeps it: a second run changes nothing.
-//
-//   pnpm --filter @kiji-kinetics/commerce attach:patisserie-photos -- \
-//     --merchant <merchant_id> [--photos <directory>]
 import {
   CommerceAdminClient,
   PATISSERIE_ITEMS,
@@ -22,7 +14,6 @@ import {
   isMainModule,
 } from "./merchant-script.ts";
 
-/** The storefront's photo files: `<slug>.webp` for each menu item. */
 const STOREFRONT_PHOTOS = fileURLToPath(
   new URL(
     "../../../apps/storefront/public/products/patisserie/",
@@ -44,11 +35,9 @@ async function main(): Promise<void> {
   if (result.value.refused.length > 0) process.exitCode = 1;
 }
 
-/** The photo of each menu item that has a file in `directory`. */
 export async function readPatisseriePhotos(directory: string): Promise<
   Readonly<{
     photos: readonly ProductPhotoFile[];
-    /** Slugs of the items with no `<slug>.webp` file. */
     withoutFile: readonly string[];
   }>
 > {

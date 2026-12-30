@@ -17,7 +17,6 @@ import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { CommerceDatabase } from "../database.ts";
 import { TEMPLATE_PAYMENT_BINDING_ID } from "../working-payment-bindings.ts";
 
-/** A provider is asked again this long after a slow or lost answer. */
 const PROVIDER_RETRY_SECONDS = 60;
 
 type MerchantPaymentRequestBase<
@@ -37,17 +36,8 @@ export type MerchantPaymentSessionCommand =
     Readonly<{
       expiresAt: string;
       returnUrl: string;
-      /** The method that the buyer chose; the binding takes it (Plan 98). */
       paymentMethod: CommercePaymentMethodV1;
-      /**
-       * What the provider needs to start the method. It is passed only on
-       * the request that starts the payment, and Commerce keeps none of it.
-       */
       payer?: CommerceBuyerPayerV1;
-      /**
-       * The latest time that a payment the buyer completes later may wait
-       * for: a pickup's ready time, or null when nothing is promised.
-       */
       latestPayBy: string | null;
     }>;
 
@@ -81,31 +71,19 @@ export type MerchantPaymentRefundCommand =
       providerPaymentReference: string;
       refundMoney: Readonly<{ amountMinor: number; currency: string }>;
       reason: string;
-      /**
-       * What an earlier try of this refund left: the provider's refund while
-       * it is pending, or nothing known when its answer was lost. A gateway
-       * reads that refund before it asks for a new one.
-       */
       earlierTry?:
         | Readonly<{ kind: "processing"; providerRefundReference: string }>
         | Readonly<{ kind: "unknown" }>;
     }>;
 
-/** A payment that the buyer has not paid yet, to end (Plan 98). */
 export type MerchantPaymentCancelCommand =
   MerchantPaymentRequestBase<OnlinePaymentBinding>;
 
-/**
- * `cancelled`: the payment can bring no money any more. `paid`: the provider
- * refused because the buyer paid. `not_supported`: the provider cannot end a
- * payment. `unavailable`: no answer now.
- */
 export type PaymentCancelResult = Readonly<{
   kind: "cancelled" | "paid" | "not_supported" | "unavailable";
 }>;
 
 export interface PaymentGateway {
-  /** Ends a payment that the buyer has not paid. KOMOJU has it. */
   cancel?(request: MerchantPaymentCancelCommand): Promise<PaymentCancelResult>;
   binding(
     paymentProviderBindingId: string,
@@ -125,16 +103,6 @@ export interface PaymentRefundGateway {
   ): Promise<CommercePaymentRefundResultV1>;
 }
 
-/**
- * The port of an outside payment provider (Plan 77 step 2): start a session,
- * reconcile what the buyer did, and refund. A refund first reads the
- * provider's refund of an earlier try (`earlierTry`), so a lost answer is
- * found again. KOMOJU, Square and the deterministic test gateway implement
- * it; GMO waits for its own plan. A session request comes again
- * for an open attempt when the buyer reloads the page: a gateway reads the
- * payment that it made, and never makes a second one. Stored value and manual tenders are
- * not providers: the refund engine resolves them in its own transaction.
- */
 export type PaymentProvider = PaymentGateway & PaymentRefundGateway;
 
 type BindingAccounts = Readonly<{
@@ -144,10 +112,6 @@ type BindingAccounts = Readonly<{
   ): OnlinePaymentBinding | null;
 }>;
 
-/**
- * A gateway of the chain (KOMOJU, Square): it claims the bindings of
- * its own accounts and passes every other request to the next gateway.
- */
 export abstract class ChainedPaymentGateway<
   Accounts extends BindingAccounts,
 > implements PaymentProvider {
@@ -184,7 +148,6 @@ export abstract class ChainedPaymentGateway<
     request: MerchantPaymentSessionCommand,
   ): Promise<CommercePaymentSessionResultV1>;
 
-  /** A gateway that cannot end a payment passes the request on. */
   async cancel(
     request: MerchantPaymentCancelCommand,
   ): Promise<PaymentCancelResult> {
@@ -212,18 +175,12 @@ export abstract class ChainedPaymentGateway<
   }
 }
 
-/** When a provider is asked again after a slow or lost answer. */
 export function providerRetryAt(now: string): string {
   return new Date(
     Date.parse(now) + PROVIDER_RETRY_SECONDS * 1_000,
   ).toISOString();
 }
 
-/**
- * The answer that a payment app on the counter device returns through the
- * browser (the Square Point of Sale app, Plan 90 Phase 3B). It is a hint: the
- * gateway reads the payment from the provider before it records a capture.
- */
 export type InPersonClientHandoffResult = Readonly<{
   handoffReference: string;
   status: "ok" | "error";
@@ -245,7 +202,6 @@ export interface InPersonCollectionGateway {
   createInPersonCollection(
     request: MerchantInPersonCollectionCommand,
   ): Promise<CommerceInPersonCollectionResultV1>;
-  /** Keeps the first answer of a client app handoff for its attempt. */
   recordClientHandoffResult?(
     merchantId: string,
     paymentAttemptId: string,
@@ -253,11 +209,6 @@ export interface InPersonCollectionGateway {
   ): InPersonClientHandoffOutcome;
 }
 
-/**
- * The end of the gateway chain: a payment that no provider here runs. KOMOJU
- * and Square run inside Commerce (Plan 80); any other binding, such as GMO,
- * is refused as unavailable, and no payment goes to another service.
- */
 export class UnavailablePaymentGateway
   implements PaymentGateway, PaymentRefundGateway, InPersonCollectionGateway
 {
@@ -400,7 +351,6 @@ function indeterminatePayment(
   };
 }
 
-/** A refund that the provider refused, or that cannot go to it. */
 export function rejectedRefund(reason: string): CommercePaymentRefundResultV1 {
   return {
     schemaVersion: "commerce.payment-refund-result.v1",
@@ -409,7 +359,6 @@ export function rejectedRefund(reason: string): CommercePaymentRefundResultV1 {
   };
 }
 
-/** A card account in yen, as a KOMOJU binding that takes cards only. */
 function deterministicCardBinding(): VariantBy<
   OnlinePaymentBinding,
   "provider",

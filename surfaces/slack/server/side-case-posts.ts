@@ -5,23 +5,14 @@ import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SlackSideCaseMessage } from "./side-cases";
 
-/**
- * The Slack calls of a side Case (Plan 74): a post with a Start button, the
- * root of a new thread, the link line, and the change of the proposal after
- * a start. Each call has its own deadline. A failed call is reported, not
- * retried: the caller keeps what it posted and repeats only the rest.
- */
-
 const SLACK_SIDE_CASE_CALL_TIMEOUT_MS = 5_000;
 
 type SlackSideCaseCallError = Readonly<{ code: string }>;
 
-/** Post a message, in a thread or as a new root. It returns its timestamp. */
 export async function postSlackSideCaseMessage(
   input: Readonly<{
     token: string;
     channelId: string;
-    /** Null posts a new top-level message, which starts a thread. */
     threadTs: string | null;
     message: SlackSideCaseMessage;
   }>,
@@ -39,7 +30,6 @@ export async function postSlackSideCaseMessage(
     : { ok: false, error: { code: "slack_side_case_post_invalid" } };
 }
 
-/** Replace a message that Pantry posted. */
 export async function updateSlackSideCaseMessage(
   input: Readonly<{
     token: string;
@@ -57,7 +47,6 @@ export async function updateSlackSideCaseMessage(
   return body.ok ? { ok: true, value: null } : body;
 }
 
-/** The link that opens one message, and its thread. */
 export async function readSlackPermalink(
   input: Readonly<{ token: string; channelId: string; messageTs: string }>,
 ): Promise<Result<string, SlackSideCaseCallError>> {
@@ -77,7 +66,6 @@ export async function readSlackPermalink(
     : { ok: false, error: { code: "slack_side_case_permalink_invalid" } };
 }
 
-/** A read uses GET with its query; a write sends a JSON body. */
 async function callSlack(
   token: string,
   method: string,

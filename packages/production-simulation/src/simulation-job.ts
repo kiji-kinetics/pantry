@@ -17,23 +17,13 @@ import {
 import { err, ok, type Result } from "./result.ts";
 import type { RunState } from "./state.ts";
 
-/**
- * A simulation job (Plan 107, Phase 4): one run of the production engine with
- * real MuJoCo cells and no person at a page. A job runs in chunks. One chunk
- * drives the run for a bounded wall time, then takes a save. The caller stores
- * the save and its artifacts, so that a new process continues the job from
- * them. This module is the same on each controller transport.
- */
-
 export const SIMULATION_JOB_PROTOCOL_VERSION = 1;
 
-/** The longest simulated time of one job: 12 hours. */
 export const MAX_SIMULATION_JOB_MICROSECONDS = 12 * 3_600 * 1_000_000;
 
 const Text = Type.String({ minLength: 1 });
 
 const ChunkStartSchema = Type.Union([
-  /** A new run. Each cell is a cell configuration for the `define` command. */
   Type.Object(
     {
       kind: Type.Literal("scenario"),
@@ -44,16 +34,10 @@ const ChunkStartSchema = Type.Union([
     },
     { additionalProperties: false },
   ),
-  /**
-   * A new run of the reach check of a workcell layout (Plan 107, Phase 5):
-   * the controller composes the cell, and the run is the check's schedule
-   * (recipes/workcell-reach-check.ts).
-   */
   Type.Object(
     { kind: Type.Literal("workcell"), layout: Type.Unknown() },
     { additionalProperties: false },
   ),
-  /** The last save of this job, for a process that does not hold the run. */
   Type.Object(
     {
       kind: Type.Literal("snapshot"),
@@ -68,7 +52,6 @@ const ChunkStartSchema = Type.Union([
     },
     { additionalProperties: false },
   ),
-  /** The process holds the run of the save with this snapshot id. */
   Type.Object(
     { kind: Type.Literal("continue"), snapshot: Text },
     { additionalProperties: false },
@@ -79,9 +62,7 @@ const SimulationChunkRequestSchema = Type.Object(
   {
     protocolVersion: Type.Literal(SIMULATION_JOB_PROTOCOL_VERSION),
     jobId: Text,
-    /** The wall time that the chunk may drive, before its save. */
     budgetMs: Type.Integer({ minimum: 100, maximum: 60_000 }),
-    /** The run time at which the job ends, on the 2 ms grid. */
     untilMicroseconds: Type.Integer({
       minimum: 0,
       maximum: MAX_SIMULATION_JOB_MICROSECONDS,
@@ -100,20 +81,13 @@ export function parseSimulationChunkRequest(
   return Value.Check(SimulationChunkRequestSchema, raw) ? raw : null;
 }
 
-/** What one chunk reports after its save. */
 type SimulationChunkResult = Readonly<{
-  /** The run reached its end, a block, its limit or the job's end time. */
   finished: boolean;
-  /** The status of the run at the save. */
   status: HostView["status"]["kind"];
   timeMicroseconds: number;
-  /** The snapshot id of the save: the next chunk continues from it. */
   snapshot: string;
-  /** The saved run document (`kind: "resumable"`). */
   document: unknown;
-  /** The summary of each finished native operation of the run so far. */
   summaries: readonly NativeOperationSummary[];
-  /** The reviews that this chunk accepted for the person. */
   acceptedInspections: number;
   driveCalls: number;
   wallMs: number;
@@ -165,20 +139,12 @@ const RefusedLineSchema = Type.Object({
   refusal: Type.Object({ reason: Text, detail: Type.Unknown() }),
 });
 
-/**
- * One line of the reply to a chunk request, as the caller of a job server
- * reads it: each artifact of the save, then the result of the chunk with the
- * identity of the build and the static scene of each robot cell
- * (`{ cell, setup, robotGlbSha256 }`, for `parsePersistentPhysicsScene` of
- * bakery-model), or a refusal.
- */
 export type ReceivedSimulationChunkLine =
   | Static<typeof ArtifactLineSchema>
   | (Omit<Static<typeof ChunkLineSchema>, "bundle"> &
       Readonly<{ bundle: ExecutionBundle }>)
   | Static<typeof RefusedLineSchema>;
 
-/** A reply line of a job server, or null for a line of another shape. */
 export function parseSimulationChunkLine(
   raw: unknown,
 ): ReceivedSimulationChunkLine | null {
@@ -191,20 +157,15 @@ export function parseSimulationChunkLine(
 
 type ChunkInput = Readonly<{
   host: ExecutionHost;
-  /** The `begin` request of a new or restored run; null continues the run. */
   begin: unknown;
   untilMicroseconds: number;
   budgetMs: number;
-  /** Wall time in milliseconds. */
   now: () => number;
-  /** Stores one artifact. The host hears of it only after this resolves. */
   store: (artifact: HostArtifact) => Promise<void>;
   recordedAt: number;
 }>;
 
-/** The needs of physics in one `drive` call: the clock is read between. */
 const DRIVE_TURNS = 32;
-/** A pause waits for a boundary where each cell is settled. */
 const PAUSE_ATTEMPTS = 64;
 
 function refusal(reply: HostReply): SimulationChunkRefusal {
@@ -220,7 +181,6 @@ function canAdvance(view: HostView): boolean {
   );
 }
 
-/** A save is taken only in these states (`host-session.ts`). */
 function canSave(view: HostView): boolean {
   const kind = view.status.kind;
   return (
@@ -238,12 +198,6 @@ function snapshotOf(document: unknown): string | null {
     : null;
 }
 
-/**
- * Drives the run of `host` for one chunk and takes a save. The chunk accepts
- * each review that the run waits for: a job has no person, and the recorded
- * schedule assumes the same answer. A refusal leaves the run to the caller,
- * who disposes the host.
- */
 export async function runSimulationChunk(
   input: ChunkInput,
 ): Promise<Result<SimulationChunkResult, SimulationChunkRefusal>> {
@@ -251,7 +205,6 @@ export async function runSimulationChunk(
   const started = input.now();
   let commands = 0;
 
-  /** One request, then each artifact that the host offers. */
   async function request(body: unknown): Promise<HostReply> {
     const reply = await host.handle(body);
     if (reply.kind === "refused" || reply.kind === "disposed") return reply;
@@ -330,7 +283,6 @@ export async function runSimulationChunk(
     driveCalls += 1;
   }
 
-  // A run that still moves pauses where each cell is settled.
   for (let attempt = 0; !canSave(view); attempt += 1) {
     if (attempt === PAUSE_ATTEMPTS)
       return err({ reason: "boundary_unsettled", detail: view.status.kind });
@@ -358,7 +310,6 @@ export async function runSimulationChunk(
   const state = await request({ kind: "state" });
   if (state.kind !== "state" || !isRecord(state.run))
     return err(refusal(state));
-  // The stored run has the fields of the run that the reader names.
   const summaries = await extractNativeOperationSummaries(
     state.run as unknown as RunState,
     input.recordedAt,

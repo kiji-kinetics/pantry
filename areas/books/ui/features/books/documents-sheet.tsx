@@ -26,15 +26,6 @@ import { SheetTools } from "./sheet-tools";
 import { dayWords, failureText, money, type SetUpBooks } from "./books-format";
 import { searchDocuments } from "./requests";
 
-/*
- * The Documents sheet (Plan 110, phase 5): each bill and receipt of the books,
- * with the date, the amount and the counterparty of the entry that it proves.
- * A search by a date range, an amount range and part of the counterparty
- * works with each part alone or with them together (電子帳簿保存法). A row
- * shows its document in the band above the sheet. Each cell has the key of
- * its document and column, the same on each screen.
- */
-
 type Search = Readonly<{
   from: string;
   to: string;
@@ -51,7 +42,6 @@ const NO_SEARCH: Search = {
   counterparty: "",
 };
 
-/** A search waits this long after the last key before it reads. */
 const SEARCH_DELAY_MS = 300;
 
 type DocumentRow = LedgerDocumentFound & Readonly<{ index: number }>;
@@ -61,7 +51,6 @@ function wholeYen(typed: string): number | undefined {
   return digits === "" ? undefined : Number(digits);
 }
 
-/** The query of the engine for what the person typed. */
 function queryOf(search: Search): LedgerDocumentQuery {
   const minAmount = wholeYen(search.minAmount);
   const maxAmount = wholeYen(search.maxAmount);
@@ -79,12 +68,10 @@ export function DocumentsSheet(
   props: Readonly<{
     organisationId: string;
     view: SetUpBooks;
-    /** Grows with each change of the books, so the list reads again. */
     changes: number;
     band: React.ReactNode;
     shownDocumentId: string | null;
     showDocument: (documentId: string) => void;
-    /** Opens the Settings dialog, where the office rule is adopted. */
     openSettings: () => void;
   }>,
 ): React.ReactNode {
@@ -125,7 +112,6 @@ export function DocumentsSheet(
       row.index,
       column,
       label,
-      // Words that are longer than their cell end in an ellipsis.
       typeof content === "string" && content !== "" ? (
         <span className="books-cell-text">{content}</span>
       ) : (

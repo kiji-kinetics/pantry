@@ -13,14 +13,6 @@ import {
 } from "./pointer-tracker";
 import { SocketLiveness } from "./socket-liveness";
 
-/**
- * The Portal's side of a shared document room (Plan 92). `DocumentSocket`
- * keeps one room's socket open. `DocumentClient` adds the acknowledged update
- * flow of the menu, board, costs, plan and text drafts: each edit applies to
- * the local replica at once, goes to the room one at a time, and waits for
- * the room's receipt before the next.
- */
-
 export type Result<T, Code extends string> =
   | Readonly<{ ok: true; value: T; error?: never }>
   | Readonly<{ ok: false; error: Readonly<{ code: Code }>; value?: never }>;
@@ -37,35 +29,17 @@ type Connection<Failure> =
 export type DocumentConnection = Connection<unknown>["kind"];
 
 type SocketEvents = Readonly<{
-  /** A new socket is connecting. */
   connecting(): void;
-  /** The socket opened, or the handshake restarts on it: ask for the document. */
   opened(): void;
-  /** A frame from the room other than a pong. */
   received(frame: unknown): void;
-  /** The socket closed; a new one connects after the backoff. */
   closed(): void;
 }>;
 
-/**
- * One document room's socket. It pings the room, and after a lost socket it
- * connects again after 2, 4, 8, then 10 s, until a sync restarts the backoff.
- */
-/**
- * The socket of a room, the tracker of the person's pointer on the surface
- * and the people of the room, for a client of any room. With
- * `pointerAnchor`, the socket tells the room that the page reads a pointer
- * that names an element; with `signals`, that it reads the signals of its
- * protocol.
- */
 export class RoomPresence<Failure, Selection, Message> {
   readonly socket: DocumentSocket<Failure, Message>;
   readonly pointer: PointerTracker;
   #participants: readonly CollaborationParticipant<Selection>[] = [];
-  // When this page received the pointer of each session, and the room's
-  // stamp of it: the clock of the room and of this browser can differ.
   #received = new Map<string, Readonly<{ stamp: number; at: number }>>();
-  /** The session of this page in the room, once the room answered. */
   sessionId: string | null = null;
   readonly #live: () => boolean;
   readonly #frame: (pointer: PresenceClientMessage<Selection>) => Message;
@@ -80,7 +54,6 @@ export class RoomPresence<Failure, Selection, Message> {
     encode: (message: Message) => string,
     events: SocketEvents,
     pointer: Readonly<{
-      /** The room takes a pointer now. */
       live(): boolean;
       frame(pointer: PresenceClientMessage<Selection>): Message;
     }>,
@@ -103,17 +76,10 @@ export class RoomPresence<Failure, Selection, Message> {
     });
   }
 
-  /** The people of the room, from its last presence frame. */
   get participants(): readonly CollaborationParticipant<Selection>[] {
     return this.#participants;
   }
 
-  /**
-   * A presence frame of the room. A pointer's `updatedAt` becomes the time
-   * when this page received that pointer, so that its age counts on this
-   * browser's clock: a clock that is fast or slow against the room's still
-   * shows a pointer for 5 s after its last move.
-   */
   set participants(next: readonly CollaborationParticipant<Selection>[]) {
     const now = Date.now();
     const received = new Map<string, Readonly<{ stamp: number; at: number }>>();
@@ -131,7 +97,6 @@ export class RoomPresence<Failure, Selection, Message> {
     this.#received = received;
   }
 
-  /** The people as the page shows them. */
   view(): DocumentParticipant<Selection>[] {
     const sessionId = this.sessionId;
     return this.participants.map(
@@ -142,7 +107,6 @@ export class RoomPresence<Failure, Selection, Message> {
     );
   }
 
-  /** The socket closed: nobody shows until the room answers again. */
   lost(): void {
     this.pointer.lost();
     this.participants = [];
@@ -190,7 +154,6 @@ export class DocumentSocket<Failure, Message> {
     return this.#connection.kind;
   }
 
-  /** What ended the connection, or null while it runs. */
   get failure(): Failure | null {
     return this.#connection.kind === "failed" ? this.#connection.failure : null;
   }
@@ -223,7 +186,6 @@ export class DocumentSocket<Failure, Message> {
     this.#events.connecting();
   }
 
-  /** Moves the open socket to the next step of the sync. */
   mark(kind: "awaiting_sync" | "syncing" | "connected"): void {
     const socket = socketOf(this.#connection);
     if (socket !== null) {
@@ -231,7 +193,6 @@ export class DocumentSocket<Failure, Message> {
     }
   }
 
-  /** Runs the open handshake again on the open socket. */
   reopen(): void {
     const socket = socketOf(this.#connection);
     if (socket !== null) {
@@ -239,7 +200,6 @@ export class DocumentSocket<Failure, Message> {
     }
   }
 
-  /** The room answered: the next lost socket waits the shortest time. */
   resetBackoff(): void {
     this.#attempts = 0;
   }
@@ -256,7 +216,6 @@ export class DocumentSocket<Failure, Message> {
     }
   }
 
-  /** Drops the open socket and connects again after the backoff. */
   reconnect(): void {
     const socket = socketOf(this.#connection);
     if (socket !== null) {
@@ -329,11 +288,9 @@ export class DocumentSocket<Failure, Message> {
   }
 }
 
-/** A participant of the room, marked when it is this page's own session. */
 export type DocumentParticipant<Selection> =
   CollaborationParticipant<Selection> & Readonly<{ isSelf: boolean }>;
 
-/** The replica operations of the sync. Each CRDT document class has them. */
 export type DocumentReplica<
   Update,
   StateVector,
@@ -345,7 +302,6 @@ export type DocumentReplica<
   destroy(): void;
 }>;
 
-/** A sync response; `Room` holds the fields that the room adds to it. */
 type SyncResponse<StateVector, Update, Room> = Readonly<{
   kind: "sync_response";
   serverStateVector: StateVector;
@@ -366,10 +322,8 @@ type ServerMessage<Selection, StateVector, Update, Code extends string, Room> =
     }>
   | Readonly<{ kind: "failure"; code: Code }>;
 
-/** A server kind with no fields that the protocol of a room adds. */
 type SignalMessage<Signal extends string> = Readonly<{ kind: Signal }>;
 
-/** The kinds of the sync itself; a parsed frame of another kind is a signal. */
 const SYNC_KINDS: ReadonlySet<string> = new Set([
   "sync_response",
   "update_accepted",
@@ -393,14 +347,12 @@ type Pending<StateVector> =
       stateVector: StateVector;
     }>;
 
-/** What a page shows of its replica and the room. */
 export type DocumentState<Replica, Selection, Code extends string> = Readonly<{
   replica: Replica;
   connection: Exclude<DocumentConnection, "closed">;
   access: "read" | "edit";
   participants: readonly DocumentParticipant<Selection>[];
   agents: readonly CollaborationAgentActivity[];
-  /** No update waits for a receipt, and the room holds every local edit. */
   settled: boolean;
 }> &
   (
@@ -418,19 +370,9 @@ type DocumentClientConfig<
   Signal extends string,
 > = Readonly<{
   url: string;
-  /** Pointer positions go to the room as fractions of this element. */
   surface: HTMLElement;
-  /**
-   * Finds the named element under the pointer, such as a sheet cell. A page
-   * that gives it also reads a pointer with an anchor, and says so to the
-   * room in its socket URL.
-   */
   pointerAnchor?: PointerAnchorFinder;
   create(): Replica;
-  /**
-   * `Room` is not inferred from here: a parser returns the whole message
-   * union, which would become `Room`. It comes from the client's own type.
-   */
   parse(
     frame: unknown,
   ): Result<
@@ -440,39 +382,16 @@ type DocumentClientConfig<
   >;
   encode(message: SyncClientMessage<Selection, StateVector, Update>): string;
   invalidMessage: Code;
-  /** Local edit refusals that keep the connection: the view shows again. */
   ignoredEditFailures?: readonly Code[];
-  /**
-   * Retries a recoverable failure as a reconnect, up to `limit` times in a
-   * row. With it, the backoff restarts when the room accepts the sync, not
-   * at the sync response.
-   */
   retry?: Readonly<{ limit: number; recovery(code: Code): "retry" | "none" }>;
-  /** Keeps the agents' activity while the socket reconnects. */
   keepAgents?: boolean;
-  /** Typed text that the replica does not hold yet. */
   unsavedInput?(): boolean;
-  /**
-   * The document generation that a sync response names. When it changes,
-   * the room replaced the document: this replica's history must not merge
-   * into the new one, so the replica starts again from the room's copy.
-   */
   generation?(message: SyncResponse<StateVector, Update, Room>): number;
-  /** This page's selection, sent as its presence after each sync. */
   presence(): Selection | null;
-  /** Runs before the sync response applies. False ends the response here. */
   syncResponse?(message: SyncResponse<StateVector, Update, Room>): boolean;
-  /** The sync response's missing update applied to the replica. */
   synced?(message: SyncResponse<StateVector, Update, Room>): void;
-  /** A collaborator's update applied to the replica. */
   updated?(): void;
-  /** The socket closed, or the connection failed. */
   lost?(): void;
-  /**
-   * A signal of the protocol: a frame with no content, such as `changed`.
-   * The page reads its data through its checked routes. A client that takes
-   * it says so in its socket URL, and only then does the room send one.
-   */
   signal?(kind: Signal): void;
   emit(state: DocumentState<Replica, Selection, Code>): void;
 }>;
@@ -510,7 +429,6 @@ export class DocumentClient<
   #syncFailures = 0;
   readonly #beforeUnload = this.#onBeforeUnload.bind(this);
 
-  /** Call `connect` once the page holds the client. */
   constructor(
     config: DocumentClientConfig<
       Replica,
@@ -546,7 +464,6 @@ export class DocumentClient<
     return this.#replica;
   }
 
-  /** The number of local edits so far. */
   get revision(): number {
     return this.#revision;
   }
@@ -585,7 +502,6 @@ export class DocumentClient<
     );
   }
 
-  /** Connects again after a failure that `retry.recovery` allows. */
   retry(): void {
     const code = this.#presence.socket.failure;
     if (code === null || this.#config.retry?.recovery(code) !== "retry") {
@@ -595,10 +511,6 @@ export class DocumentClient<
     this.#presence.socket.connect();
   }
 
-  /**
-   * Asks the room for the document again on the open socket. False when an
-   * edit waits for the room or the socket is not connected.
-   */
   resync(): boolean {
     if (this.#presence.socket.kind !== "connected" || !this.#settled()) {
       return false;
@@ -612,7 +524,6 @@ export class DocumentClient<
     return true;
   }
 
-  /** Sends a local edit to the room. False when it changed nothing. */
   edit(result: Result<Update | null, Code>): boolean {
     if (!result.ok) {
       if (
@@ -646,7 +557,6 @@ export class DocumentClient<
     });
   }
 
-  /** Pointer positions go as fractions of `element`, or of the surface. */
   setPointerSurface(element: HTMLElement | null): void {
     this.#presence.pointer.setSurface(element);
   }
@@ -667,7 +577,6 @@ export class DocumentClient<
     this.emit();
   }
 
-  /** Shows the view again. */
   emit(): void {
     const connection = this.#presence.socket.kind;
     if (connection === "closed") {
@@ -795,7 +704,6 @@ export class DocumentClient<
     this.emit();
   }
 
-  /** Starts again from an empty replica on the open socket. */
   #replace(): void {
     this.#generation = null;
     this.#replica.destroy();
@@ -866,7 +774,6 @@ export class DocumentClient<
     );
   }
 
-  /** A participant other than this page's own session is in the room. */
   #onBeforeUnload(event: BeforeUnloadEvent): void {
     if (!this.hasUnsyncedEdits()) {
       return;
@@ -876,7 +783,6 @@ export class DocumentClient<
   }
 }
 
-/** The WebSocket URL of a path on this origin. */
 export function webSocketUrl(path: string): string {
   const url = new URL(path, window.location.origin);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";

@@ -19,14 +19,6 @@ import { usePortalTheme } from "@kiji-kinetics/ui/use-portal-theme";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "./voice-recorder.css";
 
-/**
- * The recorder of real commands (Plan 82C Phase 3). It runs only on this Mac,
- * with `scripts/shop-voice/recorder.vite.config.ts`, and each clip goes to
- * `.cache/human/<session>/`. A held key and the wake phrase go through the
- * Portal's own microphone settings and its own worker, so that a clip is what
- * a command sends. The room sound comes straight from the microphone, because
- * the worker sends nothing without speech.
- */
 type PromptSet =
   "command" | "phrase" | "near" | "stop" | "far" | "list" | "room";
 type Prompt = Readonly<{
@@ -37,7 +29,6 @@ type Prompt = Readonly<{
   spoken: string;
   seconds?: number;
 }>;
-/** What one attempt gave: a clip, or the reason that the worker sent none. */
 type ClipEvent = "captured" | "no_speech" | "near_wake" | "skipped";
 
 const HOW: Readonly<Record<PromptSet, string>> = {
@@ -52,10 +43,8 @@ const HOW: Readonly<Record<PromptSet, string>> = {
 };
 
 const ROOM_DELAY_MS = 3000;
-/** `?only=room` records the room sound alone, for a session that recorded it somewhere else. */
 const ONLY = new URLSearchParams(window.location.search).get("only");
 
-/** The microphone, the Portal's worker, and a second capture for the room sound. */
 class Recorder {
   readonly #stream: MediaStream;
   readonly #audio: AudioContext;
@@ -106,7 +95,6 @@ class Recorder {
     this.#worker.postMessage({ type: "hold_end" });
   }
 
-  /** After each capture, as the session does: the worker waits until it hears this. */
   listen(): void {
     this.#worker.postMessage({ type: "listen" });
   }
@@ -115,7 +103,6 @@ class Recorder {
     playVoiceTone(this.#audio, frequency, repeat);
   }
 
-  /** The recording starts after the key and the person's first step away. */
   async recordRoom(seconds: number): Promise<Float32Array> {
     await new Promise((resolve) => setTimeout(resolve, ROOM_DELAY_MS));
     this.#roomChunks = [];
@@ -180,7 +167,6 @@ function VoiceRecorder(): React.ReactNode {
   const [starting, setStarting] = React.useState(false);
   const recorder = React.useRef<Recorder | null>(null);
   const attempts = React.useRef(new Map<number, number>());
-  /** A capture belongs to the prompt only after a held key or a wake on a "far" prompt. */
   const expecting = React.useRef(false);
   const current = React.useRef<{
     session: string;
@@ -259,7 +245,6 @@ function VoiceRecorder(): React.ReactNode {
         case "no_speech":
         case "captured": {
           live.listen();
-          // A false wake during another prompt captures too. That audio is not the prompt.
           if (!expecting.current) return;
           expecting.current = false;
           if (event.type === "captured") {

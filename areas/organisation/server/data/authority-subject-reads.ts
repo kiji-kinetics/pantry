@@ -1,11 +1,5 @@
 import type { ConversationSubjectReads } from "@kiji-kinetics/authority/access-control/subject-reads";
 
-// The Slack channels of an Organisation as conversation subjects of an
-// access decision (Refactor 17). The Worker registers them
-// (`worker-ports.ts`). The texts are SQL parts of the one subject list read
-// of authority. The first part of that list names the columns, so these
-// texts hold the column names.
-
 export const CONVERSATION_SUBJECT_READS: ConversationSubjectReads = {
   subjectSources: [
     {

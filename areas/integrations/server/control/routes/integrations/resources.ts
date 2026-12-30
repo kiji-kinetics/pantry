@@ -209,7 +209,6 @@ export async function handleRefreshAccountResources(
       break;
     }
     case "square": {
-      // Commerce holds the connection and reads Square (Plan 80 step 4).
       const square = await resolveCommerceMerchant(
         env,
         authorized.executionScope,

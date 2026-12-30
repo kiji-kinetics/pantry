@@ -20,18 +20,8 @@ import type {
   RunActor,
 } from "./run";
 import type { BakeRunLaunchPorts } from "./run-start";
-import type { BakeRunDevice } from "./run-store";
+import type { BakeRunDevice } from "./run-lifecycle";
 
-/**
- * The ports of a bake run (Plan 24 S4). Kitchen owns the run; the devices
- * area, Commerce and Slack give their parts through `bakeParts` and the
- * Devices contract: the Plan 85 readiness, reserve, pause and settle, the
- * device fleet Actor's dispatch ledger, the commerce authority that changes
- * the counter stock and the run's card. This file adds the recipe's oven
- * program and the run's Durable Object.
- */
-
-/** A Worker without the run's Durable Object; the Bakes page shows why. */
 const NOT_DEPLOYED: Result<never, BakeRunError> = {
   ok: false,
   error: {
@@ -40,10 +30,6 @@ const NOT_DEPLOYED: Result<never, BakeRunError> = {
   },
 };
 
-/**
- * The RPC methods of the class BakeRunActor (the Worker) that Kitchen calls
- * through the stub. The class gives the comment of each method.
- */
 export interface BakeRunRpc extends Rpc.DurableObjectBranded {
   start(
     input: Readonly<{ organisationId: string; start: BakeRunStart }>,
@@ -155,7 +141,6 @@ export function bakeRunDevicePorts(
   };
 }
 
-/** The run's card and its over-bake message in the proposal's thread. */
 export function bakeRunNotices(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -194,7 +179,6 @@ async function perFleet(
   }
 }
 
-/** The devices, the recipe and the run's Durable Object, for a run start. */
 function bakeRunLaunchPorts(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -256,11 +240,6 @@ function bakeRunLaunchPorts(
   };
 }
 
-/**
- * The recipe revision's times: its `bake` step gives the oven program, and
- * its `examine-bake` step, the person's look into the oven before the unload,
- * gives the over-bake grace (S6). Each in whole seconds.
- */
 export async function recipeTimesOf(
   env: Pick<Env, "ARCHIVE">,
   organisationId: OrganisationId,
@@ -286,11 +265,6 @@ export async function recipeTimesOf(
     : { bakeSeconds, unloadGraceSeconds: seconds("examine-bake") };
 }
 
-/**
- * The bake run ports of the Organisation Actor's bake commands: the run
- * start, the run's actions, and the change of the counter stock for the check
- * of a run and for a hand bake.
- */
 export function bakeRunKitchenPorts(
   env: Env,
   scope: OrganisationExecutionScope,

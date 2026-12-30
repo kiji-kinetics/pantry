@@ -89,19 +89,12 @@ type CommerceCancellationDraftError =
   | { readonly code: "commerce_cancellation_authority_unavailable" }
   | CommerceActionError;
 
-/**
- * A refusal before the proposal exists: nothing changed. The agent gets the
- * reason in words, and its action record gets a failed step. A plain error
- * tells the agent that nobody knows the outcome of the step (FND-09), which
- * is true only after the Case took the proposal.
- */
 function notProposed(reason: string): ToolRequestError {
   return new ToolRequestError(
     `Nothing was proposed, and nothing changed. ${reason}`,
   );
 }
 
-/** A part that the proposal needs did not answer. One more call can succeed. */
 function notReached(part: string): ToolRequestError {
   return notProposed(
     `${part} did not answer. Call this tool one more time. If it fails again, tell the person that it is not available now.`,
@@ -115,12 +108,6 @@ const NO_CHECKOUT =
 const NO_SUCH_ORDER =
   "This order id is not an id of this shop. Read the order first, and give its id.";
 
-/**
- * Proposes one governed action on records that the session read: a product
- * description, a listing, an offer price, an order cancellation or a
- * tracking attachment. It reads the records from the commerce engine now, so
- * that the approval signs the revisions that the engine checks at commit.
- */
 export async function proposeCommerceActionForHarness(
   input: SessionToolContext,
   proposed: CommerceActionRequest,
@@ -184,8 +171,6 @@ export async function proposeCommerceActionForHarness(
           request,
           authority: authority.value,
         });
-      // A state of the order that a person can act on reaches the agent in
-      // words; the Portal answers the same refusal to a person.
       if (authority.error.code === "commerce_cancellation_refused")
         throw new ToolRequestError(
           cancellationRefusalText(authority.error.reason),
@@ -198,7 +183,6 @@ export async function proposeCommerceActionForHarness(
   });
 }
 
-/** Why an order cannot be cancelled now, in words that the agent passes on. */
 function cancellationRefusalText(reason: CommerceCancellationRefusal): string {
   const code = commerceCancellationRefusalCode(reason);
   switch (reason) {
@@ -213,13 +197,6 @@ function cancellationRefusalText(reason: CommerceCancellationRefusal): string {
   }
 }
 
-/**
- * The request with the canonical id of each record that it names. A
- * proposal may only target records that this session read at the revision
- * that it binds: the read showed the agent each record's engine id, and the
- * session holds the canonical id of the record. Checking the current
- * revision alone would let a plausible identifier through.
- */
 function observedGovernedRequest(
   input: AgentProposalInput,
   request: GovernedActionRequest,
@@ -308,11 +285,6 @@ function observedGovernedRequest(
   }
 }
 
-/**
- * The agent names the fulfillment and the shipment that it read. The order,
- * the batch and the merchant revision come from the engine now, as in the
- * person's tracking preview, so the agent cannot name them wrongly.
- */
 async function agentTrackingRequest(
   request: Variant<CommerceActionRequest, "attach_tracking">,
   snapshot: CommerceMerchantSnapshotV1,
@@ -339,10 +311,6 @@ async function agentTrackingRequest(
   };
 }
 
-/**
- * The start of an agent proposal: the session still runs, and the active
- * Organisation sells through Kiji Checkout.
- */
 async function openCommerceProposal(input: AgentProposalInput) {
   await requireSessionExecution(input.execution, input.lease);
   const organisationId = input.execution.scope.organisationId;
@@ -364,7 +332,6 @@ async function openCommerceProposal(input: AgentProposalInput) {
   };
 }
 
-/** As `openCommerceProposal`, with the merchant and a Commerce client. */
 async function openMerchantProposal(input: AgentProposalInput) {
   const opened = await openCommerceProposal(input);
   const merchantBinding = await resolveCommerceMerchantBinding({
@@ -386,11 +353,6 @@ async function openMerchantProposal(input: AgentProposalInput) {
   return { ...opened, merchantId: merchantBinding.value.merchantId, client };
 }
 
-/**
- * Proposes a refund of an order that the session read. It reads the order and
- * its payment now and freezes the exact money, so that the card shows what the
- * approval signs. No money moves here.
- */
 export async function proposeOrderRefundForHarness(
   input: AgentProposalInput,
   request: OrderRefundRequest &
@@ -455,11 +417,6 @@ export async function proposeOrderRefundForHarness(
   });
 }
 
-/**
- * The facts that an approval card shows. The card names a product only when
- * this Session read it, so the turn's flow binding covers the title. A fact
- * that cannot be read leaves the card with less detail, not without a card.
- */
 async function proposalChangeFacts(
   input: AgentProposalInput,
   request: GovernedActionRequest,
@@ -500,11 +457,6 @@ async function proposalChangeFacts(
 
 type AgentProposalInput = SessionToolContext;
 
-/**
- * Records a proposal of a Kiji Checkout change that names no projection,
- * such as a checkout's payment routes (Plan 98). The caller has frozen the
- * change from current Commerce reads.
- */
 export async function recordBuiltinCommerceProposal(
   input: AgentProposalInput,
   origin: CommerceActionProposalOrigin | undefined,
@@ -529,17 +481,6 @@ export async function recordBuiltinCommerceProposal(
   });
 }
 
-/**
- * Records one agent proposal in its Case and the action ledger, and waits for
- * the approval. The caller has checked the target and the commerce authority.
- */
-/**
- * A Slack turn keeps its command at the Connector of its thread. When a
- * person decides the approval card, or the card expires, the Case starts one
- * turn from that command, so the agent learns the outcome (COM-05). A Portal
- * chat keeps nothing: its chat starts the turn. The proposal stands when the
- * command is not kept; the agent then gets no follow-up turn.
- */
 async function keepTurnForApprovalFollowUp(
   input: AgentProposalInput,
   actionNonce: string,
@@ -663,10 +604,6 @@ async function recordCommerceProposal(
     proposal: {
       proposalId,
       caseId: caseId.value,
-      // An assignment keeps its first start across the turns of a thread, so
-      // the proposal rests on the Case as this turn reads it, not as the
-      // assignment first saw it. Each commerce record is still checked
-      // against its current revision.
       basedOnRevision: inspected.value.revision,
       requestAuthority: input.lease.requestAuthority,
       action: shared.request,
@@ -690,8 +627,6 @@ async function recordCommerceProposal(
     turnId: String(input.lease.turn.turnId),
   });
   await requireSessionExecution(input.execution, input.lease);
-  // A chat holds one approval card at a time. The agent reads why, so it
-  // does not try the same proposal again.
   if (!accepted.ok && accepted.error.code === "case_not_open")
     throw new ToolRequestError(
       "This chat already has an approval card that waits for a decision, and a chat holds one card at a time. Nothing was proposed. Tell the person that the waiting card must be decided before you propose another change. Do not try this proposal again in this turn.",
@@ -746,18 +681,18 @@ async function recordCommerceProposal(
     actionNonce: nonce,
     expectedCaseRevision: accepted.value.revision,
     requestedAt: actionNow,
-    // A Slack thread gets this notice whatever the agent writes.
     notice: {
       kind: "text",
-      text: commerceApprovalCardTexts.use().waitingCardText(
-        // A cancellation's refund way and amount are in its signed path.
-        shared.request.kind === "cancel_order"
-          ? commerceApprovalCardTexts.use().actionSummary(ledger.value.action)
-          : commerceApprovalCardTexts
-              .use()
-              .changeSummary(shared.request, shared.changeFacts),
-        slackMayApproveAction(ledger.value.action),
-      ),
+      text: commerceApprovalCardTexts
+        .use()
+        .waitingCardText(
+          shared.request.kind === "cancel_order"
+            ? commerceApprovalCardTexts.use().actionSummary(ledger.value.action)
+            : commerceApprovalCardTexts
+                .use()
+                .changeSummary(shared.request, shared.changeFacts),
+          slackMayApproveAction(ledger.value.action),
+        ),
     },
   });
   await requireSessionExecution(input.execution, input.lease);
@@ -785,8 +720,6 @@ async function recordCommerceProposal(
       delivered.ok &&
       (delivered.value.kind === "delivered" ||
         delivered.value.kind === "already_settled");
-    // The proposal stands without its notice; the agent still gives the
-    // link in its reply.
     if (!delivered.ok)
       traceWarn("commerce.approval_notice_undelivered", {
         requestId: newRequestId(),

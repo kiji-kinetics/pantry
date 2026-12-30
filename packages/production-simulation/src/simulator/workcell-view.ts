@@ -22,8 +22,6 @@ export type ActiveWorkcellView = Readonly<{
 }>;
 export type WorkcellView = Readonly<{ kind: "empty" }> | ActiveWorkcellView;
 
-// One native task's attempt at a replay position, for the robot cell's
-// spatial guide and bakery context.
 export function workcellView(
   attempt: ActiveAttempt,
   selection: WorkcellSelection,

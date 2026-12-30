@@ -15,7 +15,6 @@ import {
 
 const MESSAGES = defineMessages({
   en: {
-    /** The name of the close button: "Close slack". */
     close: (title: string) => `Close ${title.toLowerCase()}`,
   },
   ja: {
@@ -26,38 +25,19 @@ const MESSAGES = defineMessages({
 type ConnectionDialogProps = Readonly<{
   open: boolean;
   title: string;
-  /** The provider mark above the title; null for a dialog with none. */
   tile?: React.ReactNode;
-  /** One sentence under the title that says what the connection is for. */
   description?: string | null;
-  /** A class beside `connection-dialog`, for a sheet that opens from
-   * another one. */
   className?: string;
   close: () => void;
   children: React.ReactNode;
-  /**
-   * The language of the sheet's own text: the caller passes `useLanguage()`.
-   * A contract reads no Portal state, so the sheet does not read it itself.
-   */
   language: Language;
 }>;
 
-/**
- * The sheet of one connection, built like the consent sheet: compact, as
- * tall as its content, with the provider and its purpose centred above the
- * controls.
- *
- * The sheet moves calmly: it enters once, at its size; it grows or shrinks
- * when its content changes; it fades out when it closes. A sheet that opens
- * inside another sheet takes that sheet's place and grows from its size,
- * and the outer sheet grows back from the inner one when it closes.
- */
 export function ConnectionDialog(
   props: ConnectionDialogProps,
 ): React.ReactNode {
   const ref = React.useRef<HTMLDialogElement>(null);
   const body = React.useRef<HTMLDivElement>(null);
-  // A sheet can open from another sheet, so the ids are unique to each one.
   const titleId = React.useId();
   const summaryId = React.useId();
   const [present, setPresent] = useDialogPresent(props.open);
@@ -65,7 +45,6 @@ export function ConnectionDialog(
     syncSheet.bind(null, ref, body, props.open, setPresent),
     [props.open],
   );
-  // A closing sheet keeps what it showed until its exit ends.
   const shown = useHeldWhileClosed(props, props.open);
   const description = shown.description ?? null;
   return (
@@ -76,7 +55,6 @@ export function ConnectionDialog(
           ? "connection-dialog"
           : `connection-dialog ${shown.className}`
       }
-      // SheetMotion sizes the sheet, also when it takes another's place.
       data-own-resize=""
       aria-labelledby={titleId}
       aria-describedby={description === null ? undefined : summaryId}
@@ -105,11 +83,8 @@ export function ConnectionDialog(
   );
 }
 
-/** How long the sheet keeps one size before it shows. */
 const SETTLE_QUIET_MS = 80;
-/** A sheet whose content still loads after this shows anyway. */
 const SETTLE_LIMIT_MS = 600;
-/** The motion of each shown sheet, for the sheet that takes its place. */
 const SHEETS = new WeakMap<HTMLDialogElement, SheetMotion>();
 
 function syncSheet(
@@ -127,16 +102,7 @@ function syncSheet(
   return;
 }
 
-/**
- * A sheet opens before its panel has its final content: a detail read or a
- * setup read can still change its height. A new sheet stays unseen until its
- * size holds still for a moment, then enters at that size. A sheet that opens
- * inside a shown sheet takes its place at once and grows from its size, so
- * the person sees one sheet change instead of one sheet leave and another
- * arrive.
- */
 function openSheet(dialog: HTMLDialogElement, body: HTMLElement): () => void {
-  // A sheet that opens again during its exit is still on screen.
   const returning = dialog.open;
   const outer = returning ? null : outerSheet(dialog);
   if (!returning) {
@@ -155,11 +121,6 @@ function openSheet(dialog: HTMLDialogElement, body: HTMLElement): () => void {
   };
 }
 
-/**
- * The sheet leaves with its exit. An inner sheet that stood in for an outer
- * one leaves at once instead, and the outer sheet grows back from its size.
- * With reduced motion the two cross-fade.
- */
 function closeSheet(dialog: HTMLDialogElement, onClosed: () => void): void {
   delete dialog.dataset.handoff;
   const outer = outerSheet(dialog);
@@ -169,7 +130,6 @@ function closeSheet(dialog: HTMLDialogElement, onClosed: () => void): void {
     SHEETS.get(outer)?.returnFrom(box);
     return;
   }
-  // A sheet shown inside this one leaves with it.
   for (const inner of dialog.querySelectorAll<HTMLDialogElement>(
     "dialog.connection-dialog[open]",
   ))
@@ -177,7 +137,6 @@ function closeSheet(dialog: HTMLDialogElement, onClosed: () => void): void {
   closeDialog(dialog, onClosed);
 }
 
-/** The shown sheet around this one, which this sheet takes the place of. */
 function outerSheet(dialog: HTMLDialogElement): HTMLDialogElement | null {
   const outer = dialog.parentElement?.closest<HTMLDialogElement>(
     "dialog.connection-dialog[open]",
@@ -194,19 +153,10 @@ function reducedMotion(): boolean {
 
 type SheetSize = Readonly<{ width: number | null; height: number }>;
 
-/**
- * One open sheet: when it shows, and how it changes height. The height
- * follows the sheet's content through a ResizeObserver, so a change inside
- * any child component resizes the sheet, not only a render of the dialog.
- * The observer runs after layout and before paint, so the new height never
- * shows first. Each resize starts from the height on screen, so a change
- * during a resize turns it smoothly.
- */
 class SheetMotion {
   private readonly dialog: HTMLDialogElement;
   private readonly body: HTMLElement;
   private readonly observer: ResizeObserver;
-  /** The size the shown sheet last rested at. */
   private height: number | null = null;
   private width: number | null = null;
   private resize: Animation | null = null;
@@ -227,7 +177,6 @@ class SheetMotion {
     this.limit = window.setTimeout(this.reveal, SETTLE_LIMIT_MS);
   }
 
-  /** Shows the sheet in the place of `outer`, growing from its height. */
   takePlaceOf(outer: HTMLDialogElement): void {
     const height =
       SHEETS.get(outer)?.heightOnScreen() ??
@@ -235,27 +184,17 @@ class SheetMotion {
     this.dialog.dataset.phase = "shown";
     this.dialog.dataset.handoff = "";
     this.resizeFrom({ width: null, height });
-    // The flag only holds back the entrance; the sheet is already in place.
     this.handoff = window.setTimeout(this.endHandoff, 400);
   }
 
-  /**
-   * The sheet or screen that stood in for this one has closed: grow back
-   * from its box and fade the content in.
-   */
   readonly returnFrom = (from: DOMRectReadOnly): void => {
     if (this.dialog.dataset.closing !== undefined) return;
     this.dialog.dataset.returning = "";
     this.resizeFrom({ width: from.width, height: from.height });
-    // Lay out the hidden content first, so its return is a transition.
     void this.body.offsetHeight;
     delete this.dialog.dataset.returning;
   };
 
-  /**
-   * The height the person sees. New content can already have changed the
-   * layout before this sheet's observer starts its resize.
-   */
   heightOnScreen(): number {
     return this.resize === null && this.height !== null
       ? this.height
@@ -272,8 +211,6 @@ class SheetMotion {
   };
 
   private readonly reveal = (): void => {
-    // A sheet that opens inside this one shows first and takes its place,
-    // so this sheet does not flash between them.
     if (
       this.dialog.querySelector(
         'dialog.connection-dialog[open][data-phase="settling"]',
@@ -308,7 +245,6 @@ class SheetMotion {
     }
     if (this.dialog.dataset.closing !== undefined) return;
     if (!entries.some(this.isBody)) {
-      // A smaller window, not new content: remember the size, do not move.
       if (this.resize === null) {
         const box = this.dialog.getBoundingClientRect();
         this.height = box.height;
@@ -317,8 +253,6 @@ class SheetMotion {
       return;
     }
     if (this.resize !== null) {
-      // A resize already heads for this height, for example when its own
-      // overflow change moves a scroll bar or it holds the content's width.
       if (Math.abs(this.naturalHeight() - (this.height ?? 0)) < 1) return;
       const box = this.dialog.getBoundingClientRect();
       this.resizeFrom({ width: box.width, height: box.height });
@@ -333,7 +267,6 @@ class SheetMotion {
   private readonly isBody = (entry: ResizeObserverEntry): boolean =>
     entry.target === this.body;
 
-  /** The height the sheet takes for its content, within its max-height. */
   private naturalHeight(): number {
     const content = this.body.parentElement;
     const sheet = getComputedStyle(this.dialog);
@@ -351,12 +284,6 @@ class SheetMotion {
     return Number.isFinite(max) ? Math.min(height, max) : height;
   }
 
-  /**
-   * Grows or shrinks from `from` to the height of the content, and to the
-   * sheet's own width when `from` has another width. While the width
-   * changes, the content keeps its final width, so its lines do not wrap
-   * again on each frame.
-   */
   private resizeFrom(from: SheetSize): void {
     this.resize?.cancel();
     this.resize = null;
@@ -367,8 +294,6 @@ class SheetMotion {
     this.width = width;
     const spring = themeSpring(this.dialog, "smooth");
     const widen = from.width !== null && Math.abs(from.width - width) >= 1;
-    // Reduced motion sets the duration to zero: the size changes at once and
-    // the content fades.
     if ((Math.abs(from.height - to) < 1 && !widen) || !(spring.duration > 0)) {
       delete this.dialog.dataset.resizing;
       return;

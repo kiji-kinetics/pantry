@@ -8,47 +8,17 @@ import {
   voiceEngineIdSchema,
 } from "./voice-engines.ts";
 
-/**
- * Portal voice control (Plan 82): the shapes of the grant and fallback routes
- * that the Portal calls, of the Mac enrollment that a member manages, and of
- * the routes that the shop Mac calls with its own credential.
- */
-
-/** A command holds at most this much audio, as 16-bit PCM at 16 kHz in mono. */
 export const VOICE_AUDIO_SECONDS_LIMIT = 15;
-/** One member sends at most this many commands in one window. */
 export const VOICE_REQUEST_LIMIT = 60;
 export const VOICE_REQUEST_WINDOW_MS = 10 * 60_000;
-/** The smallest term limit of the speech engines (`voice-engines.ts`). */
 export const VOICE_VOCABULARY_TERM_LIMIT = VOICE_VOCABULARY_LIMITS.terms;
 export const VOICE_GRANT_TTL_MS = 10 * 60_000;
-/**
- * A shop Mac counts as answering for this long after its last recorded
- * heartbeat. The Mac beats every 60 s, and the Platform records a beat that
- * changes nothing at most every five minutes, so this covers one recording
- * interval and three missed beats.
- */
 export const VOICE_MAC_HEARTBEAT_FRESH_MS = 8 * 60_000;
-/** The request header that names the member's device on a fallback call. */
 export const VOICE_DEVICE_HEADER = "x-pantry-voice-device";
-/**
- * The request header that names the language of a command (Plan 82 Phase 5).
- * No header means English. On a fallback call, a tab from before the header
- * sends none. To a shop Mac, the Portal sends it only for a command that is
- * not English, and only when the Mac's health answer lists the language
- * (`VOICE_MAC_LANGUAGES_HEADER`).
- */
 export const VOICE_LANGUAGE_HEADER = "x-pantry-voice-language";
 
-/**
- * The response header of a shop Mac's health answer that lists the command
- * languages of its engine, as "en, ja" (service 0.6.0). The list is not in the
- * answer's body: a tab from before the list reads the body with a closed
- * shape, and a new field there would read as no answer.
- */
 export const VOICE_MAC_LANGUAGES_HEADER = "x-pantry-voice-languages";
 
-/** The languages that a Mac's health answer lists. A service from before 0.6.0 sends no list, and it hears English only. */
 export function parseVoiceMacLanguages(
   header: string | null,
 ): readonly string[] {
@@ -59,7 +29,6 @@ export function parseVoiceMacLanguages(
     .filter((language) => language !== "");
 }
 
-/** The language that the header names. Null for a language that voice does not take. */
 export function parseVoiceLanguage(header: string | null): Language | null {
   if (header === null) return "en";
   return isLanguage(header) ? header : null;
@@ -82,10 +51,6 @@ export const isChatTranscriptionPath = (
 ): raw is ChatTranscriptionPath =>
   Value.Check(chatTranscriptionPathSchema, raw);
 
-/**
- * A spoken command's mark on a chat message. A typed message has none. A
- * message from before Plan 82C has no engine.
- */
 const chatInputModeSchema = Type.Object(
   {
     kind: Type.Literal("voice"),
@@ -101,7 +66,6 @@ export type VoiceRefusalCode =
 
 const voiceGrantRequestSchema = Type.Object({ deviceId }, strict);
 
-/** `mac` is null when the shop has no Mac that answers: use the fallback. */
 const voiceGrantSchema = Type.Object(
   {
     mac: Type.Union([
@@ -121,7 +85,6 @@ const voiceGrantSchema = Type.Object(
 );
 export type VoiceGrant = Static<typeof voiceGrantSchema>;
 
-/** A Mac from before Plan 82C and the fallback name no engine. */
 const voiceTranscriptionSchema = Type.Object(
   {
     text: textLimit(Type.String({ maxLength: 8000 })),
@@ -132,7 +95,6 @@ const voiceTranscriptionSchema = Type.Object(
 );
 export type VoiceTranscription = Static<typeof voiceTranscriptionSchema>;
 
-/** What the signed grant tells the Mac. It has no authority at the Platform. */
 export type VoiceGrantClaims = Readonly<{
   version: 1;
   organisationId: string;
@@ -164,21 +126,14 @@ const voiceMacViewSchema = Type.Object(
     privateAddress: Type.Union([Type.Null(), shortText]),
     serviceVersion: Type.Union([Type.Null(), shortText]),
     modelState: Type.Union([Type.Null(), voiceMacModelStateSchema]),
-    /** The engine that the Mac runs now. */
     engine: Type.Union([Type.Null(), voiceEngineIdSchema]),
-    /** The engines that the Mac's service can run. A manager chooses one of them. */
     engines: Type.Array(voiceEngineIdSchema),
-    /**
-     * The engine that a manager chose (Plan 82C D2). While it is not `engine`,
-     * the Mac downloads its files and then changes engine.
-     */
     engineChoice: voiceEngineIdSchema,
   },
   strict,
 );
 export type VoiceMacView = Static<typeof voiceMacViewSchema>;
 
-/** A manager's choice of a Mac's engine. */
 const voiceMacEngineChoiceSchema = Type.Object(
   { engine: voiceEngineIdSchema },
   strict,
@@ -190,7 +145,6 @@ const voiceMacListSchema = Type.Object(
 );
 export type VoiceMacList = Static<typeof voiceMacListSchema>;
 
-/** The one-time code appears here once. The Platform keeps only its digest. */
 const voiceMacEnrollmentStartSchema = Type.Object(
   {
     organisationId: shortText,
@@ -213,7 +167,6 @@ const voiceMacEnrollRequestSchema = Type.Object(
   strict,
 );
 
-/** The credential and the grant key appear here once, for the Mac alone. */
 const voiceMacEnrollResponseSchema = Type.Object(
   {
     credential: textLimit(Type.String({ minLength: 1, maxLength: 400 })),
@@ -231,12 +184,7 @@ const voiceMacHeartbeatSchema = Type.Object(
     privateAddress: textLimit(Type.String({ minLength: 7, maxLength: 15 })),
     serviceVersion: shortText,
     modelState: voiceMacModelStateSchema,
-    /** A service from before Plan 82C reports none, and it runs Whisper. */
     engine: Type.Optional(voiceEngineIdSchema),
-    /**
-     * The engines that the service can run. A service from before Plan 82C
-     * Phase 2 reports none, and it runs only its `engine`.
-     */
     engines: Type.Optional(
       Type.Array(voiceEngineIdSchema, {
         minItems: 1,
@@ -249,10 +197,6 @@ const voiceMacHeartbeatSchema = Type.Object(
 );
 export type VoiceMacHeartbeat = Static<typeof voiceMacHeartbeatSchema>;
 
-/**
- * The Platform's answer to a heartbeat. The Mac changes to `engineChoice`
- * after it has the engine's files. The Platform never calls the Mac.
- */
 const voiceMacHeartbeatAnswerSchema = Type.Object(
   {
     ok: Type.Literal(true),
@@ -265,10 +209,6 @@ export type VoiceMacHeartbeatAnswer = Static<
   typeof voiceMacHeartbeatAnswerSchema
 >;
 
-/**
- * The shop vocabulary. The Mac reads it for its engine's prompt, and the
- * Portal reads it for the text check (`voice-text-check.ts`).
- */
 const voiceVocabularySchema = Type.Object(
   {
     terms: Type.Array(textLimit(Type.String({ minLength: 1, maxLength: 80 })), {
@@ -279,32 +219,19 @@ const voiceVocabularySchema = Type.Object(
 );
 export type VoiceVocabulary = Static<typeof voiceVocabularySchema>;
 
-/** The DNS-01 value that the certificate authority asks for. */
 const voiceMacChallengeSchema = Type.Object(
   { value: Type.String({ pattern: "^[A-Za-z0-9_-]{32,128}$" }) },
   strict,
 );
 
-/**
- * The shop Mac's answer to the Portal's check. It also starts the model load.
- * A Mac updates apart from the Portal, so an open tab can meet a newer
- * service: the shape takes fields that this code does not know. A tab from
- * before service 0.6.0 has a closed shape, so the Mac lists its command
- * languages in a response header (`VOICE_MAC_LANGUAGES_HEADER`).
- */
 const voiceMacHealthSchema = Type.Object({
   ok: Type.Literal(true),
   modelState: voiceMacModelStateSchema,
   busy: Type.Boolean(),
   serviceVersion: shortText,
-  /** A service from before Plan 82C reports none, and it runs Whisper. */
   engine: Type.Optional(voiceEngineIdSchema),
 });
 
-/**
- * The shop Mac's refusal. On `busy` and `model_not_ready`, the Portal uses the
- * fallback at once (Plan 82 D1b). A success has `voiceTranscriptionSchema`.
- */
 const voiceMacRefusalSchema = Type.Object(
   {
     ok: Type.Literal(false),
@@ -325,15 +252,12 @@ const voiceMacRefusalSchema = Type.Object(
   strict,
 );
 
-/** The approval cards that a phrase can confirm, as a click on the card does. */
 const voiceConfirmationTargetSchema = Type.Object(
   {
     kind: Type.Union([
       Type.Literal("configuration_draft"),
       Type.Literal("slack_draft"),
       Type.Literal("email_draft"),
-      // The id is the decision and the digest of its card, with a dot
-      // between: a card with new values has a new phrase.
       Type.Literal("operation"),
     ]),
     id: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
@@ -385,7 +309,6 @@ export type VoiceConfirmationCheck = Static<
   typeof voiceConfirmationCheckSchema
 >;
 
-/** The receipts of a chat: each phrase that confirmed a card, its path and its engine. */
 const voiceConfirmationReceiptsSchema = Type.Object(
   {
     receipts: Type.Array(
@@ -394,7 +317,6 @@ const voiceConfirmationReceiptsSchema = Type.Object(
           target: voiceConfirmationTargetSchema,
           phrase: textLimit(Type.String({ minLength: 1, maxLength: 100 })),
           transcriptionPath: chatTranscriptionPathSchema,
-          /** Null for a phrase that matched before Plan 82C. */
           transcriptionEngine: Type.Union([Type.Null(), voiceEngineIdSchema]),
           matchedAt: timestamp,
         },
@@ -422,11 +344,6 @@ const DIGIT_WORDS: Readonly<Record<string, string>> = {
   nine: "9",
 };
 
-/**
- * The words of a transcript for an exact match. Case, punctuation and the
- * spacing of digits never refuse: Whisper writes "three five nine" as "359".
- * Each other word must stay as it is.
- */
 export function normalizeVoicePhrase(text: string): string {
   const words: string[] = [];
   for (const raw of text

@@ -1,5 +1,3 @@
-/* Details › Inputs: a label over each preset row, the auto-scale switch with
-   its hint, and the rows that open the order and settings drawers. */
 .workflow-input-label {
   margin: 12px 0 0;
   color: var(--ink-2);
@@ -74,7 +72,6 @@
 .workflow-settings-drawer .workflow-fields {
   align-content: start;
 }
-/* In the order drawer, each order is its name over one row of its controls. */
 .workflow-order-drawer .workflow-plan61a-dl {
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;

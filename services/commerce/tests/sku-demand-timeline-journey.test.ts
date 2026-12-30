@@ -1,10 +1,3 @@
-// Plan 107 phase 1A (spec section 14): per-SKU demand timeline of one location
-// across two locations, POS + online channels, a cancelled order, an 8-week
-// Saturday history (matching Plan 106 phase 2 D6 product curves) and a DST
-// spring-forward boundary (`America/New_York`, 2026-03-08).
-//
-// Set SKU_DEMAND_TIMELINE_ARTIFACT_DIR to write the deterministic JSON
-// artifact.
 import {
   commerceCommandInput,
   type CommerceAdminClient,
@@ -44,7 +37,6 @@ it(
 );
 
 async function skuDemandTimelineJourney(): Promise<void> {
-  // 2026-01-17 08:00 EST (UTC-5) — 7 Saturdays before 2026-03-07.
   let clock = Date.parse("2026-01-17T13:00:00.000Z");
   const now = (): string => new Date(clock).toISOString();
   const backend = await startBackend({ now });
@@ -61,8 +53,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
     await receiveCookies(backend.admin, now(), 50);
     await receiveTeaInputs(backend.admin, now(), 20);
 
-    // 1. Seed 7 prior Saturdays (2026-01-17 .. 2026-02-28) at 09:10 EST (14:10Z)
-    //    so the 57-day window holds 8 Saturdays for Plan 106 phase 2 D6 curves.
     clock = Date.parse("2026-01-17T14:10:00.000Z");
     const firstHistory = await desk.ring(COOKIE_ENTRY, 2);
     await desk.payCash(firstHistory);
@@ -81,9 +71,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
       priorSaturdays,
     );
 
-    // 2. Saturday 2026-03-07 (EST = UTC-5): two POS cookie orders inside the
-    //    same 09:00–09:30 bucket (09:05 & 09:20), one POS tea order (09:15),
-    //    one online pickup order (09:18) and one cancelled online order (09:22).
     clock = Date.parse("2026-03-07T14:05:00.000Z");
     const satCookieA = await desk.ring(COOKIE_ENTRY, 2);
     await desk.payCash(satCookieA);
@@ -117,13 +104,9 @@ async function skuDemandTimelineJourney(): Promise<void> {
     const cancelledOrderId = await cancelledBuyer.pay(cancelQuote.checkout);
     await cancelOrder(backend.admin, cancelledOrderId, now());
 
-    // 3. A real POS sale at BRANCH_B on the same Saturday morning (09:12 EST)
-    //    must appear only for BRANCH_B and never bleed into LOCATION.
     clock = Date.parse("2026-03-07T14:12:00.000Z");
     const branchBOrderId = await sellAtBranchB(backend.admin, now());
 
-    // 4. Sunday 2026-03-08 (EDT = UTC-4, after 02:00 -> 03:00 spring-forward):
-    //    09:15 local time is now 13:15Z (one UTC hour earlier than EST).
     clock = Date.parse("2026-03-08T13:15:00.000Z");
     const sunCookie = await desk.ring(COOKIE_ENTRY, 4);
     await desk.payCash(sunCookie);
@@ -131,7 +114,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
     const window57Start = "2026-01-13T05:00:00.000Z";
     const window57End = "2026-03-10T04:00:00.000Z";
 
-    // A. Default 30-minute buckets across 8 Saturdays + DST transition.
     const buckets30 = await required(
       backend.admin.readSkuDemandTimeline(merchantId, {
         locationId: LOCATION,
@@ -146,7 +128,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
     expect(buckets30.truncated).toBe(false);
     expect(buckets30.ordersWithoutLocation).toBe(0);
 
-    // 8 distinct Saturdays for matcha_cookie (Plan 106 phase 2 D6 curve input).
     const saturdayCookies = buckets30.buckets.filter(
       (row) => row.weekday === 6 && row.variantId === COOKIE_VARIANT,
     );
@@ -157,14 +138,13 @@ async function skuDemandTimelineJourney(): Promise<void> {
     expect(mar7Cookie).toEqual({
       localDate: "2026-03-07",
       weekday: 6,
-      bucketStartMinute: 540, // 09:00 EST
+      bucketStartMinute: 540,
       variantId: COOKIE_VARIANT,
       channel: "point_of_sale",
-      units: 5, // 2 + 3 pieces
-      orders: 2, // 2 distinct POS orders
+      units: 5,
+      orders: 2,
     });
 
-    // Online pickup at LOCATION appears; cancelled order (4 units) is excluded.
     const mar7Sencha = buckets30.buckets.filter(
       (row) =>
         row.localDate === "2026-03-07" && row.variantId === SENCHA_VARIANT,
@@ -181,7 +161,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
       },
     ]);
 
-    // Sunday 2026-03-08 09:15 EDT (13:15Z) maps to local 09:00 (minute 540).
     const sunRow = buckets30.buckets.find(
       (row) =>
         row.localDate === "2026-03-08" && row.variantId === COOKIE_VARIANT,
@@ -189,14 +168,13 @@ async function skuDemandTimelineJourney(): Promise<void> {
     expect(sunRow).toEqual({
       localDate: "2026-03-08",
       weekday: 0,
-      bucketStartMinute: 540, // 09:00 EDT after spring-forward
+      bucketStartMinute: 540,
       variantId: COOKIE_VARIANT,
       channel: "point_of_sale",
       units: 4,
       orders: 1,
     });
 
-    // B. 15-minute buckets split Saturday 09:05 (540) and 09:20 (555).
     const buckets15 = await required(
       backend.admin.readSkuDemandTimeline(merchantId, {
         mode: "buckets",
@@ -222,7 +200,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
       { minute: 555, units: 3, orders: 1 },
     ]);
 
-    // C. Location isolation: BRANCH_B sees only its own 1 POS sale.
     const branchBBuckets = await required(
       backend.admin.readSkuDemandTimeline(merchantId, {
         mode: "buckets",
@@ -248,7 +225,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
       },
     ]);
 
-    // D. Exact anonymized replay mode across Saturday + Sunday DST (47 hours).
     const exactStart = "2026-03-07T05:00:00.000Z";
     const exactEnd = "2026-03-09T04:00:00.000Z";
     const exact = await required(
@@ -292,7 +268,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
         orders: 1,
       },
       {
-        // Sunday 09:15 EDT is 32h 15m after Saturday 00:00 EST (23h Saturday + 9h15m).
         offsetSeconds: 32 * 3600 + 15 * 60,
         variantId: COOKIE_VARIANT,
         channel: "point_of_sale",
@@ -301,7 +276,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
       },
     ]);
 
-    // Zero orderId or buyer strings in serialized JSON.
     const serialized = JSON.stringify({ buckets30, exact });
     for (const secret of [
       satCookieA.orderId,
@@ -316,7 +290,6 @@ async function skuDemandTimelineJourney(): Promise<void> {
     ])
       expect(serialized).not.toContain(secret);
 
-    // E. Refusal boundaries.
     const tooWideBuckets = await backend.admin.readSkuDemandTimeline(
       merchantId,
       {
@@ -324,7 +297,7 @@ async function skuDemandTimelineJourney(): Promise<void> {
         locationId: LOCATION,
         timeZone: TIME_ZONE,
         start: "2026-01-01T00:00:00.000Z",
-        end: "2026-03-10T00:00:00.000Z", // 68 days > 57
+        end: "2026-03-10T00:00:00.000Z",
       },
     );
     expect(tooWideBuckets.ok).toBe(false);
@@ -334,7 +307,7 @@ async function skuDemandTimelineJourney(): Promise<void> {
       locationId: LOCATION,
       timeZone: TIME_ZONE,
       start: "2026-03-07T00:00:00.000Z",
-      end: "2026-03-09T01:00:00.000Z", // 49 hours > 48
+      end: "2026-03-09T01:00:00.000Z",
     });
     expect(tooWideExact.ok).toBe(false);
 

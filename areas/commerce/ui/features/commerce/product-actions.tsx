@@ -14,14 +14,12 @@ import {
 } from "./requests";
 import "../shop-form.css";
 
-/** What the Products page knows about one product when a person acts on it. */
 export type ProductRecord = Readonly<{
   productId: string;
   title: string;
   revision: number;
   status: "active" | "archived";
   deleteBlock: "sold" | "on_menu" | null;
-  /** The row's variant and price; an archived row has no edit form. */
   sale: Readonly<{
     description: string;
     variantId: string;
@@ -46,7 +44,6 @@ type Attempt = Readonly<{ key: string; fingerprint: string }>;
 
 type DeleteBlock = NonNullable<ProductRecord["deleteBlock"]>;
 
-/** Why a product cannot be deleted, after its name. */
 const BLOCKS_EN: Readonly<Record<DeleteBlock, string>> = {
   sold: "has order history, so it can’t be deleted. Archive it to take it off sale.",
   on_menu:
@@ -71,7 +68,6 @@ const MESSAGES = defineMessages({
         {name} {BLOCKS_EN[block]}
       </>
     ),
-    /** The engine's reason for a refused delete, by its code. */
     refusals: {
       sold: `This product ${BLOCKS_EN.sold}`,
       on_menu: `This product ${BLOCKS_EN.on_menu}`,
@@ -195,7 +191,6 @@ function parsePrice(text: string, digits: number): number | null {
   const minor = Math.round(Number(trimmed) * 10 ** digits);
   return Number.isSafeInteger(minor) ? minor : null;
 }
-/** The refusal of a product operation, in the words of this dialog. */
 function failureMessage(
   text: ProductText,
   action: ProductAction,
@@ -222,17 +217,14 @@ function failureMessage(
   }
 }
 
-/** The dialog behind the row menu on the Products page. */
 export function ProductActionDialog(props: Props): React.ReactNode {
   const { product, action } = props;
   const language = useLanguage();
   const text = MESSAGES[language];
   const common = COMMON_MESSAGES[language];
   const dialog = React.useRef<HTMLDialogElement>(null);
-  // The caller removes the dialog when it closes: play the exit first.
   const close = closeDialogThen(dialog, props.close);
   const attempt = React.useRef<Attempt | null>(null);
-  /** The price that this dialog saved, when a later part of the edit failed. */
   const priced = React.useRef<number | null>(null);
   const sale = product.sale;
   const digits = sale === null ? 0 : currencyDigits(sale.price.currency);
@@ -245,12 +237,10 @@ export function ProductActionDialog(props: Props): React.ReactNode {
   const [message, setMessage] = React.useState<string | null>(null);
   React.useEffect(() => setMessage(null), [action]);
 
-  /** One change of the dialog: `run` sends it under the key of the attempt. */
   async function change(
     fingerprint: string,
     run: (key: string) => Promise<void>,
   ): Promise<void> {
-    // The same request under one key, so a retry after a lost answer replays.
     if (attempt.current?.fingerprint !== fingerprint)
       attempt.current = {
         key: `portal-${crypto.randomUUID()}`,
@@ -293,8 +283,6 @@ export function ProductActionDialog(props: Props): React.ReactNode {
       close();
       return;
     }
-    // The operation also renames the variant that shows the name of the
-    // product as its own.
     const texts: ProductChange | null =
       renamed || redescribed
         ? {
@@ -307,8 +295,6 @@ export function ProductActionDialog(props: Props): React.ReactNode {
     void change(
       JSON.stringify(["edit", texts, repriced ? minor : null]),
       async (key) => {
-        // The price has its own operation (FND-12). A second try does not
-        // send a price that this dialog saved already.
         if (repriced && priced.current !== minor) {
           await changeProductPrice(
             props.organisationId,

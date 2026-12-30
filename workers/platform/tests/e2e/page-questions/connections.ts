@@ -1,4 +1,3 @@
-// The questions about the Inbox, the connections and the Vault.
 import { ask, NO, type QuestionsOfPages } from "./facts";
 
 export const INBOX_QUESTIONS = {

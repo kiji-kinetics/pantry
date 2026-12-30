@@ -32,7 +32,6 @@ import {
 } from "@kiji-kinetics/collaboration/portal/document-client";
 import { CAFE_MESSAGES } from "../cafe-messages";
 
-/** Why the shared menu draft stopped (Plan 101); the board says the rest. */
 const MESSAGES = defineMessages({
   en: {
     notApplied:
@@ -143,7 +142,6 @@ export class MenuDraftClient {
     this.#client.edit(this.#client.replica.deleteItem(itemId));
   }
 
-  /** Plan 108: the option groups of the menu and the groups of each item. */
   addOptionGroup(group: MenuOptionGroupInput): void {
     this.#client.edit(this.#client.replica.addOptionGroup(group));
   }
@@ -172,22 +170,18 @@ export class MenuDraftClient {
     this.#client.edit(this.#client.replica.setItemOptionGroups(itemId, groupIds));
   }
 
-  /** Plan 108 phase 3: the whole stock effect of an option; [] means none. */
   setOptionStock(groupId: string, optionId: string, stock: readonly MenuOptionStockChange[]): void {
     this.#client.edit(this.#client.replica.setOptionStock(groupId, optionId, stock));
   }
 
-  /** Plan 103: the source language and the translation languages. */
   setLanguages(sourceLanguage: MenuLanguage, languages: readonly MenuLanguage[]): void {
     this.#client.edit(this.#client.replica.setLanguages(sourceLanguage, languages));
   }
 
-  /** A person's translation; an empty text deletes it. */
   translate(write: MenuTranslationWrite): void {
     this.#client.edit(this.#client.replica.translate([write], "person"));
   }
 
-  /** A person checked a translation, such as one that Sous Chef wrote. */
   confirmTranslation(target: MenuTextTarget, language: MenuLanguage): void {
     this.#client.edit(this.#client.replica.confirmTranslation(target, language));
   }
@@ -206,7 +200,6 @@ export class MenuDraftClient {
       documentRevision: this.#documentRevision,
     };
     if (state.status === "failed") {
-      // The code names the refused rule for a support report.
       this.#notify({
         ...base,
         kind: "failed",

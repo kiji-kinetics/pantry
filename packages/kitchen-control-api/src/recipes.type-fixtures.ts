@@ -3,7 +3,6 @@ import type { RecipeWrite } from "./recipes.ts";
 declare const recipe: RecipeWrite["recipe"];
 declare function acceptRecipeWrite(value: RecipeWrite): void;
 
-// An edit always carries the recipe revision that the operator read.
 // @ts-expect-error Missing the recipe revision.
 acceptRecipeWrite({
   kind: "edit",

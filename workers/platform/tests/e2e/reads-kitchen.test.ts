@@ -1,7 +1,3 @@
-// What an agent reads of the kitchen (FND-12). A baker saves a trial shift in
-// two versions, publishes a latte, gets a proposal for it, and checks a robot
-// two times: one check ends, and one is lost. The agent answers from the
-// records that the pages show, and no question changes one of them.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { prepareWorkflowProposal } from "@kiji-kinetics/area-kitchen/server/bakery/workflow-proposals";
@@ -54,8 +50,6 @@ it(
       staff: ["Aki"],
     });
 
-    // 1. A shop with no commerce has no prices: the costs say so. 24 buns with
-    //    10% waste are 2 buns, at the default cost of ¥140.
     const noPrices = await readOnPage(viewer, "kitchen_scenario_costs.read", {
       scenarioId: SCENARIO,
     });
@@ -63,8 +57,6 @@ it(
       view: { prices: "none", waste: { pieces: 2, costMinor: 280 } },
     });
 
-    // The shop opens. The second version makes a product of its menu, with
-    // two people.
     await openReadShop(owner);
     const product = await dearestProduct(owner);
     await saveScenario(owner, layoutDigest, 1, {
@@ -75,7 +67,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 2. The list, then what changed between the versions.
     const list = await agent.ask(fixture, admin, {
       question: "シミュレーターに保存したシナリオはどれですか？",
       tool: "kitchen_scenarios_read",
@@ -130,7 +121,6 @@ it(
       },
     });
 
-    // 3. The costs are the costs of the page, with the price of the menu.
     const costs = await agent.ask(fixture, admin, {
       question: "このシナリオだと人件費と電気代はいくらになりますか？",
       tool: "kitchen_scenario_costs_read",
@@ -154,7 +144,6 @@ it(
       },
     });
 
-    // 4. The published steps, and the change that waits for the administrator.
     const digest = await publishLatte(owner);
     const proposalId = await proposeWarmCup(admin, digest);
     const steps = await agent.ask(fixture, admin, {
@@ -192,7 +181,6 @@ it(
     expect(proposed.find(({ key }) => key === "pour-latte")?.after).toContain(
       "warm-cup",
     );
-    // It belongs to the administrator: for the owner it does not exist.
     const own = { workflowId: LATTE, proposalId };
     expect((await readOnPage(admin, "recipe_proposal.read", own)).status).toBe(
       200,
@@ -210,8 +198,6 @@ it(
       1,
     );
 
-    // 5. The robot checks. The lost one reads as expired, and its row and the
-    //    seconds that it holds stay for the page and the next submit.
     await runRobotChecks(organisationId, owner);
     const held = await robotRows(organisationId);
     expect(held).toMatchObject({ state: "running", reserved: 300 });
@@ -265,8 +251,6 @@ it(
     });
     expect(await robotRows(organisationId)).toEqual(held);
 
-    // 6. A record that the shop does not have is missing, and a person of
-    //    another shop reads nothing.
     for (const [id, input] of [
       ["kitchen_scenario.read", { scenarioId: "no-such-scenario" }],
       ["kitchen_scenario_costs.read", { scenarioId: "no-such-scenario" }],
@@ -321,7 +305,6 @@ function rows(list: unknown): number {
   return Array.isArray(list) ? list.length : 0;
 }
 
-/** The product with the highest price on the Costs page of the shop. */
 async function dearestProduct(
   owner: Member,
 ): Promise<Readonly<{ title: string; price: number }>> {
@@ -352,7 +335,6 @@ async function costsOnPage(owner: Member): Promise<SimulationCostProjection> {
   return page.body.projection as SimulationCostProjection;
 }
 
-/** An agent proposes a new step to this person, as its tool does. */
 async function proposeWarmCup(
   person: Member,
   baseDigest: string,
@@ -406,7 +388,6 @@ async function proposeWarmCup(
   return staged.value.draftId;
 }
 
-/** The row of the lost check and the seconds that it holds. */
 async function robotRows(organisationId: OrganisationId): Promise<unknown> {
   return organisationDatabase(organisationId)
     .prepare(

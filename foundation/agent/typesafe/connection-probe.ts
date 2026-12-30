@@ -16,7 +16,6 @@ const PROBE_BODY = JSON.stringify({
   },
 });
 
-/** Probes the provider contract using fixed public text, independently of feature policies. */
 export async function probeTypeSafeConnection(input: {
   readonly apiKey: string;
   readonly signal: AbortSignal;

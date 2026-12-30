@@ -13,12 +13,6 @@ import { ZERO_TIME } from "./time.ts";
 export type TaskWait = Readonly<{ task: TaskId; blockers: readonly Blocker[] }>;
 export type WaitInterval = TaskWait & Readonly<{ start: number; end: number }>;
 
-/**
- * Each capacity unit belongs to exactly one category at each logical instant.
- * `reserved` is always 0: no claim reserves capacity before its task runs.
- * The key stays because the Portal reads this view from older execution
- * bundles too.
- */
 export type CapacityCategories = Readonly<{
   running: number;
   reserved: number;
@@ -71,7 +65,6 @@ export function taskWaits(tasks: Iterable<TaskState>): TaskWait[] {
   return waiting;
 }
 
-/** Gates request no capacity. A missing carrier is an incoming-material shortage. */
 export function waitCategory(
   blockers: readonly Blocker[],
 ): "gated" | "blocked" | "starved" {
@@ -167,7 +160,6 @@ function baseCategories(ledger: Ledger): MutableCategories {
     }
   }
   if (units.idle < 0) throw new Error("Resource history exceeds capacity");
-  // A running batch seals its unused slots until the cycle clears.
   if (ledger.withheld.size > 0 || ledger.batch === "running") {
     units.unavailable += units.idle;
     units.idle = 0;
@@ -209,7 +201,6 @@ function appendCapacity(
     });
   }
   demands.sort(compareDemand);
-  // Blocked demand takes precedence over material starvation on remaining units.
   for (const kind of ["blocked", "starved"] as const) {
     for (const demand of demands) {
       if (waitCategory(demand.wait.blockers) !== kind) continue;
@@ -221,7 +212,6 @@ function appendCapacity(
         );
       const executor = executionWork(demand.definition.executor);
       if (executor.kind !== "attended") continue;
-      // Candidate order matches dispatch. Attribute a request to one free worker.
       for (const worker of executor.workers) {
         const units = held(categories, worker, "worker categories");
         if (units.idle === 0) continue;
@@ -302,7 +292,6 @@ function summarize(ledger: Ledger): ResourceCategories {
   };
 }
 
-/** Replay accepted events once per timestamp. Same-time transitions consume no time. */
 export function schedulingHistory(
   run: RunState,
   interval: ReportingInterval,

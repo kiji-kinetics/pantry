@@ -123,14 +123,10 @@ const AGENT_TEXT = defineMessages({
 type StripProps = Readonly<{
   organisationId: string;
   accountId: string;
-  /** The mailbox's settings page in the Inbox. */
   settingsHref: string;
   canManage: boolean;
-  /** Each read reports the state. The Inbox marks a working agent itself. */
   onChange: (agent: MailAgentState | null) => void;
-  /** The line left because the agent works again. */
   onResumed: () => void;
-  /** Opens the sheet that turns an agent that is off on. */
   onTurnOn: () => void;
 }>;
 type StripState = Readonly<{
@@ -138,10 +134,6 @@ type StripState = Readonly<{
   resume: "idle" | "running" | "failed";
 }>;
 
-/**
- * One sentence on why the mailbox agent does not work, with one action. An
- * agent that works shows no line here.
- */
 export class MailAgentStrip extends React.Component<StripProps, StripState> {
   state: StripState = { agent: null, resume: "idle" };
   private sentence = React.createRef<HTMLParagraphElement>();
@@ -156,7 +148,6 @@ export class MailAgentStrip extends React.Component<StripProps, StripState> {
     this.disposed = true;
   }
 
-  /** A state that cannot be read shows nothing. The Inbox works without it. */
   refresh = async (): Promise<void> => {
     const read = ++this.read;
     let agent: MailAgentState | null;
@@ -181,12 +172,10 @@ export class MailAgentStrip extends React.Component<StripProps, StripState> {
     } catch {
       resume = "failed";
     }
-    // A failed resume can mean that the pause ended in another way.
     await this.refresh();
     if (!this.disposed) this.setState({ resume }, this.focusState);
   };
 
-  // The button leaves with the pause, and the line leaves with it.
   private focusState = (): void => {
     if (this.sentence.current === null) this.props.onResumed();
     else this.sentence.current.focus();
@@ -195,8 +184,6 @@ export class MailAgentStrip extends React.Component<StripProps, StripState> {
   render(): React.ReactNode {
     const { agent, resume } = this.state;
     if (agent === null || agent.kind === "on") return null;
-    // A resume cannot renew Gmail access. Mailbox settings can. An agent that
-    // is off keeps its settings in the mailbox menu, so its line stays short.
     const needsSettings =
       agent.kind === "paused" && agent.reason.kind === "authorization_expired";
     const text = AGENT_TEXT[portalLanguage()];
@@ -231,8 +218,6 @@ export class MailAgentStrip extends React.Component<StripProps, StripState> {
             {text.resumeProcessing}
           </button>
         ) : null}
-        {/* A paused mailbox can also need new limits, as a spent budget. The
-            settings take the acceptance of the model's terms. */}
         {agent.kind === "paused" ||
         (agent.kind === "held" && this.props.canManage) ? (
           <a href={this.props.settingsHref}>{words.mailboxSettings}</a>
@@ -245,7 +230,6 @@ export class MailAgentStrip extends React.Component<StripProps, StripState> {
   }
 }
 
-/** Why new mail waits for the model, and who ends the wait. */
 function mailAgentHoldReason(
   reason: MailAgentHold,
   canManage: boolean,
@@ -277,10 +261,6 @@ function mailAgentPauseReason(reason: MailAgentPause): string {
   }
 }
 
-/**
- * One reply draft for each thread of one mailbox that waits for a decision,
- * newest first. A thread with more drafts shows its newest one.
- */
 export function waitingMailDrafts(
   replies: readonly EmailReplyQueueItem[],
   accountId: string | null,
@@ -314,21 +294,13 @@ export function mailThreadHasDraft(
   return false;
 }
 
-/** What a row and a case say about one reply draft. */
 export type MailDraftItem = Readonly<{
   draft: EmailReplyQueueItem;
-  /** The sender's name, or "Reply draft" while the mail is unknown. */
   sender: string;
-  /** Empty while the mail is unknown. */
   subject: string;
-  /** When the mail arrived, else when the agent wrote the draft. */
   since: number;
 }>;
 
-/**
- * The queue names the mail that a waiting draft answers. A thread on the
- * loaded page names itself as well.
- */
 export function mailDraftItem(
   messages: readonly MailInboxMessage[],
   draft: EmailReplyQueueItem,
@@ -357,7 +329,6 @@ export function mailDraftItem(
   };
 }
 
-/** The replies of one mailbox that waited and were decided, newest first. */
 export function handledMailDrafts(
   replies: readonly EmailReplyQueueItem[],
   accountId: string | null,
@@ -374,9 +345,7 @@ export function handledMailDrafts(
 
 type NeedsYouProps = Readonly<{
   items: readonly MailDraftItem[];
-  /** WhatsApp conversations that need a person. */
   whatsapp?: readonly InboxWhatsAppConversation[];
-  /** Mail of a mailbox with no agent, with no reply yet. */
   unanswered?: readonly InboxUnansweredThread[];
   openThreadId: string | null;
   openCaseId?: string | null;
@@ -384,7 +353,6 @@ type NeedsYouProps = Readonly<{
   onOpenWhatsApp?: (caseId: string) => void;
 }>;
 
-/** The threads whose draft reply waits for the person, as one quiet list. */
 export function MailNeedsYouList(props: NeedsYouProps): React.ReactNode {
   const language = useLanguage();
   const text = AGENT_TEXT[language];
@@ -476,7 +444,6 @@ function rowNode(entry: Readonly<{ row: React.ReactNode }>): React.ReactNode {
   return entry.row;
 }
 
-/** The WhatsApp conversations of one section, with no email beside them. */
 export function InboxWhatsAppList(
   props: Readonly<{
     label: string;
@@ -598,10 +565,6 @@ type OtherMailProps = Readonly<{
   onOpen: (threadId: string) => void;
 }>;
 
-/**
- * The rest of the mailbox's newest mail: mail that waits for nobody. Unread
- * mail shows its sender in bold.
- */
 export function MailOtherList(props: OtherMailProps): React.ReactNode {
   const language = useLanguage();
   const text = AGENT_TEXT[language];
@@ -663,15 +626,12 @@ export function MailOtherList(props: OtherMailProps): React.ReactNode {
 
 type HandledProps = Readonly<{
   replies: readonly EmailReplyQueueItem[];
-  /** The names that the page knows for each decided draft, by proposal. */
   names: ReadonlyMap<string, string>;
-  /** The loaded page of mail. A thread on it names its sender. */
   messages: readonly MailInboxMessage[];
   openThreadId: string | null;
   onOpen: (threadId: string) => void;
 }>;
 
-/** The reply drafts that were decided, with what became of each. */
 export function MailHandledList(props: HandledProps): React.ReactNode {
   const text = useMessages(AGENT_TEXT);
   if (props.replies.length === 0)
@@ -719,10 +679,6 @@ function renderHandledRow(
   );
 }
 
-/**
- * The queue names only the mail of drafts that wait. A draft decided on this
- * page keeps the name it had; a thread on the loaded page names itself.
- */
 function handledSender(
   props: HandledProps,
   reply: EmailReplyQueueItem,
@@ -735,7 +691,6 @@ function handledSender(
     : senderParts(message.from).name;
 }
 
-/** Initials on a quiet tone. The name next to it says who it is. */
 function MailAvatar(
   props: Readonly<{ name: string; size?: "small" }>,
 ): React.ReactNode {
@@ -767,17 +722,14 @@ function avatarTone(name: string): (typeof AVATAR_TONES)[number] {
   return AVATAR_TONES[sum % AVATAR_TONES.length] ?? "accent";
 }
 
-/** How long something waited, for a row: "12 min", "3 h", "2 days". */
 function formatWaitedShort(waited: number): string {
   return formatWaitedIn(AGENT_TEXT[portalLanguage()].waitedShort, waited);
 }
 
-/** How long something waited, in a sentence: "12 minutes", "2 days". */
 export function formatWaited(waited: number): string {
   return formatWaitedIn(AGENT_TEXT[portalLanguage()].waited, waited);
 }
 
-/** Minutes for the first hour, hours for two days, then days. */
 function formatWaitedIn(
   units: (typeof AGENT_TEXT)["en"]["waited"],
   waited: number,

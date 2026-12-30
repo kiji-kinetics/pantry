@@ -1,13 +1,3 @@
-// Refuses a write of a machine's state outside the machine's owner module
-// (Refactor 15, S4). Each `*.machine.ts` definition names its `store` (the
-// table and the state column) and its `owner`. This check scans the source
-// for SQL that writes that column: `UPDATE <table> SET … <column>`, and an
-// `INSERT INTO <table> (… <column> …)`, which covers `ON CONFLICT … DO
-// UPDATE`. A writer outside the owner must be listed in
-// `scripts/state-writers-ratchet.json`, and its count may only fall. Run
-// `node scripts/check-state-writers.mjs --update` when a writer moves. A
-// machine whose `store.rows` selects its rows in a shared table counts only
-// the files that name the quoted value that marks those rows.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -42,7 +32,6 @@ for (const path of sources.filter((file) => file.endsWith(".machine.ts"))) {
       machines.push(machine);
 }
 
-/** The end of the SQL text that starts at `start`: its closing quote. */
 function statementAt(text, start) {
   const end = text.slice(start, start + 2_000).search(/[`"';]/u);
   return text.slice(start, end < 0 ? start + 2_000 : start + end);
@@ -57,8 +46,6 @@ function writesIn(text, table, column) {
   );
   for (const match of text.matchAll(writes)) {
     const statement = statementAt(text, match.index);
-    // An UPDATE writes the column only in its SET clause; the WHERE clause
-    // may name it as a guard.
     const written = /^UPDATE/iu.test(match[0])
       ? statement.split(/\bWHERE\b/iu)[0]
       : statement;
@@ -67,10 +54,6 @@ function writesIn(text, table, column) {
   return count;
 }
 
-/**
- * The quoted values that mark a machine's rows in a shared table. A JSON
- * path such as '$.kind' names a field, not the rows.
- */
 function rowMarkers(store) {
   return store.rows === undefined
     ? []

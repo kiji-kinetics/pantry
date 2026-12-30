@@ -1,6 +1,3 @@
-// The parts that the journeys of operations share (FND-12): a change as a
-// page sends it, the decisions that wait for a person, and the answer of that
-// person.
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import type {
@@ -27,13 +24,11 @@ export const SHOP_TIME_ZONE = "Asia/Tokyo";
 type Shop = Readonly<{ organisationId: string }>;
 type Answer = Readonly<{ status: number; body: unknown }>;
 
-/** Runs one operation for a person, as each page does. */
 export function operate(
   shop: Shop,
   person: Pick<Member, "session">,
   operation: string,
   input: unknown,
-  /** The same key is the same request a second time. */
   key?: string,
 ): Promise<Answer> {
   return send(
@@ -45,7 +40,6 @@ export function operate(
   );
 }
 
-/** Sends a sentence that voice control heard, as the Portal does. */
 export function speak(
   shop: Shop,
   person: Pick<Member, "session">,
@@ -59,7 +53,6 @@ export function speak(
   );
 }
 
-/** Saves the whole week and the special dates, as the page does. */
 export function saveShopHours(
   shop: Shop,
   person: Pick<Member, "session">,
@@ -70,7 +63,6 @@ export function saveShopHours(
   });
 }
 
-/** The operations that wait for this person, newest first. */
 export async function waitingOperations(
   shop: Shop,
   person: Pick<Member, "session">,
@@ -86,7 +78,6 @@ export async function waitingOperations(
   );
 }
 
-/** The answer of a person to one operation that waits. */
 export function decideOperation(
   shop: Shop,
   person: Pick<Member, "session">,
@@ -101,10 +92,6 @@ export function decideOperation(
   );
 }
 
-/**
- * The person answers the one operation that waits for them, in the Portal.
- * Gives the card and the answer of the server.
- */
 export async function answerOnlyCard(
   shop: Shop,
   person: Pick<Member, "session">,
@@ -118,15 +105,10 @@ export async function answerOnlyCard(
   return { card, body: decided.body };
 }
 
-/**
- * The person says the phrase of this exact card, as the Portal hears it, and
- * the Portal then sends the answer. Gives the phrase and the answer.
- */
 export async function allowBySpeaking(
   shop: Shop,
   person: Pick<Member, "session">,
   decision: Pick<PendingOperation, "id" | "digest">,
-  /** What the microphone heard, when it is not the phrase. */
   hears?: string,
 ): Promise<Answer & Readonly<{ phrase: string }>> {
   const voice = `${controlBase(shop.organisationId)}/voice/confirmations`;
@@ -153,10 +135,6 @@ export async function allowBySpeaking(
   return { ...answer, phrase };
 }
 
-/**
- * The person allows the newest operation that waits for them, which the agent
- * asked for in `chat`. The agent then knows the end of it.
- */
 export async function allowWaitingOperation(
   shop: Shop,
   person: Member,
@@ -169,11 +147,6 @@ export async function allowWaitingOperation(
   return answer;
 }
 
-/**
- * Waits until the agent answered the turn that tells it the end of a card in
- * this chat, and the chat is at rest. A turn that fails, or that never
- * starts, fails the journey here. No turn then runs after the journey.
- */
 export async function agentKnowsTheEnd(
   person: Member,
   chat: ConversationId,
@@ -197,7 +170,6 @@ export async function agentKnowsTheEnd(
     .toEqual({ work: "ready", waiting: 0, told: true });
 }
 
-/** How many lines the activity holds of one caller, by operation and status. */
 export async function activityCounts(
   shop: Shop,
   caller: "page" | "voice" | "agent" | "workflow",
@@ -215,7 +187,6 @@ export async function activityCounts(
   return rows.results;
 }
 
-/** The commerce of a journey, with the products of the demo café; gives their ids. */
 export async function openDemoShop(
   owner: Member,
   merchantId: string,
@@ -234,7 +205,6 @@ export async function openDemoShop(
 
 type GrantedRole = "owner" | "admin" | "operator";
 
-/** These roles hold the capabilities from now on, as the Access page grants. */
 export async function grantToRoles(
   owner: Pick<Member, "organisationId" | "session">,
   capabilities: readonly string[],
@@ -282,7 +252,6 @@ export async function grantToRoles(
   if (!published.ok) throw new Error(published.error.code);
 }
 
-/** A discount of 10% for the whole order, as the page sends it. */
 export function discountDraft(code: string): Record<string, unknown> {
   return {
     title: `Offer ${code}`,
@@ -297,7 +266,6 @@ export function discountDraft(code: string): Record<string, unknown> {
   };
 }
 
-/** Each day of the week opens and closes at these hours. */
 export async function saveShopWeek(
   owner: Pick<Member, "organisationId" | "session">,
   today: string,
@@ -320,7 +288,6 @@ export async function saveShopWeek(
   expect(saved.status, JSON.stringify(saved.body)).toBe(200);
 }
 
-/** The shop has one baker, so a journey has a person to give a shift to. */
 export async function addBaker(owner: Member, personId: string): Promise<void> {
   const added = await operate(owner, owner, "roster.people_set", {
     people: [

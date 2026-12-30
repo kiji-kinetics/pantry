@@ -1,8 +1,3 @@
-/**
- * The words of each refusal of the books, in English and Japanese. The Books
- * page shows them, and an operation of the books answers with them (FND-12),
- * so a person reads the same sentence from the page, a card and the agent.
- */
 export const BOOKS_REFUSAL_WORDS = {
   entry_unbalanced: {
     en: "The debits and the credits differ. Nothing was posted.",
@@ -250,7 +245,6 @@ export const BOOKS_REFUSAL_WORDS = {
 
 export type BooksRefusalCode = keyof typeof BOOKS_REFUSAL_WORDS;
 
-/** The sentence of each refusal in one language, for the catalogue of the page. */
 export function booksRefusalText(
   language: "en" | "ja",
 ): Readonly<Record<BooksRefusalCode, string>> {

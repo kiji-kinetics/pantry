@@ -22,7 +22,6 @@ function organisationPath(organisationId: string): string {
 
 const MAX_EXECUTION_PAGES = 60;
 
-/** A Case that changed on each of the reads of its pages. */
 class CaseChangingError extends Error {
   constructor() {
     super(REQUEST_MESSAGES.en.execution.changing);
@@ -36,14 +35,6 @@ type ReadCaseExecution = Readonly<{
   limitations: readonly CaseExecutionLimitation[];
 }>;
 
-/**
- * The whole execution projection of one Case, read page by page. When the
- * Case changes between two pages, Pantry refuses the next page and the read
- * starts again, so the pages of two projections are never joined.
- *
- * `onPages` receives what was read so far after each page but the last, so
- * that a view can show a long Case while its pages arrive.
- */
 export async function readCaseExecution(
   transport: ExecutionTransport,
   organisationId: string,
@@ -54,10 +45,6 @@ export async function readCaseExecution(
   return readExecutionPages(transport, base, onPages);
 }
 
-/**
- * The Case that holds a chat's work, read with the access of that chat. A
- * person who may not read the chat's work gets an error.
- */
 export async function readChatCaseId(
   transport: ExecutionTransport,
   organisationId: string,
@@ -127,7 +114,6 @@ async function readExecutionPages(
   throw new CaseChangingError();
 }
 
-/** The stored content behind one node this person may read. */
 export async function readExecutionNode(
   transport: ExecutionTransport,
   organisationId: string,
@@ -151,7 +137,6 @@ function executionErrorCode(error: unknown): unknown {
     : null;
 }
 
-/** What to tell the person when an execution read fails. */
 export function executionErrorMessage(
   error: unknown,
   language: Language,

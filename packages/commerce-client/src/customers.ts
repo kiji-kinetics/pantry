@@ -1,7 +1,3 @@
-// Customer accounts (Plan 76A step 3). A customer record holds a buyer's
-// contact, addresses and consent, encrypted with a key for each customer.
-// Buyers sign in with a one-time email code; staff can read, change, export
-// and erase a customer. An erased customer has no personal fields.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import {
   requireString,
@@ -42,7 +38,6 @@ export type CommerceCustomerV1 = Readonly<{
   id: string;
   revision: number;
   state: "active" | "erased";
-  /** `enabled` once the buyer has signed in. */
   account: "none" | "enabled";
   email: string | null;
   name: string | null;
@@ -80,7 +75,6 @@ export type UpdateCommerceCustomerV1 = CustomerCommandBase &
   Readonly<{
     schemaVersion: "commerce.update-customer.v1";
     expectedRevision: number;
-    /** Only the named fields change. */
     changes: Readonly<{
       name?: string | null;
       phone?: string | null;
@@ -105,7 +99,6 @@ export type CommerceCustomerCommandV1 =
   | UpdateCommerceCustomerV1
   | EraseCommerceCustomerV1;
 
-/** Everything the merchant holds about one customer. */
 export type CommerceCustomerExportV1 = Readonly<{
   schemaVersion: "commerce.customer-export.v1";
   customer: CommerceCustomerV1;
@@ -128,7 +121,6 @@ export type VerifyCommerceCustomerSignInV1 = Readonly<{
   code: string;
 }>;
 
-/** A signed-in buyer's token; a buyer session is made from it. */
 export type CommerceCustomerAccessV1 = Readonly<{
   schemaVersion: "commerce.customer-access.v1";
   customerAccessToken: string;
@@ -140,7 +132,6 @@ export type SaveCommerceCustomerAddressV1 = Readonly<{
   address: CommerceCustomerAddressInputV1;
 }>;
 
-/** What a signed-in buyer sees of their own account. */
 export type CommerceBuyerCustomerV1 = Readonly<{
   schemaVersion: "commerce.buyer-customer.v1";
   email: string;

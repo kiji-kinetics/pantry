@@ -155,13 +155,11 @@ type OrganisationWorkspace = {
   readonly workspaceHandle: WorkspaceHandle;
   readonly name: string;
   readonly createdAt: number;
-  /** The SHA-256 of the workspace's logo, or null for the gradient tile. */
   readonly logo: string | null;
 };
 
 type OrganisationMembership = ActiveOrganisationMembership & {
   readonly organisationHandle: OrganisationHandle;
-  /** The SHA-256 of the organisation's logo, or null for the gradient tile. */
   readonly organisationLogo: string | null;
   readonly workspaces: readonly [
     OrganisationWorkspace,
@@ -279,23 +277,14 @@ type OrganisationMemberRow = OrganisationMembershipRow & {
   displayName: unknown;
 };
 
-/**
- * Whether a membership may change organisation configuration.
- *
- * The Portal's configuration route requires `admin`; Slack must ask the same
- * question of the same table, or the two surfaces drift into different
- * answers for the same person.
- */
 export function roleMayConfigure(role: ControlRole): boolean {
   return roleReaches(role, "admin");
 }
 
-/** The role that the shop's daily pages need, such as the order queue. */
 export function roleMayOperate(role: ControlRole): boolean {
   return roleReaches(role, "operator");
 }
 
-/** Whether a role is the lowest role that a page or an operation needs, or a higher one. */
 export function roleReaches(role: ControlRole, lowest: ControlRole): boolean {
   return CONTROL_ROLE_RANK[role] >= CONTROL_ROLE_RANK[lowest];
 }
@@ -516,7 +505,6 @@ export async function resolveControlSession(input: {
   return validateResolvedControlSession(row, input.now);
 }
 
-// Durable work retains the session identity, never the browser's bearer token.
 export async function resolveControlSessionById(input: {
   readonly db: GlobalQuerySource;
   readonly controlSessionId: ControlSessionId;
@@ -559,8 +547,6 @@ function validateResolvedControlSession(
   return parsed;
 }
 
-// Extends the session in place: its tokens stay, so other tabs keep working.
-// A session that was rotated, revoked or already renewed further is left alone.
 export async function renewControlSession(input: {
   readonly db: GlobalDatabase;
   readonly session: ActiveControlSession;
@@ -649,16 +635,9 @@ export async function revokeControlSession(input: {
     .run();
 }
 
-/** A session row stays this long after its end or its revoke. */
 const ENDED_SESSION_RETENTION_MS = 30 * 24 * 60 * 60 * 1_000;
-/** One run deletes at most this many ended and this many revoked sessions. */
 const ENDED_SESSION_PAGE = 500;
 
-/**
- * Deletes the sessions that ended or were revoked more than 30 days ago,
- * oldest first, a page at a time. The 15-minute onboarding run calls it. With
- * nothing that old, it reads two indexes and writes nothing.
- */
 export async function deleteEndedControlSessions(
   db: GlobalDatabase,
   now: number,
@@ -715,10 +694,6 @@ export async function authorizeOrganisationControl(input: {
   readonly session: ActiveControlSession;
   readonly organisationId: OrganisationId;
   readonly requiredRole: ControlRole;
-  /**
-   * The membership, when the caller read it live under the placement fence.
-   * Without it, the membership is read here.
-   */
   readonly membership?: ActiveOrganisationMembership | null;
 }): Promise<Result<ControlAuthorization, ControlAuthorizationError>> {
   const membership =
@@ -1174,7 +1149,6 @@ async function listScopedControlMemberships(
   return memberships.flat();
 }
 
-/** Keep the resolved scope for the current request's live eligibility check. */
 async function listPlacedControlMemberships(
   input: ControlMembershipLookup,
   database: OrganisationDatabase,
@@ -1547,11 +1521,6 @@ export async function changeOrganisationServiceRole(input: {
   };
 }
 
-/**
- * Remove a member. One batch revokes the role, returns the member's private
- * chats to the default Project and removes the member from each Project, so
- * the member's next request is refused (Plan 95).
- */
 export async function revokeOrganisationMembership(input: {
   readonly execution: OrganisationExecutionScope;
   readonly organisationId: OrganisationId;
@@ -1781,10 +1750,6 @@ export async function readActiveOrganisationMembership(
   return row === null ? null : parseActiveOrganisationMembership(row);
 }
 
-/**
- * `readActiveOrganisationMembership` as a read under the placement fence. Its
- * row has null columns when the person has no active membership.
- */
 export function activeOrganisationMembershipFencedRead(
   userId: UserId,
 ): FencedRead {
@@ -1806,10 +1771,6 @@ export function parseFencedOrganisationMembership(
   return parseActiveOrganisationMembership(row);
 }
 
-/**
- * Only an owner gives the role `owner`, takes it away, or changes or removes
- * a member who is an owner. An admin changes the roles below owner.
- */
 async function actsAsOwner(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -1845,7 +1806,6 @@ async function countActiveOrganisationOwners(
   return row.count;
 }
 
-/** The environment, lifecycle and versions that an audit row of the organisation records. */
 export async function readOrganisationMembershipMutationState(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
@@ -1962,7 +1922,6 @@ function parseOrganisationWorkspaceMembershipRow(
   };
 }
 
-/** A stored logo digest; the table's CHECK keeps it 64 lower-case hex. */
 function logoDigest(raw: unknown): string | null {
   return typeof raw === "string" && /^[0-9a-f]{64}$/u.test(raw) ? raw : null;
 }
@@ -2077,11 +2036,6 @@ function normalizeOrganisationName(organisationName: string): string {
   return normalized;
 }
 
-/**
- * Handles that no organisation gets. The Portal's demo answers every link below
- * /portal/demo-patisserie (apps/portal/src/demo/entry.ts), so an organisation
- * with that handle could not be opened by a link.
- */
 const RESERVED_ORGANISATION_HANDLES: ReadonlySet<string> = new Set([
   "demo-patisserie",
 ]);

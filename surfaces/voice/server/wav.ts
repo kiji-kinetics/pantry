@@ -2,7 +2,6 @@ import { VOICE_AUDIO_SECONDS_LIMIT } from "@kiji-kinetics/control-api";
 
 const SAMPLE_RATE = 16_000;
 const BYTES_PER_SECOND = SAMPLE_RATE * 2;
-/** Room for a header with a few extra chunks around the longest command. */
 export const VOICE_BODY_BYTE_LIMIT =
   VOICE_AUDIO_SECONDS_LIMIT * BYTES_PER_SECOND + 1024;
 
@@ -11,7 +10,6 @@ type VoiceWav =
   | Readonly<{ kind: "invalid" }>
   | Readonly<{ kind: "too_long" }>;
 
-/** A command is a RIFF WAV file with 16-bit PCM, 16 kHz and one channel. */
 export function readVoiceWav(bytes: Uint8Array): VoiceWav {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (at: number) =>

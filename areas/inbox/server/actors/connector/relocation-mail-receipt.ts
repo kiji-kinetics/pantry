@@ -23,7 +23,6 @@ import {
   readOperationalEmailDispatchId,
 } from "../connector-email-operational";
 
-/** Record an operator-observed send. Never send mail or delete a provider draft here. */
 export async function reconcileFrozenMailReceipt(
   env: Env,
   storage: DurableObjectStorage,

@@ -57,11 +57,9 @@ const MESSAGES = defineMessages({
     unavailable: "Today is unavailable",
     roleCannotView: "Your role cannot view this workspace.",
     readFailed: "Today could not be read.",
-    /** The page kept its last answer, because each later read failed. */
     notUpdated: (since: string) =>
       `Pantry does not answer. This page has not updated since ${since}.`,
     dataDelayed: "Some connected data is delayed.",
-    /** The sentence after `dataDelayed`, with its gap. */
     lastObserved: (time: string) => ` Last observed ${time}.`,
     preparing: "Preparing your daily brief",
     loading: "Loading current work and operating facts…",
@@ -70,7 +68,6 @@ const MESSAGES = defineMessages({
     toDo: "To do",
     nothingNeedsYou: "Nothing needs you now.",
     nothingElseNeedsYou: "Nothing else needs you now.",
-    /** The day of the read: "Monday 30 November." */
     today: (date: string) => `${date}.`,
     thingsNeedYou: (count: number) =>
       count === 1 ? " 1 thing needs you." : ` ${count} things need you.`,
@@ -154,25 +151,12 @@ const MESSAGES = defineMessages({
 
 type HomeMessages = (typeof MESSAGES)["en"];
 
-/**
- * The addresses of Home's links. The Approvals and activity section is on
- * Home only when the workspace is not setting up; with no section, a link to
- * it would change only the address, so Home shows none.
- */
 type HomeLinks = Readonly<{
   organisationHandle: string;
   workspaceHandle: string;
   operationsOnPage: boolean;
 }>;
 
-/**
- * The blocks of Today that an area owns. The page table loads each one, so
- * this page imports no area code. `now` holds the tiles of the strip
- * (`GlanceTile`); `bake`, `order` and `pack` are the rows of the To do list
- * (`WorkRows`); `sales`, `counter`, `stock`, `money`, `mix` and `hours` are
- * the cards of the board. `frame` goes around them all: it holds the reads
- * that two blocks share.
- */
 export type TodayBlocks = Readonly<{
   frame: (content: React.ReactNode) => React.ReactNode;
   now: Readonly<{
@@ -196,32 +180,12 @@ export type TodayBlocks = Readonly<{
 
 const REFRESH_MS = 60_000;
 
-/**
- * Today, the first page of a workspace: the shop now, what needs the person,
- * then how the shop does. The strip is one tile for each part of the work of
- * the day, with one large figure and one picture, for a look from across the
- * room. To do is one list of work with one action for each row
- * (`WorkList`): what to approve, bake, order and pack, and what went wrong.
- * The board below it is one card for each part of the business. Both show for
- * an active workspace; while a workspace sets up, the checklist above this
- * page owns the story.
- *
- * The page stays open on a screen in the kitchen, so it reads the day, the
- * approvals and the problems again each minute while it is on screen. When
- * the reads fail it keeps the last answer and says since when it is old.
- */
 export function HomePage(props: {
   readonly organisationId: string;
   readonly organisationHandle: string;
   readonly workspaceHandle: string;
-  /** Whether the Approvals and activity section is on this page. */
   readonly operationsOnPage: boolean;
-  /** Today reads again when this changes: a person decided an approval. */
   readonly refreshKey: string;
-  /**
-   * Called when a later read names other work of the ledger, so that the
-   * Approvals section, which a row opens, shows the same work.
-   */
   readonly onWorkChange: () => void;
   readonly blocks: TodayBlocks;
 }): React.ReactNode {
@@ -260,7 +224,6 @@ export function HomePage(props: {
     [organisationId],
   );
   const { read: waitingKinds } = useLatestRead(readWaiting, timed);
-  // What an earlier visit read, for the time until this visit has an answer.
   const lastVisit = React.useMemo(
     () => lastHome(organisationId),
     [organisationId],
@@ -304,20 +267,17 @@ export function HomePage(props: {
   );
 }
 
-/** Whether the page shows the answer of now, of an earlier visit, or an old one. */
 type HomeState =
   | Readonly<{ kind: "current" }>
   | Readonly<{ kind: "updating" }>
   | Readonly<{ kind: "old"; since: number }>;
 
-/** Names the work of the ledger in one answer: it changes when the work does. */
 function workKey(home: HomeSnapshot): string {
   return home.attention
     .map((item) => `${item.title}:${item.status}:${item.observedAt}`)
     .join("|");
 }
 
-/** What an earlier visit read for this Organisation, or null. */
 function lastHome(organisationId: string): HomeSnapshot | null {
   const last = lastControlRead(homePath(organisationId));
   if (last === undefined) return null;
@@ -359,9 +319,7 @@ function HomeReady(props: {
   readonly snapshot: HomeSnapshot;
   readonly state: HomeState;
   readonly blocks: TodayBlocks;
-  /** Empty until the counts are read. */
   readonly commerceProblems: readonly CommerceProblemCount[];
-  /** The work on other pages, from "what needs me". */
   readonly waitingKinds: Parameters<typeof waitingRows>[2];
   readonly messages: HomeMessages;
 }): React.ReactNode {
@@ -376,15 +334,9 @@ function HomeReady(props: {
     },
     props.waitingKinds,
   );
-  // The server words the rows of this read; Today shows them in the
-  // person's language (`HOME_TEXTS`).
   const language = useLanguage();
   const lifecycle = snapshot.workspace.lifecycle;
   const active = lifecycle === "active";
-  /* While configuring, the setup checklist above this page owns the whole
-   * story; the blocks of the day, the freshness and an empty Problems list
-   * are operational concepts that cannot be true yet. A problem with real
-   * content always shows; it is the empty states that wait. */
   const settingUp = lifecycle === "configuring";
   const problems: readonly WorkListRow[] = [
     ...snapshot.attention
@@ -425,9 +377,6 @@ function HomeReady(props: {
           : renderHomeSources(snapshot.sourceObservations, messages)}
       </div>
     );
-  /* The order is fixed: the shop now, as one strip of tiles; what needs the
-   * person, in the order of the day (approve, bake, order, pack), then what
-   * went wrong; then how the shop does (style-guide.md, Today). */
   const { blocks } = props;
   return blocks.frame(
     <div className="today">
@@ -493,7 +442,6 @@ function HomeReady(props: {
   );
 }
 
-/** The day of the read, in the words of the reader: "Monday 30 November." */
 function todayWords(generatedAt: number, messages: HomeMessages): string {
   return messages.today(
     new Intl.DateTimeFormat(portalLocale(), {
@@ -515,8 +463,6 @@ function attentionRow(
   item: HomeAttentionItem,
 ): WorkListRow {
   const itemReason = HOME_TEXTS.in(language, item.reason);
-  /* A row that waits for a review says so with its action. Each other state
-   * is a fact that the reason alone does not carry. */
   const reason =
     item.status === "awaiting_review"
       ? itemReason
@@ -545,7 +491,6 @@ function blockerRow(
   language: Language,
   blocker: HomeBlocker,
 ): WorkListRow {
-  // Japanese sentences end with "。" and take no space between them.
   const separator = language === "ja" ? "" : " ";
   return {
     id: `${blocker.kind}:${blocker.title}`,
@@ -558,11 +503,6 @@ function blockerRow(
   };
 }
 
-/**
- * The commerce counts as rows: a count above zero is a problem with the page
- * that shows it, and a zero is no row. A count that could not be read is one
- * row with no action, so a failed read does not look like a day with no problem.
- */
 function commerceProblemRows(
   links: HomeLinks,
   messages: HomeMessages,
@@ -621,10 +561,6 @@ function commerceProblemTitle(
   }
 }
 
-/**
- * One quiet line of source freshness. It shows only when a source is late or
- * unavailable: a line of sources that are all current says nothing.
- */
 function renderHomeSources(
   observations: readonly HomeSourceObservation[],
   messages: HomeMessages,
@@ -637,10 +573,6 @@ function renderHomeSources(
   );
 }
 
-/**
- * One line above the day when the page is not of now. The server names a
- * source with a delay; that is news only for an active workspace.
- */
 function renderHomeFreshness(
   snapshot: HomeSnapshot,
   state: HomeState,
@@ -704,7 +636,6 @@ function renderSourceObservation(
   );
 }
 
-/** The link of an item's next action, or nothing when its target is not here. */
 function homeAction(
   links: HomeLinks,
   language: Language,

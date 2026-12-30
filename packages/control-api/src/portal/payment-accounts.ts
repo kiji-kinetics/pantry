@@ -1,6 +1,5 @@
 import { isRecord } from "@kiji-kinetics/std";
 
-/** The words for each online payment method of Kiji Checkout (Plan 98). */
 export const PAYMENT_METHOD_LABELS = {
   card: "Card",
   konbini: "Konbini",
@@ -14,14 +13,12 @@ export const PAYMENT_METHOD_LABELS = {
   paidy: "Paidy",
 } as const;
 
-/** The words of a method; an unknown method keeps its name. */
 export function paymentMethodLabel(method: string): string {
   return Object.hasOwn(PAYMENT_METHOD_LABELS, method)
     ? PAYMENT_METHOD_LABELS[method as keyof typeof PAYMENT_METHOD_LABELS]
     : method;
 }
 
-/** Routes in words, such as "Card: payment_binding_primary_online". */
 export function paymentRoutesText(
   routes: readonly Readonly<{
     method: string;
@@ -38,17 +35,11 @@ export function paymentRoutesText(
         .join(", ");
 }
 
-/**
- * The shop's own KOMOJU account (Plan 98). It holds no key but the
- * publishable one: Commerce keeps the secret key and the webhook secret.
- */
 export type KomojuPaymentAccount = Readonly<{
   publishableKey: string;
   environment: "development" | "production";
   methods: readonly string[];
-  /** Whole days that a konbini voucher or a bank transfer waits. */
   offlinePaymentDays: number;
-  /** The address to enter in KOMOJU's dashboard. */
   webhookUrl: string;
   updatedAt: string;
 }>;

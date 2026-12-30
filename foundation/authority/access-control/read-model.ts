@@ -55,8 +55,6 @@ import {
 } from "@kiji-kinetics/std";
 import { ACCESS_TEXTS } from "@kiji-kinetics/control-api/texts/access";
 
-// The label of a grant on an account: the Access page shows it in the
-// person's language (`ACCESS_TEXTS.in`).
 const accessText = ACCESS_TEXTS.text;
 
 type AccessControlOrganisationRow = Readonly<{
@@ -89,7 +87,6 @@ export async function readAccessControlView(
     requesterRole: OnboardingControlRole;
     grantOffset: number;
     sourcePolicyOffset: number;
-    /** A view of some grants only, with their counts. Left out: every grant. */
     includeGrant?: (grant: AccessGrant) => boolean;
   }>,
 ): Promise<Result<AccessControlView, AccessControlReadError>> {
@@ -444,8 +441,6 @@ async function resourceProjections(
       grant.organisationId,
       grant.target,
     );
-    // A grant on one resource of a connected account, or null when the
-    // account is gone.
     const integrationResourceProjection = (
       integrationAccountId: string,
     ): AccessControlResourceProjection | null => {

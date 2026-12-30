@@ -6,23 +6,6 @@ import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import { personReaderKey, recordActivity } from "./activity";
 import type { OperationSubject } from "./operation";
 
-/**
- * The activity of the pages whose changes are no operation yet (FND-12). One
- * list declares each path below an Organisation, and the router writes one line
- * after a change. A change that becomes an operation leaves the list, because
- * the gate writes its line.
- *
- * - A role: the lowest role that may read the record, and so the line.
- * - `shop`: the commerce engine signs a receipt that names the person, and
- *   `activity_read` reads it there. A second line would say it two times.
- * - `none`: no change of a record of the Organisation: a message, a draft that
- *   is not saved, a question by POST, or a private record of one person.
- *
- * `:name` in a path is an id. The first one is the subject of the line. The name
- * of the change is the one that the handler or the admission noted, or the words
- * of the path. A path that ends with `/*` stands also for each longer path. The
- * first path of the list that matches counts.
- */
 type PageChangeRule = ControlRole | "shop" | "none";
 
 export type PageChanges = Readonly<Record<string, PageChangeRule>>;
@@ -36,14 +19,8 @@ type PageChangePath = Readonly<{
 
 const ORGANISATION_PATH = /^\/v1\/control\/organisations\/[^/]+(?:\/(.*))?$/u;
 const DAY_MS = 24 * 60 * 60 * 1_000;
-/** The longest id of a record that a line holds. */
 const MAX_SUBJECT_ID = 200;
 
-/**
- * The recorder that the router calls after each answer. A refused request and a
- * read write nothing. A change that nobody declared still gets a line, which
- * only an admin may read, so a new path is never a gap.
- */
 export function pageChangeRecorder(
   changes: PageChanges,
 ): (call: ControlRequest, response: Response) => Promise<void> {
@@ -69,8 +46,6 @@ export function pageChangeRecorder(
       await recordActivity(
         {
           scope: authorized.executionScope,
-          // Only a request that the admission answers from its receipt is the
-          // same change. A receipt lives one day, so the day is in the key.
           key: [
             "page",
             String(authorized.organisationId),
@@ -92,12 +67,10 @@ export function pageChangeRecorder(
           },
           turn: null,
         },
-        // An accepted job still runs: a time must come first.
         response.status === 202 ? "staged" : "done",
         now,
       );
     } catch (error) {
-      // The change happened. A line that is lost does not undo it.
       traceWarn("activity.page_change_not_recorded", {
         requestId: newRequestId(),
         organisationId: authorized.organisationId,
@@ -124,7 +97,6 @@ function pageChangePath([path, rule]: [
       return "([^/]+)";
     })
     .join("/");
-  // `commerce` in a path is the shop as a whole: it says nothing about the change.
   const words = parts
     .filter((part) => !part.startsWith(":"))
     .filter((part, index) => index > 0 || part !== "commerce")
@@ -137,7 +109,6 @@ function pageChangePath([path, rule]: [
   };
 }
 
-/** The first word of a path is part of the program, so it holds no id. */
 function undeclared(path: string): PageChangePath {
   const area = path.split("/", 1)[0] ?? "";
   return pageChangePath([`${area}/*`, "admin"]);

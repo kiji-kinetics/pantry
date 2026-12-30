@@ -54,31 +54,16 @@ import "./register.css";
 
 const REGISTER_POLL = { everyMs: 10_000 } as const;
 const JPY_QUICK_BILLS = [1_000, 5_000, 10_000] as const;
-/** The most of one line, when the counter's policy gives no limit. */
 const LINE_QUANTITY_LIMIT = 20;
 
 type RegisterRouteProps = Readonly<{
   organisationId: string;
-  /** Counters & payments, where a person turns on cash or adds a terminal. */
   countersHref?: string;
-  /**
-   * True for a person who may send a cancellation for approval: an owner or
-   * an admin. The Register shows "Cancel sale" only to them.
-   */
   canCancelSale?: boolean;
-  /** Orders, where the approval of a cancellation waits. */
   ordersHref?: string;
-  /**
-   * Actions of another area in the page heading, which the Portal gives,
-   * such as Add a receipt of the Books (Plan 110).
-   */
   headingActions?: React.ReactNode;
 }>;
 
-/**
- * The Register in its pane. The layout measures this pane and not the
- * window, because the sidebar and the chat take width from the page.
- */
 export function RegisterRoute(props: RegisterRouteProps): React.ReactNode {
   return (
     <div className="register-page">
@@ -110,7 +95,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
   const [activeSale, setActiveSale] = React.useState<CounterSale | null>(null);
   const [busyAction, setBusyAction] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
-  /** The order whose cancellation this Register sent for approval. */
   const [cancellationSentFor, setCancellationSentFor] = React.useState<
     string | null
   >(null);
@@ -121,13 +105,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
   snapshotRef.current = snapshot;
   const activeSaleRef = React.useRef<CounterSale | null>(null);
   activeSaleRef.current = activeSale;
-  // The basket of the last render, for a page command of the agent.
   const basketRef = React.useRef(basket);
   basketRef.current = basket;
 
-  // Recover an open or pending sale pinned in the URL query across reloads.
-  // After the Square Point of Sale app, the query also carries the app's
-  // answer: send it once, then drop it from the address.
   React.useEffect(() => {
     const answer = readSquarePosAnswer(window.location.search);
     if (answer !== null) {
@@ -155,7 +135,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
       .catch(() => setPinnedSaleId(null));
   }, [props.organisationId]);
 
-  // Keep selected section valid as menu loads.
   React.useEffect(() => {
     const first = snapshot?.menu?.sections[0]?.sectionId ?? "";
     if (
@@ -172,7 +151,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
       modifierOptionIds: readonly string[],
       quantity: number,
     ) => {
-      // An entry comes from the menu of the page; with no menu, no line.
       const menuId = snapshotRef.current?.menu?.menuId;
       if (menuId === undefined) return;
       const sortedIds = [...modifierOptionIds].sort();
@@ -223,8 +201,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     [],
   );
 
-  // Plan 87 / Plan 90 surface view source so Sous Chef can stage basket items
-  // without touching money movement.
   const runSurfaceCommand = React.useCallback(
     async (command: RegisterViewCommand) => {
       if (activeSaleRef.current !== null) {
@@ -257,9 +233,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
               message: `${entry.title} is currently sold out.`,
             };
           }
-          // The page is captured for the agent right after this answer. So
-          // each change renders before the answer: the capture then shows
-          // the basket after the change, not the basket before it.
           flushSync(() =>
             addEntryToBasket(
               entry,
@@ -365,8 +338,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     0,
   );
   const itemCount = basket.reduce((sum, line) => sum + line.quantity, 0);
-  // The engine quotes the sale with the same rule, so the ticket shows the
-  // tax and the amount to pay before the sale opens.
   const taxRule =
     snapshot.policy?.tax.kind === "percentage" ? snapshot.policy.tax : null;
   const taxed =
@@ -399,7 +370,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     addEntryToBasket(entry, [], 1);
   }
 
-  /** Takes one of an entry back: from the line of it that was added last. */
   function takeOne(menuEntryId: string): void {
     const line = [...basket]
       .reverse()
@@ -473,8 +443,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
         defaultCounterSaleMutate,
         paymentMethod,
       );
-      // The Square Point of Sale app takes the payment and returns to the
-      // callback page, which brings the browser back to this sale.
       if (isSquarePosHandoffSession(collected.session)) {
         window.location.assign(
           squarePosHandoffLink(
@@ -563,8 +531,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     setBusyAction("cash");
     setErrorMessage(null);
     try {
-      // If the prior terminal checkout expired/declined, open a fresh cash checkout
-      // from the staged basket; otherwise settle the open checkout directly.
       let saleToSettle = activeSale;
       if (activeSale.state !== "awaiting_collection" && basket.length > 0) {
         saleToSettle = await openRegisterMenuSale(
@@ -715,7 +681,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
                     />
                   </button>
                 ) : (
-                  // Plan 106: a sold-out key records the customers who ask.
                   <SoldOutAskPopover
                     organisationId={props.organisationId}
                     variantId={entry.variantId}
@@ -751,8 +716,6 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
         </div>
       </section>
 
-      {/* In a narrow pane the ticket is below the keys. This bar keeps the
-          count and the total in view, and a tap goes to the ticket. */}
       {basket.length === 0 || activeSale !== null ? null : (
         <button
           type="button"
@@ -1041,7 +1004,6 @@ function ActiveSalePanel(
     onSwitchToCash: () => Promise<void>;
     onHandOverNow: () => Promise<void>;
     onNewSale: () => void;
-    /** Absent for a person who may not send a cancellation for approval. */
     onCancelSale: (() => Promise<void>) | undefined;
     cancellationSent: boolean;
     ordersHref: string | undefined;
@@ -1120,8 +1082,6 @@ function ActiveSalePanel(
               ? messages.newSale
               : messages.queueAndNewSale}
           </Button>
-          {/* A paid sale that is not handed over can be cancelled, after an
-              owner or admin approves it (Plan 90 Phase 6). */}
           {cancelled || handedOver ? null : props.cancellationSent ? (
             <p role="status">
               {messages.cancellationWaits}{" "}
@@ -1198,7 +1158,6 @@ function parseCashMinor(raw: string, defaultTotal: number): number | null {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
-/** The most of one basket line: the limit of the counter's policy. */
 function lineQuantityLimit(snapshot: CounterRegisterSnapshot | null): number {
   const scope = snapshot?.policy?.catalogScope;
   return scope?.kind === "published_menu"
@@ -1206,7 +1165,6 @@ function lineQuantityLimit(snapshot: CounterRegisterSnapshot | null): number {
     : LINE_QUANTITY_LIMIT;
 }
 
-/** A basket with one line at a new count. A count of zero removes the line. */
 function withLineQuantity(
   basket: readonly CounterRegisterBasketLine[],
   lineKey: string,
@@ -1222,12 +1180,10 @@ function withLineQuantity(
   );
 }
 
-/** A tax rate in words: 1000 basis points are "10%", 725 are "7.25%". */
 function taxRateWords(basisPoints: number): string {
   return `${String(Number((basisPoints / 100).toFixed(2)))}%`;
 }
 
-/** The counter's terminal as one fact: none, not ready, or what takes the card. */
 function terminalFact(
   terminal: CounterRegisterSnapshot["terminal"],
   messages: RegisterMessages,
@@ -1250,7 +1206,6 @@ function paymentMethodLabel(
   method: CounterRegisterPaymentMethod,
   onIpad = false,
 ): string {
-  // On the iPad, FeliCa is part of the card choice.
   if (!onIpad) return messages.methods[method];
   return method === "qr_code"
     ? messages.ipadMethods.qr_code
@@ -1262,8 +1217,6 @@ const TERMINAL_METHODS: readonly CounterRegisterPaymentMethod[] = [
   "felica",
   "qr_code",
 ];
-// The Square app offers e-money as a card tender in Japan, so the iPad has
-// one choice for both, and PayPay for QR.
 const IPAD_METHODS: readonly CounterRegisterPaymentMethod[] = [
   "card",
   "qr_code",
@@ -1282,7 +1235,6 @@ function setPinnedSaleId(checkoutId: string | null): void {
   window.history.replaceState(null, "", url.toString());
 }
 
-/** The words of the operation that refused the step, or of the error. */
 function errorText(error: unknown): string {
   return operationFailure(
     error,
@@ -1290,7 +1242,6 @@ function errorText(error: unknown): string {
   );
 }
 
-/** The face of a menu key: its title, photo, price and one note. */
 function RegisterTileFace(
   props: Readonly<{
     entry: Readonly<{

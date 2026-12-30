@@ -18,10 +18,6 @@ import {
   GMAIL_MANUAL_INSTRUCTION as MANUAL_INSTRUCTION,
   revokeGoogleOAuthToken,
 } from "@kiji-kinetics/area-integrations-contract/server/google-oauth-revocation";
-// Google grants the OpenID shorthand "email" under its canonical identifier
-// (".../auth/userinfo.email"), so the shorthand never appears in the token
-// response's scope field and an exact granted-scope comparison against it
-// always fails. Request the canonical form; "openid" is echoed verbatim.
 const GMAIL_SCOPES = gmailScopesForProduct("full_mailbox_pilot");
 
 export const gmailCleanupAdapter: ProviderCleanupAdapter<"gmail"> = {
@@ -121,10 +117,6 @@ async function gmailAuthorizationUrl(
   );
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("access_type", "offline");
-  // select_account forces Google's chooser. Without it an organisation already
-  // signed in as one mailbox re-consents that same account, so "Add another
-  // mailbox" would silently reconnect the existing one instead of adding a
-  // second. consent stays so a refresh token is always issued.
   url.searchParams.set("prompt", "select_account consent");
   return url.toString();
 }

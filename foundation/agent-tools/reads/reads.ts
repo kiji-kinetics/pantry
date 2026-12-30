@@ -3,13 +3,6 @@ import type { Read } from "@kiji-kinetics/operations/read";
 import { defineToolFamily, type RegisteredTool } from "../define-tool";
 import type { PageReadRequest } from "./page-read";
 
-/**
- * The agent tools of the reads (FND-12, level 0). One function makes each tool
- * from the definition of its read, so nobody writes such a tool by hand. Each
- * one needs the same capability: to read what the pages of the person show.
- */
-
-/** What a turn gives to the read tools: the gate for this turn. */
 type ReadToolServices = {
   readonly runRead: (readId: string, input: unknown) => Promise<unknown>;
   readonly readPage: (place: PageReadRequest) => Promise<unknown>;
@@ -21,12 +14,10 @@ type ReadToolName<Id extends string> = Id extends `${infer Record}.read`
   ? `${Record}_read`
   : Id;
 
-/** `members.read` is the tool `members_read`. */
 export function readToolName<Id extends string>(id: Id): ReadToolName<Id> {
   return id.replaceAll(".", "_") as ReadToolName<Id>;
 }
 
-/** The description of a read as a tool, for each caller that is a model. */
 export function readToolDescription({
   description,
   role,
@@ -43,7 +34,6 @@ function readTool<Bindings, const Id extends string>(
       .filter((part) => part !== undefined)
       .join(" "),
     input: read.input,
-    // The gate checks the input and says what is wrong with it.
     decodeOnly: true,
     decode: (input): unknown => input,
     effect: "read",
@@ -70,7 +60,6 @@ type ReadTools<Reads extends readonly Read[]> = {
   >;
 };
 
-/** The tool of each read, in the order of the list. */
 export function readTools<const Reads extends readonly Read[]>(
   reads: Reads,
 ): ReadTools<Reads> {

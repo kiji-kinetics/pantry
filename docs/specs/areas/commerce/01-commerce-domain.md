@@ -438,9 +438,9 @@ Neighbours:
 
 ## Sources
 
-- [Commerce domain architecture](../../../history/commerce-domain-architecture.md),
-  [Commerce module, authority and runtime boundaries](../../../history/commerce-monorepo.md) and
-  [Plan 22](../../../history/plan-22-commerce-capabilities-and-storefront-demos.md). Where they
+- Commerce domain architecture,
+  Commerce module, authority and runtime boundaries and
+  Plan 22. Where they
   differ from the code, this spec follows the code. The evidence of Plan 22 in the
   archive:
   [production acceptance](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-22-production-acceptance-2026-08-12.md).

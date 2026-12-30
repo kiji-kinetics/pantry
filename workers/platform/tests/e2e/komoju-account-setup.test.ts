@@ -1,9 +1,3 @@
-// Plan 98 Slice 3, item 2: an owner or an admin connects the shop's own
-// KOMOJU account on the Integrations page. Pantry passes the keys to the
-// commerce engine, which seals them; Pantry stores, logs and answers none of
-// them. The answer and the account list show the webhook URL to enter in
-// KOMOJU's dashboard. An operator is refused, and "Replace keys" replaces the
-// keys of the same account. No call goes to KOMOJU.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -65,8 +59,6 @@ it(
       second.webhookSecret,
     ];
 
-    // 1. Swapped keys are refused by the engine, in words that name the
-    //    fields and hold no key.
     const swapped = await connect(organisationId, admin.session, {
       ...first,
       publishableKey: first.secretKey,
@@ -79,7 +71,6 @@ it(
     });
     expect(String(record(swapped.body).detail)).toContain("wrong fields");
 
-    // 2. An operator cannot connect KOMOJU or read the payment accounts.
     const refused = await connect(organisationId, operator.session, first);
     expect(refused.status).toBe(404);
     expect(refused.body).toMatchObject({
@@ -88,8 +79,6 @@ it(
     expect((await accounts(organisationId, operator.session)).status).toBe(404);
     expect(await engineKomojuAccounts(merchantId)).toEqual([]);
 
-    // 3. An admin connects KOMOJU. The answer holds the webhook URL and no
-    //    secret.
     const connected = await connect(organisationId, admin.session, first);
     expect(connected.status, JSON.stringify(connected.body)).toBe(200);
     const account = record(record(connected.body).account);
@@ -107,7 +96,6 @@ it(
       /\/v1\/providers\/komoju\/webhooks\/[^/]+\/payment_binding_komoju$/u,
     );
 
-    // 4. The owner's account list shows the account with its webhook URL.
     const listed = await accounts(organisationId, owner.session);
     expect(listed.status).toBe(200);
     expect(komojuOf(listed.body)).toEqual([
@@ -117,8 +105,6 @@ it(
       }),
     ]);
 
-    // 5. "Replace keys": the same account gets the second keys, methods and
-    //    days. The webhook URL stays.
     const replaced = await connect(organisationId, owner.session, second);
     expect(replaced.status, JSON.stringify(replaced.body)).toBe(200);
     expect(record(replaced.body).account).toMatchObject({
@@ -138,7 +124,6 @@ it(
       second.publishableKey,
     ]);
 
-    // 6. No answer, no Pantry row and no log line holds a secret.
     const answers = JSON.stringify([
       swapped,
       refused,

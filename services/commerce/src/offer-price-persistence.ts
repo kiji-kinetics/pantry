@@ -23,12 +23,10 @@ type OfferPriceRow = Readonly<{
   lifecycleState: string;
 }>;
 
-/** The Offer state a price change is decided against, re-read at execution. */
 type CurrentOfferPrice = Readonly<{
   revision: number;
   priceMinor: number;
   currency: string;
-  /** Only a listed Offer is priced for buyers; a prepared one has no listing. */
   listed: boolean;
 }>;
 
@@ -53,14 +51,6 @@ export function readCurrentOfferPrice(
   };
 }
 
-/**
- * The stored policy for one Offer.
- *
- * An Offer with no row has never had a policy set, which is the same refusal
- * as an explicitly disabled one: neither carries pricing authority. Returning
- * a disabled policy at revision zero would invent a revision no command could
- * have bound to, so absence is reported as absence.
- */
 export function readOfferPricePolicy(
   database: CommerceDatabase,
   merchantId: string,
@@ -96,13 +86,6 @@ export function readOfferPricePolicy(
   return { kind: "disabled", offerId: row.offerId, revision: row.revision };
 }
 
-/**
- * Enables or resets a policy, capturing the reference from the Offer itself.
- *
- * The caller passes the Offer it read, never a price from a request body, so
- * an owner cannot set a reference the Offer never had and widen the allowance
- * by choosing its midpoint.
- */
 export function writeEnabledOfferPricePolicy(
   input: Readonly<{
     database: CommerceDatabase;
@@ -124,7 +107,6 @@ export function writeEnabledOfferPricePolicy(
   });
 }
 
-/** Disables a policy, clearing every pricing field with it. */
 export function writeDisabledOfferPricePolicy(
   input: Readonly<{
     database: CommerceDatabase;
@@ -144,14 +126,6 @@ export function writeDisabledOfferPricePolicy(
   });
 }
 
-/**
- * Commits one price change and its policy in the same step.
- *
- * The Offer revision advances only when it still matches what the decision was
- * made against, so a concurrent change loses rather than being overwritten.
- * The policy reference is deliberately untouched: an ordinary price change
- * never moves the allowance it was checked against.
- */
 export function commitOfferPriceChange(
   input: Readonly<{
     database: CommerceDatabase;
@@ -193,12 +167,6 @@ export function commitOfferPriceChange(
   return true;
 }
 
-/**
- * The full Offer record, for the observation a receipt carries.
- *
- * Read from the same row the price change advances, so the observed resource
- * and the written one cannot describe different offers.
- */
 export function readOfferResource(
   database: CommerceDatabase,
   merchantId: string,
@@ -223,8 +191,6 @@ function writePolicy(
   }>,
 ): boolean {
   if (input.expectedRevision === null) {
-    // First policy for this Offer. A row that already exists means another
-    // writer got there first, so this attempt loses.
     const inserted = input.database
       .prepare(
         `INSERT OR IGNORE INTO offer_price_policy (
@@ -266,7 +232,6 @@ function writePolicy(
   return refreshedAfter(input, updated.changes === 1);
 }
 
-/** The Offer's readable price policy fields follow every stored policy write. */
 function refreshedAfter(
   input: Readonly<{ database: CommerceDatabase; merchantId: string }>,
   written: boolean,

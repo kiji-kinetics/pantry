@@ -54,7 +54,6 @@ const items: readonly PermissionRequestItem[] = [
   },
 ];
 
-/** The brand README: dark marks for light surfaces, light marks for dark. */
 const requester = { name: AGENT_NAME, icon: <PantryMark /> };
 const target = { name: "Noix de Beurre", icon: <Croissant size={22} /> };
 const signedInAs = {
@@ -205,10 +204,6 @@ function ExplainSample(
   );
 }
 
-/**
- * A short request opens as the compact sheet; the full one as the split card.
- * After a decision the dialog resizes to the result card.
- */
 function DialogSample(
   props: Readonly<{ onResult: (text: string) => void; compact: boolean }>,
 ): React.ReactNode {

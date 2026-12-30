@@ -48,7 +48,6 @@ export type ShippingGateway = Readonly<{
         labelAttemptId: string;
         rateReference: string;
         purchasedAt: string;
-        /** The date and the slot that the buyer chose, for the label. */
         requestedDelivery?: DeliveryChoice;
       }>,
   ) => ShippingLabelPurchaseResult;

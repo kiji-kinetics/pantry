@@ -158,7 +158,6 @@ function tasks(recipe: Recipe, cell: StagingCell): TaskDefinition[] {
   const simmered = 415_000 - recipe.evaporation;
   const infusion = simmered + 9_000;
   const strained = infusion - recipe.retainedSolids - recipe.spill;
-  // Water and milk use an explicit assumed density of 1 g/ml.
   const finished = strained + 180_000 + 25_000;
   const simmerOutputs = [lot("ginger-extract", "pan-a", simmered, "released")];
   if (recipe.evaporation > 0)
@@ -428,8 +427,6 @@ function tasks(recipe: Recipe, cell: StagingCell): TaskDefinition[] {
     ),
   );
   let previousSeconds = 0;
-  // Task names retain the declared temperatures; durations retain trace spacing.
-  // The engine executes attended work. These labels are not sensor readings.
   for (const point of recipe.finishingTrace.slice(1)) {
     const key = `heat-and-stir-to-${point.celsius}c`;
     steps.push(

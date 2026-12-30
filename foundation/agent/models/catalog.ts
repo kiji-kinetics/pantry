@@ -12,17 +12,8 @@ import {
 } from "@kiji-kinetics/control-api";
 import { MODEL_TEXTS } from "@kiji-kinetics/control-api/texts/models";
 
-// A model description that has its Japanese in `MODEL_TEXTS` (Plan 101).
 const modelText = MODEL_TEXTS.text;
 
-/**
- * The reasoning tiers that a model takes, by the provider's own names, read
- * from Pi's model catalog. The harness sends a turn's tier through Pi, and
- * Pi's catalog holds the tiers that each provider accepts for each model, so
- * the menu offers no tier that the provider refuses and needs no list of its
- * own. Pi's `off` and `minimal` are not tiers of the menu. A model that Pi
- * does not have offers no tier; its route refuses the turn.
- */
 function modelEffortOptions(
   models: readonly Model<Api>[],
   id: string,
@@ -41,7 +32,6 @@ function tierIsIn(tiers: readonly string[], effort: ChatEffort): boolean {
   return tiers.includes(effort);
 }
 
-/** The tiers of the model on the OpenAI key route. */
 export function openAiKeyModelEffortOptions(id: string): readonly ChatEffort[] {
   return modelEffortOptions(openaiProvider().getModels(), id);
 }
@@ -55,11 +45,6 @@ const TEXT_TOOLS_CAPABILITIES: ChatModelCapabilities = {
   contextWindowTokens: 256_000,
 };
 
-/**
- * A ChatGPT plan reaches a model through Pi's Codex provider or through
- * "Sign in with ChatGPT" on Pi's OpenAI provider, by the lease. The menu
- * offers the tiers that both take.
- */
 function codexCapabilities(id: string): ChatModelCapabilities {
   const signIn = modelEffortOptions(openaiProvider().getModels(), id);
   return {
@@ -111,7 +96,6 @@ function claudeCapabilities(id: string): ChatModelCapabilities {
   };
 }
 
-// Sonnet 4.6 stays: chats that began on it keep their model.
 export const ORGANISATION_ANTHROPIC_MODEL_OPTIONS = [
   {
     id: "claude-opus-5-5",
@@ -146,11 +130,6 @@ function geminiCapabilities(id: string): ChatModelCapabilities {
   };
 }
 
-/**
- * The Gemini models of an Organisation's own Gemini API key (spec FND-04).
- * Pi's catalog has each id. The context window stays at 256,000 tokens, as
- * on the other routes, although each model takes 1,048,576.
- */
 export const ORGANISATION_GOOGLE_MODEL_OPTIONS = [
   {
     id: "gemini-4-hydrogen",
@@ -202,7 +181,6 @@ export type OrganisationCodexModel =
 export const DEFAULT_ORGANISATION_CODEX_MODEL: OrganisationCodexModel =
   "gpt-5.6-luna";
 
-/** The menu name of a model that a provider's own account runs. */
 export function directModelName(
   id:
     | OrganisationCodexModel
@@ -217,7 +195,6 @@ export function directModelName(
   return options.find((option) => option.id === id)?.name ?? id;
 }
 
-/** The id of the option that `raw` names, from one model menu. */
 function optionId<Id extends string>(
   options: readonly { readonly id: Id }[],
   raw: unknown,

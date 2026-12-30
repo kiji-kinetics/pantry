@@ -1,12 +1,4 @@
 async (page) => {
-  // The kitchen screen in a browser (Plan 97, phases 1 and 2). Steps 1 to 11 run
-  // with no signal socket, so they also prove the polls that replace it.
-  //
-  // The page is the Portal's order queue. This browser answers the control
-  // routes with the shapes of the Pantry Worker and records each move that the
-  // page sends; the E2E journey workers/platform/tests/e2e/order-queue.test.ts
-  // proves the server side. This one proves what a person sees and what one
-  // touch sends.
   const URL = "http://127.0.0.1:3197/order-queue-preview.html";
   const ARTIFACTS = JOURNEY_ARTIFACTS;
   const ago = (minutes) =>
@@ -40,7 +32,6 @@ async (page) => {
   let moves = [];
   let connected = true;
   let refuse = null;
-  // The signal socket: refused, open, or open with no answer to a ping.
   let socketMode = "refused";
   let readDelay = 0;
   let reads = 0;
@@ -168,7 +159,6 @@ async (page) => {
       await screen.evaluate((value) => {
         document.documentElement.dataset.portalTheme = value;
       }, theme);
-      // A button changes its colour over 150 ms.
       await screen.waitForTimeout(250);
       await screen.screenshot({ path: `${ARTIFACTS}/${name}-${theme}.png` });
     }
@@ -182,7 +172,6 @@ async (page) => {
   };
   const settle = (ms) => screen.waitForTimeout(ms);
 
-  // 1. From the list to the tickets.
   reset();
   await page.goto(URL);
   await page.getByText("To make").waitFor();
@@ -231,7 +220,6 @@ async (page) => {
     (await button("5 min").getAttribute("aria-pressed")) === "true",
     "the header shows the late choice",
   );
-  // A screen that opened from its address takes the full screen at a touch.
   await button("8 min").click();
   await ticket("K-204").waitFor();
   check(
@@ -320,7 +308,6 @@ async (page) => {
   );
   check(moves.length === 0, "to look at the orders sends nothing");
 
-  // 2. Undo sends nothing.
   await button("Ready, K-204").click();
   await button("Undo").waitFor();
   check(!(await codes()).includes("K-204"), "an order leaves after Ready");
@@ -334,8 +321,6 @@ async (page) => {
   await settle(5_600);
   check(moves.length === 0, "Undo sends nothing, also after its time");
 
-  // 3. A double tap finishes one order. T-390 takes the place of B-718, with its
-  //    button under the same finger.
   const before = await button("Ready, B-718").boundingBox();
   await page.mouse.dblclick(
     before.x + before.width / 2,
@@ -356,7 +341,6 @@ async (page) => {
   check((await codes()).length === 6, "the order that took its place stays");
   await button("Hand over B-718").waitFor();
 
-  // 4. The next move sends the one before it, and one at a time can be undone.
   await button("Ready, K-204").click();
   await settle(500);
   await button("Ready, T-390").click();
@@ -371,7 +355,6 @@ async (page) => {
     "Undo takes back the last move only",
   );
 
-  // 5. Hand over, with the same undo.
   await settle(500);
   await button("Hand over A-315").click();
   check(
@@ -384,7 +367,6 @@ async (page) => {
     "a hand-over is sent after the undo time",
   );
 
-  // 6. Two new orders in one read: one sound, two marks.
   const notes = await page.evaluate(() => globalThis.journeyNotes);
   entries = [
     ...entries,
@@ -409,7 +391,6 @@ async (page) => {
     "a touch ends New for that order only",
   );
 
-  // 7. A time that the buyer chose, and an order with many lines.
   const at = new Date(Date.now() + 45 * 60_000);
   entries = [
     ...entries,
@@ -441,7 +422,6 @@ async (page) => {
   await ticket("L-015").scrollIntoViewIfNeeded();
   await shot("many-lines");
 
-  // 8. Another tablet handed the order over during the undo.
   refuse = "order_queue_changed";
   await button("Ready, T-390").click();
   await page.getByText("Another screen moved this order.").waitFor();
@@ -452,7 +432,6 @@ async (page) => {
   await shot("refused");
   await button("Close").click();
 
-  // 9. No connection: the orders stay, the buttons are off, nothing waits.
   const sent = moves.length;
   connected = false;
   await settle(9_000);
@@ -476,7 +455,6 @@ async (page) => {
     "the dropped move is not sent when the connection comes back",
   );
 
-  // 10. The way back sends a held move; a closed page sends nothing.
   await button("Close").click();
   await button("Ready, M-551").click();
   await button("Exit").click();
@@ -514,12 +492,10 @@ async (page) => {
   await settle(5_600);
   check(moves.length === 0, "a closed page sends nothing");
 
-  // 11. No order.
   entries = [];
   await page.goto(`${URL}?view=kitchen`);
   await page.getByText("No open orders").waitFor();
   await shot("empty");
-  // 12. With the socket up, the page waits for a signal and does not poll.
   reset();
   socketMode = "open";
   await page.goto("about:blank");
@@ -560,7 +536,6 @@ async (page) => {
   await settle(1_500);
   check(reads === before2, "a sold-out signal does not read the orders");
 
-  // 13. A signal during a move does not bring the moved order back.
   readDelay = 250;
   await page.evaluate(() => {
     globalThis.journeyBack = 0;
@@ -596,7 +571,6 @@ async (page) => {
   readDelay = 0;
   await settle(5_000);
 
-  // 14. A started kitchen screen hears a new order behind another tab.
   const hide = (hidden) =>
     page.evaluate((value) => {
       Object.defineProperty(document, "hidden", {
@@ -625,7 +599,6 @@ async (page) => {
   );
   await hide(false);
 
-  // 15. The socket dies with no word, and the network with it: a person sees it.
   socketMode = "dead";
   connected = false;
   asked = Date.now();
@@ -646,7 +619,6 @@ async (page) => {
   await settle(4_000);
   check(sockets.size >= 1, "the socket opens again");
 
-  // 16. Pongs do not hide a read that fails.
   connected = false;
   signal();
   await page.getByText(/^No connection since/u).waitFor({ timeout: 20_000 });
@@ -656,7 +628,6 @@ async (page) => {
     .getByText(/^No connection since/u)
     .waitFor({ state: "hidden", timeout: 20_000 });
 
-  // 17. A hidden list keeps no socket and reads nothing; it reads when it returns.
   await button("Exit").click();
   await page.getByText("To make").waitFor();
   await settle(1_500);
@@ -666,7 +637,6 @@ async (page) => {
   check(sockets.size === 0, "a hidden list keeps no socket");
   check(reads === before2, `a hidden list reads nothing (${reads - before2})`);
   entries = [...entries, order("W-003", 0, [line(1, "Iced tea")])];
-  // The socket is slow to open, and so is the read.
   socketMode = "refused";
   readDelay = 2_500;
   await hide(false);

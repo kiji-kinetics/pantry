@@ -1,8 +1,3 @@
-// Plan 78 step 2: schemas of the Commerce V1 resource types that the client
-// declared by hand in packages/commerce-client/src/commerce-resources.ts.
-// Each schema follows its client reader; the type fixture in the client
-// proves the types equal. The records that the admin and storefront readers
-// share come from api-common.ts.
 import { Type, type Static, type TSchema } from "typebox";
 import {
   commerceOrderMarketV1Schema,
@@ -61,12 +56,10 @@ import {
 
 const text = normalizedTextSchema;
 
-/** The domain type of a line's inventory keeps the variants apart. */
 const orderLineInventorySchema = Type.Unsafe<OrderLineInventory>(
   checkoutLineInventorySchema,
 );
 
-/** `parseProductDetails`: what an older caller leaves out gets a default. */
 const commerceProductDetailsV1Schema = ReadonlyOpenObject({
   handle: Type.Union(
     [
@@ -87,7 +80,6 @@ const commerceProductDetailsV1Schema = ReadonlyOpenObject({
   ),
 });
 
-/** `parseProduct`. */
 export const commerceProductV1Schema = ReadonlyOpenObject({
   id: text,
   revision: PositiveInteger,
@@ -98,20 +90,17 @@ export const commerceProductV1Schema = ReadonlyOpenObject({
 });
 export type CommerceProductV1 = Static<typeof commerceProductV1Schema>;
 
-/** `parseOption`. */
 export const commerceVariantOptionV1Schema = ReadonlyOpenObject({
   name: text,
   value: text,
 });
 
-/** `parseMedia`. */
 export const commerceVariantMediaV1Schema = ReadonlyOpenObject({
   kind: productMediaKindSchema,
   url: httpsUrlSchema,
   altText: Type.String(),
 });
 
-/** `parseVariant`. */
 export const commerceVariantV1Schema = ReadonlyOpenObject({
   id: text,
   revision: PositiveInteger,
@@ -130,7 +119,6 @@ export const commerceVariantV1Schema = ReadonlyOpenObject({
 });
 export type CommerceVariantV1 = Static<typeof commerceVariantV1Schema>;
 
-/** `parseInventoryItem`. */
 export const commerceInventoryItemV1Schema = ReadonlyOpenObject({
   id: text,
   revision: PositiveInteger,
@@ -146,7 +134,6 @@ export type CommerceInventoryItemV1 = Static<
   typeof commerceInventoryItemV1Schema
 >;
 
-/** `parseAvailableQuantity`: the amount may be negative. */
 const commerceAvailableQuantityV1Schema = Type.Refine(
   ReadonlyOpenObject({
     amount: SafeInteger,
@@ -160,7 +147,6 @@ export type CommerceAvailableQuantityV1 = Static<
   typeof commerceAvailableQuantityV1Schema
 >;
 
-/** `parseInventoryBalance`: on hand less allocated is available. */
 const commerceInventoryBalanceV1Schema = Type.Union([
   Type.Refine(
     ReadonlyOpenObject({
@@ -181,7 +167,6 @@ export type CommerceInventoryBalanceV1 = Static<
   typeof commerceInventoryBalanceV1Schema
 >;
 
-/** `parseInventoryPosition`. */
 export const commerceInventoryPositionV1Schema = ReadonlyOpenObject({
   id: text,
   revision: PositiveInteger,
@@ -194,7 +179,6 @@ export type CommerceInventoryPositionV1 = Static<
   typeof commerceInventoryPositionV1Schema
 >;
 
-/** `parseOnlineOrderConfiguration`: exact keys in each variant. */
 const commerceOnlineOrderConfigurationV1Schema = Type.Union([
   ReadonlyStrictObject({
     kind: Type.Literal("checkout_profile"),
@@ -206,7 +190,6 @@ export type CommerceOnlineOrderConfigurationV1 = Static<
   typeof commerceOnlineOrderConfigurationV1Schema
 >;
 
-/** `parseOrderOrigin`. */
 const commerceOrderOriginV1Schema = Type.Union([
   ReadonlyOpenObject({
     kind: Type.Literal("online"),
@@ -237,7 +220,6 @@ const commerceOrderOriginV1Schema = Type.Union([
 ]);
 export type CommerceOrderOriginV1 = Static<typeof commerceOrderOriginV1Schema>;
 
-/** `parseOrderLineSource`. */
 const commerceOrderLineSourceV1Schema = Type.Union([
   ReadonlyOpenObject({
     kind: Type.Literal("catalog"),
@@ -278,10 +260,6 @@ export type CommerceOrderLineSourceV1 = Static<
   typeof commerceOrderLineSourceV1Schema
 >;
 
-/**
- * `parseOrderLineItem`: a positive quantity, and a fulfilled quantity in its
- * unit that does not exceed it.
- */
 const commerceOrderLineItemV1Schema = Type.Refine(
   ReadonlyOpenObject({
     id: text,
@@ -302,7 +280,6 @@ export type CommerceOrderLineItemV1 = Static<
   typeof commerceOrderLineItemV1Schema
 >;
 
-/** `parseOrderTotals`. */
 const commerceOrderTotalsV1Schema = ReadonlyOpenObject({
   subtotal: wireMoneySchema,
   discount: wireMoneySchema,
@@ -313,12 +290,10 @@ const commerceOrderTotalsV1Schema = ReadonlyOpenObject({
   tip: wireMoneySchema,
   rounding: wireMoneySchema,
   total: wireMoneySchema,
-  /** The listed prices include the tax, so the total does not add it. */
   taxIncluded: Type.Optional(Type.Literal(true)),
 });
 export type CommerceOrderTotalsV1 = Static<typeof commerceOrderTotalsV1Schema>;
 
-/** `parseOrderLifecycle`. */
 const commerceOrderLifecycleV1Schema = Type.Union([
   ReadonlyOpenObject({
     state: Type.Literal("pending_confirmation"),
@@ -351,7 +326,6 @@ export type CommerceOrderLifecycleV1 = Static<
   typeof commerceOrderLifecycleV1Schema
 >;
 
-/** `parseOrderAdjustment`. */
 const commerceOrderAdjustmentV1Schema = ReadonlyOpenObject({
   id: text,
   kind: orderAdjustmentKindSchema,
@@ -364,7 +338,6 @@ export type CommerceOrderAdjustmentV1 = Static<
   typeof commerceOrderAdjustmentV1Schema
 >;
 
-/** `parseOrder`. */
 export const commerceOrderV1Schema = ReadonlyOpenObject({
   id: text,
   revision: PositiveInteger,
@@ -374,25 +347,13 @@ export const commerceOrderV1Schema = ReadonlyOpenObject({
   totals: commerceOrderTotalsV1Schema,
   adjustments: ImmutableArray(commerceOrderAdjustmentV1Schema),
   lifecycle: commerceOrderLifecycleV1Schema,
-  /** When this revision of the order happened; an edit moves it. */
   occurredAt: utcTimestampSchema,
-  /**
-   * When the buyer placed the order: the time that its checkout was accepted.
-   * Every later revision keeps it. An order that the engine stored before the
-   * field existed has none.
-   */
   placedAt: Type.Optional(utcTimestampSchema),
-  /** For an order in a market currency: the shop currency and the rate. */
   market: Type.Optional(commerceOrderMarketV1Schema),
-  /**
-   * The gift of the order (Plan 190), as the buyer's quote had it. Its
-   * message and its noshi name are text that the buyer wrote.
-   */
   orderDetails: Type.Optional(orderDetailsSchema),
 });
 export type CommerceOrderV1 = Static<typeof commerceOrderV1Schema>;
 
-/** `parsePaymentLifecycle`. */
 const commercePaymentLifecycleV1Schema = Type.Union([
   ReadonlyOpenObject({
     state: Type.Literal("pending"),
@@ -415,20 +376,12 @@ const commercePaymentLifecycleV1Schema = Type.Union([
     state: Type.Literal("partially_refunded"),
     refundedAt: utcTimestampSchema,
     refundedAmount: wireMoneySchema,
-    /**
-     * When the payment was captured, carried from the captured lifecycle
-     * (Plan 110 phase 2). A payment refunded before then has none.
-     */
     capturedAt: Type.Optional(utcTimestampSchema),
   }),
   ReadonlyOpenObject({
     state: Type.Literal("refunded"),
     refundedAt: utcTimestampSchema,
     refundedAmount: wireMoneySchema,
-    /**
-     * When the payment was captured, carried from the captured lifecycle
-     * (Plan 110 phase 2). A payment refunded before then has none.
-     */
     capturedAt: Type.Optional(utcTimestampSchema),
   }),
 ]);
@@ -436,7 +389,6 @@ export type CommercePaymentLifecycleV1 = Static<
   typeof commercePaymentLifecycleV1Schema
 >;
 
-/** `parsePayment`. */
 export const commercePaymentV1Schema = ReadonlyOpenObject({
   id: text,
   revision: PositiveInteger,
@@ -444,11 +396,6 @@ export const commercePaymentV1Schema = ReadonlyOpenObject({
   amount: wireMoneySchema,
   lifecycle: commercePaymentLifecycleV1Schema,
   occurredAt: utcTimestampSchema,
-  /**
-   * The online method that the buyer paid with (Plan 98): `card`, `konbini`,
-   * `paypay`, …. A payment that no online checkout took (cash, an invoice, a
-   * gift card, a card reader) and a payment placed before Plan 98 have none.
-   */
   method: Type.Optional(commercePaymentMethodSchema),
 });
 export type CommercePaymentV1 = Static<typeof commercePaymentV1Schema>;
@@ -483,7 +430,6 @@ const completedFulfillmentState = ReadonlyOpenObject({
   completedAt: utcTimestampSchema,
 });
 
-/** `parsePickupFulfillmentLifecycle`. */
 const commercePickupFulfillmentLifecycleV1Schema = Type.Union([
   ...preparedFulfillmentStates,
   ReadonlyOpenObject({
@@ -496,7 +442,6 @@ export type CommercePickupFulfillmentLifecycleV1 = Static<
   typeof commercePickupFulfillmentLifecycleV1Schema
 >;
 
-/** `parseShippingFulfillmentLifecycle`. */
 const commerceShippingFulfillmentLifecycleV1Schema = Type.Union([
   ...preparedFulfillmentStates,
   ReadonlyOpenObject({
@@ -509,7 +454,6 @@ export type CommerceShippingFulfillmentLifecycleV1 = Static<
   typeof commerceShippingFulfillmentLifecycleV1Schema
 >;
 
-/** `parseLocalDeliveryFulfillmentLifecycle` and the on-premise one. */
 const commerceLocalDeliveryFulfillmentLifecycleV1Schema = Type.Union([
   ...preparedFulfillmentStates,
   completedFulfillmentState,
@@ -520,7 +464,6 @@ export type CommerceLocalDeliveryFulfillmentLifecycleV1 = Static<
 export type CommerceOnPremiseFulfillmentLifecycleV1 =
   CommerceLocalDeliveryFulfillmentLifecycleV1;
 
-/** `parseImmediateHandoffFulfillmentLifecycle`. */
 const commerceImmediateHandoffFulfillmentLifecycleV1Schema = Type.Union([
   ...requestedFulfillmentStates,
   completedFulfillmentState,
@@ -529,7 +472,6 @@ export type CommerceImmediateHandoffFulfillmentLifecycleV1 = Static<
   typeof commerceImmediateHandoffFulfillmentLifecycleV1Schema
 >;
 
-/** `parseFulfillmentLineItem`. */
 const commerceFulfillmentLineItemV1Schema = ReadonlyOpenObject({
   lineItemId: text,
   quantity: PositiveInteger,
@@ -548,7 +490,6 @@ const fulfillmentBaseSchema = ReadonlyOpenObject({
   occurredAt: utcTimestampSchema,
 });
 
-/** `parseFulfillment`. */
 export const commerceFulfillmentV1Schema = Type.Union([
   Type.Intersect([
     fulfillmentBaseSchema,
@@ -589,7 +530,6 @@ export const commerceFulfillmentV1Schema = Type.Union([
 ]);
 export type CommerceFulfillmentV1 = Static<typeof commerceFulfillmentV1Schema>;
 
-/** `parseTrackingEventKind`. */
 const commerceTrackingEventKindV1Schema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("label_created") }),
   ReadonlyOpenObject({ kind: Type.Literal("in_transit") }),
@@ -604,7 +544,6 @@ export type CommerceTrackingEventKindV1 = Static<
   typeof commerceTrackingEventKindV1Schema
 >;
 
-/** `parseTrackingEvent`. */
 const commerceTrackingEventV1Schema = ReadonlyOpenObject({
   id: text,
   occurredAt: utcTimestampSchema,
@@ -624,7 +563,6 @@ const shipmentBaseSchema = ReadonlyOpenObject({
   occurredAt: utcTimestampSchema,
 });
 
-/** `parseShipment`. */
 export const commerceShipmentV1Schema = Type.Union([
   Type.Intersect([
     shipmentBaseSchema,
@@ -647,7 +585,6 @@ export const commerceShipmentV1Schema = Type.Union([
 ]);
 export type CommerceShipmentV1 = Static<typeof commerceShipmentV1Schema>;
 
-/** The catalog of a merchant: what it sells, where, and its stock positions. */
 const catalogResourceFields = {
   locations: ImmutableArray(wireLocationSchema),
   salesChannels: ImmutableArray(wireSalesChannelSchema),
@@ -661,7 +598,6 @@ export const commerceCatalogResourcesV1Schema = ReadonlyOpenObject(
   catalogResourceFields,
 );
 
-/** `parseResources`: orders and their effects are optional. */
 const commerceResourcesV1Schema = ReadonlyOpenObject({
   ...catalogResourceFields,
   orders: ImmutableArray(commerceOrderV1Schema, { default: [] }),
@@ -671,7 +607,6 @@ const commerceResourcesV1Schema = ReadonlyOpenObject({
 });
 export type CommerceResourcesV1 = Static<typeof commerceResourcesV1Schema>;
 
-/** `parseMerchantSnapshot`. */
 export const commerceMerchantSnapshotV1Schema = ReadonlyOpenObject({
   schemaVersion: Type.Literal("commerce.commerce-snapshot.v2"),
   merchantId: text,
@@ -687,7 +622,6 @@ export type CommerceMerchantSnapshotV1 = Static<
   typeof commerceMerchantSnapshotV1Schema
 >;
 
-/** `parseMerchantRevision`: the revision that a command names. */
 const commerceMerchantRevisionV1Schema = ReadonlyOpenObject({
   schemaVersion: Type.Literal("commerce.merchant-revision.v1"),
   merchantId: text,
@@ -697,7 +631,6 @@ export type CommerceMerchantRevisionV1 = Static<
   typeof commerceMerchantRevisionV1Schema
 >;
 
-/** `parseInventoryLot`: a received amount, and one scale and unit. */
 export const commerceInventoryLotV1Schema = Type.Refine(
   ReadonlyOpenObject({
     id: text,
@@ -727,7 +660,6 @@ export type CommerceInventoryLotV1 = Static<
   typeof commerceInventoryLotV1Schema
 >;
 
-/** `parseLotAllocation`. */
 const commerceLotAllocationV1Schema = ReadonlyOpenObject({
   lotId: text,
   quantity: Type.Refine(wireQuantitySchema, hasPositiveAmount, amountError),
@@ -736,7 +668,6 @@ export type CommerceLotAllocationV1 = Static<
   typeof commerceLotAllocationV1Schema
 >;
 
-/** `parseStockCountReason`. */
 const commerceStockCountReasonSchema = ReadonlyOpenObject({
   kind: Type.Literal("stock_count"),
   countId: text,
@@ -753,10 +684,6 @@ const productionReasonSchema = ReadonlyOpenObject({
   recipeRevision: PositiveInteger,
 });
 
-/**
- * `parseInventoryMovementChange`: an amount of zero only for a stock count
- * that increases. A decrease names the lots it takes, which sum to it.
- */
 const inventoryMovementChangeSchema = Type.Union([
   Type.Refine(
     ReadonlyOpenObject({
@@ -819,7 +746,6 @@ const inventoryMovementChangeSchema = Type.Union([
   ),
 ]);
 
-/** `parseInventoryMovement`. */
 export const commerceInventoryMovementV1Schema = ReadonlyOpenObject({
   id: text,
   inventoryItemId: text,
@@ -832,16 +758,13 @@ export type CommerceInventoryMovementV1 = Static<
   typeof commerceInventoryMovementV1Schema
 >;
 
-/** `parseCheckoutQuoteTotals`: the reader leaves the key check to its caller. */
 export const parsedQuoteTotalsSchema = ReadonlyOpenObject({
   subtotal: wireMoneySchema,
   tax: wireMoneySchema,
   duty: wireMoneySchema,
   shipping: wireMoneySchema,
   total: wireMoneySchema,
-  /** The line discounts already taken from the subtotal. */
   discount: Type.Optional(wireMoneySchema),
-  /** The listed prices include the tax, so the total does not add it. */
   taxIncluded: Type.Optional(Type.Literal(true)),
 });
 export type ParsedQuoteTotals = Static<typeof parsedQuoteTotalsSchema>;
@@ -930,11 +853,6 @@ function isIncreaseAmountValid(
   return change.quantity.amount > 0 || change.reason.kind === "stock_count";
 }
 
-/**
- * The lots of a decrease are in its unit and sum, at the largest scale, to
- * its quantity (`validateLotAllocations`). The reader's duplicate check never
- * refuses, so a lot may repeat.
- */
 function lotsCoverDecrease(
   change: Readonly<{
     quantity: Quantity;
@@ -1036,10 +954,6 @@ export const parseCommerceInventoryReceiptPurchaseV1 = recordParser(
   "purchase",
 );
 
-/**
- * The parser of a field record whose client reader names the field it reads,
- * such as `parseMoney(value, "order.totals.total")`. Each field has one.
- */
 export function fieldRecordParser<T extends TSchema>(
   schema: T,
   field: string,

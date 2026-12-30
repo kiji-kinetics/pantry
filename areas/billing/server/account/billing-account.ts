@@ -12,21 +12,19 @@ import {
 } from "@kiji-kinetics/tenancy/plans";
 import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
-/**
- * The organisation_billing_account row (Plan 95, "Billing"): the Stripe
- * customer and subscription of one Organisation in Pantry's own Stripe
- * account, and the payment state. Pantry makes the row only when the owner
- * starts payment setup. An Organisation with no paid use has no row. Pantry
- * keeps no card data: Stripe holds each card.
- */
-export type BillingAccount = Readonly<{
-  organisationId: OrganisationId;
-  stripeCustomerId: string;
-  stripeSubscriptionId: string | null;
-  paymentState: BillingPaymentState;
-  /** The `created` time, in seconds, of the last Stripe event that changed the row. */
-  lastStripeEventCreated: number;
-}>;
+export type BillingPayment =
+  | Readonly<{ paymentState: "none"; stripeSubscriptionId: null }>
+  | Readonly<{
+      paymentState: Exclude<BillingPaymentState, "none">;
+      stripeSubscriptionId: string;
+    }>;
+
+export type BillingAccount = BillingPayment &
+  Readonly<{
+    organisationId: OrganisationId;
+    stripeCustomerId: string;
+    lastStripeEventCreated: number;
+  }>;
 
 type BillingAccountRow = Readonly<{
   organisation_id: unknown;
@@ -52,7 +50,6 @@ export async function readBillingAccount(
   return row === null ? null : billingAccountFromRow(row);
 }
 
-/** The billing account of a Stripe customer in one regional database, or null. */
 export async function readBillingAccountOfStripeCustomer(
   db: OrganisationQuerySource,
   stripeCustomerId: string,
@@ -66,10 +63,6 @@ export async function readBillingAccountOfStripeCustomer(
   return row === null ? null : billingAccountFromRow(row);
 }
 
-/**
- * Makes the row when the owner starts payment setup, with the payment state
- * `none`. A second start keeps the first row and its customer.
- */
 export async function createBillingAccount(
   db: OrganisationQuerySource,
   input: Readonly<{
@@ -88,16 +81,11 @@ export async function createBillingAccount(
     .run();
 }
 
-/**
- * Stores what a Stripe event changed. The statement changes no row when a
- * newer event came first; the answer is then false.
- */
 export async function updateBillingAccountFromStripeEvent(
   db: OrganisationQuerySource,
   input: Readonly<{
     organisationId: OrganisationId;
-    stripeSubscriptionId: string | null;
-    paymentState: BillingPaymentState;
+    payment: BillingPayment;
     eventCreated: number;
     now: number;
   }>,
@@ -109,8 +97,8 @@ export async function updateBillingAccountFromStripeEvent(
        WHERE organisation_id = ? AND last_stripe_event_created <= ?`,
     )
     .bind(
-      input.stripeSubscriptionId,
-      input.paymentState,
+      input.payment.stripeSubscriptionId,
+      input.payment.paymentState,
       input.eventCreated,
       input.now,
       input.organisationId,
@@ -129,26 +117,30 @@ function billingAccountFromRow(row: BillingAccountRow): BillingAccount {
     organisationId === null ||
     !organisationId.ok ||
     typeof row.stripe_customer_id !== "string" ||
-    (row.stripe_subscription_id !== null &&
-      typeof row.stripe_subscription_id !== "string") ||
-    !isBillingPaymentState(row.payment_state) ||
     typeof row.last_stripe_event_created !== "number"
   )
     throw new Error("organisation_billing_account_invalid");
   return {
+    ...paymentFromRow(row),
     organisationId: organisationId.value,
     stripeCustomerId: row.stripe_customer_id,
-    stripeSubscriptionId: row.stripe_subscription_id,
-    paymentState: row.payment_state,
     lastStripeEventCreated: row.last_stripe_event_created,
   };
 }
 
-/**
- * The name and the plan of an Organisation: the name of its Stripe customer,
- * and the catalog entry of its plan. Null when the Organisation is gone or
- * its plan is not in the catalog.
- */
+function paymentFromRow({
+  payment_state: paymentState,
+  stripe_subscription_id: stripeSubscriptionId,
+}: BillingAccountRow): BillingPayment {
+  if (isBillingPaymentState(paymentState)) {
+    if (paymentState !== "none" && typeof stripeSubscriptionId === "string")
+      return { paymentState, stripeSubscriptionId };
+    if (paymentState === "none" && stripeSubscriptionId === null)
+      return { paymentState, stripeSubscriptionId };
+  }
+  throw new Error("organisation_billing_account_invalid");
+}
+
 export async function readOrganisationBillingProfile(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,

@@ -13,8 +13,6 @@ import { assertNever } from "@kiji-kinetics/std";
 
 import type { TLocalizedValidationError } from "typebox/error";
 
-// Rust str::trim uses Unicode White_Space. JavaScript's \s differs at U+0085
-// and U+FEFF, so the boundary spells out the Rust character set.
 const attributeId = Type.Unsafe<AttributeDefinitionId>(
   trimmedIdentityTextSchema,
 );

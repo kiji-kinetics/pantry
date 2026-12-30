@@ -1,9 +1,3 @@
-/**
- * Plan 60A / 61E browser verification for the four single-dose coffee grinders
- * (`miicoffee-df64-gen2`, `option-o-lagom-casa`, `timemore-bricks-01s`,
- * `fellow-opus-2`) in both the Bakery Shift author and the Combined Café Shift
- * 3D workcell.
- */
 async function verifyCafeShiftGrindersBrowser(page) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const initialUrl = new URL(page.url());
@@ -34,7 +28,6 @@ async function verifyCafeShiftGrindersBrowser(page) {
   }
   await cafeForm.waitFor();
 
-  // 1. Verify BakeryShiftAuthor exposes all 4 grinders in Morning Shift scope.
   const bakeryShiftForm = page.getByRole("form", {
     name: "Bakery shift",
     exact: true,
@@ -67,7 +60,6 @@ async function verifyCafeShiftGrindersBrowser(page) {
     value: "miicoffee-df64-gen2",
   });
 
-  // 2. Verify CafeShiftRecipeAuthor defaults to miicoffee-df64-gen2 and prepare workspace.
   const cafeGrinderSelect = cafeForm.getByLabel("Single-dose coffee grinder", {
     exact: true,
   });
@@ -143,8 +135,6 @@ async function verifyCafeShiftGrindersBrowser(page) {
       )
       .waitFor();
 
-    // Go to the first stage on the stage rail (the Shot 1 grind window) to
-    // verify live grinder RPM telemetry.
     await page
       .getByRole("group", { name: "Stages of the run", exact: true })
       .getByRole("button", {
@@ -155,7 +145,6 @@ async function verifyCafeShiftGrindersBrowser(page) {
     await page.waitForTimeout(250);
     await page.getByRole("button", { name: "Pause production", exact: true }).click();
 
-    // The telemetry of the station is in the Live tab of the Details panel.
     await showDetails(page, "Live");
     const statusText =
       (await page
@@ -168,7 +157,6 @@ async function verifyCafeShiftGrindersBrowser(page) {
       );
     }
 
-    // Complete the shift and capture screenshot + ledger verification.
     await page
       .getByRole("button", { name: "Complete shift", exact: true })
       .click();
@@ -195,7 +183,6 @@ async function verifyCafeShiftGrindersBrowser(page) {
     });
   }
 
-  // Open Results panel and verify all 4 grinders appear in Completed shift comparison.
   await showDetails(page, "Results");
   const comparison = page.getByRole("region", {
     name: "Completed shift comparison",
@@ -394,8 +381,6 @@ async function portalControlRequest(route) {
   });
 }
 
-// The Details panel of a recipe workspace has the tabs Live, Scenario and
-// Results. The Details button of the header opens a closed panel.
 async function showDetails(page, tab) {
   const button = page
     .getByRole("group", { name: "Details", exact: true })

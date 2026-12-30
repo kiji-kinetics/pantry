@@ -1,9 +1,3 @@
-/**
- * Sample answers for the commerce preview's reads of the Products list, the
- * Payments and Payouts pages and the Orders timeline. The times follow the
- * clock of the browser, so each page opens on data of its first period.
- */
-
 import { shopPhoto } from "../demo/shop-photo";
 
 const MINUTE = 60_000;
@@ -64,7 +58,6 @@ function productRow(
   };
 }
 
-/** The `/commerce/inventory` answer: the products of a pâtisserie. */
 export function previewInventory(scenario: string): unknown {
   if (scenario === "empty")
     return { ok: true, rows: [], untrackedProducts: [], archivedProducts: [] };
@@ -128,7 +121,6 @@ function windowOf(url: string): Readonly<{ from: number; to: number }> {
   return { from: Number(query.get("from")), to: Number(query.get("to")) };
 }
 
-/** A time a few minutes before now, kept inside the window that was read. */
 function recent(
   window: Readonly<{ from: number; to: number }>,
   minutesAgo: number,
@@ -137,7 +129,6 @@ function recent(
   return at >= window.from ? at : null;
 }
 
-/** The `/commerce/payments` answer: paid, declined and recovered payments. */
 export function previewPayments(url: string): unknown {
   const window = windowOf(url);
   const step = (
@@ -217,7 +208,6 @@ function localDay(at: number): string {
   return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-/** The `/commerce/bank-payouts` answer for a month of local days. */
 export function previewBankPayouts(url: string, scenario: string): unknown {
   const query = new URL(url, window.location.origin).searchParams;
   const [year = 2026, month = 1, day = 1] = (query.get("from") ?? "")
@@ -259,7 +249,6 @@ export function previewBankPayouts(url: string, scenario: string): unknown {
   };
 }
 
-/** The `/commerce/order-times` answer: today's orders, one of them late. */
 export function previewOrderTimes(url: string): unknown {
   const window = windowOf(url);
   const order = (
@@ -342,7 +331,6 @@ export function previewOrderTimes(url: string): unknown {
   };
 }
 
-/** A shop photo of the storefront's own files, for an order line. */
 const PREVIEW_LINE_PHOTO = {
   url: shopPhoto("financier_hazelnut"),
   altText: "Hazelnut financier",

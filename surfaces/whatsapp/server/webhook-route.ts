@@ -28,15 +28,6 @@ import {
   traceWarn,
 } from "@kiji-kinetics/kernel/observability";
 
-/**
- * Meta's single WhatsApp callback. `GET` answers the subscription challenge;
- * `POST` verifies `X-Hub-Signature-256` over the exact request bytes, parses
- * the payload into the closed event union, routes each event to the one
- * account that owns the phone-number asset, and durably admits it to that
- * account's Connector before returning success. Admission failure returns an
- * error so Meta retries; a verified duplicate returns success without
- * creating a second cue.
- */
 export async function handleWhatsAppWebhook(
   request: Request,
   env: Env,

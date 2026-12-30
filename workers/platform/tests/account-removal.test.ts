@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { TEST_ORGANISATION_PLACEMENT_PROFILE } from "./fixtures/organisation-placement";
@@ -428,8 +427,6 @@ async function removesSlackBindingsTest(): Promise<void> {
   ).resolves.toBeNull();
 }
 
-// The deployed topology: the account is in the Organisation's regional database
-// and its Slack connection record in the global one.
 async function removesSlackAccountOnSplitTopologyTest(): Promise<void> {
   const topology = createSplitTopology();
   const regional = topology.regional.db;

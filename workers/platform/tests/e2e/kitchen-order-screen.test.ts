@@ -1,8 +1,3 @@
-// The kitchen screen's orders (Plan 97, phase 1), on the production Worker and
-// Commerce: QR orders with a modifier, two of them for a time that the buyer
-// chose, and a cash sale of the Register, as two screens of one shop read and
-// move them. The last part puts this Platform in front of an engine that still
-// answers version 1, as a release does.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -93,8 +88,6 @@ async function kitchenOrdersJourney(): Promise<void> {
     return entry;
   };
 
-  // 1. Two buyers choose a time, the later one first. Then a buyer orders for
-  //    now, and the Register sells a cookie for cash.
   const startedAt = Date.now();
   const threeHours = chosen(180);
   const halfHour = chosen(30);
@@ -118,7 +111,6 @@ async function kitchenOrdersJourney(): Promise<void> {
   const counterSale = saleOf(paid.body).orderId;
   if (counterSale === null) throw new Error("The sale has no order");
 
-  // The owner gives the cookie a photo on Products; the drink has none.
   const photoForm = new FormData();
   photoForm.set("productId", "product_taro_cookie");
   photoForm.set("expectedPhotoRevision", "0");
@@ -140,8 +132,6 @@ async function kitchenOrdersJourney(): Promise<void> {
   );
   expect(photoAdded.status, await photoAdded.clone().text()).toBe(200);
 
-  // 2. Both screens read the same list. An order for now comes before each
-  //    chosen time, although those buyers paid first.
   const first = await read(staff.session);
   const second = await read(owner.session);
   expect(second).toEqual(first);
@@ -156,7 +146,6 @@ async function kitchenOrdersJourney(): Promise<void> {
     channel: "online",
     stage: "preparing",
     pickupChosen: false,
-    // The line of a product with no photo has none.
     lines: [{ quantity: 1, modifiers: ["Oat milk"], image: null }],
   });
   const placedAt = Date.parse(qr.placedAt);
@@ -166,7 +155,6 @@ async function kitchenOrdersJourney(): Promise<void> {
   expect(find(first, counterSale)).toMatchObject({
     channel: "counter",
     pickupChosen: false,
-    // The line shows the photo that Products shows for the cookie.
     lines: [
       {
         quantity: 1,
@@ -178,8 +166,6 @@ async function kitchenOrdersJourney(): Promise<void> {
       },
     ],
   });
-  // A chosen order has its time, and the wait since 10:00 does not make an
-  // order for 13:00 late.
   expect(find(first, forThreeHours)).toMatchObject({
     pickupChosen: true,
     expectedBy: threeHours,
@@ -189,15 +175,11 @@ async function kitchenOrdersJourney(): Promise<void> {
     expectedBy: halfHour,
   });
 
-  // 3. A viewer reads no order.
   const refused = await send(queuePath, viewer.session, "GET");
   expect(refused.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
 
-  // 4. The second screen finishes and hands over the order while the first one
-  //    still holds its Ready. The late Ready is refused, and the stock moved
-  //    one time.
   const ready = await move(owner.session, qr, "ready");
   expect(ready.status, JSON.stringify(ready.body)).toBe(200);
   const waiting = find(await read(staff.session), forNow);
@@ -215,7 +197,6 @@ async function kitchenOrdersJourney(): Promise<void> {
   expect(late.body).toMatchObject({ error: "order_queue_changed" });
   expect(await stock()).toEqual(stockAfter);
 
-  // 5. The release order: this Platform reads an engine that answers version 1.
   const versionOne = engine(answerVersionOne);
   const old = await versionOne.readPickupQueue(merchantId);
   if (!old.ok) throw new Error(JSON.stringify(old.error));
@@ -255,7 +236,6 @@ async function kitchenOrdersJourney(): Promise<void> {
   expect(written.status, await written.clone().text()).toBe(200);
 }
 
-/** The engine of the journey. `answer` can change what it answers. */
 function engine(
   answer: (response: Response) => Response | Promise<Response> = (response) =>
     response,
@@ -267,7 +247,6 @@ function engine(
   });
 }
 
-/** The real queue in the shape of the engine before Plan 97. */
 async function answerVersionOne(response: Response): Promise<Response> {
   const body: unknown = await response.clone().json();
   if (

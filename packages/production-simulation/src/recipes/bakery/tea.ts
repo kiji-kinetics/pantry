@@ -132,7 +132,6 @@ function teaWashRow(
   };
 }
 
-/** Declarative MuJoCo appliance task rows for ginger milk tea (Plan 61D). */
 const GINGER_MILK_TEA_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   teaWeighRow(
     "ginger-milk-tea",

@@ -1,21 +1,3 @@
-// Plan 110 phase 1: the books of a shop in the ledger engine, through Pantry.
-// The owner sets up the books with an opening entry; a setup whose opening
-// does not balance keeps nothing in the engine. The owner posts a manual
-// entry, and a second send of the same request posts nothing. An operator
-// reads no books. The Portal chat agent reads an entry and proposes its
-// reversal on a card; nothing changes until the owner confirms it, and an
-// operator cannot confirm it. An entry edited in place on the page becomes
-// its reversal and a corrected entry that replaces it, one time for one
-// save; the agent proposes the same correction on a card. A receipt that the
-// owner adds waits as a row of the journal with its file; the confirm posts it
-// with the file as its document, one time, and a row that is not for the shop
-// is set aside. A setup that stopped before the engine made the books shows
-// the setup again and goes on with the same books. The purge of an
-// Organisation with set-up books does not start: the books are legal records,
-// and the owner has not answered after the archive (phase 4,
-// books-month-pack.test.ts). The model answers from a
-// script and only chooses the tool call: product code reads the books, stages
-// the card and posts the reversal.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { LedgerClient } from "@kiji-kinetics/ledger-client";
@@ -93,9 +75,6 @@ it(
       "operator",
     );
 
-    // 1. No books yet. An operator and a viewer read none. A setup that
-    //    stopped after the binding, before the engine made the books, shows
-    //    the setup form again.
     expect(await view(fixture, owner)).toEqual({ state: "not_set_up" });
     for (const person of [operator, viewer])
       expect((await books(fixture, person, "GET", "")).status).not.toBe(200);
@@ -112,8 +91,6 @@ it(
       .run();
     expect(await view(fixture, owner)).toEqual({ state: "not_set_up" });
 
-    // 2. A setup whose opening entry does not balance keeps nothing: the
-    //    engine rolls the chart and the books row back with the opening.
     const unbalanced = await books(fixture, owner, "POST", "/setup", {
       ...setup(),
       openingLines: [OPENING[0], { ...OPENING[1], amount: 2_999_000 }],
@@ -124,14 +101,11 @@ it(
     });
     expect(await view(fixture, owner)).toEqual({ state: "not_set_up" });
 
-    // 3. The setup with a balanced opening entry works on the same books.
     const setUp = await books(fixture, owner, "POST", "/setup", setup());
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
-    // A repeat of the same setup, after a lost answer, answers the books.
     const setUpAgain = await books(fixture, owner, "POST", "/setup", setup());
     expect(setUpAgain).toEqual(setUp);
     const ready = await view(fixture, owner);
-    // The setup went on with the books of the stopped setup.
     expect(ready.state === "set_up" && ready.books.booksId).toBe(
       stoppedBooksId,
     );
@@ -148,8 +122,6 @@ it(
       expect.arrayContaining(["cash", "sales", "rent", "retained_earnings"]),
     );
 
-    // 4. A manual entry posts one time for one request; an entry that does
-    //    not balance is refused; an operator posts none.
     const key = `books-rent-${crypto.randomUUID()}`;
     const rent = await books(fixture, owner, "POST", "/entries", RENT, key);
     const again = await books(fixture, owner, "POST", "/entries", RENT, key);
@@ -166,7 +138,6 @@ it(
     });
     const byOperator = await books(fixture, operator, "POST", "/entries", RENT);
     expect(byOperator.status).not.toBe(200);
-    // A different request under a used key is refused.
     const conflict = await books(
       fixture,
       owner,
@@ -196,9 +167,6 @@ it(
       taxAmount: 13_636,
     });
 
-    // 5. The agent reads the books as the page shows them, and proposes the
-    //    reversal of the rent on a card. Nothing changes until the owner
-    //    confirms it; an operator cannot confirm it.
     const journey = installScriptedModel(scripts(rentEntryId));
     await scriptedChat(fixture, owner, "READBOOKS");
     const agentRead = toolValue(lastScriptedOutput(journey, "READBOOKS"));
@@ -242,14 +210,12 @@ it(
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
     await agentKnowsTheEnd(owner, chat);
 
-    // 6. The month keeps the rent and its reversal; the bank is whole again.
     const after = await month(fixture, owner, "2026-11");
     const reversal = after.entries.find(
       (entry) => entry.reversesEntryId === rentEntryId,
     );
     expect(reversal).toMatchObject({
       memo: "Paid twice by mistake",
-      // A reversal has the source of its entry.
       source: after.entries.find((entry) => entry.entryId === rentEntryId)
         ?.source,
       actor: { kind: "person", id: owner.userId },
@@ -262,9 +228,6 @@ it(
     expect(row(after, "rent")).toMatchObject({ closing: 0 });
     expect(after.trialBalance.debitTotal).toBe(after.trialBalance.creditTotal);
 
-    // 7. Only a live entry can be reversed. On the page, a second reversal
-    //    of the rent and a reversal of the reversal are refused, and the
-    //    month stays as it was. The agent makes no card for them.
     const reverseAgain = await books(
       fixture,
       owner,
@@ -294,10 +257,6 @@ it(
       "already reversed",
     );
 
-    // 8. A card that waits while a person reverses the same entry on the
-    //    page: its confirmation says that the entry is reversed already, and
-    //    nothing changes. A repeat of the page's request answers its
-    //    reversal.
     const water = await books(fixture, owner, "POST", "/entries", WATER);
     const waterEntryId = entryId(water.body);
     const waterJourney = installScriptedModel({
@@ -351,11 +310,6 @@ it(
       ),
     ).toHaveLength(1);
 
-    // 9. An entry edited in place on the page: the save posts the reversal
-    //    of the entry and the corrected entry, which has the same source
-    //    and replaces it. A repeat of the save posts nothing more; a second
-    //    save of the replaced entry and an operator's save are refused. The
-    //    trial balance counts only the corrected amount.
     const electricity = await books(
       fixture,
       owner,
@@ -441,13 +395,8 @@ it(
         }),
       ],
     });
-    // The water was reversed in step 8, so only the corrected bill counts.
     expect(row(corrected, "utilities")?.closing).toBe(8_250);
 
-    // 10. The agent proposes a correction on a card, as an edit on the page
-    //     does. Nothing changes until the owner confirms it; then the books
-    //     get the reversal and the corrected entry, which replaces the
-    //     entry. A corrected entry can be corrected again.
     const correctedId = entryId(saved.body);
     const fixJourney = installScriptedModel({
       CORRECTPOWER: {
@@ -513,10 +462,6 @@ it(
     ]);
     expect(row(afterFix, "utilities")?.closing).toBe(8_205);
 
-    // 11. Add a receipt: the file becomes a document of the books and a row
-    //     that waits in the journal of its date. The same file a second time
-    //     adds nothing, and a viewer adds none (an operator may: the Register
-    //     route, in books-receipts.test.ts).
     const added = await addReceipt(fixture, owner, RECEIPT_PNG, "2026-11-29");
     expect(added.status, JSON.stringify(added.body)).toBe(200);
     const receipt = draftOf(added.body);
@@ -547,7 +492,6 @@ it(
         (draft) => draft.draftId,
       ),
     ).toEqual([receipt.draftId]);
-    // The page shows the file from its bytes, as the engine stored them.
     const facts = await books(
       fixture,
       owner,
@@ -572,7 +516,6 @@ it(
       200,
     );
 
-    // 12. The agent reads what waits, as the page shows it.
     const draftsJourney = installScriptedModel({
       READDRAFTS: {
         tool: "ledger_read",
@@ -605,10 +548,6 @@ it(
       ],
     });
 
-    // 13. The owner fills in the row and confirms it. A confirm of a version
-    //     that the row no longer has, and lines that do not balance, change
-    //     nothing. The confirm posts the entry with the file as its document
-    //     and the owner as its confirmer; a repeat posts nothing more.
     const confirmation = {
       version: 1,
       bookDate: "2026-11-29",
@@ -708,8 +647,6 @@ it(
       postedRow.entryId,
     ]);
 
-    // 14. A receipt that is not for the shop is set aside: its row stops
-    //     waiting, its file stays, and a confirm of it is refused.
     const second = draftOf(
       (await addReceipt(fixture, owner, OTHER_RECEIPT_PNG, "2026-11-30")).body,
     );
@@ -749,10 +686,6 @@ it(
       body: { error: "draft_not_waiting" },
     });
 
-    // 15. The export of the books runs in pages. Between two pages, the
-    //     owner's form sends the rent of step 4 again under its key: the
-    //     repeat changes nothing, so the next page reads on. A new entry
-    //     changes the books, and the next page is stale.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
       fetcher: env.LEDGER,
@@ -785,8 +718,6 @@ it(
     expect(newEntry.status, JSON.stringify(newEntry.body)).toBe(200);
     const stalePage = await operatorClient.exportBooks(booksId, cursor);
     expect(stalePage.ok ? null : stalePage.code).toBe("export_stale");
-    // A path segment that does not decode matches no route, on the Books
-    // routes and on the engine: not found, not a server error.
     const badPath = await books(fixture, owner, "GET", "/entries/%E0%A4%A");
     expect(badPath.status).toBe(404);
     const badEnginePath = await env.LEDGER.fetch(
@@ -799,10 +730,6 @@ it(
     );
     expect(badEnginePath.status).toBe(404);
 
-    // 16. The owner archives and deletes the Organisation, but the purge
-    //     does not start: its books are set up, and they are legal records
-    //     until the owner answers after the archive. The books and their
-    //     files stay.
     const subject = {
       organisationId: fixture.organisationId,
       userId: owner.userId,
@@ -864,7 +791,6 @@ it(
   },
 );
 
-/** A photo of one pixel: the engine keeps any bytes of an allowed type. */
 const RECEIPT_PNG = Uint8Array.from(
   atob(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -873,7 +799,6 @@ const RECEIPT_PNG = Uint8Array.from(
 );
 const OTHER_RECEIPT_PNG = Uint8Array.from([...RECEIPT_PNG, 0]);
 
-/** One line as the agent gives it: the books fill in the tax. */
 function agentLine(accountCode: string, side: string, amount: number) {
   return {
     accountCode,

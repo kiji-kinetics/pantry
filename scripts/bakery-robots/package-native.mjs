@@ -25,9 +25,6 @@ execFileSync(
   {
     cwd: root,
     stdio: "inherit",
-    // The panic locations name "~" and ".", not the builder's folders
-    // (Refactor 16, step 9A). The rpaths to the MuJoCo library stay: the
-    // runner needs them.
     env: {
       ...process.env,
       CARGO_ENCODED_RUSTFLAGS: rustRemapFlags(root).join("\x1f"),

@@ -1,4 +1,3 @@
-// The steps of a buyer on Kiji's own storefront, for the browser journeys.
 import { expect } from "vitest";
 
 import { KIJI_PAGE } from "../checkout-desk.ts";
@@ -6,7 +5,6 @@ import type { Page } from "./playwright.ts";
 import { CARD } from "./provider-scripts.ts";
 import { frameOf, until, type Shop } from "./shop.ts";
 
-/** The storefront with the shop's clock, so its quotes are not old. */
 export async function openStorefront(shop: Shop): Promise<void> {
   const offset = Date.parse(shop.cafe.now()) - Date.now();
   await shop.context.addInitScript(`{
@@ -19,7 +17,6 @@ export async function openStorefront(shop: Shop): Promise<void> {
   await shop.page.goto(`${KIJI_PAGE}/store/cafe`);
 }
 
-/** A buyer with a financier in the cart, at the payment. */
 export async function checkOut(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: "Add one Taro financier" }).click();
   await page.getByRole("button", { name: "Checkout" }).click();
@@ -27,22 +24,16 @@ export async function checkOut(page: Page, email: string): Promise<void> {
   await toPayment(page);
 }
 
-/** From the menu with a basket and a contact, to the payment again. */
 export async function checkOutAgain(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Checkout" }).click();
   await toPayment(page);
 }
 
-/** From the details of the checkout page to its payment. */
 export async function toPayment(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await heading(page, "Payment");
 }
 
-/**
- * A buyer of the parcel shop at the details of the checkout page, with a
- * contact and a home in Tokyo. The postal code fills the address to the town.
- */
 export async function shipToTokyo(
   page: Page,
   email: string,
@@ -62,7 +53,6 @@ export async function shipToTokyo(
   await line.fill(street);
 }
 
-/** Pays with a card that the bank takes, in the payment frame. */
 export async function payByCard(page: Page): Promise<void> {
   const frame = frameOf(page);
   await frame.getByLabel("Card", { exact: true }).check();
@@ -70,7 +60,6 @@ export async function payByCard(page: Page): Promise<void> {
   await frame.getByRole("button", { name: /^Pay/u }).click();
 }
 
-/** The page is never wider than the screen. */
 export async function expectFits(page: Page): Promise<void> {
   expect(
     await page.evaluate(
@@ -81,7 +70,6 @@ export async function expectFits(page: Page): Promise<void> {
   ).toBeLessThanOrEqual(0);
 }
 
-/** The way to the payment when it did not open by itself. */
 export function payButton(page: Page) {
   return page.getByRole("button", { name: /^Pay securely/u });
 }
@@ -103,10 +91,6 @@ export async function heading(
 
 export const ORDER = "The café is making your order";
 
-/**
- * Types a card number. The page moves the focus to the heading of a new step,
- * and text that a browser gives to the page in that moment goes nowhere.
- */
 export function enter(
   field: ReturnType<Page["locator"]>,
   text: string,

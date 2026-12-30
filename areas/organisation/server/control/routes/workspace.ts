@@ -31,12 +31,8 @@ import type {
 } from "@kiji-kinetics/control-api";
 import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
 
-// Each sentence of the Today read has its Japanese in `HOME_TEXTS` (Plan
-// 101). The mark changes no text: it stops the type check for a sentence
-// that has no translation.
 const homeText = HOME_TEXTS.text;
 
-/** The Home page and the logos of an organisation and its workspaces. */
 export type WorkspaceControlRoute = Readonly<{
   kind: "organisationWorkspace";
   resource:
@@ -641,8 +637,6 @@ async function handleHome(
   );
   if (!authorized.ok) return authorized.response;
   const generatedAt = Date.now();
-  // Home shows the commerce actions of the ledger and nothing else of the
-  // agent operations, so it reads the ledger alone, beside the projection.
   const ledgerRead = readHomeActionLedger(
     env,
     authorized.executionScope,
@@ -676,7 +670,6 @@ async function handleHome(
   });
 }
 
-/** The ledger's commerce actions, or null when the ledger cannot be read. */
 async function readHomeActionLedger(
   env: Env,
   scope: OrganisationExecutionScope,

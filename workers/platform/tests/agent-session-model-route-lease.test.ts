@@ -32,7 +32,6 @@ import { requireSessionId, requireOrganisationId } from "./test-ids";
 const organisationId = requireOrganisationId("organisation_route_lease");
 const sessionId = requireSessionId("session_route_lease");
 
-// Billing admits each run here: Kiji AI is free for this Organisation.
 platformModelUse.register({
   admit: async () => true,
   store: async () => undefined,

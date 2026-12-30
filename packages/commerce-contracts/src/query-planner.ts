@@ -217,7 +217,6 @@ function invalidIdentity(field: string): ContractDecodeResult<never> {
     details: { field },
   });
 }
-/** The JSON request boundary preserves validation errors separately from planner outcomes. */
 export function planCommerceGraphQuery(
   input: unknown,
 ): ContractDecodeResult<CommerceQueryPlanOutcome> {

@@ -25,7 +25,6 @@ async function writeSessionStreamRecord(
   return writeSessionStreamRecords(fanout, [record]);
 }
 
-/** Write the records as one chunk, one line each. */
 async function writeSessionStreamRecords(
   fanout: SessionAgentFanout,
   records: readonly SessionTurnStreamRecord[],
@@ -134,9 +133,6 @@ async function runSessionReplayStream(
       return;
     }
 
-    // Everything this read found leaves in one write. The consumer reads the
-    // placement fence once for each chunk it receives, so the last events of
-    // a turn and its terminal record must not arrive as separate chunks.
     const records: SessionTurnStreamRecord[] = [];
     const hasNewRevision = replay.value.state.revision > revisionSent;
     if (hasNewRevision) {
@@ -189,9 +185,6 @@ async function runSessionReplayStream(
       traceSessionReplayMetrics(metrics, "detached");
       return;
     }
-    // The write above was a wait, and so more may have been written. Read
-    // again at once. The reader waits only after a read that found nothing,
-    // so no write can fall between that read and the wait.
     if (!replay.value.caughtUp || records.length > 0) continue;
 
     metrics.pollCount += 1;
@@ -235,7 +228,6 @@ function traceSessionReplayMetrics(
   });
 }
 
-/** A release that failed outright is repeated like one that an owner deferred. */
 export function deferredExecutionRelease(): { readonly deferred: boolean } {
   return { deferred: true };
 }

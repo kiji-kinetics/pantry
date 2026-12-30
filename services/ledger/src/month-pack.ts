@@ -1,17 +1,3 @@
-// The month pack (Plan 110 phase 4): the ledger part of the pack that a shop
-// gives its accountant, and the file of each month in the archive download.
-// It writes nothing. It gives three CSV files and the list of the month's
-// documents; the app adds its own files, such as the waste list, and builds
-// the ZIP file with the bytes of each document from the document file route.
-//
-// - `journal.csv`: one row for each line of each entry of the month, in book
-//   order. The rows of one entry share its number, so an entry of five lines
-//   keeps its five rows together. A reversal and the entry that it reverses
-//   are both in it, with their status, so the totals equal the trial balance.
-// - `trial-balance.csv`: the trial balance at the end of the month, with a
-//   total row.
-// - `documents.csv`: each document of the month with its entries and its
-//   SHA-256, and its path in the pack.
 import {
   ledgerEntryStatus,
   ledgerLocalDate,
@@ -43,7 +29,6 @@ const FILE_EXTENSIONS: Readonly<Record<string, string>> = {
 
 type Named = Readonly<{ nameJa: string; nameEn: string }>;
 
-/** The debit total of an entry: the amount of a receipt or a bill. */
 function entryAmount(entry: LedgerEntry): number {
   return entry.lines
     .filter((line) => line.side === "debit")
@@ -166,8 +151,6 @@ export function monthPack(
   }));
   const documentRows = documents.map(
     ({ document, path, entries: proved }): CsvCell[] => {
-      // The facts of the live entry that the document proves (the last one
-      // linked): after a correction, the first entry is the replaced one.
       const live = proved.findLast(
         (each) => ledgerEntryStatus(each) === "live",
       );
@@ -232,7 +215,6 @@ export function monthPack(
   };
 }
 
-/** `documents/<date of arrival>-<first 16 of the SHA-256>.<ext>`. */
 function documentPath(document: LedgerDocument, timeZone: string): string {
   const extension = FILE_EXTENSIONS[document.contentType] ?? "bin";
   return `documents/${ledgerLocalDate(document.receivedAt, timeZone)}-${document.sha256.slice(0, 16)}.${extension}`;

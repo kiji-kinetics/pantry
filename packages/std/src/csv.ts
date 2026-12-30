@@ -1,13 +1,3 @@
-// A CSV file for people and their spreadsheets: CRLF line ends, a field in
-// quotes only when it needs them, and UTF-8 with a byte order mark, so that
-// a spreadsheet in Japan reads the file as UTF-8 and not as Shift-JIS.
-//
-// A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return
-// gets a leading apostrophe, so that a spreadsheet shows the text and runs no
-// formula. A number is a number: it gets no apostrophe, also when it is below
-// zero.
-
-/** One cell: text, a whole number, or empty. */
 export type CsvCell = string | number | null;
 
 const FORMULA_START = /^[=+\-@\t\r]/u;
@@ -23,7 +13,6 @@ function csvField(cell: CsvCell): string {
   return NEEDS_QUOTES.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-/** The text of a CSV file with a header row, each line ended by CRLF. */
 export function csvText(
   header: readonly string[],
   rows: readonly (readonly CsvCell[])[],
@@ -35,12 +24,6 @@ export function csvText(
   return `﻿${lines.join("")}`;
 }
 
-/**
- * The rows of a CSV file that a person gives, such as a bank's export: each
- * row is a list of its cells as text. It takes CRLF or LF, a byte order mark,
- * fields in quotes with `""` for a quote, and it drops empty lines. Null
- * when a quote never closes.
- */
 export function csvRows(text: string): string[][] | null {
   const rows: string[][] = [];
   let row: string[] = [];

@@ -148,11 +148,6 @@ const localContextProjectionImport = {
   allowTypeImports: true,
 };
 
-/**
- * The Workers runtime and a browser both throw "Illegal invocation" when the
- * global fetch is called as a property of another object. The global may be
- * called, and it may not be passed, stored, bound or returned.
- */
 const fetchValueMessage =
   'Do not use the global fetch as a value: a call through another object throws "Illegal invocation". Pass runtimeFetch from foundation/kernel/runtime-fetch.ts.';
 const fetchValueSelectors = [
@@ -172,7 +167,6 @@ const fetchValueSelectors = [
   'TSSatisfiesExpression > Identifier[name="fetch"]',
 ];
 
-// The source of the Platform Worker and of the Portal.
 const workerAndPortalSource = [
   ...PLATFORM_SOURCE.map((folder) => `${folder}/**/*.ts`),
   ...PORTAL_SOURCE.map((folder) => `${folder}/**/*.{ts,tsx}`),
@@ -415,9 +409,6 @@ export default [
     },
   },
   {
-    // The OrganisationActor owns the Memory and Eval tables, and each
-    // authorized reader verifies what it returns. Every other file reaches
-    // them through those.
     files: [
       "workers/platform/src/actors/organisation.ts",
       "workers/platform/src/actors/organisation/organisation-*.ts",
@@ -443,8 +434,6 @@ export default [
     },
   },
   {
-    // Each Actor reads its own execution records for the execution
-    // projection. Every other file reaches them through that projection.
     files: ["workers/platform/src/actors/case.ts"],
     rules: {
       "no-restricted-imports": [

@@ -1,10 +1,3 @@
-// The tables of the food-service built-in plugin (Plan 77 step 6): menus,
-// modifier groups, recipes, stations, preparation tickets, production
-// batches and stock policies, each revision as one JSON row; the "sold out
-// today" marks; the sell-outs of Plan 106: each period that a mark held, and
-// each customer who asked for a product off sale; the shop's opening
-// hours (Plan 102); and each closed shop day (Plan 110 phase 2). The core
-// schema builds them right after the merchant tables.
 export const FOOD_SERVICE_SCHEMA = `CREATE TABLE IF NOT EXISTS food_service_resource (
   merchant_id TEXT NOT NULL,
   resource_kind TEXT NOT NULL CHECK (

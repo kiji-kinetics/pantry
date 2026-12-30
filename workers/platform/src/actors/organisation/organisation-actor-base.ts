@@ -83,9 +83,6 @@ import {
   validateActionOrganisation,
 } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 
-/**
- * The Organisation actor's state, its command admission and its shared helpers (Refactor 10, step 2.6). The layers above add policy and credentials, then commerce, Code Mode and activation; `OrganisationDO` keeps the members that use its private rooms and drafts.
- */
 export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> {
   protected readonly executions = new Set<
     Promise<Result<null, ActorExportError>>
@@ -101,11 +98,6 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
     Result<OrganisationId, ActorExportError>
   > | null = null;
 
-  /**
-   * Runs one Organisation command: it admits the placement, runs `start` with
-   * the admitted scope, checks the placement again and tracks the execution for
-   * the export barrier (Refactor 10, step 2.6).
-   */
   protected command<Outcome extends Result<unknown, { readonly code: string }>>(
     organisationId: OrganisationId,
     start: (scope: OrganisationExecutionScope) => Promise<Outcome>,
@@ -176,7 +168,6 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
     });
   }
 
-  /** One Jev relevance check of the composer (Plan 87 section 3A). */
   protected async admittedCheckScreenRelevance(
     input: ScreenRelevanceCheckInput,
     scope: OrganisationExecutionScope,
@@ -205,7 +196,6 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
     });
   }
 
-  /** The person's choice for a hint or a question that they saw. */
   protected async admittedDecideScreenRelevance(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -673,7 +663,6 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
     return input;
   }
 
-  /** What this Organisation gives to a module of a product area. */
   protected readonly moduleHost: OrganisationModuleHost = (() => {
     const actor = this;
     return {
@@ -688,10 +677,6 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
     };
   })();
 
-  /**
-   * Sets the alarm from the Organisation's stored work, and a move of the
-   * mail switch to a new TypeSafe key that waits (Plan 88).
-   */
   protected rearm(): Promise<number | null> {
     const sql = this.ctx.storage.sql;
     return rearmActorAlarm(this.ctx.storage, [

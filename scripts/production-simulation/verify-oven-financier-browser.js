@@ -32,10 +32,6 @@ async function ovenFinancierBrowser() {
   if (canonicalJson(compiled.value) !== canonicalJson(input.scenario))
     throw new Error("Browser and headless recipe compilation differ");
   const api = window.productionRunPreview;
-  // A route that another engine build authored names that build, its
-  // runtime and its model. The engine of this Portal defines the same cell
-  // again, and the route runs as the present definition does (Refactor 16,
-  // step 8).
   const earlierRoute = {
     route: "oven-rack",
     executionBundleId: "0".repeat(64),
@@ -84,8 +80,6 @@ async function ovenFinancierBrowser() {
     throw new Error("The engine must define the earlier cell as its own");
   const reboundState = await rebound.value.request({ kind: "state" });
   rebound.value.terminate();
-  // The route keeps its own source revision, in its sources and in each
-  // workflow. Each other part of the scenario is that of the present route.
   const withoutRevision = ({ sources, workflows, ...rest }) => ({
     ...rest,
     workflows: workflows.map(({ revision: _revision, ...flow }) => flow),

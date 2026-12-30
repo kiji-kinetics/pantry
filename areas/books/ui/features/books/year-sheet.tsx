@@ -24,24 +24,12 @@ import { accountName } from "./entry-draft";
 import { readBooksYear } from "./requests";
 import { amountColumn, sheetColumn } from "./sheet-columns";
 
-/*
- * The Year sheet of the Books workbook (Plan 113 phase 2): the statements of
- * the business year that the year switch shows, as the books are now. The
- * close of the year is on the Close sheet (year-close.tsx), and the next tax
- * dates are in the toolbar (tax-dates.tsx).
- */
-
 type Equity = LedgerStatements["equity"][number];
 
-/**
- * The row of the rule table on a date, with its name and its sources. A
- * date after the last row of the key shows the newest row.
- */
 export function RuleSource(
   props: Readonly<{
     ruleKey: string;
     date: string;
-    /** Only the sources: the box of a form already names what the row is. */
     sourcesOnly?: boolean;
   }>,
 ): React.ReactNode {
@@ -65,11 +53,9 @@ type YearProps = Readonly<{
   organisationId: string;
   view: SetUpBooks;
   month: string;
-  /** Counts the changes of the books, from the room and from this page. */
   changes: number;
 }>;
 
-/** The business year of the shown month, with its read and its words. */
 export function useBooksYear(props: YearProps) {
   const { organisationId } = props;
   const messages = useMessages(BOOKS_MESSAGES);
@@ -84,7 +70,6 @@ export function useBooksYear(props: YearProps) {
 
 type BooksMessages = ReturnType<typeof useBooksYear>["messages"];
 
-/** "Open", or when and by whom the year closed. */
 export function yearStateWords(
   messages: BooksMessages,
   year: BooksYearView["year"],
@@ -105,7 +90,6 @@ export function YearSheet(
     organisationId: string;
     view: SetUpBooks;
     month: string;
-    /** Counts the changes of the books, from the room and from this page. */
     changes: number;
   }>,
 ): React.ReactNode {
@@ -153,14 +137,9 @@ export function YearSheet(
   );
 }
 
-/**
- * One statement as a read-only grid. A row sits at its depth, a total is
- * bold, and a line of zero does not show; a heading always shows.
- */
 function StatementGrid(
   props: Readonly<{
     view: SetUpBooks;
-    /** The statement of the grid, in the keys of its cells. */
     statement: "balance-sheet" | "income-statement";
     title: string;
     lines: readonly LedgerStatementLine[];
@@ -214,7 +193,6 @@ function StatementGrid(
   );
 }
 
-/** The changes of each equity account of a company in the year. */
 function EquityGrid(
   props: Readonly<{ view: SetUpBooks; rows: readonly Equity[] }>,
 ): React.ReactNode {

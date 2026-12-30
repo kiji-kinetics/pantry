@@ -38,11 +38,6 @@ export async function readJsonBody(request: Request): Promise<JsonBodyResult> {
   }
 }
 
-/**
- * The fields that a write body never names: the server gives the version and
- * the time, the header gives the key, and the merchant's owner and the
- * action nonce are not part of a command (Plan 80 step 2).
- */
 export const SERVER_COMMAND_FIELDS = [
   "schemaVersion",
   "organisationId",

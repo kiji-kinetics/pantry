@@ -15,23 +15,19 @@ import {
   type RequestableEntityTypeRead,
 } from "../authorization/requestable-capabilities";
 
-/**
- * What an agent turn asked a person to allow. It holds no model text: only
- * the capabilities, the record-type reads, where it was asked and the
- * requester. An owner or admin decides it in the Portal. An allowed Slack
- * request continues in a new turn of the same thread; an allowed Portal chat
- * request lets the paused chat run its step again.
- */
-type AgentPermissionRequestStatus = "pending" | "allowed" | "denied";
+type AgentPermissionRequestStatus =
+  | Readonly<{ status: "pending" }>
+  | Readonly<{
+      status: "allowed" | "denied";
+      decidedByUserId: string;
+      decidedAt: number;
+      releasedAt: number | null;
+    }>;
 
 export type AgentPermissionRequesterRole =
-  | "owner"
-  | "admin"
-  | "operator"
-  | "viewer";
+  "owner" | "admin" | "operator" | "viewer";
 
-export type AgentPermissionRequest = Readonly<{
-  organisationId: string;
+type AgentPermissionRequestFacts = Readonly<{
   requestId: string;
   caseId: string;
   origin: AgentPermissionOrigin;
@@ -40,20 +36,16 @@ export type AgentPermissionRequest = Readonly<{
   requesterPersonId: string;
   requesterUserId: string | null;
   requesterRole: AgentPermissionRequesterRole;
-  /** The authority of the asking turn; an allow is checked against it. */
   requestAuthority: RequestAuthority;
   capabilityIds: readonly RequestableCapability[];
-  /** Record types that the requester's role must be able to read. */
   entityTypeReads: readonly RequestableEntityTypeRead[];
-  status: AgentPermissionRequestStatus;
-  decidedByUserId: string | null;
   createdAt: number;
-  decidedAt: number | null;
-  /** When the decision reached the asking turn; null while it waits. */
-  releasedAt: number | null;
 }>;
 
-/** Where an agent turn asked. */
+export type AgentPermissionRequest = AgentPermissionRequestFacts &
+  Readonly<{ organisationId: string }> &
+  AgentPermissionRequestStatus;
+
 type AgentPermissionOrigin =
   | Readonly<{
       kind: "slack_thread";
@@ -64,7 +56,6 @@ type AgentPermissionOrigin =
     }>
   | Readonly<{ kind: "portal_chat" }>;
 
-/** A request older than this can no longer be decided. */
 export const AGENT_PERMISSION_REQUEST_LIFETIME_MS = 7 * 24 * 60 * 60_000;
 
 type StoreError = Readonly<{ code: "agent_permission_store_failed" }>;
@@ -97,19 +88,9 @@ function fenceBindings(
   ];
 }
 
-type AgentPermissionRequestInsert = Omit<
-  AgentPermissionRequest,
-  "organisationId" | "status" | "decidedByUserId" | "decidedAt" | "releasedAt"
->;
-
-/**
- * Store a new request. A Case holds one request that waits: another pending
- * request of the same Case answers `case_busy`. The same request again answers
- * with the stored row.
- */
 export async function insertAgentPermissionRequest(
   scope: OrganisationExecutionScope,
-  request: AgentPermissionRequestInsert,
+  request: AgentPermissionRequestFacts,
 ): Promise<
   Result<
     Readonly<{ kind: "stored" | "case_busy"; request: AgentPermissionRequest }>,
@@ -181,7 +162,6 @@ export async function insertAgentPermissionRequest(
   }
 }
 
-/** The request that one Session's turns made and that waits for a person. */
 export async function readPendingSessionPermissionRequest(
   db: OrganisationDatabase | OrganisationDatabaseSession,
   organisationId: string,
@@ -213,10 +193,6 @@ export async function readAgentPermissionRequest(
   return parseAgentPermissionRequest(row);
 }
 
-/**
- * The requests that wait and may still be decided, newest first, with the
- * requester's display name. A requester filter keeps one person's requests.
- */
 export async function listPendingAgentPermissionRequests(
   db: OrganisationDatabase | OrganisationDatabaseSession,
   input: Readonly<{
@@ -267,10 +243,6 @@ export async function listPendingAgentPermissionRequests(
   return pending;
 }
 
-/**
- * Record a person's decision. Only a pending request changes; the stored row
- * is returned either way, so the caller sees the first decision.
- */
 export async function decideAgentPermissionRequest(
   scope: OrganisationExecutionScope,
   input: Readonly<{
@@ -311,7 +283,6 @@ export async function decideAgentPermissionRequest(
   }
 }
 
-/** Record that a decision reached the asking turn. */
 export async function markAgentPermissionRequestReleased(
   scope: OrganisationExecutionScope,
   requestId: string,
@@ -327,10 +298,6 @@ export async function markAgentPermissionRequestReleased(
     .run();
 }
 
-/**
- * Slack decisions that did not reach their thread yet, oldest first. Only
- * requests that may still be decided are kept.
- */
 export async function listHeldAgentPermissionDecisions(
   db: OrganisationDatabase,
   organisationId: string,
@@ -343,7 +310,7 @@ export async function listHeldAgentPermissionDecisions(
          AND status != 'pending' AND released_at IS NULL AND created_at >= ?
        ORDER BY decided_at LIMIT 20`,
     )
-    .bind(organisationId, now - AGENT_PERMISSION_REQUEST_LIFETIME_MS)
+    .bind(organisationId, now - 2 * AGENT_PERMISSION_REQUEST_LIFETIME_MS)
     .all();
   const held: AgentPermissionRequest[] = [];
   for (const row of rows.results ?? []) {
@@ -369,11 +336,7 @@ function parseAgentPermissionRequest(
     typeof row.requestAuthorityJson !== "string" ||
     typeof row.capabilityIdsJson !== "string" ||
     typeof row.entityTypeReadsJson !== "string" ||
-    !isRequestStatus(row.status) ||
-    (row.decidedByUserId !== null && typeof row.decidedByUserId !== "string") ||
-    !isNonNegativeInteger(row.createdAt) ||
-    (row.decidedAt !== null && !isNonNegativeInteger(row.decidedAt)) ||
-    (row.releasedAt !== null && !isNonNegativeInteger(row.releasedAt))
+    !isNonNegativeInteger(row.createdAt)
   )
     return null;
   const capabilityIds = parseList(
@@ -393,8 +356,10 @@ function parseAgentPermissionRequest(
   const requestAuthority = parseRequestAuthorityJson(row.requestAuthorityJson);
   if (requestAuthority === null) return null;
   const origin = parseOrigin(row);
-  if (origin === null) return null;
+  const status = parseStatus(row);
+  if (origin === null || status === null) return null;
   return {
+    ...status,
     organisationId: row.organisationId,
     requestId: row.requestId,
     origin,
@@ -407,11 +372,7 @@ function parseAgentPermissionRequest(
     requestAuthority,
     capabilityIds,
     entityTypeReads,
-    status: row.status,
-    decidedByUserId: row.decidedByUserId,
     createdAt: row.createdAt,
-    decidedAt: row.decidedAt,
-    releasedAt: row.releasedAt,
   };
 }
 
@@ -491,8 +452,17 @@ export function isRequesterRole(
   );
 }
 
-function isRequestStatus(
-  value: unknown,
-): value is AgentPermissionRequestStatus {
-  return value === "pending" || value === "allowed" || value === "denied";
+function parseStatus({
+  status,
+  decidedByUserId,
+  decidedAt,
+  releasedAt,
+}: Readonly<Record<string, unknown>>): AgentPermissionRequestStatus | null {
+  if (status === "pending") return { status };
+  return (status === "allowed" || status === "denied") &&
+    typeof decidedByUserId === "string" &&
+    isNonNegativeInteger(decidedAt) &&
+    (releasedAt === null || isNonNegativeInteger(releasedAt))
+    ? { status, decidedByUserId, decidedAt, releasedAt }
+    : null;
 }

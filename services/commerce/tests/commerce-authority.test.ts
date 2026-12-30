@@ -564,7 +564,6 @@ it("attaches frozen tracking through the ordinary mutation, receipt, and deliver
         receipt: { commandKind: "attach_fulfillment_tracking" },
       },
     });
-    // An approval of the shipment before the attachment is stale.
     expect(
       await client.attachFulfillmentTracking({
         ...clientInput(command),
@@ -942,13 +941,11 @@ it("retires a rejected delivery and replays its settlement on later acknowledgem
       deliveryId,
       acknowledgedAt: NOW,
     });
-    // Retired: the delivery never resurfaces as pending.
     const after = fixture.authority.pendingDeliveries("merchant_demo");
     expect(after).toHaveLength(before.length - 1);
     expect(after.some((delivery) => delivery.deliveryId === deliveryId)).toBe(
       false,
     );
-    // Replays settle to the recorded outcome, however the retry is phrased.
     expect(fixture.authority.acknowledgeDelivery(rejectCommand)).toMatchObject({
       outcome: "already_rejected",
       deliveryId,

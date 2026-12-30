@@ -1,11 +1,3 @@
-// The summary of one shop day (Plan 110 phase 2): the sales of each channel
-// and tax rate, the charges, the tenders, the refunds, the cash, the
-// disputes and the captures with no order of the window, and the records
-// that the day cannot post by itself. A sale belongs to the day of its
-// capture. An order counts when every captured payment of it falls in the
-// window; any other order is an exception and adds nothing. An order that
-// ships out of Japan is an export sale (輸出免税). Every sum is an integer in
-// minor units. The read writes nothing.
 import {
   orderChannelOf,
   type CommerceOrderChannel,
@@ -94,7 +86,6 @@ type RefundKey = TenderKey &
     ratePercent: CommerceShopDayRatePercent | null;
   }>;
 
-/** Sums of money under a key, kept in the order of the first key. */
 class Totals<Key extends object> {
   readonly #rows = new Map<string, { key: Key; amount: number; tax: number }>();
 
@@ -106,7 +97,6 @@ class Totals<Key extends object> {
     this.#rows.set(id, row);
   }
 
-  /** The rows sorted by their key, so that the same day gives the same summary. */
   rows(): readonly Readonly<{ key: Key; amount: number; tax: number }>[] {
     return [...this.#rows.entries()]
       .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
@@ -114,7 +104,6 @@ class Totals<Key extends object> {
   }
 }
 
-/** The order's part of the day, or the exception that keeps it out. */
 type OrderDay =
   | Readonly<{
       kind: "counted";
@@ -182,8 +171,6 @@ export function shopDaySummary(
       except("currency_mismatch", refund.orderId, refund.amountMinor);
       continue;
     }
-    // A payment refunded before the refund kept its capture time, with no
-    // cash tender to date it, shows up on the day of its refund.
     if (
       captureTime(database, merchantId, payment) === undefined &&
       !undatedPayments.has(payment.id)
@@ -259,11 +246,6 @@ export function shopDaySummary(
   };
 }
 
-/**
- * The orders with a payment captured in the window, each with those
- * payments. A payment refunded before Plan 110 phase 2 has no capture time;
- * the time that staff recorded its cash or bank transfer stands in.
- */
 function paymentsOfTheDay(
   database: CommerceDatabase,
   merchantId: string,
@@ -326,8 +308,6 @@ function orderDay(
   }
   const channel = orderChannelOf(order.origin.kind);
   const taxIncluded = order.totals.taxIncluded === true;
-  // An export line has no consumption tax: its tax is the foreign tax, which
-  // the order gives back apart as `foreign_tax`.
   const exported = shipsAbroad(database, merchantId, order);
   const sales: { key: SalesKey; amount: number; tax: number }[] = [];
   let total = 0;
@@ -355,8 +335,6 @@ function orderDay(
   }
   const charges: { key: ChargeKey; amount: number; tax: number }[] = [];
   const { totals } = order;
-  // The totals give no tax of each charge. Only shipping is taxed, so the
-  // order's tax beyond its lines is the tax of its shipping.
   const shipping = totals.shipping.amountMinor;
   const shippingTax =
     shipping > 0 ? Math.max(0, totals.tax.amountMinor - lineTax) : 0;
@@ -387,10 +365,6 @@ function orderDay(
   return { kind: "counted", sales, charges, tenders };
 }
 
-/**
- * Whether the order ships out of Japan: the shipping quote of its checkout
- * (the `japan_export` plugin) has a destination that is not `JP`.
- */
 function shipsAbroad(
   database: CommerceDatabase,
   merchantId: string,
@@ -423,7 +397,6 @@ function lineRatePercent(
   );
 }
 
-/** The one rate of an order's lines; null when they have several or one is unknown. */
 function orderRatePercent(
   order: CommerceOrderV1,
 ): CommerceShopDayRatePercent | null {
@@ -437,12 +410,6 @@ function orderRatePercent(
 
 const CASH: TenderKey = { tender: "cash", provider: null, method: null };
 
-/**
- * How a payment came in: the cash or bank transfer that staff recorded, a
- * gift card or store credit, or the provider of the captured payment
- * attempt of the order's checkout. A Square Point of Sale handoff is the
- * provider `square_pos`. Undefined when none of them holds.
- */
 function paymentTender(
   database: CommerceDatabase,
   merchantId: string,
@@ -479,7 +446,6 @@ function paymentTender(
   };
 }
 
-/** The provider of an attempt's binding: `square_pos` for a Square Point of Sale handoff. */
 function attemptProvider(attempt: CheckoutPaymentAttempt): string {
   const binding = attempt.binding.paymentBinding;
   return "transport" in binding && binding.transport === "client_app_handoff"
@@ -487,10 +453,6 @@ function attemptProvider(attempt: CheckoutPaymentAttempt): string {
     : binding.provider;
 }
 
-/**
- * A row for each dispute that opened in the window and one for each that
- * was won or lost in it, with the tender of the disputed payment.
- */
 function disputesOfTheDay(
   database: CommerceDatabase,
   merchantId: string,
@@ -525,10 +487,6 @@ function disputesOfTheDay(
   return rows;
 }
 
-/**
- * A row for each capture with no order that opened in the window and one
- * for each that staff resolved in it, with the provider of its attempt.
- */
 function unplacedCapturesOfTheDay(
   database: CommerceDatabase,
   merchantId: string,
@@ -570,11 +528,6 @@ function isCaptured(payment: CommercePaymentV1): boolean {
   );
 }
 
-/**
- * When the money of a payment arrived: its capture, which a refunded payment
- * keeps since Plan 110 phase 2, or else the time that staff recorded its
- * cash or bank transfer.
- */
 function captureTime(
   database: CommerceDatabase,
   merchantId: string,
@@ -596,20 +549,10 @@ type DayRefund = Readonly<{
   paymentId: string;
   amountMinor: number;
   currency: string;
-  /** Staff handed cash back, whatever the payment was. */
   cash: boolean;
-  /** The lines and the tax that went back; null for a cash refund alone. */
   allocation: RefundAttempt["allocation"] | null;
 }>;
 
-/**
- * The tax that a refund gives back, so that it takes back the tax of its
- * receipt (積上げ): the tax of each line that goes back whole, the part of the
- * tax of a line that goes back in part (rounded down), and the tax that the
- * refund names apart, for a price with the tax added. A refund with no
- * allocation takes the tax in its amount at the rate of its order, rounded
- * down; one with no rate takes none.
- */
 function refundTax(
   order: CommerceOrderV1,
   refund: DayRefund,
@@ -638,11 +581,6 @@ function refundTax(
   return tax;
 }
 
-/**
- * The money that went back in the window: each succeeded refund attempt,
- * and each manual cash refund that has no succeeded attempt. A manual cash
- * refund is also a refund attempt, so it counts one time, as cash.
- */
 function refundsOfTheDay(
   database: CommerceDatabase,
   merchantId: string,
@@ -693,8 +631,6 @@ function refundOfAttempt(
   };
 }
 
-// A payment, a refund attempt and a cash refund each name a live order and
-// payment: the foreign keys keep them, and the archive moves them together.
 function readOrder(
   database: CommerceDatabase,
   merchantId: string,

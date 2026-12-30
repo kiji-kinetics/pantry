@@ -1,5 +1,3 @@
-// Plan 81 slice 5: the agent proposes a new product description. The catalogue
-// keeps the old text until an owner approves the exact new text.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
@@ -102,7 +100,6 @@ it("changes a product description only after an owner approves the exact text", 
   );
   expect(executed.status, await executed.clone().text()).toBe(200);
   expect(await description()).toBe(NEW_TEXT);
-  // The agent learns that its change is applied, and says so in the thread.
   await expect
     .poll(() => slack.messages.map((message) => message.text).join("\n"), {
       timeout: 20_000,

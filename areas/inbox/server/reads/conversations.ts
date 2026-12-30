@@ -33,12 +33,9 @@ const CHANNEL_STATES = [
 const CONVERSATION = Type.Object({
   channel: oneOf(["email", "whatsapp"]),
   accountId: RECORD_ID,
-  /** The Gmail thread, or the Case of a WhatsApp chat. */
   conversationId: RECORD_ID,
-  /** The mailbox or the number is the shop's; this is the other person. */
   from: orNull(writtenText("outside", 200)),
   subject: orNull(writtenText("outside", 300)),
-  /** The start of the last WhatsApp message. */
   preview: orNull(writtenText("outside", 200)),
   state: oneOf([
     "reply_waiting",
@@ -50,17 +47,11 @@ const CONVERSATION = Type.Object({
     "closed",
   ]),
   waitsForPerson: Type.Boolean(),
-  /** The reply that the agent drafted. */
   draftId: orNull(RECORD_ID),
   since: ISO_TIME,
 });
 type Conversation = Static<typeof CONVERSATION>;
 
-/**
- * The one list of the Inbox (Plan 83), as its page shows it to this person.
- * Each mailbox and each WhatsApp number keeps its own check, so the answer
- * belongs to the person who asked.
- */
 export const inboxConversationsRead = defineRead({
   id: "inbox_conversations.read",
   title: { en: "Conversations of the Inbox", ja: "受信箱の会話" },

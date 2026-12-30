@@ -19,7 +19,6 @@ if (contour.layoutA) {
 if (contour.layoutA || contour.diagonal || contour.across) {
   contour.drop =
     (Number(new URL(location.href).searchParams.get("drop")) || 27) / 100;
-  // Run the display along the high edge. Keep 6 columns on both shelves.
   contour.inlinePrep = false;
   contour.angle = 0;
   contour.radius = 0.35;
@@ -27,7 +26,6 @@ if (contour.layoutA || contour.diagonal || contour.across) {
   if (contour.across) {
     contour.start = -2.42 + contour.doughLength;
     contour.coffeeSplit = 0.14;
-    // Keep the entrance end fixed and give the first chair room behind the coffee bar.
     const trim = 0.32;
     contour.windowLength -= trim;
     contour.windowBench.x += (trim / 2) * Math.cos(contour.windowBench.rotY);
@@ -40,7 +38,6 @@ if (contour.layoutA || contour.diagonal || contour.across) {
     contour.west = contour.start;
   }
   if (contour.stations) {
-    // Coordinates along the service run are relative to z = 0.81 m.
     contour.start = -0.02;
     contour.pieWidth = 0.85;
   }

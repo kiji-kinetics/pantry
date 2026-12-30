@@ -22,28 +22,17 @@ import type { ReportingRole } from "./scenario.ts";
 import type { RunState } from "./state.ts";
 import { elapsed, type LogicalTime, type TickDuration } from "./time.ts";
 
-/**
- * One projection of a run's accepted events, shared by headless reports and
- * portal results. It reads the run and can never change it.
- */
-
-/** Events after `after` and through `through`. Null starts with time zero. */
 export type ReportingInterval = Readonly<{
   after: LogicalTime | null;
   through: LogicalTime;
 }>;
 
-/**
- * A quantity counted where it crossed a named reporting boundary. Products
- * and units are never combined, and each role is reported apart.
- */
 export type ReportedQuantity = Readonly<{
   destination: DestinationId;
   role: ReportingRole;
   product: ProductId;
   unit: MaterialUnit;
   amount: number;
-  /** Per second of the interval. Null when the interval has no duration. */
   rate: number | null;
 }>;
 
@@ -57,7 +46,6 @@ export type OrderResult = Readonly<{
         completedAt: LogicalTime;
         leadTime: TickDuration;
       }>
-    // An unfinished order keeps its original arrival and its current age.
     | Readonly<{ kind: "open"; age: TickDuration }>
     | Readonly<{ kind: "failed"; failedAt: LogicalTime }>
   );
@@ -66,7 +54,6 @@ export type StockBalance = Readonly<{
   product: ProductId;
   unit: MaterialUnit;
   remaining: number;
-  /** Of `remaining`, the part in lots not yet released. */
   held: number;
 }>;
 
@@ -75,7 +62,6 @@ export type RunResults = Readonly<{
   reported: readonly ReportedQuantity[];
   ordersCompleted: number;
   orders: readonly OrderResult[];
-  /** Material in the factory at the run's current position. */
   stock: readonly StockBalance[];
   resources: readonly ResourceUsage[];
   storageHistory: StorageHistoryView;
@@ -92,20 +78,14 @@ export type ResourceInterval = Readonly<{
   ongoing: boolean;
 }>;
 
-/** Capacity-time uses unit-seconds. Travel, handling and changeover are subsets of occupied time. */
 export type ResourceUsage = Readonly<{
   resource: ResourceId;
   capacity: number;
   capacityUnitSeconds: number;
   occupiedUnitSeconds: number;
-  /**
-   * Always 0: no claim reserves capacity before its task runs. The key stays
-   * because the Portal reads this view from older execution bundles too.
-   */
   reservedUnitSeconds: number;
   heldUnitSeconds: number;
   unallocatedUnitSeconds: number;
-  /** Admission withholding can overlap running claims. It is reported separately. */
   withheldUnitSeconds: number;
   travelUnitSeconds: number;
   handlingUnitSeconds: number;
@@ -242,7 +222,6 @@ function compareWithholding(
   return left.start - right.start;
 }
 
-/** Union overlapping admission intervals. They do not interrupt active work. */
 function withheldSeconds(
   run: RunState,
   resource: ResourceId,
@@ -266,7 +245,6 @@ function withheldSeconds(
   return duration / 1_000_000;
 }
 
-/** Integrate accepted resource transitions, clipped at the committed cursor. */
 export function resourceUsage(
   run: RunState,
   interval: ReportingInterval,

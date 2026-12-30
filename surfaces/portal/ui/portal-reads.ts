@@ -89,10 +89,6 @@ export async function loadPortalOrganisations(
   return Promise.all(memberships.map(loadPortalOrganisation));
 }
 
-/**
- * The Organisations of the switcher. The shell already reads `current`, so
- * only the other Organisations are read here, all at the same time.
- */
 export async function loadOrganisationChoices(
   memberships: readonly Membership[],
   current: Readonly<{
@@ -166,10 +162,6 @@ export async function fetchOrganisationSnapshot(
   );
 }
 
-/**
- * The shell's read of the Organisation. The page under the shell reads the
- * same record when it mounts, so the shell offers it its response one time.
- */
 export async function fetchShellOrganisationSnapshot(
   organisationId: string,
 ): Promise<OrganisationSnapshot> {
@@ -242,7 +234,6 @@ export async function fetchSlackDestinations(
   );
 }
 
-/** Binds the setup's Slack channel to this Organisation unless it is bound. */
 export async function bindSetupChannel(
   organisationId: string,
   cueTarget: SetupSelection["cueTarget"],
@@ -624,13 +615,6 @@ export async function fetchReadiness(
   return parseReadiness(raw.assessment);
 }
 
-/**
- * How the commerce page reads and writes price allowances.
- *
- * Writes need the CSRF token the control routes require; without it the
- * section still reads, and shows the band a proposed change would be judged
- * against rather than nothing at all.
- */
 export function offerPriceAllowanceInteraction(
   canConfigure: boolean,
 ): OfferPriceAllowanceInteraction {
@@ -650,7 +634,6 @@ export async function emitOnboardingStageViewed(
 ): Promise<void> {
   const csrf = readCookie("pantry_csrf");
   if (csrf === null) return;
-  // A view event: an answer, a refusal and a lost connection all end it.
   await controlSignal(
     `/v1/control/organisations/${encodeURIComponent(organisationId)}/onboarding/stage-viewed`,
     { stage },

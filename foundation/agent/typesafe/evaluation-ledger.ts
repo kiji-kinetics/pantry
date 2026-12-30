@@ -21,13 +21,8 @@ import {
   organisationPlan,
 } from "@kiji-kinetics/tenancy/plans";
 
-/**
- * Plan 88 D3: $1.00 of TypeSafe cost on Pantry's key each UTC month. The plan
- * catalog holds the number (Plan 95).
- */
 export const JEV_MONTHLY_ALLOWANCE_MICROUSD =
   organisationPlan(DEFAULT_PLAN_ID).freeJevUseMicrousd;
-/** Plan 88 D8: at most 5 Pantry-funded Jev requests a second for each Organisation. */
 const JEV_REQUESTS_PER_SECOND = 5;
 
 export type TypeSafeUsageLimits = Readonly<{
@@ -115,14 +110,6 @@ export type TypeSafeUsageError = Readonly<{
     | "store_invalid";
 }>;
 
-/**
- * Paid use above the free use of the month (Plan 88 section 4, Plan 95
- * step 6). The Jev features of the integrations area give it, and the Worker
- * registers it; the ledger keeps no paid-use row. It admits one Pantry-funded
- * call that the free use does not cover, or says why the call does not run.
- * `commit` stores what the admission holds; the ledger calls it in the
- * transaction of the reservation, after its own checks pass.
- */
 export type TypeSafePaidUse = (
   sql: SqlStorage,
   call: Readonly<{
@@ -195,7 +182,6 @@ type ConnectionDependency =
   | Readonly<{ kind: "unavailable"; funding?: never }>
   | Readonly<{ kind: "pinned"; funding: TypeSafeAuthority }>;
 
-/** All operations run synchronously inside the owning Actor's transaction. */
 export function reserveTypeSafeEvaluation(
   sql: SqlStorage,
   input: TypeSafeReservation,
@@ -241,7 +227,6 @@ export function reserveTypeSafeEvaluation(
         limits.reservationMicrousd >
       JEV_MONTHLY_ALLOWANCE_MICROUSD
     ) {
-      // Above the free use only paid use admits a call (Plan 88 section 4).
       const admitted = typeSafePaidUse.use()(sql, {
         organisationId: input.organisationId,
         purpose: input.purpose,
@@ -401,11 +386,6 @@ export function settleTypeSafeEvaluation(
   };
 }
 
-/**
- * Ends a reservation that TypeSafe did not run, such as a call that it
- * refused with 429. The call counts no use, and the same evaluation can be
- * reserved again.
- */
 export function releaseTypeSafeEvaluation(
   sql: SqlStorage,
   key: TypeSafeEvaluationKey,
@@ -580,7 +560,6 @@ function parseConnectionDependency(
   funding: unknown,
   revision: unknown,
 ): ConnectionDependency {
-  // Rows from before Plan 88 have no funding: an unpinned row, or the Organisation's key.
   if (funding === null && revision === null) return { kind: "unavailable" };
   const pinned = typeSafeAuthorityFromStored(
     funding ?? "organisation_byo",

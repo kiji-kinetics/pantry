@@ -1,10 +1,3 @@
-// The option groups of a café menu publication (Plan 108 phases 2 and 3).
-// The draft is the source of the groups: a publication writes a group
-// revision only when the draft differs from the latest Commerce revision
-// (D3), and each entry pins the groups that its item links. A draft without
-// options keeps the live options. The import (D4) is the other direction:
-// the groups that the live menu pins come into a draft that has no options
-// yet, and a draft of phase 2 gets the stock effect of its options one time.
 import type {
   CommerceStockSnapshot,
   CreateModifierGroupRevisionCommand,
@@ -26,11 +19,6 @@ type GroupRevision =
 type PublishedMenu =
   CommerceStockSnapshot["foodService"]["resources"]["menus"][number];
 type NameTranslation = Readonly<{ language: MenuLanguage; name: string }>;
-/**
- * What the import reads: the food service resources and the catalog's
- * offers and variants. A stock snapshot has them, and so do the light
- * catalog and food service reads, which hold no order history.
- */
 type CafeMenuOptionSource = Readonly<{
   foodService: Pick<CommerceStockSnapshot["foodService"], "resources">;
   commerce: Readonly<{
@@ -42,45 +30,32 @@ type CafeMenuOptionSource = Readonly<{
 }>;
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
-/**
- * One group revision that a publication writes before the menu: a new
- * revision of the latest one, or a new group when `expectedRevision` is null.
- */
 export type CafeModifierGroupWrite = Readonly<{
   modifierGroupRevision: GroupInput;
   expectedRevision: number | null;
 }>;
 
-/** A stock item that an option's stock effect can name, in its base unit. */
 export type MenuStockItem = Readonly<{
   id: string;
   name: string;
   unit: MenuOptionStockChange["quantity"]["unit"];
 }>;
 
-/** A changed or new option price of a written group. */
 export type CafeOptionPriceChange = Readonly<{
   groupId: string;
   optionId: string;
   group: string;
   option: string;
-  /** Null for a new option. */
   before: Money | null;
   after: Money;
 }>;
 
 export type CafeMenuOptionPlan = Readonly<{
   writes: readonly CafeModifierGroupWrite[];
-  /** The revision that each entry pins, by group; a group with no name or option has none. */
   pins: ReadonlyMap<string, number>;
   priceChanges: readonly CafeOptionPriceChange[];
 }>;
 
-/**
- * The translation of a field that a buyer may read: it translates the
- * source text as it is now (Plan 103 D6). An old translation stays in the
- * draft, and a buyer reads the source text.
- */
 export function currentTranslation<Field extends string>(
   source: string,
   translations: MenuTranslations<Field> | undefined,
@@ -98,15 +73,6 @@ export function currentTranslation<Field extends string>(
   return text.length > 0 ? text : undefined;
 }
 
-/**
- * The group writes and the pins of a draft that holds options. Each group
- * that an item links, with a name and at least one named option, is compared
- * with its latest Commerce revision: the name, the limits, the options in
- * order, their stock effects and the current translations in the menu's
- * languages. An option publishes its stock effect; an option without one in
- * the draft keeps the adjustments of the same option in the latest revision
- * (D8).
- */
 export function planCafeMenuOptions(
   draft: MenuDraftSnapshot,
   stock: CommerceStockSnapshot,
@@ -150,10 +116,6 @@ export function planCafeMenuOptions(
   return { writes, pins, priceChanges };
 }
 
-/**
- * Whether a Commerce revision holds the group input: the same name, limits,
- * options and stock adjustments, and the same translations in `languages`.
- */
 export function sameModifierGroup(
   input: GroupInput,
   revision: GroupRevision,
@@ -181,12 +143,6 @@ export function sameModifierGroup(
   );
 }
 
-/**
- * The names of the options of the written groups whose stock effect names an
- * item that the shop no longer has, an inactive item, or another unit than
- * the item's base unit. Commerce refuses such a group; the executor checks
- * this before any write, so a publication then writes nothing.
- */
 export function invalidOptionStock(
   writes: readonly CafeModifierGroupWrite[],
   stock: Pick<CommerceStockSnapshot, "commerce">,
@@ -212,7 +168,6 @@ export function invalidOptionStock(
   return names;
 }
 
-/** The shop's active stock items, for the Items sheet and Sous Chef. */
 export function menuStockItems(
   items: CommerceStockSnapshot["commerce"]["resources"]["inventoryItems"],
 ): readonly MenuStockItem[] {
@@ -221,7 +176,6 @@ export function menuStockItems(
   );
 }
 
-/** The latest revision of a group in the stock snapshot. */
 export function latestGroupRevision(
   stock: CommerceStockSnapshot,
   modifierGroupId: string,
@@ -233,12 +187,6 @@ export function latestGroupRevision(
   return latest;
 }
 
-/**
- * The groups that the live menu pins, at the pinned revisions, and the
- * groups of each live entry, for the import of D4; and the stock effect of
- * each option in the latest revision of each group, for the one-time stock
- * fill. No groups when the shop has no live menu or the menu pins none.
- */
 export function liveMenuOptionImport(
   stock: CafeMenuOptionSource,
   published: PublishedMenu | undefined,
@@ -283,7 +231,6 @@ export function liveMenuOptionImport(
   return { groups: [...groups.values()], links, latestStock };
 }
 
-/** The stock effect of each option in the latest revision of each group. */
 function latestOptionStock(
   revisions: readonly GroupRevision[],
 ): MenuOptionImport["latestStock"] {
@@ -302,7 +249,6 @@ function latestOptionStock(
   );
 }
 
-/** Commerce adjustments as draft stock changes, in Commerce's key order. */
 function draftStock(adjustments: readonly Adjustment[]): readonly MenuOptionStockChange[] {
   return adjustments.map((adjustment) => ({
     kind: adjustment.kind,
@@ -315,10 +261,6 @@ function draftStock(adjustments: readonly Adjustment[]): readonly MenuOptionStoc
   }));
 }
 
-/**
- * The same adjustments in the same order: the kind, the item and the
- * quantity by value and unit, so 210 ml and 210.0 ml are equal.
- */
 function sameAdjustments(first: readonly Adjustment[], second: readonly Adjustment[]): boolean {
   return (
     first.length === second.length &&
@@ -336,7 +278,6 @@ function sameAdjustments(first: readonly Adjustment[], second: readonly Adjustme
   );
 }
 
-/** "Oat milk: ¥100 → ¥120", or "Soy milk: ¥80 (new)" for a new option. */
 export function priceChangeText(change: CafeOptionPriceChange): string {
   const after = moneyText(change.after);
   return change.before === null
@@ -354,11 +295,6 @@ function moneyText(money: Money): string {
   }
 }
 
-/**
- * The Commerce input of a draft group, or null for a group with no name or
- * no named option. The maximum is at most the number of options, and the
- * minimum at most the maximum.
- */
 function groupInput(
   group: MenuOptionGroup,
   latest: GroupRevision | undefined,
@@ -404,7 +340,6 @@ function names(
   });
 }
 
-/** The same name in each of `languages`; another language does not count. */
 function sameNames(
   first: readonly Readonly<{ language: string; name: string }>[] | undefined,
   second: readonly Readonly<{ language: string; name: string }>[] | undefined,

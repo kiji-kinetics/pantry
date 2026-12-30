@@ -18,7 +18,6 @@ export const DAIRY = "corner-dairy";
 
 export const T_NUMBER = "T1234567890123";
 
-/** A bill on account with no file. The answer is the id of its entry. */
 async function bill(
   owner: Member,
   supplierId: string,
@@ -48,10 +47,6 @@ async function bill(
   return entryId(posted.body);
 }
 
-/**
- * The mill and the dairy, and the pack terms of an ingredient in stock that
- * name the mill. The answer is the name of the ingredient.
- */
 async function openSuppliers(
   owner: Member,
   organisationPath: string,
@@ -66,7 +61,6 @@ async function openSuppliers(
   );
   if (ingredient === undefined) throw new Error("No ingredient has a lot");
   done(await operate(owner, owner, "purchasing.activate", {}));
-  // The name gives each supplier its id: MILL and DAIRY.
   for (const displayName of ["Takanashi Mill", "Corner Dairy"])
     done(
       await operate(owner, owner, "supplier.create", {
@@ -105,7 +99,6 @@ async function openSuppliers(
   return ingredient.name;
 }
 
-/** The month that ended, and the month before it, which starts the year. */
 export function booksMonths(): Readonly<{
   ended: string;
   year: string;
@@ -114,10 +107,6 @@ export function booksMonths(): Readonly<{
   return { ended, year: previousMonth(ended) };
 }
 
-/**
- * The books of a company, whose business year starts with the month before
- * last. The shop owes two suppliers, and a receipt waits.
- */
 export async function openBooks(
   fixture: MemoryFixture,
 ): Promise<Readonly<{ ingredient: string; documentId: string }>> {
@@ -136,8 +125,6 @@ export async function openBooks(
   });
   expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-  // Two suppliers. The mill has a T-number and sells an ingredient that is
-  // in stock with no bill. Of the three bills, the shop pays the first.
   const ingredient = await openSuppliers(owner, fixture.paths.organisation);
   const paidBill = await bill(owner, MILL, `${year}-20`, 12_000);
   await bill(owner, MILL, `${ended}-05`, 43_200);
@@ -157,7 +144,6 @@ export async function openBooks(
     crypto.randomUUID(),
   );
   expect(paid.status, JSON.stringify(paid.body)).toBe(200);
-  // A small photo of a receipt waits in the month that ended.
   const added = await addReceipt(
     fixture,
     admin,

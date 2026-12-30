@@ -1,4 +1,3 @@
-/* The staff order queue: the orders to make and the ready orders as tickets. Colors come from the portal theme tokens. */
 .order-queue {
   display: grid;
   gap: 28px;
@@ -47,8 +46,6 @@
   color: var(--ink-2);
 }
 
-/* As many tickets in a row as the page holds; a ticket is as tall as the
-   tallest one of its row. */
 .order-queue ul.order-queue-tickets {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
@@ -87,7 +84,6 @@
   font-size: 14px;
 }
 
-/* The items to mark keep the width of a list that a person reads. */
 .order-queue-sold-out {
   max-inline-size: 860px;
 }

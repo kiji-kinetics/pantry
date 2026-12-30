@@ -14,7 +14,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { chatText } from "./chat-messages";
 
-/** The text of a setup change card and of the answers to its actions. */
 export const CONFIGURATION_MESSAGES = defineMessages({
   en: {
     changeToConfirm: "Change to confirm",
@@ -40,6 +39,10 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "The setup changed after this card was written. Ask the agent to set it up again.",
       stockUnknown:
         "Pantry does not know yet if the stock changed. Try again: the bake counts one time.",
+      booksUnknown:
+        "Pantry does not know yet if the books changed. Try again: the change counts one time.",
+      shopUnknown:
+        "Pantry does not know yet if the shop changed. Try again: the change counts one time.",
       stockRefused:
         "Commerce refused the stock change. Nothing changed. Look at the product on the Bakes page.",
       proposalActive:
@@ -57,6 +60,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "This entry was reversed after this card was written. Nothing changed. See it on the Books page.",
       shopDayChanged:
         "A sale or a refund came in after this card was written. Nothing closed. Ask the agent to read the day again, and count again.",
+      shopNotConnected:
+        "The shop is not connected to Kiji Checkout, so this change ended. Connect it, and ask the agent again.",
       dayAlreadyClosed: "The shop closed this day already. Nothing changed.",
       failed: "Pantry could not make this change. Nothing changed. Try again.",
     },
@@ -86,6 +91,10 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "このカードを作った後に設定が変わりました。エージェントにもう一度設定を頼んでください。",
       stockUnknown:
         "在庫が変わったかどうか、Pantry ではまだ分かりません。もう一度お試しください。焼成は1回だけ数えます。",
+      booksUnknown:
+        "帳簿が変わったかどうか、Pantry ではまだ分かりません。もう一度お試しください。変更は1回だけ反映されます。",
+      shopUnknown:
+        "お店の設定が変わったかどうか、Pantry ではまだ分かりません。もう一度お試しください。変更は1回だけ反映されます。",
       stockRefused:
         "販売システムが在庫の変更を拒否しました。何も変わっていません。焼成ページで商品を確認してください。",
       proposalActive:
@@ -103,6 +112,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "このカードを作った後に、この仕訳は取り消されました。何も変わっていません。帳簿ページで確認してください。",
       shopDayChanged:
         "このカードを作った後に売上か返金が入りました。閉店処理はしていません。エージェントにもう一度この日を読み込むよう頼み、もう一度数えてください。",
+      shopNotConnected:
+        "お店が Kiji Checkout につながっていないため、この変更を終了しました。つなぎ直してから、エージェントにもう一度頼んでください。",
       dayAlreadyClosed:
         "この日はすでに閉店処理済みです。何も変わっていません。",
       failed:
@@ -161,10 +172,6 @@ function configurationRefusalText(code: unknown): string {
   );
 }
 
-/**
- * The reason of a card that settled with a refusal, or null for a code with
- * no sentence of its own: the card then shows only "Not changed".
- */
 export function settledRefusalText(code: string | null): string | null {
   return knownRefusalText(code);
 }
@@ -181,6 +188,10 @@ function knownRefusalText(code: unknown): string | null {
       return text.stale;
     case "bake_stock_unavailable":
       return text.stockUnknown;
+    case "books_unavailable":
+      return text.booksUnknown;
+    case "commerce_unavailable":
+      return text.shopUnknown;
     case "bake_stock_refused":
       return text.stockRefused;
     case "bake_proposal_active":
@@ -199,6 +210,8 @@ function knownRefusalText(code: unknown): string | null {
       return text.entryAlreadyReversed;
     case "shop_day_changed":
       return text.shopDayChanged;
+    case "commerce_not_connected":
+      return text.shopNotConnected;
     case "day_already_closed":
       return text.dayAlreadyClosed;
     default:

@@ -59,8 +59,6 @@ type RackLayoutActions = Readonly<{
   applyRackLayout(proposal: RackLayoutProposal): void;
   discardRackLayout(): void;
 }>;
-// A rack translation of one rehearsal tray's first request. The rack drags in
-// the tray's layout preview or takes numeric offsets.
 type Props = Readonly<{
   attempt: ActiveAttempt;
   review: RackLayoutReview;
@@ -133,7 +131,6 @@ export class RackLayoutEditor extends React.Component<Props, State> {
     );
     this.setState({ preparing: false });
   }
-  // The preview mounts only while the experiment is open.
   private toggled(event: React.SyntheticEvent<HTMLDetailsElement>): void {
     this.setState({ expanded: event.currentTarget.open });
   }

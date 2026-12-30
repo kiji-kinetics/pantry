@@ -26,8 +26,6 @@ export type NativeContinuation = HandoffIdentity &
     | Readonly<{ kind: "unload"; predecessor: PhysicsSequence["loading"] }>
     | Readonly<{ kind: "rack"; predecessor: PhysicsSequence }>
   );
-// A successor's request derives only from its predecessor's accepted result
-// and the handoff digest; the handoff file itself is needed only to resume.
 export type ContinuationState =
   | Readonly<{
       kind: "unload";
@@ -40,8 +38,6 @@ export type ContinuationState =
       digest: string;
     }>;
 
-// The browser validates the projected evidence. Rust validates full integration
-// and controller state before it resumes this original native artifact.
 export function parseNativeContinuation(file: string): NativeContinuation {
   if (new TextEncoder().encode(file).length > 16 * 1024 * 1024)
     throw new Error("Choose a native handoff smaller than 16 MiB.");

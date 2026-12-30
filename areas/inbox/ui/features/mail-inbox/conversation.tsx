@@ -214,7 +214,6 @@ type Load<T> =
   | Readonly<{ kind: "ready"; value: T }>;
 type LinkedWork = Variant<MailInboxWork, "linked">;
 type CurrentDraft = Variant<EmailReplyPreviewResult, "current">;
-/** The reply draft that waits in this thread, as Gmail holds it now. */
 type Draft =
   | Readonly<{ kind: "none" }>
   | Readonly<{ kind: "loading"; proposalId: string }>
@@ -229,9 +228,7 @@ type Change = "approve" | "edit" | "reject" | "resolve" | "correct";
 type Mutation =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "running"; change: Change }>
-  /** `stale`: Gmail holds a newer version than the shared draft started from. */
   | Readonly<{ kind: "failed"; message: string; stale: boolean }>;
-/** A decision that ended the draft that waited. */
 export type MailDraftDecision = Readonly<{
   proposalId: string;
   outcome: "sent" | "approved" | "rejected";
@@ -241,77 +238,44 @@ type Props = Readonly<{
   accountId: string;
   threadId: string;
   messages: readonly MailInboxThreadMessage[];
-  /** The addresses that the mailbox sends from. */
   mailboxAddresses: readonly string[];
-  /** The Inbox already knows that a draft waits in this thread. */
   draftExpected: boolean;
-  /**
-   * The conversation opened by itself, after the person decided the draft
-   * before it. Its decision buttons stand where that person pressed, so they
-   * wait a moment: a second press must not send a reply that nobody read.
-   */
   openedByDecision: boolean;
   canManage: boolean;
   supplierHref: (supplierId: string) => string;
   orderHref: (orderId: string) => string;
-  /** The Brain page with one Memory open. */
   memoryHref: (memoryId: string) => string;
-  /** The Suppliers page. */
   suppliersPath: string;
-  /** Resolves when the Inbox shows the thread as Gmail holds it now. */
   onReviewChanged: () => Promise<void>;
-  /**
-   * The person approved or rejected the draft, and its new state is read. A
-   * send that Gmail did not confirm is not a decision: its card stays.
-   */
   onDecided: (decision: MailDraftDecision) => void;
-  /** A person wrote a reply, and Gmail holds it. */
   onPersonReplied?: (threadId: string) => void;
-  /** More content for the details, after the conversation's own. */
   children?: React.ReactNode;
 }>;
 type State = Readonly<{
-  /** What the person writes when no draft waits. */
   personReply: string;
   personSend: "idle" | "sending" | "unconfirmed" | "failed";
-  /** The reply takes the whole pane while the person writes it. */
   personReplyOpen: boolean;
   personReplyExpanded: boolean;
   work: Load<MailInboxWork>;
   draft: Draft;
-  /** The decision buttons wait (`openedByDecision`). */
   decisionHeld: boolean;
   mutation: Mutation;
   correcting: boolean;
-  /** The last change that the person made. Its result shows one time. */
   settled: Readonly<{ proposalId: string; change: Change }> | null;
-  /** The source whose words are marked in the draft. */
   activeSource: number | null;
-  /** Whether the Sources fold is open. Source numbers show then. */
-  /** Whether the claims of the draft show beside their records. */
   traceOpen: boolean;
-  /** The claim or the record that the person points at in the trace. */
   claimFocus: ClaimFocus | null;
-  /** The shared draft's text while the person edits it. */
   editorBody: string | null;
 }>;
 
-/** How long the decision buttons wait in a conversation that opened itself. */
 const DECISION_HOLD_MS = 1_000;
 
-/** The space between the bar and the newest message, in pixels. */
 const NEWEST_MESSAGE_ROOM = 16;
 
-/**
- * One open conversation: its messages, the suggested reply that waits with
- * its actions, what the agent checked, and one closed Sources disclosure with
- * the cited records and the other work on the thread.
- */
 export class MailConversation extends React.Component<Props, State> {
   state: State = {
     personReply: "",
     personSend: "idle",
-    // The reply stands open under the mail until the person closes it.
     personReplyOpen: true,
     personReplyExpanded: false,
     work: { kind: "loading" },
@@ -336,12 +300,7 @@ export class MailConversation extends React.Component<Props, State> {
   private editButton = React.createRef<HTMLButtonElement>();
   private correctionButton = React.createRef<HTMLButtonElement>();
   private disposed = false;
-  /** True from a reply send's first step until it ends; state lags a render. */
   private personSending = false;
-  /**
-   * The idempotency key of the reply that the person tries to send, kept in
-   * memory until a send is answered. A changed reply takes a new key.
-   */
   private personSendAttempt: Readonly<{
     key: string;
     text: string;
@@ -355,7 +314,6 @@ export class MailConversation extends React.Component<Props, State> {
     void this.loadWork();
   }
   componentDidUpdate(_props: Props, previous: State): void {
-    // The reply box takes room when the draft arrives.
     if (previous.draft.kind !== this.state.draft.kind) this.showNewestMessage();
   }
   componentWillUnmount(): void {
@@ -367,7 +325,6 @@ export class MailConversation extends React.Component<Props, State> {
 
   private decisionTimer: number | undefined;
 
-  /** Gives the decision buttons a moment after the draft came on screen. */
   private releaseDecision(): void {
     window.clearTimeout(this.decisionTimer);
     this.decisionTimer = window.setTimeout(
@@ -378,15 +335,9 @@ export class MailConversation extends React.Component<Props, State> {
 
   private composerObserver: ResizeObserver | null = null;
 
-  /**
-   * The person's reply floats over the foot of the messages, so the mail
-   * scrolls under it. The messages keep `--mail-reply-room` free at their
-   * foot, so the last line can scroll clear of the reply.
-   */
   private observeComposer = (composer: HTMLDivElement | null): void => {
     this.composerObserver?.disconnect();
     this.composerObserver = null;
-    // The parent is the root; its ref is not set yet on the first mount.
     const root = composer?.parentElement ?? this.root.current;
     if (composer === null || typeof ResizeObserver === "undefined") {
       root?.style.removeProperty("--mail-reply-room");
@@ -403,7 +354,6 @@ export class MailConversation extends React.Component<Props, State> {
     publish();
   };
 
-  /** Opens at the foot, or at the newest message if it is too tall to fit. */
   private showNewestMessage(): void {
     const scroller = this.scroller.current;
     if (scroller === null) return;
@@ -418,10 +368,6 @@ export class MailConversation extends React.Component<Props, State> {
         : Math.min(Math.max(newest.offsetTop - NEWEST_MESSAGE_ROOM, 0), foot);
   }
 
-  /**
-   * Reads the work, then the draft that waits. A newer read replaces it. The
-   * work read is returned, or null when the read failed or was replaced.
-   */
   private loadWork = async (): Promise<MailInboxWork | null> => {
     if (this.disposed) return null;
     this.request?.abort();
@@ -482,13 +428,11 @@ export class MailConversation extends React.Component<Props, State> {
     if (request.signal.aborted) return null;
     this.setState({ draft });
     if (this.state.decisionHeld) this.releaseDecision();
-    // A draft that Gmail no longer holds leaves the Inbox's list as well.
     if (draft.kind === "ready" && draft.result.kind !== "current")
       void this.props.onReviewChanged();
     return work;
   };
 
-  /** Reads the thread's work again. The conversation's menu offers it. */
   refresh(): void {
     void this.refreshWork();
   }
@@ -503,11 +447,6 @@ export class MailConversation extends React.Component<Props, State> {
     if (!this.disposed) this.setState({ settled: null }, this.focusOutcome);
   };
 
-  /**
-   * A decision or a saved draft changes the thread in Gmail and what waits in
-   * the Inbox. The thread is read again first, so that the new draft does not
-   * show beside its old text. Focus goes to the result when the page shows it.
-   */
   private reviewChanged = async (
     settled: State["settled"],
   ): Promise<MailInboxWork | null> => {
@@ -524,7 +463,6 @@ export class MailConversation extends React.Component<Props, State> {
     return work;
   };
 
-  /** A failed change also reads the draft again: its state can be new. */
   private change = async (
     change: Change,
     proposalId: string,
@@ -596,7 +534,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   };
 
-  /** Plan 40D: saves the shared draft as the next Gmail version. */
   private saveSharedDraft = async (): Promise<void> => {
     const draft = this.state.draft;
     if (draft.kind !== "editing") return;
@@ -617,7 +554,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   };
 
-  /** Drops the shared draft's unsaved text and loads the Gmail version. */
   private reloadSharedDraft = async (): Promise<void> => {
     const draft = this.state.draft;
     if (draft.kind !== "editing" && draft.kind !== "ready") return;
@@ -664,7 +600,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   }
 
-  /** Selects the words of a claim with no source in the shared draft. */
   private editClaim = (claim: DraftClaim): void => {
     const select = (): void => {
       this.replyEditor.current?.selectText(claim.text);
@@ -718,8 +653,6 @@ export class MailConversation extends React.Component<Props, State> {
   private focusCorrectionButton = (): void => {
     this.correctionButton.current?.focus();
   };
-  // The control that the person used can be gone. Focus goes to the result,
-  // else to the title.
   private focusOutcome = (): void => {
     const outcome = this.root.current?.querySelector<HTMLElement>(
       "[data-mail-outcome]",
@@ -831,7 +764,6 @@ export class MailConversation extends React.Component<Props, State> {
         </p>
       );
     const proposal = result.proposal;
-    // While the person edits, the claims follow the shared text.
     const body =
       draft.kind === "editing" && this.state.editorBody !== null
         ? this.state.editorBody
@@ -910,10 +842,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   }
 
-  /**
-   * The address that a person's reply goes to, when a person can write one:
-   * no draft waits or comes, and the person can manage the mailbox.
-   */
   private personReplyAddress(): string | null {
     const { work, draft } = this.state;
     if (
@@ -926,11 +854,6 @@ export class MailConversation extends React.Component<Props, State> {
     return conversationSender(this.props.messages, this.props.mailboxAddresses);
   }
 
-  /**
-   * With no draft, a person can write the reply (Plan 83). It starts open as
-   * an email composer with a formatting toolbar, and it can take the whole
-   * pane. Closed, it is one Reply bar and keeps what the person wrote.
-   */
   private renderPersonReply(): React.ReactNode {
     const { personReply, personSend, personReplyOpen, personReplyExpanded } =
       this.state;
@@ -990,7 +913,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   }
 
-  /** The person that the reply goes to, by name when the thread has one. */
   private replyRecipient(address: string): Readonly<{ name: string }> {
     for (let index = this.props.messages.length - 1; index >= 0; index -= 1) {
       const from = this.props.messages[index]?.from;
@@ -1000,7 +922,6 @@ export class MailConversation extends React.Component<Props, State> {
     return { name: address };
   }
 
-  /** Gmail keeps the reply in the thread, under the thread's subject. */
   private replySubject(): string {
     const subject = this.props.messages[0]?.subject.trim() ?? "";
     if (subject === "") return conversationText().noSubject;
@@ -1074,7 +995,6 @@ export class MailConversation extends React.Component<Props, State> {
     }
   };
 
-  /** The same reply keeps its key; a changed text or file takes a new one. */
   private personSendKey(
     document: MailReplyDocument,
     text: string,
@@ -1100,10 +1020,6 @@ export class MailConversation extends React.Component<Props, State> {
     return key;
   }
 
-  /**
-   * The bar ends the conversation, so that it stays in view while the person
-   * reads a message or works in the details.
-   */
   private renderBar(): React.ReactNode {
     const { draft, mutation } = this.state;
     const editing = draft.kind === "editing";
@@ -1179,10 +1095,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   }
 
-  /**
-   * The records that the agent checked for the draft: what the draft cites,
-   * then the accepted Memory it was shown.
-   */
   private renderSources(): React.ReactNode {
     const draft = this.state.draft;
     if (
@@ -1222,7 +1134,6 @@ export class MailConversation extends React.Component<Props, State> {
     const proposal = draft.result.proposal;
     const text = conversationText();
     return (
-      // The facts of the suggested reply below: it has one name.
       <section className="mail-details-section">
         <dl className="mail-details-facts">
           <div>
@@ -1246,7 +1157,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   }
 
-  /** The supplier that the conversation's sender is linked to. */
   private renderSender(): React.ReactNode {
     const address = conversationSender(
       this.props.messages,
@@ -1265,7 +1175,6 @@ export class MailConversation extends React.Component<Props, State> {
     );
   }
 
-  /** The correction sits below the thread. The draft and its bar stay. */
   private renderCorrection(work: LinkedWork | null): React.ReactNode {
     const waiting = work === null ? null : waitingReply(work);
     if (waiting === null || !this.props.canManage) return null;
@@ -1366,7 +1275,6 @@ export class MailConversation extends React.Component<Props, State> {
           <section className="mail-case-details" aria-label={text.details}>
             {this.renderDraftFacts()}
             {this.renderSender()}
-            {/* A suggested reply with its actions says that it waits. */}
             {linked === null ||
             (draft !== null && waitsForApproval(linked.state)) ? null : (
               <div className="mail-details-section mail-details-case">
@@ -1403,8 +1311,6 @@ export class MailConversation extends React.Component<Props, State> {
   }
 }
 
-/** The source whose words the draft marks for a focus in the trace. */
-/** The newest draft that waits. Its card shows with the conversation. */
 function waitingReply(work: MailInboxWork): MailWorkReply | null {
   if (work.kind !== "linked") return null;
   for (const reply of work.replies)

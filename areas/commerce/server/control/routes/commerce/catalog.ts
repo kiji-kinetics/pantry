@@ -48,7 +48,6 @@ import {
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 
-// Stock quantities and thresholds are absent from the entity graph attributes.
 export async function handleCommerceInventory(
   request: Request,
   env: Env,
@@ -70,7 +69,6 @@ export async function handleCommerceInventory(
   if (!snapshot.ok) return controlError("commerce_unavailable", 503);
   if (snapshot.value.commerce.merchantId !== merchant.merchantId)
     return controlError("commerce_scope_mismatch", 502);
-  // A missing photo must not hide the stock, so a failed read leaves none.
   const photos = await readShopProductPhotos(
     client,
     merchant.merchantId,
@@ -82,7 +80,6 @@ export async function handleCommerceInventory(
   });
 }
 
-// Offer prices are available in the merchant snapshot, not in the entity graph.
 export async function handleCommercePricedOffers(
   request: Request,
   env: Env,
@@ -104,8 +101,6 @@ export async function handleCommercePricedOffers(
   if (!snapshot.ok) return controlError("commerce_unavailable", 503);
   return controlJson({
     ok: true,
-    // Canonical ids, because that is how the price-policy route and every
-    // other Portal commerce address name a record.
     offers: snapshot.value.resources.offers
       .filter((offer) => offer.lifecycle.state === "listed")
       .map((offer) => ({
@@ -145,7 +140,6 @@ export async function handleCommerceOfferPricePolicy(
   const merchant = await resolveMerchantControlContext(env, authorized);
   if (merchant instanceof Response) return merchant;
   const { client } = merchant;
-  // Portal names Offers by their canonical id; Commerce knows its own.
   const offerId = commerceProviderResourceId(merchant.merchantId, offerIdRaw);
   if (offerId === null)
     return controlError("commerce_action_projection_invalid", 422);
@@ -164,10 +158,6 @@ export async function handleCommerceOfferPricePolicy(
     body.value,
   );
   if (!command.ok) return controlError("offer_price_policy_invalid", 422);
-  // Retrying a write that already landed must report what it did rather than
-  // re-driving it: a second attempt reads a policy revision the first one
-  // advanced and refuses as stale, telling the owner a change failed when it
-  // succeeded. The Portal path had this hole; the Slack draft path does not.
   const admitted = await admitControlMutation({
     request,
     authorized,
@@ -177,8 +167,6 @@ export async function handleCommerceOfferPricePolicy(
     operation: `commerce.offer_price_policy.${command.value.kind}`,
   });
   if (admitted instanceof Response) return admitted;
-  // The same boundary a confirmed Slack draft applies, so the two surfaces
-  // cannot write an allowance differently.
   const result = await applyOfferPriceAllowance(
     env,
     authorized.organisationId,
@@ -186,9 +174,6 @@ export async function handleCommerceOfferPricePolicy(
     now,
   );
   const response = offerPriceAllowanceResponse(result);
-  // Only a settled outcome is recorded. An unreachable Commerce left this
-  // attempt undecided, and recording it would refuse the retry that should
-  // carry it through.
   if (result.ok) {
     await recordSessionMutationReceipt(
       authorized,
@@ -200,13 +185,6 @@ export async function handleCommerceOfferPricePolicy(
   return response;
 }
 
-/**
- * Reads one allowance change from a request body.
- *
- * Kept whole so the receipt operation can name what was asked for before
- * anything is sent to Commerce. The offer id comes from the path, so the
- * body only carries what the change itself is.
- */
 function parseOfferPricePolicyCommand(
   method: string,
   offerId: string,
@@ -234,21 +212,19 @@ function parseOfferPricePolicyCommand(
     : { ok: false, error: { code: "offer_price_policy_invalid" } };
 }
 
-/** Maps one allowance outcome onto a response. */
 function offerPriceAllowanceResponse(
   result: Result<unknown, OfferPriceAllowanceError>,
 ): Response {
   if (result.ok) return controlJson({ ok: true, pricePolicy: result.value });
   switch (result.error.code) {
     case "offer_price_allowance_stale":
-      // Commerce's answer about state the caller named, not a bad request.
       return controlJson({ ok: false, code: "offer_price_policy_stale" }, 409);
     case "offer_price_allowance_price_moved":
-      // The Offer's price changed after the owner was shown it; the band they
-      // approved would be measured from a price they never saw.
       return controlJson({ ok: false, code: "offer_price_moved" }, 409);
     case "offer_price_allowance_invalid":
       return controlError("offer_price_policy_invalid", 422);
+    case "offer_price_allowance_not_connected":
+      return controlError("commerce_binding_missing", 503);
     case "offer_price_allowance_unavailable":
       return controlError("commerce_unavailable", 503);
   }
@@ -260,9 +236,7 @@ function offerPricePolicyResponse(
   if (!result.ok) return controlError("commerce_unavailable", 503);
   return result.value.outcome === "accepted"
     ? controlJson({ ok: true, pricePolicy: result.value.value })
-    : // A refusal is Commerce's answer about state the caller named, so it is
-      // reported as a conflict rather than a malformed request.
-      controlJson({ ok: false, code: result.value.refusal.code }, 409);
+    : controlJson({ ok: false, code: result.value.refusal.code }, 409);
 }
 
 export async function handleCommerceTrackingBatchPreview(

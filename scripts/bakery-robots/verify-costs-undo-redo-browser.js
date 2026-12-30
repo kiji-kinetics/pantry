@@ -1,8 +1,3 @@
-// E2E browser verification for Costs & margins (KIT-04) Undo/Redo:
-// Ctrl+Z / Ctrl+Shift+Z (and Undo / Redo header buttons) across live cell
-// keystroke coalescing, cross-cell focus, uncommitted back-solve cancellation,
-// formula bar Escape cancel, full-width digits in the formula bar, Reset
-// undo/redo, Search box isolation, and 12w Cash.
 const costsUndoEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/costs-undo-redo";
 
@@ -44,9 +39,6 @@ async function verifyCostsUndoRedoBrowser(page) {
     globalThis.bakeryBase ?? (await page.evaluate("location.origin"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/kitchen-preview.html?page=costs`);
-  // The page opens on the Ingredients stage; the price, units and margin
-  // cells are on the Prices stage. The stage button and the view tab of the
-  // margins sheet have the same target, so take the stage button.
   await page.locator('[data-surface-target="tab:margins"]').first().click();
 
   const undoButton = page.getByRole("button", { name: "Undo", exact: true });
@@ -73,7 +65,6 @@ async function verifyCostsUndoRedoBrowser(page) {
   const initialUnits = await unitsCell.inputValue();
   const initialMargin = await marginCell.inputValue();
 
-  // 1. Live keystroke coalescing + immediate Ctrl+Z / Ctrl+Shift+Z while focused.
   await selectAllAndType(page, priceCell, "750");
   await expectValue(priceCell, "750", "Price after typing 750");
   await expectDisabled(undoButton, false, "Undo enabled after edit");
@@ -93,7 +84,6 @@ async function verifyCostsUndoRedoBrowser(page) {
   await expectDisabled(undoButton, false, "Undo re-enabled after redo");
   await expectDisabled(redoButton, true, "Redo disabled at top of stack");
 
-  // 2. Edit Price to 0, move focus to Margin cell, then Ctrl+Z / Ctrl+Shift+Z.
   await selectAllAndType(page, priceCell, "0");
   await expectValue(priceCell, "0", "Price set to 0");
   await marginCell.click();
@@ -129,7 +119,6 @@ async function verifyCostsUndoRedoBrowser(page) {
     "Focused Margin cell updates back to 0.0 on redo",
   );
 
-  // Two undos walk 0 -> 750 -> initialPrice (also test Meta+Z / Meta+Shift+Z).
   await page.keyboard.press("Meta+z");
   await expectValue(priceCell, "750", "Meta+Z steps 0 -> 750");
   await page.keyboard.press("Meta+Shift+z");
@@ -144,7 +133,6 @@ async function verifyCostsUndoRedoBrowser(page) {
   );
   await expectDisabled(undoButton, true, "Undo disabled at baseline");
 
-  // 3. Uncommitted back-solve text cancels before undoing an earlier committed edit.
   await selectAllAndType(page, unitsCell, "42");
   await expectValue(unitsCell, "42", "Units edited to 42");
   const marginAt42Units = await marginCell.inputValue();
@@ -176,7 +164,6 @@ async function verifyCostsUndoRedoBrowser(page) {
     "Margin returns to initial baseline after undoing Units",
   );
 
-  // 4. Committed back-solve + Formula bar Escape cancel + Reset undo/redo.
   await selectAllAndType(page, marginCell, "50");
   await page.keyboard.press("Enter");
   const solvedPrice = await priceCell.inputValue();
@@ -195,7 +182,6 @@ async function verifyCostsUndoRedoBrowser(page) {
     "Ctrl+Shift+Z redoes back-solve price",
   );
 
-  // Formula bar Escape must cancel rather than commit.
   await priceCell.click();
   const fxInput = page.locator(".sheet-bar-input");
   await selectAllAndType(page, fxInput, "= PRICE * 2");
@@ -206,8 +192,6 @@ async function verifyCostsUndoRedoBrowser(page) {
     "Escape in formula bar cancels without committing",
   );
 
-  // A Japanese input method types full-width digits: the formula bar takes
-  // them as plain digits, and Undo takes the price back.
   await priceCell.click();
   await selectAllAndType(page, fxInput, "１２００");
   await page.keyboard.press("Enter");
@@ -219,7 +203,6 @@ async function verifyCostsUndoRedoBrowser(page) {
     "Ctrl+Z undoes the price of full-width digits",
   );
 
-  // Reset clears draft and is itself undoable and redoable.
   await resetButton.click();
   await expectValue(priceCell, initialPrice, "Reset restores initial price");
   await expectDisabled(undoButton, false, "Undo remains enabled after Reset");
@@ -229,7 +212,6 @@ async function verifyCostsUndoRedoBrowser(page) {
   await page.keyboard.press("Control+Shift+z");
   await expectValue(priceCell, initialPrice, "Ctrl+Shift+Z redoes Reset");
 
-  // 5. Search box keeps native input handling and never triggers workbook undo.
   const searchInput = page.locator(".costs-search-box input");
   await searchInput.click();
   await page.keyboard.type("Brioche");
@@ -241,8 +223,6 @@ async function verifyCostsUndoRedoBrowser(page) {
     "Ctrl+Z in Search box did not undo workbook Reset",
   );
 
-  // 6. 12w Cash (forecast) tab edits support Ctrl+Z, Ctrl+Shift+Z, and Undo/Redo buttons.
-  // 12w Cash is a view of the Profit stage.
   await page.locator('[data-surface-target="tab:actuals"]').first().click();
   await page.locator('[data-surface-target="tab:forecast"]').click();
   const openingCashInput = page.getByLabel("Opening bank cash", {

@@ -1,5 +1,3 @@
-// Run with scripts/bakery-robots/browser-acceptance.mjs against operations-trace-preview.html.
-// Commerce uses sample records. Robot layout checks execute the local simulation worker.
 function robotFrameFits() {
   const frame = document.querySelector(".ops-simulation");
   const root = frame?.contentDocument?.getElementById("root");

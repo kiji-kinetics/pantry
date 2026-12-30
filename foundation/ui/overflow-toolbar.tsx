@@ -4,7 +4,6 @@ import { MoreHorizontal } from "lucide-react";
 import { HoverLabel } from "./hover-label";
 import "./overflow-toolbar.css";
 
-/** A control as an entry of a menu, for a row whose menu takes the overflow. */
 export type ToolbarMenuEntry = Readonly<{
   key: string;
   label: string;
@@ -13,12 +12,6 @@ export type ToolbarMenuEntry = Readonly<{
   disabled?: boolean;
 }>;
 
-/**
- * One control of a toolbar. A pinned control never moves into the overflow.
- * A control whose node is a function is the row's own menu: it stays, and it
- * lists the controls that do not fit, so that the row draws no second
- * ellipsis. In such a row only a control with a menu entry can move.
- */
 export type ToolbarItem = Readonly<{
   key: string;
   node:
@@ -26,26 +19,17 @@ export type ToolbarItem = Readonly<{
     | ((overflow: readonly ToolbarMenuEntry[]) => React.ReactNode);
   pinned?: boolean;
   menuEntry?: ToolbarMenuEntry;
-  /** The label that shows on hover, such as "Close conversation". */
   label?: string;
 }>;
 
 type Props = Readonly<{
   items: readonly ToolbarItem[];
-  /** The name of the overflow button, such as "More conversation tools". */
   overflowLabel: string;
   className?: string;
 }>;
 
-/** The overflow button's width when no control has measured it. */
 const OVERFLOW_BUTTON_WIDTH = 32;
 
-/**
- * A row of controls that keeps what fits. The controls that do not fit move,
- * from the start of the row, behind one ellipsis button. The row asks for the
- * width of all its controls, so that its container sizes it for all of them,
- * and it shrinks when the container gives it less.
- */
 export function OverflowToolbar(props: Props): React.ReactNode {
   const row = React.useRef<HTMLDivElement>(null);
   const widths = React.useRef(new Map<string, number>());
@@ -91,9 +75,7 @@ export function OverflowToolbar(props: Props): React.ReactNode {
 }
 
 type RowLayout = Readonly<{
-  /** The width of the row with every control shown; null before a measure. */
   natural: number | null;
-  /** How many collapsible controls wait behind the ellipsis. */
   hidden: number;
 }>;
 
@@ -152,10 +134,6 @@ function isHidden(hidden: ReadonlySet<string>, item: ToolbarItem): boolean {
   return hidden.has(item.key);
 }
 
-/**
- * Records the width of each shown control, then chooses how many controls
- * fit. A control behind the ellipsis keeps the width that it last had.
- */
 function measureRow(
   row: React.RefObject<HTMLDivElement | null>,
   widths: React.RefObject<Map<string, number>>,
@@ -183,7 +161,6 @@ function measureRow(
   const natural = rowWidth(items.map(width), gap);
   const available = element.clientWidth;
   const choices = collapsible(items);
-  // A row with its own menu needs no ellipsis for what does not fit.
   const extra = items.some(isMenuHost) ? [] : [overflowWidth];
   let hidden = 0;
   if (natural > available + 0.5) {
@@ -232,10 +209,6 @@ function sum(total: number, width: number): number {
   return total + width;
 }
 
-/**
- * A new container width asks the row to choose again, and so does a control
- * that changes its own width, such as one that loads after the row.
- */
 function observeRow(
   row: React.RefObject<HTMLDivElement | null>,
   setLayout: React.Dispatch<React.SetStateAction<RowLayout>>,
@@ -268,10 +241,6 @@ function closeOverflowWhenEmpty(
   if (layout.hidden === 0) setOpen(false);
 }
 
-/**
- * The ellipsis. It opens a small tray with the controls that do not fit, so
- * that each control keeps its own behaviour, menus included.
- */
 function OverflowButton(
   props: Readonly<{
     label: string;
@@ -321,10 +290,6 @@ function toggle(open: boolean): boolean {
   return !open;
 }
 
-/**
- * A click outside the tray closes it. A menu that a tray control opens draws
- * outside the tray, so a click in that menu keeps the tray open.
- */
 function bindTrayDismissal(
   root: React.RefObject<HTMLDivElement | null>,
   open: boolean,
@@ -357,7 +322,6 @@ function closeOnOutsideClick(
   setOpen(false);
 }
 
-/** Escape closes an open tray and nothing else, such as the pane. */
 function closeOnEscape(
   root: React.RefObject<HTMLDivElement | null>,
   open: boolean,

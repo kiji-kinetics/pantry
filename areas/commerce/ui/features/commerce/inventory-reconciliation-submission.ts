@@ -10,7 +10,6 @@ export type ReconciliationScope = Readonly<{
   kind: "count" | "adjustment";
 }>;
 
-/** A count or an adjustment that this tab sent, with the key of its request. */
 export type ReconciliationSubmission = Readonly<{
   idempotencyKey: string;
   change: StockReconciliation;
@@ -45,7 +44,6 @@ export function readReconciliationSubmission(
     !(input.note === null || typeof input.note === "string")
   )
     throw new Error(reconciliationText().invalid);
-  // The tab wrote this record itself, and the operation checks it again.
   return {
     idempotencyKey: raw.idempotencyKey,
     change: raw.change as StockReconciliation,

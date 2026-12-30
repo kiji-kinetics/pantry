@@ -2,21 +2,11 @@ import React from "react";
 import type { MadeItems } from "@kiji-kinetics/kitchen-control-api";
 import type { RecipesText } from "./recipes-messages";
 
-/*
- * The preparation timeline of a recipe: one row for each part that the
- * recipe uses, then one row for the recipe itself. A row is the timed steps
- * of one recipe, in order: work by hand, and time with no hands (a rest, an
- * oven, a chill). The times come from the steps; a step with no time is not
- * in the timeline.
- */
-
-/** A step with a time, as the timeline reads it. */
 type TimedStep = Readonly<{ minutes: number; waiting: boolean }>;
 
 type Row = Readonly<{
   id: string;
   name: string;
-  /** A part: the kitchen makes it before the recipe. */
   part: boolean;
   steps: readonly TimedStep[];
   hands: number;
@@ -36,16 +26,11 @@ function row(
   return { id, name, part, steps, hands: sum(false), waiting: sum(true) };
 }
 
-/**
- * The rows of a timeline: each part of the recipe that has a timed step, a
- * part of a part before the part that uses it, then the recipe.
- */
 function timelineRows(
   input: Readonly<{
     recipeId: string;
     name: string;
     steps: readonly TimedStep[];
-    /** The items that the recipe uses. */
     itemIds: readonly string[];
     made: MadeItems;
   }>,
@@ -73,7 +58,6 @@ function timelineRows(
   return rows;
 }
 
-/** The distance of two marks of the scale, for a timeline of some minutes. */
 function tickStep(minutes: number): number {
   return (
     [10, 15, 30, 60, 120, 180, 360, 720].find((step) => minutes / step <= 8) ??
@@ -91,7 +75,6 @@ type Props = Readonly<{
   openRecipe(recipeId: string): void;
 }>;
 
-/** The timeline of a recipe; nothing for a recipe with no timed step. */
 export function RecipeTimeline(props: Props): React.ReactNode {
   const { words } = props;
   const rows = timelineRows(props);
@@ -178,7 +161,6 @@ export function RecipeTimeline(props: Props): React.ReactNode {
                       : words.byHand(words.duration(timed.minutes))
                   }
                 >
-                  {/* A short bar has no room for its time: the title has it. */}
                   {timed.minutes / scale < 0.09 ? null : (
                     <span>{words.duration(timed.minutes)}</span>
                   )}

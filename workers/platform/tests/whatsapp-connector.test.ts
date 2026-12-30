@@ -36,7 +36,6 @@ import {
 } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
 import { emptySqliteFixture, sqlStorage } from "./sqlite-storage";
 
-/** A controllable clock: every assertion advances time explicitly. */
 const NOW = 1_784_016_325_277;
 const CUSTOMER = "15550002222";
 const SIXTY_FOUR_HEX = "a".repeat(64);
@@ -91,16 +90,11 @@ function connectorWhatsAppSuite(): void {
   );
 }
 
-/**
- * An account that goes quiet still owes work: the 24-hour content bound is
- * enforced by waking for it, not by waiting for the next customer message.
- */
 function sweepScheduleTest(): void {
   const sql = setup();
   activate(sql);
   expect(nextWhatsAppSweepAt(sql)).toBeNull();
   admit(sql, { providerMessageId: "wamid.S1", at: NOW });
-  // The Case's own service window is a wake-up even after its debounce fires.
   const claimed = claimDueWhatsAppCase(sql, NOW + 20_000);
   expect(claimed.kind).toBe("due");
   completeWhatsAppProcessing(sql);
@@ -149,7 +143,6 @@ function staleTurnTest(): void {
   expect(claimed.kind).toBe("due");
   expect(readWhatsAppRuntime(sql)?.processing.kind).toBe("processing");
 
-  // Well inside the lease the claim stands: a slow turn is not a dead one.
   expect(sweepWhatsAppDeadlines(sql, NOW + 21_000).recoveredProcessing).toBe(
     false,
   );
@@ -438,8 +431,6 @@ function envelopeBoundTest(): void {
     "wamid.E4",
   );
 
-  // Two messages 23 hours apart stay in one conversationWindow; a third 23 hours later
-  // keeps the conversationWindow open but ages the first entry out of the 24-hour bound.
   admit(sql, {
     providerMessageId: "wamid.MID",
     body: "mid",
@@ -458,7 +449,6 @@ function envelopeBoundTest(): void {
     "wamid.LATE",
   ]);
 
-  // A message after the window closes opens the next conversationWindow with a new Case.
   admit(sql, {
     providerMessageId: "wamid.NEXT",
     body: "next",
@@ -549,7 +539,6 @@ function proposalCleanupTest(): void {
   expect(expired.map((entry) => entry.proposalId)).toContain(
     "proposal_expiring",
   );
-  // Expiry raises an operator notice without pausing the account.
   expect(expired.every((entry) => entry.noticeKey !== null)).toBe(true);
   expect(readWhatsAppRuntime(sql)?.processing.kind).not.toBe("paused");
   expect(
@@ -668,12 +657,6 @@ function unsupportedTest(): void {
   expect(readEnvelope(sql, caseId)).toEqual([]);
 }
 
-/**
- * A turn that produces no outcome — a transient provider failure, a throw
- * mid-turn — must put the Case back on the clock. Without this the admitted
- * message waits for the customer to send another one. The retries are bounded
- * so a permanently failing Case escalates instead of spinning.
- */
 function rearmTest(): void {
   const sql = setup();
   activate(sql);
@@ -683,7 +666,6 @@ function rearmTest(): void {
 
   const claimed = claimDueWhatsAppCase(sql, NOW + 60_000);
   expect(claimed.kind).toBe("due");
-  // Claiming clears the debounce: nothing would run this Case again.
   expect(nextWhatsAppDebounceAt(sql)).toBeNull();
 
   const first = rearmWhatsAppDebounce(sql, { caseId, retryAt: NOW + 120_000 });
@@ -693,7 +675,6 @@ function rearmTest(): void {
   const second = rearmWhatsAppDebounce(sql, { caseId, retryAt: NOW + 180_000 });
   expect(second.kind).toBe("rearmed");
 
-  // Third strike: no further debounce, so the Case stops consuming turns.
   const third = rearmWhatsAppDebounce(sql, { caseId, retryAt: NOW + 240_000 });
   expect(third).toEqual({
     kind: "exhausted",
@@ -701,30 +682,21 @@ function rearmTest(): void {
   });
   expect(nextWhatsAppDebounceAt(sql)).toBeNull();
 
-  // A fresh customer message is fresh work, even while the Case remains open.
   admit(sql, { providerMessageId: "wamid.FRESH", at: NOW + 250_000 });
   expect(readWhatsAppCase(sql, caseId)?.turnAttempts).toBe(0);
   expect(nextWhatsAppDebounceAt(sql)).toBe(NOW + 265_000);
 
-  // A turn that does settle resets the budget for the next burst.
   settleWhatsAppTurn(sql, caseId);
   expect(
     rearmWhatsAppDebounce(sql, { caseId, retryAt: NOW + 300_000 }),
   ).toEqual({ kind: "rearmed", attempts: 1, dueAt: NOW + 300_000 });
 
-  // A closed Case is never re-armed.
   closeWhatsAppCase(sql, caseId, NOW + 310_000);
   expect(
     rearmWhatsAppDebounce(sql, { caseId, retryAt: NOW + 360_000 }),
   ).toEqual({ kind: "unavailable" });
 }
 
-/**
- * Sealing the body yields. If the Case is closed in that gap, committing would
- * append content to a Case whose close already emptied its envelope — text
- * nothing deletes again. The commit refuses instead, so Meta redelivers into a
- * fresh Case.
- */
 function closedDuringSealTest(): void {
   const sql = setup();
   activate(sql);
@@ -739,7 +711,6 @@ function closedDuringSealTest(): void {
   });
   if (reserved.kind !== "ready") throw new Error(reserved.kind);
 
-  // The operator closes the Case while the seal is in flight.
   closeWhatsAppCase(sql, reserved.caseId, NOW + 1);
 
   const committed = commitWhatsAppAdmission(sql, {
@@ -757,7 +728,6 @@ function closedDuringSealTest(): void {
   expect(committed).toEqual({ kind: "case_closed" });
   expect(readEnvelope(sql, reserved.caseId)).toEqual([]);
 
-  // Nothing was recorded, so the redelivery is admitted rather than deduped.
   const redelivered = admit(sql, {
     providerMessageId: "wamid.RACE",
     at: NOW + 3,

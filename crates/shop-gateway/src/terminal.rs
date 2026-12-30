@@ -1,11 +1,3 @@
-//! Simulated LAN payment terminal adapter (`gmo_stera`, Plan 90 Phase 4A).
-//!
-//! Persists every in-flight terminal attempt in a local JSON journal before
-//! answering so that a socket drop or gateway restart recovers the exact
-//! terminal result on `terminal_inquire` without ever double-charging.
-//! Physical `stera terminal` LAN POS-link (CCT) framing waits for Phase 4B
-//! after GMO Financial Gate delivers the official specification.
-
 use std::collections::BTreeMap;
 #[cfg(test)]
 use std::fs;
@@ -19,40 +11,175 @@ use crate::{journal, str_field};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SimulatedTerminalRule {
-    /// Optional payment attempt id prefix; matches any attempt when omitted.
     #[serde(default)]
     pub match_attempt_prefix: Option<String>,
-    /// Optional payment method filter ("card", "felica", "qr_code").
     #[serde(default)]
     pub payment_method: Option<String>,
-    /// "captured", "declined", "cancelled", "indeterminate", or "drop_then_recover".
-    pub outcome: String,
+    pub outcome: SimulatedOutcome,
     #[serde(default)]
     pub tender_brand: Option<String>,
     #[serde(default)]
     pub reason_code: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SimulatedOutcome {
+    Captured,
+    Declined,
+    Cancelled,
+    Indeterminate,
+    DropThenRecover,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum TerminalOutcome {
+    Captured {
+        provider_payment_reference: String,
+        tender_brand: String,
+        provider_refundable: bool,
+    },
+    Declined {
+        reason_code: String,
+    },
+    Cancelled {
+        reason_code: String,
+    },
+    Indeterminate {
+        reason_code: String,
+    },
+}
+
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct JournaledTerminalAttempt {
-    pub payment_attempt_id: String,
-    pub source_key: String,
-    pub amount_minor: u64,
-    pub currency: String,
-    pub payment_method: String,
-    pub outcome: String,
-    pub provider_payment_reference: Option<String>,
-    pub tender_brand: Option<String>,
-    pub provider_refundable: Option<bool>,
-    pub reason_code: Option<String>,
+struct OutcomeFields {
+    outcome: OutcomeName,
+    provider_payment_reference: Option<String>,
+    tender_brand: Option<String>,
+    provider_refundable: Option<bool>,
+    reason_code: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum OutcomeName {
+    Captured,
+    Declined,
+    Cancelled,
+    Indeterminate,
+}
+
+impl From<TerminalOutcome> for OutcomeFields {
+    fn from(outcome: TerminalOutcome) -> Self {
+        let ended = |outcome, reason_code| Self {
+            outcome,
+            provider_payment_reference: None,
+            tender_brand: None,
+            provider_refundable: None,
+            reason_code: Some(reason_code),
+        };
+        match outcome {
+            TerminalOutcome::Captured {
+                provider_payment_reference,
+                tender_brand,
+                provider_refundable,
+            } => Self {
+                outcome: OutcomeName::Captured,
+                provider_payment_reference: Some(provider_payment_reference),
+                tender_brand: Some(tender_brand),
+                provider_refundable: Some(provider_refundable),
+                reason_code: None,
+            },
+            TerminalOutcome::Declined { reason_code } => ended(OutcomeName::Declined, reason_code),
+            TerminalOutcome::Cancelled { reason_code } => {
+                ended(OutcomeName::Cancelled, reason_code)
+            }
+            TerminalOutcome::Indeterminate { reason_code } => {
+                ended(OutcomeName::Indeterminate, reason_code)
+            }
+        }
+    }
+}
+
+impl TryFrom<OutcomeFields> for TerminalOutcome {
+    type Error = String;
+
+    fn try_from(fields: OutcomeFields) -> Result<Self, String> {
+        let name = fields.outcome;
+        match (
+            name,
+            fields.provider_payment_reference,
+            fields.tender_brand,
+            fields.provider_refundable,
+            fields.reason_code,
+        ) {
+            (
+                OutcomeName::Captured,
+                Some(provider_payment_reference),
+                Some(tender_brand),
+                Some(provider_refundable),
+                None,
+            ) => Ok(Self::Captured {
+                provider_payment_reference,
+                tender_brand,
+                provider_refundable,
+            }),
+            (OutcomeName::Declined, None, None, None, Some(reason_code)) => {
+                Ok(Self::Declined { reason_code })
+            }
+            (OutcomeName::Cancelled, None, None, None, Some(reason_code)) => {
+                Ok(Self::Cancelled { reason_code })
+            }
+            (OutcomeName::Indeterminate, None, None, None, Some(reason_code)) => {
+                Ok(Self::Indeterminate { reason_code })
+            }
+            (
+                OutcomeName::Captured
+                | OutcomeName::Declined
+                | OutcomeName::Cancelled
+                | OutcomeName::Indeterminate,
+                ..,
+            ) => Err(format!(
+                "a {name:?} attempt has the fields of another outcome"
+            )),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct JournaledTerminalAttempt {
+    payment_attempt_id: String,
+    source_key: String,
+    amount_minor: u64,
+    currency: String,
+    payment_method: String,
+    #[serde(flatten, with = "outcome_fields")]
+    outcome: TerminalOutcome,
+}
+
+mod outcome_fields {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
+
+    use super::{OutcomeFields, TerminalOutcome};
+
+    pub fn serialize<S: Serializer>(
+        outcome: &TerminalOutcome,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        OutcomeFields::from(outcome.clone()).serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<TerminalOutcome, D::Error> {
+        TerminalOutcome::try_from(OutcomeFields::deserialize(deserializer)?)
+            .map_err(D::Error::custom)
+    }
 }
 
 pub enum TerminalAction {
-    /// Send this `terminal_result` message immediately over the WebSocket.
     SendResult(Value),
-    /// Simulate a mid-flight socket drop after persisting the settled outcome
-    /// to disk so the next reconnect + `terminal_inquire` recovers it.
     SimulateSocketDrop,
 }
 
@@ -87,8 +214,6 @@ impl TerminalJournal {
         let currency = str_field(message, "currency")?;
         let payment_method = str_field(message, "paymentMethod")?;
 
-        // Idempotency: if this attempt is already journaled, never re-charge;
-        // return the persisted outcome.
         if let Some(existing) = self.attempts.get(attempt_id) {
             return Ok(TerminalAction::SendResult(result_message(
                 request_id, existing,
@@ -107,97 +232,57 @@ impl TerminalJournal {
             prefix_ok && method_ok
         });
 
-        let raw_outcome = matched
-            .map(|rule| rule.outcome.as_str())
-            .unwrap_or("captured");
-        let simulate_drop = raw_outcome == "drop_then_recover";
-        let resolved_outcome = if simulate_drop {
-            "captured"
-        } else {
-            raw_outcome
+        let simulated = matched.map_or(SimulatedOutcome::Captured, |rule| rule.outcome);
+        let reason = |fallback: &str| {
+            matched
+                .and_then(|rule| rule.reason_code.clone())
+                .unwrap_or_else(|| fallback.to_string())
         };
-
-        let (default_brand, default_refundable) = match payment_method {
-            "felica" => ("FELICA_TRANSPORTATION", false),
-            "qr_code" => ("PAYPAY", true),
-            _ => ("VISA", true),
-        };
-        let entry = match resolved_outcome {
-            "captured" => JournaledTerminalAttempt {
-                payment_attempt_id: attempt_id.to_string(),
-                source_key: source_key.to_string(),
-                amount_minor,
-                currency: currency.to_string(),
-                payment_method: payment_method.to_string(),
-                outcome: "captured".to_string(),
-                provider_payment_reference: Some(format!("stera_sim_{attempt_id}")),
-                tender_brand: Some(
-                    matched
+        let outcome = match simulated {
+            SimulatedOutcome::Captured | SimulatedOutcome::DropThenRecover => {
+                let (default_brand, provider_refundable) = match payment_method {
+                    "felica" => ("FELICA_TRANSPORTATION", false),
+                    "qr_code" => ("PAYPAY", true),
+                    _ => ("VISA", true),
+                };
+                TerminalOutcome::Captured {
+                    provider_payment_reference: format!("stera_sim_{attempt_id}"),
+                    tender_brand: matched
                         .and_then(|rule| rule.tender_brand.clone())
                         .unwrap_or_else(|| default_brand.to_string()),
-                ),
-                provider_refundable: Some(default_refundable),
-                reason_code: None,
+                    provider_refundable,
+                }
+            }
+            SimulatedOutcome::Declined => TerminalOutcome::Declined {
+                reason_code: reason("card_declined"),
             },
-            "declined" => JournaledTerminalAttempt {
-                payment_attempt_id: attempt_id.to_string(),
-                source_key: source_key.to_string(),
-                amount_minor,
-                currency: currency.to_string(),
-                payment_method: payment_method.to_string(),
-                outcome: "declined".to_string(),
-                provider_payment_reference: None,
-                tender_brand: None,
-                provider_refundable: None,
-                reason_code: Some(
-                    matched
-                        .and_then(|rule| rule.reason_code.clone())
-                        .unwrap_or_else(|| "card_declined".to_string()),
-                ),
+            SimulatedOutcome::Cancelled => TerminalOutcome::Cancelled {
+                reason_code: reason("operator_cancelled"),
             },
-            "cancelled" => JournaledTerminalAttempt {
-                payment_attempt_id: attempt_id.to_string(),
-                source_key: source_key.to_string(),
-                amount_minor,
-                currency: currency.to_string(),
-                payment_method: payment_method.to_string(),
-                outcome: "cancelled".to_string(),
-                provider_payment_reference: None,
-                tender_brand: None,
-                provider_refundable: None,
-                reason_code: Some(
-                    matched
-                        .and_then(|rule| rule.reason_code.clone())
-                        .unwrap_or_else(|| "operator_cancelled".to_string()),
-                ),
+            SimulatedOutcome::Indeterminate => TerminalOutcome::Indeterminate {
+                reason_code: reason("lan_timeout"),
             },
-            _ => JournaledTerminalAttempt {
-                payment_attempt_id: attempt_id.to_string(),
-                source_key: source_key.to_string(),
-                amount_minor,
-                currency: currency.to_string(),
-                payment_method: payment_method.to_string(),
-                outcome: "indeterminate".to_string(),
-                provider_payment_reference: None,
-                tender_brand: None,
-                provider_refundable: None,
-                reason_code: Some(
-                    matched
-                        .and_then(|rule| rule.reason_code.clone())
-                        .unwrap_or_else(|| "lan_timeout".to_string()),
-                ),
-            },
+        };
+        let entry = JournaledTerminalAttempt {
+            payment_attempt_id: attempt_id.to_string(),
+            source_key: source_key.to_string(),
+            amount_minor,
+            currency: currency.to_string(),
+            payment_method: payment_method.to_string(),
+            outcome,
         };
 
         self.attempts.insert(attempt_id.to_string(), entry.clone());
         self.persist()?;
 
-        if simulate_drop {
-            Ok(TerminalAction::SimulateSocketDrop)
-        } else {
-            Ok(TerminalAction::SendResult(result_message(
+        match simulated {
+            SimulatedOutcome::DropThenRecover => Ok(TerminalAction::SimulateSocketDrop),
+            SimulatedOutcome::Captured
+            | SimulatedOutcome::Declined
+            | SimulatedOutcome::Cancelled
+            | SimulatedOutcome::Indeterminate => Ok(TerminalAction::SendResult(result_message(
                 request_id, &entry,
-            )))
+            ))),
         }
     }
 
@@ -214,11 +299,9 @@ impl TerminalJournal {
             amount_minor: 0,
             currency: "JPY".to_string(),
             payment_method: "card".to_string(),
-            outcome: "cancelled".to_string(),
-            provider_payment_reference: None,
-            tender_brand: None,
-            provider_refundable: None,
-            reason_code: Some("operator_cancelled".to_string()),
+            outcome: TerminalOutcome::Cancelled {
+                reason_code: "operator_cancelled".to_string(),
+            },
         };
         self.attempts
             .insert(attempt_id.to_string(), cancelled.clone());
@@ -233,33 +316,47 @@ impl TerminalJournal {
         if let Some(existing) = self.attempts.get(attempt_id) {
             return Ok(result_message(request_id, existing));
         }
-        Ok(json!({
-            "type": "terminal_result",
-            "requestId": request_id,
-            "sourceKey": source_key,
-            "paymentAttemptId": attempt_id,
-            "outcome": "indeterminate",
-            "providerPaymentReference": Value::Null,
-            "paymentMethod": Value::Null,
-            "tenderBrand": Value::Null,
-            "providerRefundable": Value::Null,
-            "reasonCode": "attempt_not_found",
-        }))
+        Ok(terminal_result(
+            request_id,
+            source_key,
+            attempt_id,
+            None,
+            TerminalOutcome::Indeterminate {
+                reason_code: "attempt_not_found".to_string(),
+            },
+        ))
     }
 }
 
 fn result_message(request_id: &str, entry: &JournaledTerminalAttempt) -> Value {
+    terminal_result(
+        request_id,
+        &entry.source_key,
+        &entry.payment_attempt_id,
+        Some(&entry.payment_method),
+        entry.outcome.clone(),
+    )
+}
+
+fn terminal_result(
+    request_id: &str,
+    source_key: &str,
+    attempt_id: &str,
+    payment_method: Option<&str>,
+    outcome: TerminalOutcome,
+) -> Value {
+    let fields = OutcomeFields::from(outcome);
     json!({
         "type": "terminal_result",
         "requestId": request_id,
-        "sourceKey": entry.source_key,
-        "paymentAttemptId": entry.payment_attempt_id,
-        "outcome": entry.outcome,
-        "providerPaymentReference": entry.provider_payment_reference,
-        "paymentMethod": entry.payment_method,
-        "tenderBrand": entry.tender_brand,
-        "providerRefundable": entry.provider_refundable,
-        "reasonCode": entry.reason_code,
+        "sourceKey": source_key,
+        "paymentAttemptId": attempt_id,
+        "outcome": fields.outcome,
+        "providerPaymentReference": fields.provider_payment_reference,
+        "paymentMethod": payment_method,
+        "tenderBrand": fields.tender_brand,
+        "providerRefundable": fields.provider_refundable,
+        "reasonCode": fields.reason_code,
     })
 }
 
@@ -285,14 +382,14 @@ mod tests {
             SimulatedTerminalRule {
                 match_attempt_prefix: Some("att_decline".to_string()),
                 payment_method: None,
-                outcome: "declined".to_string(),
+                outcome: SimulatedOutcome::Declined,
                 tender_brand: None,
                 reason_code: Some("insufficient_funds".to_string()),
             },
             SimulatedTerminalRule {
                 match_attempt_prefix: Some("att_drop".to_string()),
                 payment_method: None,
-                outcome: "drop_then_recover".to_string(),
+                outcome: SimulatedOutcome::DropThenRecover,
                 tender_brand: Some("FELICA_TRANSPORTATION".to_string()),
                 reason_code: None,
             },
@@ -300,7 +397,6 @@ mod tests {
 
         {
             let mut journal = TerminalJournal::load(&dir).expect("load");
-            // 1. Card capture
             let action = journal
                 .handle_collect(
                     &json!({
@@ -325,7 +421,6 @@ mod tests {
                 TerminalAction::SimulateSocketDrop => panic!("unexpected drop"),
             }
 
-            // 2. FeliCa capture marks providerRefundable: false
             let felica = journal
                 .handle_collect(
                     &json!({
@@ -350,7 +445,6 @@ mod tests {
                 TerminalAction::SimulateSocketDrop => panic!("unexpected drop"),
             }
 
-            // 3. Declined attempt
             let decline = journal
                 .handle_collect(
                     &json!({
@@ -374,7 +468,6 @@ mod tests {
                 TerminalAction::SimulateSocketDrop => panic!("unexpected drop"),
             }
 
-            // 4. Mid-flight drop persists captured attempt to disk
             let drop_action = journal
                 .handle_collect(
                     &json!({
@@ -393,7 +486,6 @@ mod tests {
             assert!(matches!(drop_action, TerminalAction::SimulateSocketDrop));
         }
 
-        // Reload journal after simulated gateway restart and recover via terminal_inquire.
         let reloaded = TerminalJournal::load(&dir).expect("reload");
         let inquired = reloaded
             .handle_inquire(&json!({

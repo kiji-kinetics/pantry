@@ -1,12 +1,9 @@
-// The parts that the shop site (shop.kiji.sh) and the QR order pages share:
-// their fonts, the section bar and the cart drawer.
 import React from "react";
 
 const FONT_STYLESHEET_ID = "shop-fonts";
 const FONT_STYLESHEET =
   "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+JP:wght@400;500&display=swap";
 
-/** The fonts load only on a shop's own pages, not on the Nuki demo. */
 export function useShopFonts(): void {
   React.useEffect(() => {
     if (document.getElementById(FONT_STYLESHEET_ID) !== null) return;
@@ -21,15 +18,9 @@ export function useShopFonts(): void {
 export type SectionBarLink = Readonly<{
   href: string;
   label: string;
-  /** The section that the buyer reads now. */
   current?: boolean;
 }>;
 
-/**
- * The bar of section links. It stays at the top of the screen once the
- * masthead scrolls away, with the cart at its end; the children are the
- * text of the cart button.
- */
 export function SectionBar(
   props: Readonly<{
     label: string;
@@ -41,7 +32,6 @@ export function SectionBar(
 ): React.ReactNode {
   const row = useScrollEdges<HTMLDivElement>(props.links.length);
   const current = props.links.find((link) => link.current === true)?.href;
-  // The row follows the buyer, so the current link is in view on a phone.
   React.useEffect(() => {
     const element = row.current;
     const link = element?.querySelector<HTMLElement>("[aria-current]");
@@ -78,13 +68,6 @@ export function SectionBar(
   );
 }
 
-/**
- * Marks a scrolling row with `data-more-before` and `data-more-after` while
- * content lies past that edge. On a phone the section links scroll under the
- * cart button, and the stylesheet fades each marked edge, so a link that is
- * out of view still shows that it is there. `itemCount` re-measures the row
- * when a section appears or goes.
- */
 function useScrollEdges<T extends HTMLElement>(
   itemCount: number,
 ): React.RefObject<T | null> {
@@ -117,11 +100,6 @@ type CartDrawerProps = Readonly<{
   children: React.ReactNode;
 }>;
 
-/**
- * Makes everything outside `element` inert: each sibling of `element` and of
- * each of its ancestors up to <body>. Live regions stay as they are, so a
- * status message still reaches a screen reader. Returns the undo.
- */
 function inertOutside(element: HTMLElement): () => void {
   const made: HTMLElement[] = [];
   for (
@@ -147,12 +125,6 @@ function inertOutside(element: HTMLElement): () => void {
   };
 }
 
-/**
- * The cart as a drawer (in the manner of shadcn/ui's Drawer): it slides in
- * from the right on a wide screen and up from the bottom on a phone. Escape,
- * the close button or a click on the shade closes it, and focus goes back
- * to the control that opened it.
- */
 export function CartDrawer(props: CartDrawerProps): React.ReactNode {
   const panel = React.useRef<HTMLDivElement>(null);
   const { open, onClose } = props;
@@ -163,9 +135,6 @@ export function CartDrawer(props: CartDrawerProps): React.ReactNode {
         ? document.activeElement
         : null;
     panel.current?.focus();
-    // aria-modal alone leaves the page focusable: Tab walked out of the
-    // drawer to the links behind the shade. The page goes inert instead.
-    // The drawer's own root holds the shade, which must stay clickable.
     const drawer = panel.current?.parentElement ?? null;
     const restorePage = drawer === null ? () => {} : inertOutside(drawer);
     const previousOverflow = document.body.style.overflow;

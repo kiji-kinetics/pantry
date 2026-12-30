@@ -5,12 +5,6 @@ import type {
 import { counterPrinterJobMessage } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the Register (Plan 101): the menu tiles, the basket, the cash
- * and terminal tenders, the sale in progress, the options drawer and the
- * receipt. Product names, section names and prices are the shop's data. The
- * words that the agent reads (the page view, a refused command) stay English.
- */
 export const REGISTER_MESSAGES = defineMessages({
   en: {
     loading: "Loading counter register…",
@@ -21,7 +15,6 @@ export const REGISTER_MESSAGES = defineMessages({
     noMenuDetail:
       "Publish the café menu in Menu Designer before ringing up counter sales.",
     cafeMenu: "Café menu",
-    /** The line above the menu: cash, the terminal and the queue. */
     facts: (cash: boolean, terminal: string, queue: number) =>
       `${cash ? "Cash ready" : "Cash off"} · ${terminal} · ${queue} in the order queue`,
     terminal: {
@@ -35,7 +28,6 @@ export const REGISTER_MESSAGES = defineMessages({
     },
     menuSections: "Menu sections",
     soldOut: "Sold out",
-    /** Plan 106: the popover of a sold-out key. */
     sellOutAsks: {
       open: (title: string) =>
         `${title} is sold out. Record a customer who asks.`,
@@ -80,7 +72,6 @@ export const REGISTER_MESSAGES = defineMessages({
       felica: "FeliCa",
       qr_code: "QR",
     } satisfies Record<CounterRegisterPaymentMethod, string>,
-    /** The Square app offers e-money as a card tender in Japan, and PayPay for QR. */
     ipadMethods: { card: "Card or e-money", qr_code: "PayPay" },
     openingSquare: "Opening Square…",
     sendingToTerminal: "Sending to terminal…",
@@ -258,7 +249,6 @@ export const REGISTER_MESSAGES = defineMessages({
 
 export type RegisterMessages = (typeof REGISTER_MESSAGES)["en"];
 
-/** What the printer did with a job, in Japanese; `counterPrinterJobMessage` words it in English. */
 function printerJobJapanese(job: CounterPrinterJob): string {
   const thing =
     job.task === "receipt_print"

@@ -1,10 +1,5 @@
 import type { ChatForkHistoryReads } from "@kiji-kinetics/agent/chat/fork-history";
 
-// The reads of the stored chat histories that the agent module makes when it
-// collects the attachments that a fork or a cold chat still holds
-// (Refactor 17, Plan 112). The Worker registers it (`worker-ports.ts`). Each
-// is one D1 read and writes nothing.
-
 export const CHAT_FORK_HISTORY_READS: ChatForkHistoryReads = {
   async listOpenChatForkHistories(db, organisationId) {
     const rows = await db

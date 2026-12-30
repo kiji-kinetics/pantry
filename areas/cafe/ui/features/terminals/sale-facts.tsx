@@ -3,11 +3,6 @@ import "./sale-facts.css";
 
 export type SaleFact = readonly [label: string, value: React.ReactNode];
 
-/**
- * The money facts of a counter sale as plain label and value rows: the
- * total, the cash and the change, the payment, the order and the refund.
- * The Register and the counter sale on Counters & payments show them alike.
- */
 export function SaleFacts(props: {
   readonly label: string;
   readonly rows: readonly (SaleFact | null)[];

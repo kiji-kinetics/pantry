@@ -13,19 +13,12 @@ import {
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 
-/**
- * Spoken confirmation of approval cards (Plan 82 Phase 3). A receipt names the
- * host and the engine that heard the phrase (Plan 82C D4). The words of each
- * phrase passed 18 of 18 on real Whisper with six macOS voices, with no near
- * miss accepted. "approve change" passed 5 of 18, as "Approved Change".
- */
 const PHRASE_HEAD: Readonly<Record<VoiceConfirmationTarget["kind"], string>> = {
   configuration_draft: "confirm change",
   slack_draft: "send message",
   email_draft: "send email",
   operation: "confirm change",
 };
-/** "one", "two", "four" and "eight" sound like other words (the bench's rule). */
 const DIGIT_WORDS = ["three", "five", "six", "seven", "nine"] as const;
 const PHRASE_TTL_MS = 30 * 60_000;
 const REFUSALS_BEFORE_NEW_PHRASE = 5;
@@ -103,7 +96,6 @@ export async function checkVoiceConfirmation(
     Readonly<{
       transcript: string;
       transcriptionPath: ChatTranscriptionPath;
-      /** Null from a Portal tab from before Plan 82C. */
       transcriptionEngine: VoiceEngineId | null;
       now: number;
     }>,
@@ -126,7 +118,6 @@ export async function checkVoiceConfirmation(
     (row) => normalizeVoicePhrase(row.phrase) === spoken,
   );
   if (match !== undefined) {
-    // The condition on the state spends the phrase once, for one approval.
     const spent = await db
       .prepare(
         `UPDATE voice_confirmation
@@ -167,10 +158,8 @@ export async function checkVoiceConfirmation(
   return { outcome: "refused" };
 }
 
-/** The answer follows the phrase at once: the page sends both. */
 const HEARD_FOR_MS = 60_000;
 
-/** Whether this person spoke the phrase of this exact operation card just now. */
 export async function operationPhraseHeard(
   db: OrganisationDatabase,
   heard: Readonly<{

@@ -30,7 +30,6 @@ export type ApiKeySelectionKind = Extract<
   `organisation_${ModelKeyProvider}_api_key`
 >;
 
-/** The provider of the key that each key source stores. */
 export const API_KEY_SELECTION_PROVIDER: Readonly<
   Record<ApiKeySelectionKind, ModelKeyProvider>
 > = {
@@ -39,7 +38,6 @@ export const API_KEY_SELECTION_PROVIDER: Readonly<
   organisation_google_api_key: "google",
 };
 
-/** The provider whose key the source uses, or null for another source. */
 function inferenceSelectionKeyProvider(
   selection: OrganisationInferenceSelection,
 ): ModelKeyProvider | null {
@@ -51,7 +49,6 @@ function inferenceSelectionKeyProvider(
 type OrganisationInferenceSelectionSnapshot = {
   readonly organisationId: OrganisationId;
   readonly selection: OrganisationInferenceSelection;
-  /** The level that an owner or admin chose for Slack answers, if any. */
   readonly slackReasoningEffort: SlackReasoningEffort | null;
   readonly configurationVersion: number;
 };
@@ -138,12 +135,6 @@ export async function readOrganisationInferenceSelection(input: {
   };
 }
 
-/**
- * Stores the level for Slack answers, or removes the choice when `effort` is
- * null. It is a preference of the organisation, not part of its setup, so it
- * leaves the configuration version and the readiness as they are. The last
- * write wins. The caller runs the statement in one batch with its receipt.
- */
 export function prepareOrganisationSlackReasoningEffortWrite(
   db: OrganisationQuerySource,
   input: {
@@ -177,12 +168,6 @@ export function prepareOrganisationSlackReasoningEffortWrite(
     );
 }
 
-/**
- * Selects the inference source. The same batch removes each stored model key
- * that is not the key of the new source (spec FND-04), so Pantry holds a key
- * only while its source is selected. The selection and the removal apply only
- * while the configuration version is the expected one.
- */
 export async function selectOrganisationInferenceSelection(input: {
   readonly db: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -241,8 +226,6 @@ export async function selectOrganisationInferenceSelection(input: {
   const nextProjectionRevision = projectionRevision + 1;
   const session = input.db.withSession("first-primary");
   const invalidateReadiness = current.lifecycle !== "active";
-  // The revision statement is the last one, so each statement before it sees
-  // the expected version and changes no row after another change.
   const unchanged = configurationVersionPredicate(
     input.organisationId,
     configurationVersion,

@@ -13,18 +13,11 @@ type Props = Readonly<{
   work: ChatWork | null;
   stream: ChatStreamState;
   sending: boolean;
-  /** Read only. The glow never starts the microphone or loads a model. */
   voice: VoiceSession;
 }>;
 
-/** What the voice beam under the composer says about voice control. */
 type VoiceBeam = "off" | "listening" | "hearing" | "transcribing";
 
-/**
- * The composer's edge: a light crosses it while a spoken command is
- * transcribed or the agent works. Decorative: the voice status line and the
- * send button say the same in words.
- */
 export function ComposerGlow(props: Props): React.ReactNode {
   const status = React.useSyncExternalStore(
     props.voice.subscribe,
@@ -43,13 +36,6 @@ export function ComposerGlow(props: Props): React.ReactNode {
   );
 }
 
-/**
- * One soft light in one colour under the composer while voice control is on.
- * It sits behind the composer, so it shows through the composer's clear frame
- * and below it. It breathes while voice control waits for the wake phrase,
- * and it grows and brightens with the voice while it hears a command. Render
- * it in the composer form, before the composer surface. Decorative.
- */
 export function ComposerVoiceBeam(
   props: Readonly<{ voice: VoiceSession }>,
 ): React.ReactNode {
@@ -77,7 +63,6 @@ export function ComposerVoiceBeam(
   );
 }
 
-/** While a command is heard, the beam rises and brightens a little with the voice. */
 function followBeam(element: HTMLElement, level: () => number): () => void {
   const stop = followVoiceLevel(level, (loudness) => {
     element.style.scale = `1 ${(1 + 0.25 * loudness).toFixed(3)}`;
@@ -98,7 +83,6 @@ function voiceBeam(status: VoiceStatus): VoiceBeam {
       return "hearing";
     case "transcribing":
       return "transcribing";
-    // The status line explains each of these. The composer stays still.
     case "off":
     case "starting":
     case "needs_tap":
@@ -109,7 +93,6 @@ function voiceBeam(status: VoiceStatus): VoiceBeam {
   }
 }
 
-/** A running turn without a stream ends at its lease, so the glow ends then too. */
 function useWorkIsActive(props: Props): boolean {
   const [, expire] = React.useReducer((count: number) => count + 1, 0);
   const expiresAt =

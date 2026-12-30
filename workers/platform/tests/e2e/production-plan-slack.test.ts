@@ -38,18 +38,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * The production plan in Slack. An operator asks Pantry in a channel thread
- * to plan the café's production. Nobody may read production requests, so the
- * agent asks for that read and for the plan; the channel answers everyone in
- * it, so the read names the channel as well as each role. The owner allows
- * the request. The continued turn sends two quantities in one call of the
- * operation (FND-12), and the thread gets one card. The card names items,
- * which are text that a person wrote, so it shows no item in the thread and
- * opens the Portal. The operator allows the card there: the server sets both
- * lines, and the agent tells the thread the end. The thread needs no share
- * with the plan.
- */
 it(
   "plans the café's production from a Slack thread with one call that waits on one card, which the operator who asked allows in the Portal",
   { timeout: 240_000 },
@@ -106,7 +94,6 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
     slack.handler,
   );
 
-  // 1. The agent asks for the read and the plan in one request.
   await postMention("Ev_PLAN_SLACK_FIRST", ROOT_TS, QUESTION);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   expect(textsOf(slack.messages)).toEqual([
@@ -129,13 +116,9 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
   ]);
   expect(request).toMatchObject({ requesterRole: "operator" });
 
-  // 2. The owner allows the request.
   const allowed = await allowAsPortal(ORGANISATION_ID, owner, requestId);
   expect(allowed.status, await allowed.clone().text()).toBe(200);
 
-  // 3. The continued turn sends both quantities in one call. The thread
-  //    gets one card, and the plan keeps its lines. An item name is text
-  //    that a person wrote, so the card opens the Portal.
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(4);
   expect(textsOf(slack.messages)[0]).toBe(ALLOWED_NOTICE);
   expect(textsOf(slack.messages)[3]).toBe(ANSWERS.staged);
@@ -148,8 +131,6 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
   expect(threadCard?.blocks ?? "").not.toContain("Sesame cookie");
   expect(await planLines()).toEqual({});
 
-  // 4. The operator who asked allows the card in the Portal. The server
-  //    sets both lines, and the agent tells the thread the end.
   const shopOf = { organisationId: ORGANISATION_ID };
   const operator = { session: await sessionOf(SLACK_ACTOR_USER_ID) };
   const [card, ...otherCards] = await waitingOperations(shopOf, operator);
@@ -174,11 +155,6 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/**
- * Answers each model request. Turn 1 asks; turn 2 (the continued request)
- * reads the plan and sends two quantities in one call, which waits on a card;
- * turn 3 follows the allow of the card and tells the end.
- */
 async function replyToModel(
   recorded: Recorded,
   first: string,
@@ -245,7 +221,6 @@ async function replyToModel(
   }
 }
 
-/** An active Organisation. The Slack fixture leaves its onboarding open. */
 async function activateOrganisation(): Promise<void> {
   await fixtureDatabase()
     .prepare(
@@ -255,7 +230,6 @@ async function activateOrganisation(): Promise<void> {
     .run();
 }
 
-/** The plan's lines as every open page and the agent read them. */
 async function planLines(): Promise<Record<string, string>> {
   const organisation = await requireActiveOrganisationActor({
     env,

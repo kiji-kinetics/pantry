@@ -76,13 +76,6 @@ const SALE_STATES = exhaustiveList<CounterSaleState>()([
   "expired",
 ]);
 
-/**
- * The key of one counter request: of a press on the page, and of the command
- * that the Platform sends to Commerce for it. A key holds at most 128
- * characters, and a checkout id with a quote digest is longer, so the key
- * holds a digest of the parts that make the request unique. The same parts
- * give the same key, so a second run of one step replays it.
- */
 export async function counterRequestKey(
   action: string,
   ...parts: readonly string[]
@@ -90,10 +83,6 @@ export async function counterRequestKey(
   return `counter-${action}:${await sha256Hex(parts.join("\n"))}`;
 }
 
-/**
- * The sale in the outcome of a counter operation (FND-12). The outcome also
- * holds the task of the cash drawer, which stands apart from the sale.
- */
 export function parseCounterSaleOutcome(
   outcome: Readonly<Record<string, unknown>>,
 ): CounterSale {
@@ -102,8 +91,6 @@ export function parseCounterSaleOutcome(
 
 export function parseEnvelope(raw: unknown): CounterSale {
   const object = requireObject(raw, "counter sale response");
-  // A cash sale and a cash refund also answer the cash drawer's task (Plan 90
-  // Phase 5). The sale stands apart from it.
   requireExactKeys(
     object,
     "drawer" in object

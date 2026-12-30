@@ -196,7 +196,6 @@ export class TwoArmScene extends SpannerStationScene<
   }
 
   protected attach(parts: TwoArmParts): void {
-    // Blue base ring on cobot-1 (Loader), teal base ring on cobot-2 (Unloader).
     this.c1Pivots = attachArticulatedRobot(
       this.worldRoot,
       parts.cobot1,

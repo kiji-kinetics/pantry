@@ -5,7 +5,6 @@ import { loadRobotVisual } from "../../scene/robot-visual";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
 import { batchStaticBoxes, block, cylinder, finish } from "./furniture-parts";
 
-// Duke Scala wall-span study, in room metres. The bridge stops short of the hood.
 const left = -2.462;
 const right = -0.48;
 const bridgeZ = -0.552;
@@ -108,7 +107,6 @@ async function addArm(
   arm.name = "duke-gantry-arm";
   arm.position.set(mountX, mountY, bridgeZ);
   arm.rotation.x = Math.PI;
-  // Inverted FR10 with the tool vertical above the prep tray.
   const angles = [-1.87, -1.04, -1.42, -1.5 * Math.PI + 2.46, -Math.PI / 2, 0];
   for (const [index, joint] of ROBOTS["fairino-fr10"].joints.entries()) {
     arm

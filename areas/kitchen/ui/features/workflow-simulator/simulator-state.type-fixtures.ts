@@ -170,7 +170,6 @@ void invalidMissingSave;
 void invalidScenarioSaving;
 void invalidEmptyScenarioProposal;
 
-// Persistent saves cannot reuse a finite plan or an agent proposal.
 declare const finiteRunPanel: Variant<
   ConstructorParameters<
     typeof import("./workspace-runs-panel").WorkspaceRunsPanel

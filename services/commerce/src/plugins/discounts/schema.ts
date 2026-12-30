@@ -1,7 +1,3 @@
-// The tables of the discounts built-in plugin (Plan 77 step 6). The core
-// schema builds them in its fixed order; only this plugin's code names them.
-// Discounts, their codes, and the uses that checkouts hold and orders redeem.
-// Discounts, their codes, and the uses that checkouts hold and orders redeem.
 export const DISCOUNT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS discount (
   merchant_id TEXT NOT NULL,

@@ -138,13 +138,11 @@ import type { ChromeParts } from "./recipe-graph-wires";
 import { AgentComposer } from "./recipe-graph-composer";
 export type { RecipeGraphStage } from "./recipe-graph-marks";
 
-/** A larger recipe opens on one workflow. The whole of it can still show. */
 const LARGE_RECIPE_STEPS = 64;
 const OVERVIEW = "__overview";
 const ZOOM_MIN = 0.4;
 const ZOOM_MAX = 1.5;
 const ZOOM_STEP = 0.1;
-/** The width that a side panel covers, and the room that a port needs beside it. */
 const PANEL_ROOM = 364;
 const PORT_ROOM = 30;
 
@@ -152,19 +150,15 @@ type Props = Readonly<{
   source: RecipeGraphSource;
   stages: readonly RecipeGraphStage[];
   seek: (timeS: number) => void;
-  /** Receives the plan of a draft that ran, for the view's own original stages. */
   planned?: ((plan: AnimationPlanBuilder) => void) | undefined;
 }>;
 
 type Loaded = Readonly<{
   source: RecipeSource;
-  /** The compiled recipe, which is what the fixed animation shows. */
   original: DraftSnapshot;
-  /** The applied revision, which a draft is compared with. */
   document: RecipeSource["document"];
   base: DraftSnapshot;
   applied: Variant<DraftCompilation, "ready">;
-  /** The revision before an approved proposal, whose badges stay until the next one. */
   replaced: DraftSnapshot | null;
   shared: Readonly<{
     workflowId: string;
@@ -196,18 +190,13 @@ type State = Readonly<{
   connecting: string | null;
   run: RunState;
   connection: DraftConnectionView | null;
-  /** The workflow that a large recipe shows. */
   workflowFilter: string | null;
-  /** A large recipe opens with one node for each workflow. */
   overview: boolean;
   zoom: number;
-  /** The zoom shows the whole graph, until a person changes it. */
   fitted: boolean;
   tool: "select" | "pan";
-  /** Space turns a drag into a pan for as long as it is held. */
   spaceHeld: boolean;
   panning: boolean;
-  /** What each review answers in a comparison. */
   review: "accept" | "reject";
   apply:
     | Readonly<{ kind: "idle" }>
@@ -220,12 +209,6 @@ type State = Readonly<{
   proposalMessage: string | null;
 }>;
 
-/**
- * A recipe's real steps and prerequisites, and its draft. The stage cards stay the
- * clock of the animation, so a step shows the state of its stage. It reads the
- * recipe when the Workflow surface first opens, because some recipes prepare a
- * native cell for this. A draft changes nothing until a person runs or applies it.
- */
 export class RecipeWorkflowGraph extends React.Component<Props, State> {
   state: State = {
     load: { kind: "waiting" },
@@ -269,7 +252,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     pointerY: number;
     x: number;
     y: number;
-    /** Where the graph was on screen when the drag began. */
     left: number;
     top: number;
     moved: boolean;
@@ -298,7 +280,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     this.active = true;
     document.addEventListener("keydown", this.keyDown);
     document.addEventListener("keyup", this.keyUp);
-    // React's wheel listener is passive, and a zoom must stop the page zoom.
     this.root.current?.addEventListener("wheel", this.wheel, {
       passive: false,
     });
@@ -392,7 +373,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       );
     return applied;
   }
-  /** Without a workspace the draft lives and ends on this page. */
   private async loadLocal(key: string, source: RecipeSource): Promise<void> {
     const original = draftSeed(source.document);
     const applied = await this.compiledBase(source.document, original);
@@ -414,7 +394,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       doc.value.snapshot(),
     );
   }
-  /** The first person with the right applies the compiled recipe as revision 1. */
   private async loadShared(
     key: string,
     source: RecipeSource,
@@ -473,7 +452,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     this.doc = client.doc;
   }
   private setReady(value: Loaded, snapshot: DraftSnapshot): void {
-    // A reopened draft can differ from the applied revision, so it compiles too.
     this.setState(
       {
         workflowFilter: null,
@@ -493,7 +471,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       this.changed.bind(this, false),
     );
   }
-  /** Another person applied a revision, so the draft has a new comparison. */
   private async readRevision(): Promise<void> {
     const { load } = this.state;
     const workspace = this.context;
@@ -545,7 +522,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       return;
     this.setState({ apply: { kind: "applying" } });
     try {
-      // An apply takes the draft as it stands now, not the last finished compile.
       const compilation = await compileDraft(
         load.value.document,
         doc.snapshot(),
@@ -671,7 +647,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     }
   }
 
-  /** Every edit reaches the document first, and the page reads it back. */
   private changed(local = true): void {
     const doc = this.doc;
     const { load } = this.state;
@@ -822,7 +797,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     else this.connect(from, node);
     this.changed();
   }
-  /** Puts the selected step in one arm of a decision, or takes it out. */
   private setBranch(from: DraftNode, value: string | null): void {
     const node = this.selectedNode();
     const snapshot = this.state.snapshot;
@@ -931,7 +905,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     if (this.state.connecting !== null) this.setState({ connecting: null });
     else if (this.state.selected !== null) this.closeDrawer();
   }
-  /** Space belongs to a control that has the focus, and to the page when this is hidden. */
   private spaceDown(event: KeyboardEvent): void {
     const target = event.target;
     if (
@@ -959,7 +932,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     if (event.code === "Space" && this.state.spaceHeld)
       this.setState({ spaceHeld: false });
   }
-  /** A drag on an empty part of the canvas pans it. A drag on a step moves the step. */
   private panStart(event: React.PointerEvent<HTMLDivElement>): void {
     const scroll = this.scroll.current;
     if (scroll === null || event.pointerType === "touch") return;
@@ -1016,7 +988,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       event.clientY,
     );
   }
-  /** The point under the pointer stays in place, or the middle of the canvas. */
   private zoomTo(wanted: number, clientX?: number, clientY?: number): void {
     const scroll = this.scroll.current;
     const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, wanted));
@@ -1035,7 +1006,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       scroll.scrollTop = top;
     });
   }
-  /** A step stays clear of the panel that it opened. The zoom does not change. */
   private revealSelected(): void {
     const scroll = this.scroll.current;
     const step = scroll?.querySelector(
@@ -1105,7 +1075,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const dy = event.clientY - drag.pointerY;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
     drag.moved = true;
-    // A centred graph moves when the step makes it grow, so the step follows the pointer.
     const origin = this.graphOrigin();
     this.setState({
       snapshot: {
@@ -1186,7 +1155,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   ): void {
     const workspace = this.context;
     if (loaded.shared === null || workspace?.canManage !== true) return;
-    // The comparison stands without this. The agent then reads the earlier run.
     recordRunFindings(
       workspace,
       loaded.shared.workflowId,
@@ -1491,7 +1459,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       </>
     );
   }
-  /** The words stay whole for assistive technology; the bar shows the short form. */
   private draftStatus(revision: number): React.ReactNode {
     const { connection, apply } = this.state;
     const people = connection?.participants.length ?? 0;
@@ -1521,11 +1488,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       </p>
     );
   }
-  /**
-   * The draft bar, the stages and the tools float over the canvas. Their sizes
-   * place the stages and the notices, and they keep the first and the last row
-   * of steps clear.
-   */
   private watchChrome(canvas: HTMLDivElement | null): void {
     this.chromeSize?.disconnect();
     this.chromeParts?.disconnect();
@@ -1551,7 +1513,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         workspace.style.setProperty(name, `${value}px`);
     };
     const size = new ResizeObserver(place);
-    // The summary and the comparison come and go with each run.
     const observe = (): void => {
       size.disconnect();
       size.observe(workspace);
@@ -1570,7 +1531,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   private zoomBy(change: number): void {
     this.zoomTo(this.state.zoom + change);
   }
-  /** A person selects this and sends the words. No turn starts by itself. */
   private askAgentButton(comparison: DraftComparison): React.ReactNode {
     const chatPath = this.context?.chatPath;
     const { findings } = comparison.applied;
@@ -1619,7 +1579,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       </li>
     );
   }
-  /** Words about the change come from the diff, and numbers from the comparison. */
   private proposalReview(
     loaded: Loaded,
     open: OpenProposal,
@@ -1776,7 +1735,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       </section>
     );
   }
-  /** A proposal keeps its comparison, because its review reads the result. */
   private closeComparison(): void {
     this.setState({ run: { kind: "idle" } });
   }
@@ -1808,7 +1766,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       scroll.scrollTop = 0;
     });
   }
-  /** One node for each workflow. A click opens that workflow's steps. */
   private overviewCanvas(
     loaded: Loaded,
     snapshot: DraftSnapshot,
@@ -1974,7 +1931,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       : diff.changed.has(node.id)
         ? "Changed"
         : null;
-    // A badge from the last approved proposal stays until the next revision.
     const approvedChange =
       change !== null || approved === null
         ? null
@@ -2080,7 +2036,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       </div>
     );
   }
-  /** The last comparison skipped this step in each of its instances. */
   private skippedInComparison(node: RecipeGraphNode): boolean {
     const { run } = this.state;
     if (
@@ -2214,7 +2169,6 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       </aside>
     );
   }
-  /** A machine program, or a skill of a native cell. Pairing and the cell stay locked. */
   private machineFields(
     loaded: Loaded,
     snapshot: DraftSnapshot,

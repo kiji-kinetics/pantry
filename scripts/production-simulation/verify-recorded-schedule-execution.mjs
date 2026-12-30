@@ -1,22 +1,3 @@
-// Refactor 16, step 10: recorded schedule execution parity and fallback.
-//
-//   node scripts/production-simulation/verify-recorded-schedule-execution.mjs NEW_OUTPUT_DIRECTORY
-//     [--runtime BUNDLE_DIRECTORY]
-//
-// 1. Runs a 1-load Financier scenario with the pinned FR10 cold-rack cell on
-//    the real Wasm MuJoCo runtime (with auto-accepted operator inspections).
-// 2. Extracts the Step 4 NativeOperationSummary records from the real RunState
-//    via extractNativeOperationSummaries.
-// 3. Re-runs the same scenario through runRecordedSchedule WITH those stored
-//    summaries (no Wasm, pure TypeScript) and asserts exact timing and output
-//    parity with the real Wasm run (completedAtSeconds, pickup/placement times,
-//    packed outputs, verifiedNativeTasks === 1, unverifiedNativeTasks === 0).
-// 4. Re-runs the same scenario through runRecordedSchedule with an EMPTY store
-//    and asserts it falls back to the declared duration (10 s) and marks the
-//    native task `not_verified`.
-// 5. Runs the 60-financier ("Can we make 60 financiers by 9:00?") 8-load
-//    scenario both WITH the stored summary (all 8 native tasks verified) and
-//    WITHOUT it (all 8 native tasks marked `not_verified`).
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -69,7 +50,6 @@ const E = await import(
 );
 const coldCell = await prepareCell(runtime, "cold-rack-cell");
 
-// 1. Run 1-load Financier + FR10 cold-rack-cell on real Wasm MuJoCo.
 const singleScenario = requireOk(
   await compileFinancierRecipe(financierRecipeInput(1, 2, 900), coldCell),
   "compile single-load financier",
@@ -148,7 +128,6 @@ assert.equal(wasmStateReply.kind, "state");
 const realRun = wasmStateReply.run;
 const wasmMs = Math.round((performance.now() - wasmStart) * 10) / 10;
 
-// 2. Extract Step 4 NativeOperationSummary records from the real Wasm RunState.
 const summaries = await extractNativeOperationSummaries(
   realRun,
   1_764_300_000_000,
@@ -188,7 +167,6 @@ const populatedStore = {
   get: async (key) => summaryMap.get(key) ?? null,
 };
 
-// 3. Re-run 1-load Financier through runRecordedSchedule WITH stored summary.
 const recordedStart = performance.now();
 const verifiedReport = requireOk(
   await runRecordedSchedule(singleScenario, { summaryStore: populatedStore }),
@@ -226,7 +204,6 @@ assert.deepEqual(
   })),
 );
 
-// Verify native pickup/placement event timestamps match real Wasm identically.
 const realNativeEvents = realRun.events
   .filter(
     (event) =>
@@ -260,7 +237,6 @@ assert.equal(
   realNativeEvents[1].time,
 );
 
-// 4. Re-run 1-load Financier with EMPTY store -> declared fallback + not_verified.
 const unverifiedReport = requireOk(
   await runRecordedSchedule(singleScenario),
   "recorded unverified 1-load run",
@@ -275,7 +251,6 @@ assert.equal(
 );
 assert.equal(unverifiedReport.verification.tasks[0].durationSeconds, 10);
 
-// 5. "Can we make 60 financiers by 9:00?" (8 loads = 63 packed + 1 sample).
 const sixtyScenario = requireOk(
   await compileFinancierRecipe(financierRecipeInput(8, 2, 900), coldCell),
   "compile 60-financier scenario",

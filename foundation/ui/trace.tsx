@@ -4,11 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { joinClasses, withClass } from "./class-name";
 import "./trace.css";
 
-/** Presentation states. Callers map accepted domain events into these states. */
 export type TraceStatus = "completed" | "running" | "error" | "pending";
-
-// Trace rows for agent activity, built from Base UI Collapsible. Each part has
-// a Portal class (pantry-trace, pantry-trace-line, ...) that trace.css styles.
 
 export function Trace({
   className,

@@ -7,10 +7,6 @@ import type {
   PendingChatInput,
 } from "@kiji-kinetics/conversation/chat/timeline";
 
-/**
- * The content of one user message, from a command or a stored message. The
- * Kitchen view travels inside `surfaceObservation` (Plan 87 phase 2).
- */
 type ChatInputContent = Readonly<{
   text: string;
   browserContext: BakeryBrowserContext;
@@ -34,7 +30,6 @@ export function chatInputParts(
   return parts;
 }
 
-/** The page state of a queued message, for the code of its area. */
 export function pendingInputSurfaceContext(
   input: PendingChatInput,
 ): ChatSurfaceState | null {

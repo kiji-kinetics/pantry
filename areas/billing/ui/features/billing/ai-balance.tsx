@@ -104,12 +104,10 @@ function useAiBalance(organisationId: string) {
   );
 }
 
-/** What the shop has left for Kiji AI, and what happens at the end of it (BIL-01). */
 export function AiBalanceCard(
   props: Readonly<{
     organisationId: string;
     aiAccountHref: string;
-    /** True when the shop can buy a plan and credits. */
     sells: boolean;
   }>,
 ): React.ReactNode {
@@ -180,7 +178,6 @@ function balanceFact(
   };
 }
 
-/** The row of the Today list, while little or nothing is left. */
 export function TodayAiBalance(
   props: Readonly<{ organisationId: string; billingHref: string }>,
 ): React.ReactNode {

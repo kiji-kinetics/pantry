@@ -1,11 +1,6 @@
 import type { CompiledScenario, HostView } from "@kiji-kinetics/production-simulation";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 
-/**
- * Plan 84: what went wrong in one accepted run, from the engine's own view. A
- * finding names the task or the order and holds numbers only. No model writes one,
- * and a page sends it to the Worker for the agent to read.
- */
 export type RunFinding = Readonly<{
   id: string;
   kind:
@@ -14,18 +9,14 @@ export type RunFinding = Readonly<{
     | "recovery_failed"
     | "decision_rejected"
     | "late_order";
-  /** The task or order that the finding names. */
   subject: string;
-  /** Seconds from the run's start, and how long the order waited. */
   atSeconds: number;
   waitSeconds: number | null;
 }>;
 
 const FINDINGS_LIMIT = 64;
-/** A customer waits at most this long for an order. It matches the shift's target. */
 const ORDER_TARGET_SECONDS = 900;
 const SERVED_DESTINATION = /(servings|served)$/u;
-/** A finding reaches the model, so it holds identifiers and no free words. */
 const IDENTIFIER = /^[A-Za-z0-9#/_.:-]{1,300}$/u;
 
 function identifier(raw: string): string {
@@ -42,7 +33,6 @@ type SemanticDestinationRole =
   | "waste"
   | "intermediate";
 
-/** For each arrival that serves a customer, the steps that hand over a serving. */
 function servingTasks(
   scenario: CompiledScenario,
   semanticDestinations?: Readonly<Record<string, SemanticDestinationRole>>,
@@ -72,7 +62,6 @@ function servingTasks(
   return arrivals;
 }
 
-/** Customer orders whose last serving came too late or did not come. */
 export function lateOrders(
   view: HostView,
   scenario: CompiledScenario,
@@ -181,7 +170,6 @@ function parseFinding(raw: unknown): RunFinding | null {
   return raw as unknown as RunFinding;
 }
 
-/** A page sends these, so the Worker reads each one as it reads any request. */
 export function parseRunFindings(raw: unknown): readonly RunFinding[] | null {
   if (!Array.isArray(raw) || raw.length > FINDINGS_LIMIT) return null;
   const findings: RunFinding[] = [];

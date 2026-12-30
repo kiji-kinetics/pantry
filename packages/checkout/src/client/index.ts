@@ -18,41 +18,24 @@ import { parseTheme, type CheckoutTheme } from "../shared/theme.ts";
 import { showDialog } from "./dialog.ts";
 import { createFrame, runSession, type FrameSession } from "./session.ts";
 
-/** Where Kiji serves the payment frame. */
 const CHECKOUT_ORIGIN = "https://checkout.kiji.sh";
 
 type CheckoutConfig = {
-  /** The shop, as the Portal shows it. */
   readonly merchantId: string;
   readonly storefrontId: string;
-  /** Another origin of the frame, for a test. */
   readonly checkoutOrigin?: string;
 };
 
 export type CheckoutOptions = {
-  /** The quoted checkout of the buyer, from the buyer routes of the engine. */
   readonly checkoutId: string;
-  /** The token of the buyer session that made the checkout. */
   readonly token: string;
   readonly layout?: CheckoutLayout;
-  /** The order of the methods, and a subset of the shop's methods. */
   readonly methods?: readonly CheckoutMethod[];
   readonly theme?: CheckoutTheme;
   readonly locale?: CheckoutLocale;
-  /** What the page knows of the buyer, so the frame does not ask for it. */
   readonly payer?: Payer;
 };
 
-/**
- * How a checkout ended in the browser. The shop's server learns the order from
- * the engine or from a signed webhook, not from this value.
- *
- * - `paid`: the order is placed. `order` reads it.
- * - `pending`: the payment waits for the buyer or the provider.
- * - `cancelled`: the buyer closed the checkout, and no payment waits.
- * - `failed`: the checkout cannot be paid. Quote a new one, but not after
- *   `payment_received`: the shop has the money.
- */
 export type CheckoutResult =
   | { readonly kind: "paid"; readonly order: PlacedOrder }
   | { readonly kind: "pending" }
@@ -60,79 +43,48 @@ export type CheckoutResult =
   | { readonly kind: "failed"; readonly reason: FailReason };
 
 type MountedCheckout = {
-  /** Settles when the order is placed, or when the checkout cannot be paid. */
   readonly result: Promise<CheckoutResult>;
-  /** Calls `listener` when the payment starts to wait, or is open again. */
   onPending(listener: (pending: boolean) => void): () => void;
-  /** Removes the frame. The result is `pending` when a payment was made. */
   unmount(): void;
 };
 
-/** What happens in a headless checkout. The page draws each one. */
 type HeadlessEvent =
   | {
       readonly kind: "next_step";
       readonly method: CheckoutMethod;
       readonly step: NextStep;
     }
-  /** The order changed. The page draws it again before the buyer pays. */
   | {
       readonly kind: "order";
       readonly summary: CheckoutSummary;
       readonly methods: readonly MethodOption[];
     }
-  /** `pending`: the checkout waits for the provider or the buyer. */
   | {
       readonly kind: "status";
       readonly status: "open" | "pending" | "paid" | "failed";
     }
-  /**
-   * The last command did not work: `declined`, `payment_ended`,
-   * `details_required`, `pickup_too_soon`, `no_method`,
-   * `method_unavailable`, `order_changed`, `not_open` or `unavailable`.
-   * `message` is the provider's text, if any.
-   */
   | {
       readonly kind: "error";
       readonly code: string;
       readonly message: string | null;
     };
 
-/**
- * A checkout that the page draws. The frame holds only the provider's fields
- * or button, so no script of a provider runs on the page.
- */
 type HeadlessCheckout = {
-  /** Puts the provider's fields into an element. Nothing starts before it. */
   mountCardFrame(element: HTMLElement): void;
-  /**
-   * The checkout and the methods that can pay it, after `mountCardFrame`.
-   * Rejects when the checkout cannot be paid, and after `unmount`.
-   */
   readonly ready: Promise<{
     readonly summary: CheckoutSummary;
     readonly methods: readonly MethodOption[];
   }>;
-  /**
-   * Selects a method, with the details that it needs. Card fields appear in
-   * the frame. Any other method starts at `pay`. While a
-   * payment waits, each method starts at `pay`, which ends that payment: the
-   * card fields then appear, and the next `pay` submits them.
-   */
   select(method: CheckoutMethod, payer?: Payer): void;
   pay(): void;
   on(listener: (event: HeadlessEvent) => void): () => void;
-  /** Settles when the order is placed, or when the checkout cannot be paid. */
   readonly result: Promise<CheckoutResult>;
   unmount(): void;
 };
 
 export type Checkout = {
-  /** Opens the checkout in a dialog. Settles when the dialog closes. */
   open(options: CheckoutOptions): Promise<CheckoutResult>;
-  /** Puts the checkout into an element of the page. */
   mount(element: HTMLElement, options: CheckoutOptions): MountedCheckout;
-  /** Gives the checkout to a page that draws it. */
   headless(options: CheckoutOptions): HeadlessCheckout;
 };
 
@@ -182,7 +134,6 @@ export function createCheckout(config: CheckoutConfig): Checkout {
   const origin = new URL(config.checkoutOrigin ?? CHECKOUT_ORIGIN).origin;
   const address = `${origin}/frame/${encodeURIComponent(config.merchantId)}/${encodeURIComponent(config.storefrontId)}/`;
 
-  /** The message for the frame. A page that gives a wrong value learns it. */
   function openMessage(
     presentation: OpenMessage["presentation"],
     options: CheckoutOptions,
@@ -212,7 +163,6 @@ export function createCheckout(config: CheckoutConfig): Checkout {
       : { title: "Checkout", close: "Close" };
   }
 
-  /** A second click on Pay gets the checkout that is open. */
   let opened: Readonly<{
     checkoutId: string;
     result: Promise<CheckoutResult>;
@@ -236,8 +186,6 @@ export function createCheckout(config: CheckoutConfig): Checkout {
     const texts = textsOf(open);
     const frame = createFrame(address, texts.title);
     const dialog = showDialog(frame, texts, {
-      // The provider takes the payment now, and its own dialog can be open. A
-      // page of the provider in the frame has no way back.
       mayLeave: (how) =>
         status.kind !== "submitting" || (away && how !== "outside"),
       onLeave: end,
@@ -300,7 +248,6 @@ export function createCheckout(config: CheckoutConfig): Checkout {
       const open = openMessage("headless", options);
       const result = deferred<CheckoutResult>();
       const ready = deferred<Awaited<HeadlessCheckout["ready"]>>();
-      // A page that only waits for the result does not handle the rejection.
       ready.promise.catch(() => undefined);
       const events = listeners<HeadlessEvent>();
       let status: CheckoutStatus = { kind: "open" };

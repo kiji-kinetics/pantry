@@ -1,11 +1,3 @@
-// The tables of the returns built-in plugin (Plan 77 step 6). The core
-// schema builds them in its fixed order; only this plugin's code names them.
-// Schema 53: returns of fulfilled order lines (not the commerce_return table
-// that schema 42 removed). Restocked units enter the stock
-// ledger as receipts that name the return.
-// Schema 53: returns of fulfilled order lines (not the commerce_return table
-// that schema 42 removed). Restocked units enter the stock
-// ledger as receipts that name the return.
 export const ORDER_RETURN_SCHEMA = `
 CREATE TABLE IF NOT EXISTS order_return (
   merchant_id TEXT NOT NULL,

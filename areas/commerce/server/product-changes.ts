@@ -8,16 +8,8 @@ import {
   type CommerceVariantV1,
 } from "@kiji-kinetics/commerce-client";
 
-/**
- * The changes of one product that the Products page makes: its name and
- * description, its status and its delete. The page and the agent use these
- * functions through the operations `product.edit`, `product.status_set` and
- * `product.delete` (FND-12). The price has its own module (`product-price`).
- */
-
 type Shop = Readonly<{ client: CommerceAdminClient; merchantId: string }>;
 
-/** A product in the records of now, with the variants that carry its name. */
 export type ShopProduct = Readonly<{
   product: CommerceProductV1;
   variants: readonly CommerceVariantV1[];
@@ -28,7 +20,6 @@ type ProductRead =
   | Readonly<{ ok: false; code: "product_not_found" }>
   | Readonly<{ ok: false; code: "product_changed"; revision: number }>;
 
-/** The product that a request names. `expectedRevision` is what a page read. */
 export function readShopProduct(
   snapshot: CommerceStockSnapshot,
   productId: string,
@@ -57,9 +48,7 @@ export type ProductChange =
         | "product_not_found"
         | "product_name_taken"
         | "product_refused"
-        /** Commerce did not answer the write: it possibly happened. */
         | "commerce_unconfirmed";
-      /** The reason of the engine, for a refused change. */
       reason: string | null;
     }>;
 
@@ -68,7 +57,6 @@ type ProductTexts = Readonly<{
   description: string | null;
 }>;
 
-/** The parts of an edit that differ from the product of now. */
 function changedProductTexts(
   { product }: ShopProduct,
   edit: ProductTexts,
@@ -80,13 +68,6 @@ function changedProductTexts(
   };
 }
 
-/**
- * Gives the product its new name and description. A product with one variant
- * shows the name of the variant as its own, so the variant that has the name
- * of the product gets the new name too. The variant comes first: a second run
- * after a lost answer then still finds it. A part that the product has
- * already gets no write.
- */
 export async function editProduct(
   shop: Shop,
   current: ShopProduct,
@@ -142,7 +123,6 @@ export async function editProduct(
   );
 }
 
-/** Takes the product off sale, or puts it back. The same status writes nothing. */
 export async function setProductStatus(
   shop: Shop,
   { product }: ShopProduct,
@@ -164,7 +144,6 @@ export async function setProductStatus(
   );
 }
 
-/** Deletes the product and its prices. Commerce refuses a product in use. */
 export async function deleteProduct(
   shop: Shop,
   { product }: ShopProduct,
@@ -183,7 +162,6 @@ export async function deleteProduct(
   );
 }
 
-/** The answer of Commerce to one command, in the words of the operations. */
 function settle(
   shop: Shop,
   answer: CommerceClientResult<CommerceMutationResultV1>,

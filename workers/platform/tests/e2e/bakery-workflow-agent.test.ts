@@ -1,7 +1,3 @@
-// The Portal chat agent reads a recipe's workflow and proposes a change. A person
-// approves it, and only that writes a revision (Plan 84 Phase 4, journey J7). The
-// room, the store and the engine's admission make each outcome. Only the model
-// answers from a script.
 import { fixtureDatabase } from "./organisation-database";
 import { exports } from "cloudflare:workers";
 import {
@@ -66,7 +62,6 @@ const LATE = {
 
 type Journey = {
   digest: string;
-  /** Runs while the model's answer waits, so a tool call comes after it. */
   beforeTool: (() => Promise<void>) | null;
   readonly outputs: Record<string, string[]>;
   readonly offered: Set<string>;
@@ -123,7 +118,6 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     },
     PROPOSEFIRST: {
       tool: "recipe_workflow_propose",
-      // The model names the same finding twice.
       args: () => propose(warm("warm-cup", "Warm the cup"), [LATE.id, LATE.id]),
       ask: ["commerce.recipe_workflow.propose"],
     },
@@ -239,7 +233,6 @@ it(
     );
     await reader.connect();
 
-    // A page recorded the last run. A finding holds identifiers, not words for a model.
     expect(
       (
         await send(`${base}/findings`, author, "POST", {
@@ -265,7 +258,6 @@ it(
       ).status,
     ).toBe(200);
 
-    // 1. A read asks first. The agent then sees steps, the digest and the finding.
     await chatThrough(fixture, author, "READRECIPE");
     const read = toolValue(lastOutput(journey, "READRECIPE"));
     expect(read).toMatchObject({
@@ -280,7 +272,6 @@ it(
       expect.objectContaining({ workflowId: WORKFLOW, revision: 1 }),
     ]);
 
-    // 2. A person who denies the prompt gets nothing stored.
     const denied = await startChat(fixture, reviewer, "DENIEDPROPOSE");
     const prompt = await pausedRequest(reviewer, fixture.paths.chat, denied);
     expect(
@@ -290,7 +281,6 @@ it(
     expect(journey.outputs.DENIEDPROPOSE).toBeUndefined();
     expect(await openProposals(author, base)).toHaveLength(0);
 
-    // 3. The proposal changes nothing: not the revision, not the shared draft.
     await chatThrough(fixture, author, "PROPOSEFIRST");
     const stored = await onlyProposal(author, base);
     expect(stored.command.change).toEqual({
@@ -304,8 +294,6 @@ it(
     expect(receiptOf((await send(base, author, "GET")).body).revision).toBe(1);
     expect(peer.snapshot().nodes.map(nodeKey)).not.toContain("warm-cup");
 
-    // 4. The chat's words are private: another administrator and a viewer see no
-    //    reason and no step, and they cannot approve or decline it.
     for (const other of [viewer, reviewer]) {
       const seen = await send(base, other, "GET");
       expect(JSON.stringify(seen.body)).not.toContain("cold");
@@ -328,8 +316,6 @@ it(
     }
     expect(await openProposals(author, base)).toHaveLength(1);
 
-    // 5. The engine refuses a cycle and an old digest, and the tool refuses
-    //    more than 16 finding ids. Each stores nothing.
     await chatThrough(fixture, author, "PROPOSEMANY");
     expect(lastOutput(journey, "PROPOSEMANY")).toContain("at most 16");
     expect(await openProposals(author, base)).toHaveLength(1);
@@ -339,8 +325,6 @@ it(
     expect(lastOutput(journey, "PROPOSESTALE")).toContain("revision_conflict");
     expect(await openProposals(author, base)).toHaveLength(1);
 
-    // 6. The owner approves. One revision and one receipt exist, with the agent's
-    //    turn, and an open page has the step with no reload.
     const before = peer.events.length;
     const details = await send(
       `${base}/proposals/${stored.draftId}`,
@@ -379,7 +363,6 @@ it(
     ).toContain("warm-cup");
     journey.digest = receipt.digest;
 
-    // 7. A second approval returns the first receipt and writes nothing.
     const again = await send(
       `${base}/proposals/${stored.draftId}/approve`,
       author,
@@ -390,7 +373,6 @@ it(
     expect(receiptOf(again.body)).toEqual(receipt);
     expect(await revisionCount(organisationId)).toBe(2);
 
-    // 8. A person's edit of the same step wins over a waiting proposal.
     await chatThrough(fixture, author, "PROPOSESET");
     const set = await onlyProposal(author, base);
     const warmNode = peer
@@ -415,12 +397,9 @@ it(
     expect(
       peer.snapshot().nodes.find((node) => node.key === "warm-cup")?.label,
     ).toBe("Warm the cup well");
-    // The agent hears the same refusal before it stores another such proposal.
     await chatThrough(fixture, author, "PROPOSESET");
     expect(lastOutput(journey, "PROPOSESET")).toContain("human_intervention");
 
-    // 9. A proposal on other steps applies, and the person's edit stays in the draft.
-    //    This one goes through the card in the chat.
     const otherChat = await chatThrough(fixture, author, "PROPOSEOTHER");
     const other = await onlyProposal(author, base);
     const card = await draftCard(fixture, author, otherChat);
@@ -443,7 +422,6 @@ it(
     );
     journey.digest = receiptOf(otherApproved.body).digest;
 
-    // 10. A revision that a person applied during the review stales the proposal.
     await chatThrough(fixture, author, "PROPOSEANOTHER");
     const another = await onlyProposal(author, base);
     const current = requireDocument((await send(base, author, "GET")).body);
@@ -464,7 +442,6 @@ it(
     journey.digest = receiptOf(direct.body).digest;
     expect(await revisionCount(organisationId)).toBe(4);
 
-    // 11. A declined proposal is closed, and it cannot apply after that.
     await chatThrough(fixture, author, "PROPOSEDECLINED");
     const declined = await onlyProposal(author, base);
     expect(
@@ -487,7 +464,6 @@ it(
     expect(late.status).toBe(409);
     expect(await revisionCount(organisationId)).toBe(4);
 
-    // 12. A person stops the turn while the model asks for the tool. Nothing is stored.
     const cancelledChat = newConversationId();
     await createConversation(author, cancelledChat, fixture.route);
     journey.beforeTool = cancelTurn.bind(null, author, cancelledChat);
@@ -506,8 +482,6 @@ it(
     expect(await openProposals(author, base)).toHaveLength(0);
     expect(await revisionCount(organisationId)).toBe(4);
 
-    // 13. An owner takes the grant away. The next proposal asks again, and a denial
-    //     stores nothing.
     await revokeGrant(
       organisationId,
       author.session,
@@ -525,7 +499,6 @@ it(
     expect(journey.outputs.PROPOSEREVOKED).toBeUndefined();
     expect(await openProposals(author, base)).toHaveLength(0);
 
-    // 14. No tool can apply a change.
     for (const name of journey.offered)
       expect(name).not.toMatch(/recipe_workflow_(apply|approve)/u);
     peer.disconnect();
@@ -553,7 +526,6 @@ function receiptOf(body: unknown): Receipt {
   return holder.receipt as Receipt;
 }
 
-/** What the chat's Stop button sends. */
 async function cancelTurn(
   person: Member,
   conversationId: ConversationId,
@@ -654,7 +626,6 @@ function lastOutput(journey: Journey, word: string): string {
   return output;
 }
 
-/** Allows each prompt that the turn raises, until it ends. */
 async function chatThrough(
   fixture: MemoryFixture,
   person: Member,

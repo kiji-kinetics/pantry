@@ -207,14 +207,12 @@ export async function handleMailInboxRoute(
           messages: thread.value,
         };
       } else {
-        // Spam is listed for the person only: no agent, rule or model reads it.
         const spam = command.kind === "spamPage";
         const query = spam ? "" : command.query;
         const binding = {
           sessionToken: authorized.authenticated.token,
           organisationId: route.organisationId,
           integrationAccountId: accountId.value,
-          // A Spam cursor opens no Inbox page, and an Inbox cursor no Spam page.
           query: spam ? JSON.stringify(["spam"]) : query,
         };
         const pageToken =
@@ -238,7 +236,6 @@ export async function handleMailInboxRoute(
         result = { kind: "page", messages: page.value.messages, nextCursor };
       }
     }
-    // Provider reads may outlive a grant or connection change.
     const current = await authorizeOrganisationRequest(
       request,
       env,
@@ -260,10 +257,6 @@ export async function handleMailInboxRoute(
   }
 }
 
-/**
- * Google refused the mailbox's sign-in. No read can succeed until a person
- * reconnects the mailbox, so the Inbox asks for that and does not retry.
- */
 function mailAuthorizationExpired(): Response {
   return controlError("mail_authorization_expired", 409);
 }

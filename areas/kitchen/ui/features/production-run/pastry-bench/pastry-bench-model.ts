@@ -103,13 +103,6 @@ export type PastryBenchCompletedRun = Readonly<{
   executionBundleId: string;
 }>;
 
-// Relative Three.js Y-up offset from marble bench tin `(0, 0.062, 0)` to the
-// Maruzen MBCO-4ME middle chamber rail `(0.94, 0.265, -0.067)`.
-// Oven root sits at `(1.04, 0, -0.04)`, placing the door hinge at `(0.700, 0.316, 0.298)`
-// (well clear of the marble slab) with a 0.54 m leaf (+handle). At 96° open (`0.96`),
-// the door extends forward to `(0.644, 0.87)`. Waypoints clear the front of the open
-// door (`z = 1.06`, tray back edge 0.91) before gliding straight along `x = 0.94`
-// into the middle rack (tray left edge 0.74 > 0.714 door inner face).
 const BENCH_CARRIER_OFFSET: readonly [number, number, number] = [0, 0, 0];
 const OVEN_FRONT_CLEAR_OFFSET: readonly [number, number, number] = [
   0.1, 0.203, 1.06,
@@ -175,11 +168,6 @@ function puffLidBatchFor(pieType: PieType): ApplianceBatch {
   };
 }
 
-/**
- * Assembled 3-pie tray batch (`330 g` shortcrust + `240 g` puff lid + `780 g`
- * braised filling = `1.35 kg`, `1.41 L <= 1.6 L` `mbco4_tray` port capacity)
- * executed on the verified `maruzen-mbco-4me` MuJoCo 4.0.0 appliance.
- */
 function assembledPieOvenBatchFor(pieType: PieType): ApplianceBatch {
   return {
     identity: `${pieType}-assembled-pie-tray-a`,
@@ -199,9 +187,7 @@ function parsePastryControllerRecord(
     if (isRecord(parsed) && isRecord(parsed.pastry)) {
       return parsed.pastry;
     }
-  } catch {
-    // Ignore malformed controller JSON and fall back to defaults.
-  }
+  } catch {}
   return null;
 }
 
@@ -213,15 +199,11 @@ function parseOvenControllerRecord(
     if (isRecord(parsed) && isRecord(parsed.oven)) {
       return parsed.oven;
     }
-  } catch {
-    // Ignore malformed controller JSON and fall back to defaults.
-  }
+  } catch {}
   return null;
 }
 
 function scalePatisserieOvenChamberC(solverChamberC: number): number {
-  // `pie.ts` runs `maruzen-mbco-4me` on the scaled 22 -> 55 °C thermal programme
-  // representing a 200 °C convection patisserie pie bake.
   const normalized = clamp01((solverChamberC - 22) / (55 - 22));
   return 22 + normalized * (200 - 22);
 }
@@ -388,8 +370,6 @@ function buildOvenStageFrames(
     );
   }
 
-  // Sample 40 evenly spaced keyframes across the Maruzen bake stage so timeline
-  // scrubbing and 60 fps playback stay crisp while preserving real Wasm samples.
   const stepCount = 40;
   const ovenFrames: PastryBenchFrame[] = [];
   for (let i = 0; i <= stepCount; i += 1) {
@@ -407,7 +387,6 @@ function buildOvenStageFrames(
       finalLoadExchangeJ > 1 ? clamp01(exchJ / finalLoadExchangeJ) : u;
     const kin = ovenTrajectoryAtProgress(u);
 
-    // Blend geometric bake window with verified MuJoCo heat-exchange ratio
     const thermalDrive = clamp01(
       kin.bakeProgress * 0.78 +
         exchRatio * 0.22 * (kin.bakeProgress > 0 ? 1 : 0),
@@ -497,15 +476,6 @@ async function runJobOnWorker(
   return { parsed, checkpointDigest };
 }
 
-/**
- * Executes the Savoury Pie deformable pastry-bench & Maruzen MBCO-4ME oven bake
- * sequence in the verified MuJoCo 4.0.0 Wasm execution worker:
- * 1. `pastry-bench`: `sheet-shortcrust` + checkpoint continuation into `drape-puff-lid`
- *    (plus optional unfloured-bench fault rejection and 14 g T55 flour recovery).
- * 2. `maruzen-mbco-4me`: convection preheat + pie tray bake (`ovenBakeActions`)
- *    driving puff-lamination lift and Maillard crust browning on the deformed
- *    81-vertex / 128-triangle `flexcomp` shell.
- */
 export async function executePastryBenchRecipeInWorker(
   config: PastryBenchRecipeConfig,
 ): Promise<PastryBenchCompletedRun> {
@@ -792,11 +762,6 @@ export async function executePastryBenchRecipeInWorker(
   }
 }
 
-/**
- * Evaluates an interpolated `PastryBenchFrame` at arbitrary playback time `timeS`,
- * smoothly interpolating rigid tool poses, all 81 deformable `flexcomp` pastry
- * vertices, and the Maruzen MBCO-4ME oven carrier transfer + Maillard bake curve.
- */
 export function samplePastryBenchRunAtTime(
   run: PastryBenchCompletedRun,
   rawTimeS: number,

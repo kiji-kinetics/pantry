@@ -141,10 +141,6 @@ type ActorRegistryAdminRequestError = {
   readonly field: string;
 };
 
-/**
- * What this admin code may call on a Session that an import brought in. The
- * list is narrow on purpose: a method that is not here needs a decision.
- */
 type ImportedCanonicalSessionActorStub = Pick<
   SessionActorStub,
   | "inspectImportedCanonicalSession"
@@ -221,11 +217,6 @@ export async function handleAdministerActorRegistry(
   }
 }
 
-/**
- * Empties an Actor that no registry names, by its object identifier. An Actor
- * a registry does name is refused here; one whose Organisation still exists
- * refuses itself.
- */
 async function eraseUnregisteredActorResponse(
   env: Env,
   input: VariantBy<
@@ -251,8 +242,6 @@ async function eraseUnregisteredActorResponse(
       if (!entries.ok) {
         return actorRegistryReconciliationErrorResponse(entries.error);
       }
-      // What serves a registered Actor's Organisation is in use as well: the
-      // residency Actor of its Connector.
       for (const entry of entries.value) {
         const objectId = registeredActorObjectId(env, entry);
         if (objectId !== null) registered.add(objectId);
@@ -448,11 +437,6 @@ async function discardQuarantinedCaseResponse(
   });
 }
 
-/**
- * The RPC method of the Connector Actor that schedules the drain of its
- * accepted Case work again. The request parses there. `ConnectorDO`, the
- * class of the Worker, implements it.
- */
 export interface ConnectorCaseWorkRecoveryRpc {
   recoverCaseWork(
     raw: unknown,
@@ -820,7 +804,6 @@ function parseActorRegistryAdminRequest(
 ): Result<ActorRegistryAdminRequest, ActorRegistryAdminRequestError> {
   const command = readStringField(body, "command");
   if (command.ok && command.value === "erase_unregistered_actor") {
-    // This one names an object, not an Organisation: the object's is gone.
     const objectKind = readStringField(body, "objectKind");
     const objectId = readStringField(body, "objectId");
     return objectKind.ok &&

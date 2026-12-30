@@ -61,9 +61,6 @@ import type {
 } from "./types.ts";
 import { BuyerCheckoutCreationStage } from "./checkout-stage.ts";
 
-/**
- * Stage 5 of a buyer checkout: a refresh of a quote with new lines or a new destination.
- */
 export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationStage {
   refreshBuyerPickupCheckout(
     input: Readonly<{
@@ -88,8 +85,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
     if (replay !== undefined) return replay;
     const prepared = this.prepareBuyerCheckoutRefresh(input, "pickup");
     if (prepared.kind === "rejected") return prepared;
-    // A refresh prices lines from the catalog, which would drop the staff
-    // prices of a draft order quote from before schema 100.
     if (
       prepared.checkout.lifecycle.state === "quoted" &&
       prepared.checkout.lifecycle.quote.lines.some(
@@ -104,8 +99,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
         },
       };
     }
-    // The refreshed quote keeps the buyer's market, and the codes it holds
-    // when the refresh names no other.
     const discount = this.#refreshedDiscount(input, prepared.checkout);
     const marketId = prepared.checkout.lifecycle.quote.market?.marketId;
     const keptAccountIds = heldStoredValueAccounts(
@@ -113,8 +106,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       input.claims.merchantId,
       prepared.checkout.checkoutId,
     );
-    // It takes the pickup time that the refresh names, else it keeps the time
-    // that the buyer chose; the planner checks the time again.
     const pickupAt =
       input.command.pickupAt === undefined
         ? this.options.database
@@ -248,8 +239,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
     ) {
       return buyerShippingCapabilityUnavailable();
     }
-    // The refreshed quote keeps the buyer's market and the accounts that it
-    // holds, and its codes when the refresh names no other.
     const marketId = prepared.checkout.lifecycle.quote.market?.marketId;
     const discount = this.#refreshedDiscount(input, prepared.checkout);
     const keptAccountIds = heldStoredValueAccounts(
@@ -257,8 +246,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       input.claims.merchantId,
       prepared.checkout.checkoutId,
     );
-    // It takes the delivery date that the refresh names, else it keeps the
-    // date that the buyer chose; the planner checks the date again.
     const delivery =
       input.command.delivery === undefined
         ? chosenDelivery(prepared.checkout)
@@ -438,7 +425,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
     return { kind: "created", checkout };
   }
 
-  /** The codes that a refresh names replace the codes that the quote holds. */
   #refreshedDiscount(
     input: Readonly<{
       claims: BuyerCheckoutProfileClaims;
@@ -490,8 +476,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       input.claims.merchantId,
       input.checkoutId,
     );
-    // A buyer session only ever reaches an online checkout; a counter sale has
-    // no cart and fails the guard below.
     const checkoutOnline =
       checkout === undefined ? undefined : checkoutOnlineSource(checkout);
     const cart =
@@ -597,7 +581,6 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
   }
 }
 
-/** The delivery date that the buyer chose for the quote of a checkout. */
 function chosenDelivery(checkout: Checkout): DeliveryChoice | undefined {
   const { fulfillment } = checkout.lifecycle.quote;
   if (fulfillment.kind !== "shipping") return undefined;
@@ -605,11 +588,6 @@ function chosenDelivery(checkout: Checkout): DeliveryChoice | undefined {
   return date === null ? undefined : { date, slot };
 }
 
-/**
- * A refreshed quote keeps holding stock for the lines that it keeps: the
- * same hold moves to its next revision (the allocation machine's `refresh`).
- * The holds of the lines that it dropped are released.
- */
 function refreshedHolds(
   released: readonly InventoryAllocation[],
   plan: PickupCheckoutPlan,

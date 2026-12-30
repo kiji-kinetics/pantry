@@ -86,7 +86,6 @@ export function parseCommerceOrderingValue(
         },
       };
     case "date":
-      // The existing CommerceDate permits day 1–31 independently of month.
       if (
         !/^(?:[0-9]{4}|\+[0-9]{3})-(?:0[1-9]|1[0-2]|\+[1-9])-(?:0[1-9]|[12][0-9]|3[01]|\+[1-9])$/.test(
           item.value,

@@ -2,18 +2,8 @@ import { defineServerTexts } from "@kiji-kinetics/std/language";
 
 import { CAPABILITY_TEXTS } from "./capabilities.ts";
 
-/**
- * The words of the Access page that the server words (Plan 101): the names of
- * the people, roles and conversations that hold a grant, where a grant came
- * from, the choices of a grant dialog, and the reason and the next step of a
- * decision. The server sends the English text (`ACCESS_TEXTS.text`), and the
- * Access page shows the text of the person's language (`ACCESS_TEXTS.in`). A
- * name of a capability is in `CAPABILITY_TEXTS`, which also gives the name in
- * a label of this list such as "Gmail · Read a connected mailbox".
- */
 export const ACCESS_TEXTS = defineServerTexts(
   {
-    // Who holds a grant.
     Owners: "オーナー",
     Admins: "管理者",
     Operators: "オペレーター",
@@ -31,26 +21,21 @@ export const ACCESS_TEXTS = defineServerTexts(
     Workflow: "ワークフロー",
     Conversation: "会話",
     "this Slack channel": "この Slack チャンネル",
-    // A connected account's name, then a noun above or a capability's name.
     "{account} · {name}": "{account} · {name}",
     "Unavailable slack conversation": "利用できない Slack の会話",
     "Unavailable agent mailbox": "利用できないエージェントのメールボックス",
     "Unavailable whatsapp support": "利用できない WhatsApp サポート",
 
-    // Where a grant came from.
     "Former operator": "以前の担当者",
     "Recommended default": "推奨の初期設定",
     "Integration setup": "連携の設定",
     "Imported setting": "取り込んだ設定",
 
-    // The choices of a grant dialog.
     "Slack message drafts": "Slack のメッセージの下書き",
     "Connected channels · a person sends each message":
       "接続したチャネル · 各メッセージは人が送信",
     "Operational email proposals": "業務メールの提案",
     "Approval required before sending": "送信前に承認が必要",
-    // The SQL of `access-control-options.ts` words these, so the server
-    // cannot mark them: keep them the same as there.
     "Owner role": "オーナーのロール",
     "Admin role": "管理者のロール",
     "Operator role": "オペレーターのロール",
@@ -58,7 +43,6 @@ export const ACCESS_TEXTS = defineServerTexts(
     "Current Case {id}": "現在のケース {id}",
     "Current Case · {lifecycle}": "現在のケース · {lifecycle}",
 
-    // The reason of a decision.
     "This capability requires approval.": "この権限には承認が必要です。",
     "Reading this source requires approval.":
       "このデータ元を読むには承認が必要です。",
@@ -126,7 +110,6 @@ export const ACCESS_TEXTS = defineServerTexts(
     "The target credential is unavailable.":
       "操作先の認証情報を利用できません。",
 
-    // The next step of a decision.
     "Refresh and try again.": "更新して、もう一度お試しください。",
     "Retry the check.": "もう一度確認してください。",
     "Grant access to this exact source.":

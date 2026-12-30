@@ -44,7 +44,6 @@ type PendingEffect = Readonly<{
 }>;
 
 const ACTIVE_POLL_MS = 150;
-/** While the chat signal socket is live, it announces each new command. */
 const SIGNALLED_POLL_MS = 1_000;
 const RETRY_POLL_MS = 1_000;
 const IDLE_POLL_INITIAL_MS = 2_000;
@@ -149,7 +148,6 @@ export class BakerySurfaceEffectBridge extends React.Component<BakerySurfaceEffe
       const effects = read.kind === "available" ? read.effects : [];
       for (const delivery of this.inFlight.values()) {
         const present = effects.some(sameDelivery.bind(null, delivery.effect));
-        // A full page cannot establish that an effect is absent.
         if (
           Date.now() >= delivery.effect.deadlineAt ||
           (!present && effects.length < MAX_IN_FLIGHT)
@@ -221,7 +219,6 @@ export class BakerySurfaceEffectBridge extends React.Component<BakerySurfaceEffe
       );
       notifySurfaceListeners();
     } catch {
-      // The next poll retries delivery; the surface ledger retains its result.
     } finally {
       if (this.inFlight.get(delivery.effect.effectId) === delivery)
         this.inFlight.delete(delivery.effect.effectId);
@@ -300,7 +297,6 @@ export class BakerySurfaceEffectBridge extends React.Component<BakerySurfaceEffe
     });
   }
 
-  // A signal says that a command waits: read now, not at the next poll.
   private readSignalled(): void {
     if (!this.isCurrent(this.generation)) return;
     if (this.request !== null) {
@@ -329,10 +325,6 @@ export class BakerySurfaceEffectBridge extends React.Component<BakerySurfaceEffe
   }
 }
 
-/**
- * Runs an agent's command on another Portal page, such as Costs & margins
- * (Plan 87 phase 4), and answers with what the page shows after it.
- */
 async function runPageCommandEffect(
   organisationId: string,
   effect: PageCommandEffectV1,
@@ -467,7 +459,6 @@ export function bakerySurfaceConversationId(): string | null {
   return new URLSearchParams(window.location.search).get("conversation");
 }
 
-/** Recheck membership and conversation after an operator reviews a proposal. */
 export async function bakerySurfaceConversationIsCurrent(
   organisationId: string,
   conversationId: string,

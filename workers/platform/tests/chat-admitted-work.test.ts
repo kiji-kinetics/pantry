@@ -24,7 +24,6 @@ it("keeps a chat in its Project while a retryable turn or a queued message remai
       0,
     ),
   ).toBe(true);
-  // A turn stopped at the storage limit cannot run again.
   expect(
     holdsAdmittedWork(
       failed({ kind: "projection_capacity", lease: "lease", stream }),

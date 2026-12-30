@@ -156,10 +156,6 @@ type NativeInput<Field extends string> =
       range: TextInputRange;
     }>;
 
-/**
- * Shared plain-text fields (Plan 40C): each textarea edits one field of the
- * document. Remote updates keep each caret at its place in the text.
- */
 export class TextCollaborationClient<
   Field extends string,
   Document,
@@ -357,7 +353,6 @@ export class TextCollaborationClient<
     textarea.removeEventListener("pointerup", this.#selectionChanged);
   }
 
-  /** Applies a room update and keeps each caret at its place in the text. */
   #applyRemote(update: Update): Result<null, FailureCode> {
     const selections = this.#captureSelections(this.#doc);
     const applied = this.#document.apply(this.#doc, update);
@@ -505,7 +500,6 @@ export class TextCollaborationClient<
     this.#client.sendPresence(this.#presence());
   }
 
-  /** The selection that this person shows. It also ends a waiting presence. */
   #presence(): PresenceSelection | null {
     if (this.#presenceTimer !== null) {
       clearTimeout(this.#presenceTimer);
@@ -616,10 +610,6 @@ export class TextCollaborationClient<
     };
   }
 
-  /**
-   * A socket that connects again after a sync shows as reconnecting, and a
-   * composition waits as an edit.
-   */
   #viewKind(
     state: Readonly<{
       connection: DocumentConnection;

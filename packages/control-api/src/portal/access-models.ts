@@ -236,13 +236,11 @@ export type AccessGrantTargetSelection = StrictUnion<
   | Readonly<{
       kind: "commerce_entity_type";
       capabilityRef: CapabilityRef;
-      /** The entity type of the commerce read grant that the selection makes. */
       entityTypeId: Variant<
         CommerceReadGrantScope,
         "entity_type"
       >["entityTypeId"];
     }>
-  /** A list read that an agent permission request names. */
   | Readonly<{
       kind: "commerce_list";
       capabilityRef: CapabilityRef;
@@ -302,7 +300,6 @@ export type AccessRouteTransport = Readonly<{
     caseRef: string,
     revision: number,
   ) => Promise<readonly CaseContextCollectionMetadataView[]>;
-  /** The pages that a Case's agent received from a screen (Plan 87). */
   readCaseScreenObservations: (
     organisationId: string,
     caseRef: string,

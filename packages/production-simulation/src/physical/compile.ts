@@ -53,18 +53,6 @@ import {
   type CobotTask,
 } from "./protocol.ts";
 
-/**
- * One approved bake run as the engine sees it. Two cobots move mould groups
- * from the cold rack into the oven and from the oven to the cooling rack;
- * the oven door is a reserved resource that every such move claims.
- *
- * The run compiles twice. The planning version gives each move as an
- * attended task that either cobot may take, and the engine's assignment and
- * times become the plan. The physical version pins each move to its
- * assigned cobot as a native operation in that cobot's cell, so that only
- * the cobot's receipts move a mould group or pass logical time.
- */
-
 type MouldGroupInput = Readonly<{
   mouldGroup: number;
   coldRackShelf: number;
@@ -74,16 +62,12 @@ type MouldGroupInput = Readonly<{
 
 export type BakeRunInput = Readonly<{
   runId: string;
-  /** The digest of the approved recipe revision this run bakes. */
   recipeRevision: string;
   mouldGroups: readonly MouldGroupInput[];
   oven: Readonly<{ programSeconds: number; temperatureC: number }>;
-  /** The source keys of the two cobots, in the order of the Devices page. */
   cobots: readonly [string, string];
   ovenSource: string;
-  /** The nominal seconds of a load (cold rack to oven) and of an unload. */
   moveSeconds: Readonly<{ load: number; unload: number }>;
-  /** Spans in which a cobot takes no new move, such as a revoke. */
   unavailable?: readonly Readonly<{
     sourceKey: string;
     fromSeconds: number;
@@ -95,14 +79,12 @@ export type BakeRunProblem = Readonly<{ field: string; reason: string }>;
 
 export type BakeStepKind = "load" | "bake" | "unload";
 
-/** One protocol task of the run and the engine task that executes it. */
 export type BakeStep = Readonly<{
   key: string;
   kind: BakeStepKind;
   mouldGroup: number | null;
   sourceKey: string;
   task: CobotTask;
-  /** The engine task in the physical scenario: a native operation. */
   engineTask: TaskId;
 }>;
 
@@ -110,7 +92,6 @@ export type PlannedStep = Readonly<{
   key: string;
   kind: BakeStepKind;
   mouldGroup: number | null;
-  /** The cobot the engine assigned, or the oven for the bake. */
   sourceKey: string;
   task: CobotTask;
   start: LogicalTime;
@@ -118,7 +99,6 @@ export type PlannedStep = Readonly<{
 }>;
 
 export type BakePlan = Readonly<{
-  /** The digest of the admitted planning scenario. */
   scenario: Sha256Hex;
   steps: readonly PlannedStep[];
   completedAt: LogicalTime;
@@ -130,9 +110,7 @@ export type CompiledBakeRun = Readonly<{
   plan: BakePlan;
   definition: AdmittedScenario;
   steps: readonly BakeStep[];
-  /** Each mould group's starting place, which the input declares. */
   initial: readonly Readonly<{ mouldGroup: number; place: CobotPlace }>[];
-  /** The cell of each device and the device of each cell. */
   cells: readonly Readonly<{ cell: CellId; sourceKey: string }>[];
 }>;
 
@@ -200,7 +178,6 @@ function shelves(
   }
 }
 
-/** Every input value the engine needs, checked before it compiles anything. */
 function checkBakeRunInput(input: BakeRunInput): BakeRunProblem[] {
   const problems: BakeRunProblem[] = [];
   if (!parseId("run", input.runId).ok)
@@ -355,13 +332,6 @@ function workerId(index: number): ResourceId {
   return authoredId("resource", TOOL_CELLS[index] ?? "cobot");
 }
 
-/**
- * Both cobots can make every move (D6). The engine takes the first free
- * cobot in each list, so the list order is the policy: a load prefers the
- * first cobot and an unload the second. Every move claims the oven door, so
- * moves never overlap and the other cobot takes a move only when the
- * preferred one is withheld.
- */
 function preference(kind: Move["kind"]): readonly [ResourceId, ResourceId] {
   return kind === "load"
     ? [workerId(0), workerId(1)]
@@ -554,13 +524,6 @@ function cellStorage(cell: CellId, end: "source" | "destination"): StorageId {
   return authoredId("storage", `${cell}-${end}`);
 }
 
-/**
- * The physical version. A cobot cell holds one mould group at a time. A move
- * is three engine tasks: the group enters the assigned cobot's cell at its
- * source, the cobot moves it as a native operation that only receipts can
- * advance, and the group leaves the cell at its destination. Entry and exit
- * take no time and need no device evidence; they are the cell's custody.
- */
 function physicalScenario(
   input: BakeRunInput,
   assigned: ReadonlyMap<string, number>,
@@ -690,10 +653,6 @@ function plannedTimes(
   return times;
 }
 
-/**
- * Runs the engine once on the planning version and returns which cobot it
- * assigned to each move and the planned start and end of every task (D6).
- */
 export async function planBakeRun(
   input: BakeRunInput,
 ): Promise<Result<BakePlan, readonly BakeRunProblem[]>> {
@@ -752,10 +711,6 @@ export async function planBakeRun(
   });
 }
 
-/**
- * Plans the run, then compiles its physical version with each move pinned
- * to the cobot the plan assigned. Each engine task maps to one protocol task.
- */
 export async function compileBakeRun(
   input: BakeRunInput,
 ): Promise<Result<CompiledBakeRun, readonly BakeRunProblem[]>> {

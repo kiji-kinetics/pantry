@@ -20,12 +20,6 @@ import {
 } from "../../google-profile/page";
 import { resolveProviderCallbackScope } from "../../provider-lifecycle/completion";
 
-/**
- * The shop's Google Business Profile (Plan 105): what Google Maps shows
- * beside what Pantry has. Staff read the page. An admin signs in with
- * Google, chooses the location and disconnects. Phase 1 changes nothing on
- * the profile.
- */
 export type GoogleProfileControlRoute =
   | Readonly<{
       kind: "googleProfile" | "googleProfileStart" | "googleProfileLocation";
@@ -103,7 +97,6 @@ async function readPage(
     : controlError(page.error.code, 404);
 }
 
-/** A `POST` of an admin or the owner: who asks, and the fields of the body. */
 async function adminPost(
   request: Request,
   env: Env,
@@ -159,7 +152,6 @@ async function chooseLocation(
     location: post.fields.location,
     now: Date.now(),
   });
-  // The next read of the page asks Google for the chosen location.
   return chosen.ok
     ? controlJson({ ok: true })
     : controlError(chosen.error.code, 422);
@@ -188,12 +180,6 @@ async function disconnect(
   return controlJson({ ok: true });
 }
 
-/**
- * Google sends the person here after the consent page. The request has no
- * session: the state names the Organisation and one sign-in of it. The
- * person goes back to the page that started the sign-in, with the outcome
- * in the address when the sign-in failed.
- */
 async function finishSignIn(request: Request, env: Env): Promise<Response> {
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const url = new URL(request.url);

@@ -6,11 +6,8 @@ import {
 } from "./fujii-furniture";
 import { gripInterface } from "../../../../../scripts/bakery-robots/gantry/transfer.mjs";
 const { tabHeight, tabDistance } = gripInterface;
-// Pose origin is the centre of a level tray on the fork, in Layout D metres.
-// Each interval ends at a rest point. Oven actuation and bake time are illustrative.
 const turn = -Math.PI;
 const trayPath = [
-  // seconds, action, x, y, z, yaw, carriage x, door degrees
   [0, "Ready", -1.26, 0.923, -0.8, 0, -0.92, 100],
   [2, "Slide under prep tray", -1.26, 0.923, -0.43, 0, -0.86, 100],
   [2.5, "Engage fork", -1.26, 0.94, -0.43, 0, -0.86, 100],

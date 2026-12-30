@@ -1,8 +1,3 @@
-// The field readers that the queue message parsers share.
-// Each reader takes one field from a parsed JSON object.
-// Each reader returns the value or an `IngressQueueMessageError`.
-// A reader that only one message owner uses lives in the file of that owner.
-
 import { isRecord } from "@kiji-kinetics/std";
 
 import type { JsonObject } from "./http";
@@ -79,11 +74,9 @@ type QueueEnvelope = Readonly<{
   receivedAt: number;
 }>;
 
-/** The fields that each queue message of one Organisation starts with. */
 type OrganisationQueueEnvelope = QueueEnvelope &
   Readonly<{ organisationId: OrganisationId }>;
 
-/** An Organisation envelope that also names one integration account. */
 type AccountQueueEnvelope = OrganisationQueueEnvelope &
   Readonly<{ integrationAccountId: IntegrationAccountId }>;
 

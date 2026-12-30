@@ -1,9 +1,3 @@
-// Platform tests reach Commerce only as a built Worker (Plan 76 phase 1).
-// This module builds Commerce's fixture Worker
-// (services/commerce/tests/fixture-worker) once per source state and runs it
-// in Miniflare. The fixture Worker is the production Worker with a
-// deterministic payment gateway, an optional fixed clock and named seed
-// scenarios; Platform code talks to it over HTTP exactly as to production.
 import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -26,10 +20,8 @@ const SOURCES = [
 ];
 
 export type CommerceWorkerOptions = Readonly<{
-  /** A fixed clock for every Commerce timestamp, as an ISO string. */
   now?: string;
   serviceToken?: string;
-  /** An Ed25519 PKCS8 key (base64url) and its key id; generated when absent. */
   signingKey?: Readonly<{ keyId: string; privateKeyPkcs8B64: string }>;
   carrierSigningKey?: string;
 }>;
@@ -40,12 +32,10 @@ export type CommerceWorker = Readonly<{
   signingKeyId: string;
   publicKeyB64: string;
   fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-  /** Runs a named seed scenario of the fixture Worker for one merchant. */
   fixture: <Result = unknown>(merchantId: string, input: Readonly<{ kind: string } & Record<string, unknown>>) => Promise<Result>;
   dispose: () => Promise<void>;
 }>;
 
-/** The directory of the built fixture Worker; builds it when the sources changed. */
 export function commerceFixtureWorkerArtifact(): string {
   const configured = process.env.COMMERCE_FIXTURE_WORKER_ARTIFACT;
   if (configured !== undefined && configured !== "") return resolve(configured);

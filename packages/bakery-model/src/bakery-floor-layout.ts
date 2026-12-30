@@ -5,13 +5,6 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 
-/**
- * Plan 107 (Phase 2): Tenant-authored custom floor layout document
- * (`floor_layout.v1`). Replaces hardcoded Tokyo rooms with arbitrary room
- * dimensions, walls, doors/windows with swing awareness, zones, and placed
- * equipment instances with rated electrical power (kW).
- */
-
 const idPattern = Type.String({ pattern: "^[a-z0-9][a-z0-9-]{0,127}$" });
 const labelText = textLimit(Type.String({ minLength: 1, maxLength: 120 }));
 const finiteNumber = Type.Number({ minimum: -100, maximum: 100 });
@@ -91,7 +84,6 @@ const layoutWindowSchema = Type.Object(
 const placedEquipmentSchema = Type.Object(
   {
     instanceId: idPattern,
-    /** Matches a model in APPLIANCE_FOOTPRINTS (or a custom station model id). */
     modelId: idPattern,
     label: labelText,
     x: finiteNumber,
@@ -103,15 +95,11 @@ const placedEquipmentSchema = Type.Object(
       Type.Number({ minimum: -3, maximum: 3 }),
       Type.Number({ minimum: -3, maximum: 3 }),
     ]),
-    /** Parallel capacity (e.g. trays/slots/stations) when claimed by tasks. */
     capacity: PositiveInteger,
-    /** Rated active electrical power in kW (0 for passive benches/racks). */
     ratedKw: Type.Number({ minimum: 0, maximum: 100 }),
   },
   { additionalProperties: false },
 );
-
-// FloorLayoutEquipmentInstance kept internal to module.
 
 const floorLayoutDocumentSchema = Type.Object(
   {
@@ -123,7 +111,6 @@ const floorLayoutDocumentSchema = Type.Object(
     widthMeters: Type.Number({ minimum: 2, maximum: 50 }),
     depthMeters: Type.Number({ minimum: 2, maximum: 50 }),
     ceilingHeightMeters: positiveMeters,
-    /** Optional custom room polygon; null means centered rectangle [-W/2..W/2, -D/2..D/2]. */
     polygon: Type.Union([
       Type.Array(layoutPointSchema, { minItems: 3, maxItems: 32 }),
       Type.Null(),
@@ -145,12 +132,6 @@ type FloorLayoutValidationResult =
   | Readonly<{ ok: true; value: FloorLayoutDocument }>
   | Readonly<{ ok: false; message: string }>;
 
-/**
- * Validates a `FloorLayoutDocument` structurally and geometrically:
- * - unique `instanceId` per equipment placement,
- * - every placed equipment footprint fits inside the room bounds,
- * - no two equipment footprints overlap.
- */
 export function parseFloorLayoutDocument(
   raw: unknown,
 ): FloorLayoutValidationResult {
@@ -213,7 +194,6 @@ export function parseFloorLayoutDocument(
 
 type FloorEquipmentItem = FloorLayoutDocument["equipment"][number];
 
-/** What a person enters for a floor in the Simulator's layout drawer. */
 type CustomFloorInput = Readonly<{
   layoutId: string;
   title: string;
@@ -223,21 +203,6 @@ type CustomFloorInput = Readonly<{
   robotCell: boolean;
 }>;
 
-/**
- * The floor that the Simulator's layout drawer saves: a mixer, a deck oven
- * and a packing bench in a room of the given size. With `robotCell`, it adds
- * a robot cell with its table and its cooling rack beside the oven (Plan 107,
- * Phase 5), for the reach check.
- *
- * The robot cell turns by −90°, so a floor offset (dx, dz) from the arm is
- * the cell point (dz, dx) of `workcellLayoutFromFloorLayout`. In the cell,
- * the oven stands 1.2 m in front of the arm and 0.5 m to its left, the table
- * 1.2 m in front and 0.25 m to its right, and the rack 0.95 m in front and
- * 0.75 m to its right: the cell that the reach check journey proves. On the
- * floor, the table and the rack stand beside the narrow side of the deck
- * oven, so no footprint overlaps another. The arm stands 1.4 m behind the
- * oven, so the room is at least 4 m deep with the robot cell.
- */
 export function customFloorLayout(
   input: CustomFloorInput,
 ): FloorLayoutDocument {

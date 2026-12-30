@@ -222,11 +222,6 @@ import type {
 } from "./types";
 import { SessionTurnRecovery } from "./session-turn-recovery";
 
-/**
- * The Session actor: the RPC methods over the layers of `actors/session/`.
- * It names no product area. The class of the Worker, `SessionDO`, gives it
- * the agent tools and the parts of the areas.
- */
 export abstract class SessionActor
   extends PlacedActor<null>
   implements
@@ -235,26 +230,13 @@ export abstract class SessionActor
     SessionQuiescenceRpc,
     RelocationSettlementSessionRpc
 {
-  /**
-   * The agent tools and the parts of the product areas. The Worker's class
-   * gives them, so the Session names no area. It is a method, not a field:
-   * the constructor reads it before a field of the last class exists.
-   */
   protected abstract sessionTools(): SessionToolWiring;
 
-  /**
-   * The state that the modules of the Session share. Each module gets this
-   * one value; no module reads a field of the Actor class.
-   */
   protected readonly shared = new SessionShared(
     { ctx: () => this.ctx, env: () => this.env },
     () => this.sessionTools(),
   );
 
-  /**
-   * Runs one transient turn and holds it in the set that the cleanup, the
-   * relocation and the release of stopped turns read.
-   */
   protected async trackTransientTurn<Value>(
     start: (execution: TransientSessionExecution) => Promise<Value>,
   ): Promise<Value> {
@@ -274,7 +256,6 @@ export abstract class SessionActor
     }
   }
 
-  /** What a module of a transient turn gets from the Session. */
   protected transientHost(): SessionTransientHost {
     return {
       env: this.env,
@@ -313,19 +294,15 @@ export abstract class SessionActor
     return this.env;
   }
 
-  /** The cleanup of a Portal chat: its erasure and its wait. */
   protected readonly chatCleanup = new SessionPortalChatCleanup(this.shared);
 
-  /** The checkpoints of the Session: restore, finalization and publication. */
   protected readonly checkpoints = new SessionCheckpoints(this.shared);
 
-  /** The turns of the embedded harness: input, run, checkpoint and failure. */
   protected readonly harnessTurns = new SessionHarnessTurns(
     this.shared,
     this.checkpoints,
   );
 
-  /** The recovery of an interrupted turn and of a checkpoint that waits. */
   protected readonly recovery = new SessionTurnRecovery(
     this.shared,
     this.checkpoints,
@@ -368,7 +345,6 @@ export abstract class SessionActor
     return this.checkpoints.readCompletedTurn(...input);
   }
 
-  /** State counts of this Actor's machines, for the census (Refactor 15, S5). */
   async machineCensus(): Promise<readonly MachineCensus[]> {
     const census = await actorMachineCensus(
       this.ctx.storage,
@@ -378,7 +354,6 @@ export abstract class SessionActor
     return unknown === null ? census : [...census, unknown];
   }
 
-  /** The machines of the census. The Worker's class gives them. */
   protected abstract actorMachines(): readonly MachineDefinition[];
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -399,7 +374,6 @@ export abstract class SessionActor
         try {
           await this.recovery.resumePendingPiTurn();
         } finally {
-          // A kept quarantine ends here too; its checks keep any other work.
           await this.recovery.endInterruptedTurnQuarantine();
         }
       });
@@ -452,8 +426,6 @@ export abstract class SessionActor
   protected override async prepareExport(
     quiesced: null,
   ): Promise<Result<PlacedActorExportSource, ActorExportError>> {
-    // The export copies each checkpoint's archive object. The Session's own
-    // copy of a payload does not move: the target reads the archive once.
     dropArchivedHarnessCheckpointPayloads(this.ctx.storage.sql);
     return super.prepareExport(quiesced);
   }
@@ -475,10 +447,6 @@ export abstract class SessionActor
     }
   }
 
-  /**
-   * True when the erase of this Session's chat released its storage (Plan
-   * 112): only the erasure record stays, and the Session holds no history.
-   */
   private async releasedChatSession(): Promise<boolean> {
     const erasure = await readPortalChatErasure(this.ctx.storage);
     return (
@@ -486,7 +454,6 @@ export abstract class SessionActor
     );
   }
 
-  /** Plan 112: removes the database of an erased, retired Session. */
   async releaseErasedPortalChatSession(
     activation: ActorActivationIdentity,
   ): Promise<Result<void, PortalChatCleanupError>> {
@@ -498,7 +465,6 @@ export abstract class SessionActor
   async quiescePortalChatCleanup(input: {
     readonly expectedFenceToken: ActorFenceToken;
   }): Promise<Result<null, ActorExportError>> {
-    // A released Session runs no work (Plan 112).
     if (await this.releasedChatSession()) return { ok: true, value: null };
     const closed = closePortalChatCleanupAdmission(
       this.ctx.storage.sql,
@@ -602,7 +568,6 @@ export abstract class SessionActor
     return { ok: true, kind: "session" };
   }
 
-  /** Every attachment object a turn of this session still names. */
   async listReachableAttachmentObjectKeys(): Promise<readonly string[]> {
     return sessionReachableAttachmentObjectKeys(this.ctx.storage.sql);
   }
@@ -619,14 +584,6 @@ export abstract class SessionActor
     );
   }
 
-  /**
-   * Whether this instance is running a transient turn. A transient turn
-   * runs only in the instance that took its call, so an instance that
-   * started later runs none, whatever a stopped one left on record. The
-   * alarm that closes those records was set for the end of the stopped
-   * turn's lease. When no turn runs, and this Session may still act, that
-   * alarm is brought forward to now.
-   */
   async releaseStoppedTransientTurns(input: {
     readonly organisationId: OrganisationId;
     readonly sessionId: SessionId;
@@ -645,7 +602,6 @@ export abstract class SessionActor
         this.ctx.storage,
         input.organisationId,
       );
-      // A turn that began during those reads keeps the alarm it set.
       if (execution !== null && this.shared.transientExecutions.size === 0)
         await this.ctx.storage.setAlarm(now);
     }
@@ -657,10 +613,6 @@ export abstract class SessionActor
     };
   }
 
-  /**
-   * A call from the conversation residency Actor. It does no work: the call
-   * itself keeps this object in memory between the turns of a conversation.
-   */
   async keepResident(): Promise<void> {}
 
   async inspectCanonicalSessionState(input: {
@@ -936,8 +888,6 @@ export abstract class SessionActor
       return { ok: false, error: { code: "invalid_transition" } };
     if (erasure !== undefined)
       return { ok: false, error: { code: "invalid_transition" } };
-    // Verify the receipt and captured placement in one authoritative read.
-    // Export can close local admission while that read is pending.
     const workspaceReceipt =
       input.initialization.state.state.resumePoint.kind === "new"
         ? input.initialization.state.state.resumePoint.workspaceRevisionReceipt
@@ -978,14 +928,6 @@ export abstract class SessionActor
     return commitRuntimeActivatedSession(this.ctx.storage, input);
   }
 
-  /**
-   * Admit a steering input into the running turn (Plan 71). Only the turn's
-   * requester may steer it, with text. The input runs under the turn's
-   * authority and budget, and it has the label of the turn's starting input:
-   * it comes from the same person in the same conversation, so the turn's
-   * binding already holds that label. A refusal is a result: the surface then
-   * runs the message as the next turn.
-   */
   async steerCanonicalEmbeddedHarnessTurn(
     input: SessionSteerTurnInput,
   ): Promise<
@@ -1069,9 +1011,6 @@ export abstract class SessionActor
             ? { kind: "refused", reason: "turn_not_running" }
             : { kind: "accepted", inputId },
       };
-    // The Case journals the message when the turn ends, and only if the turn
-    // placed it (journalPlacedSteeringInputs). A message that the turn did
-    // not read leaves no Case entry, so a surface can run it as a new turn.
     const steered = await active.turn.steer({ inputId, input: steeringInput });
     if (!steered.ok) {
       markSteeringInputWithdrawn(
@@ -1095,11 +1034,6 @@ export abstract class SessionActor
     return { ok: true, value: { kind: "accepted", inputId } };
   }
 
-  /**
-   * The state of a steering input that a surface sent (Plan 71). A surface
-   * that parked a message as steered asks this when the turn ends: `placed`
-   * means the turn read it, `withdrawn` that the surface runs it next.
-   */
   async readSteeringInputState(input: {
     readonly organisationId: OrganisationId;
     readonly sessionId: SessionId;
@@ -1339,10 +1273,6 @@ export abstract class SessionActor
     });
   }
 
-  /**
-   * The source of each observation of the Session's information flow: what
-   * its turns read. Null when the Session or its flow cannot be read.
-   */
   async readSessionObservedSources(input: {
     readonly requestingOrganisationId: OrganisationId;
     readonly sessionId: SessionId;
@@ -1455,11 +1385,6 @@ export abstract class SessionActor
     return createSessionReplayResponse(this, input);
   }
 
-  /**
-   * The execution records of this Session with each turn's stored label, for
-   * the Case execution projection. The caller decides what its reader may
-   * see. Null means that this is not the Session the caller named.
-   */
   async readExecutionRecords(input: {
     readonly organisationId: OrganisationId;
     readonly sessionId: SessionId;
@@ -1474,7 +1399,6 @@ export abstract class SessionActor
       : null;
   }
 
-  /** The stored content of one tool call. The caller authorized the read. */
   async readExecutionContent(input: {
     readonly organisationId: OrganisationId;
     readonly sessionId: SessionId;
@@ -1581,14 +1505,8 @@ export abstract class SessionActor
     });
   }
 
-  /** Runs in a row with a failed alarm step; the backoff grows with it. */
   private readonly alarmRetries = { failures: 0 };
 
-  /**
-   * The Session's alarm. Each step runs on its own (Refactor 15, S3): a step
-   * that fails does not stop the steps after it, and the alarm comes back
-   * for it after a backoff.
-   */
   async alarm(): Promise<void> {
     const admission = await admitActorRecovery(this.env, this.ctx.storage);
     if (admission.kind !== "admitted") return;
@@ -1606,7 +1524,6 @@ export abstract class SessionActor
             storage: this.ctx.storage,
           }),
       },
-      // A kept quarantine settles its refused Code Mode settlements and ends.
       {
         name: "quarantine_end",
         run: () => this.recovery.endInterruptedTurnQuarantine(),
@@ -1644,7 +1561,6 @@ export abstract class SessionActor
     await armAlarmAfterFailedSteps(this.ctx.storage, this.alarmRetries, failed);
   }
 
-  /** Ends the turn whose run budget passed its deadline or ran out. */
   private async endExhaustedRun(): Promise<void> {
     const budget = reconcileCanonicalRunBudgetDeadline(
       this.ctx.storage,

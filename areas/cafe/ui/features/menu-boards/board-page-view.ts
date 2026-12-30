@@ -5,12 +5,6 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { MenuBoardElement, MenuBoardSnapshot } from "@kiji-kinetics/menu-board-crdt/board";
 
-/**
- * The boards of Menu Designer as the chat sees them (Plan 40B phase 5, slice 9): the open
- * board, and the elements that the person has selected with their text and
- * place. The agent asks for it (`portal_screen_read`); a message names only the
- * ids of the board and of the selection.
- */
 export type BoardPageSnapshot = Readonly<{
   organisationId: string;
   boardId: string;
@@ -68,7 +62,6 @@ function cell(text: string): string {
   return text.length > CELL ? `${text.slice(0, CELL - 1)}…` : text;
 }
 
-/** The text props of an element, as "prop: value". */
 function elementText(element: MenuBoardElement): string {
   switch (element.kind) {
     case "heading":

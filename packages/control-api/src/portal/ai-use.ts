@@ -1,13 +1,6 @@
 import { isRecord } from "@kiji-kinetics/std";
 import { isAiCurrency, type AiCurrency } from "./ai-balance.ts";
 
-/**
- * The use of Kiji AI in one month (BIL-01): the read `ai_use.read`, as the
- * Billing page and the agent get it. Each amount is in the minor unit of the
- * currency: whole yen, or cents.
- */
-
-/** The kinds of work that an agent run can do. */
 export const AI_WORK = [
   "chat",
   "slack",
@@ -20,32 +13,23 @@ export const AI_WORK = [
 ] as const;
 export type AiWork = (typeof AI_WORK)[number];
 
-/** Who asked. `automatic`: no person started the work. */
 export const AI_USER_KINDS = ["member", "former_member", "automatic"] as const;
 type AiUserKind = (typeof AI_USER_KINDS)[number];
 
-/** `closed`: Projects that the reader may not open, added up with no name. */
 export const AI_PROJECT_KINDS = ["project", "closed", "none"] as const;
 type AiProjectKind = (typeof AI_PROJECT_KINDS)[number];
 
 type Part = Readonly<{
   answers: number;
   amountMinor: number;
-  /** The part of the amount of the month, from 0 to 100. */
   sharePercent: number;
 }>;
 
 export type AiUseView = Readonly<{
-  /** The first moment of the month, and of the month after it. */
   start: string;
   end: string;
-  /** Another member than the owner or an admin sees only their own use. */
   of: "organisation" | "you";
   currency: AiCurrency;
-  /**
-   * `charged`: what the shop paid. `price`: Kiji AI is free for this shop now,
-   * and the amounts are what the use would cost.
-   */
   amounts: "charged" | "price";
   answers: number;
   amountMinor: number;

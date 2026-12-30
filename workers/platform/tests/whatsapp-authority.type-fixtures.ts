@@ -19,13 +19,6 @@ import {
   parseWhatsAppBusinessAccountId,
 } from "@kiji-kinetics/connections/whatsapp/identifiers";
 
-/**
- * Compile-time evidence that the WhatsApp domain cannot express the states
- * Plan 32 forbids: a connection without its organisation Vault credential, the
- * removed shared-application authority, a lifecycle constructed from loose
- * fields, or a send outcome that is simultaneously accepted and unprovable.
- */
-
 const credentialRef = requireParsed(
   parseVaultHandle("vault:organisation:gmail:sub:oauth:g1"),
 );

@@ -77,9 +77,6 @@ async function purgedOrganisationReclaimJourney({ task }: TestContext) {
     ),
   );
 
-  // The first Organisation installed the workspace and signed in to ChatGPT,
-  // and a person picked it for their Slack DMs.
-  // A second Organisation uses the same workspace.
   const purged = await purgeOwner("reclaim-purged", NAME);
   const neighbour = await purgeOwner("reclaim-neighbour", "Neighbour cafe");
   const purgedHandle = await directoryHandle(purged.organisationId);
@@ -93,9 +90,6 @@ async function purgedOrganisationReclaimJourney({ task }: TestContext) {
 
   await purgeOrganisation(purged);
 
-  // Nothing that the purge erases names the purged Organisation, its Vault
-  // included, and no Slack record of the directory names it. The Organisation
-  // keeps no handle.
   expect(await erasedTableResidue(purged.organisationId)).toEqual({});
   expect(await slackRecordsNaming(purged.organisationId)).toEqual({
     installationsOwned: 0,
@@ -110,13 +104,9 @@ async function purgedOrganisationReclaimJourney({ task }: TestContext) {
   });
   expect(await directoryHandle(purged.organisationId)).toBeNull();
 
-  // A new Organisation with the same name gets the same handle. The account
-  // authority serves it and the Organisation that shares the workspace.
   const fresh = await purgeOwner("reclaim-fresh", NAME);
   expect(await directoryHandle(fresh.organisationId)).toBe(purgedHandle);
 
-  // The Organisation that shares the workspace keeps its Slack: its token is
-  // the one that the purged Organisation's Vault held.
   expect(await slackTokensCheckedByReadiness(neighbour, checkedTokens)).toEqual(
     [PURGED_TOKEN],
   );
@@ -125,7 +115,6 @@ async function purgedOrganisationReclaimJourney({ task }: TestContext) {
     credential_health: { kind: "healthy" },
   });
 
-  // The new Organisation connects the same workspace.
   await connectSlack(fresh);
   expect(await slackTokensCheckedByReadiness(fresh, checkedTokens)).toEqual([
     RECLAIM_TOKEN,
@@ -134,7 +123,6 @@ async function purgedOrganisationReclaimJourney({ task }: TestContext) {
     lifecycle: { kind: "active" },
     credential_health: { kind: "healthy" },
   });
-  // The reclaim leaves nothing in the purged Organisation's tables either.
   expect(await erasedTableResidue(purged.organisationId)).toEqual({});
   const owner = (await slackInstallationCredential(INSTALLATION_ID))?.owner;
 
@@ -160,7 +148,6 @@ async function directoryHandle(
     .first("organisation_handle");
 }
 
-/** The Organisation's own row and its onboarding lifecycle, in its region. */
 async function purgedOrganisationRow(
   organisationId: OrganisationId,
 ): Promise<unknown> {

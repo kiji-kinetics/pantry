@@ -9,23 +9,14 @@ import {
   surfaceSourceSchema,
 } from "./surface-observation.ts";
 
-/**
- * One page that the agent of a Case received from a person's screen (Plan 87
- * phase 5), as Knowledge › Context › On screen lists it. It names the page,
- * the time and the records on screen, and holds no value from the page: no
- * view, no state and no path.
- */
 const caseScreenObservationSchema = Type.Object({
-  /** The page title, such as "Costs & margins". */
   page: textLimit(Type.String({ minLength: 1, maxLength: 120 })),
   area: surfaceAreaSchema,
-  /** The label of the record that the page had open. */
   record: Type.Union([
     textLimit(Type.String({ minLength: 1, maxLength: 120 })),
     Type.Null(),
   ]),
   capturedAt: NonNegativeInteger,
-  /** When the person sent the message that carried the page. */
   sentAt: NonNegativeInteger,
   sources: Type.Array(surfaceSourceSchema, { maxItems: 200 }),
 });

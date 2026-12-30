@@ -1,7 +1,3 @@
-// Collections (Plan 76A step 6). A collection is a storefront list of
-// products: chosen by staff in an order (manual), or chosen by a rule over
-// product fields (automated). Membership is stored; a catalog change updates
-// the members of every automated collection in the same transaction.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
 import { parseCreateCommerceCollectionV1 as parseCreateCommerceCollectionV1Record, parseDeleteCommerceCollectionV1 as parseDeleteCommerceCollectionV1Record, parseCommerceBuyerCollectionPageV1 as parseCommerceBuyerCollectionPageV1Record, parseCommerceBuyerCollectionsV1 as parseCommerceBuyerCollectionsV1Record, parseCommerceCollectionV1 as parseCommerceCollectionV1Record, parseUpdateCommerceCollectionV1 as parseUpdateCommerceCollectionV1Record, parseCommerceCollectionsV1 as parseCommerceCollectionsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-collections";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
@@ -43,7 +39,6 @@ export type CommerceCollectionV1 = Readonly<{
   sortOrder: CommerceCollectionSortOrder;
   status: "active" | "draft";
   selection: CommerceCollectionSelectionV1;
-  /** Stored members, in collection order before the sort is applied. */
   productIds: readonly string[];
   occurredAt: CommerceEngineTimestamp;
 }>;
@@ -115,7 +110,6 @@ export type CommerceBuyerCollectionPageV1 = Readonly<{
   schemaVersion: "commerce.buyer-collection-page.v1";
   collection: CommerceBuyerCollectionSummaryV1;
   products: readonly CommerceBuyerCollectionProductV1[];
-  /** Pass as `after` for the next page; null on the last page. */
   nextCursor: string | null;
 }>;
 
@@ -156,7 +150,6 @@ export function parseBuyerCollectionPage(value: unknown): CommerceBuyerCollectio
   return decodeRecord(parseCommerceBuyerCollectionPageV1Record, value);
 }
 
-/** Whether a product's fields satisfy a collection rule. */
 export function collectionRuleMatches(
   rule: CommerceCollectionRuleV1,
   product: Readonly<{

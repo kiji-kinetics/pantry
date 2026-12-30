@@ -1,6 +1,3 @@
-// The sales of a window as totals for each half hour (spec section 14). The
-// read takes five values of each order and no fulfillment, so a window of weeks
-// stays small. It scans the orders newest first (`scanNewestFirst`).
 import type {
   CommerceSalesBucketV1,
   CommerceSalesTimelineV1,
@@ -10,7 +7,6 @@ import type { CommerceDatabase } from "../database.ts";
 import { scanNewestFirst } from "./newest-first-scan.ts";
 import { ORDER_PLACED_AT_SQL, type OrderTimesWindow } from "./order-times.ts";
 
-/** The rows that one read looks at, the most recent first. */
 const SCAN_LIMIT = 20_000;
 const BUCKET_MINUTES = 30;
 const BUCKET_MS = BUCKET_MINUTES * 60_000;
@@ -31,14 +27,6 @@ type Bucket = {
   amountMinor: number;
 };
 
-/**
- * The orders of the window that are not cancelled, added for each half hour
- * and each currency. An order counts at the time the buyer placed it, by the
- * rule of the order times (`ORDER_PLACED_AT_SQL`). With `channels` each
- * bucket also counts the marketplace and the agent orders, by the one channel
- * rule of the shop day (`orderChannelOf`); without it the bucket has only
- * the fields of a reader before Plan 110 phase 2, whose objects are strict.
- */
 export function readSalesTimeline(
   database: CommerceDatabase,
   merchantId: string,

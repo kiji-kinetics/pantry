@@ -529,7 +529,6 @@ function candidateWasAccepted(
   );
 }
 
-// Commits through the workspace's own actions while the draft is unchanged.
 function commitProductionCommand(
   state: SimulatorState,
   prepared: Variant<

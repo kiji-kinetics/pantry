@@ -1,4 +1,3 @@
-// Option C keeps the fork facing the oven as the tray moves to the adjacent rack.
 const ovenTrayX = inlinePrep ? -2.04 : -1.22;
 const ovenRailX = ovenTrayX + 0.43;
 const linePickup = [
@@ -62,7 +61,6 @@ function cTransfer(t) {
   const slide = Math.max(-0.105, Math.min(0.105, (wristZ + 0.965) * 0.34));
   if (inlinePrep) {
     pose.door = 90;
-    // Slide onto each tab at its resting height, then close both jaws.
     const grip =
       easeStep(t, 2, 2.5) -
       easeStep(t, 16, 16.5) +
@@ -76,8 +74,6 @@ function cTransfer(t) {
   }
   return { ...pose, slide, latch: 0, grip: 0, drop: 0 };
 }
-// Both variants use the same spindle, 486 mm from the hinge. The raised
-// adapter keeps its tab level as the lever rotates about the spindle.
 const gripDepth = 0.133;
 const leverLength = 0.375;
 
@@ -154,8 +150,6 @@ function besideOven(t) {
   return operateDoor(t - unloadEnd, true, false);
 }
 
-// Concept telescopic clamp on the back of the fork. The jaw centre follows
-// the same hinge and spindle transforms as the Maruzen door asset.
 function buildHandleClamp(tool) {
   const dark = forkFinish(0x18354b, 0.46, 0.34);
   const steel = forkFinish(0xb9c7d1, 0.52, 0.31);

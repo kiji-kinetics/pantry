@@ -20,7 +20,6 @@ type CounterRetirementError = Readonly<{
     | CounterCollectionRefusal;
 }>;
 
-/** Why the active assignment of a counter cannot end now. */
 type CounterCollectionRefusal =
   "terminal_collection_unresolved" | "terminal_collection_unverifiable";
 
@@ -31,18 +30,6 @@ type CounterScope = Readonly<{
   pantryLocationId: string;
 }>;
 
-/**
- * Whether the active assignment of a counter may end, by a retirement or by
- * a new assignment that replaces it. Null: it may.
- *
- * A LAN terminal (`lan_gateway_device`, GMO stera) with an unresolved
- * collection may not. The only code that records its capture or its decline
- * on the sale reads the active assignment of the counter, so an end would
- * leave a captured card payment unrecorded on the sale. The operator finishes
- * or cancels the collection first. A Square payment attempt keeps its own
- * binding, and the commerce engine reconciles it without the assignment, so
- * a Square assignment ends at once.
- */
 export async function counterCollectionRefusal(
   input: CounterScope,
   assignment: TerminalAssignment,
@@ -57,11 +44,6 @@ export async function counterCollectionRefusal(
   return state === "resolved" ? null : state;
 }
 
-/**
- * Retires the assignment of a counter: the counter stops taking card
- * payments, and the provider connection stays. `counterCollectionRefusal`
- * holds the rule for an open collection.
- */
 export async function retireCounterTerminal(
   input: Readonly<{
     env: Env;
@@ -94,8 +76,6 @@ export async function retireCounterTerminal(
     organisationId: input.organisationId,
     assignmentId: assignment.value.assignmentId,
     revision: assignment.value.revision,
-    // The operator withdrew this counter's authority; nothing replaced it and
-    // the provider connection is untouched.
     reason: "revoked",
     now: input.now,
   });
@@ -104,11 +84,6 @@ export async function retireCounterTerminal(
     : { ok: false, error: { code: "terminal_assignment_conflict" } };
 }
 
-/**
- * The last collection of a LAN terminal is resolved when the terminal ended
- * it and the sale records that end: the payment for a capture, the decline
- * for a decline or a cancel.
- */
 async function gatewayCollectionState(
   input: CounterScope,
   gatewayId: string,

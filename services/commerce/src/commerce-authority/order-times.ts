@@ -1,7 +1,3 @@
-// How long the orders of a window took (spec section 14). An order keeps when
-// it was placed (`placedAt`); an older order takes that time from its checkout.
-// It scans the orders newest first (`scanNewestFirst`), so the read stays small
-// however many orders the merchant has sold.
 import { readerOrderChannel } from "@kiji-kinetics/commerce-contracts/records/order-channel";
 import {
   parseFulfillment,
@@ -15,20 +11,12 @@ import { scanNewestFirst } from "./newest-first-scan.ts";
 
 export type OrderTimesWindow = Readonly<{ start: string; end: string }>;
 
-/** The orders that one read returns. */
 const ORDER_LIMIT = 200;
-/** The rows that one read looks at, the most recent first. */
 const SCAN_LIMIT = 2_000;
 
 type Order = ReturnType<typeof parseOrder>;
 type Fulfillment = ReturnType<typeof parseFulfillment>;
 
-/**
- * When the buyer placed the order `o` (a `commerce_order` row): its
- * `placedAt`; for an order stored before that field existed, the time that
- * its checkout was accepted, then the order's own time. The order times report
- * and the order list (`placed_at`) both read this one rule.
- */
 export const ORDER_PLACED_AT_SQL = `COALESCE(
   json_extract(o.order_snapshot_json, '$.placedAt'),
   (SELECT json_extract(c.checkout_json, '$.lifecycle.acceptedAt')
@@ -129,7 +117,6 @@ function orderTime(
   };
 }
 
-/** How far the order has come: the last of its fulfillments decides. */
 function progress(
   order: Order,
   fulfillments: readonly Fulfillment[],
@@ -167,10 +154,6 @@ function later(first: string | null, second: string): string {
     : first;
 }
 
-/**
- * The variant of an order line, as one optional field of a line in an answer:
- * an app shows the photo of that variant's product beside the line.
- */
 export function orderLineVariant(line: Order["lineItems"][number]): {
   variantId?: string;
 } {

@@ -52,7 +52,6 @@ type PayoutRecoveryReport = Readonly<{
   conflicts: number;
 }>;
 
-/** All unresolved provider states need inquiry, even when webhooks previously arrived. */
 export async function recoverUnresolvedPayouts(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -227,7 +226,6 @@ export async function recoverUnresolvedPayouts(
         updated += 1;
       }
     } catch {
-      // A failed inquiry is never evidence that the provider did not move money.
       unknown += 1;
     }
   }

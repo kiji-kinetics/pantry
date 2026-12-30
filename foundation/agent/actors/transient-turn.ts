@@ -29,18 +29,6 @@ import {
 
 const TRANSIENT_CLEANUP_MAX_WALL_MS = 5_000;
 
-/**
- * One transient turn: the harness runs under the pinned authority, its result
- * returns through this call, and transcript content stays out of accepted
- * history, checkpoints, and Actor storage. Caller-owned usage records can
- * persist separately. The sinks below satisfy the
- * adapter contract while retaining only sequence counters and digests.
- *
- * Email and WhatsApp support turns both run here. Neither one persists the
- * transcript, so this runner has no storage of its own to clean up beyond the
- * caller-supplied teardown.
- */
-
 type TransientTurnError =
   | {
       readonly code: "transient_turn_construction_failed";
@@ -85,18 +73,9 @@ export type TransientTurnInput<TValue> = {
   readonly maxWallMs: number;
   readonly onTurnStarted?: (turn: EmbeddedHarnessActiveTurn) => Promise<void>;
   readonly onTurnSettled?: () => void;
-  /**
-   * Turns the harness's final message into the caller's result. It runs
-   * before teardown so an unusable output is torn down as a failed turn.
-   */
   readonly complete: (
     finalMessage: string,
   ) => Result<TValue, { readonly detail: string }>;
-  /**
-   * Deletes the native thread, turn workspace, and temporary files. The runner
-   * awaits this on every terminal branch before it reports the turn complete;
-   * a teardown failure supersedes the turn outcome so the caller fails closed.
-   */
   readonly teardown: (
     outcome: TransientTeardownOutcome,
   ) => CancellableTask<
@@ -424,7 +403,6 @@ async function cancelActiveTurnCompletion(
   };
 }
 
-/** The cause of a turn whose provider refused a credential with nothing left. */
 export const MODEL_AUTHORITY_EXHAUSTED =
   "embedded_harness_model_authority_exhausted";
 

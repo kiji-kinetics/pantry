@@ -16,12 +16,6 @@ export type VoiceCommand =
   | Readonly<{ kind: "send"; text: string }>
   | Readonly<{ kind: "empty" }>;
 
-/**
- * The spoken forms of the stop button and the steer key (Plan 82, One command),
- * in English and in Japanese. The text check drops what an engine invented on
- * noise, for every engine and host (Plan 82C D1); `names` is the shop
- * vocabulary that the engines read.
- */
 export function readVoiceCommand(
   transcript: string,
   names: readonly string[],
@@ -37,11 +31,6 @@ export function readVoiceCommand(
   return { kind: "send", text };
 }
 
-/**
- * While a card waits for a phrase, speech that is close to one is an attempt
- * to confirm it, and it never goes to the agent. A negation or a changed word
- * keeps the card's noun and digits. The Platform then checks the exact words.
- */
 export function isVoiceConfirmationAttempt(
   transcript: string,
   phrases: readonly string[],
@@ -58,11 +47,6 @@ export function isVoiceConfirmationAttempt(
   });
 }
 
-/**
- * What the engine wrote for "stop" and "cancel" on the bench (`heardAsStop` in
- * the engine catalogue). One such word is no request to the agent, so it counts
- * as the word while a turn runs.
- */
 export function soundsLikeStop(text: string, engine: VoiceEngineId): boolean {
   const word = text
     .trim()
@@ -75,7 +59,6 @@ export function soundsLikeStop(text: string, engine: VoiceEngineId): boolean {
 
 const SPOKEN_SENTENCES = 2;
 
-/** A Japanese sentence ends at its mark, with a closing bracket and no space after it. */
 const JAPANESE_END = "[。！？]+[」』）]*";
 const SENTENCE = new RegExp(
   `(?:[^.!?。！？]|[.!?](?=\\S))+(?:${JAPANESE_END}|[.!?]+(?=\\s|$)|$)`,
@@ -83,7 +66,6 @@ const SENTENCE = new RegExp(
 );
 const FINISHED = new RegExp(`(?:[.!?]\\s+|${JAPANESE_END}\\s*)$`, "u");
 
-/** A point inside a number or a file name does not end a sentence. */
 function sentencesOf(text: string): readonly string[] {
   const plain = text
     .replace(/```[\s\S]*?```/gu, " ")
@@ -94,7 +76,6 @@ function sentencesOf(text: string): readonly string[] {
   return (plain.match(SENTENCE) ?? []).map((sentence) => sentence.trim());
 }
 
-/** The sentences to speak now from an answer that is still coming. */
 export function finishedSentences(partial: string): readonly string[] {
   const beforeCode = partial.split("```", 1)[0] ?? "";
   const sentences = sentencesOf(beforeCode);
@@ -104,11 +85,6 @@ export function finishedSentences(partial: string): readonly string[] {
   return finished.slice(0, SPOKEN_SENTENCES);
 }
 
-/**
- * The part of the answer's first two sentences that is not yet spoken. The rest
- * is on the screen, and `more` says so. If the answer changed after its start,
- * it is spoken in full.
- */
 export function spokenAnswer(
   answer: string,
   more: string,
@@ -123,7 +99,6 @@ export function spokenAnswer(
   return parts.join(" ");
 }
 
-/** A WAV file with 16-bit PCM, 16 kHz and one channel: the Mac and the fallback both read it. */
 export function encodeVoiceWav(pcm: Float32Array): Blob {
   const header = new DataView(new ArrayBuffer(44));
   const text = (at: number, value: string) => {

@@ -22,31 +22,15 @@ import { useLanguage } from "@kiji-kinetics/ui/language";
 import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 import "./chat-commerce-action-card.css";
 
-/**
- * A commerce change that the chat agent proposed, as a card in the chat
- * (the owner: "the approval prompts should either be in the LLM chat, 1
- * click to confirm"). The agent's answer names the action by its Operations
- * link; the card under the answer shows the same before and after as the
- * Operations card. One click approves the change and applies it, with the
- * same step-up sign-in and role checks; a person who may not approve sees
- * who can.
- */
-
 const ACTION_LINK = /[?&]commerceAction=([A-Za-z0-9_-]{1,128})/gu;
-/** Marks an action whose step-up sign-in began in a chat card, to apply it after. */
 const APPLY_AFTER_SIGN_IN_KEY = "pantry:commerce-apply-after-approval";
 
-/** The actions that an answer links to, each once, in order. */
 function linkedCommerceActions(text: string): readonly string[] {
   return [...new Set([...text.matchAll(ACTION_LINK)].map((match) => match[1] ?? ""))].filter(
     (nonce) => nonce.length > 0,
   );
 }
 
-/**
- * The answer without its links to the actions, which the cards under it
- * show: a person decides in the card, not on another page.
- */
 export function withoutCommerceActionLinks(text: string): string {
   return text
     .replace(/\s*\[[^\]\n]*\]\([^)\s]*[?&]commerceAction=[A-Za-z0-9_-]{1,128}[^)\s]*\)\.?/gu, "")
@@ -54,7 +38,6 @@ export function withoutCommerceActionLinks(text: string): string {
     .replace(/\s*\(?\/portal\/\S*[?&]commerceAction=[A-Za-z0-9_-]{1,128}\S*?\)?(?=\s|$)/gu, "");
 }
 
-/** The cards for the actions that an assistant answer links to. */
 export function chatCommerceActionCards(
   text: string,
   organisationId: string,
@@ -98,8 +81,6 @@ function ChatCommerceActionCard(props: Readonly<{
       setState({ kind: "ready", action });
       return action;
     } catch (failure) {
-      // A person who may not read the action sees no card; any other
-      // failure keeps the card with a way to read it again.
       setState(failure instanceof ControlApiError && (failure.status === 403 || failure.status === 404)
         ? { kind: "missing" }
         : { kind: "unavailable" });
@@ -123,8 +104,6 @@ function ChatCommerceActionCard(props: Readonly<{
   }, [props.organisationId, props.nonce, read, text]);
 
   const approveThenApply = React.useCallback(async (): Promise<void> => {
-    // The approval key is the action's own, so a second approval after the
-    // step-up sign-in replays the first one.
     const approval = await controlMutation(
       actionPath(props.organisationId, props.nonce, "/approval"),
       "POST",
@@ -136,8 +115,6 @@ function ChatCommerceActionCard(props: Readonly<{
     await apply();
   }, [props.organisationId, props.nonce, apply]);
 
-  // Back from the step-up sign-in that this card began: approve (a replay
-  // when the Portal approved it already) and apply, so one click is enough.
   React.useEffect(() => {
     let current = true;
     void read().then(async (action) => {
@@ -179,7 +156,6 @@ function ChatCommerceActionCard(props: Readonly<{
         await approveThenApply();
       } catch (first) {
         if (!(first instanceof ControlApiError && first.kind === "approval_step_up_required")) throw first;
-        // The sign-in opens in a small window; this page stays.
         const signIn = await signInForApproval(props.organisationId, props.nonce);
         if (signIn === "blocked") throw first;
         try {
@@ -194,7 +170,6 @@ function ChatCommerceActionCard(props: Readonly<{
         }
       }
     } catch (failure) {
-      // A browser that blocks the window signs in on this page instead.
       if (failure instanceof ControlApiError && failure.kind === "approval_step_up_required") {
         markApplyAfterSignIn(props.nonce);
         const returnPath = currentPortalPath();

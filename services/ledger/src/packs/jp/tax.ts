@@ -1,12 +1,7 @@
-// The tax categories and the invoice states of Japan (Plan 110). Pantry
-// prepares the books; the accountant keeps the tax decisions.
 import type { LedgerTaxCategory } from "@kiji-kinetics/ledger-contracts";
 
-// The invoice states are part of the contract (`jp-invoice-states.ts`): the
-// engine credits a purchase with them, and an app gives each date its source.
 export { JP_INVOICE_STATES } from "@kiji-kinetics/ledger-contracts";
 
-/** The version of the Japan pack; raise it with each new code. */
 export const JP_PACK_VERSION = 1;
 
 export const JP_TAX_CATEGORIES: readonly LedgerTaxCategory[] = [

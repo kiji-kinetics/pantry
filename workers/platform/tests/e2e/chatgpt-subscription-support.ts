@@ -34,22 +34,10 @@ import {
 } from "./model-exit-network";
 import { network } from "./network";
 
-/**
- * A fake ChatGPT: the OpenAI authorization server that signs a person in
- * with a device code, and the ChatGPT backend that answers the Codex
- * Responses requests of pi-ai's `openai-codex` provider. It only records
- * each request and answers it. Like the real servers, it refuses a token
- * that it did not issue or that has expired. Like OpenAI for a request from
- * Hong Kong, it refuses each request that did not leave through the model
- * exit Worker (Plan 73).
- */
-
 const CHATGPT_ACCOUNT_ID = "acct_e2e_chatgpt";
 const DEVICE_AUTH_ID = "deviceauth_e2e";
 const USER_CODE = "E2E-CODE";
-/** How long each access token of the Codex sign-in lives. */
 const CODEX_ACCESS_TOKEN_LIFETIME_SECONDS = 3_600;
-/** The share of the weekly allowance that the backend reports as used. */
 const CODEX_USED_PERCENT = 25;
 
 export type ChatGptModelRequest = {
@@ -57,7 +45,6 @@ export type ChatGptModelRequest = {
   readonly body: Readonly<Record<string, unknown>>;
 };
 
-/** What the backend answers to one model request. */
 export type ChatGptAnswer =
   | { readonly kind: "text"; readonly text: string }
   | {
@@ -71,7 +58,6 @@ type ChatGptTokenRequest = Readonly<Record<string, string>>;
 
 export class FakeChatGpt {
   readonly modelRequests: ChatGptModelRequest[] = [];
-  /** Answers the model request at `index` of all model requests. */
   answer: (
     request: ChatGptModelRequest,
     index: number,
@@ -101,11 +87,6 @@ export class FakeChatGpt {
     );
   }
 
-  /**
-   * OpenAI answers a request from a region that it does not serve with this
-   * refusal. Here it is the answer to each request that reached the network
-   * without the model exit Worker.
-   */
   private fromExit(
     resolver: (
       info: Parameters<HttpResponseResolver>[0],
@@ -128,11 +109,6 @@ export class FakeChatGpt {
     };
   }
 
-  /**
-   * chatgpt.com answers a request that leaves Cloudflare from a Worker with
-   * an HTML block page (seen in production on 2026-10-19). It accepts the
-   * request from a container: here, the ChatGPT exit (Plan 75).
-   */
   private fromContainer(
     resolver: (
       info: Parameters<HttpResponseResolver>[0],
@@ -154,7 +130,6 @@ export class FakeChatGpt {
     };
   }
 
-  /** The person enters the code at OpenAI and approves the sign-in. */
   approve(): void {
     this.approved = true;
   }
@@ -163,7 +138,6 @@ export class FakeChatGpt {
     return this.modelRequests.length;
   }
 
-  /** Whether the access token is one this server issued and still valid. */
   accepts(authorization: string | undefined): boolean {
     const token = authorization?.replace(/^Bearer /u, "");
     const expiresAt =
@@ -234,7 +208,6 @@ export class FakeChatGpt {
         { error: { code: "token_expired", message: "token expired" } },
         { status: 401 },
       );
-    // pi-ai sends the Codex request body as zstd, as the Codex client does.
     const raw = new Uint8Array(await request.arrayBuffer());
     const text = new TextDecoder().decode(
       headers["content-encoding"] === "zstd" ? zstdDecompressSync(raw) : raw,
@@ -307,7 +280,6 @@ export function textAnswer(text: string): ChatGptAnswer {
   return { kind: "text", text };
 }
 
-/** The text of each tool output that a model request carries, in order. */
 export function toolOutputs(request: ChatGptModelRequest): string[] {
   const input = Array.isArray(request.body.input) ? request.body.input : [];
   return input.flatMap((item: unknown) =>
@@ -321,7 +293,6 @@ export function toolOutputs(request: ChatGptModelRequest): string[] {
   );
 }
 
-/** The text of the last tool output that a model request carries. */
 export function lastToolOutput(request: ChatGptModelRequest): string | null {
   return toolOutputs(request).at(-1) ?? null;
 }
@@ -341,10 +312,6 @@ export function fixtureUser(): UserId {
   return user.value;
 }
 
-/**
- * Sign the organisation in to ChatGPT with the device code, as an owner does
- * in Portal, and make the subscription its inference route.
- */
 export async function connectChatGptSubscription(
   chatgpt: FakeChatGpt,
   options: Readonly<{ reconnect: boolean }> = { reconnect: false },
@@ -357,7 +324,6 @@ export async function connectChatGptSubscription(
   await selectInference({ kind: "codex_subscription" });
 }
 
-/** The device-code sign-in alone; the inference selection stays as it is. */
 export async function signInToChatGpt(
   chatgpt: FakeChatGpt,
   input: Readonly<{
@@ -511,19 +477,7 @@ function sseEvent(event: Record<string, unknown>): string {
   return `event: ${String(event.type)}\ndata: ${JSON.stringify(event)}\n\n`;
 }
 
-/**
- * A fake OpenAI for "Sign in with ChatGPT" (Plan 74B): the authorization
- * server that registers an agent client, issues codes and tokens and
- * rotates refresh tokens, and the Responses API on api.openai.com that
- * takes the user access token. It only records each request and answers
- * it. Like the real servers, it checks the PKCE verifier against the
- * challenge of the code, refuses a token that it did not issue, accepts
- * each code and refresh token one time, and refuses the request fields that
- * this route does not support. Like OpenAI for a request from Hong Kong, it
- * refuses each request that did not leave through the model exit Worker.
- */
 export class FakeOpenAiSignIn {
-  /** Each authorize address that the person's browser opened. */
   readonly authorizeRequests: URL[] = [];
   readonly tokenRequests: ChatGptTokenRequest[] = [];
   readonly modelRequests: ChatGptModelRequest[] = [];
@@ -535,9 +489,7 @@ export class FakeOpenAiSignIn {
   accessTokenLifetimeSeconds = 3_600;
   refuseRefresh = false;
   refreshGate: Promise<void> = Promise.resolve();
-  /** Whether the person allows the agent to use the ChatGPT plan. */
   allowPlanUsage = true;
-  /** The next this many model requests are refused at the usage limit. */
   usageLimitRefusals = 0;
   refusedRequests = 0;
   readonly #clients = new Map<string, string>();
@@ -559,12 +511,6 @@ export class FakeOpenAiSignIn {
     );
   }
 
-  /**
-   * The person opens the address, signs in and allows Pantry. For a first
-   * sign-in OpenAI registers a client for the agent. OpenAI then sends the
-   * browser to the callback address, which this returns: what the address
-   * bar shows on the page that does not load.
-   */
   approve(authorizationUrl: string): string {
     const url = new URL(authorizationUrl);
     this.authorizeRequests.push(url);
@@ -603,7 +549,6 @@ export class FakeOpenAiSignIn {
     callback.searchParams.set("code", code);
     callback.searchParams.set("state", query.get("state") ?? "");
     callback.searchParams.set("scope", this.grantedScope());
-    // A later sign-in of the same client may leave the client out.
     if (registered) callback.searchParams.set("client_id", clientId);
     return callback.toString();
   }
@@ -660,7 +605,6 @@ export class FakeOpenAiSignIn {
       );
     await this.refreshGate;
     const owner = this.#refreshTokens.get(form.refresh_token ?? "");
-    // OpenAI rotates refresh tokens: each one works once.
     this.#refreshTokens.delete(form.refresh_token ?? "");
     if (this.refuseRefresh || owner !== clientId)
       return HttpResponse.json(
@@ -765,7 +709,6 @@ type IssuedCode = Readonly<{
 
 const DIRECT_SCOPE = "chatgpt.tokens.use.direct";
 
-/** Request fields that "Sign in with ChatGPT" refuses on /v1/responses. */
 const UNSUPPORTED_FIELDS = [
   "background",
   "conversation",
@@ -781,10 +724,6 @@ const UNSUPPORTED_FIELDS = [
   "user",
 ] as const;
 
-/**
- * A resolver that answers only requests that left through the model exit
- * Worker, as OpenAI refuses a request from a region that it does not serve.
- */
 function fromModelExit(
   direct: string[],
   resolver: (
@@ -817,10 +756,6 @@ async function pkceChallenge(verifier: string): Promise<string> {
   return encodeBase64Url(new Uint8Array(digest));
 }
 
-/**
- * "Sign in with ChatGPT" as an owner does it in Portal: start, approve at
- * OpenAI, paste the callback address. Returns the address that was pasted.
- */
 export async function signInWithChatGpt(
   openai: FakeOpenAiSignIn,
   input: Readonly<{
@@ -855,7 +790,6 @@ export async function signInWithChatGpt(
   return address;
 }
 
-/** Sign in with ChatGPT and make the subscription the inference route. */
 export async function connectChatGptSignIn(
   openai: FakeOpenAiSignIn,
   options: Readonly<{ reconnect: boolean }> = { reconnect: false },
@@ -868,12 +802,6 @@ export async function connectChatGptSignIn(
   await selectInference({ kind: "codex_subscription" });
 }
 
-/**
- * A fake OpenAI Responses API for the organisation's own API key. It only
- * records each request and answers it. Like OpenAI, it refuses a key that
- * it did not issue, and it refuses each request that did not leave through
- * the model exit Worker.
- */
 export class FakeOpenAiApi {
   readonly modelRequests: ChatGptModelRequest[] = [];
   readonly directRequests: string[] = [];
@@ -881,7 +809,6 @@ export class FakeOpenAiApi {
     request: ChatGptModelRequest,
     index: number,
   ) => ChatGptAnswer | Promise<ChatGptAnswer> = textAnswer.bind(null, "Done.");
-  /** The next this many model requests are refused at the rate limit. */
   rateLimitRefusals = 0;
   refusedRequests = 0;
 
@@ -945,17 +872,12 @@ export class FakeOpenAiApi {
   }
 }
 
-/** The key selection of each provider whose key an Organisation stores. */
 const API_KEY_SELECTION = {
   openai: "organisation_openai_api_key",
   anthropic: "organisation_anthropic_api_key",
   google: "organisation_google_api_key",
 } as const satisfies Record<ModelKeyProvider, string>;
 
-/**
- * Store the organisation's own API key of `provider`, as an owner does in
- * Portal, and make it the inference route.
- */
 export async function connectModelApiKey(
   provider: ModelKeyProvider,
   apiKey: string,
@@ -974,20 +896,14 @@ export async function connectModelApiKey(
   await selectInference({ kind: API_KEY_SELECTION[provider] });
 }
 
-/** The organisation's own OpenAI API key as its inference route. */
 export function connectOpenAiApiKey(apiKey: string): Promise<void> {
   return connectModelApiKey("openai", apiKey);
 }
 
-/** The organisation's own Anthropic API key as its inference route. */
 export function connectAnthropicApiKey(apiKey: string): Promise<void> {
   return connectModelApiKey("anthropic", apiKey);
 }
 
-/**
- * Slack sends a mention that asks which integrations are connected, and
- * starts the thread. Returns the durable mode of the ingress.
- */
 export function sendMention(
   eventId: string,
   threadTs: string,
@@ -995,7 +911,6 @@ export function sendMention(
   return sendIntegrationQuestion(eventId, threadTs, threadTs, "app_mention");
 }
 
-/** Slack sends a reply that asks again in the thread. */
 export function sendReply(
   eventId: string,
   messageTs: string,

@@ -1,9 +1,5 @@
 import * as THREE from "three";
 
-/**
- * The yaw ring, the direction stem and the handle knob that rotate a selected
- * appliance in the Kitchen floor scenes.
- */
 export type RotationGizmo3D = {
   readonly root: THREE.Group;
   readonly yawMat: THREE.MeshBasicMaterial;
@@ -43,7 +39,6 @@ export function buildRotationGizmo3D(): RotationGizmo3D {
     depthTest: false,
   });
 
-  // Circular light-blue yaw rotation ring
   const yawRing = new THREE.Mesh(
     new THREE.TorusGeometry(1.0, 0.022, 16, 72),
     yawMat,
@@ -53,7 +48,6 @@ export function buildRotationGizmo3D(): RotationGizmo3D {
   yawRing.userData.isRotateGizmo = true;
   root.add(yawRing);
 
-  // Forward direction stem + draggable handle knob on the light-blue yaw ring
   const stem = new THREE.Mesh(
     new THREE.CylinderGeometry(0.012, 0.012, 0.42, 10).rotateX(Math.PI / 2),
     yawMat,
@@ -78,7 +72,6 @@ export function buildRotationGizmo3D(): RotationGizmo3D {
   knobCore.userData.isRotateGizmo = true;
   root.add(knobCore);
 
-  // Invisible fat hit-torus for effortless mouse grabbing anywhere along the ring
   const hitRing = new THREE.Mesh(
     new THREE.TorusGeometry(1.0, 0.14, 12, 48),
     hitMat,

@@ -44,12 +44,6 @@ import { readBooks, setUpBooks } from "./requests";
 import { Workbook } from "./workbook";
 import "./books.css";
 
-/*
- * The Books page (Plan 110): the setup of the books, then the workbook of
- * their months. Only an admin and the owner read the books.
- */
-
-/** The months from a year before now to two months after it. */
 function monthChoices(): readonly string[] {
   const now = new Date();
   return Array.from({ length: 15 }, (_, index) => {
@@ -61,12 +55,6 @@ function monthChoices(): readonly string[] {
 export function BooksRoute(props: {
   readonly organisationId: string;
   readonly canRead: boolean;
-  /**
-   * Whether the controls that need the server show: the download of the
-   * month pack (a link of the browser to the server), the post of the
-   * payouts and the post of the month-end stock, which read the shop's
-   * providers and stock. The demo, whose data live in the tab, has none.
-   */
   readonly live: boolean;
 }): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
@@ -119,13 +107,11 @@ function openingLines(form: LedgerBooksForm): readonly DraftLine[] {
   return [blankLine(BOOKS_STATEMENT_ACCOUNT.bank), blankLine(capitalOf(form))];
 }
 
-/** The choices of the month that the business began, from the books back. */
 function businessStartChoices(yearStartMonth: number, firstMonth: string) {
   const { year } = ledgerBusinessYear(
     { businessYearStartMonth: yearStartMonth, firstMonth },
     firstMonth,
   );
-  // The months of the business year before the books, the latest first.
   const months: string[] = [];
   for (
     let month = ledgerPreviousMonth(firstMonth);
@@ -146,8 +132,6 @@ function SetupForm(props: {
   const [form, setForm] = React.useState<LedgerBooksForm>("company");
   const [yearStart, setYearStart] = React.useState("4");
   const [firstMonth, setFirstMonth] = React.useState(currentMonth(null));
-  // Books that start inside a business year ask when the business began:
-  // before the year, in a month of it, or with the books.
   const [businessStart, setBusinessStart] = React.useState("before");
   const began = businessStartChoices(Number(yearStart), firstMonth);
   const businessStartMonth =
@@ -213,7 +197,6 @@ function SetupForm(props: {
     {
       id: "account",
       label: messages.lines.account,
-      // The account and the name of its bank share the cell.
       minWidth: 400,
       kind: "display",
       render: (line, index) => (
@@ -222,7 +205,6 @@ function SetupForm(props: {
           accounts={accounts}
           line={line}
           disabled={busy}
-          // A bank balance names its bank, which becomes a bank account.
           {...(line.accountCode === BOOKS_STATEMENT_ACCOUNT.bank
             ? {
                 subAccountName: {
@@ -298,7 +280,6 @@ function SetupForm(props: {
           disabled={busy}
           onChange={(value) => {
             setForm(value);
-            // The capital account of the form replaces the other one.
             history.change(
               lines.map((line) =>
                 line.accountCode === capitalOf(form)

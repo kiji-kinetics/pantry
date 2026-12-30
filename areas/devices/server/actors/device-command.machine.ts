@@ -1,13 +1,5 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/**
- * One pause or resume that Pantry sends to a shop gateway for one device
- * (Plan 85; Refactor 15, refactor 6). The gateway answers with the command's
- * id. Only the gateway's `done` answer to the device's current pause confirms
- * the pause. A command that no socket carried, or that the gateway did not
- * answer, goes again when the gateway says hello. The Devices page shows a
- * pause that the gateway has not confirmed, and the person can resume it.
- */
 export const DEVICE_COMMAND_MACHINE = {
   name: "device_command",
   owner: "areas/devices/server/actors/device-command.ts",

@@ -2,7 +2,7 @@
 
 Status: proposed on 15 December 2026. Phase 1 is done (15 December 2026): the FR5
 desk cell completes each move in simulation
-([evidence](../evidence/plan-160-desk-cell.md)). No arm is bought; the owner buys it
+(evidence). No arm is bought; the owner buys it
 in a few months. The decisions `D1–D6` wait for the owner; each has a default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md),

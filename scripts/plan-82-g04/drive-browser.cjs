@@ -1,5 +1,3 @@
-// Plan 82 G0.4: serve browser.html and its files, and run the wake phrase in Chrome on this Mac.
-// Usage: PLAYWRIGHT_MODULE=<path> node drive-browser.cjs <models folder> <stream.pcm>
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");

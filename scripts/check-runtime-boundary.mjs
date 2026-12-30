@@ -1,36 +1,4 @@
 #!/usr/bin/env node
-// Fails when code crosses the boundary between Commerce and the rest of the
-// monorepo (Plan 76 phase 1), and the same boundary of the ledger engine
-// (Plan 110): each engine in ENGINES.
-//
-// - Commerce code imports only Commerce packages, the neutral shared
-//   packages and npm packages. It never imports a Pantry package or a file in
-//   another workspace directory.
-// - Code outside Commerce uses Commerce only through its public packages
-//   (@kiji-kinetics/commerce-contracts, @kiji-kinetics/commerce-client,
-//   @kiji-kinetics/commerce-query-sqlite) or the built Worker. It never imports
-//   the Worker's or the storefront's source.
-// - A built-in plugin keeps its code in services/commerce/src/plugins/<id>/
-//   (Plan 77 step 3). Code outside that directory, tests included, imports
-//   the plugin only through its index.ts.
-// - A built-in plugin declares its tables in its schema.ts (Plan 77 step 6).
-//   No other Commerce source file names one of them in SQL; other code
-//   reads a plugin's data through the plugin's index.ts.
-// - Commerce's source names no Cloudflare runtime API outside its adapter
-//   files (Plan 77 step 0), so that another host stays possible: Durable
-//   Objects, R2, KV, D1, Queues, the Cache API and `cloudflare:` modules
-//   appear only in CLOUDFLARE_ADAPTERS.
-// - Platform actors, Slack code and chat code import no route file in
-//   workers/platform/src/control/routes/ (Refactor 10 step 3), by a relative
-//   path or by a package name. A route parses, authorizes and calls domain
-//   code; domain code does not call back. A route file runs no D1 query
-//   either: the query lives in a data/ module. A foundation package keeps the
-//   folders of the Worker source (Refactor 17): its control/routes/ holds
-//   route files and its actors/, slack/ and chat/ hold no import of one. The
-//   Worker side of foundation/control keeps its route files in worker/routes/.
-//   An area package and a surface package keep the folders of the Worker
-//   source in server/. The Slack surface keeps the files of slack/ at the top
-//   of surfaces/slack/server/.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
@@ -39,22 +7,15 @@ import ts from "typescript";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Directories whose code belongs to Commerce.
 const COMMERCE_DIRECTORIES = [
   "services/commerce",
   "apps/storefront",
   "packages/commerce-contracts",
   "packages/commerce-client",
   "packages/commerce-query-sqlite",
-  // The payment frame and the SDK of Kiji Checkout (Plan 98).
   "packages/checkout",
 ];
-// Commerce's runtime source. Other code reaches it only as a built Worker.
 const COMMERCE_RUNTIME_DIRECTORIES = ["services/commerce", "apps/storefront"];
-// The ledger engine (Plan 110) keeps the same boundary: its code imports only
-// its own packages and the neutral ones, and other code reaches it only
-// through @kiji-kinetics/ledger-contracts, @kiji-kinetics/ledger-client or the
-// built Worker.
 const ENGINES = [
   { label: "Commerce", directories: COMMERCE_DIRECTORIES, runtime: COMMERCE_RUNTIME_DIRECTORIES, client: "@kiji-kinetics/commerce-client" },
   {
@@ -64,19 +25,11 @@ const ENGINES = [
     client: "@kiji-kinetics/ledger-client",
   },
 ];
-// Shared helpers that both runtimes may use. They depend on no workspace package
-// outside this list.
 const NEUTRAL_DIRECTORIES = ["packages/std", "packages/type-utils", "packages/contract-schema"];
 
-// Crossings that may stay for now, as file -> { count, reason }: each file
-// keeps its exact count and cannot gain one. A count that is too high or a
-// file without crossings fails the check. Plan 76 phase 1 removed the last.
-// The entity plane reads the food service plugin's entity types through the
-// plugin's index (Plan 77 step 6), so no crossing is left.
 const ALLOWED = new Map();
 
 const COMMERCE_CORE = "services/commerce/src";
-// The only Commerce files that may name a Cloudflare runtime API.
 const CLOUDFLARE_ADAPTERS = new Set([
   "services/commerce/src/worker.ts",
   "services/commerce/src/durable-object-database.ts",
@@ -89,16 +42,11 @@ const CLOUDFLARE_NAMES = new Set([
   "ScheduledController", "Hyperdrive", "Fetcher", "HTMLRewriter", "WebSocketPair", "caches",
 ]);
 const COMMERCE_PLUGINS = "services/commerce/src/plugins";
-// The plugin directory that a path lies in, or null.
 const pluginDirectory = (path) => {
   const match = path.match(/^services\/commerce\/src\/plugins\/([^/]+)\//);
   return match === null ? null : `${COMMERCE_PLUGINS}/${match[1]}`;
 };
 
-// Platform route files, and the Platform directories whose code may not import
-// one: in the Worker source, in each foundation package and in the server/
-// folder of each area package and each surface package. The files of slack/
-// are the top-level files of surfaces/slack/server/.
 const PLATFORM_ROUTES = /^(?:services\/platform\/src|foundation\/[^/]+|(?:areas|surfaces)\/[^/]+\/server)\/control\/routes\/|^foundation\/control\/worker\/routes\//;
 const PLATFORM_ROUTE_FREE = /^(?:services\/platform\/src|foundation\/[^/]+|(?:areas|surfaces)\/[^/]+\/server)\/(?:actors|slack|chat)\/|^surfaces\/slack\/server\/[^/]+$/;
 
@@ -111,9 +59,7 @@ const engineOf = (path) => ENGINES.find((engine) => within(path, engine.director
 const isNeutral = (path) => within(path, NEUTRAL_DIRECTORIES);
 
 const packages = workspacePackages();
-/** package name -> its exports map, for packageFile. */
 const exportMaps = new Map();
-/** package name -> the engine that owns it. */
 const enginePackages = new Map([...packages].flatMap(([name, directory]) => (engineOf(directory) === null ? [] : [[name, engineOf(directory)]])));
 const neutralPackages = new Set([...packages].filter(([, directory]) => isNeutral(directory)).map(([name]) => name));
 const runtimePackages = new Set([...packages].filter(([, directory]) => within(directory, engineOf(directory)?.runtime ?? [])).map(([name]) => name));
@@ -129,7 +75,6 @@ const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclud
   .split("\n")
   .filter((file) => file && !SKIPPED.test(file) && !file.startsWith("docs/") && existsSync(join(root, file)));
 
-// Each plugin table and the plugin directory that declares it.
 const pluginTables = new Map();
 for (const file of files) {
   const plugin = pluginDirectory(file);
@@ -197,7 +142,7 @@ function checkSource(file) {
       continue;
     }
     const name = packageName(specifier);
-    if (!packages.has(name)) continue; // an npm package or a runtime module
+    if (!packages.has(name)) continue;
     if (PLATFORM_ROUTE_FREE.test(file)) {
       const target = packageFile(specifier);
       if (target !== null && PLATFORM_ROUTES.test(target))
@@ -220,7 +165,6 @@ function checkSource(file) {
         report(file, lineOf(match.index), match[1], `names ${match[1]}, a table of ${owner}; read it through ${owner}/index.ts`);
     }
   if (!commerceEngine && !neutral) return;
-  // File references such as Wasm paths and fixtures must stay inside too.
   for (const match of text.matchAll(/["'`](\.\.\/[^"'`\s$]+)["'`]/g)) {
     const target = repositoryPath(file, match[1]);
     if (target !== null && !allowedFromEngine(target, neutral, engine))
@@ -241,7 +185,6 @@ function checkCloudflareNames(file, text, lineOf, importedFiles) {
   visit(source);
 }
 
-// `x.Queue`, `{ Queue: … }` and a member named `caches` are not the runtime API.
 function isMemberName(node) {
   const parent = node.parent;
   return (
@@ -278,8 +221,6 @@ function checkCargoManifest(file) {
   }
 }
 
-// Engine code may refer to its own directories, the neutral packages and
-// files at the repository root, such as tsconfig.base.json.
 function allowedFromEngine(target, fromNeutral, engine) {
   if (!target.includes("/")) return true;
   if (target.startsWith("node_modules/")) return true;
@@ -297,8 +238,6 @@ function packageName(specifier) {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
 
-// The repository path of a file that a workspace package specifier names
-// through the exports map of the package, or null.
 function packageFile(specifier) {
   const name = packageName(specifier);
   const directory = packages.get(name);

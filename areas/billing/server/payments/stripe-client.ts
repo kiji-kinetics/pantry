@@ -9,16 +9,11 @@ import {
   type StripeBillingError,
 } from "@kiji-kinetics/area-billing-contract/server/stripe-account";
 
-/**
- * The customers, the Checkout and the Customer Portal of Pantry's own Stripe
- * account. Stripe shows each card form, so Pantry keeps no card data.
- */
 const INVALID: Result<never, StripeBillingError> = {
   ok: false,
   error: { code: "stripe_billing_answer_invalid" },
 };
 
-/** The Stripe customer of one Organisation. Its metadata names the Organisation. */
 export async function createStripeBillingCustomer(
   call: StripeBillingCall,
   input: Readonly<{ organisationId: string; name: string }>,
@@ -29,7 +24,6 @@ export async function createStripeBillingCustomer(
       name: input.name,
       "metadata[organisation_id]": input.organisationId,
     },
-    // One customer for each Organisation, also when the first answer is lost.
     idempotencyKey: `pantry-billing-customer:${input.organisationId}`,
   });
   if (!created.ok) return created;
@@ -39,11 +33,6 @@ export async function createStripeBillingCustomer(
     : INVALID;
 }
 
-/**
- * A Stripe Checkout session in subscription mode with the metered price of Jev.
- * The session and its subscription name the Organisation, so that a webhook
- * event finds its billing account.
- */
 export async function createStripeBillingCheckout(
   call: StripeBillingCall,
   input: Readonly<{
@@ -71,11 +60,6 @@ export async function createStripeBillingCheckout(
   );
 }
 
-/**
- * A Stripe Checkout session for a plan or for credits. `product` in the
- * metadata tells the webhook what was paid. Stripe asks a business for its tax
- * number and keeps it with the customer.
- */
 export async function createPurchaseCheckout(
   call: StripeBillingCall,
   input: Readonly<{
@@ -133,7 +117,6 @@ export async function createPurchaseCheckout(
                 credits_currency: purchase.currency,
                 credits_minor: String(purchase.priceMinor),
               }),
-              // The shop gets an invoice for its books.
               "invoice_creation[enabled]": "true",
               ...metadataForm(
                 "invoice_creation[invoice_data][metadata]",
@@ -145,7 +128,6 @@ export async function createPurchaseCheckout(
   );
 }
 
-/** The key in the metadata of a Stripe object that names what Kiji sold. */
 export const PRODUCT_KEY = "pantry_product";
 
 function metadataForm(
@@ -157,10 +139,6 @@ function metadataForm(
   );
 }
 
-/**
- * The Stripe price of a plan, by its lookup key. A price that is not the one
- * of the price list is refused, so that a shop pays what the page showed.
- */
 export async function readPlanPrice(
   call: StripeBillingCall,
   input: Readonly<{ key: string; currency: AiCurrency; priceMinor: number }>,
@@ -179,7 +157,6 @@ export async function readPlanPrice(
     : INVALID;
 }
 
-/** A subscription of Stripe with its last invoice, as it is now. */
 export function readStripeSubscription(
   call: StripeBillingCall,
   subscriptionId: string,
@@ -189,7 +166,6 @@ export function readStripeSubscription(
   });
 }
 
-/** Ends a subscription: at once, or at the end of the month that was paid. */
 export function endStripeSubscription(
   call: StripeBillingCall,
   subscriptionId: string,
@@ -204,7 +180,6 @@ export function endStripeSubscription(
   );
 }
 
-/** The Stripe customer of a charge. A dispute names only the charge. */
 export async function readChargeCustomer(
   call: StripeBillingCall,
   chargeId: string,
@@ -217,7 +192,6 @@ export async function readChargeCustomer(
   return { ok: true, value: typeof customer === "string" ? customer : null };
 }
 
-/** A Stripe Customer Portal session, for the card and the invoices. */
 export async function createStripeBillingPortal(
   call: StripeBillingCall,
   input: Readonly<{ customerId: string; returnUrl: string }>,
@@ -238,10 +212,6 @@ export async function createStripeBillingPortal(
   );
 }
 
-/**
- * The settings of the Customer Portal that `scripts/stripe-billing/set-up.mjs`
- * made: what the owner can change there. Null: the default of the account.
- */
 async function readPortalConfiguration(
   call: StripeBillingCall,
 ): Promise<Result<string | null, StripeBillingError>> {

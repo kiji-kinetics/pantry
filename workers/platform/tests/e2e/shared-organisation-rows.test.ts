@@ -34,8 +34,6 @@ declare module "vitest" {
 
 const PUBLIC_ORIGIN = "https://localhost";
 
-// Refactor 12, part 2: one module owns the rows that are in both databases.
-// Each case drives the product paths and reads both copies of the rows.
 it(
   "publishes an Organisation whose onboarding stopped before the global activation, and keeps the directory row in step through rename, archive, restore and deletion",
   sharedOrganisationRowsJourney,
@@ -65,8 +63,6 @@ async function sharedOrganisationRowsJourney({
   });
   const create = bootstrapInput(owner, now);
 
-  // C2: the request stops after the regional commit, before the global
-  // activation. The Organisation does not route.
   await env.DB.prepare(
     `CREATE TRIGGER stop_global_activation BEFORE UPDATE OF status ON organisation_placement
      WHEN NEW.status = 'active' BEGIN SELECT RAISE(ABORT, 'global_activation_stopped'); END`,
@@ -91,8 +87,6 @@ async function sharedOrganisationRowsJourney({
     routable: false,
   });
 
-  // The scheduled onboarding run publishes it, and the repeat of the same
-  // request answers with the same Organisation.
   await runScheduledOnboardingReconciliation(env, Date.now());
   const repaired = {
     global: await placementStatus(env.DB, organisationId),
@@ -105,7 +99,6 @@ async function sharedOrganisationRowsJourney({
   expect(repeated.value.organisationId).toBe(organisationId);
   await ensureCreatedOrganisationActor({ env, organisationId, now });
 
-  // C1: each lifecycle change reaches the directory in the same request.
   const renamed = await renameOrganisation({
     directory: env.DB,
     execution: await scopeOf(organisationId),
@@ -139,8 +132,6 @@ async function sharedOrganisationRowsJourney({
   if (!restored.ok) throw new Error(restored.error.code);
   const afterRestore = await bothRows(organisationId);
 
-  // A failed directory copy does not fail the request; the scheduled run
-  // copies the row.
   await env.DB.prepare(
     `CREATE TRIGGER stop_directory_copy BEFORE UPDATE OF name ON organisation
      BEGIN SELECT RAISE(ABORT, 'directory_copy_stopped'); END`,

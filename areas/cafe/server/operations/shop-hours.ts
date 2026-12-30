@@ -26,8 +26,6 @@ import {
   saveShopHoursWithOrderPage,
 } from "../shop-hours-save";
 
-/** The opening hours of the shop (Plan 102), as an operation (FND-12). */
-
 const inputSchema = Type.Object(
   {
     change: Type.Union([
@@ -65,7 +63,6 @@ export const shopHoursChange = defineOperation({
   outcome: Type.Object(
     {
       changed: Type.Boolean(),
-      // What the QR order page of the shop got.
       orderPage: Type.Union([
         Type.Literal("updated"),
         Type.Literal("unchanged"),
@@ -110,7 +107,6 @@ export const shopHoursChange = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // The reason of a special date is text that each member reads.
   content: {
     scope: "shop:hours",
     reaches: "organisation",
@@ -164,7 +160,6 @@ async function card(
     : { kind: "card", facts: changeFacts(hours, change) };
 }
 
-/** The week, and each special date that the save changes. */
 function allFacts(
   before: ShopHours | null,
   { hours: after, specialDaysFrom }: ShopHoursSave,

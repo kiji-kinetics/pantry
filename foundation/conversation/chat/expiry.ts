@@ -14,7 +14,6 @@ import {
 import { expireChat } from "./deletion";
 import type { ChatListExpiry } from "./store";
 
-/** The expiry rule of the Organisation's plan, at this read (Plan 112). */
 export async function chatListExpiry(
   env: Pick<Env, "DB">,
   organisation: OrganisationDatabase,
@@ -27,29 +26,17 @@ export async function chatListExpiry(
   return retention === null ? null : { retention, now: Date.now() };
 }
 
-/** The most chats that one daily pass deletes. More wait for the next day. */
 const EXPIRY_PASS_LIMIT = 100;
 
-/** How long the receipt of a finished delete stays. */
 const RECEIPT_RETENTION_MS = 90 * DAY_MS;
 
 export type ChatExpiryPass = Readonly<{
   deleted: number;
-  /** Chats that changed after the read, and stay. */
   kept: number;
-  /** Erases that did not finish. The next pass finishes them. */
   failed: number;
   receiptsRemoved: number;
 }>;
 
-/**
- * The daily step of the chat expiry (Plan 112). It deletes the chats of one
- * Organisation that are past their delete date, oldest first, at most 100
- * in one pass, and finishes each erase that an earlier pass started. With
- * no rule for the plan, or in the notice period after a change, it deletes
- * no chat. It also removes the receipts of deletes older than 90 days. A
- * pass that finds nothing writes nothing.
- */
 export async function deleteExpiredChats(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -89,10 +76,6 @@ export async function deleteExpiredChats(
   return pass;
 }
 
-/**
- * The chats past `cutoff` that may expire, and the chats whose expiry an
- * earlier pass started, oldest first. A null cutoff reads only the second.
- */
 async function listExpiryCandidates(
   scope: OrganisationExecutionScope,
   cutoff: number | null,

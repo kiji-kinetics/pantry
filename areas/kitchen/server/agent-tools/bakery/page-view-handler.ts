@@ -22,16 +22,6 @@ import { readConversation } from "@kiji-kinetics/conversation/chat/store";
 import { BakeryContextRequestError } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { requireLiveBakeryAuthority } from "./handlers";
 
-/**
- * Runs one Portal page view command in the person's browser (Plan 87 phase 4):
- * Costs & margins, the Kitchen Pie Pastry Bench, Café › Register, the read
- * of the page on the screen and the navigation of the Portal frame. A page
- * command goes only to a page that the person's current message carried, and
- * that each reader of the chat may open: a chip that was off keeps the page
- * out, and the command names that page instance. A
- * navigation goes to the frame of the chat's browser. Each travels through
- * the Kitchen outbox, with its receipt, recovery and push signal.
- */
 export async function executePageViewForHarness(
   authority: {
     readonly db: OrganisationDatabase;
@@ -59,8 +49,6 @@ export async function executePageViewForHarness(
       `This request has no eligible browser. Open chat in the Portal to use ${pageName} commands.`,
     );
   const binding = authority.browserContext.binding;
-  // A navigation goes to the Portal frame, whatever page the message
-  // carried. Every other command needs the page of the person's message.
   const target =
     surface === PORTAL_SURFACE
       ? null
@@ -124,10 +112,8 @@ const PAGE_NAMES = {
   [PORTAL_SURFACE]: "Portal navigation",
 } as const;
 
-/** The page instance that a page command names. */
 type PageTarget = { readonly surfaceSessionId: string; readonly epoch: number };
 
-/** The page command of a view command, on the page that it names. */
 function surfacePageCommand(
   command: PageViewCommand,
   binding: SurfacePageCommandV1["binding"],
@@ -161,11 +147,6 @@ function surfacePageCommand(
   }
 }
 
-/**
- * The page instance of the person's current message, as admitted, when it
- * is the page of the command and lists the command. A chat can be shared
- * after the message was sent, so its readers are checked again here (FND-07).
- */
 async function currentPageTarget(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

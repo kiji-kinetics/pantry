@@ -53,10 +53,6 @@ export type AuthorizedOrganisationRequest = {
   readonly membership: ActiveOrganisationMembership;
 };
 
-/**
- * The control authority of a member request: the person, the role and the
- * current membership revision. Null when the membership is not active.
- */
 export async function memberControlAuthority(
   authorized: Pick<
     MemberReader,
@@ -77,7 +73,6 @@ export async function memberControlAuthority(
   }).requestAuthority;
 }
 
-/** True when the Access page gives this member the capability now. */
 export async function memberHasCapability(
   member: Parameters<typeof memberControlAuthority>[0],
   capabilityId: ActiveCapabilityId,
@@ -92,11 +87,6 @@ export async function memberHasCapability(
   return granted.ok && granted.value.has(capabilityId);
 }
 
-/**
- * The person behind a read of the stores of a page: the Organisation, its
- * scope, the person's membership and live control session. A request gives
- * it.
- */
 export type OrganisationReader = Readonly<{
   organisationId: OrganisationId;
   executionScope: OrganisationExecutionScope;
@@ -104,10 +94,6 @@ export type OrganisationReader = Readonly<{
   membership: ActiveOrganisationMembership;
 }>;
 
-/**
- * A live member of an Organisation who reads: with a Portal sign-in, or
- * through an agent that the member asked. The caller checked the role now.
- */
 export type MemberReader = Readonly<{
   organisationId: OrganisationId;
   executionScope: OrganisationExecutionScope;
@@ -115,11 +101,9 @@ export type MemberReader = Readonly<{
     ActiveOrganisationMembership,
     "personId" | "userId" | "role"
   >;
-  /** The authority of the person's account for this read. */
   accountAuthority: OrganisationUserAuthority;
 }>;
 
-/** The member of an authorized request, as a store of the Portal needs it. */
 export function memberReader({
   organisationId,
   executionScope,
@@ -137,10 +121,6 @@ export function memberReader({
   };
 }
 
-/**
- * The same member, asked again now. A read that waited for a provider asks
- * before it answers. Null when the account or the membership ended.
- */
 export async function currentMemberReader(
   reader: MemberReader,
 ): Promise<MemberReader | null> {
@@ -163,11 +143,6 @@ type AuthenticatedControlResult =
   | { readonly ok: true; readonly value: AuthenticatedControlRequest }
   | { readonly ok: false; readonly response: Response };
 
-/**
- * The start of a POST route with a JSON body: the method, the caller's
- * authorization at the role, then the body. A refusal is the response to
- * return; a body that is not a JSON object answers 422 with `invalidCode`.
- */
 export async function authorizeOrganisationJsonPost(
   request: Request,
   env: Env,
@@ -199,10 +174,6 @@ export async function authorizeOrganisationJsonPost(
     : { ok: false, response: controlError(invalidCode, 422) };
 }
 
-/**
- * A mutation asks the access check for `execute` unless it names another
- * action: a write that only opens a view for its reader asks for `disclose`.
- */
 export function authorizeOrganisationRequest(
   request: Request,
   env: Env,
@@ -244,7 +215,6 @@ async function decideOrganisationRequest(
   const authentication = mutation
     ? authenticateControlMutation(request, env)
     : authenticateControlRead(request, env);
-  // A request that presents no session is refused before any other read.
   if (
     parseCookies(request.headers.get("cookie")).get(SESSION_COOKIE) ===
     undefined
@@ -252,9 +222,6 @@ async function decideOrganisationRequest(
     const refused = await authentication;
     if (!refused.ok) return refused;
   }
-  // The session read and the placement read do not depend on each other, so
-  // they share one wait. The membership is then read in one statement with
-  // the regional fence, so it comes from the placement that the fence admits.
   const resolution =
     OrganisationExecutionScope.resolveWithRead<OrganisationMembershipRow>(
       env,
@@ -268,7 +235,6 @@ async function decideOrganisationRequest(
           : null;
       },
     ).then(resolvedScope, failedScope);
-  // The session decides first, whatever the placement read gave.
   const authenticated = await authentication;
   if (!authenticated.ok) return authenticated;
   const settled = await resolution;

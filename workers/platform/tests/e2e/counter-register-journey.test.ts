@@ -91,16 +91,6 @@ it(
   gmoSteraLanGatewayEndToEndJourney,
 );
 
-/**
- * Plan 90 D9: a barista at the counter asks the Portal chat to stage an
- * order, with no grant from the owner. The operator's private chat message
- * carries the Register page, the agent stages two financiers, and the command
- * reaches the operator's Register page, which answers with its receipt. The
- * operator reads the agent's answer through the poll of the chat. A viewer's
- * message is refused, and so is an operator's message that carries no
- * Register page. The operator reads no other person's chat, no shared chat
- * and no list of the chats.
- */
 async function operatorRegisterChatJourney(): Promise<void> {
   const { organisationId, author, route, paths } = await installMemoryFixture();
   const operator = await joinMember(
@@ -134,7 +124,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
       ...(observation === undefined ? {} : { surfaceObservation: observation }),
     });
 
-  // A viewer cannot use the chat, also from the Register page.
   const refusedViewer = await message(
     viewer,
     newConversationId(),
@@ -144,7 +133,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
   expect(await refusedViewer.json()).toMatchObject({
     error: "organisation_role_insufficient",
   });
-  // An operator's message with no Register page is refused.
   const refusedOperator = await message(
     operator,
     newConversationId(),
@@ -153,8 +141,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
   expect(refusedOperator.status).toBe(404);
   expect(offered).toEqual([]);
 
-  // The operator's private chat message carries the Register page. The agent
-  // stages two financiers, and the command reaches the operator's page.
   const chat = newConversationId();
   const sent = await message(operator, chat, registerObservation("Empty"));
   expect(sent.status, await sent.clone().text()).toBe(200);
@@ -175,14 +161,11 @@ async function operatorRegisterChatJourney(): Promise<void> {
     },
     binding: { browserInstanceId: REGISTER_BROWSER, conversationId: chat },
   });
-  // The operator's turn offers the four Register commands and no other page
-  // command.
   const pageTools = (offered[0] ?? []).filter(
     (name) => name.startsWith("register_") || name.startsWith("costs_"),
   );
   expect(pageTools.sort()).toEqual([...REGISTER_VIEW_COMMANDS].sort());
 
-  // The Register page answers, and the turn ends.
   const receipt = await createBakerySurfaceReceipt(effect, {
     kind: "page_completed",
     observation: registerObservation("2 × Plain financier"),
@@ -195,7 +178,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
   expect(settled.status, await settled.clone().text()).toBe(200);
   await finished(operator, chat);
 
-  // The operator's page polls the chat and reads the agent's answer.
   const state = await post(
     operator,
     `${paths.chat}?view=state&conversation=${chat}`,
@@ -215,11 +197,9 @@ async function operatorRegisterChatJourney(): Promise<void> {
       event.kind === "assistant" ? [event.text] : [],
     ),
   ).toEqual([FINANCIERS_STAGED]);
-  // The read holds this one chat and no list of the workspace.
   expect(thread.conversations.map((summary) => summary.id)).toEqual([chat]);
   expect(thread.projectDirectory).toEqual([]);
 
-  // The operator reads no other person's chat, no shared chat and no list.
   const ownerChat = newConversationId();
   await createConversation(author, ownerChat, route);
   const shared = await sharedChat(author, operator, route, paths.chat);
@@ -232,8 +212,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
     const refused = await post(operator, path, null);
     expect(refused.status, path).toBe(404);
   }
-  // The owner's shared chat is open to the operator as a Project member, so
-  // only the operator rule closes it.
   const ownerRead = await post(
     author,
     `${paths.chat}?conversation=${shared}`,
@@ -250,10 +228,6 @@ async function operatorRegisterChatJourney(): Promise<void> {
 
 const FINANCIERS_STAGED = "Two plain financiers are in the basket.";
 
-/**
- * A chat of the owner, shared with a Project of which the operator is an
- * editor: the operator may open it as a member of that Project.
- */
 async function sharedChat(
   owner: Member,
   member: Member,
@@ -296,7 +270,6 @@ async function sharedChat(
   return conversationId;
 }
 
-/** The scripted model: it stages two financiers in the Register basket. */
 async function stageFinanciers(
   offered: string[][],
   { request }: Parameters<HttpResponseResolver>[0],
@@ -333,7 +306,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   const { organisationId, merchantId, locationId, base, owner, staff, viewer } =
     await setupRegisterShop("reg-cash");
 
-  // 1. Viewer is refused on Register read and mutations.
   const viewerRead = await send(
     `${base}/commerce/counter-register`,
     viewer.session,
@@ -355,7 +327,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  // The owner gives the cookie a photo on Products; the drink has none.
   const photoForm = new FormData();
   photoForm.set("productId", "product_taro_cookie");
   photoForm.set("expectedPhotoRevision", "0");
@@ -377,7 +348,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   );
   expect(photoAdded.status, await photoAdded.clone().text()).toBe(200);
 
-  // 2. Operator loads Café › Register snapshot with published menu, modifiers, and cash enabled.
   const registerResponse = await send(
     `${base}/commerce/counter-register`,
     staff.session,
@@ -399,7 +369,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   const cookie = allEntries.find((e) => e.menuEntryId === COOKIE_ENTRY);
   expect(drink).toBeDefined();
   expect(cookie).toBeDefined();
-  // The Register key of a product shows the photo that Products shows.
   expect(cookie?.image).toEqual({
     url: expect.stringMatching(/\/media\/media_/u),
     altText: "Taro cookie",
@@ -411,9 +380,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
       .some((o) => o.modifierOptionId === OAT_MILK_MOD),
   ).toBe(true);
 
-  // 3. Operator opens a cash counter sale with cookie + drink + Oat Milk
-  // modifier (no terminal bound), through the Register's own calls: a real
-  // checkout id and the request keys that the Portal makes.
   const portal = portalCounterTransports(staff.session);
   const opened = await openRegisterMenuSale(
     organisationId,
@@ -438,7 +404,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     portal.operate,
   );
   const checkoutId = opened.checkoutId;
-  // The answer of the step holds the sale with its total.
   expect(opened).toMatchObject({ state: "awaiting_collection" });
   expect(opened.quote).not.toBeNull();
 
@@ -457,7 +422,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   const totalMinor = quote.amount.amountMinor;
   expect(totalMinor).toBeGreaterThan(0);
 
-  // Viewer is refused on cash settlement.
   const viewerCash = await takeCash(
     viewer.session,
     organisationId,
@@ -469,8 +433,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  // 4. Operator settles in cash with ¥2,000 through the Register's call; a
-  // second press of the same sale replays the same receipt.
   const paidSale = await recordCounterSaleCash(
     organisationId,
     saleBeforeCash,
@@ -494,7 +456,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   );
   expect(replayCash.orderId).toBe(paidSale.orderId);
 
-  // 5. Order appears on Café › Order queue with the same pickup code and operator hands it over.
   const queueRes = await send(
     `${base}/commerce/order-queue`,
     staff.session,
@@ -536,10 +497,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
   );
   expect(queueAfter?.some((e) => e.orderId === paidSale.orderId)).toBe(false);
 
-  // 6. Sous Chef reads a sale and stages the basket on the Register. Its
-  //    steps that take or return money are operations, and each one waits
-  //    for a person (`counter-sale-agent`). It has no tool for the card
-  //    terminal and none for the drawer alone.
   const toolNames = TOOLS.map((t) => t.name);
   expect(toolNames).toContain("counter_sale_read");
   for (const cmd of REGISTER_VIEW_COMMANDS) {
@@ -564,7 +521,6 @@ async function operatorCashAndRbacJourney(): Promise<void> {
     ["counter_receipt.print", 2],
   ]);
 
-  // Keep owner / merchantId referenced so fixtures stay explicit.
   expect(owner.identity.userId.length).toBeGreaterThan(0);
   expect(merchantId.length).toBeGreaterThan(0);
 }
@@ -573,7 +529,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   const { organisationId, merchantId, locationId, base, owner, staff } =
     await setupRegisterShop("reg-stera");
 
-  // 1. Enroll a shop gateway for this exact café location and announce a payment_terminal.
   const startedRes = await send(
     `${base}/devices/gateways`,
     owner.session,
@@ -599,7 +554,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   const gateway1 = await connectGateway(credential);
   await helloAndWait(gateway1, [steraDevice]);
 
-  // 2. Bind this café location to the LAN gateway stera terminal in D1.
   const parsedOrgId = parseOrganisationId(organisationId);
   if (!parsedOrgId.ok) throw new Error("Invalid org id");
   const parsedAssignment = parseTerminalAssignment({
@@ -638,13 +592,11 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     now: Date.now(),
   });
   expect(saved.ok).toBe(true);
-  // Input: the café also connected a Square sandbox account.
   const square = await connectSquareSandbox(
     parsedOrgId.value,
     owner.identity.userId,
   );
 
-  // Verify Register snapshot exposes the gmo_stera LAN terminal.
   const register = extractRegister(
     (await send(`${base}/commerce/counter-register`, staff.session, "GET"))
       .body,
@@ -659,7 +611,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     supportedMethods: ["card", "felica", "qr_code"],
   });
 
-  // 3. Operator opens Sale #1 and dispatches a FeliCa payment to the LAN gateway.
   const checkout1 = newCheckoutId();
   const open1 = await openSale(staff.session, organisationId, {
     pantryLocationId: locationId,
@@ -693,7 +644,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   );
   expect(collect1.status, JSON.stringify(collect1.body)).toBe(200);
 
-  // Gateway socket receives the real terminal_collect frame!
   await expect
     .poll(() => gateway1.received.some((m) => m.type === "terminal_collect"))
     .toBe(true);
@@ -708,7 +658,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     currency: "JPY",
   });
 
-  // The operator cannot retire the counter while the terminal collects.
   const retirement = `${base}/commerce/terminal-operations/${encodeURIComponent(locationId)}/retirement`;
   const retiredWhileCollecting = await send(
     retirement,
@@ -721,9 +670,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     error: "terminal_collection_unresolved",
   });
 
-  // Nor can the owner replace it with a Square sandbox terminal: the new
-  // assignment would retire the stera one, and the capture would never
-  // reach the sale. The Register keeps the stera terminal.
   const squareTerminal = {
     pantryLocationId: locationId,
     integrationAccountId: square.integrationAccountId,
@@ -747,7 +693,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     ).terminal,
   ).toMatchObject({ assigned: true, targetKind: "lan_gateway_device" });
 
-  // 4. Exclusivity: second concurrent sale on the same terminal is refused with 409 terminal_busy!
   const checkout2 = newCheckoutId();
   await openSale(staff.session, organisationId, {
     pantryLocationId: locationId,
@@ -779,12 +724,10 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   expect(busyRes.status).toBe(409);
   expect(busyRes.body).toMatchObject({ error: "terminal_busy" });
 
-  // 5. Socket drops before result -> DeviceFleetActor marks result_unknown and blocks new collections!
   await gateway1.close();
   const gateway2 = await connectGateway(credential);
   await helloAndWait(gateway2, [steraDevice]);
 
-  // On reconnect hello, DeviceFleetActor automatically sends terminal_inquire!
   await expect
     .poll(() =>
       gateway2.received.some(
@@ -795,7 +738,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     )
     .toBe(true);
 
-  // While still in result_unknown (before terminal_result arrives), a new sale is STILL blocked!
   const checkout3 = newCheckoutId();
   await openSale(staff.session, organisationId, {
     pantryLocationId: locationId,
@@ -827,7 +769,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   expect(lockedRes.status).toBe(409);
   expect(lockedRes.body).toMatchObject({ error: "result_unknown" });
 
-  // 6. Gateway answers terminal_inquire with terminal_result (captured FeliCa SUICA, non-refundable via provider).
   gateway2.send({
     type: "terminal_result",
     requestId: collectFrame.requestId,
@@ -841,15 +782,12 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     reasonCode: null,
   });
 
-  // The terminal captured the card, but the sale does not record the payment
-  // yet: the counter still cannot be retired.
   const retiredBeforeRecord = await send(retirement, staff.session, "POST", {});
   expect(retiredBeforeRecord.status).toBe(409);
   expect(retiredBeforeRecord.body).toMatchObject({
     error: "terminal_collection_unresolved",
   });
 
-  // Give DeviceFleetActor a moment to persist terminal_result, then operator reconciles sale #1.
   let reconciledSale = parseCounterSaleEnvelope(
     (
       await send(
@@ -878,7 +816,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   expect(reconciledSale.providerRefundable).toBe(false);
   expect(reconciledSale.pickupCode).toMatch(/^[A-Z]-\d{3}$/u);
 
-  // 7. FeliCa refund guard: normal provider refund is refused; operator cannot run manual cash refund; owner succeeds!
   const refusedProviderRefund = await send(
     `${base}/commerce/counter-sales/${checkout1}/refund`,
     owner.session,
@@ -909,7 +846,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   );
   const refundedSale = saleOf(ownerManualRefund.body);
   expect(refundedSale.afterSale?.refundState).toBe("completed");
-  // A second press of the refund answers the same sale: one refund.
   const refundedAgain = await counterStep(
     owner.session,
     organisationId,
@@ -919,9 +855,6 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   expect(refundedAgain.status, JSON.stringify(refundedAgain.body)).toBe(200);
   expect(saleOf(refundedAgain.body).afterSale).toEqual(refundedSale.afterSale);
 
-  // 8. The sale records the payment, so the owner moves the counter to the
-  // Square sandbox terminal. The operator then retires the counter, and the
-  // Register shows no terminal.
   const replaced = await send(
     `${base}/commerce/terminal-operations`,
     owner.session,

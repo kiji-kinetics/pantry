@@ -1,6 +1,3 @@
-/* Plan 40B phase 7, slice 6: the presence bar under the canvas. It floats
-   above the canvas footer, beside the layers panel. */
-
 .menu-presence-bar {
   position: absolute;
   z-index: 9;
@@ -67,7 +64,6 @@
   background: color-mix(in oklch, var(--ink) 10%, transparent);
 }
 
-/* The agent's own words, for the person who asked. */
 .menu-presence-words {
   display: flex;
   flex: 1 1 100%;

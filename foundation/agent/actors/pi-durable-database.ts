@@ -39,7 +39,6 @@ class SqlExecutor implements SqliteExecutor {
 
   async runCounted(statement: string, ...bindings: SqliteValue[]) {
     this.query(statement, bindings);
-    // The cursor's `rowsWritten` also counts index writes.
     const row = this.query("SELECT changes() AS changes", []).one();
     return Number(row.changes);
   }
@@ -134,8 +133,6 @@ export class ActorSqliteDatabase implements SqliteDatabase {
   }
 }
 
-// The library owns row decoding. These generic casts bridge its SQL interface
-// to Cloudflare's untyped rows; they do not create Pantry domain objects.
 function sqlValue(value: SqliteValue): SqlStorageValue {
   if (typeof value === "bigint") {
     const number = Number(value);

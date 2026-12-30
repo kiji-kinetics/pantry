@@ -1,7 +1,3 @@
-// Plan 98: how the payment frame looks and how a buyer works it, in Chromium
-// and WebKit: English and Japanese, each layout, a phone and a desktop, the
-// dialog and the page's own element, the keyboard, and one theme for Kiji's
-// screens and for KOMOJU's fields.
 import { expect, it } from "vitest";
 
 import { buyerCheckout } from "../checkout-desk.ts";
@@ -25,7 +21,6 @@ import type { Page, Scope } from "./playwright.ts";
 
 const LAYOUTS = ["list", "accordion", "tabs"] as const;
 
-/** Nothing of the frame is wider than the frame, and no text is cut. */
 async function expectFits(page: Page): Promise<void> {
   const own = await frameWindow(page);
   const wide = await own.evaluate(() => {
@@ -35,7 +30,6 @@ async function expectFits(page: Page): Promise<void> {
       const out =
         box.right > width + 1 ||
         box.left < -1 ||
-        // The close button's round area is larger than its place in the head.
         (element.scrollWidth > element.clientWidth + 1 &&
           element.className !== "head");
       return out &&
@@ -55,7 +49,6 @@ async function expectFits(page: Page): Promise<void> {
   ).toBeLessThanOrEqual(0);
 }
 
-/** What a control of the frame has the focus. */
 async function focused(page: Page): Promise<string> {
   const own = await frameWindow(page);
   return own.evaluate(() => {
@@ -69,7 +62,6 @@ async function focused(page: Page): Promise<string> {
   });
 }
 
-/** Presses the key until the control has the focus. */
 async function tabTo(page: Page, key: string, name: RegExp): Promise<void> {
   for (let press = 0; press < 12; press += 1) {
     if (name.test(await focused(page))) return;
@@ -180,14 +172,12 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
           expect(dialog.x + dialog.width).toBeLessThanOrEqual(width);
           expect(dialog.y).toBeGreaterThanOrEqual(0);
           expect(dialog.y + dialog.height).toBeLessThanOrEqual(760);
-          // The whole frame can be read: what does not fit scrolls in it.
           const button = frame.getByRole("button", { name: /^Pay/u });
           await button.click();
           await frame.getByText("Enter a valid value: Email address").waitFor();
           await frame.getByRole("button", { name: "Close" }).click();
           expect(await result(page)).toEqual({ kind: "cancelled" });
 
-          // In the page's own element, the frame is as high as its content.
           await pay(page, buyer, { layout }, "inline");
           await choose(frame, "Convenience store", layout);
           await frame.getByLabel("Store", { exact: true }).waitFor();
@@ -227,7 +217,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       );
       const frame = frameOf(page);
       await frame.getByLabel("Convenience store").waitFor();
-      // The page's order and subset of the methods.
       const own = await frameWindow(page);
       expect(
         await own.evaluate(() =>
@@ -256,7 +245,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       expect(await result(page)).toMatchObject({ kind: "paid" });
       expectClean(shop);
 
-      // A page that asks for a method that this shop does not take.
       await openPage(page);
       const yu = await buyerCheckout(cafe, "yu", 1, pickup);
       await pay(page, yu, { methods: ["merpay"] }, "inline");
@@ -264,7 +252,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
         .getByText("No payment method is available for this order.")
         .first()
         .waitFor();
-      // A page that gives a wrong value learns it at once.
       const refused = await page.evaluate(
         ({ checkoutId, token }) => {
           const { checkout } = window as unknown as {
@@ -293,7 +280,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
   });
 
   it("is paid with the keyboard alone, and follows the focus", async () => {
-    // Safari reaches each control, and not only the inputs, with Option+Tab.
     const tab = engine === "webkit" ? "Alt+Tab" : "Tab";
     const shop = await openShop(browser());
     const { cafe, page } = shop;
@@ -309,18 +295,15 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       await frame.getByLabel("Card number").waitFor();
       await tabTo(page, tab, /^Card number$/u);
       await page.keyboard.type(CARD.declined);
-      // The pay button pays.
       await tabTo(page, tab, /^Pay/u);
       await page.keyboard.press("Enter");
       await frame.getByText("KOMOJU declined the card.").waitFor();
-      // A screen reader reads it.
       const own = await frameWindow(page);
       expect(
         await own.evaluate(
           () => document.querySelector("[role=alert]")?.textContent,
         ),
       ).toBe("KOMOJU declined the card.");
-      // The arrow keys move over each method, and issue no voucher.
       await frame.getByLabel("Card", { exact: true }).focus();
       const store = frame.getByLabel("Store", { exact: true });
       for (let press = 0; press < 4 && (await store.count()) === 0; press += 1)
@@ -332,13 +315,11 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       await tabTo(page, tab, /^Pay ¥/u);
       await page.keyboard.press("Enter");
       await screen(frame, "Pay at the store");
-      // The focus is on the new screen's heading, so the next Tab is there.
       expect(await focused(page)).toBe("Pay at the store");
       await frame.getByText("Lawson").waitFor();
       await tabTo(page, tab, /^Use another payment method$/u);
       await page.keyboard.press("Enter");
       await frame.getByLabel("Card", { exact: true }).waitFor();
-      // Escape of an input method does not close the checkout.
       await (
         await frameWindow(page)
       ).evaluate(() => {
@@ -353,9 +334,7 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       await page.waitForTimeout(200);
       expect(await resultNow(page)).toBeNull();
       await page.keyboard.press("Escape");
-      // A voucher waits, so the page does not hear "cancelled".
       expect(await result(page)).toEqual({ kind: "pending" });
-      // The focus is where the buyer opened the checkout.
       expect(await page.evaluate(() => document.activeElement?.id)).toBe("pay");
       expectClean(shop);
     } finally {
@@ -392,8 +371,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
       await picture(page, engine, "theme");
       await frame.getByRole("button", { name: "Close" }).click();
 
-      // A light accent gets black text, and a wrong value is dropped: a page
-      // cannot put its own CSS, a script or an address into the frame.
       await openPage(page);
       const iro = await buyerCheckout(cafe, "iro");
       await pay(page, iro, {
@@ -413,7 +390,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
         radius: "8px",
         height: 48,
       });
-      // The wrong theme of a page with no SDK: the frame drops it too.
       const raw = await cafe.worker(
         new Request(
           `https://checkout.test/assets/komoju-theme.css?accent=red;}&radius=1e9&font=${encodeURIComponent("a}b{")}`,
@@ -427,7 +403,6 @@ inEachBrowser("the look of the payment frame", (browser, engine) => {
   });
 });
 
-/** In tabs the radio is not drawn: the buyer presses its label. */
 async function choose(
   frame: Scope,
   method: string,
@@ -453,7 +428,6 @@ async function look(page: Page) {
   });
 }
 
-/** The stylesheet that KOMOJU's fields got, as the checkout origin serves it. */
 async function themeSheet(shop: Shop): Promise<string> {
   const own = await frameWindow(shop.page);
   const address = await own.evaluate(

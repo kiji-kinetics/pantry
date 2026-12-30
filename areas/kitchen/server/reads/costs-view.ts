@@ -15,9 +15,7 @@ import {
 } from "@kiji-kinetics/operations/read";
 import { Type, type Static, type TNumber } from "typebox";
 
-/** Products, supplies, recipes or lots. A demo shop has about 40 of each. */
 const ROWS = 500;
-/** The ingredients of a product, or the options of one. */
 const PARTS = 100;
 
 const NAME = writtenText("member", 300);
@@ -36,20 +34,13 @@ const SUPPLIER_TERMS = oneOf(["cod", "net_15", "net_30"]);
 const ITEM_IDS = Type.Array(RECORD_ID, { maxItems: PARTS });
 const WINDOW_DAYS = Type.Unsafe<7 | 30>({ type: "integer", enum: [7, 30] });
 
-/**
- * A list of records inside a record says `more` only when it was cut, so
- * that a long answer stays short.
- */
 const MORE_WHEN_CUT = { more: Type.Optional(Type.Boolean()) };
 
-/** Figures that need no other word than their name. */
 function figures<const Names extends readonly string[]>(...names: Names) {
   return Object.fromEntries(
     names.map((name) => [name, Type.Number()]),
   ) as Record<Names[number], TNumber>;
 }
-
-/* What a caller asks for. */
 
 const MINOR = orNull(Type.Integer({ minimum: 0, maximum: 10_000_000_000 }));
 const scenario = (most: number) => ({ minimum: 0, maximum: most });
@@ -83,9 +74,7 @@ export const COSTS_INPUT = Type.Object(
     applyBulkTiers: orNull(Type.Boolean()),
     lotCostBasis: orNull(LOT_COST_BASIS),
     actualsWindowDays: orNull(WINDOW_DAYS),
-    /** Plan 109: the price test of each product. */
     priceTest: orNull(Type.Boolean()),
-    /** Plan 140: the linked Japan market indicators; on when null, for yen. */
     useMarketIndicators: orNull(Type.Boolean()),
     forecast: orNull(
       Type.Object(
@@ -107,7 +96,6 @@ export const COSTS_INPUT = Type.Object(
 );
 export type CostsRequest = Static<typeof COSTS_INPUT>;
 
-/** The saved cost plan, with no "what if", comparison or forecast. */
 export const SAVED_COSTS = {
   dailyTargets: null,
   bakeShelfWastePct: null,
@@ -122,8 +110,6 @@ export const SAVED_COSTS = {
   forecast: null,
 } as const satisfies CostsRequest;
 
-/* What the read answers. */
-
 const FORECAST_PLAN = {
   openingCashMinor: COUNT,
   demandCurve: DEMAND_CURVE,
@@ -133,7 +119,6 @@ const FORECAST_PLAN = {
   capexMinor: COUNT,
 };
 
-/** A formula of the sheet, by its column. */
 const FORMULAS = Type.Object(
   Object.fromEntries(
     COST_FORMULA_COLUMNS.map((column) => [
@@ -227,7 +212,6 @@ const SUPPLY = Type.Object({
     "operating_supply",
   ]),
   baseUnit: UNIT,
-  /** What `supply_cost_save` needs; null before the first price. */
   expectedEntryRevision: orNull(COUNT),
   packQty: Type.Optional(Type.Number()),
   packUnit: Type.Optional(UNIT),
@@ -275,7 +259,6 @@ const LOT = Type.Object({
   ),
 });
 
-/** An option of a product that the live café menu sells (Plan 108). */
 const OPTION = Type.Object({
   groupId: RECORD_ID,
   group: NAME,
@@ -351,7 +334,6 @@ const PRODUCT = Type.Object({
   ...MORE_WHEN_CUT,
 });
 
-/** Plan vs actuals. The words of a driver and of a note name the product. */
 const ACTUALS = Type.Object({
   windowDays: WINDOW_DAYS,
   summary: Type.Object({
@@ -441,7 +423,6 @@ const ACTUALS = Type.Object({
   ...MORE_WHEN_CUT,
 });
 
-/** The 12 weeks of the P&L and the cash. */
 const FORECAST = Type.Object({
   summary: Type.Object({
     currency: CODE_WORD,
@@ -533,7 +514,6 @@ export const COSTS_VIEW = Type.Object({
   }),
   summary: SUMMARY,
   supplies: Type.Array(SUPPLY, { maxItems: ROWS }),
-  /** The lots of the items that have an invoice price. */
   lots: Type.Optional(Type.Array(LOT, { maxItems: ROWS })),
   products: Type.Array(PRODUCT, { maxItems: ROWS }),
   unlinkedRecipes: Type.Array(
@@ -547,10 +527,6 @@ export const COSTS_VIEW = Type.Object({
   ),
   actuals: Type.Optional(ACTUALS),
   forecast: Type.Optional(FORECAST),
-  /**
-   * The cells of the shared draft; absent when the draft holds none.
-   * `unavailable`: the draft did not answer, so nobody knows if it is empty.
-   */
   draftCells: Type.Optional(
     Type.Union([
       Type.Array(

@@ -52,7 +52,6 @@ type RegionalCopyInput = {
 };
 const PAGE_SIZE = 20;
 const ARCHIVE_PAGE_SIZE = 1_000;
-// Directory records and global authority remain in their owning store.
 const EXCLUDED = new Set([
   ...COPY_EXCLUDED_SHARED_TABLES,
   "durable_object_registry",
@@ -81,7 +80,6 @@ const EXCLUDED = new Set([
   "vault_root_rotation_job",
 ]);
 
-/** Discover columns from the regional schema; ownership is explicit and unknown ownership fails closed. */
 export async function regionalCopyTables(
   database: D1Database,
   source: D1Database,
@@ -177,7 +175,6 @@ async function readRegionalTableSchemas(
   names: readonly string[],
 ): Promise<ReadonlyMap<string, RegionalTableSchema>> {
   const schemas = new Map<string, RegionalTableSchema>();
-  // Bound each request to 80 statements while avoiding a round trip per pragma.
   const tablesPerBatch = 40;
   for (let offset = 0; offset < names.length; offset += tablesPerBatch) {
     const batchNames = names.slice(offset, offset + tablesPerBatch);
@@ -275,8 +272,6 @@ export async function copyRegionalOrganisationData(
         .run();
     }
   }
-  // Verify every table after copying, including tables completed by an earlier
-  // attempt. Target readiness is published only after this full comparison.
   for (const table of tables) {
     if (counts.get(table.name) === 0) continue;
     await verifyTable(
@@ -579,7 +574,6 @@ async function requireCopyFences(
 function ownershipPredicate(name: string, columns: readonly string[]): string {
   if (columns.includes("organisation_id")) return '"organisation_id" = ?';
   if (name === RECEIPT_TABLE) return `"${RECEIPT_OWNER_COLUMN}" = ?`;
-  // A child table selects its rows through its parent, as the purge does.
   const where = organisationRowsWhere(name);
   if (where === undefined)
     throw new Error(`regional_ownership_unknown:${name}`);
@@ -663,7 +657,6 @@ async function digestRows(
   );
 }
 
-/** Delete only an inactive copy; keep the root required by placement and registry tombstones. */
 export async function deleteInactiveRegionalOrganisationData(input: {
   readonly database: OrganisationDatabase;
   readonly organisationId: OrganisationId;
@@ -750,7 +743,6 @@ async function regionalOrganisationTableCounts(
   return counts;
 }
 
-/** Capture only organisation-owned rows. The Actor envelope authenticates these page objects. */
 export async function captureOrganisationDataArchive(
   database: D1Database,
   bucket: R2Bucket,
@@ -837,7 +829,6 @@ export async function deleteOrganisationDataArchivePages(
     await bucket.delete(keys.slice(offset, offset + 100));
 }
 
-/** Fill a reserved recovery placement from a verified Actor export. Never replace other organisations' rows. */
 export async function restoreOrganisationDataArchive(input: {
   readonly directory: D1Database;
   readonly database: D1Database;
@@ -979,7 +970,6 @@ export async function restoreOrganisationDataArchive(input: {
   }
   if (restoredKeys.size !== objects.length)
     throw new Error("regional_backup_unknown_table");
-  // Check final contents after every table is restored, including trigger effects.
   for (const table of tables) {
     let cursor: readonly Cell[] = [];
     let digest = "";
@@ -1083,7 +1073,6 @@ function orderBackupRows(
   return ordered;
 }
 
-// Workers Paid D1 limit: https://developers.cloudflare.com/d1/platform/limits/
 const REGIONAL_DATABASE_CAPACITY_BYTES = 10_000_000_000;
 
 export type RegionalCopyCapacityError =

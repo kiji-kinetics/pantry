@@ -46,7 +46,6 @@ export function selectedEffortFromState(
   return selectedEffortFromData(data);
 }
 
-/** The chat's own tier as far as its model goes (`chooseChatEffort`). */
 function selectedEffortFromModel(
   data: ChatPageData,
   model: string,

@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-// Fails when the Commerce spec (services/commerce/docs/spec.md)
-// drifts from the code:
-//
-// - Appendix A must list every route of src/http-routes.ts and of each
-//   built-in plugin's src/plugins/<plugin>/routes.ts, with the access
-//   that src/api-access.ts gives it (a scope, `operator` or `buyer`), and no
-//   route that the code does not have.
-// - Appendix B must list every scope of COMMERCE_API_SCOPES
-//   (packages/commerce-contracts/src/records/api-access.ts).
-// - Appendix C must list every event kind that src/event-feed.ts and each
-//   built-in plugin's src/plugins/<plugin>/events.ts name, with the command
-//   that makes it.
-// - Appendix D must show every state machine of
-//   packages/commerce-contracts/src/commerce-machines.ts: its states, its
-//   transitions and a diagram. Each machine must name a section of the spec.
-// - Every entry must name a section of the spec, and every journey file that
-//   the spec names must exist.
-//
-// `--write` rewrites the four appendices from the code. It keeps the
-// section (or the scope text) of each entry that the spec already has; a new
-// entry gets `?`, which fails the check until a person fills it in.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dirname } from "node:path";
@@ -147,7 +126,6 @@ function readRoutes() {
   const routeSource = source("src/http-routes.ts");
   const accessSource = source("src/api-access.ts");
   const found = [];
-  // The core's routes, then each plugin's, with its buyer kinds and access.
   const plugins = readdirSync(join(service, "src/plugins"), {
     withFileTypes: true,
   }).filter(
@@ -179,7 +157,6 @@ function readRoutes() {
         const [method, path, kind] = node.arguments
           .slice(0, 3)
           .map((argument) => argument.text);
-        // The command that the body becomes (Plan 80 step 1), if any.
         const commandArgument = node.arguments[3];
         const command =
           commandArgument !== undefined && ts.isStringLiteral(commandArgument)
@@ -209,8 +186,6 @@ function readScopes() {
   );
 }
 
-// The kinds that the feed names: the command table, and the commands that
-// eventKind() names on its own. Any other command gives `<resource>.updated`.
 function readEvents() {
   const feed = source("src/event-feed.ts");
   const commandEvents = stringObject(feed, "COMMAND_EVENTS");
@@ -253,8 +228,6 @@ function readEvents() {
   );
 }
 
-// The generated machine tables: COMMERCE_MACHINES names one constant for each
-// machine, and each constant is an object literal.
 function readMachines() {
   const file = ts.createSourceFile(
     "commerce-machines.ts",
@@ -361,8 +334,6 @@ function machineText(list) {
     .join("\n\n");
 }
 
-// How a state that is not terminal ends (Refactor 15, S1): the alarm pass
-// that reads it again, or the surface where staff act on it.
 function exitText(exit) {
   if (exit === undefined) return "none";
   if (exit.kind === "repeat") return `repeat: \`${exit.command}\``;

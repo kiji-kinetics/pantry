@@ -115,8 +115,6 @@ import { requestOperation } from "@kiji-kinetics/control/portal/operation-client
 import { StrictObject, recordParser } from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
 
-/** The Books page's calls to the Platform (Plan 110). */
-
 function booksPath(organisationId: string, ...rest: string[]): string {
   return controlPath(
     organisationId,
@@ -132,10 +130,6 @@ function valid<T>(
   return parsed.value;
 }
 
-/**
- * A change under the Books path. The key makes a repeat answer the first
- * result. The caller parses the answer.
- */
 function postBooks(
   organisationId: string,
   path: readonly string[],
@@ -204,11 +198,6 @@ export async function setUpBooks(
   );
 }
 
-/**
- * Posts each payout that arrived in the month (Plan 110 phase 3). A payout
- * is its own key, so a second post writes nothing; the answer counts what
- * happened to each payout.
- */
 export async function postPayouts(
   organisationId: string,
   month: string,
@@ -227,10 +216,6 @@ export async function postPayouts(
   );
 }
 
-/**
- * Sets the limit under which a receipt that a member adds posts by itself
- * (D4).
- */
 export async function setReceiptPostLimit(
   organisationId: string,
   receiptPostLimit: number,
@@ -244,10 +229,6 @@ export async function setReceiptPostLimit(
   );
 }
 
-/**
- * Posts the stock of a month that has ended: the stock list that the books
- * keep and its entries. A second post writes nothing. The answer is the month.
- */
 export async function postMonthStock(
   organisationId: string,
   month: string,
@@ -262,7 +243,6 @@ export async function postMonthStock(
   return month;
 }
 
-/** Keeps the office rule of the receipt photos with these names. */
 export async function adoptOfficeRule(
   organisationId: string,
   request: BooksOfficeRuleRequest,
@@ -276,16 +256,10 @@ export async function adoptOfficeRule(
   );
 }
 
-/**
- * The address of the pack of a month (Plan 110 phase 4). The browser
- * downloads the ZIP file from it with the session cookie, straight to the
- * disk, so a month of photos never sits in the memory of the tab.
- */
 export function monthPackPath(organisationId: string, month: string): string {
   return booksPath(organisationId, "months", month, "pack");
 }
 
-/** The archive of the books, for the owner of an archived Organisation. */
 export async function readBooksArchive(
   organisationId: string,
   signal: AbortSignal,
@@ -298,7 +272,6 @@ export async function readBooksArchive(
   );
 }
 
-/** The owner's answer after the archive download. */
 export async function releaseBooksArchive(
   organisationId: string,
   release: BooksArchiveRelease,
@@ -317,7 +290,6 @@ export async function releaseBooksArchive(
   );
 }
 
-/** What the books say of an entry that a change posted: its id and its month. */
 const postedEntrySchema = StrictObject({
   entryId: Type.String(),
   period: ledgerMonthSchema,
@@ -326,7 +298,6 @@ const postedEntrySchema = StrictObject({
 export type BooksPostedEntry = Static<typeof postedEntrySchema>;
 const parsePostedEntry = recordParser(postedEntrySchema, "books.posted_entry");
 
-/** A change that posts one entry, as its operation (FND-12). */
 async function postEntryChange(
   organisationId: string,
   operation: string,
@@ -354,7 +325,6 @@ export function postManualEntry(
   );
 }
 
-/** The bills of the suppliers that are not paid yet: the open 買掛金 lines. */
 export async function readOpenBills(
   organisationId: string,
   signal: AbortSignal,
@@ -367,7 +337,6 @@ export async function readOpenBills(
   );
 }
 
-/** **Pay**: open bills of one supplier, paid in full in one entry. */
 export function payBills(
   organisationId: string,
   request: BooksBillPayRequest,
@@ -395,7 +364,6 @@ export function reverseEntry(
   );
 }
 
-/** "No receipt": an expense with no document, with its payee and purpose. */
 export function postNoReceipt(
   organisationId: string,
   request: BooksNoReceiptRequest,
@@ -409,7 +377,6 @@ export function postNoReceipt(
   );
 }
 
-/** Saves an entry edited in place: its reversal and the corrected entry. */
 export function correctEntry(
   organisationId: string,
   entryId: string,
@@ -424,7 +391,6 @@ export function correctEntry(
   );
 }
 
-/** The facts of one document of the books. */
 export async function readBooksDocument(
   organisationId: string,
   documentId: string,
@@ -441,7 +407,6 @@ export async function readBooksDocument(
   );
 }
 
-/** The file of one document, for the page to show. */
 export function readDocumentFile(
   organisationId: string,
   documentId: string,
@@ -453,8 +418,6 @@ export function readDocumentFile(
   );
 }
 
-/** Add a receipt: the file and the date of its row, which then waits. */
-/** The documents by a date range, an amount range and the counterparty. */
 export async function searchDocuments(
   organisationId: string,
   query: LedgerDocumentQuery,
@@ -475,10 +438,6 @@ export async function searchDocuments(
   );
 }
 
-/**
- * Add a receipt, from the Books page or the Register: the file, its date and
- * who paid, when the person said it.
- */
 export async function addReceipt(
   organisationId: string,
   file: File,
@@ -505,7 +464,6 @@ export async function addReceipt(
   );
 }
 
-/** The suppliers of the shop, each with its lots that a bill can pay for. */
 export async function readBillSuppliers(
   organisationId: string,
   signal: AbortSignal,
@@ -518,7 +476,6 @@ export async function readBillSuppliers(
   );
 }
 
-/** A decision of the person on a row that waits: confirm or set aside. */
 async function decideDraft(
   organisationId: string,
   draftId: string,
@@ -569,7 +526,6 @@ export function dismissDraft(
   );
 }
 
-/** The fixed entries of the books (Plan 110 phase 6), ended ones too. */
 export async function readFixedEntries(
   organisationId: string,
   signal: AbortSignal,
@@ -582,10 +538,6 @@ export async function readFixedEntries(
   );
 }
 
-/**
- * Adds a fixed entry: its operation (FND-12), or with a contract file the
- * form with the file. The key makes a repeat answer the first fixed entry.
- */
 export async function addFixedEntry(
   organisationId: string,
   request: BooksFixedEntryRequest,
@@ -616,7 +568,6 @@ export async function addFixedEntry(
   );
 }
 
-/** Ends a fixed entry: it posts nothing from `fromMonth` on. */
 export async function endFixedEntry(
   organisationId: string,
   fixedEntryId: string,
@@ -631,10 +582,6 @@ export async function endFixedEntry(
   );
 }
 
-/**
- * Posts the fixed entries of a month that has ended. Each fixed entry of the
- * month is its own key, so a second post writes nothing.
- */
 export async function postFixedEntries(
   organisationId: string,
   month: string,
@@ -653,7 +600,6 @@ export async function postFixedEntries(
   );
 }
 
-/** The checks of the month close and the entries that it posts (Plan 110 phase 7). */
 export async function readMonthClose(
   organisationId: string,
   month: string,
@@ -681,12 +627,6 @@ const parseMonthCloseOutcome = recordParser(
   "books.month_close_outcome",
 );
 
-/**
- * The month close with the count of the safe, as its operation (FND-12). A
- * refused close changed nothing, unless `postingStarted` says that the close
- * posted its entries first. The answer has the checks of a close with this
- * count, as the books hold them after the attempt.
- */
 export async function closeMonth(
   organisationId: string,
   month: string,
@@ -722,7 +662,6 @@ export async function closeMonth(
       "month close",
     );
   } catch (error) {
-    // A check fails: the close changed nothing, and the sheet shows the checks.
     if (controlRefusalCode(error) !== "month_close_checks_fail") throw error;
   }
   return {
@@ -732,11 +671,6 @@ export async function closeMonth(
   };
 }
 
-/**
- * The Assets sheet of a business year (Plan 113 phase 2): each fixed asset
- * with its write-off in the year, and the purchases that no asset names.
- * A year is its first month on the calendar of the business year (`2026-04`).
- */
 export async function readBooksAssets(
   organisationId: string,
   year: string,
@@ -753,7 +687,6 @@ export async function readBooksAssets(
   );
 }
 
-/** Adds a fixed asset with the write-off rule that the person chose. */
 export async function addBooksAsset(
   organisationId: string,
   request: BooksAssetRequest,
@@ -767,7 +700,6 @@ export async function addBooksAsset(
   );
 }
 
-/** Takes an asset out of use on a date: the rest of its value is a loss. */
 export async function retireBooksAsset(
   organisationId: string,
   assetId: string,
@@ -782,10 +714,6 @@ export async function retireBooksAsset(
   );
 }
 
-/**
- * Posts the write-off of a business year that has ended, each asset at its
- * limit. An asset of the year is its own key, so a second post writes nothing.
- */
 export async function postYearWriteOff(
   organisationId: string,
   year: string,
@@ -804,7 +732,6 @@ export async function postYearWriteOff(
   );
 }
 
-/** The Year sheet: the business year, its statements and its checks. */
 export async function readBooksYear(
   organisationId: string,
   year: string,
@@ -818,10 +745,6 @@ export async function readBooksYear(
   );
 }
 
-/**
- * The year close, with the two figures of the statements that the person
- * saw and the items that the person accepts. The answer is the closed year.
- */
 export async function closeBooksYear(
   organisationId: string,
   year: string,
@@ -837,7 +760,6 @@ export async function closeBooksYear(
   return readBooksYear(organisationId, year, new AbortController().signal);
 }
 
-/** The next dates of the tax choices and the returns, the next one first. */
 export async function readTaxDates(
   organisationId: string,
   signal: AbortSignal,
@@ -850,11 +772,6 @@ export async function readTaxDates(
   );
 }
 
-/**
- * The returns of a business year of a company and of a sole proprietor, in
- * the order that the shop fills them. The return of depreciable assets is of
- * the first 1 January after the first day of the year.
- */
 export const BOOKS_RETURNS = {
   company: ["consumption", "corporate", "local", "assets"],
   sole_proprietor: ["consumption", "income", "assets"],
@@ -863,10 +780,6 @@ export type BooksReturnName =
   | (typeof BOOKS_RETURNS.company)[number]
   | (typeof BOOKS_RETURNS.sole_proprietor)[number];
 
-/**
- * One tax return of a business year (Plan 113 phases 4 to 6): its forms with
- * their boxes, calculated from the books on this read. It writes nothing.
- */
 export async function readBooksReturn(
   organisationId: string,
   year: string,
@@ -884,7 +797,6 @@ export async function readBooksReturn(
   );
 }
 
-/** The facts of a business year that the books do not hold. */
 export async function readBooksYearFacts(
   organisationId: string,
   year: string,
@@ -901,12 +813,10 @@ export async function readBooksYearFacts(
   );
 }
 
-/** One part of the facts of a year: each fact that it names replaces the stored one. */
 export type BooksYearFactsPart = {
   readonly [Section in keyof BooksYearFacts]?: Partial<BooksYearFacts[Section]>;
 };
 
-/** Stores facts of a business year. The answer is the facts as the books keep them. */
 export async function saveBooksYearFacts(
   organisationId: string,
   year: string,
@@ -934,12 +844,6 @@ const parseTaxEntriesResult = recordParser(
   "books.tax_entries_result",
 );
 
-/**
- * Posts the tax entries of a year end on the last day of the year: the
- * consumption tax, then the corporate and local taxes. An entry with the
- * same amount stays, so the answer counts only the entries that this post
- * wrote or changed.
- */
 export async function postYearTaxEntries(
   organisationId: string,
   year: string,
@@ -958,10 +862,6 @@ export async function postYearTaxEntries(
   ).posted;
 }
 
-/**
- * The e-Tax files of a business year (Plan 113 phase 7): each file that the
- * books write, and the sheets that the person types in e-Taxソフト.
- */
 export async function readBooksYearFiles(
   organisationId: string,
   year: string,
@@ -978,7 +878,6 @@ export async function readBooksYearFiles(
   );
 }
 
-/** Names a bank account or a card; the same name again changes nothing. */
 export async function addStatementAccount(
   organisationId: string,
   request: BooksStatementAccountRequest,
@@ -996,7 +895,6 @@ export async function addStatementAccount(
   );
 }
 
-/** The bank accounts and cards with their holders, and who may hold a card. */
 export async function readStatementAccounts(
   organisationId: string,
   signal: AbortSignal,
@@ -1012,7 +910,6 @@ export async function readStatementAccounts(
   );
 }
 
-/** Sets the holder of a card, whom Sous Chef asks for a missing receipt. */
 export async function setCardHolder(
   organisationId: string,
   subAccountCode: string,
@@ -1027,7 +924,6 @@ export async function setCardHolder(
   );
 }
 
-/** Sets the bank account that a provider's payouts reach. */
 export async function setPayoutBank(
   organisationId: string,
   provider: string,
@@ -1042,7 +938,6 @@ export async function setPayoutBank(
   );
 }
 
-/** The statement of a bank account or a card for a month, line by line. */
 export async function readStatement(
   organisationId: string,
   subAccountCode: string,
@@ -1060,10 +955,6 @@ export async function readStatement(
   );
 }
 
-/**
- * The address of one e-Tax file of a year (`statements.csv`) or of all of
- * them (`etax.zip`). The browser downloads it with the session cookie.
- */
 export function yearFilePath(
   organisationId: string,
   year: string,
@@ -1072,7 +963,6 @@ export function yearFilePath(
   return booksPath(organisationId, "years", year, "files", file);
 }
 
-/** The blank form of the tax office for a layout (the paper route). */
 export function readPaperBlank(
   organisationId: string,
   layout: BooksPaperLayout,
@@ -1084,10 +974,6 @@ export function readPaperBlank(
   );
 }
 
-/**
- * Uploads the statement file of an account for a month, with the column
- * map when Pantry asked for it.
- */
 export async function uploadStatement(
   organisationId: string,
   input: Readonly<{
@@ -1119,7 +1005,6 @@ export async function uploadStatement(
   );
 }
 
-/** The fee of a KOMOJU or GMO payout line: its row posts. */
 export async function postProviderFee(
   organisationId: string,
   lineId: string,
@@ -1134,7 +1019,6 @@ export async function postProviderFee(
   );
 }
 
-/** The receipt of a bank or card line: its row keeps the file. */
 export async function addLineReceipt(
   organisationId: string,
   lineId: string,
@@ -1155,7 +1039,6 @@ export async function addLineReceipt(
   );
 }
 
-/** A payroll file: one entry for each pay run. */
 export async function postPayroll(
   organisationId: string,
   file: File,

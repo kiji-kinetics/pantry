@@ -1,57 +1,3 @@
-// Plan 113 phases 5 and 6, the second read of the law (14 December 2026):
-// the corporate tax return and the Tokyo return of a company with capital of
-// ¥20M over its first two business years, through the control routes of the
-// Books page. The business year starts in July; the company opens in April
-// 2026, so its first year has three months.
-//
-// The expected numbers are calculated by hand from the law (each rate is a
-// row of the rule table with its source):
-// - Year 1, a large first year: 400,000,000 − 100,000,000 − 10,000,000 −
-//   31,250 (the write-off of the till below, which the close of June posts)
-//   = 289,968,750 of income, above ¥1,000M × 3 / 12. The special rate of a
-//   small company is 17% in such a year (租税特別措置法 第42条の3の2第1項,
-//   第3項): 2,000,000 × 17% = 340,000, and 287,968,000 × 23.2% =
-//   66,808,576, so 67,148,576, and 67,148,500 to pay. Local corporate tax:
-//   67,148,000 × 10.3% = 6,916,244, so 6,916,200. Defence tax: (67,148,576 −
-//   5,000,000 × 3 / 12, so 65,898,000) × 4% = 2,635,920, so 2,635,900.
-// - The Tokyo return of year 1 at the excess rates (東京都都税条例, the rate
-//   tables of the Tokyo tax office): the corporate tax is above ¥10M × 3 /
-//   12, so 67,148,000 × 10.4% = 6,983,392, so 6,983,300. The income is
-//   above ¥25M × 3 / 12: 1,000,000 × 3.75% + 1,000,000 × 5.665% (56,650, so
-//   56,600) + 287,968,000 × 7.48% (21,540,006, so 21,540,000) = 21,634,100.
-//   The special business tax is on the tax at the standard rates
-//   (特別法人事業税法 第7条): (35,000 + 53,000 + 20,157,700) × 37% =
-//   7,490,909, so 7,490,900.
-// - The per-capita tax of capital above ¥10M up to ¥100M, 50 staff or fewer,
-//   in the 23 wards only: 180,000 a year (地方税法 第52条, 第312条, 第734条
-//   第3項; I表 of the Tokyo guide), 45,000 for three months.
-// - A till from before the books, of 5 years on the declining balance (rate
-//   0.400, revised rate 0.500, guarantee rate 0.10800), with ¥750,000 of its
-//   cost of ¥1,000,000 written off: 250,000 × 0.400 = 100,000 is below
-//   1,000,000 × 0.10800 = 108,000, so the year takes the revised rate. In a
-//   year of three months, each rate is × 3 / 12, rounded up at the third
-//   decimal: 0.100 and 0.125. 別表十六(二) box 25 is the 定率法 rate, 0.100
-//   with 0.400 above it, not the revised rate; the limit is 250,000 × 0.125
-//   = 31,250 (法人税法施行令 第48条の2, 耐用年数省令 第5条; the guide of the
-//   tax agency for 別表十六(二)).
-// - Year 2: the books pay the national and the Tokyo taxes of year 1 from the
-//   provision, and 20,000,000 of its business tax of 29,125,000. 別表四
-//   deducts what the books paid (別表五(二)「35」), and the provision at the
-//   year end (別表五(二)「41」) is the balance of 未払法人税等 (別表五(一)
-//   「26④」): 9,125,000.
-// - Director pay in year 2, for each director (法人税法施行令 第69条第1項
-//   第1号イ; 質疑応答事例 法人税 役員給与 03): director A changes from
-//   800,000 to 1,000,000 in the month after the window (an item to confirm,
-//   no effect) and is paid November in December; director B rises from
-//   500,000 to 600,000 in the fifth and the sixth month (100,000 each, not
-//   deductible); director C starts in the sixth month (an item, no effect).
-//   So 別表四「7①」 is 200,000. The total of the three would give 2,300,000.
-// - Year 2 has a loss: 30,000,000 − 6,000,000 − 3,000,000 − 8,900,000 −
-//   1,470,000 (the interim taxes) + 1,100,000 + 70,000 + 200,000 −
-//   20,000,000 = −8,000,000. Each interim tax comes back: 1,000,000 of
-//   corporate tax (別表一「22」), 100,000 of local corporate tax (「42」),
-//   70,000 of inhabitant tax (⑯ △) and 300,000 of business tax (㊻ △); the
-//   per-capita tax of 180,000 stays due.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { organisationLedger } from "@kiji-kinetics/area-books-contract/server/ledger-access";
@@ -68,7 +14,6 @@ const YEAR_TWO = "2026-07";
 const BANK = "ordinary_deposits";
 const PROVISION = "income_taxes_payable";
 
-/** The text boxes of a form, such as a rate. */
 function textBoxes(view: BooksReturnView, code: string) {
   const form = view.forms.find((each) => each.code === code);
   if (form === undefined) throw new Error(`No form ${code}`);
@@ -112,8 +57,6 @@ it(
     );
     if (ledger === null) throw new Error("No ledger client");
 
-    // The till from before the books, and a sub-account of 役員報酬 for
-    // each director, through Pantry's client of the engine.
     const till = await ledger.addFixedAsset(booksId, {
       requestKey: "limits-till-0001",
       name: "レジスター",
@@ -174,7 +117,6 @@ it(
       expect(posted.status, JSON.stringify(posted.body)).toBe(200);
     };
 
-    // Year 1: April to June 2026. The close of June posts the taxes.
     await entry(
       "2026-06-30",
       "売上",
@@ -233,7 +175,6 @@ it(
     expect(returnBoxes(yearOne, "corporate_special_measures")).toEqual({
       第42条の3の2第1項第1号: 2_000_000,
     });
-    // The provision that the close posted is the sum of the taxes.
     expect(returnBoxes(yearOne, "corporate_4")).toMatchObject({
       "1①": 289_968_750 - 112_853_900,
       "4①": 112_853_900,
@@ -284,8 +225,6 @@ it(
       ),
     ).toEqual({ inhabitant: 7_028_300, enterprise: 29_125_000 });
 
-    // Year 2, from July 2026: the books pay the taxes of year 1 from the
-    // provision, but only 20,000,000 of the business tax.
     await entry(
       "2026-08-31",
       "法人税等",
@@ -322,7 +261,6 @@ it(
       6_000_000,
     );
     await entry("2026-11-30", "家賃", { accountCode: "rent" }, BANK, 3_000_000);
-    // The interim taxes that the facts below name, booked on 法人税等.
     await entry(
       "2026-12-01",
       "中間申告分の法人税等",

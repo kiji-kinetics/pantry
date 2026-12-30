@@ -10,7 +10,6 @@ import { ReviewedControl } from "./reviewed-control";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The words of the scenario controls. Resource ids stay as they are. */
 const MESSAGES = defineMessages({
   en: {
     laterHorizon: "Choose a horizon later than the current horizon.",
@@ -72,10 +71,6 @@ export type ReviewedScenarioControl = Variant<
   HostRequest,
   "extend-horizon" | "withhold-resource"
 >;
-/**
- * The latest time that a cell has computed. A withheld interval must start
- * after it, because a command takes effect only where no cell has computed.
- */
 function computedThrough(view: HostView): number {
   let time = view.time;
   for (const cell of view.cells) if (cell.boundary > time) time = cell.boundary;
@@ -87,7 +82,6 @@ type Props = Readonly<{
   enabled: boolean;
   apply(command: ReviewedScenarioControl): void;
 }>;
-/** Review pins the control revision. Later changes require a new review. */
 export class ProductionScenarioControls extends ReviewedControl<
   ReviewedScenarioControl,
   Props

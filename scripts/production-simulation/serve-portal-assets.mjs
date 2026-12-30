@@ -1,35 +1,3 @@
-// Refactor 16 step 11: serves a built Portal (`pnpm portal:build`) as the
-// Workers static assets of the Platform Worker serve it, for the visit
-// journey (verify-engine-visits-browser.js).
-//
-//   node scripts/production-simulation/serve-portal-assets.mjs DIST PORT
-//
-// PORT 0 takes a free port; the first line names the origin.
-//
-// It applies the `_headers` file of DIST as the Workers static assets rules
-// say: every rule whose path pattern matches the request adds its headers,
-// and a header that a rule names replaces the default of the same name. The
-// default is `Cache-Control: public, max-age=0, must-revalidate` and a
-// strong ETag, so a cached file is revalidated (304) unless a rule makes it
-// fresh. `/bakery-physics/*` comes from `apps/portal/public/bakery-physics`
-// when DIST has no copy of it, because the build copies that folder as it is.
-//
-// The server counts what it sends. `GET /__served` returns the requests,
-// the 304 answers and the body bytes, in all and under /bakery-physics/ (with
-// each file there), since the last `POST /__served`, which sets them to zero.
-//
-// `POST /__release` models a deploy that changed every code file. Each .js
-// and .css file under /assets/ gets a new name, and each file that names it
-// names the new one, as a build renames a changed file and its importers.
-// The name of the release before is then a missing file. `POST
-// /__release?to=0` serves the files of DIST again, and `GET /__release`
-// returns the number of the release.
-//
-// A missing file gets the Portal's HTML page with 200, also for a script or a
-// style request (`not_found_handling: "single-page-application"`, measured on
-// pantry.kiji.sh on 2026-12-07).
-// This is a model of the asset server, not the asset server: it proves what
-// the browser fetches under the rules, not that Cloudflare applies them.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -59,7 +27,6 @@ const TYPES = {
   ".woff2": "font/woff2",
 };
 
-/** The `_headers` rules: a path pattern and the headers that it adds. */
 function readRules(path) {
   if (!existsSync(path)) return [];
   const rules = [];
@@ -88,7 +55,6 @@ function readRules(path) {
 const rules = readRules(join(dist, "_headers"));
 const etags = new Map();
 
-/** The code files that a release renames, and the text that can name one. */
 const CODE = /\.(?:js|css)$/u;
 const CODE_NAME = /[\w.~-]+\.(?:js|css)(?![\w-])/gu;
 const NAMES_CODE = /\.(?:html|js|mjs|css)$/u;
@@ -98,7 +64,6 @@ const code = new Set(
     ? readdirSync(assets).filter((name) => CODE.test(name))
     : [],
 );
-/** 0 serves DIST as it is; see `POST /__release` in the header. */
 let release = 0;
 const releaseBodies = new Map();
 
@@ -108,7 +73,6 @@ function releaseName(name) {
     : name;
 }
 
-/** The bytes of a file of DIST in the current release. */
 function body(path) {
   if (
     release === 0 ||
@@ -130,7 +94,6 @@ const empty = () => ({
   bytes: 0,
   physicsRequests: 0,
   physicsBytes: 0,
-  /** Each file under /bakery-physics/ that a request named: its body bytes. */
   physicsFiles: {},
 });
 let served = empty();
@@ -139,7 +102,6 @@ function file(pathname) {
   let relative = decodeURIComponent(pathname);
   if (release > 0 && relative.startsWith("/assets/")) {
     const name = relative.slice("/assets/".length);
-    // The release renamed this file: its old name is a missing file.
     if (code.has(name)) return join(dist, "index.html");
     const source = name.replace(`.r${release}.`, ".");
     if (code.has(source)) relative = `/assets/${source}`;
@@ -152,7 +114,6 @@ function file(pathname) {
   if (!path.startsWith(`${base}${sep}`) && path !== base) return null;
   if (existsSync(path) && statSync(path).isFile()) return path;
   if (existsSync(`${path}.html`)) return `${path}.html`;
-  // `not_found_handling: "single-page-application"`.
   return join(dist, "index.html");
 }
 

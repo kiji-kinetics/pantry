@@ -4,10 +4,6 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-// The receipt that a commerce provider returns for one governed action. The
-// action ledger keeps it as the provider result, and a relocation admin
-// reads it back.
-
 export type CommerceProviderReceiptError = {
   readonly code: "commerce_provider_receipt_invalid";
 };

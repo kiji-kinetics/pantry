@@ -35,7 +35,6 @@ export function mailWorkAssignment(
       };
     case "settled":
       return {
-        // The mailbox shows an abandoned assignment as the failure it is.
         kind:
           lifecycle.disposition.kind === "abandoned"
             ? "failed"

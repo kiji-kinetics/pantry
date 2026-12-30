@@ -15,8 +15,6 @@ const radius = 0.055;
 const anchor = 0.81;
 const count = 46;
 
-// Each carriage takes up a fixed length of cable carrier. The return bend
-// travels half the carriage displacement, so links roll over without stretching.
 export class CableCarrier {
   constructor(beam, side) {
     this.side = side;
@@ -86,7 +84,6 @@ export class CableCarrier {
   }
 }
 
-// The lead and strain reliefs are fixed to the rotating tool, clear of the jaws.
 export function dressTool(tool) {
   const path = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.04, -0.126, 0),

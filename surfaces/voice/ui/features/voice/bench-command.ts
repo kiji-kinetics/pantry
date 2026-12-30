@@ -11,41 +11,22 @@ import {
   withoutParticle,
 } from "./japanese";
 
-/**
- * A short command of the bench (VOX-01, Short commands). The Portal runs it
- * itself with the request that a button of the page sends, so the command
- * takes no turn of the agent and enters no chat. Any other speech stays a
- * message to the agent. A command has an English form and a Japanese form.
- */
 export type BenchCommand =
-  /** "K-486 ready", "hand over K-486". `code` is the letters and digits. */
   | Readonly<{ kind: "order"; action: "ready" | "hand_over"; code: string }>
-  /** "Baked 36 matcha financier". `product` is the words as spoken. */
   | Readonly<{ kind: "baked"; pieces: number; product: string }>
-  /** "Pear pastry sold out". */
   | Readonly<{ kind: "sold_out"; product: string }>
   | Readonly<{ kind: "undo" }>
-  /**
-   * Any other speech. The words of an operation are on the server (FND-12),
-   * so Pantry reads the sentence there before it is a message for the agent.
-   */
   | Readonly<{ kind: "sentence"; text: string }>;
 
-/**
- * What the Portal does with a short command. It answers with one sentence to
- * speak, or with null for speech that is a message for the agent.
- */
 export type BenchCommandRunner = (
   command: BenchCommand,
 ) => Promise<string | null>;
 
-/** The word that takes back a bake or a sold-out mark, as the voice dialog shows it. */
 export const BENCH_UNDO_WORD: Readonly<Record<Language, string>> = {
   en: "Undo",
   ja: "取り消し",
 };
 
-/** The examples that the voice dialog shows, in the language of the commands. */
 export const BENCH_COMMAND_EXAMPLES: Readonly<
   Record<Language, readonly string[]>
 > = {
@@ -67,7 +48,6 @@ export const BENCH_COMMAND_EXAMPLES: Readonly<
   ],
 };
 
-/** An order code: an optional letter, then two to four digits. */
 const CODE = "([a-z]) ?(\\d{2,4})|(\\d{2,4})";
 const READY = new RegExp(`^(?:order )?(?:${CODE})(?: is)? ready$`, "u");
 const READY_FIRST = new RegExp(`^ready (?:order )?(?:${CODE})$`, "u");
@@ -77,7 +57,6 @@ const HANDED_OVER = new RegExp(
   "u",
 );
 
-/** An engine writes a small number as a word. */
 const NUMBER_WORDS: Readonly<Record<string, number>> = {
   one: 1,
   two: 2,
@@ -97,14 +76,9 @@ const BAKED = new RegExp(`^(?:i |we )?baked ${COUNT} (.+)$`, "u");
 const BAKED_LAST = new RegExp(`^${COUNT} (.+) baked$`, "u");
 const SOLD_OUT = /^(?:the )?(.+?)(?: is| are)? sold out$/u;
 const SOLD_OUT_FIRST = /^sold out(?: of)? (?:the )?(.+)$/u;
-/** A question about a sell-out is for the agent. */
 const QUESTION =
   /^(?:is|are|was|were|did|do|does|what|which|when|why|how|who|can|could|will|would|should|has|have|tell|show|any)\b/u;
 
-/**
- * The Japanese forms, on the text of `japaneseForm`. Whisper writes the
- * letter K as "計" ("注文計486") and "番" as "万", so a code takes both.
- */
 const JA_CODE = "(?:注文 ?)?(?:([a-z]|計) ?)?(\\d{2,4}) ?[番万]?";
 const JA_CODE_PARTICLE = "(?: ?[にをはが])?";
 const JA_READY = new RegExp(
@@ -131,7 +105,6 @@ const JA_BAKED_COUNT_FIRST = new RegExp(
 const JA_SOLD_OUT =
   /^(.+?) ?(?:(?:売り?切れ|品切れ)(?:です|ました)?|完売(?:です|しました)?)$/u;
 
-/** The short command that the text is, or null for any other speech. */
 export function readBenchCommand(text: string): BenchCommand | null {
   return holdsJapaneseScript(text)
     ? readJapaneseBenchCommand(text)
@@ -200,15 +173,10 @@ function codeOf(match: RegExpExecArray): string {
   return `${match[1] ?? ""}${match[2] ?? match[3] ?? ""}`.toUpperCase();
 }
 
-/** The letters and digits of a code as the page shows it: "K-486" is "K486". */
 export function plainCode(code: string): string {
   return code.replace(/[^\p{L}\p{N}]/gu, "").toUpperCase();
 }
 
-/**
- * The entries whose code is the spoken one. A code that was spoken with no
- * letter names each entry with these digits.
- */
 export function entriesWithCode<Entry extends Readonly<{ code: string }>>(
   entries: readonly Entry[],
   spoken: string,
@@ -220,19 +188,16 @@ export function entriesWithCode<Entry extends Readonly<{ code: string }>>(
   });
 }
 
-/** The words of a name, with no article. */
 function nameWords(name: string): readonly string[] {
   return plainWords(name)
     .split(/\s+/u)
     .filter((word) => word !== "" && word !== "the" && word !== "a");
 }
 
-/** The forms that a word and its plural share: "pastries" and "pastry". */
 function wordForms(word: string): readonly string[] {
   return [word, word.replace(/s$/u, ""), word.replace(/ies$/u, "y")];
 }
 
-/** One word, or its plural. */
 function sameWord(left: string, right: string): boolean {
   const forms = wordForms(right);
   return wordForms(left).some((form) => forms.includes(form));
@@ -240,7 +205,6 @@ function sameWord(left: string, right: string): boolean {
 
 type NameTest = (name: string) => boolean;
 
-/** Words with spaces: the record has exactly the spoken words, else every spoken word. */
 function wordTests(spoken: string): readonly NameTest[] {
   const words = nameWords(spoken);
   if (words.length === 0) return [];
@@ -254,7 +218,6 @@ function wordTests(spoken: string): readonly NameTest[] {
   ];
 }
 
-/** Japanese has no spaces: the record is the spoken text, else it contains the text. */
 function japaneseTests(spoken: string): readonly NameTest[] {
   const keys = japaneseNameKeys(spoken);
   return [
@@ -271,12 +234,6 @@ function japaneseTests(spoken: string): readonly NameTest[] {
   ];
 }
 
-/**
- * The records that the spoken name means. A record with exactly the spoken
- * name wins alone. Else each record that has the whole spoken name matches, so
- * "matcha" can name two records, and the caller asks which one. A name in
- * Japanese script is compared as one text, and any other name word by word.
- */
 export function recordsNamed<Named>(
   records: readonly Named[],
   nameOf: (record: Named) => string,
@@ -292,7 +249,6 @@ export function recordsNamed<Named>(
   return [];
 }
 
-/** A product name as a spoken sentence repeats it: with no particle at its end. */
 export function spokenName(product: string): string {
   return holdsJapaneseScript(product) ? withoutParticle(product) : product;
 }

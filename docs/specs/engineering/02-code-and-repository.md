@@ -29,7 +29,7 @@ no agent tool.
 | `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                       |
 | `scripts/`             | The lints, the deploy scripts, the journeys and the builders                                                                                                       |
 | `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                           |
-| `docs/`                | Specs, plans, runbooks and `docs/history/`                                                                                                                         |
+| `docs/`                | Specs, open plans and runbooks                                                                                                                                     |
 
 ### Large files in R2
 
@@ -389,9 +389,9 @@ acceptance before Stage B moves its files.
 
 ## Sources
 
-- [Code style](../../history/code-style.md), [Refactor 10](../../history/refactor-10.md),
-  [Plan 92](../../history/plan-92-new-pantry-repository.md) and
-  [Plan 94](../../history/plan-94-purin-labs-organisation.md) (the move to `purin-labs`).
+- Code style, Refactor 10,
+  Plan 92 and
+  Plan 94 (the move to `purin-labs`).
   Where they differ from the code, this spec follows the code.
 - Background: [Refactor 17](../../refactor-17.md), [the module list](../../layers.md),
   the [spec index](../README.md) and [`AGENTS.md`](../../../AGENTS.md).

@@ -53,11 +53,9 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { readLiveMenuOptions } from "../menu-option-import";
 
-/** How long the import of the live options may take before an editor joins. */
 const OPTION_IMPORT_MS = 15_000;
 
 const MENU_DRAFT_ID = "cafe-menu";
-/** The draft as the records of its changes name it. */
 const MENU_DRAFT = { kind: "menu_draft", key: MENU_DRAFT_ID } as const;
 type StoredMenuDraft = Readonly<{ document: MenuDraftDoc; revision: number }>;
 type MenuRoom = CollaborationRoom<
@@ -76,7 +74,6 @@ export type MenuDraftRead = Readonly<{
   draft: MenuDraftSnapshot;
 }>;
 
-/** One change that an agent makes to the shared menu. */
 export type MenuDraftEdit =
   | Readonly<{ kind: "rename_menu"; title: string }>
   | Readonly<{ kind: "add_section"; title: string }>
@@ -96,14 +93,12 @@ export type MenuDraftEdit =
       order: number;
     }>
   | Readonly<{ kind: "remove_item"; itemId: string }>
-  /** Plan 103: translations that Sous Chef wrote; it never changes a source text. */
   | Readonly<{
       kind: "write_translations";
       translations: readonly MenuTranslationWrite[];
     }>
   | MenuOptionEdit;
 
-/** Plan 108 D9: Sous Chef's changes of the option groups. */
 export type MenuOptionEdit =
   | Readonly<{
       kind: "add_option_group";
@@ -138,7 +133,6 @@ export type MenuOptionEdit =
       itemId: string;
       groupIds: readonly string[];
     }>
-  /** Phase 3: the whole stock effect of an option; [] means none. */
   | Readonly<{
       kind: "set_option_stock";
       groupId: string;
@@ -146,55 +140,37 @@ export type MenuOptionEdit =
       stock: readonly MenuOptionStockChange[];
     }>;
 
-/**
- * The changes of the menu by an operation (FND-12): a list of edits that the
- * room makes as one change, or the undo of one such change.
- */
 export type MenuDraftChange = Readonly<{
   change:
     | Readonly<{ kind: "edit"; edits: readonly MenuDraftEdit[] }>
     | Readonly<{ kind: "undo"; editId: string }>;
-  /** The key of the call: the same call names the same record. */
   key: string;
   userId: UserId;
   through: "page" | "voice" | "agent";
-  /** The agent of the turn, as the room names it. Null: no turn runs. */
   agent: CollaborationAgent | null;
 }>;
 
-/** `editId` names the record that the undo takes. */
 export type MenuDraftChanged = Readonly<{
   editId: string;
   changed: boolean;
   revision: number;
-  /** The record that each edit of the list added, or null. An undo has none. */
   records: readonly (string | null)[];
 }>;
 
 type MenuDraftChangeCode = MenuDraftCrdtError["code"] | "edit_missing";
 
-/** `index`: the edit of the list that the draft refused. */
 export type MenuDraftChangeError = Readonly<{
   code: MenuDraftChangeCode;
   index?: number;
 }>;
 
-/**
- * What one edit of a list reads for its card: the edit with its real ids, and
- * the records that it names as they are before it.
- */
 export type MenuDraftPlannedEdit = Readonly<{
   edit: MenuDraftEdit;
   before: MenuDraftSnapshot;
 }>;
 
-/**
- * In a list, an id can be `new:<n>`: the record that edit n of the list
- * adds, with n from 0 and before the edit that names it.
- */
 const NEW_RECORD = /^new:(0|[1-9][0-9]?)$/u;
 
-/** As long as an operation may take in the room. */
 const OPERATION_EDIT_MS = 30_000;
 
 export class MenuDraftRooms {
@@ -212,7 +188,6 @@ export class MenuDraftRooms {
     );
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   socketRoom(
     organisationId: OrganisationId,
     key: string,
@@ -230,9 +205,6 @@ export class MenuDraftRooms {
     });
     if (identity === null || identity.displayName.length > 256)
       return controlError("access_revoked", 403);
-    // Plan 108 D4 and phase 3: an editor's draft gets the live options, or
-    // the one-time stock fill, before its first options edit. A viewer
-    // changes nothing.
     if (authorized.membership.role !== "viewer") {
       const created = this.#storage.transactionSync(
         initializeMenuDraft.bind(
@@ -268,7 +240,6 @@ export class MenuDraftRooms {
       : controlError(result.error.code, 503);
   }
 
-  /** `not_started`: no person opened the Menu Designer, so no draft exists. */
   read(): Result<
     MenuDraftRead,
     Readonly<{ code: MenuDraftCrdtError["code"] | "not_started" }>
@@ -288,7 +259,6 @@ export class MenuDraftRooms {
     }
   }
 
-  /** The shop's menu draft, or an empty menu before anyone opened it. */
   currentDraft(): MenuDraftSnapshot {
     const read = this.read();
     return read.ok
@@ -296,16 +266,11 @@ export class MenuDraftRooms {
       : { title: "Café menu", sections: [], items: [] };
   }
 
-  /**
-   * What a list of edits reads in the draft of today, with no write: the card
-   * of the operation shows it, and a list that the draft refuses gets no card.
-   */
   async planChange(
     edits: readonly MenuDraftEdit[],
   ): Promise<Result<readonly MenuDraftPlannedEdit[], MenuDraftChangeError>> {
     const seeds = await editSeeds(edits);
     const stored = readMenuDraft(this.#storage.sql);
-    // Before the first edit, the draft is the new menu with its one section.
     const document = stored.ok ? stored.value.document : newMenuDraft();
     if (document === null)
       return { ok: false, error: { code: "invalid_state" } };
@@ -317,12 +282,6 @@ export class MenuDraftRooms {
     }
   }
 
-  /**
-   * The change of an operation, in the room that people edit: each edit of
-   * the list, or none. Open pages show it at once. Each change that writes
-   * has a record, which its undo reads. A list that finds its values in the
-   * draft writes nothing.
-   */
   async change(
     organisationId: OrganisationId,
     input: MenuDraftChange,
@@ -377,7 +336,6 @@ export class MenuDraftRooms {
               displayName: DEFAULT_COLLABORATION_AGENT_NAME,
             },
             operationId: editId.slice(0, 64),
-            // The room shows the agent at the last edit of the list.
             target: last === undefined ? "menu" : menuEditTarget(last),
           }
         : null,
@@ -416,15 +374,6 @@ export class MenuDraftRooms {
     }
   }
 
-  /**
-   * Plan 108: the live options of the shop into the draft, in one update
-   * that open pages get: the import of D4 into a draft that holds no options
-   * yet, or the one-time stock fill of a draft of phase 2 (each option's stock
-   * effect from the latest Commerce revision). It reads Commerce only while
-   * the draft waits for one of them, and the import writes nothing for a
-   * shop with no live group. A failed read leaves the draft as it is: the
-   * next editor tries again.
-   */
   async #importLiveOptions(
     organisationId: OrganisationId,
     authority: CollaborationMutationAuthority,
@@ -614,11 +563,6 @@ function menuEditTarget(edit: MenuDraftEdit): string {
   }
 }
 
-/**
- * The seed of each edit of a list: a new record takes its id from it. It
- * comes from the edits and their places, so the same list names the same
- * records, and two equal edits of one list name two records.
- */
 function editSeeds(
   edits: readonly MenuDraftEdit[],
 ): Promise<readonly string[]> {
@@ -634,17 +578,12 @@ const NEW_RECORD_PREFIX = {
   add_option: "option",
 } as const;
 
-/** The id of the record that an edit adds, or null for an edit that adds none. */
 function newRecordId(edit: MenuDraftEdit, seed: string): string | null {
   return edit.kind in NEW_RECORD_PREFIX
     ? `${NEW_RECORD_PREFIX[edit.kind as keyof typeof NEW_RECORD_PREFIX]}_${seed.slice(0, 32)}`
     : null;
 }
 
-/**
- * The edit with each `new:<n>` id as the id of the record that edit n of the
- * list adds. Null: an id names no earlier edit that adds a record.
- */
 function withNewRecords(
   edit: MenuDraftEdit,
   records: readonly (string | null)[],
@@ -671,7 +610,6 @@ function withNewRecords(
   return missing ? null : (resolved as MenuDraftEdit);
 }
 
-/** The records that an edit names, as the draft has them: what its card shows. */
 function namedRecords(
   draft: MenuDraftSnapshot,
   edit: MenuDraftEdit,
@@ -697,7 +635,6 @@ function namedRecords(
   };
 }
 
-/** Makes each edit of a list in the document, in order, or stops at one. */
 function applyEdits(
   document: MenuDraftDoc,
   edits: readonly MenuDraftEdit[],
@@ -725,7 +662,6 @@ function applyEdits(
   return { ok: true, value: { planned, records } };
 }
 
-/** The menu that a draft starts as, for a plan before the first edit. */
 function newMenuDraft(): MenuDraftDoc | null {
   const document = MenuDraftDoc.create();
   if (!document.ok) return null;
@@ -739,12 +675,6 @@ function newMenuDraft(): MenuDraftDoc | null {
   return null;
 }
 
-/**
- * The change of an operation, with its record: the edits of a list as one
- * update, or the undo of the change that a record names. A new section, item
- * or option takes its id from its edit and its place in the list, so the same
- * list makes one record.
- */
 function applyMenuChange(
   sql: SqlStorage,
   input: Readonly<{
@@ -763,7 +693,6 @@ function applyMenuChange(
   const { document, revision } = stored.value;
   const { change, editId, inputDigest } = input;
   const now = Date.now();
-  /** The record of the same ask, if the draft is as that ask left it. */
   const first = repeatedDraftEdit(sql, {
     document: MENU_DRAFT,
     inputDigest,
@@ -781,8 +710,6 @@ function applyMenuChange(
       },
     }) as const;
   try {
-    // The gate runs a step again with the key of its first run. That run
-    // wrote this record: the second run has its answer and writes nothing.
     const ran = ranDraftEdit(sql, {
       document: MENU_DRAFT,
       editId,
@@ -814,7 +741,6 @@ function applyMenuChange(
     let records: readonly (string | null)[] = [];
     if (change.kind === "edit") {
       const applied = applyEdits(document, change.edits, input.seeds);
-      // The draft has the values already: the answer of the call that wrote.
       if (!applied.ok)
         return applied.error.code === "record_conflict" && first !== null
           ? unchanged(
@@ -867,7 +793,6 @@ function applyMenuChange(
   }
 }
 
-/** A new section or item takes its identity from the operation. */
 function menuEditUpdate(
   document: MenuDraftDoc,
   edit: MenuDraftEdit,
@@ -955,7 +880,6 @@ function menuEditUpdate(
   }
 }
 
-/** Plan 108: one stored update with the live options or the stock fill, or no write. */
 function applyOptionImport(
   sql: SqlStorage,
   live: MenuOptionImport,
@@ -978,7 +902,6 @@ function applyOptionImport(
   }
 }
 
-/** Stores the document as the next revision of the draft. */
 function persistMenuDraft(
   sql: SqlStorage,
   document: MenuDraftDoc,

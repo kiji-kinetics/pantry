@@ -51,7 +51,6 @@ const MESSAGES = defineMessages({
     done: "Done",
     apply: "Apply changes",
     discard: "Discard changes",
-    /** A field that this lacks keeps the model's label. */
     field: {
       batchCount: "Batches",
       workerCount: "Workers",
@@ -304,7 +303,6 @@ function InputsForm(props: InputsProps): React.ReactNode {
   const text = useMessages(MESSAGES);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const advanced = fields.filter(isAdvancedField);
-  // A refused value of a field in the drawer shows under its row too.
   const advancedError = advanced.some(
     (field) => field.key === props.state.error?.field,
   )

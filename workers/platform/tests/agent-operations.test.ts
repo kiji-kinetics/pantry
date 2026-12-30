@@ -1,6 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
 
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
@@ -337,7 +336,6 @@ describe("Plan 16 agent operations", () => {
       { skillId: "skill_low_stock", revision: 1 },
     ]);
 
-    // Attaching a second skill and removing the first is one publication.
     const republished = await apply(db, {
       kind: "publish_agent_definition_revision",
       agentDefinitionId: "agent_merchant",
@@ -354,7 +352,6 @@ describe("Plan 16 agent operations", () => {
       skillRefs: [{ skillId: "skill_markdown", revision: 1 }],
     });
 
-    // An agent definition is no longer a skill-binding target.
     const bound = await applyAgentOperation(db, ORGANISATION, {
       kind: "bind_skill",
       // @ts-expect-error a definition is not a skill-binding target
@@ -371,7 +368,6 @@ describe("Plan 16 agent operations", () => {
       error: { code: "agent_operation_not_found", field: "targetId" },
     });
 
-    // A skill revision that was never authored cannot be attached.
     const missing = await applyAgentOperation(db, ORGANISATION, {
       kind: "publish_agent_definition_revision",
       agentDefinitionId: "agent_merchant",
@@ -405,12 +401,10 @@ describe("Plan 16 agent operations", () => {
       now: 300,
     });
 
-    // Publication alone never changes what the installed agent runs.
     const published = await readAgentOperations(db, ORGANISATION);
     expect(published.definitions[0]?.currentRevision.revision).toBe(2);
     expect(published.installations[0]?.definitionRevision).toBe(1);
 
-    // A publication against the revision it replaced is refused.
     const stalePublication = await applyAgentOperation(db, ORGANISATION, {
       kind: "publish_agent_definition_revision",
       agentDefinitionId: "agent_inventory",
@@ -450,7 +444,6 @@ describe("Plan 16 agent operations", () => {
     });
     expect(activated.installations[0]?.definitionRevision).toBe(2);
 
-    // A concurrent activation against the value it replaced is refused.
     const stale = await applyAgentOperation(db, ORGANISATION, {
       kind: "activate_agent_definition_revision",
       installationId: "installation_inventory",
@@ -1034,10 +1027,6 @@ describe("Plan 16 agent operations", () => {
     if (!submitted.ok)
       throw new Error(`proposal failed: ${submitted.error.code}`);
 
-    // A trailing statement that cannot commit: the proposal id already exists.
-    // If publishing and closing were separate commits, the revision would land
-    // here while the proposal stayed open, and a retry would then report a
-    // conflict for a publication that had already happened.
     const poison = db
       .prepare(
         `INSERT INTO agent_configuration_proposal (proposal_id, organisation_id) VALUES (?, ?)`,

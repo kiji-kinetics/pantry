@@ -1,13 +1,3 @@
-// Plan 102 phase 1: the shop hours reach the QR order page. The owner saves
-// hours that exclude this moment, whenever the journey runs, on the Shop
-// hours page. The commerce engine gets them: the order page's catalog
-// carries them, and a buyer's pickup is refused with the next opening. A
-// save of the same hours sends them again, and the engine writes nothing.
-// The owner opens the shop all day today, and the buyer orders. A shop with
-// no merchant saves its hours with no order page. When the engine refuses
-// Pantry, the hours stay saved and the answer says that the order page did
-// not get them. Product code saves, sends and refuses; the journey only
-// chooses the hours and reads what a person and a buyer see.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
@@ -72,12 +62,10 @@ it(
     await publishCafeMenu(merchantId);
     const buyer = new Buyer(merchantId);
 
-    // No hours yet: the order page takes a pickup, as before.
     const first = await read(organisationId, owner.session);
     expect(first.hours).toBeNull();
     expect((await buyer.tryPickup("before-hours")).kind).toBe("quoted");
 
-    // The owner saves hours that exclude this moment in Tokyo.
     const now = shopLocalTime(TIME_ZONE, Date.now());
     const opensAt = now.minute < 720 ? 13 * 60 : 60;
     const hours: ShopHours = {
@@ -100,7 +88,6 @@ it(
       })
       .toEqual(hours);
 
-    // A buyer is refused, with the next opening on the shop's clock.
     const closed = await buyer.tryPickup("while-closed");
     expect(closed).toEqual({
       kind: "refused",
@@ -113,12 +100,10 @@ it(
       },
     });
 
-    // A save of the same hours sends them again; the engine has them.
     const again = await save(organisationId, owner.session, saved, hours);
     expect(again.orderPage).toBe("unchanged");
     expect((await required(admin.readShopHours(merchantId))).revision).toBe(1);
 
-    // The owner opens the shop all day today. The buyer orders.
     const today = shopLocalTime(TIME_ZONE, Date.now()).date;
     const openToday: ShopHours = {
       ...hours,
@@ -139,8 +124,6 @@ it(
     );
     expect((await buyer.tryPickup("after-opening")).kind).toBe("quoted");
 
-    // The engine refuses Pantry: the hours stay saved, and the answer says
-    // that the order page did not get them.
     await required(admin.closeMerchant(merchantId));
     const lateOpening: ShopHours = {
       ...openToday,
@@ -157,7 +140,6 @@ it(
       lateOpening,
     );
 
-    // A shop with no merchant keeps its hours, and has no order page.
     const plain = await commerceClient(`hours-plain-${crypto.randomUUID()}`);
     const plainShop = await commerceWorkspace(plain, "Café with no shop");
     const noShop = await save(
@@ -199,7 +181,6 @@ async function read(
   return view;
 }
 
-/** A save of the Shop hours page, from the view that it read. */
 async function save(
   organisationId: string,
   session: IssuedControlSession,
@@ -221,7 +202,6 @@ async function save(
   return saved;
 }
 
-/** A buyer on the shop's QR order page, with a cookie in the cart. */
 class Buyer {
   readonly #merchantId: string;
   readonly #client = new CommerceStorefrontClient({

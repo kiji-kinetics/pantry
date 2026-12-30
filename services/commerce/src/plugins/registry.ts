@@ -1,8 +1,3 @@
-// The built-in plugins (Plan 77 step 3): their definitions come from
-// BUILT_IN_PLUGINS in @kiji-kinetics/commerce-contracts, and their routes from each
-// plugin's routes.ts. Each route belongs to the core or to one plugin; a
-// plugin whose definition does not name exactly the routes it defines stops
-// Commerce at start.
 import type { CommercePluginSettingsV1 } from "@kiji-kinetics/commerce-client";
 import {
   BUILT_IN_PLUGINS,
@@ -40,10 +35,6 @@ for (const plugin of BUILT_IN_PLUGINS) {
   for (const route of named) ROUTE_OWNERS.set(route, plugin);
 }
 
-/**
- * Each built-in plugin's settings. A plugin's defaults name exactly the
- * settings of its definition, with their kinds, or Commerce stops at start.
- */
 const PLUGIN_SETTINGS: Partial<Record<BuiltInPluginId, BuiltInPluginSettings>> =
   { returns: RETURNS_SETTINGS };
 for (const plugin of BUILT_IN_PLUGINS) {
@@ -60,7 +51,6 @@ for (const plugin of BUILT_IN_PLUGINS) {
     );
 }
 
-/** A built-in plugin's settings: what staff set, else its defaults. */
 export function builtInPluginSettings(
   pluginId: BuiltInPluginId,
   stored: CommercePluginSettingsV1,
@@ -68,11 +58,6 @@ export function builtInPluginSettings(
   return { ...PLUGIN_SETTINGS[pluginId]?.defaults, ...stored };
 }
 
-/**
- * The field of a built-in plugin's settings that it refuses, or undefined:
- * a key that its definition does not name, a value of another kind, or a
- * value that the plugin itself refuses.
- */
 export function builtInSettingsProblem(
   plugin: BuiltInPlugin,
   settings: CommercePluginSettingsV1,
@@ -94,12 +79,10 @@ export function builtInPlugin(pluginId: string): BuiltInPlugin | undefined {
   return BUILT_IN_PLUGINS.find((plugin) => plugin.pluginId === pluginId);
 }
 
-/** The plugin that owns a route, or undefined for a core route. */
 export function pluginOfRoute(routeKind: string): BuiltInPlugin | undefined {
   return ROUTE_OWNERS.get(routeKind);
 }
 
-/** Every command that a built-in plugin commits through the ledger. */
 export type BuiltInPluginCommand =
   | CollectionsCommand
   | MediaCommand
@@ -110,7 +93,6 @@ export type BuiltInPluginCommand =
   | StoredValueCommand
   | FoodServiceCommand;
 
-/** Whether a value has a setting's kind. */
 function settingMatches(kind: string, value: unknown): boolean {
   switch (kind) {
     case "integer":

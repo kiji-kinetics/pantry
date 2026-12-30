@@ -1,4 +1,3 @@
-/* Keep VitePress's default component styles and replace only its color roles. */
 :root {
   color-scheme: light;
 
@@ -39,7 +38,6 @@
   --vp-c-text-3: #6d675f;
 }
 
-/* The same roles on a warm neutral ink, so the two modes read as one brand. */
 .dark {
   color-scheme: dark;
 
@@ -80,8 +78,6 @@
   --vp-c-text-3: #857e76;
 }
 
-/* Japanese has its own fonts, and the tight letter spacing of the English
-   titles makes its characters touch. */
 :root:lang(ja) {
   --vp-font-family-base:
     "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
@@ -97,9 +93,6 @@
   word-break: auto-phrase;
 }
 
-/* A Japanese line can break after each character, so a phone squeezes a column
-   to one or two characters. Each column keeps the width of a word of six
-   characters, and three columns still fit. */
 @media (max-width: 640px) {
   .vp-doc :is(th, td):lang(ja) {
     min-width: 7.7em;
@@ -107,9 +100,6 @@
   }
 }
 
-/* A soft, fixed page wash: two cool washes and one warm one, all under 10%
-   alpha, so the page reads as white paper with light in it rather than as a
-   colored surface. Content surfaces go transparent to let it through. */
 body {
   background-color: var(--vp-c-bg);
   background-image:
@@ -161,9 +151,6 @@ body {
   background-color: color-mix(in srgb, var(--vp-c-bg-alt) 80%, transparent);
 }
 
-/* The sidebar carries the brand, search, and appearance switch, so the top
-   nav bar has nothing left to show. Zeroing its height collapses the offsets
-   the default theme derives from it. */
 :root {
   --vp-nav-height: 0px;
 }
@@ -172,7 +159,6 @@ body {
   display: none;
 }
 
-/* Sidebar: pull the tree toward the left edge so long entries wrap less. */
 @media (min-width: 960px) {
   .Layout .VPSidebar {
     padding-top: 24px;
@@ -193,8 +179,6 @@ body {
   padding-top: 0;
 }
 
-/* The section headings carry the structure on their own, so drop the rules
-   between groups and tighten the rhythm around each one. */
 .VPSidebar .group,
 .VPSidebar .group + .group {
   border-top: 0;
@@ -209,7 +193,6 @@ body {
   padding-bottom: 8px;
 }
 
-/* Section headings read as labels above their items. */
 .VPSidebar .VPSidebarItem.level-0 > .item .text {
   font-size: 13px;
   font-weight: 600;
@@ -221,15 +204,12 @@ body {
   line-height: 22px;
 }
 
-/* Items hang off a continuous indent-guide rule under their heading; nested
-   groups repeat the rule one level in. */
 .VPSidebar .VPSidebarItem .items {
   margin-left: 4px;
   border-left: 1px solid var(--vp-c-divider);
   padding-left: 14px;
 }
 
-/* The active item lights up its segment of the guide rule. */
 .VPSidebar .VPSidebarItem .item .indicator {
   top: 4px;
   bottom: 4px;
@@ -242,28 +222,19 @@ body {
   background-color: var(--vp-c-brand-1);
 }
 
-/* Markdown keeps its H1 so VitePress local search indexes the page title.
-   The layout header renders the visible semantic title. */
 .vp-doc > div > h1:first-child {
   display: none;
 }
 
-/* The content column starts on body copy; keep it flush with the subtitle. */
 .vp-doc > div > :first-child {
   margin-top: 0;
 }
 
-/* The default theme paints a fixed gradient strip over the bottom of the
-   outline column; it covers the footer instead of fading the outline. */
 .VPDoc .aside .aside-curtain {
   display: none;
 }
 
-/* Site footer. The sidebar is fixed to the viewport, so the footer has to be
-   inset by its width on wide screens or its first column is clipped. */
 .pantry-docs-footer {
-  /* The outline column is fixed and full height, so it sits over the footer's
-     right half and swallows those clicks unless the footer is raised. */
   position: relative;
   z-index: 2;
   border-top: 1px solid var(--vp-c-divider);
@@ -295,8 +266,6 @@ body {
 .pantry-docs-footer__inner {
   display: flex;
   flex-wrap: wrap;
-  /* The brand and its copyright line sit on the baseline of the tallest
-     column, not at the top of the row. */
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px 40px;
@@ -392,8 +361,6 @@ summary:focus-visible {
   }
 }
 
-/* Mermaid is generated after VitePress renders the page. These rules provide
-   the layout behavior that the default theme cannot supply. */
 .mermaid-figure {
   margin: 16px 0;
 }
@@ -409,14 +376,10 @@ summary:focus-visible {
   margin-inline: auto;
 }
 
-/* Mermaid measures a label outside the page text. With the line height of the
-   page, a label of two lines is taller than its box and loses its last line. */
 .mermaid foreignObject p {
   line-height: inherit;
 }
 
-/* The pictures of the product: a quiet frame, so that a light screen does not
-   run into the white page. */
 .vp-doc img {
   border: 1px solid var(--vp-c-divider);
   border-radius: 12px;
@@ -424,7 +387,6 @@ summary:focus-visible {
   height: auto;
 }
 
-/* The two products on the home page. */
 .docs-products {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));

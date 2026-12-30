@@ -43,27 +43,18 @@ const MESSAGES = defineMessages({
   },
 });
 const MODES: readonly Mode[] = ["system", "light", "dark"];
-/** The segments of a theme row, in the order of the toggle. */
 const MODE_ICONS: readonly Readonly<{ value: Mode; icon: React.ReactNode }>[] =
   [
     { value: "light", icon: <Sun size={14} aria-hidden="true" /> },
     { value: "dark", icon: <Moon size={14} aria-hidden="true" /> },
     { value: "system", icon: <Monitor size={14} aria-hidden="true" /> },
   ];
-/** The themes keep their names in each language. */
 type PaletteChoice = Readonly<{ value: PortalPalette; label: string }>;
 const PALETTES: readonly PaletteChoice[] = [
   { value: "paper", label: "Paper" },
   { value: "slate-coral", label: "Slate" },
   { value: "espresso", label: "Espresso" },
 ];
-/**
- * The appearance button and its panel: one row for each theme, with a
- * light, dark and device toggle in the row. The name picks the theme and
- * keeps the mode; a segment picks the theme and that mode. `side` says where
- * the panel opens: under the button in a top bar, over it at the foot of the
- * sidebar, and beside it on the collapsed rail.
- */
 export function AccountAppearanceControl(
   props: Readonly<{ side?: "bottom" | "top" | "right" }>,
 ): React.ReactNode {
@@ -223,7 +214,6 @@ function customizeAppearance(
     area: "kitchen",
     command: {
       kind: "set_surface_appearance",
-      // The surface keeps only the mode; the account theme always applies.
       value: {
         kind: "custom",
         value: { mode, palette: DEFAULT_APPEARANCE.palette },

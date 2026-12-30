@@ -1,7 +1,3 @@
-/**
- * Two permission requests that wait for an owner, for the Access preview.
- * The list, each request view and each decision are served from memory.
- */
 import type {
   AgentPermissionRequestItem,
   AgentPermissionRequestList,
@@ -159,9 +155,7 @@ function view(requestId: string): AgentPermissionRequestView | null {
   };
 }
 
-/** Serves the list, the views and the decisions; other requests go through. */
 export function installPermissionRequestsPreview(): void {
-  // A decision is a control mutation, which needs the session's CSRF cookie.
   document.cookie = "pantry_csrf=preview; path=/";
   const network = window.fetch.bind(window);
   window.fetch = async (input, init) => {

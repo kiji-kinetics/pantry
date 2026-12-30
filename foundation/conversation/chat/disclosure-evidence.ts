@@ -202,8 +202,6 @@ export async function readDisclosureState(
   db: OrganisationDatabase,
   scope: ConversationScope,
 ): Promise<DisclosureState | null> {
-  // Read each component independently. Keep the before/after disclosure
-  // checks and publication fences in the callers.
   const [organisation, policy, grants, accounts, projects] = await Promise.all([
     db
       .prepare(
@@ -362,7 +360,6 @@ export async function createDisclosureProof(
   );
 }
 
-// Acceptance uses the same snapshot checked before asynchronous source/history reads.
 export const DISCLOSURE_STATE_FENCE_SQL = `(SELECT configuration_version FROM organisation_onboarding WHERE organisation_id = ?) IS ?
   AND (SELECT MAX(version) FROM policy_snapshot WHERE organisation_id = ?) IS ?
   AND NOT EXISTS (

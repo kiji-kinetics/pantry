@@ -3,46 +3,30 @@ import { http, type HttpHandler } from "msw";
 
 export const network = setupNetwork();
 
-/**
- * komoju.com/api/v1 as the Platform journeys see it (Plan 98). Commerce's
- * fixture Worker calls KOMOJU through the test network. The fake only
- * records calls and answers them from its own state; a journey moves that
- * state where KOMOJU would (a buyer pays at a store), and Commerce must
- * produce every outcome that the journey asserts. It signs a webhook as
- * KOMOJU does: HMAC-SHA256 of the raw body, in hex.
- */
 export class FakeKomoju {
   readonly calls: { method: string; path: string }[] = [];
   readonly #payments = new Map<string, KomojuPayment>();
   readonly #answers = new Map<string, unknown>();
-  /**
-   * When set, a cancel answers 404 and changes nothing, as KOMOJU answers
-   * for a payment that this account does not show.
-   */
   cancelFindsNothing = false;
 
-  /** The msw handler of every KOMOJU call. */
   handler(): HttpHandler {
     return http.all("https://komoju.com/api/v1/*", ({ request }) =>
       this.#answer(request),
     );
   }
 
-  /** The payments that one checkout attempt started, by its order number. */
   paymentsOf(externalOrderNum: string): readonly Readonly<KomojuPayment>[] {
     return [...this.#payments.values()].filter(
       (payment) => payment.externalOrderNum === externalOrderNum,
     );
   }
 
-  /** The newest payment that KOMOJU made. */
   lastPayment(): Readonly<KomojuPayment> {
     const last = [...this.#payments.values()].at(-1);
     if (last === undefined) throw new Error("KOMOJU made no payment");
     return last;
   }
 
-  /** The buyer pays the voucher at the store. */
   capture(paymentId: string): void {
     const payment = this.#payments.get(paymentId);
     if (payment === undefined) throw new Error(`No payment ${paymentId}`);
@@ -50,7 +34,6 @@ export class FakeKomoju {
     payment.capturedAt = new Date().toISOString();
   }
 
-  /** A webhook event as KOMOJU posts it, with its signature. */
   async webhook(
     type: string,
     paymentId: string,
@@ -140,14 +123,11 @@ export class FakeKomoju {
       const payment = this.#payments.get(segments[1] ?? "");
       if (payment === undefined || this.cancelFindsNothing)
         return komojuError(404, "not_found");
-      // KOMOJU cancels only a payment that waits.
       if (payment.status !== "authorized" && payment.status !== "pending")
         return komojuError(422, "invalid_payment_status");
       payment.status = "cancelled";
       return Response.json(paymentBody(payment));
     }
-    // Commerce never asks KOMOJU to refund a konbini payment: KOMOJU refunds
-    // it only in its dashboard.
     if (request.method === "POST" && segments[2] === "refund")
       return komojuError(422, "refund_not_supported");
     return komojuError(404, "not_found");
@@ -167,7 +147,6 @@ type KomojuPayment = {
 };
 
 const DAY = 86_400_000;
-/** KOMOJU's fee of a store or a bank, which the buyer pays on top. */
 const OFFLINE_FEE = 190;
 const OFFLINE_TYPES = new Set(["konbini", "bank_transfer", "pay_easy"]);
 

@@ -71,14 +71,8 @@ export type CostsGoogleSheetWorkbook = Readonly<{
   }>;
 }>;
 
-/**
- * The draft cells that a pull changes. Each change is a valid cell entry of
- * the shared sheet: a number, a unit, a curve or terms name, or "default".
- * A pull carries no free text of the Sheet into the draft.
- */
 type CostsGoogleSheetPullResult = Readonly<{
   changes: readonly CostsSheetCellChange[];
-  /** Rows and cells of the Sheet that the pull did not take. */
   skippedCount: number;
 }>;
 
@@ -108,11 +102,6 @@ const WEEK_COLS = [
 ] as const;
 const DAY_COLS = ["C", "D", "E", "F", "G", "H", "I"] as const;
 
-/**
- * The text of a record, such as a name or an id. Google Sheets reads a text
- * that starts with "=", "+", "-" or "@" as a formula, so such a text gets a
- * leading apostrophe and stays text. A pull reads it back without the mark.
- */
 function textCell(value: string): string {
   return /^[=+\-@]/u.test(value) ? `'${value}` : value;
 }
@@ -251,7 +240,6 @@ export function buildCostsGoogleSheetWorkbook(
   const bStart = 5;
   const bEnd = Math.max(bStart, bStart + bCount - 1);
 
-  // 1. Assumptions & Executive KPI Summary
   const assumptionsRows: SheetCellValue[][] = [
     [
       textCell(input.title ?? "Kiji Pantry — Financial Projections"),
@@ -424,7 +412,6 @@ export function buildCostsGoogleSheetWorkbook(
     ],
   ];
 
-  // 1. Income Statement & Breakdowns (Executive Financial Statement)
   const catStart = 34;
   const catEnd = Math.max(catStart, catStart + cCount - 1);
   const catTot = catStart + cCount;
@@ -664,7 +651,6 @@ export function buildCostsGoogleSheetWorkbook(
       "=IFERROR(B31/$B$8,0)",
     ],
     ["", "", "", "", "", "", ""],
-    // Row 33: Breakdown by Product Category
     [
       "GROSS PROFIT BY CATEGORY (DAILY)",
       "SKUs",
@@ -705,7 +691,6 @@ export function buildCostsGoogleSheetWorkbook(
     `=IFERROR(F${catTot}/D${catTot},0)`,
   ]);
 
-  // Blank + 12-Week Cash Flow Summary Bridge right below categories
   const cfStart = catTot + 2;
   incomeStatementRows.push(["", "", "", "", "", "", ""]);
   incomeStatementRows.push([
@@ -769,7 +754,6 @@ export function buildCostsGoogleSheetWorkbook(
     `=IFERROR(F${cfStart + 5}/(F${cfStart + 4}+F${cfStart + 5}),0)`,
   ]);
 
-  // 3. Menu Margins & Accounting Breakdowns (Cols A..S preserved for sync; T..AD feed Income_Statement)
   const menuRows: SheetCellValue[][] = tabBannerRows(
     30,
     "Menu Unit Economics & Accounting Breakdown",
@@ -922,7 +906,6 @@ export function buildCostsGoogleSheetWorkbook(
     pCount > 0 ? `=SUM(AD${mStart}:AD${mEnd})` : 0,
   ]);
 
-  // 3. Weekly Demand & Production Plan (7d)
   const weeklyRows: SheetCellValue[][] = tabBannerRows(
     14,
     "7-Day Demand & Batch Production Plan",
@@ -991,7 +974,6 @@ export function buildCostsGoogleSheetWorkbook(
     pCount > 0 ? `=SUM(N${wStart}:N${wEnd})` : 0,
   ]);
 
-  // 4. Supplies & 7-Day Bulk Tiers
   const suppliesRows: SheetCellValue[][] = tabBannerRows(
     19,
     "Ingredients, Packaging & 7-Day Bulk Tiers",
@@ -1106,7 +1088,6 @@ export function buildCostsGoogleSheetWorkbook(
     sCount > 0 ? `=SUM(S${sStart}:S${sEnd})` : 0,
   ]);
 
-  // 5. BOM (Recipe Bill of Materials)
   const bomRows: SheetCellValue[][] = tabBannerRows(
     13,
     "Recipe Bill of Materials (Live Link: Weekly → Supplies → Menu COGS)",
@@ -1166,7 +1147,6 @@ export function buildCostsGoogleSheetWorkbook(
     ]);
   }
 
-  // 7. 12-Week Income Statement & Cash Flow Statement
   const baseIngrExpr = `Menu!$Y$${mTot}*7`;
   const basePackExpr = `Menu!$Z$${mTot}*7`;
   const baseWasteExpr = `Menu!$AA$${mTot}*7`;
@@ -1284,7 +1264,6 @@ export function buildCostsGoogleSheetWorkbook(
     "",
   ];
 
-  // Cash Flow Statement (Direct Operating + Investing)
   const cashInRow: SheetCellValue[] = [
     "  Cash Receipts (Net of Tax & Fees)",
     ...WEEK_COLS.map((c) => `=${c}9-${c}16`),
@@ -1446,13 +1425,6 @@ export function buildCostsGoogleSheetWorkbook(
   };
 }
 
-/**
- * Compares the values of a linked Google Sheet with the saved Costs &
- * margins model and returns the draft cells that differ. The pull writes them
- * into the shared draft, where people review and undo them before Save
- * changes. A value that is not a valid cell entry of the shared sheet stays
- * out of the draft and counts as skipped, so no free text of the Sheet enters.
- */
 export function diffCostsGoogleSheetIntoDraftChanges(
   input: Readonly<{
     overview: CostsOverview;
@@ -1489,7 +1461,6 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     const nextMinor = toMinor(major, digits);
     if (nextMinor !== savedMinor) change(cellKey, String(nextMinor));
   };
-  /** An override cell: blank goes back to the default, a number overrides. */
   const changeOverride = (
     cellKey: string,
     raw: unknown,
@@ -1508,7 +1479,6 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     }
   };
 
-  // 1. Assumptions tab (column B)
   const assumptionsTab = sheets.Assumptions ?? [];
   const assumptionCell = (row1: number): unknown =>
     assumptionsTab[row1 - 1]?.[1];
@@ -1590,7 +1560,6 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     savedForecast.capexMinor,
   );
 
-  // 2. Menu tab (rows 5+)
   const productById = new Map(
     baselineCalc.products.map((p) => [p.productId, p]),
   );
@@ -1610,7 +1579,6 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     }
     const saved = savedPlanById.get(productId);
 
-    // Col G (index 6): Spoil Override %
     if (prod.fulfillmentKind === "stocked") {
       changeOverride(
         productSpoilCellKey(productId),
@@ -1622,13 +1590,11 @@ export function diffCostsGoogleSheetIntoDraftChanges(
         },
       );
     }
-    // Col I (index 8): Gross Price
     changeMinor(
       productPriceCellKey(productId),
       parseNonNegativeNumber(row[8]),
       prod.grossPriceMinor,
     );
-    // Col K (index 10): COGS Override; col M (index 12): Waste Override
     const parseMinor = (value: unknown): number | null => {
       const major = parseNonNegativeNumber(value);
       return major === null ? null : toMinor(major, digits);
@@ -1647,7 +1613,6 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     );
   }
 
-  // 3. Weekly tab (rows 5+, Mon..Sun at cols C..I = indices 2..8)
   const weeklyTab = sheets.Weekly ?? [];
   for (let rowIdx = 4; rowIdx < weeklyTab.length; rowIdx += 1) {
     const row = weeklyTab[rowIdx];
@@ -1669,7 +1634,6 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     }
   }
 
-  // 4. Supplies tab (rows 5+). The draft holds supply prices in major units.
   const supplyById = new Map(
     overview.items
       .filter((item) => item.category !== "finished_good")
@@ -1742,7 +1706,6 @@ export function diffCostsGoogleSheetIntoDraftChanges(
     }
   }
 
-  // 5. Forecast_12w tab: row 5 (index 4), cols B..M (indices 1..12)
   const demandRow = (sheets.Forecast_12w ?? [])[4];
   if (demandRow !== undefined) {
     let anyWeekChanged = false;
@@ -1848,10 +1811,6 @@ function parsePositiveNumber(value: unknown): number | null {
   return n !== null && n > 0 ? n : null;
 }
 
-/**
- * Parses a percentage value from Google Sheets (UNFORMATTED_VALUE returns 0.07
- * for 7%, whereas FORMATTED_VALUE returns "7.0%"). Normalizes into 0..500%.
- */
 function parsePercentValue(
   value: unknown,
   minPct: number,
@@ -1869,7 +1828,6 @@ function parsePercentValue(
   }
   const num = parseNumericRaw(value);
   if (num === null) return null;
-  // Sheets stores percentage-formatted cells as fractions (0.07 = 7%, 1.25 = 125%)
   const asPct = num * 100;
   if (asPct >= minPct && asPct <= maxPct) {
     return asPct;

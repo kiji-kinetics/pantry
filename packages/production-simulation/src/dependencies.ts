@@ -76,7 +76,6 @@ function addInstance(
   }
 }
 
-/** Check the combined graph without expanding unrelated periodic arrivals. */
 export function checkDependencies(
   scenario: CompiledScenario,
   problems: AdmissionProblem[],

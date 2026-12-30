@@ -1,4 +1,3 @@
-// Verify exported Three.js playback against the actual Rust/MuJoCo recording.
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import * as THREE from "../../apps/portal/node_modules/three/build/three.module.js";

@@ -26,10 +26,6 @@ import { controlError, controlJson, readBoundedJsonRecord } from "../http";
 import { noteChange } from "../request-change";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * Settings → Vault (Plan 79): website logins and contact profiles, kept in
- * Pantry Vault or in a connected 1Password vault, and the Vault's audit log.
- */
 export type VaultRoute =
   | Readonly<{ kind: "vaultItems"; organisationId: OrganisationId }>
   | Readonly<{
@@ -104,8 +100,6 @@ export async function handleVaultRoute(
   }
 }
 
-// Every member sees which logins and contact profiles agents may use. Only a
-// login's username and origins are shown; its password never leaves its store.
 async function listItems(
   request: Request,
   env: Env,
@@ -185,8 +179,6 @@ async function commandItem(
     : controlJson({ ok: true, removed: outcome.value.itemId });
 }
 
-// The Integrations card shows where the items live without a 1Password call,
-// so a page visit never spends the service account's rate limit.
 async function readStore(
   request: Request,
   env: Env,
@@ -206,8 +198,6 @@ async function readStore(
   });
 }
 
-// Connecting 1Password hands Pantry a service account token, so only an owner
-// or an admin can do it, and the token travels only in this request.
 async function commandStore(
   request: Request,
   env: Env,

@@ -12,10 +12,6 @@ import type {
   OperationsDestinationError,
 } from "@kiji-kinetics/tenancy/data/operations-destination";
 
-/**
- * The Organisation's operations channel in Slack, from the setup's
- * communication destination. Tenancy reads it through its port.
- */
 export async function readOrganisationOperationsDestination(
   database: OrganisationDatabase,
   organisationId: OrganisationId,

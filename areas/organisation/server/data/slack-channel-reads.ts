@@ -1,9 +1,5 @@
 import type { OrganisationSlackChannels } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
 
-// The read of the Slack channels of the Organisation that a draft thread link
-// of the collaboration module makes (Refactor 17). The Worker registers it
-// (`worker-ports.ts`). It is one D1 read and writes nothing.
-
 export const ORGANISATION_SLACK_CHANNELS: OrganisationSlackChannels = {
   async listChannelAccounts(db, organisationId, channelId) {
     const channels = await db

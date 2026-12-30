@@ -23,15 +23,6 @@ import {
 } from "./whatsapp-connector-support";
 import { runAlarmHandler, runArmedAlarm } from "./durable-object-alarm-support";
 
-/**
- * Refactor 15, refactor 13: the WhatsApp reply proposal after its approval.
- * Meta is a fake that records each message and answers it; it holds the
- * first message until the journey releases it, so that the journey can stop
- * the Connector, revoke the proposal or end its approval time during the
- * call. The customer must never get a second reply, and a proposal that
- * another writer ended during the call stays ended.
- */
-
 const NEXT_PROPOSAL_ID = "proposal_p55_whatsapp_next";
 const NEXT_REPLY = "Your order is ready, and we added a free cookie.";
 const HOUR_MS = 3_600_000;
@@ -50,7 +41,6 @@ it(
 
 async function stoppedConnectorJourney({ task }: TestContext): Promise<void> {
   const fixture = await installFixture();
-  // The agent's proposal arms the alarm for its approval time.
   await runInDurableObject(fixture.connector, armAlarm);
   const meta: Meta = { answer: "accepted", messages: [], phase: "armed" };
   network.use(
@@ -65,8 +55,6 @@ async function stoppedConnectorJourney({ task }: TestContext): Promise<void> {
     await expect
       .poll(metaPhase.bind(null, meta), { timeout: 15_000 })
       .toBe("holding");
-    // The Connector stops while Meta holds the message: nobody can say now
-    // whether the customer got it.
     await runInDurableObject(fixture.connector, stopInstance).catch(
       ignoreStoppedInstance,
     );
@@ -74,7 +62,6 @@ async function stoppedConnectorJourney({ task }: TestContext): Promise<void> {
     const stopped = await first;
     expect(stopped).not.toMatchObject({ ok: true, value: { kind: "sent" } });
     const connector = await nextConnector(fixture);
-    // Two hours pass, so the proposal's approval time has ended.
     await runInDurableObject(connector, ageProposals);
     await runArmedAlarm(connector);
     const fenced = await runInDurableObject(connector, readConnector);
@@ -84,9 +71,7 @@ async function stoppedConnectorJourney({ task }: TestContext): Promise<void> {
       reason: { kind: "send_indeterminate", proposalId: PROPOSAL_ID },
     });
     expect(fenced.body).toBeNull();
-    // The operator is told once, and only the operator can end the fence.
     expect(fenced.notices).toBe(1);
-    // The agent's next draft for the same customer waits for the operator.
     const nextDigest = await runInDurableObject(
       connector,
       recordAgentDraft.bind(null, fixture, NEXT_PROPOSAL_ID, NEXT_REPLY),
@@ -132,8 +117,6 @@ async function movedDuringSendJourney(
   { task }: TestContext,
 ): Promise<void> {
   const fixture = await installFixture();
-  // A revoke races a message that Meta takes; an expiry races a message that
-  // Meta refuses, which would otherwise wait for approval again.
   const meta: Meta = {
     answer: move === "revoked" ? "accepted" : "rejected",
     messages: [],
@@ -152,7 +135,6 @@ async function movedDuringSendJourney(
       .poll(metaPhase.bind(null, meta), { timeout: 15_000 })
       .toBe("holding");
     if (move === "revoked") {
-      // The operator disables the number: every body and envelope goes.
       expect(
         await fixture.connector.disableWhatsAppProcessing({
           identity: fixture.identity,
@@ -160,7 +142,6 @@ async function movedDuringSendJourney(
         }),
       ).toMatchObject({ ok: true });
     } else {
-      // The approval time ends during the call, and the alarm runs.
       await runInDurableObject(
         fixture.connector,
         endApprovalTime.bind(null, fixture.now),
@@ -180,7 +161,6 @@ async function movedDuringSendJourney(
     expect(after.sentMessageId).toBeNull();
     expect(after.outboundEnvelope).toBe(0);
     expect(await outboundReceipts()).toBe(0);
-    // A second approval of the same version sends nothing.
     const again = await fixture.connector.dispatchWhatsAppReply(approval);
     expect(again).not.toMatchObject({ ok: true, value: { kind: "sent" } });
     expect(meta.messages).toEqual([REPLY]);
@@ -219,7 +199,6 @@ async function approvalFor(fixture: Fixture) {
   };
 }
 
-/** A settled call: a call to a stopped Actor rejects, and that is an outcome. */
 function settle(work: Promise<unknown>): Promise<unknown> {
   return work.catch(threw);
 }
@@ -264,7 +243,6 @@ function stopInstance(_actor: unknown, state: DurableObjectState): void {
 
 function ignoreStoppedInstance(): void {}
 
-/** The stopped instance broke its stub; a new stub reaches the next one. */
 async function nextConnector(
   fixture: Fixture,
 ): Promise<DurableObjectStub<ConnectorDO>> {
@@ -279,12 +257,10 @@ async function nextConnector(
   return next.value;
 }
 
-/** Arms the alarm as the Connector does, with the due work of each channel. */
 async function armAlarm(instance: unknown): Promise<void> {
   await (instance as ConnectorDO)["armAlarm"]();
 }
 
-/** Moves every stored time of the proposals two hours into the past. */
 function ageProposals(_actor: unknown, state: DurableObjectState): void {
   state.storage.sql.exec(
     `UPDATE connector_whatsapp_proposal
@@ -296,11 +272,6 @@ function ageProposals(_actor: unknown, state: DurableObjectState): void {
   );
 }
 
-/**
- * The proposal's approval time ends; nothing else of it moves. The approval
- * carries the clock of its request (`approvedAt`), so the end moves before
- * that clock: the answer from Meta then comes after the approval time.
- */
 function endApprovalTime(
   approvedAt: number,
   _actor: unknown,

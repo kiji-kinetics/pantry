@@ -26,7 +26,6 @@ import {
   seconds,
 } from "./scenario-builder.ts";
 
-/** Whisked green-tea lattes on the café bar menu. */
 export const TEA_LATTE_VARIETIES = ["matcha", "houjicha"] as const;
 export type TeaLatteVariety = (typeof TEA_LATTE_VARIETIES)[number];
 
@@ -42,11 +41,6 @@ type TeaLatteSpec = Readonly<{
   unitPriceJpy: number;
 }>;
 
-/**
- * Per-cup baseline from the pâtisserie menu (`PATISSERIE_ITEMS`):
- * - Matcha latte: 4 g ceremonial matcha, 60 ml 80 °C water, 200 ml whole milk.
- * - Houjicha latte: 5 g stone-milled houjicha, 60 ml 85 °C water, 200 ml whole milk.
- */
 export const TEA_LATTE_SPECS: Readonly<Record<TeaLatteVariety, TeaLatteSpec>> =
   {
     matcha: {
@@ -132,11 +126,6 @@ type Step = Readonly<{
   outputs?: readonly MaterialOutput[];
 }>;
 
-/**
- * Compiles one or more café orders of a whisked tea latte (Matcha latte or
- * Houjicha latte). Tea whisking and milk steaming are separate branches that
- * join at the pour; one barista sequences both on the bar.
- */
 export async function compileTeaLatteRecipe(
   raw: unknown,
 ): Promise<Result<CompiledScenario, TeaLatteProblem>> {

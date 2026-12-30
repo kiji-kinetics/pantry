@@ -1,5 +1,3 @@
-// Fills services/shop-gateway/dist without Docker when the gateway source did not change, so a
-// Portal-only deploy can pack apps/portal/dist/shop-gateway and pass requireGatewayBuilds.
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -15,12 +13,6 @@ import {
 const BUILD_FIRST =
   "Run `bash services/shop-gateway/build.sh` (it needs Docker), then deploy again.";
 
-/**
- * Ensures that `distDirectory` holds the three shop gateway builds of the gateway source of
- * this checkout. It keeps a local set whose record names this source. Otherwise it downloads
- * the live set when the live record names this source, and checks each SHA-256 digest.
- * Otherwise it refuses: only build.sh makes builds of a new source.
- */
 export async function ensureShopGatewayBinaries({
   distDirectory,
   origin,
@@ -42,7 +34,6 @@ export async function ensureShopGatewayBinaries({
       `No shop gateway builds of this gateway source (${sourceDigest.slice(0, 12)}) exist. Local: ${localProblem}. Live: ${live === null ? `${recordUrl} is not a build record` : `the builds come from gateway source ${live.source.slice(0, 12)}`}. ${BUILD_FIRST}`,
     );
 
-  // If a download fails, no record may stay next to a mix of old and new builds.
   rmSync(join(distDirectory, RECORD_FILE), { force: true });
   for (const target of GATEWAY_TARGETS) {
     const binaryUrl = `${base}/shop-gateway/${target}/shop-gateway`;

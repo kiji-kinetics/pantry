@@ -1,24 +1,3 @@
-// The shared menu draft through the gate (FND-12): the changes of one request
-// are one operation, and so is the undo of one such call. People edit the same
-// draft in the Menu Designer through the socket of its room (FND-10).
-//
-// An operator makes a section and its first item with one press: the item
-// names the new section by its place in the list. The same list a second time
-// writes nothing, and a list with one wrong change makes none of its changes.
-// She then works in the Menu Designer by hand: she adds a latte and a cookie.
-// An administrator asks the agent to rename the latte and to remove the
-// cookie, which it sends in one call, and then to rename the menu. In her
-// private chat she allows one card for each call, and the open Menu Designer
-// shows the changes. The operator goes on by hand: she writes a description
-// for the latte and gives the menu her own name. The administrator then asks
-// the agent to take its calls back. The name of the latte and the cookie come
-// back as one, the description of the operator stays, and the name that the
-// operator gave to the menu stays too. The undo of an undo makes the call
-// again.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code makes each change in the room, keeps its record and takes it back.
-// The artifact is `output/operations/menu-draft.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -54,7 +33,6 @@ const MERCHANT = "merchant_menu_draft_operation";
 const LATTE = "item_latte";
 const COOKIE = "item_cookie_hand";
 
-/** One change of a list: its kind and the fields of that kind. */
 function change(
   kind: string,
   fields: Readonly<Record<string, unknown>> = {},
@@ -62,7 +40,6 @@ function change(
   return { kind, ...fields };
 }
 
-/** The input of one call: the changes of one request. */
 function list(
   ...edits: readonly Record<string, unknown>[]
 ): Record<string, unknown> {
@@ -102,11 +79,6 @@ it(
       (await menu()).items.find((candidate) => candidate.id === id) ?? null;
     const results: Record<string, unknown> = {};
 
-    // 1. A press with two changes: a section, and an item in that section,
-    //    which the item names by the place of the first change. The same
-    //    list a second time writes nothing and names the record of the first
-    //    one. A list with a wrong change makes none of its changes, and a
-    //    viewer changes nothing.
     const drinks = list(
       change("add_section", { title: "Drinks" }),
       change("add_item", {
@@ -175,7 +147,6 @@ it(
       detail: { index: 1 },
       words: { ja: expect.stringContaining("メニューの下書き") },
     });
-    // Nothing of the wrong list is in the draft.
     expect((await menu()).title).toBe("Café menu");
     results.page = {
       added: added.body,
@@ -183,7 +154,6 @@ it(
       refused: missing.body,
     };
 
-    // 2. The Menu Designer. The operator adds a latte and a cookie by hand.
     const socket = await openSocket(
       `${base}/collaboration/menu-draft/socket`,
       operator.session,
@@ -214,11 +184,6 @@ it(
         }),
       );
 
-      // 3. The chat agent, in the private chat of the administrator. The
-      //    text of a change goes into a draft that each member reads, so she
-      //    allows one card for each change, and the server then makes it. An
-      //    undo holds no text and runs at once. The open Menu Designer has
-      //    each change after its next sync.
       const chat = newConversationId();
       await createConversation(admin, chat, fixture.route);
       const cards: PendingOperation[] = [];
@@ -240,7 +205,6 @@ it(
         expect(others).toEqual([]);
         if (card === undefined) throw new Error("No card waits");
         cards.push(card);
-        // Nobody else decides what the chat of the administrator read.
         expect(
           (await decideOperation(fixture, owner, card, "allow")).status,
         ).toBe(404);
@@ -290,7 +254,6 @@ it(
         items: [{ id: teaId }, { id: LATTE, displayName: "Café latte" }],
       });
 
-      // 4. The operator goes on by hand, after the changes of the agent.
       await submitMenuDraft(
         socket,
         "hand-describe",
@@ -302,9 +265,6 @@ it(
         replica.rename("Holiday menu"),
       );
 
-      // 5. The agent takes its calls back. The name of the latte and the
-      //    cookie come back as one. The description of the operator stays,
-      //    and so does the name that she gave to the menu.
       const uncalled = await ask(
         "Undo the new name of the latte and bring the cookie back.",
         "menu_draft_edit_undo",
@@ -330,10 +290,8 @@ it(
       expect(model.lastOutput()).toContain(
         "Nothing of that change was left to take back.",
       );
-      // An undo waits for nobody.
       expect(cards).toHaveLength(2);
       expect((await menu()).title).toBe("Holiday menu");
-      // The same undo a second time writes nothing.
       const revision = (await readMenuDraftAs(base, operator.session)).revision;
       const twice = await operate(
         fixture,
@@ -345,7 +303,6 @@ it(
         outcome: { changed: false, edit: uncalled.edit, revision },
       });
 
-      // 6. The undo of an undo makes the change again, with a press.
       const redone = await operate(
         fixture,
         operator,
@@ -380,7 +337,6 @@ it(
       await closeSocket(socket);
     }
 
-    // 7. One line of the activity for each change, whoever asked.
     const lines = {
       page: await activityCounts(fixture, "page"),
       agent: await activityCounts(fixture, "agent"),

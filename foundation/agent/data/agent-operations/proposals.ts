@@ -19,14 +19,6 @@ import {
 } from "./rows";
 import { publishSkillRevision } from "./skills";
 
-/**
- * Records an agent-authored configuration proposal. The proposing installation
- * may target only its own definition's instructions or a skill bound to
- * that definition or an assigned area; grants, budgets, approval thresholds,
- * and integrations are structurally impossible targets. Submission never
- * publishes a revision — an authorized merchant decides through
- * accept/dismiss commands. Identical replay returns the original proposal.
- */
 export async function submitAgentConfigurationProposal(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -217,10 +209,6 @@ export async function acceptConfigurationProposal(
     command.proposalId,
   );
   const publishedRevision = proposal.expectedRevision + 1;
-  // Closing the proposal must land in the same commit as the revision it
-  // publishes. Written separately, a crash between them left the revision
-  // published and the proposal still open, and a retry then reported a
-  // conflict for a publication that had already happened.
   const closeProposal = db
     .prepare(
       `UPDATE agent_configuration_proposal
@@ -267,8 +255,6 @@ export async function acceptConfigurationProposal(
         code: "agent_operation_persistence_failed",
       });
     }
-    // An instructions proposal changes only the instruction body; it carries the
-    // current capability and skill set forward unchanged.
     await publishDefinitionRevision(
       db,
       organisationId,

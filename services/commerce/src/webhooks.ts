@@ -1,11 +1,3 @@
-// Webhooks (Plan 76A step 4B). A subscription reads the event feed with its
-// own cursor and gets each matching event as an HTTPS post, signed with
-// HMAC-SHA256 over the timestamp and the canonical JSON body. A failed post
-// is retried with growing delays; an event still failing 48 hours after its
-// first post is dead, and its subscription becomes `failing` and gets no more
-// posts until staff restart it. A consumer can fill any gap from the feed.
-// Staff can rotate the secret, with a time in which the previous secret also
-// signs, and delete a subscription with its deliveries.
 import { createHmac, randomBytes } from "node:crypto";
 
 import {
@@ -44,7 +36,6 @@ export interface WebhookSender {
   post(request: WebhookPost): Promise<WebhookPostResult>;
 }
 
-/** Posts with `fetch`; never follows a redirect. */
 export class FetchWebhookSender implements WebhookSender {
   readonly #fetch: typeof fetch;
 
@@ -77,7 +68,6 @@ type WebhookCommand =
 export type WebhookCommitRequest = Readonly<{
   command: WebhookCommand;
   merchant: MerchantRow;
-  /** The subscription's revision after the change. */
   revision: number;
   write: () => void;
 }>;
@@ -87,11 +77,9 @@ type WebhookAuthorityOptions = MerchantCommandPorts<WebhookCommand> &
     database: CommerceDatabase;
     now: () => string;
     commit: (request: WebhookCommitRequest) => CommerceMutationResultV1;
-    /** The addresses that may get posts; `publicHttpsAddress` when absent. */
     addressAllowed?: (url: string) => boolean;
   }>;
 
-/** Seconds before each retry; the last delay repeats. */
 const RETRY_DELAYS = [
   60, 300, 900, 1_800, 3_600, 7_200, 14_400, 28_800, 43_200,
 ];
@@ -154,8 +142,6 @@ export class WebhookAuthority {
         secret: null,
       };
     const secret = randomBytes(32).toString("base64url");
-    // A new subscription starts after the newest event; older events are in
-    // the feed.
     const cursor = headCursor(this.#options.database, command.merchantId);
     const mutation = this.#options.commit({
       command,
@@ -183,7 +169,6 @@ export class WebhookAuthority {
     return { mutation, secret: appliedSecret(mutation, secret) };
   }
 
-  /** Restarts or deletes a subscription. */
   changeSubscription(rawCommand: unknown): CommerceMutationResultV1 {
     const admitted = this.#admitChange(rawCommand);
     if ("outcome" in admitted) return admitted;
@@ -232,9 +217,6 @@ export class WebhookAuthority {
              WHERE merchant_id = ? AND subscription_id = ?`,
           )
           .run(move.to, revision, command.requestedAt, ...key);
-        // A delivery whose event was archived cannot be posted again: it
-        // is gone. Every other event that was not delivered gets a new
-        // 48-hour window.
         database
           .prepare(
             `UPDATE webhook_delivery SET status = 'gone'
@@ -286,8 +268,6 @@ export class WebhookAuthority {
       return { mutation: this.#options.rejected(move.refusal), secret: null };
     const secret = randomBytes(32).toString("base64url");
     const revision = subscription.revision + 1;
-    // The previous secret signs for the given time from now, whatever time
-    // the command names.
     const keep = command.keepPreviousSecretSeconds;
     const expiresAt = new Date(
       Date.parse(this.#options.now()) + keep * 1_000,
@@ -387,8 +367,6 @@ export class WebhookAuthority {
           previousSecret(row, now) === null
             ? null
             : row.previousSecretExpiresAt,
-        // Every answer holds its secret since Refactor 19 step 8; the field
-        // stays for the readers of the list.
         secretUnshown: false,
         createdAt: row.createdAt,
         occurredAt: row.occurredAt,
@@ -396,11 +374,6 @@ export class WebhookAuthority {
     });
   }
 
-  /**
-   * Queues new matching events for every active subscription, then posts the
-   * deliveries that are due. Returns when the next retry is due, or now
-   * when events still wait to be queued.
-   */
   async dispatch(
     sender: WebhookSender,
   ): Promise<Readonly<{ posted: number; nextAttemptAt: string | null }>> {
@@ -442,7 +415,6 @@ export class WebhookAuthority {
       if (subscription?.state !== "active") continue;
       const event = this.#event(delivery.merchantId, delivery.eventId);
       if (event === undefined) {
-        // The archive moved the event; the delivery ends and is not due.
         database
           .prepare(
             `UPDATE webhook_delivery SET status = 'gone'
@@ -501,7 +473,6 @@ export class WebhookAuthority {
         continue;
       }
       const lastStatus = result.kind === "response" ? result.status : null;
-      // The guard `failed_for_48_hours`.
       if (Date.parse(now) - Date.parse(firstAttemptAt) >= GIVE_UP_AFTER_MS) {
         const move = commerceTransition(
           "webhook_subscription",
@@ -630,7 +601,6 @@ export class WebhookAuthority {
       )
       .get<Readonly<{ merchantRevision: number }>>(merchantId, eventId);
     if (row === undefined) return undefined;
-    // The event just before this one, so the page starts with this event.
     const page = readEventPage(
       this.#options.database,
       merchantId,
@@ -667,7 +637,6 @@ function webhookBody(
   };
 }
 
-/** The previous secret of a rotation, while it still signs posts. */
 function previousSecret(row: SubscriptionRow, now: string): string | null {
   return row.previousSecret !== null &&
     row.previousSecretExpiresAt !== null &&
@@ -686,10 +655,6 @@ function webhookSignature(
     .digest("hex");
 }
 
-/**
- * Only HTTPS to a public host: no local names and no private, loopback,
- * link-local or literal IPv6 addresses.
- */
 export function publicHttpsAddress(value: string): boolean {
   let url: URL;
   try {
@@ -724,7 +689,6 @@ export function publicHttpsAddress(value: string): boolean {
   );
 }
 
-/** The secret for the answer of a command that applied. */
 function appliedSecret(
   mutation: CommerceMutationResultV1,
   secret: string,

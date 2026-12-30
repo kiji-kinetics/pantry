@@ -91,7 +91,6 @@ slack-live-reply-evidence.json
 gemini-key-live-check-evidence.json
 
 # Plan 55C measurement evidence stays on the machine that produced it, never committed.
-docs/evidence/plan-55c/
 
 # The prepared 1Password SDK loader (scripts/vault-onepassword-worker.mjs).
 workers/platform/.generated/
@@ -122,33 +121,6 @@ services/shop-gateway/dist/
 /assets/fujii-102/sunken/Top.png
 /docs/duke-scala-nihonbashi-local-activity.pdf
 /docs/duke-scala-vs-mukojima-traffic-comparison.pdf
-/docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json
-/docs/evidence/experiment-1/sdk-adoption/fault-results.json
-/docs/evidence/experiment-1/sdk-adoption/live-comparison-results.json
-/docs/evidence/experiment-1/sdk-adoption/merged-sdk-results.json
-/docs/evidence/experiment-1/sdk-adoption/release-workerd-results.json
-/docs/evidence/experiment-1/sdk-adoption/shared-checkout-results.json
-/docs/evidence/experiment-1/sdk-adoption/shared-release-workerd-results.json
-/docs/evidence/plan-50-durable-execution/multiplayer-polish-60hz-primary-trace.zip
-/docs/evidence/plan-50-durable-execution/multiplayer-polish-60hz-primary.webm
-/docs/evidence/plan-50-durable-execution/multiplayer-polish-60hz-results.json
-/docs/evidence/plan-50-durable-execution/multiplayer-polish-60hz-secondary-trace.zip
-/docs/evidence/plan-50-durable-execution/multiplayer-presence-primary-trace.zip
-/docs/evidence/plan-50-durable-execution/multiplayer-presence-primary.webm
-/docs/evidence/plan-50-durable-execution/multiplayer-presence-results.json
-/docs/evidence/plan-50-durable-execution/multiplayer-presence-secondary-trace.zip
-/docs/evidence/plan-50-durable-execution/native-codemode-results.json
-/docs/evidence/plan-50-durable-execution/native-draft-receipt-results.json
-/docs/evidence/plan-50-durable-execution/native-effect-cancellation-results.json
-/docs/evidence/plan-50-durable-execution/native-provider-results.json
-/docs/evidence/plan-50-durable-execution/native-spatial-browser-results.json
-/docs/evidence/plan-50-durable-execution/production-e2e-results.json
-/docs/evidence/plan-54B-shared-project-ifc/p54b-e2e-accepted.json
-/docs/evidence/plan-55/full-matrix-2026-10-06T03-43-57.285Z.jsonl
-/docs/evidence/plan-55/matrix-2026-10-03T03-20-00.654Z.jsonl
-/docs/evidence/plan-55/pi-durable-native.json
-/docs/evidence/plan-55d/preparation-w4-control-native.json
-/docs/evidence/plan-55e/worker-ingress/w4-control-native.json
 /docs/fujii-bldg-bus-timetables-ue26-t08.pdf
 /docs/site-visit-hours-fujii-vs-duke-scala.pdf
 /apps/portal/public/bakery-physics/bundles/29433867fe584da1cae83a265094e307ef8e1a65f1b20d356c7393233fa09cea/

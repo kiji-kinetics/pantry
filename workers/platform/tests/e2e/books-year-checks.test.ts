@@ -1,19 +1,3 @@
-// Plan 113 phase 3 (proofs 2 and 5): the checks of the year end and the list
-// of dates, through the control routes of the Books page. A company has a
-// first year of six months that ended with last month. Its books hold one
-// case for each check, and each check names its entries and its rule:
-// - director pay rose in the fifth month, outside the window of three
-//   months: the rise of each month after it is not deductible (the answer
-//   of the tax agency, 質疑応答事例 法人税 役員給与 03);
-// - entertainment costs of ¥4,100,000 pass ¥8,000,000 × 6 / 12;
-// - a purchase of ¥150,000 is on 消耗品費 with no asset;
-// - a line of wages has a taxable purchase category;
-// - 仮払金 has a balance: this one blocks the close until an entry clears it;
-// - the bank balance has no proof in the close of the last month.
-// The year closes only when the blocking item is gone and the admin accepts
-// each other item; the proof of the year keeps what the admin accepted. The
-// list of dates gives the returns of the year that ended and the next
-// choices, each on or after today, with the row of the rule table.
 import { expect, it } from "vitest";
 import { ledgerPreviousMonth } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksMonthCloseResult } from "@kiji-kinetics/area-books-contract/ui/month-close";
@@ -45,7 +29,6 @@ it(
     );
     const today = booksDate();
     const thisMonth = today.slice(0, 7);
-    // The six months of the year, the oldest first.
     const months: string[] = [];
     for (let month = ledgerPreviousMonth(thisMonth); months.length < 6;) {
       months.unshift(month);
@@ -99,7 +82,6 @@ it(
       expect(posted.status, JSON.stringify(posted.body)).toBe(200);
       return (posted.body as { entryId: string }).entryId;
     };
-    // Director pay: 300,000 for four months, then 400,000.
     for (const [index, month] of months.entries())
       await entry(
         `${month}-25`,
@@ -148,7 +130,6 @@ it(
         amount: 5_000,
       }),
     ]);
-    // The rise of 100,000 in each of the two months after the window.
     expect(
       of("director_pay").map((each) => [
         each.key,
@@ -193,8 +174,6 @@ it(
     ]);
     expect(of("loss_carry_forward")).toEqual([]);
 
-    // The suspense payment was a train ticket: an entry clears it. Then the
-    // months close.
     await entry(
       `${last}-28`,
       "仮払いの精算",
@@ -233,7 +212,6 @@ it(
       netIncome: ready.statements.netIncome,
       totalAssets: ready.statements.totalAssets,
     };
-    // An item that the admin did not accept keeps the year open.
     const allKeys = ready.checks.map(booksYearCheckKey);
     const notAll = await books(fixture, admin, "POST", `/years/${year}/close`, {
       ...figures,
@@ -259,8 +237,6 @@ it(
       detail: `${months[4]} ${months[5]}`,
     });
 
-    // The list of dates: the returns of the year that ended are due two
-    // months after its end; each date is on or after today, the next first.
     const read = await books(fixture, admin, "GET", "/dates");
     expect(read.status, JSON.stringify(read.body)).toBe(200);
     const dates = parseBooksTaxDatesView(read.body);
@@ -277,13 +253,11 @@ it(
       "consumption_return",
       "local_return",
     ]);
-    // The year ended with last month, so the due month is the next month.
     const dueMonth =
       thisMonth.slice(5) === "12"
         ? `${Number(thisMonth.slice(0, 4)) + 1}-01`
         : `${thisMonth.slice(0, 5)}${String(Number(thisMonth.slice(5)) + 1).padStart(2, "0")}`;
     for (const each of returns) {
-      // The last day of the due month, or the Monday after a weekend.
       expect(each.date >= `${dueMonth}-28`).toBe(true);
       expect(each.ruleKey).toMatch(/\.return\.due_months$/u);
     }
@@ -293,7 +267,6 @@ it(
       year: `${thisMonth.slice(0, 4)}-${thisMonth.slice(5)}`,
       ruleKey: "corporate.director_pay.change_window_months",
     });
-    // The first year is over: its blue return application is not a date now.
     expect(listed.some((each) => each.code === "blue_return_application")).toBe(
       false,
     );

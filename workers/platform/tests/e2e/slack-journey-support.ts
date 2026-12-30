@@ -56,11 +56,6 @@ export const OTHER_ORGANISATION_ID = requiredOrganisationId(
 export const WORKSPACE_ID = requiredWorkspaceId("T0E2EACTOR");
 export const CHANNEL_ID = "C0E2EACTOR";
 export const USER_ID = "U0E2EACTOR";
-/**
- * The Pantry user that `installSlackActorFixture` links to the Slack actor. A
- * journey that changes the actor's role must name this user: the fixture's
- * owner keeps its role, because an Organisation keeps at least one owner.
- */
 export const SLACK_ACTOR_USER_ID = "user_ddea8ec2-b424-5505-a2f4-8f66b89b13ab";
 export const ROOT_TS = "1787500000.000001";
 export const SLACK_BOT_TOKEN = "xoxb-e2e-actor";
@@ -78,7 +73,6 @@ export async function installSlackActorFixture(): Promise<{
   readonly connectorId: string;
   readonly selectedIntegrationAccountId: string;
   readonly selectedConnectionId: string;
-  /** The Organisation owner's Portal session. */
   readonly ownerSession: IssuedControlSession;
 }> {
   const now = Date.now();
@@ -208,12 +202,6 @@ export async function installSlackActorFixture(): Promise<{
   };
 }
 
-/**
- * The fixture's Slack workspace, installed for one Organisation, with its
- * channel selected as the operations channel: the channel of the cards that
- * no agent turn writes, such as device alerts. `slackSimulator` is Slack.
- * `boundBy` is the user who selected the channel.
- */
 export async function installOperationsChannel(
   organisationId: OrganisationId,
   boundBy: string,
@@ -279,7 +267,6 @@ export async function installOperationsChannel(
           now - 800,
         ),
     ),
-    // Onboarding selects the same channel as the cue target.
     database
       .prepare(
         `INSERT OR IGNORE INTO organisation_onboarding_selection (
@@ -318,17 +305,6 @@ export async function installOperationsChannel(
   };
 }
 
-/**
- * The account authority admits every request and every Slack event. It maps
- * its owner to the native owner grant, and it admits the linked Slack actor as
- * the Organisation's operator. The actor must already hold its native grant.
- * It also admits the optional private member and extra members.
- */
-/**
- * Records one discovery of the fixture's Slack channel, as the Portal's
- * resource refresh writes it: Pantry connects a channel only from such a list.
- * The newest discovery tells the Portal if the channel is public (Plan 27C).
- */
 export async function discoverSlackChannel(
   kind: "public_channel" | "private_channel",
   at: number = Date.now(),
@@ -362,10 +338,6 @@ export async function discoverSlackChannel(
   ]);
 }
 
-/**
- * The owner of the Slack fixture Organisation, and the Slack actor's signed-in
- * person, who has no role yet.
- */
 export async function seedSlackActorOwner(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -396,10 +368,6 @@ export async function seedSlackActorOwner(
   return owner;
 }
 
-/**
- * The owner of the `installSlackActorFixture` Organisation, with a fresh
- * control session. A journey uses it for an owner's account changes.
- */
 export function slackActorFixtureOwner(now: number = Date.now()) {
   return googleClient("e2e-slack-owner", "E2E Slack Owner", now);
 }
@@ -428,7 +396,6 @@ async function googleClient(subject: string, displayName: string, now: number) {
 export async function installDiscoveryActorFixture(): Promise<{
   readonly selectedIntegrationAccountId: string;
   readonly otherIntegrationAccountId: string;
-  /** The Organisation owner's Portal session. */
   readonly ownerSession: IssuedControlSession;
 }> {
   const base = await installSlackActorFixture();
@@ -506,7 +473,6 @@ export async function installDiscoveryActorFixture(): Promise<{
   if (otherConnection === null)
     throw new Error("other Slack connection missing");
 
-  // Every Organisation that a scheduled run reaches holds a published policy.
   const otherOrganisation = await requireActiveOrganisationActor({
     env,
     organisationId: OTHER_ORGANISATION_ID,
@@ -785,7 +751,6 @@ export async function createRequiredGrant(
     subject: Parameters<typeof createAccessGrant>[0]["subject"];
     target: Parameters<typeof createAccessGrant>[0]["target"];
     now: number;
-    /** The Organisation of the grant; the Slack journeys' own by default. */
     organisationId?: OrganisationId;
   }>,
 ): Promise<void> {
@@ -905,7 +870,6 @@ async function respondToModel(
   }
 }
 
-/** A model that answers each request, and records its Session header. */
 export function replyingModel(): {
   readonly handler: ReturnType<typeof http.post>;
   readonly sessionIds: (string | null)[];
@@ -957,8 +921,6 @@ export function discoveryModelSimulator(): {
         requests.push(body);
         switch (requests.length) {
           case 1:
-            // The catalog is small, so the first request offers every tool
-            // and the model needs no search step.
             expect(offeredToolNames(body)).toEqual(
               expect.arrayContaining([
                 "codemode",
@@ -1027,7 +989,6 @@ export function requireLastToolOutput(body: Record<string, unknown>): string {
   throw new Error("OpenRouter tool output missing");
 }
 
-/** A user message of a model request that holds this text. */
 export function userMessageContaining(text: string, message: unknown): boolean {
   return (
     isRecord(message) &&
@@ -1036,7 +997,6 @@ export function userMessageContaining(text: string, message: unknown): boolean {
   );
 }
 
-/** A user message that is this text alone, as history holds a message. */
 export function userMessageIs(text: string, message: unknown): boolean {
   if (!isRecord(message) || message.role !== "user") return false;
   const content = message.content;
@@ -1049,10 +1009,6 @@ export function userMessageIs(text: string, message: unknown): boolean {
   );
 }
 
-/**
- * A streamed answer is one message in the thread: the start creates it, and
- * each append and the stop add their text to it.
- */
 function streamToSlack(
   messages: Record<string, string>[],
   method: string,
@@ -1074,7 +1030,6 @@ function streamToSlack(
   return { ok: true, ts: message.ts };
 }
 
-/** Whether a Slack message is a commerce card that waits for its decision. */
 export function isApprovalCard(message: Record<string, string>): boolean {
   return (
     message.text?.includes(
@@ -1083,7 +1038,6 @@ export function isApprovalCard(message: Record<string, string>): boolean {
   );
 }
 
-/** The action ids of a Slack message's buttons, in their order. */
 export function cardButtons(
   message: Record<string, string> | undefined,
 ): readonly string[] {
@@ -1100,11 +1054,6 @@ export function cardButtons(
   );
 }
 
-/**
- * A post as the thread shows it. Pantry posts a model answer as Markdown
- * (`markdown_text`) and a notice as plain text (`text`); the record holds the
- * shown text as `text` either way.
- */
 export function shownSlackPost(
   body: Record<string, string>,
 ): Record<string, string> {
@@ -1120,10 +1069,6 @@ export function slackSimulator(
   readonly statuses: Record<string, string>[];
   readonly visibleMessageCount: () => number;
   readonly visibleStatusCount: () => number;
-  /**
-   * The posts that let Slack fetch their links for a preview. A link in an
-   * answer must not be fetched with no click (Plan 89 step 6).
-   */
   readonly postsWithLinkPreview: () => number;
 } {
   const messages: Record<string, string>[] = [];
@@ -1175,13 +1120,11 @@ export function slackSimulator(
           throw new Error(`Unexpected Slack method: ${String(params.method)}`);
         }
         const posted: unknown = await request.json();
-        // The preview flags are booleans. They are counted, not kept.
         const { unfurl_links, unfurl_media, ...raw } = isRecord(posted)
           ? posted
           : { unfurl_links: undefined, unfurl_media: undefined };
         if (unfurl_links !== false || unfurl_media !== false)
           previews.posts += 1;
-        // A card's blocks are kept as their JSON, beside its fallback text.
         const body = Array.isArray(raw.blocks)
           ? { ...raw, blocks: JSON.stringify(raw.blocks) }
           : raw;
@@ -1199,10 +1142,6 @@ function countMessages(messages: readonly unknown[]): number {
   return messages.length;
 }
 
-/**
- * A Slack API that accepts the bot token and records the time of each
- * `chat.postMessage`.
- */
 export async function respondToSlack(
   posts: number[],
   { params, request }: Parameters<HttpResponseResolver>[0],
@@ -1222,7 +1161,6 @@ export async function respondToSlack(
   return HttpResponse.json({ ok: true });
 }
 
-/** The deliveries that settled on one Slack message. */
 export async function receiptsOfMessage(
   connectorId: string,
   ts: string,
@@ -1284,10 +1222,6 @@ export async function inspectSlackActors(connectorId: string) {
   };
 }
 
-/**
- * The token usage that OpenRouter reports in the last chunk of a stream.
- * `prompt_tokens` includes the cached tokens.
- */
 export type OpenRouterUsage = Readonly<{
   prompt_tokens: number;
   completion_tokens: number;
@@ -1295,7 +1229,6 @@ export type OpenRouterUsage = Readonly<{
   prompt_tokens_details?: Readonly<{ cached_tokens: number }>;
 }>;
 
-/** The usage of one model call: `prompt` input tokens, `cached` of them from the cache. */
 export function openRouterUsage(
   prompt: number,
   cached: number,
@@ -1447,10 +1380,6 @@ export function slackEnvelopeFor(input: {
   };
 }
 
-/**
- * Serves the Slack file endpoints an attachment journey needs: `files.info`
- * metadata and the private download host.
- */
 export function slackFileSimulator(
   files: readonly {
     readonly id: string;
@@ -1520,7 +1449,6 @@ export function readSlackMessageText(message: Record<string, string>): string {
   return message.text ?? "";
 }
 
-/** The texts of the posts in this thread of the journey's channel. */
 export function threadAnswers(
   messages: readonly Record<string, string>[],
   threadTs: string,
@@ -1533,7 +1461,6 @@ export function threadAnswers(
     .map(readSlackMessageText);
 }
 
-/** The thread and the text of a Slack post. */
 export function threadAndText(post: Record<string, string>): {
   readonly thread: string | undefined;
   readonly text: string | undefined;
@@ -1541,10 +1468,6 @@ export function threadAndText(post: Record<string, string>): {
   return { thread: post.thread_ts, text: post.text };
 }
 
-/**
- * Slack sends a mention at `ts`. It starts the thread there, or it is a
- * reply in the thread of `threadTs`.
- */
 export async function postMention(
   eventId: string,
   ts: string,
@@ -1565,10 +1488,6 @@ export async function postMention(
   expect(response.status).toBe(200);
 }
 
-/**
- * Slack sends a message in the thread of `ROOT_TS`: a mention when it starts
- * the thread, a reply after that.
- */
 export async function sendSlack(
   eventId: string,
   messageTs: string,
@@ -1588,7 +1507,6 @@ export async function sendSlack(
   expect(response.status).toBe(200);
 }
 
-/** Slack sends the event, and the ingress gives it to a Case. */
 export async function acceptSlack(
   envelope: Parameters<typeof slackEnvelope>[0],
 ): Promise<void> {
@@ -1675,11 +1593,6 @@ export function requiredPlacement() {
   return parsed.value;
 }
 
-/**
- * A Slack post as a journey's fake reads it: its text fields. The two flags
- * that refuse a link preview are booleans, and each post of Pantry carries
- * them (Plan 89 step 6), so they are left out here.
- */
 export function slackPostFields(posted: unknown): unknown {
   if (!isRecord(posted)) return posted;
   const { unfurl_links: _links, unfurl_media: _media, ...fields } = posted;

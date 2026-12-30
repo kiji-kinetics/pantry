@@ -52,7 +52,6 @@ export type ResponseActionsProps = {
 };
 type CopyState = "idle" | "copying" | "copied" | "failed";
 
-/** Remount with the response identity when replacing a response. */
 export function ResponseActions(props: ResponseActionsProps): React.ReactNode {
   return (
     <ResponseActionsView

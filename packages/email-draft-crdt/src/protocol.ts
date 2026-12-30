@@ -17,7 +17,6 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 
 const EMAIL_DRAFT_PROTOCOL = "email_draft_sync.v2";
-/** A sync response carries the whole state and a state vector in base64. */
 export const FRAME_LIMIT = snapshotFrameLimit(
   EMAIL_UPDATE_LIMIT,
   EMAIL_STATE_VECTOR_LIMIT,

@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-// Prints SQL that adds a disabled policy row for every capability of the
-// catalogue that an Organisation lacks. Rows that exist stay unchanged, so
-// the SQL is safe to repeat.
-//
-// The Access read fails for an Organisation that lacks the policy row of any
-// catalogue capability (`access_control_read_unavailable`). A new Organisation
-// gets every row at activation. An Organisation that exists when a capability
-// is added to the catalogue needs this SQL on its regional database, before
-// or with the release that adds the capability.
-//
-//   node scripts/capability-policy-backfill-sql.mjs > backfill.sql
-//   pnpm --filter @kiji-kinetics/platform exec wrangler d1 execute <binding> --env <env> --file backfill.sql
 import { catalogueValues } from "./capability-policy-rows.mjs";
 
 const MIGRATION_ID = "capability-policy-catalogue-backfill";

@@ -2,14 +2,8 @@ import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { orderQueueMessages } from "./order-queue-messages";
 
-/** What staff read about the time of one order, on the list and on a ticket. */
 export type OrderTime = Readonly<{ label: string; late: boolean }>;
 
-/**
- * The wait of an order since the buyer placed it, or the time that the buyer
- * chose. An order that staff still make is late after `lateAfterMs`, or after
- * its chosen time.
- */
 export function orderTime(
   entry: OrderQueueEntry,
   now: number,
@@ -36,7 +30,6 @@ function waitLabel(waited: number): string {
   return hours < 24 ? words.hours(hours) : words.days(Math.floor(hours / 24));
 }
 
-/** A time of today stands alone; a time of another day has its date. */
 function chosenTime(at: number, now: number): string {
   const day = new Date(at);
   if (day.toDateString() === new Date(now).toDateString()) return clockTime(at);
@@ -47,7 +40,6 @@ function chosenTime(at: number, now: number): string {
   return `${date}, ${clockTime(at)}`;
 }
 
-/** "15:00", on the clock of this device, in the Portal's language. */
 export function clockTime(at: number): string {
   return new Date(at).toLocaleTimeString(portalLocale(), {
     hour: "2-digit",

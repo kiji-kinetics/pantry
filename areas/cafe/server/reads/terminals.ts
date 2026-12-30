@@ -20,7 +20,6 @@ import {
 
 const COUNTERS = 40;
 
-/** The card terminals of the counters, as the Terminals page shows them. */
 export const terminalsRead = defineRead({
   id: "terminals.read",
   title: { en: "Card terminals", ja: "決済端末" },
@@ -35,7 +34,6 @@ export const terminalsRead = defineRead({
   input: Type.Object({}, { additionalProperties: false }),
   subject: () => ({ type: "terminals", id: null }),
   view: Type.Object({
-    /** False: the shop has no commerce system, so it has no counter. */
     commerceSystem: Type.Boolean(),
     environment: orNull(oneOf(["development", "production"])),
     terminals: Type.Object(
@@ -60,7 +58,6 @@ export const terminalsRead = defineRead({
         COUNTERS,
       ),
     ),
-    /** Counters whose record Pantry cannot read; they exist. */
     unreadable: Type.Integer(),
     counterPlaces: Type.Object(
       boundedList(

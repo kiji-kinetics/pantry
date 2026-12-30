@@ -13,7 +13,6 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { qrCode } from "@kiji-kinetics/std/qr-code";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** Plan 103: the TV shows a release in its screen's languages. */
 export { localizeBoardContent } from "./board-languages";
 import type { MenuScreenPickup } from "@kiji-kinetics/control-api";
 import {
@@ -40,16 +39,8 @@ import "./board-fonts";
 import type { BoardContent } from "./board-languages";
 import "./board-view.css";
 
-/**
- * One menu board as a screen shows it (Plan 40B). The board's layout and
- * elements come from a release or a draft; prices and sold-out marks come
- * from the shop's live facts. The Portal's preview and the `/tv` player use
- * this one renderer, so a person sees what the screen shows.
- */
-
 export type { BoardContent };
 
-/** The board's own words, in the language of its texts (Plan 103). */
 const BOARD_WORDS = defineMessages({
   en: {
     soldOut: "Sold out",
@@ -75,7 +66,6 @@ function boardWords(content: BoardContent): (typeof BOARD_WORDS)["en"] {
   return BOARD_WORDS[content.language ?? "en"];
 }
 
-/** The smaller line of a second language, or nothing. */
 function secondLine(content: BoardContent, text: string | undefined): React.ReactNode {
   return text === undefined || content.second === undefined
     ? null
@@ -84,13 +74,10 @@ function secondLine(content: BoardContent, text: string | undefined): React.Reac
 
 export type BoardFactsView = Readonly<{
   facts: MenuScreenFacts | null;
-  /** False when the facts are a saved copy that the shop did not confirm now. */
   verified: boolean;
-  /** The order codes of a pickup board; null until the shop answers. */
   pickup?: MenuScreenPickup | null;
 }>;
 
-/** Codes that show how a pickup board looks in the Portal's preview. */
 export const SAMPLE_PICKUP: MenuScreenPickup = {
   observedAt: 0,
   preparing: ["F-062", "K-418", "B-205"],
@@ -99,19 +86,15 @@ export const SAMPLE_PICKUP: MenuScreenPickup = {
 
 export type BoardSize = Readonly<{ width: number; height: number }>;
 
-/** A free canvas plays on any screen; its width follows the screen's shape. */
 const CANVAS_ASPECT_LIMITS = { min: 0.4, max: 3 } as const;
 
-/** The board scaled to fit its container, which keeps the screen's shape. */
 export function ScaledBoard(props: Readonly<{
   content: BoardContent;
   facts: BoardFactsView;
   selectedElementId?: string | null;
   onSelectElement?: (elementId: string) => void;
   fill?: boolean;
-  /** A canvas board drawn for another screen shape, as that screen shows it. */
   previewShape?: MenuBoardScreenShape;
-  /** Drawn above the board in board units, for the canvas editor. */
   overlay?: (scale: number, size: BoardSize) => React.ReactNode;
 }>): React.ReactNode {
   const frame = React.useRef<HTMLDivElement>(null);
@@ -130,7 +113,6 @@ export function ScaledBoard(props: Readonly<{
     ref={frame}
     className={`menu-board-frame${fill ? " menu-board-frame-fill" : ""}`}
     style={{
-      // The frame around a letterboxed board takes the board's background.
       ...styleVariables(props.content.style),
       ...(fill ? {} : { aspectRatio: `${size.width} / ${size.height}` }),
     }}
@@ -145,11 +127,6 @@ export function ScaledBoard(props: Readonly<{
   </div>;
 }
 
-/**
- * The size that a board is drawn at. A fixed layout has its shape's size. A
- * free canvas on a screen takes the screen's shape at the design height, and
- * its constraints place the elements for that width.
- */
 function boardSize(
   layout: MenuBoardLayout,
   screen: BoardSize | null,
@@ -190,7 +167,6 @@ function BoardSurface(props: Readonly<{
   onSelectElement?: (elementId: string) => void;
   size: BoardSize;
   design: BoardSize;
-  /** False while the frame has no size, for example in a hidden view. */
   shown: boolean;
 }>): React.ReactNode {
   const { content } = props;
@@ -204,7 +180,6 @@ function BoardSurface(props: Readonly<{
   const shape = MENU_BOARD_LAYOUTS[content.layout];
   const entries = new Map<string, MenuScreenEntry>();
   for (const entry of props.facts.facts?.entries ?? []) entries.set(entry.menuEntryId, entry);
-  // Commerce shows no menu outside its hours.
   const notServing =
     props.facts.facts !== null && entries.size === 0 && content.layout !== "pickup_board";
   const context: RenderContext = {
@@ -218,7 +193,6 @@ function BoardSurface(props: Readonly<{
     onSelectElement: props.onSelectElement,
   };
   const variables = styleVariables(content.style);
-  // The board's own item row lets a design style its heading too.
   const itemRow = content.style?.itemRow;
   if (shape.canvas) return <div
     ref={surface}
@@ -263,7 +237,6 @@ function BoardSurface(props: Readonly<{
 
 type RenderContext = Readonly<{
   content: BoardContent;
-  /** Null when no facts are known: the board then shows no prices. */
   entries: ReadonlyMap<string, MenuScreenEntry> | null;
   notServing: boolean;
   verified: boolean;
@@ -273,11 +246,6 @@ type RenderContext = Readonly<{
   onSelectElement: ((elementId: string) => void) | undefined;
 }>;
 
-/**
- * What sets the text size of the lists, as one value. A place on the canvas
- * and a heading there take no room from a list. So a drag of an element and
- * each letter of a new title do not measure the lists again.
- */
 function listRoom(content: BoardContent, facts: MenuScreenFacts | null): string {
   const elements = content.elements.flatMap(({ placement, ...element }): unknown[] => {
     if (placement.frameId !== "canvas") return [[element, placement]];
@@ -292,10 +260,6 @@ function fitSurface(surface: React.RefObject<HTMLDivElement | null>, shown: bool
   if (shown && surface.current !== null) fitLists(surface.current);
 }
 
-/**
- * Measures the lists again when a font of the board arrives. A text shows in
- * a font of the device until then, and its letters have other widths.
- */
 function fitWithLoadedFonts(surface: React.RefObject<HTMLDivElement | null>, shown: boolean): () => void {
   const fonts = surface.current?.ownerDocument.fonts;
   if (!shown || fonts === undefined) return noCleanup;
@@ -328,11 +292,6 @@ function renderElement(context: RenderContext, element: MenuBoardElement): React
   </div>;
 }
 
-/**
- * The free canvas's elements in stacking order, each with its rect. An
- * element in a stack (Plan 40B phase 5, slice 8) takes its place from the
- * stack and sits just in front of it.
- */
 function canvasElements(
   elements: readonly MenuBoardElement[],
   design: BoardSize,
@@ -389,14 +348,8 @@ function renderCanvasElement(
   </div>;
 }
 
-/** The cells of one band of photos, and where its name stands. */
 type PhotoBand = Readonly<{ columns: number; rows: number; namesAtLeft: boolean }>;
 
-/**
- * The bands of photos on the free canvas. The bands with one item row share
- * a grid (`menuBoardBandGrid`), so that their photos have one size and line
- * up. A fixed layout leaves the cells to the CSS.
- */
 function photoBands(context: RenderContext, placed: readonly PlacedElement[]): ReadonlyMap<string, PhotoBand> {
   const rows = new Map<MenuBoardItemRow, { id: string; width: number; height: number; items: number }[]>();
   for (const { element, rect } of placed) {
@@ -482,21 +435,18 @@ function renderElementBody(context: RenderContext, element: MenuBoardElement, ba
         />;
     }
     case "stack":
-      // A stack shows nothing itself; its elements show in its place.
       return null;
     default:
       return element satisfies never;
   }
 }
 
-/** Where the board reads one library image; null when it cannot. */
 function imageAddress(content: BoardContent, mediaId: string): string | null {
   const own = content.images?.[mediaId];
   if (own !== undefined) return own;
   return content.mediaBase === undefined ? null : `${content.mediaBase}${encodeURIComponent(mediaId)}`;
 }
 
-/** The opacity and the corners of an image; an image with neither has no style. */
 function imageStyle(
   element: Readonly<{ opacity?: string; radius?: string }>,
 ): React.CSSProperties | undefined {
@@ -522,7 +472,6 @@ function renderPickupCodes(
 }
 
 function renderPickupCode(code: string, index: number): React.ReactNode {
-  // Two open orders can share a code, so the position keeps each key apart.
   return <li key={`${code}:${index}`}>{code}</li>;
 }
 
@@ -535,7 +484,6 @@ function renderSection(
   if (section === undefined) return <p className="menu-board-missing">{boardWords(context.content).sectionMissing}</p>;
   const row = itemRowOf(context, element);
   const items = shownItems(context.content, context.entries, section);
-  // The cells past the items of a band are empty, and they keep their room.
   const fillers = band === undefined ? 0 : Math.max(0, band.columns * band.rows - items.length);
   return <>
     <h2 className="menu-board-section-title">
@@ -556,7 +504,6 @@ function renderSection(
   </>;
 }
 
-/** The items of a section that the board shows, in menu order. */
 function shownItems(
   content: BoardContent,
   entries: ReadonlyMap<string, MenuScreenEntry> | null,
@@ -564,33 +511,21 @@ function shownItems(
 ): readonly MenuBoardReleaseItem[] {
   return section.itemIds.flatMap((itemId) => {
     const item = content.items.find((candidate) => candidate.itemId === itemId);
-    // With live facts, the board shows only the items on the published menu.
     if (item === undefined || (entries !== null && !entries.has(itemId))) return [];
     return [item];
   });
 }
 
-/** The item rows that show the product's photo when it has one. */
 const PHOTO_SHOWN_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([
   ...MENU_BOARD_ITEM_ROWS.filter(isMenuBoardPhotoRow), "tiles", "thumbnail",
 ]);
 
-/** The item rows that show an item's description under its name. */
 const DESCRIBED_ROWS: ReadonlySet<MenuBoardItemRow> = new Set([
   "stacked", "tiles", "catalogue", "gallery", "thumbnail", "round", "compact",
 ]);
 
-/** The item rows that set the name and notes beside the price. */
 const COPY_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["stacked", "tiles", "thumbnail", "compact"]);
 
-/**
- * One instance of the item-row component (Plan 40B phase 5). Every variant
- * shows the same facts: the name, the live price or deal, and the sold-out
- * mark. Most rows also show the description. A tile and a thumbnail show
- * the product's photo when it has one; a photo row always keeps a photo's
- * place, so that the cards of a band line up. A round photo sits in a
- * square frame, so that it stays a circle in a cell of any shape.
- */
 function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoardReleaseItem): React.ReactNode {
   const entry = context.entries?.get(item.itemId);
   const soldOut = entry?.availability === "unavailable";
@@ -631,7 +566,6 @@ function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoa
   </li>;
 }
 
-/** An empty cell of a band of photos, with the room of a photo and a label. */
 function renderFiller(row: MenuBoardItemRow, _value: unknown, index: number): React.ReactNode {
   const photo = <span className="menu-board-photo menu-board-photo-empty" />;
   return <li key={`filler:${index}`} className="menu-board-item" data-row={row} data-filler="true" aria-hidden="true">
@@ -643,11 +577,6 @@ function renderFiller(row: MenuBoardItemRow, _value: unknown, index: number): Re
   </li>;
 }
 
-/**
- * A product in a row, a tile or a big price (Plan 40B, the Products
- * panel). The row and the tile are one instance of the item-row component;
- * every look shows the live price and the sold-out mark.
- */
 function renderProduct(context: RenderContext, itemId: string, look: "row" | "tile" | "price"): React.ReactNode {
   const item = context.content.items.find((candidate) => candidate.itemId === itemId);
   const entry = context.entries?.get(itemId);
@@ -704,10 +633,6 @@ function renderFeatured(context: RenderContext, itemId: string, label: string, n
   </div>;
 }
 
-/**
- * A product's photo, from the shop's address. A photo with no alt text
- * takes the item's name.
- */
 function renderPhoto(photo: MenuScreenPhoto, name: string): React.ReactNode {
   return <img
     className="menu-board-photo"
@@ -719,10 +644,6 @@ function renderPhoto(photo: MenuScreenPhoto, name: string): React.ReactNode {
   />;
 }
 
-/**
- * An item's live price. A deal (Plan 40B phase 4) shows the earlier price
- * struck through before the new one.
- */
 function renderPrice(context: RenderContext, entry: MenuScreenEntry): React.ReactNode {
   const verified = context.verified ? undefined : "false";
   if (entry.compareAtPrice === undefined || entry.compareAtPrice === null)
@@ -733,10 +654,6 @@ function renderPrice(context: RenderContext, entry: MenuScreenEntry): React.Reac
   </span>;
 }
 
-/**
- * The order page's QR code, drawn as SVG cells. A board names it in the
- * language of its texts; a Portal page names it in the person's language.
- */
 export function OrderQr(props: Readonly<{ url: string; language: Language }>): React.ReactNode {
   const cells = React.useMemo(qrCode.bind(null, props.url, "M"), [props.url]);
   return <svg
@@ -765,10 +682,6 @@ export function money(price: Readonly<{ amountMinor: number; currency: string }>
   return formatMoneyMinorEnglish(price.amountMinor, price.currency);
 }
 
-/**
- * A draft board's content for the Portal's preview: the board's elements
- * and the menu draft's copy, as a release would freeze them.
- */
 export function draftBoardContent(
   board: Readonly<{ title: string; layout: MenuBoardLayout; style?: MenuBoardStyle; elements: readonly MenuBoardElement[] }>,
   menu: MenuDraftSnapshot,
@@ -795,7 +708,6 @@ export function draftBoardContent(
   };
 }
 
-/** The families of `board-view.css`, which names the fonts of each. */
 const FONT_STACKS: Readonly<Record<MenuBoardFontFamily, string>> = {
   serif: "var(--board-serif)",
   sans: "var(--board-sans)",
@@ -803,15 +715,8 @@ const FONT_STACKS: Readonly<Record<MenuBoardFontFamily, string>> = {
   mono: "var(--board-mono)",
 };
 
-/** The type scale's steps that the board's CSS reads, below and above the body. */
 const TYPE_STEPS = [-1, 0, 1, 2, 3, 4, 5, 6, 7] as const;
 
-/**
- * The CSS variables of a board's style tokens. Each board gets its colours
- * here, also a board with no colour token (the default look): the muted text
- * and the rules derive from the text and background colours. So the CSS
- * holds no second copy of a colour.
- */
 function styleVariables(style: MenuBoardStyle = {}): React.CSSProperties {
   const variables: Record<string, string> = {};
   const defaults = MENU_BOARD_DEFAULT_STYLE;
@@ -839,11 +744,6 @@ function styleVariables(style: MenuBoardStyle = {}): React.CSSProperties {
   return variables as React.CSSProperties;
 }
 
-/**
- * The four colours that a board shows. A card colour that is not set
- * derives from the text and background colours once any colour is set, so
- * cards stay close to the background that a person chose.
- */
 export function boardColors(style: MenuBoardStyle): Readonly<{
   background: string;
   surface: string;
@@ -862,7 +762,6 @@ export function boardColors(style: MenuBoardStyle): Readonly<{
   };
 }
 
-/** `first` mixed into `second` by `amount` (0 to 1), as #rrggbb. */
 function mix(first: string, second: string, amount: number): string {
   const channel = (color: string, offset: number): number => Number.parseInt(color.slice(offset, offset + 2), 16);
   let result = "#";

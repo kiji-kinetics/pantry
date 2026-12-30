@@ -19,22 +19,8 @@ import type { PrepareTurnContextError } from "@kiji-kinetics/agent/context/turn-
 import type { ConversationDocument } from "./conversation";
 import { readAdmittedChatInput } from "./turn-access";
 
-/**
- * A public page that a Portal chat read with `read_documentation`, named by
- * its address and the digest of its text. The chat's prompt carries the text.
- */
 export type ChatDocumentRead = Pick<ConversationDocument, "url" | "sha256">;
 
-/**
- * Admits the chat's input to the turn's context. The message and the pages
- * that the chat read reach the model in the turn's objective, so their items
- * add no text to the model context: each one only records its observation in
- * the Session before inference.
- *
- * A person outside the Organisation wrote each page, so its item has the
- * message's label with the writer `outside` (Plan 89). An effect with a
- * consequence later in the Session then asks the person who asked.
- */
 export async function admitChatInput(
   db: OrganisationDatabase,
   authority: RequestAuthority,
@@ -50,8 +36,6 @@ export async function admitChatInput(
       : null;
   if (admitted !== null && admitted.sessionId !== context.sessionId)
     throw new Error("chat_input_evidence_unavailable");
-  // Only a Portal chat reads documentation, and its turn always has an
-  // admitted input. A page with no label must not reach a model.
   if (admitted === null && documents.length > 0)
     throw new Error("chat_document_evidence_unavailable");
   const scope =
@@ -98,10 +82,6 @@ export async function admitChatInput(
   };
 }
 
-/**
- * The source of a page names its origin and the digest of its address, never
- * the address itself, because a query string can carry a secret.
- */
 async function documentSource(
   caseId: string,
   url: string,

@@ -19,20 +19,6 @@ import {
 } from "../../simulation/job-commands";
 import { respondSavedKitchenRecord } from "./kitchen-scenarios";
 
-/**
- * Plan 107 (Phase 4): the server MuJoCo jobs of the Kitchen simulation.
- *
- * GET  /v1/control/organisations/:id/kitchen/simulation-jobs
- * POST /v1/control/organisations/:id/kitchen/simulation-jobs
- * GET  /v1/control/organisations/:id/kitchen/simulation-jobs/:jobId
- * POST /v1/control/organisations/:id/kitchen/simulation-jobs/:jobId/cancel
- * POST /v1/control/organisations/:id/kitchen/simulation-jobs/:jobId/save
- * GET  /v1/control/organisations/:id/kitchen/simulation-jobs/:jobId/recording
- * GET  /v1/control/organisations/:id/kitchen/simulation-jobs/:jobId/artifacts/:digest
- *
- * Every member reads a job and its recording; an operator, an administrator
- * or an owner starts and cancels one and saves its run.
- */
 type KitchenSimulationJobRoute = Readonly<{
   kind: "kitchenSimulationJobs";
   organisationIdRaw: string;
@@ -67,7 +53,6 @@ export function matchKitchenSimulationJobRoute(
   });
 }
 
-/** The status of each refusal: a limit is 429, an absent record is 404. */
 function statusOf(code: SimulationJobError["code"]): number {
   switch (code) {
     case "simulation_job_running":
@@ -219,7 +204,6 @@ export async function handleKitchenSimulationJobRoute(
   });
   if (artifact === null)
     return controlError("simulation_recording_missing", 404);
-  // An artifact is text that its digest names: a recording pack or a checkpoint.
   return controlJson({
     ok: true,
     digest: target.digest,

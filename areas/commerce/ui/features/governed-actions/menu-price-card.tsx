@@ -28,10 +28,6 @@ function PriceSide(input: {
   );
 }
 
-/**
- * The change card's body: the item, and the price that the boards show now
- * and after the approval, side by side.
- */
 export function MenuPriceChangeDetails(input: {
   readonly details: MenuPriceDetails;
 }): React.JSX.Element {

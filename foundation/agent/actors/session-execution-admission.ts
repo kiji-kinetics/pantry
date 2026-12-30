@@ -23,7 +23,6 @@ import {
 } from "../workspace-revision-store";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/** A receipt check whose statement also read the placement fence. */
 export type FencedWorkspaceReceiptCheck = {
   readonly receipt: WorkspaceRevisionReceipt;
   readonly verified: Result<
@@ -32,7 +31,6 @@ export type FencedWorkspaceReceiptCheck = {
   >;
 };
 
-/** The earlier check's result when it decided this same receipt. */
 export function reusableWorkspaceReceiptCheck(
   check: FencedWorkspaceReceiptCheck | null,
   receipt: WorkspaceRevisionReceipt,
@@ -82,17 +80,9 @@ export class SessionExecutionAdmission {
   async isActive(): Promise<boolean> {
     if (!this.isLocallyOpen()) return false;
     const active = await this.scope.isActive();
-    // Export can close local admission while the authoritative read is pending.
     return active && this.isLocallyOpen();
   }
 
-  /**
-   * Read the placement fence together with a workspace receipt. The receipt
-   * statement matches the same active placement row as the fence statement,
-   * so one round trip answers both. The check is null when the statement did
-   * not decide the receipt. The caller then checks the receipt where it needs
-   * it.
-   */
   async isActiveWithWorkspaceReceipt(
     receipt: WorkspaceRevisionReceipt,
   ): Promise<{
@@ -105,23 +95,19 @@ export class SessionExecutionAdmission {
       this.scope.organisationId,
       receipt,
     );
-    // Export can close local admission while the authoritative read is pending.
     if (!this.isLocallyOpen()) return { active: false, check: null };
     if (verified.ok) return { active: true, check: { receipt, verified } };
     switch (verified.error.code) {
       case "workspace_revision_receipt_missing":
       case "workspace_revision_receipt_conflict":
-        // The statement matched the active placement row. The receipt is wrong.
         return { active: true, check: { receipt, verified } };
       case "organisation_placement_conflict":
         return { active: false, check: null };
       default:
-        // The statement did not run. The fence is read by itself.
         return { active: await this.isActive(), check: null };
     }
   }
 
-  /** Throw when the turn of the lease is no longer active. */
   async requireTurn(lease: HarnessTurnLease): Promise<void> {
     if (!(await this.isTurnActive(lease)))
       throw new Error("session_execution_authority_inactive");
@@ -190,11 +176,6 @@ export class SessionExecutionAdmission {
     );
   }
 
-  /**
-   * Whether this Session still admits work locally. It reads no placement
-   * fence. Use it alone only where a fence read precedes it and nothing has
-   * been waited for since.
-   */
   isLocallyOpen(): boolean {
     return canAdmitSessionWork(this.storage.sql, {
       requestingOrganisationId: this.scope.organisationId,
@@ -255,7 +236,6 @@ function admittedSessionCodeMode(
         executeTool: admittedHarnessOperation(authority, codeMode.executeTool),
         claimedCapabilities: codeMode.claimedCapabilities,
         callSummary: codeMode.callSummary,
-        // The same Session admission fences a replayed result and a new call.
         authorizeSources: admittedHarnessOperation(
           authority,
           codeMode.authorizeSources,
@@ -358,11 +338,6 @@ async function requireHarnessExecution(
   }
 }
 
-/**
- * Reading a model key has no effect. One admission check after the read covers
- * the release: the key leaves only when the turn was still admitted after it
- * was read.
- */
 async function releaseModelKeyUnderAdmission(
   authority: HarnessExecutionAuthority,
   resolveModelApiKey: () => Promise<string>,

@@ -1,19 +1,3 @@
-// The stock of a café through the gate (FND-12): a delivery, a count and an
-// adjustment are operations, and the Stock page and the chat agent are two
-// of their callers.
-//
-// An operator books a flour delivery on the page. The same slip a second
-// time adds nothing. An administrator then tells the agent what she counted
-// and what tore open. The agent names the item and the lot by its code, with
-// no revision and no second read. It gets a card with the quantity before
-// and after, and the shop keeps its stock until she allows it. Between a card
-// and its answer, the operator takes two bags out on the page: the card then
-// shows the new quantities, and she answers again. A viewer changes nothing.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code finds the position and the lot, makes the card, asks the person and
-// runs the change in the commerce engine of the test.
-// The artifact is `output/operations/stock.json`.
 import { expect, it } from "vitest";
 import {
   newConversationId,
@@ -68,7 +52,6 @@ it(
 
     const flour = await flourOfTheCafe();
     const place = { inventoryItemId: flour.itemId, locationId: null };
-    /** What the Stock page shows of the flour. */
     const shelf = async (
       person: Member = operator,
     ): Promise<InventoryReceiptContext> =>
@@ -99,9 +82,6 @@ it(
       expiry: "required",
     });
 
-    // 1. The page. The operator books 5 of flour as lot MILL-1. A delivery
-    //    with no expiry is refused, a viewer is refused, and the same slip a
-    //    second time adds nothing.
     const delivery = {
       ...place,
       quantity: "5",
@@ -148,8 +128,6 @@ it(
       said: { en: expect.stringMatching(/^The delivery is in stock\./u) },
     });
     expect(await lotOf("MILL-1")).toBe(5);
-    // The same request again gets the first answer, and the same slip in a
-    // new request is refused: the shop has the delivery one time.
     const again = await operate(
       fixture,
       operator,
@@ -169,10 +147,6 @@ it(
     expect(await onHand()).toBe(first + 5);
     results.page = { received: received.body, sameSlip: sameSlip.body };
 
-    // 2. The chat agent. The administrator counted 4 in lot MILL-1. A wrong
-    //    lot code gets words that the agent can act on. The right code gets a
-    //    card with the quantity of the lot before and after, and the shop
-    //    keeps its stock until she allows it.
     const chat = newConversationId();
     await createConversation(admin, chat, fixture.route);
     const count = {
@@ -204,7 +178,6 @@ it(
       ],
     });
     expect(await lotOf("MILL-1")).toBe(5);
-    // The card is for the person who asked.
     expect(
       (await decideOperation(fixture, operator, countCard, "allow")).status,
     ).toBe(404);
@@ -219,10 +192,6 @@ it(
     expect(await lotOf("MILL-1")).toBe(4);
     results.count = { card: countCard, answer: counted.body };
 
-    // 3. A bag tore open. The agent asks to take 1 out as waste. Before the
-    //    answer, the operator takes 2 out on the page. The allow then runs
-    //    nothing: the card gets the quantities of now, and the administrator
-    //    answers the new card.
     const waste = {
       ...place,
       lotCode: "MILL-1",
@@ -271,8 +240,6 @@ it(
     expect(await lotOf("MILL-1")).toBe(1);
     results.waste = { card: wasteCard, newCard, answer: wasted.body };
 
-    // 4. The page of a person who looked before that change: its count names
-    //    the stock that the person saw, and it is refused.
     const lateCount = await operate(fixture, operator, "stock.count", {
       ...count,
       lotCode: "MILL-1",
@@ -286,8 +253,6 @@ it(
     });
     expect(await lotOf("MILL-1")).toBe(1);
 
-    // 5. The agent reads what the shop has now: one read gives the unit, the
-    //    lots and their codes, which the next change needs.
     await model.turn(fixture, admin, chat, "How much flour is left?", [
       model.find("inventory_read"),
       model.call("inventory_read", { show: "supplies", search: null }),
@@ -312,8 +277,6 @@ it(
       expect.objectContaining({ code: "MILL-1", remaining: "1 g" }),
     );
 
-    // The history of the flour tells each change one time: the receipt of
-    // the shop for the same change is no second entry.
     await model.turn(fixture, admin, chat, "What changed in the flour?", [
       model.find("activity_read"),
       model.call("activity_read", {
@@ -339,8 +302,6 @@ it(
       ["page", "stock.receive"],
     ]);
 
-    // 6. One line of the activity for each step, whoever asked. A step that
-    //    the shop refused has a line that says so.
     expect(await onHand()).toBe(first + 1);
     expect(await waitingOperations(fixture, admin)).toEqual([]);
     const lines = {
@@ -379,7 +340,6 @@ it(
   },
 );
 
-/** The flour of the demo café: an ingredient that the shop keeps in lots. */
 async function flourOfTheCafe(): Promise<
   Readonly<{ itemId: string; positionId: string }>
 > {

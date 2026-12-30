@@ -5,7 +5,6 @@ import {
 import { logoPath } from "@kiji-kinetics/control/portal/control-paths";
 import type { LogoActions } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 
-/** The control API calls behind the Logos dialog. */
 export const ORGANISATION_LOGO_ACTIONS: LogoActions = {
   set: setLogo,
   remove: removeLogo,

@@ -1,5 +1,3 @@
-/* Consent card for a permission request. Colors come from the portal theme
-   tokens, so the light and dark appearances both follow the active theme. */
 .permission-request {
   width: min(100%, 400px);
   min-width: 0;
@@ -16,9 +14,6 @@
   margin: 0;
 }
 
-/* The head, the right-hand list and the decision are siblings. A stacked
-   card puts them in one narrow column; the split layout below puts the list
-   in a second column. */
 .permission-request-head {
   display: grid;
   gap: 14px;
@@ -37,7 +32,6 @@
   padding: 14px 20px 20px;
 }
 
-/* The person who decides. A chip, as on a provider's consent page. */
 .permission-request-chip {
   display: inline-flex;
   align-items: center;
@@ -91,9 +85,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   color: var(--ink-2);
 }
 
-/* Every permission shows; nothing folds or scrolls inside the card. The
-   inline card and the compact sheet frame the list, with a hairline between
-   rows. The split card's list has no frame (see below). */
 .permission-request:is([data-layout="stacked"], [data-layout="compact"])
   .permission-request-list {
   padding-inline: 16px;
@@ -101,8 +92,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
-/* The header: who asks, the arrows, and the workspace that it asks, as two
-   tiles centred over the question. */
 .permission-request-parties {
   display: flex;
   align-items: center;
@@ -134,7 +123,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   object-fit: cover;
 }
 
-/* The bare cat mark sits inside the tile; its cream icon fills the tile. */
 .permission-request-avatar > .pantry-mark-on-light {
   width: 64%;
   height: 64%;
@@ -328,7 +316,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   gap: 10px;
 }
 
-/* Each tone and state sets these properties. The rule below them reads them. */
 .permission-request-button {
   --permission-request-button-height: 42px;
   --permission-request-button-text: 14px;
@@ -350,8 +337,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   --permission-request-button-ring: none;
 }
 
-/* While the other button is busy, this one waits: a quiet secondary keeps
-   its outline and a readable label; the primary fades. */
 .permission-request-button[data-tone="secondary"][aria-disabled="true"]:not(
     [aria-busy="true"]
   ) {
@@ -364,10 +349,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   --permission-request-button-opacity: 0.6;
 }
 
-/* A host page can style every button in it, such as
-   `.access35-page button:hover:not(:disabled)`, and the dialog sits inside
-   that page. These selectors outrank such rules in every state, so a busy
-   Allow keeps its fill under the pointer. Only the inset ring draws an edge. */
 .permission-request
   .permission-request-actions
   button:not(:where(.pantry-select-trigger)).permission-request-button[data-tone] {
@@ -422,9 +403,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   color: inherit;
 }
 
-/* Split layout: a wide modal card. The question, the account and the
-   decision are centred on the left; the permissions are on the right. It
-   collapses to the stacked order on a narrow window. */
 .permission-request[data-layout="split"] {
   position: relative;
   width: min(860px, calc(100vw - 32px));
@@ -458,7 +436,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   font-size: 13px;
 }
 
-/* The list sits on the card's own colour, with a hairline between rows. */
 .permission-request[data-layout="split"] .permission-request-aside {
   padding-block: 4px;
 }
@@ -490,8 +467,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
     padding: 20px 32px 32px;
   }
 
-  /* The list starts under the Minimize and Close buttons and grows with its
-     items; a longer list makes the card taller. */
   .permission-request[data-layout="split"] .permission-request-aside {
     grid-area: aside;
     padding: 64px 32px 28px;
@@ -499,8 +474,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   }
 }
 
-/* Compact layout: a short request as a centred sheet over the page, with
-   the two tiles, the points in a framed list and full-width actions. */
 .permission-request[data-layout="compact"] {
   position: relative;
   width: min(440px, calc(100vw - 32px));
@@ -510,8 +483,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
     var(--shadow-card);
 }
 
-/* A page's own button rules (the Access page's pill buttons) must not reach
-   the close button of a prompt that the page opens. */
 .permission-request-dialog button:not(:where(.pantry-select-trigger)).permission-request-close {
   position: absolute;
   inset-block-start: 14px;
@@ -541,8 +512,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   outline-offset: 2px;
 }
 
-/* Minimize sits beside the close button and turns the prompt into a toast
-   at the bottom right (see useMinimizablePrompt). */
 .permission-request-dialog
   button:not(:where(.pantry-select-trigger)).permission-request-minimize {
   position: absolute;
@@ -574,8 +543,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   outline-offset: 2px;
 }
 
-/* While a toast grows back into the modal, the morph draws the card; the
-   dialog skips its own entry and only the backdrop fades in. */
 .permission-request-dialog[data-morphing] {
   transition: none;
 }
@@ -624,8 +591,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   --permission-request-button-text: 15px;
 }
 
-/* Result: the short card after a decision. The content is centred, so it
-   stays in place while the card shrinks or grows around it. */
 .permission-request[data-layout="result"] {
   position: relative;
   display: grid;
@@ -688,7 +653,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   --permission-request-button-text: 15px;
 }
 
-/* Consent points in the right-hand list take the list's surface. */
 .permission-request-aside .connect-consent-points {
   gap: 14px;
   margin: 0;
@@ -697,14 +661,9 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   background: transparent;
 }
 
-/* Every authorization screen is a modal card over the dimmed page. The dialog
-   is as large as its card, so it stays centred while the card resizes, and
-   it scrolls when the card is taller than the window. */
 .permission-request-dialog {
   width: fit-content;
   max-width: calc(100vw - 32px);
-  /* A modal dialog is fixed to all four edges; fit-content keeps it as tall
-     as its card. */
   height: fit-content;
   max-height: calc(100dvh - 32px);
   padding: 0;
@@ -714,8 +673,6 @@ button:not(:where(.pantry-select-trigger)).permission-request-chip:hover {
   color: var(--ink);
   overflow-y: auto;
   overscroll-behavior: var(--portal-contained-overscroll, contain);
-  /* The page still scrolls when the opened list is taller than the window,
-     without a scroll bar beside the card. */
   scrollbar-width: none;
 }
 
@@ -744,9 +701,6 @@ body:has(.permission-request-dialog[open]) {
   overflow: hidden;
 }
 
-/* The screen enters and leaves like every modal (dialog.css). A sign-in
-   screen that stands in for a sheet (data-stands-in) shows on that sheet's
-   backdrop and grows from the sheet instead of entering. */
 .permission-request-dialog[data-stands-in]::backdrop {
   background: transparent;
   backdrop-filter: none;
@@ -778,8 +732,6 @@ body:has(.permission-request-dialog[open]) {
     scale: 0.97;
   }
 
-  /* A change of view, such as the question to the result, resizes the card
-     from its old size; the script sets both sizes. */
   .permission-request[data-resizing] {
     transition:
       width var(--motion-glide),
@@ -859,8 +811,6 @@ body:has(.permission-request-dialog[open]) {
   }
 }
 
-/* On a very narrow phone the centred tiles would reach Minimize and Close,
-   so the head starts under them. */
 @media (max-width: 359px) {
   .permission-request-dialog
     .permission-request[data-layout]

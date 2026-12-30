@@ -2,15 +2,10 @@ import type { ModelContextBundle } from "../context/assembly";
 
 const ENCODER = new TextEncoder();
 
-/**
- * Shown whenever accepted Memory was withheld: by a size limit, by a failed or
- * late read, or by this prompt's own byte budget. It names no Memory.
- */
 export const MEMORY_LIMITATION_NOTICE =
   "Some accepted organizational memory could not be loaded for this request. " +
   "Establish any fact it might cover from current records, or ask for review, before acting on it.";
 
-/** The heading of the accepted Memory that a turn is shown. */
 export const MEMORY_HEADING =
   "Accepted organizational memory (reviewed facts and preferences):";
 
@@ -18,9 +13,7 @@ type MemoryRef = Readonly<{ memoryId: string; revision: number }>;
 
 type RenderedModelContext = Readonly<{
   text: string;
-  /** The Memory revisions that reached the prompt. */
   memory: readonly MemoryRef[];
-  /** Whether this prompt's byte budget withheld an admitted Memory revision. */
   memoryOmittedForBytes: boolean;
 }>;
 
@@ -32,13 +25,6 @@ export function modelContextPrompt(
   return renderModelContext(context, instruction, maxEncodedBytes).text;
 }
 
-/**
- * Renders accepted Memory first, then ranked evidence, then the request. The
- * request and the limitation notice always render; Memory and evidence are
- * added only while the encoded prompt stays within `maxEncodedBytes`. With
- * `memoryReferences`, each Memory line names the reference by which a mail
- * reply cites it as a source.
- */
 export function renderModelContext(
   context: ModelContextBundle,
   instruction: string,
@@ -62,8 +48,6 @@ export function renderModelContext(
       options.memoryReferences === true
         ? `- [memory:${item.provenance.memoryId}] ${item.boundedExcerpt}`
         : `- ${item.boundedExcerpt}`;
-    // Reserve the notice while fitting, so omitting a later revision can
-    // never push out one already shown.
     if (memoryOmittedForBytes || !fits([...memory, line], true, [])) {
       memoryOmittedForBytes = true;
       continue;
@@ -83,7 +67,6 @@ export function renderModelContext(
     if (!fits(memory, limited, [...excerpts, excerpt])) break;
     excerpts.push(excerpt);
   }
-  // Preserve the current instruction verbatim; context is optional, ranked evidence.
   return {
     text: composePrompt(memory, limited, excerpts, instruction),
     memory: rendered,

@@ -1,15 +1,3 @@
-// Plan 76 phase 8, slice 1: gift cards and store credit, with Commerce's
-// own KOMOJU card payments on a fake that only answers and records calls
-// (`fake-komoju.ts`). Staff issue gift cards with codes their own system
-// makes. A card pays a whole order with no payment provider, or part of one
-// while KOMOJU charges only the rest. An empty card is refused, and a card
-// held by an abandoned checkout comes back when that quote lapses. A
-// cancelled order returns the card's part to the card and refunds only the
-// rest on KOMOJU. Staff refund a card payment as store credit with no KOMOJU
-// refund, and the customer spends it after signing in. The unused balance
-// at a base date matches the cards and credit, and no stored byte holds a
-// gift card code. Set GIFT_CARD_ARTIFACT_DIR to keep the evidence; it
-// repeats byte for byte.
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -65,8 +53,6 @@ it(
       await staff.createTea();
       await linkKomoju(backend);
 
-      // 1. Staff issue a ¥5,000 card. A buyer reads its balance with the
-      //    code typed in lower case and without hyphens.
       const spring = generateGiftCardCode();
       expect(
         (await staff.issueGiftCard("gift_spring", spring, 5_000)).outcome,
@@ -79,8 +65,6 @@ it(
         status: "active",
       });
 
-      // 2. Ana's tea costs less than the card holds: nothing is due, no
-      //    payment session opens, and KOMOJU sees no payment.
       ana.giftCardCodes = [spring];
       const anaCheckout = await ana.quote([SMALL]);
       const anaTotal = anaCheckout.quote.totals.total.amountMinor;
@@ -115,8 +99,6 @@ it(
         jpy(afterAna),
       );
 
-      // 3. Ben's order costs more than is left: the card pays what is left,
-      //    and KOMOJU charges only the rest.
       const ben = await Buyer.start(backend.buyer, "gift_ben");
       ben.giftCardCodes = [spring];
       const benCheckout = await ben.quote([{ ...LARGE, quantity: 3 }]);
@@ -135,7 +117,6 @@ it(
         jpy(0),
       );
 
-      // 4. Cai enters the empty card and an unknown code: both are refused.
       const cai = await Buyer.start(backend.buyer, "gift_cai");
       cai.giftCardCodes = [spring];
       expect(await cai.tryQuote([SMALL])).toMatchObject({
@@ -148,9 +129,6 @@ it(
         error: { field: "checkout.storedValue.giftCard" },
       });
 
-      // 5. A ¥3,000 card: Dee's quote holds all of it and she leaves. Eve
-      //    cannot use the card until Dee's quote lapses and the alarm
-      //    gives it back.
       const summer = generateGiftCardCode();
       expect(
         (
@@ -181,8 +159,6 @@ it(
         jpy(3_000 - eveCheckout.quote.totals.total.amountMinor),
       );
 
-      // 6. Staff cancel Ben's order. KOMOJU refunds only what it charged;
-      //    the card's part returns to the card.
       expect((await staff.cancel(benPaid.orderId, benDue)).outcome).toBe(
         "applied",
       );
@@ -196,7 +172,6 @@ it(
         "refunded",
         "refunded",
       ]);
-      // Ben sees the card refund; the gift card part is back on the card.
       expect(
         await required(
           backend.buyer.readOrder(
@@ -211,9 +186,6 @@ it(
         refund: { state: "refunded", amount: jpy(benDue) },
       });
 
-      // 7. Fay pays by card as a guest. Staff refund her order as store
-      //    credit: KOMOJU refunds nothing. Fay signs in and spends the
-      //    credit; the card pays what the credit does not cover.
       const fay = await Buyer.start(backend.buyer, "fay");
       const fayCheckout = await fay.quote([{ ...LARGE, quantity: 2 }]);
       const fayPaid = await payWithKomoju(backend, komoju, fay, fayCheckout);
@@ -245,9 +217,6 @@ it(
         fayAgain.quote.totals.total.amountMinor - credit.amount,
       );
 
-      // 8. The unused balance at a base date, as Japan's Payment Services
-      //    Act asks: the cards' balances and no credit left. After the
-      //    summer card expires it no longer counts.
       const springLeft = (await balanceOf(backend.buyer, ana, spring)).balance;
       const summerLeft = (await balanceOf(backend.buyer, ana, summer)).balance;
       const atBase = await required(
@@ -269,7 +238,6 @@ it(
       );
       expect(afterSummer.currencies[0]?.giftCards).toEqual(springLeft);
 
-      // 9. No stored byte holds a gift card code, in any form.
       const files = readdirSync(dirname(backend.databasePath)).map((name) =>
         readFileSync(join(dirname(backend.databasePath), name)),
       );
@@ -277,8 +245,6 @@ it(
         for (const form of [code, code.replaceAll("-", "")])
           expect(files.some((bytes) => bytes.includes(form))).toBe(false);
 
-      // 10. The event feed shows each card and each order that stored
-      //     value placed.
       const kinds = await eventKinds(backend.admin);
       const accounts = await required(
         backend.admin.listStoredValueAccounts(merchantId),
@@ -362,7 +328,6 @@ class GiftDesk extends StaffDesk {
       .map((payment) => payment.lifecycle.state);
   }
 
-  /** Cancels an order through the payment that KOMOJU took. */
   async cancel(
     orderId: string,
     cardMinor: number,
@@ -397,7 +362,6 @@ class GiftDesk extends StaffDesk {
     );
   }
 
-  /** Refunds an order's one line, with its tax, as store credit. */
   async refundLineToStoreCredit(orderId: string) {
     const resources = await this.snapshot();
     const order = resources.orders.find((item) => item.id === orderId);
@@ -452,8 +416,6 @@ async function linkKomoju(backend: Backend): Promise<void> {
   expect(linked.status).toBe(200);
 }
 
-// The buyer opens a payment session, pays by card in KOMOJU's fields, and
-// comes back to the shop, which reads the payment from KOMOJU.
 async function payWithKomoju(
   backend: Backend,
   komoju: FakeKomoju,
@@ -509,7 +471,6 @@ async function payWithKomoju(
   };
 }
 
-/** The refunds that KOMOJU made of one payment. */
 function refundsOf(
   komoju: FakeKomoju,
   paymentId: string,

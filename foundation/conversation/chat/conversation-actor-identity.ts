@@ -4,7 +4,6 @@ import { deriveStableCaseId } from "@kiji-kinetics/kernel/case-identity";
 import type { CaseId } from "@kiji-kinetics/kernel/ids";
 import type { ConversationScope } from "./store";
 
-// Persist this address once so representation changes preserve durable history.
 export function initialConversationCaseIdentity(
   scope: ConversationScope,
   conversationId: ConversationId,
@@ -24,7 +23,6 @@ export function parseConversationActorIdentity(
   return raw;
 }
 
-// A chat presents one Case, named by its persisted address.
 export async function conversationCaseId(
   actorIdentity: string,
 ): Promise<CaseId> {

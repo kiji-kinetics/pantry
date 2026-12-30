@@ -42,12 +42,6 @@ import {
 } from "@kiji-kinetics/control/portal/operation-client";
 import { BAKES_MESSAGES } from "./bakes-messages";
 
-/**
- * The Bakes page's calls to the Platform (Plan 24 S1). The read is for
- * `useLatestRead`, and each write for `useMutation`; a refused write fails
- * with the Platform's reason.
- */
-
 export async function readBakes(
   organisationId: string,
   signal: AbortSignal,
@@ -57,11 +51,6 @@ export async function readBakes(
   );
 }
 
-/**
- * The recipe that makes each product, by the inventory item of the product:
- * the active recipe whose stocked output is that item. The Today tab links a
- * bake to the card of its recipe. It is one read when the page opens.
- */
 export async function readBakeRecipes(
   organisationId: string,
   signal: AbortSignal,
@@ -77,15 +66,10 @@ export async function readBakeRecipes(
   );
 }
 
-/**
- * The shop's time zone, for the reads of Plan 106: the browser's, as the
- * person who reads the page stands in the shop.
- */
 export function shopTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-/** Plan 106: the sell-outs of the last days, in the shop's time zone. */
 export async function readSellOuts(
   organisationId: string,
   days: number,
@@ -103,7 +87,6 @@ export async function readSellOuts(
   );
 }
 
-/** Plan 106 phase 2: the bake plan of tomorrow, in the shop's time zone. */
 export async function readBakePlan(
   organisationId: string,
   timeZone: string,
@@ -118,7 +101,6 @@ export async function readBakePlan(
   );
 }
 
-/** An admin or the owner accepts a suggested level of one weekday. */
 export async function acceptBakePlan(
   organisationId: string,
   input: BakePlanAcceptInput,
@@ -132,7 +114,6 @@ export async function acceptBakePlan(
   );
 }
 
-/** Keep: the suggestion stays away for 4 more weeks of sales. */
 export async function dismissBakePlan(
   organisationId: string,
   input: BakePlanDismissInput,
@@ -146,15 +127,6 @@ export async function dismissBakePlan(
   );
 }
 
-/**
- * D12: a price step for a product at its limit. It changes the price of the
- * menu item through its operation (FND-12), and then records the step for
- * the paid-off line. The press of an owner or an admin is the decision, so
- * the price is live after it. For a person below that role the answer is
- * `asked`: an owner or an admin gets the card. `keys.action` stays the same
- * for each attempt of one step, so that a retry after a lost answer makes no
- * second change.
- */
 export async function changeBakePlanPrice(
   organisationId: string,
   step: Omit<BakePlanPriceStepInput, "fromMinor" | "toMinor"> &
@@ -191,10 +163,6 @@ export async function changeBakePlanPrice(
   return end.kind === "done" ? "changed" : "asked";
 }
 
-/**
- * Plan 110 phase 2: the day of the shop on the Close the day sheet: the
- * sales, the refunds and the cash that the drawer should hold.
- */
 export async function readShopDay(
   organisationId: string,
   signal: AbortSignal,
@@ -204,10 +172,6 @@ export async function readShopDay(
   );
 }
 
-/**
- * Closes the day that the person saw with the cash count, through its
- * operation (FND-12). The sheet then reads the closed day.
- */
 export async function closeShopDay(
   organisationId: string,
   input: ShopDayCloseInput & Readonly<{ businessDate: string }>,
@@ -221,7 +185,6 @@ export async function closeShopDay(
   );
 }
 
-/** True when a sale or a refund came in after the person read the day. */
 export function shopDayChanged(error: unknown): boolean {
   return (
     error instanceof ControlApiError &&
@@ -230,7 +193,6 @@ export function shopDayChanged(error: unknown): boolean {
   );
 }
 
-/** Plan 106: Close the day discards the pieces left on the counter as waste. */
 export async function discardLeftovers(
   organisationId: string,
   inventoryItemId: string,
@@ -245,7 +207,6 @@ export async function discardLeftovers(
   );
 }
 
-/** Sets a stock level, through its operation (FND-12). */
 export async function saveBakeLevel(
   organisationId: string,
   level: BakeLevelChange,
@@ -259,7 +220,6 @@ export async function saveBakeLevel(
   );
 }
 
-/** Plan 24 S5: an admin sets the shadow or approval mode of a kitchen. */
 export async function saveBakeAuthority(
   organisationId: string,
   authority: BakeAuthorityInput,
@@ -292,15 +252,10 @@ export async function decideBake(
   );
 }
 
-/** The id of a new hand bake. The Portal makes it, so a repeat names the same bake. */
 export function newHandRecordId(): string {
   return `hand_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 }
 
-/**
- * One record, correction or undo of a hand bake (Plan 24). The same record id
- * and revision again finish the same write. It goes out when the page closes.
- */
 export async function saveHandBake(
   organisationId: string,
   recordId: string,
@@ -321,7 +276,6 @@ export async function saveHandBake(
   );
 }
 
-/** Plan 24 S4: the one read of a proposal's bake run. */
 export async function readBakeRun(
   organisationId: string,
   proposalId: string,
@@ -338,10 +292,6 @@ export async function readBakeRun(
   );
 }
 
-/**
- * One step of a bake run. A pause, a resume and a stop are operations
- * (FND-12); a start, a settle and a check keep the route of the run.
- */
 export async function actOnBakeRun(
   organisationId: string,
   proposalId: string,
@@ -373,11 +323,6 @@ export async function actOnBakeRun(
   );
 }
 
-/**
- * True when nobody knows if the write reached the stock: no answer, or an
- * answer that says so. The same write again finishes it. A refusal changed
- * nothing, and the same write again gets the same refusal.
- */
 export function endIsUnknown(error: unknown): boolean {
   return !(
     error instanceof ControlApiError &&
@@ -388,11 +333,6 @@ export function endIsUnknown(error: unknown): boolean {
   );
 }
 
-/**
- * The Platform's words for a refused write in the person's language: the
- * words of an operation (FND-12), a sentence of `BAKE_TEXTS`, or of
- * `ORDER_TEXTS` for the refusal of a menu price. Else a general sentence.
- */
 export function refusalText(
   language: Language,
   error: unknown,

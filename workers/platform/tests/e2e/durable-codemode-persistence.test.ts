@@ -16,11 +16,6 @@ import {
 } from "./pi-sdk-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 
-// Plan 50A, Phase D. This journey runs the Pi harness and the sandbox Worker
-// against the storage of a Session Actor. The model responses are controlled. The Tool Host and the
-// budget owners are fixtures here: the Actor journeys of Phase D are in
-// durable-codemode-persistence-actor.test.ts.
-
 const INVENTORY_TOOL = {
   type: "function",
   name: "fixture_stock_read",
@@ -46,10 +41,8 @@ it("gives a thread fork a fresh store and its own script, while a script of its 
   );
   const first = await runSdkTurn(parentInput, "PARENT_FIRST store the batch.");
   expect(first.finalMessage).toBe("PARENT_STORED");
-  // A fork starts from a completed turn of its parent.
   const inherited = [...parent.entries];
 
-  // The next script of the parent waits on a read.
   parent.hold();
   const second = runSdkTurn(
     restoredInput(parentInput, first, parent, "second"),
@@ -59,8 +52,6 @@ it("gives a thread fork a fresh store and its own script, while a script of its 
   expect(parent.begun).toHaveLength(2);
   expect(parent.settlements).toEqual(["succeeded"]);
 
-  // The fork runs its own script to its end. It finds no value of the
-  // parent, and it reads under its own execution.
   const forked = await runSdkTurn(
     freshForkInput(sdkInput(fork, [INVENTORY_TOOL], "native"), inherited),
     "FORK_TURN report what the store holds.",
@@ -72,7 +63,6 @@ it("gives a thread fork a fresh store and its own script, while a script of its 
   expect(fork.settlements).toEqual(["succeeded"]);
   expect(fork.capabilityCalls).toBe(1);
   expect(parent.begun).not.toContain(fork.begun[0]);
-  // The script of the parent is as it was: one read in flight, not settled.
   expect(parent.settlements).toEqual(["succeeded"]);
   expect(parent.capabilityCalls).toBe(1);
 
@@ -80,7 +70,6 @@ it("gives a thread fork a fresh store and its own script, while a script of its 
   expect((await second).finalMessage).toBe("PARENT_FINISHED");
   expect(parent.settlements).toEqual(["succeeded", "succeeded"]);
   expect(parent.capabilityCalls).toBe(2);
-  // The fork inherited the accepted history, and none of the stored values.
   expect(JSON.stringify(requests.find(isForkRequest))).toContain(
     "PARENT_FIRST",
   );
@@ -97,7 +86,6 @@ it("gives a thread fork a fresh store and its own script, while a script of its 
   });
 }, 60_000);
 
-/** A boundary that records each admitted execution and can hold its reads. */
 class HeldBoundary extends RecordingBoundary {
   readonly begun: string[] = [];
   readonly reading = Promise.withResolvers<void>();
@@ -126,7 +114,6 @@ class HeldBoundary extends RecordingBoundary {
     callId: string,
   ): Promise<void> {
     await super.claim(lease, callId);
-    // Each call names the execution that this boundary admitted.
     expect(this.begun).toContain(lease.executionId);
   }
 

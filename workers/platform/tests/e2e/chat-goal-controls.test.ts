@@ -25,8 +25,6 @@ it(
 );
 
 async function goalControlsJourney(context: TestContext): Promise<void> {
-  // The account authority admits the other operator, who gets a role in
-  // Pantry later in the journey.
   const outsiderClient = await commerceClient("goal-controls-outsider");
   const outsiderPersonId = `person_${crypto.randomUUID()}`;
   const chatgpt = new FakeChatGpt();

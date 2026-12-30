@@ -1,9 +1,3 @@
-// The statements of a business year (Plan 113 phase 2): the balance sheet at
-// its end, the profit and loss of its months and the changes of each equity
-// account. Each line is a sum of accounts in the layout of the pack. No
-// entry closes a year (reports.ts), so the profit of the year is added to
-// the retained earnings line here, and the balance sheet balances in an open
-// year too.
 import type {
   LedgerAccount,
   LedgerBooks,
@@ -17,7 +11,6 @@ import type {
 
 import { trialBalance } from "./reports.ts";
 
-/** A balance signed on the normal side of its account, on `side`. */
 function onSide(account: LedgerAccount, balance: number, side: LedgerSide) {
   return account.normalSide === side ? balance : -balance;
 }
@@ -73,7 +66,6 @@ function amountOf(lines: readonly LedgerStatementLine[], code: string) {
   return lines.find((each) => each.code === code)?.amount ?? 0;
 }
 
-/** The statements of `year` from the books as they are now. */
 export function yearStatements(
   sql: SqlStorage,
   books: LedgerBooks,
@@ -89,7 +81,6 @@ export function yearStatements(
   const closing = new Map(
     last.rows.map((row) => [row.accountCode, row.closing]),
   );
-  // An account that a line of either statement names is not in a `rest`.
   const named = new Set(
     [...layout.balanceSheet, ...layout.incomeStatement].flatMap((each) =>
       each.kind === "accounts" ? each.accounts : [],

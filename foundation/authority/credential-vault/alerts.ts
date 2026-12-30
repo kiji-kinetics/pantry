@@ -5,10 +5,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { configuredOrganisationDatabases } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { loadCredentialVaultKeyRing, type VaultKeyVersion } from "./keyring";
 
-// Plan 12 V3: the provisional benign-policy staleness budget, adopted as
-// the explicit delivery-path constants. Restrictions target 3 seconds p95
-// from revocation commit to policy activation; anything beyond 5 seconds
-// is an operational alert.
 const RESTRICTION_LATENCY_TARGET_MS = 3_000;
 const RESTRICTION_LATENCY_ALERT_MS = 5_000;
 
@@ -49,9 +45,7 @@ export async function recordCredentialAccessDenial(input: {
         input.now,
       )
       .run();
-  } catch {
-    // A failed receipt write must never change the denial outcome.
-  }
+  } catch {}
   traceWarn("vault.resolution_denied", {
     requestId: newRequestId(),
     organisation_id: input.organisationId,
@@ -69,10 +63,6 @@ type VaultAlertSweep = {
   readonly denialsByPurpose: Readonly<Record<string, number>>;
 };
 
-/**
- * The Vault alert sweep of the 15-minute onboarding run, over the regional
- * database of each cell. It writes nothing.
- */
 export async function sweepVaultAlerts(env: Env, now: number): Promise<void> {
   const keyring = await loadCredentialVaultKeyRing(env);
   const readableKeyVersions = keyring.ok

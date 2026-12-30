@@ -15,7 +15,6 @@ import type React from "react";
 
 type AllocationKind = ResourceView["allocations"][number]["kind"];
 
-/** The words of the logistics tables and of a task's state and blockers. */
 const MESSAGES = defineMessages({
   en: {
     unavailable:
@@ -207,7 +206,6 @@ const ALLOCATION_JA: Readonly<Record<AllocationKind, string>> = {
   held: "保持",
 };
 
-/** The words of the logistics views in the Portal's language. */
 export function logisticsText(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }
@@ -215,7 +213,6 @@ export function logisticsText(): (typeof MESSAGES)["en"] {
 export type TaskSelection = Readonly<{
   selected: string | null;
   select(task: string): void;
-  /** Tasks flagged at risk by recipe appliance physics (Refactor 16, step 15B / D3). */
   atRisk?: ReadonlyMap<string, ApplianceTaskRisk>;
 }>;
 

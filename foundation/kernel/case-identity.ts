@@ -1,8 +1,6 @@
 import { sha256Hex } from "@kiji-kinetics/std";
 import { parseCaseId, type CaseId } from "./ids";
 
-// The Case one stable identity always resolves to, and the digest its session
-// and assignment identifiers are built from.
 export async function deriveStableCaseId(
   stableIdentity: string,
 ): Promise<Readonly<{ digest: string; caseId: CaseId }> | null> {

@@ -24,7 +24,6 @@ export type RecoveryRequest = Readonly<{
   resource: ResourceId;
   storage: StorageId;
   handling: TickDuration;
-  /** The reject position is at the recovery location. Handling includes local removal. */
   attendance: StrictUnion<
     | Readonly<{ kind: "in-place" }>
     | Readonly<{ kind: "worker"; location: LocationId }>
@@ -36,24 +35,14 @@ export type RecoveryRequest = Readonly<{
   }>[];
 }>;
 
-/**
- * A command reaches exactly one live execution through its owning host
- * session. A saved artifact or an earlier receipt confers no authority.
- */
 export type CommandTarget = Readonly<{
   commandId: CommandId;
   runId: RunId;
   executionId: ExecutionId;
   hostSession: HostSessionId;
-  /** Changes only when the engine admits a control command. */
   expectedControlRevision: number;
 }>;
 
-/**
- * Pause, resume and recovery apply at the current complete boundary. Other
- * commands apply at the next uncommitted tick. Recipe, layout, model and
- * controller edits start a separate comparison run.
- */
 export type InspectionRequest = Readonly<{
   task: TaskId;
   definition: Sha256Hex;
@@ -104,11 +93,6 @@ export type CommandRejection =
   | "recovery_resource_busy"
   | "recovery_destination_full";
 
-/**
- * Returned as soon as the engine decides admission. Acceptance records the
- * chosen effective tick; it never claims completion or releases a resource.
- * Redelivering an admitted command returns its original receipt.
- */
 export type CommandReceipt = Readonly<{
   commandId: CommandId;
   runId: RunId;
@@ -131,10 +115,6 @@ export type CommandReceipt = Readonly<{
       }>
   );
 
-/**
- * A pause is admitted at once and settles later, when every evolving cell has
- * a real checkpoint at one accepted boundary. The two are recorded separately.
- */
 export type PauseSettlement = Readonly<{ commandId: CommandId }> &
   (
     | Readonly<{
@@ -144,7 +124,6 @@ export type PauseSettlement = Readonly<{ commandId: CommandId }> &
       }>
     | Readonly<{
         kind: "recovery-required";
-        /** Cells with no valid checkpoint coverage at the boundary. */
         cells: readonly CellId[];
         boundary?: never;
       }>

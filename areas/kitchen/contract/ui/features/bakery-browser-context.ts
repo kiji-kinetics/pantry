@@ -65,11 +65,6 @@ function saveBrowserIdentity(id: string): string {
   return id;
 }
 
-/**
- * The browser that can run Kitchen commands for a chat message. The
- * composer chip decides at send time if the message keeps the Kitchen out
- * (Plan 87 phase 2); it replaced the Kitchen switch of this tab.
- */
 export async function captureBakeryBrowserContext(
   _organisationId: string,
   conversationId: string,

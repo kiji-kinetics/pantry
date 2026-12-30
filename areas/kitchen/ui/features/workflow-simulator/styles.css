@@ -4,7 +4,6 @@
   ) {
   grid-row: 1 / -1;
 }
-/* An open compact drawer pushes the simulator down like every other page. */
 .portal-shell-workspace[data-sidebar-mode="drawer"][data-sidebar-state="open"]
   > .portal-main:has(.workflow-simulator):not(
     :has(.bakery-workspace-region[hidden] .workflow-simulator)
@@ -91,7 +90,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* The name of the shift and its arrow: the workflow picker. */
 .workflow-title-picker {
   display: flex;
   align-items: center;
@@ -100,8 +98,6 @@
 .workflow-title-picker :is(h1, h2) {
   cursor: pointer;
 }
-/* The name takes focus after a workflow opens; it is no control, so it
-   shows no ring. */
 .workflow-title-picker :is(h1, h2):focus {
   outline: none;
 }
@@ -521,8 +517,6 @@
   border-radius: 16px;
   box-shadow: var(--shadow-card);
 }
-/* Time controls on the left, view controls on the right; the view cluster
-   wraps above the playback bar when the row runs out of width. */
 .workflow-bottom-bar {
   display: flex;
   flex-wrap: wrap-reverse;
@@ -531,12 +525,6 @@
   min-width: 0;
   pointer-events: none;
 }
-/*
- * Like the floor plan's controls, the 3D view's are icons on one surface.
- * Recenter joins beside them once the camera leaves its home view. A column
- * would either raise this row, shrinking every panel, or cover the right
- * panels, so the group stays one row tall.
- */
 .workflow-scene-controls {
   position: relative;
   z-index: 3;
@@ -676,7 +664,6 @@
   + button:not(:where(.pantry-select-trigger)) {
   border-inline-start: 1px solid var(--border);
 }
-/* The group clips an outer ring, so focus draws inside the button. */
 .workflow-scene-control-group
   button:not(:where(.pantry-select-trigger)):focus-visible {
   outline-offset: -3px;
@@ -723,7 +710,6 @@
   justify-content: space-between;
   gap: 16px;
 }
-/* Hidden interface: only the playback bar stays over the 3D view. */
 .workflow-simulator[data-chrome="hidden"]
   :is(.workflow-topbar, .workflow-stage, .workflow-scene-controls) {
   visibility: hidden;
@@ -748,8 +734,6 @@
 .workflow-chrome-restore svg {
   color: var(--ink-2);
 }
-/* During playback the header shows only the run summary; its commands slide
-   down as an overlay on hover or focus, so the layout below never shifts. */
 .workflow-topbar[data-compact="true"] .workflow-command-row {
   position: absolute;
   inset-block-start: calc(100% - 8px);
@@ -788,8 +772,6 @@
 .workflow-playback-controls {
   gap: 12px;
 }
-/* A min-width, not a flex-basis, reserves the clock's space: intrinsic
-   sizing honours it, so the bar is measured as wide as it lays out. */
 .workflow-playback-clock {
   display: flex;
   align-items: baseline;
@@ -898,7 +880,6 @@
       scale var(--motion-quick),
       filter var(--motion-quick);
   }
-  /* The outgoing label clears before the incoming one arrives. */
   .playback-toggle-labels > * {
     transition:
       opacity var(--motion-quick) calc(40ms * var(--agent-motion-factor, 1)),
@@ -1373,7 +1354,6 @@ button:not(
   padding: 16px;
   min-width: 0;
 }
-/* The steps of a shift: one framed list, a row for each step. */
 .workflow-step-list {
   display: grid;
   margin-block: 14px 0;
@@ -1436,7 +1416,6 @@ button:not(
   color: var(--ink);
   font-weight: 600;
 }
-/* The sub-steps of a step: one line under it; the one that runs is bold. */
 .workflow-substep-list {
   margin: 0;
   padding: 0 12px 10px;
@@ -1502,7 +1481,6 @@ button:not(
 .workflow-scene-label {
   box-sizing: border-box;
   padding: 3px 9px;
-  /* Every label is an ink chip: black on the light theme, white on dark. */
   border: 1px solid var(--ink);
   border-radius: 999px;
   background: var(--ink);
@@ -1524,7 +1502,6 @@ button:not(
   gap: 1px;
   white-space: nowrap;
 }
-/* A label with a detail line is a small card, read left to right. */
 .workflow-scene-label[data-kind]:has(.workflow-scene-label-line) {
   align-items: flex-start;
   padding: 5px 10px 6px;
@@ -1561,7 +1538,6 @@ button:not(
   display: none;
 }
 .workflow-scene-label-status[data-state="running"] {
-  /* Mid tones, so that a dot reads on a black chip and on a white one. */
   background: oklch(0.7 0.15 150);
 }
 .workflow-scene-label-status[data-state="ready"] {
@@ -1600,8 +1576,6 @@ button:not(
 .workflow-scene-label:is([data-hovered="true"], :hover) {
   background: color-mix(in srgb, var(--ink) 86%, var(--paper));
 }
-/* The selection colour rings the selected label and, thinner, the labels
-   that belong to it, such as the station of a selected batch. */
 .workflow-scene-label[data-related="true"] {
   border-color: var(--spatial-selected, var(--pantry-accent));
 }
@@ -1611,7 +1585,6 @@ button:not(
     0 0 0 1px var(--spatial-selected, var(--pantry-accent)),
     0 4px 14px -6px color-mix(in srgb, #000 40%, transparent);
 }
-/* A label moved off its anchor keeps a short leader back to it. */
 .workflow-scene-label[data-leader="true"]::before,
 .workflow-scene-label[data-leader="true"]::after {
   content: "";
@@ -1635,7 +1608,6 @@ button:not(
   height: 4px;
   border-radius: 50%;
 }
-/* A part of the Details panel has a small heading, under the panel title. */
 .workflow-inspector section > h3 {
   margin: 0 0 6px;
   font-size: 13px;
@@ -1775,13 +1747,11 @@ button:not(
   background: var(--surface);
   color: var(--ink-2);
 }
-/* The count beside a heading, such as "Waits 1". */
 .workflow-count {
   margin-inline-start: 4px;
   color: var(--ink-2);
   font-weight: 500;
 }
-/* A step that waits says so in plain text; only a step that runs has a pill. */
 .workflow-step-status.workflow-status-pill[data-tone="queued"] {
   padding: 0;
   background: transparent;
@@ -1884,7 +1854,6 @@ button:not(
   display: block;
   margin-top: 8px;
 }
-/* The floor plan's selection and fit details, hosted by the Inspector. */
 .workflow-layout-details .spatial-inspector-content {
   display: grid;
   gap: 12px;
@@ -2741,8 +2710,6 @@ button:not(
   border-bottom: 1px solid var(--border, #d7ded8);
 }
 
-/* A rail collapse or expand hides the 3D view while the layout moves
-   (layout-motion.ts), so the canvas is never resized mid-animation. */
 .workflow-scene-canvas,
 .workflow-scene-labels {
   transition: opacity 50ms ease;

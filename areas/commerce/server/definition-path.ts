@@ -1,4 +1,3 @@
-// The path of an action whose whole signed definition is one JSON parameter.
 import { isRecord } from "@kiji-kinetics/std";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
@@ -17,7 +16,6 @@ export function definitionActionPath(
   return `${pathname}?${params.toString()}`;
 }
 
-/** The action that a path holds; its pathname must be the one of the action. */
 export function parseDefinitionActionPath<
   Action extends Readonly<{ kind: string }>,
 >(

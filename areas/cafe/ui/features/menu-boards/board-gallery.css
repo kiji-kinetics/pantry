@@ -1,7 +1,3 @@
-/* The home of Menu Designer (Plan 40B): one sheet on the canvas ground with
-   every design of the shop, the deleted boards below them, and the places
-   that start a new design. */
-
 .menu-board-gallery {
   width: 100%;
   max-width: 1180px;
@@ -44,7 +40,6 @@
   line-height: 1.5;
 }
 
-/* The count of the boards, and the filter of a shop with two kinds. */
 .menu-board-gallery-bar {
   display: flex;
   flex-wrap: wrap;
@@ -107,7 +102,6 @@
   gap: 6px;
 }
 
-/* The picture is the button that opens the board. */
 .menu-board-gallery .menu-board-gallery-open {
   display: block;
   width: 100%;
@@ -185,7 +179,6 @@
   font-size: 12px;
 }
 
-/* The state of a design as a dot: on the screens, changed since, or a draft. */
 .menu-board-gallery-detail[data-state] {
   display: flex;
   align-items: center;
@@ -227,7 +220,6 @@
   }
 }
 
-/* The places that start a new design, under the designs. */
 .menu-board-gallery-new {
   display: flex;
   flex-direction: column;
@@ -305,7 +297,6 @@
   font-size: 13px;
 }
 
-/* Delete and Restore are quiet under a card, so the pictures lead. */
 .menu-board-gallery-grid > li > .pantry-button {
   min-height: 26px;
   margin-top: 0;

@@ -1,22 +1,3 @@
-// Rehearses a commerce schema upgrade in workerd before a release.
-//
-// The old code (a git ref, for example the commit that production runs) seeds
-// a merchant object in workerd with paid orders and an unpaid checkout. This
-// tree then opens the same storage, so the object's constructor runs the
-// upgrade as it does after a deploy. A SQLite Durable Object enforces foreign
-// keys even after `PRAGMA foreign_keys = OFF`, so a table rebuild that passes
-// in the Node suite can fail here, or delete child rows.
-//
-// The rehearsal passes when the object opens, the snapshot lists the seeded
-// orders, every table keeps its rows (a table that a new database also lacks
-// may go when it was empty), `PRAGMA foreign_key_check` is clean, and
-// the upgraded columns, foreign keys, indexes, triggers and views equal those
-// of a new database at the same version.
-//
-// Usage (from services/commerce):
-//   node --experimental-strip-types scripts/schema-upgrade-rehearsal.ts \
-//     --from <git ref> [--out <report.json>] [--keep]
-// The ref gets a throwaway worktree and its own `pnpm install`.
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -44,8 +25,6 @@ import {
 
 const SERVICE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Runs in the old tree's vitest, so it uses that tree's own clients and
-// journey helpers.
 const SEED_TEST = `import { writeFileSync } from "node:fs";
 import { it } from "vitest";
 import { startWorkerdBackend } from "./workerd-backend.ts";
@@ -146,8 +125,6 @@ try {
       `expected one merchant database in ${persist}, found ${seededFiles.length}`,
     );
   const databaseFile = seededFiles[0]!;
-  // Miniflare keeps an object at <persist>/<namespace key>/<id>.sqlite. The
-  // key names the old fixture class, so this tree opens it under that key.
   const storagePath = relative(persist, databaseFile).split(sep);
   if (storagePath.length !== 2)
     throw new Error(`unexpected merchant storage path ${databaseFile}`);
@@ -211,11 +188,8 @@ try {
     failures.push(
       `the upgraded version is ${after.version}, a new database is ${baseline.version}`,
     );
-  // A table that a new database also lacks is a planned drop. It passes when
-  // it was empty; rows in it need a person to accept their loss.
   const plannedDrops: string[] = [];
   for (const [table, count] of Object.entries(before.rows)) {
-    // Each upgrade step adds its row; the version check covers it.
     if (table === "schema_migration") continue;
     const now = after.rows[table];
     if (now === undefined && !baseline.tableSql.has(table) && count === 0)
@@ -258,8 +232,6 @@ try {
     rows: { before: before.rows, after: after.rows },
     foreignKeyViolations: after.foreignKeyViolations,
     plannedDrops,
-    // Text only: a column that an upgrade adds with ALTER TABLE is written
-    // differently from the same column in a CREATE TABLE.
     tablesWithOtherSqlText: tableSqlNotes,
     failures,
     result: failures.length === 0 ? "passed" : "failed",
@@ -316,7 +288,6 @@ function run(
   return result.stdout;
 }
 
-/** The merchant objects' SQLite files in the Miniflare storage folder. */
 function merchantDatabases(directory: string): string[] {
   return readdirSync(directory, { recursive: true, encoding: "utf8" })
     .filter((path) => path.endsWith(".sqlite"))
@@ -350,7 +321,6 @@ function inspect(path: string): Inspection {
   }
 }
 
-/** A new database at this tree's version, as a new merchant gets it. */
 function freshBaseline(): Inspection {
   const commerce: CommerceDatabase = new NodeCommerceDatabase(":memory:");
   initializeCommerceSchema(commerce, FIXTURE_NOW);

@@ -27,13 +27,6 @@ import {
   setUpBooksOf,
 } from "./parts";
 
-/**
- * Two steps of a month that an admin starts on the Books page (Plan 110
- * phase 3, BKS-01), as operations (FND-12): the post of the payouts that
- * arrived in a month, and the post of the stock of a month that has ended.
- * Each one posts what the books do not have yet, so a second run adds nothing.
- */
-
 type Step = OperationCardContext<Env>;
 
 const monthInput = Type.Object(
@@ -46,7 +39,6 @@ const COUNT = Type.Integer({ minimum: 0 });
 const payoutsOutcome = Type.Object(
   {
     month: BOOK_MONTH,
-    /** Each payout that arrived in the month is in one of these counts. */
     posted: COUNT,
     waiting: COUNT,
     inBooks: COUNT,
@@ -63,7 +55,6 @@ export const booksPayoutsPost = defineOperation({
     "Give month as YYYY-MM. A payout in the books already does not post again, and a payout with an entry type that the books do not know waits on the Books page for a person to choose its account. KOMOJU and GMO payouts are not read: provider_fee_post posts each of them from its bank line.",
   input: monthInput,
   outcome: payoutsOutcome,
-  // Each payout becomes an entry, and a payout is its own key in the books.
   ...ENTRIES_POST_STEP,
   subject: ({ month }) => ({ type: "books_month", id: month }),
   authority: {
@@ -91,8 +82,6 @@ export const booksPayoutsPost = defineOperation({
       { userId: context.actor.member.userId, month },
     );
     if (posted.ok) return { kind: "done", outcome: posted.value };
-    // The payouts are read before the first post: with no answer of the
-    // shop, nothing was posted.
     return posted.error.code === "commerce_unavailable"
       ? { kind: "unavailable" }
       : afterChange(posted.error);
@@ -102,11 +91,8 @@ export const booksPayoutsPost = defineOperation({
 const stockOutcome = Type.Object(
   {
     month: BOOK_MONTH,
-    /** The value of the closing stock in yen. */
     closingValue: COUNT,
-    /** The stock list of the month end, a document of the books. */
     documentId: Type.String({ pattern: "^doc_[0-9a-f]{32}$" }),
-    /** The stock entries of the month in the books. */
     entryIds: Type.Array(ENTRY_ID, { maxItems: 20 }),
   },
   { additionalProperties: false },
@@ -120,7 +106,6 @@ export const monthStockPost = defineOperation({
     "Give month as YYYY-MM, a month that has ended. The values come from the stock of the shop: count the stock first when it is not right. A second post of the month writes nothing. The month close posts the stock too. ledger_read view stock shows the list.",
   input: monthInput,
   outcome: stockOutcome,
-  // The stock entries stay in the journal, and a later month builds on them.
   ...ENTRIES_POST_STEP,
   subject: ({ month }) => ({ type: "books_month", id: month }),
   authority: {

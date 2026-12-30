@@ -1,7 +1,5 @@
-// What a tool gave, from the message that the model gets.
 import { isRecord } from "@kiji-kinetics/std";
 
-/** The value of the tool. A refused call has its words. */
 export function toolAnswer(raw: string): unknown {
   let value: unknown = raw;
   for (let depth = 0; depth < 4 && typeof value === "string"; depth += 1) {
@@ -16,7 +14,6 @@ export function toolAnswer(raw: string): unknown {
   return typeof given === "string" ? toolAnswer(given) : given;
 }
 
-/** The value of a call that must succeed, in the form that the journey names. */
 export function toolValue<Value = Record<string, unknown>>(raw: string): Value {
   const value = toolAnswer(raw);
   if (typeof value !== "object" || value === null)

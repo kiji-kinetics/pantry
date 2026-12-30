@@ -45,10 +45,6 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-/**
- * The admission of the Session turn that asks for a credential. The Session
- * gives it: the scope of the turn and the check that the turn is still live.
- */
 type VaultTurnAdmission = Readonly<{
   scope: OrganisationExecutionScope;
   requireTurn(lease: HarnessTurnLease): Promise<void>;
@@ -1276,10 +1272,6 @@ function vaultRootSelectionResolveError(
   }
 }
 
-/**
- * Points the credential reference of a reconnect at the new Vault handle. A
- * connection flow puts it in its own batch.
- */
 export function prepareCredentialRefReplacement(
   session: Pick<OrganisationDatabaseSession, "prepare">,
   input: Readonly<{

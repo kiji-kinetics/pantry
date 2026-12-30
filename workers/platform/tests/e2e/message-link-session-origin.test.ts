@@ -180,7 +180,6 @@ async function respondToDns(
 class PinnedLinkFixture {
   constructor(readonly journey: Journey) {}
   getByName(name: string, options?: { readonly locationHint?: string }) {
-    // The Actor of the fixture organisation's region, with its hint.
     expect([name, options?.locationHint]).toEqual([
       "public-links:wnam",
       "wnam",

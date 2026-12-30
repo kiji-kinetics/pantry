@@ -1,12 +1,10 @@
 .brain-page {
   display: grid;
-  /* The column takes the room of the page, not the width of its content. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--pantry-space-6);
   container: brain / inline-size;
 }
 
-/* The tabs go to a second line when the page is narrow, so none is hidden. */
 .brain-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -27,7 +25,6 @@
   padding: var(--pantry-space-2) var(--pantry-space-3);
   color: var(--ink-2);
   font: inherit;
-  /* The size of the tabs of the Agents page: one strip on both pages. */
   font-size: 14px;
   text-decoration: none;
   cursor: pointer;
@@ -42,9 +39,6 @@
   border-bottom-color: var(--ink);
   font-weight: 500;
 }
-
-/* Learning: a flow from the sources through the loop to what is in use,
-   and a log below it. */
 
 .brain-learning {
   display: grid;
@@ -122,7 +116,6 @@ a.brain-flow-card:hover {
   white-space: nowrap;
 }
 
-/* A narrow page lists the same cards with no curves. */
 .brain-flow-list,
 .brain-flow-list section {
   display: grid;
@@ -145,7 +138,6 @@ a.brain-flow-card:hover {
   padding-top: var(--pantry-space-6);
 }
 
-/* The log is one framed list: the sentence, then its time and source. */
 .brain-log {
   display: grid;
   margin: 0;
@@ -188,10 +180,6 @@ a.brain-flow-card:hover {
   gap: var(--pantry-space-4);
 }
 
-/* Knowledge: one column. The kinds are a row of links with their counts,
-   and each kind is a list of wide rows. A row opens its record in place of
-   the lists. */
-
 .brain-workbench {
   display: grid;
   gap: var(--pantry-space-4);
@@ -204,8 +192,6 @@ a.brain-flow-card:hover {
   gap: var(--pantry-space-2);
 }
 
-/* Overview: the counts are one row of filters. The kinds of Knowledge are
-   a row of the same links. */
 .brain-counts {
   display: flex;
   flex-wrap: wrap;
@@ -267,7 +253,6 @@ a.brain-flow-card:hover {
   gap: var(--pantry-space-3);
 }
 
-/* Teach a fact: how a person tells the agent a rule, and where it goes. */
 .brain-teach {
   display: grid;
   gap: var(--pantry-space-2);
@@ -350,7 +335,6 @@ a.brain-flow-card:hover {
 .brain-kind {
   display: grid;
   gap: var(--pantry-space-3);
-  /* The heading stops below the top edge when the rail brings it into view. */
   scroll-margin-top: var(--pantry-space-4);
 }
 
@@ -370,7 +354,6 @@ a.brain-flow-card:hover {
   color: var(--ink-3);
 }
 
-/* A group of records is one framed list of rows. */
 .brain-rows {
   display: grid;
   margin: 0;
@@ -418,7 +401,6 @@ a.brain-row:hover .brain-row-chevron {
   gap: var(--pantry-space-1) var(--pantry-space-2);
 }
 
-/* A long statement shows its first two lines. The record holds the rest. */
 .brain-row-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -452,8 +434,6 @@ a.brain-row:hover .brain-row-chevron {
 
 .brain-record {
   display: grid;
-  /* One column that can shrink to the page: a long control label or a
-     two-column fact list must not push the record past a phone screen. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--pantry-space-4);
   min-width: 0;
@@ -464,12 +444,10 @@ a.brain-row:hover .brain-row-chevron {
   position: relative;
 }
 
-/* The title of a record leaves room for the close button. */
 .brain-record .brain-memory-head {
   padding-right: var(--pantry-space-8);
 }
 
-/* The record has one way back: the close button at its top right. */
 .brain-record-close {
   position: absolute;
   top: var(--pantry-space-4);
@@ -493,7 +471,6 @@ a.brain-row:hover .brain-row-chevron {
   color: var(--ink);
 }
 
-/* The facts of a record are plain label and value rows. */
 .brain-record .commerce-facts {
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--pantry-space-2) var(--pantry-space-6);
@@ -579,13 +556,11 @@ a.brain-row:focus-visible,
   color: var(--ink-2);
 }
 
-/* The Case a memory came from sits with what it is based on. */
 .brain-memory-source {
   display: block;
   width: fit-content;
 }
 
-/* Earlier versions of a memory: one quiet line that opens a short list. */
 .brain-memory-history {
   margin: 0;
 }
@@ -837,13 +812,10 @@ a.brain-row:focus-visible,
   font-weight: 500;
 }
 
-/* A second model starts a group of columns. */
 .brain-run-table thead tr:first-child th + th + th,
 .brain-run-table td.brain-run-group {
   border-left: 1px solid var(--border);
 }
-
-/* The scenarios of an Eval as a form. */
 
 .brain-eval-editor {
   gap: var(--pantry-space-4);
@@ -915,8 +887,6 @@ a.brain-row:focus-visible,
   justify-items: start;
 }
 
-/* An assessed cell is its chip: a click opens the run result beside the
-   table. */
 .brain-task-open {
   appearance: none;
   min-height: 0;
@@ -949,7 +919,6 @@ a.brain-row:focus-visible,
   margin: 0;
 }
 
-/* The page measures its own room: the navigation beside it can be open. */
 @container brain (max-width: 640px) {
   .brain-run-table,
   .brain-run-table tbody,
@@ -983,8 +952,6 @@ a.brain-row:focus-visible,
     font-size: 0.875rem;
   }
 }
-
-/* Activity: the execution of one Case. */
 
 .brain-activity-list,
 .brain-execution {
@@ -1042,14 +1009,12 @@ a.brain-row:focus-visible,
   overflow-wrap: anywhere;
 }
 
-/* A Case with a title shows where it came from in a quiet word. */
 .brain-case-origin {
   flex: none;
   color: var(--ink-3);
   font-size: 0.8125rem;
 }
 
-/* A long title stays on one line, so each row has one height. */
 .brain-case-main > .brain-case-title {
   min-width: 0;
   overflow: hidden;
@@ -1057,7 +1022,6 @@ a.brain-row:focus-visible,
   white-space: nowrap;
 }
 
-/* The list of Cases: one quiet row each, under the day it was filed. */
 .brain-activity-list {
   gap: var(--pantry-space-6);
 }
@@ -1067,7 +1031,6 @@ a.brain-row:focus-visible,
   gap: var(--pantry-space-2);
 }
 
-/* The Cases of one day are one framed list. */
 .brain-cases {
   display: grid;
   margin: 0;
@@ -1121,8 +1084,6 @@ a.brain-row:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-/* The head of an open Case: the way back, the Case name and its identity at
-   the left, and the read control and the close control at the right. */
 .brain-execution-head {
   display: flex;
   flex-wrap: wrap;
@@ -1175,8 +1136,6 @@ a.brain-row:focus-visible,
   gap: var(--pantry-space-2) var(--pantry-space-4);
 }
 
-/* The state key sits in the canvas at the lower left, as the zoom tools sit
-   at the lower right. */
 .brain-legend {
   position: absolute;
   left: var(--pantry-space-3);
@@ -1201,9 +1160,6 @@ a.brain-row:focus-visible,
   align-items: center;
   gap: var(--pantry-space-1);
 }
-
-/* The canvas: a dotted plane that scrolls like a page. It has the whole
-   width; the selected record opens in a side drawer. */
 
 .brain-canvas {
   position: relative;
@@ -1293,8 +1249,6 @@ a.brain-row:focus-visible,
   user-select: none;
 }
 
-/* A graph smaller than the canvas sits in its middle. A larger one starts
-   at its first column and scrolls. */
 .brain-canvas-extent {
   position: relative;
   flex: 0 0 auto;
@@ -1340,7 +1294,6 @@ a.brain-row:focus-visible,
   color: var(--ink-3);
 }
 
-/* The arrow takes the colour of its link where the browser can do that. */
 .brain-canvas-edges marker path {
   fill: currentColor;
   fill: context-stroke;
@@ -1352,7 +1305,6 @@ a.brain-row:focus-visible,
   stroke-width: 1.25;
 }
 
-/* The links of the selected record stand out by weight as well as colour. */
 .brain-canvas-edge[data-active="true"] {
   stroke: var(--ink-strong);
   stroke-width: 2;
@@ -1435,8 +1387,6 @@ a.brain-row:focus-visible,
   color: var(--danger-text);
 }
 
-/* The control of a folded stack. It is not a record, so it has no frame of
-   a record. */
 .brain-canvas-fold {
   position: absolute;
   appearance: none;
@@ -1464,7 +1414,6 @@ a.brain-row:focus-visible,
   outline-offset: 2px;
 }
 
-/* A withheld record keeps its place. It shows its kind and nothing else. */
 .brain-canvas-node[data-mark="withheld"] {
   border-style: dashed;
   border-color: var(--border);
@@ -1502,8 +1451,6 @@ a.brain-row:focus-visible,
   color: var(--ink-2);
 }
 
-/* One record of a Case, in the side drawer: its state, its facts as rows,
-   the links into it and its content. */
 .brain-case-record {
   justify-items: start;
 }
@@ -1583,7 +1530,6 @@ a.brain-row:focus-visible,
   cursor: pointer;
 }
 
-/* The Case Timeline sits under the switch that chooses it. */
 .case-timeline-switch {
   justify-self: start;
   margin-block-end: var(--pantry-space-4);

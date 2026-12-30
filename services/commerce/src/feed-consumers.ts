@@ -1,13 +1,3 @@
-// Readers of the event feed that keep their place here (Plan 76 phase 4).
-// A consumer, such as Pantry, reads events after its cursor, applies them, and
-// moves the cursor forward. A cursor never moves back, so a consumer that
-// stops and starts again catches up with no lost and no repeated event.
-//
-// Deliveries up to the slowest consumer's cursor count as delivered: the
-// archive and the wake-up alarm read that status, as they did when Platform
-// acknowledged each delivery. While Pantry is installed and has not moved its
-// cursor yet, Pantry is the slowest consumer: no other cursor decides where
-// Pantry starts.
 import {
   PANTRY_COMMERCE_APP_ID,
   PANTRY_FEED_CONSUMER_ID,
@@ -19,7 +9,6 @@ import { formatCursor, parseCursor } from "./event-feed.ts";
 type CommerceFeedConsumerV1 = Readonly<{
   consumerId: string;
   cursor: string;
-  /** Null until the consumer first moves its cursor. */
   updatedAt: string | null;
 }>;
 
@@ -40,11 +29,6 @@ export class FeedConsumers {
     this.#now = options.now;
   }
 
-  /**
-   * The consumer's cursor. A new consumer starts just before the oldest
-   * delivery nobody acknowledged, so it reads what the delivery stream would
-   * have given it next.
-   */
   read(merchantId: string, consumerId: string): FeedConsumerResult {
     if (!isConsumerId(consumerId))
       return invalid("A consumer id is lowercase letters, digits, - and _");
@@ -64,12 +48,6 @@ export class FeedConsumers {
         };
   }
 
-  /**
-   * Moves the cursor to an event the consumer applied. A cursor at or
-   * before the current one changes nothing and answers with the current
-   * cursor: two runs of one consumer may overlap, and the later one has
-   * already passed the event.
-   */
   advance(
     merchantId: string,
     consumerId: string,
@@ -119,7 +97,6 @@ export class FeedConsumers {
     return { kind: "ok", value: { consumerId, cursor, updatedAt: at } };
   }
 
-  // Every delivery up to the slowest consumer's cursor is delivered.
   #markDelivered(merchantId: string, at: string): void {
     if (this.#pantryStartsLater(merchantId)) return;
     const cursors = this.#database
@@ -148,7 +125,6 @@ export class FeedConsumers {
       );
   }
 
-  /** Whether Pantry is installed and has not moved its cursor yet. */
   #pantryStartsLater(merchantId: string): boolean {
     return (
       this.#row(merchantId, PANTRY_FEED_CONSUMER_ID) === undefined &&
@@ -191,8 +167,6 @@ export class FeedConsumers {
       );
     if (previous !== undefined)
       return formatCursor(previous.revision, previous.deliveryId);
-    // Every earlier event is archived. "(r, '')" is before every event of
-    // revision r; with nothing pending, the next commit gets a later revision.
     return oldest !== undefined
       ? formatCursor(oldest.revision, "")
       : formatCursor(this.#merchantRevision(merchantId) + 1, "");
@@ -256,12 +230,6 @@ function invalid(message: string): FeedConsumerResult {
   return { kind: "error", status: 422, message };
 }
 
-/**
- * Moves every consumer's cursor back to just before `revision`, when
- * Commerce reopens a delivery that a consumer already passed: the signing
- * repair turns a delivery that a receiver rejected back into a pending one.
- * Events of that revision are read again; consumers apply them by revision.
- */
 export function rewindFeedConsumers(
   database: CommerceDatabase,
   merchantId: string,

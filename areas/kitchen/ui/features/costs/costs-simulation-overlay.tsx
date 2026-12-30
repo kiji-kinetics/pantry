@@ -56,15 +56,9 @@ const MESSAGES = defineMessages({
   },
 });
 
-/**
- * Plan 107 Phase 2: Explicitly labelled **Simulated** scenario overlay for
- * Plan 86 Costs & margins (forecast view and per-SKU BOM drawer).
- * Stays inert (zero requests) until the operator toggles it on.
- */
 export function CostsSimulationOverlay(
   props: Readonly<{
     organisationId: string;
-    /** Optional product filter when rendered inside the per-SKU BOM drawer. */
     productTitle?: string | null;
     productId?: string | null;
   }>,

@@ -57,30 +57,17 @@ import {
   type PhysicalEvidence,
 } from "./protocol.ts";
 
-/**
- * The physical execution adapter. It answers each need of the engine only
- * from accepted evidence: the dispatch records the caller wrote and the
- * receipts and clocks of the devices. Logical time is device time since the
- * run's clock origin, on the engine tick. Where evidence is missing the loop
- * stops and names what it waits for; it never invents a step, a pickup or a
- * position.
- */
-
 export type PhysicalRun = Readonly<{
   bake: CompiledBakeRun;
   run: RunState;
   ledger: EvidenceLedger;
-  /** The native events already given to the engine, by dispatch. */
   applied: Readonly<
     Record<string, Readonly<{ pickup: boolean; placement: boolean }>>
   >;
 }>;
 
-/** Why the loop returned, and what the caller does next. */
 export type PhysicalWait =
-  /** Send this task. Write the message as a dispatch record first. */
   | Readonly<{ kind: "dispatch"; step: string; message: CobotTaskMessage }>
-  /** The run waits for a receipt or for device time of this dispatch. */
   | Readonly<{
       kind: "evidence";
       step: string;
@@ -88,7 +75,6 @@ export type PhysicalWait =
       sourceKey: string;
       awaiting: "receipt" | "clock";
     }>
-  /** An attempt failed. A person settles it; no dispatch follows. */
   | Readonly<{
       kind: "disposition";
       step: string;
@@ -98,10 +84,8 @@ export type PhysicalWait =
       reason: string;
     }>
   | Readonly<{ kind: "completed"; at: LogicalTime }>
-  /** The run reached the caller's bound. */
   | Readonly<{ kind: "until"; at: LogicalTime }>
   | Readonly<{ kind: "engine"; status: RunState["status"]["kind"] }>
-  /** The engine refused an answer built from evidence: a defect to inspect. */
   | Readonly<{
       kind: "rejected";
       need: ExecutionNeed["kind"];
@@ -127,7 +111,6 @@ function digestOf(content: string): Sha256Hex {
   return parsed.value;
 }
 
-/** A device state that receipts evidence, named by what evidences it. */
 function checkpointAt(
   cell: CellId,
   step: StepCount,
@@ -141,12 +124,10 @@ function checkpointAt(
   };
 }
 
-/** The physical protocol, pinned where a simulated run pins its bundle. */
 const PHYSICAL_BUNDLE_ID: Sha256Hex = digestOf(
   canonicalJson({ protocol: "plan-24-cobot/1", adapter: "physical/1" }),
 );
 
-/** Starts one approved bake run with each device clock at logical zero. */
 export function startPhysicalRun(
   bake: CompiledBakeRun,
   execution: Readonly<{ executionId: string; hostSession: string }>,
@@ -204,7 +185,6 @@ function recordOf(physical: PhysicalRun, task: TaskId): DispatchRecord | null {
   return dispatchOfTask(physical.ledger, task);
 }
 
-/** A native attempt that ended failed, before a person settles it. */
 export function isFailedTask(
   task: RunState["tasks"][number],
 ): task is Variant<
@@ -224,7 +204,6 @@ function cellOf(run: RunState, cell: CellId): CellState {
   throw new Error(`Run has no cell ${cell}`);
 }
 
-/** Device time since the run's origin, on the engine tick. */
 function logicalOf(
   ledger: EvidenceLedger,
   sourceKey: string,
@@ -254,13 +233,6 @@ type Mark = Readonly<{
   }> | null;
 }>;
 
-/**
- * What the dispatch's receipts evidence next, in controller order. A pickup
- * is the first report with the group on the tool or beyond; a placement is
- * the first report of the group at its destination. A failure keeps the
- * position the report gives, and `unknown` when it gives none. Reports at
- * one engine tick form one mark.
- */
 function nextMark(
   physical: PhysicalRun,
   record: DispatchRecord,
@@ -311,11 +283,6 @@ function nextMark(
   return null;
 }
 
-/**
- * The last engine tick whose evidence is complete. Device time at T proves
- * the ticks before T; a report may still come at T itself, unless the
- * dispatch has ended and no further report of it can come.
- */
 function closedStep(
   physical: PhysicalRun,
   record: DispatchRecord,
@@ -349,7 +316,6 @@ function accepted(
       };
 }
 
-/** The failed attempt a person must settle, if one is open. */
 export function openDisposition(physical: PhysicalRun): PhysicalWait | null {
   for (const task of physical.run.tasks) {
     if (!isFailedTask(task)) continue;
@@ -453,7 +419,6 @@ function answerStart(
       "start",
       acceptStart(physical.run, dispatch, { kind: "started" }),
     );
-  // The controller refused the plan before any motion.
   const cell = cellOf(physical.run, dispatch.cellId);
   return accepted(
     physical,
@@ -495,7 +460,6 @@ function answerAdvance(
   let end = Math.min(closed, limit);
   let events: readonly CarrierEvent[] = [];
   if (mark !== null && mark.events.length > 0) {
-    // Each event lies at least one step after the accepted boundary.
     const at = Math.max(stepsSince(attempt.dispatchedAt, mark.time), s0 + 1);
     if (at <= end) {
       end = at;
@@ -526,8 +490,6 @@ function answerAdvance(
         awaiting: record.reports.length === 0 ? "receipt" : "clock",
       },
     };
-  // The state at a step is named by the receipts up to that step, so the
-  // same receipts give the same checkpoint however they were batched.
   const endTime = attempt.dispatchedAt + end * TICK;
   const segmentEnd = end as StepCount;
   const basis: number[] = [];
@@ -593,11 +555,6 @@ function answerAdvance(
   );
 }
 
-/**
- * An idle device offers a settled hold, so that it needs no evidence while
- * it waits. A device whose attempt failed holds nothing: its time passes
- * only as its own clock evidences it.
- */
 function answerRest(
   physical: PhysicalRun,
   need: Variant<ExecutionNeed, "rest">,
@@ -660,7 +617,6 @@ function answerRest(
   );
 }
 
-/** A mould group entering or leaving a cobot cell is the cell's custody. */
 function answerBoundary(
   physical: PhysicalRun,
   need: Variant<ExecutionNeed, "boundary">,
@@ -741,11 +697,6 @@ function answer(physical: PhysicalRun): Answer {
   }
 }
 
-/**
- * Adds the new evidence, then advances the run as far as evidence allows,
- * up to `until`. It returns the run, each evidence item it did not apply,
- * and the one thing the run waits for.
- */
 export function drivePhysicalRun(
   physical: PhysicalRun,
   evidence: readonly PhysicalEvidence[],

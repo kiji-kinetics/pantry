@@ -16,8 +16,6 @@ import {
   type MessageParseResult,
 } from "./message-shape.ts";
 
-// Plan 78: TypeScript port of attachment_preparation.rs.
-
 const messageAttachmentPreparationIdentitySchema = Type.Object({
   organisationId: Type.String(),
   sessionId: Type.String(),
@@ -86,7 +84,6 @@ export type MessageAttachmentPreparationStateValue = Static<
   typeof messageAttachmentPreparationStateSchema
 >;
 
-// serde shapes of the Raw* boundary records; each has deny_unknown_fields.
 const unsigned = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 const strict = { additionalProperties: false } as const;
 const rawIdentity = Type.Object(
@@ -148,7 +145,6 @@ const rawState = Type.Union([
 
 type Checked<T> = MessageParseResult<T>;
 
-// The Rust error codes and their reason texts.
 function refused(code: string, reason: string): Checked<never> {
   return { ok: false, error: messageError(code, reason) };
 }
@@ -161,12 +157,10 @@ const invalidObjectKey = (field: string) =>
 const invalidUsage = (field: string) =>
   refused("invalid_usage", `usage exceeds its limit: ${field}`);
 
-/** Commerce `OrganisationId::new`: not blank and already trimmed. */
 function isTrimmedIdentity(value: string): boolean {
   return rustTrim(value).length > 0 && value === rustTrim(value);
 }
 
-/** Pantry `actor_identity!` (SessionId, TurnId). */
 function isActorIdentity(value: string): boolean {
   return (
     value.length > 0 &&
@@ -326,7 +320,6 @@ function parseReceipt(
   });
 }
 
-/** Rust `validate_message_attachment_preparation`: a persisted state re-enters. */
 export function parseMessageAttachmentPreparationState(
   input: unknown,
 ): MessageParseResult<MessageAttachmentPreparationStateValue> {

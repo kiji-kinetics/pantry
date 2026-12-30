@@ -6,29 +6,13 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { createCommerceClient } from "./client";
 
-/** An event that waits this long for Pantry's feed read makes the shop behind. */
 const COMMERCE_SYNC_DELAYED_AFTER_MS = 15 * 60_000;
 
-/**
- * How far Pantry has read the shop's event feed (Refactor 19 step 4). The
- * engine keeps the cursor of the consumer `pantry`, which each feed drain
- * moves past the events that it settled.
- */
 export type CommerceSystemSyncStatus =
-  /** Pantry has read no event of the shop yet, and an event waits. */
   | Readonly<{ kind: "syncing" }>
-  /**
-   * No event waits, or the oldest waits less than 15 minutes. With no event
-   * waiting, the last sync is the time of the read.
-   */
   | Readonly<{ kind: "ready"; lastSyncedAt: number }>
-  /** An event has waited more than 15 minutes since the last drain. */
   | Readonly<{ kind: "delayed"; lastSyncedAt: number }>;
 
-/**
- * Reads the sync state from the engine: Pantry's place in the shop's feed
- * and the first event after it. The read writes nothing.
- */
 export async function readCommerceSystemSyncStatus(
   input: Readonly<{
     env: Env;

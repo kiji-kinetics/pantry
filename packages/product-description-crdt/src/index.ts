@@ -22,7 +22,6 @@ export { RelativeTextSelection as ProductDescriptionSelection } from "@kiji-kine
 
 export const PRODUCT_DESCRIPTION_SCHEMA = "product_description_crdt.v1";
 
-/** The one text of a product description, in the root `description`. */
 export const productDescriptionDocument = definePlainTextDoc({
   schema: PRODUCT_DESCRIPTION_SCHEMA,
   root: "description",

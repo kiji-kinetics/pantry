@@ -1,33 +1,3 @@
-// Plan 113 phase 7, proof 6: the e-Tax CSV files of a company's year. The
-// books open three months before this month, with a business year that
-// ended with last month. The money is in two bank accounts (sub-accounts of
-// 普通預金, named with the bank, the branch, the kind and the number) and in
-// deposits that name no bank. A mill with a T-number and a dairy with none
-// send bills on account (買掛金 of each supplier); a member pays with their
-// own money and the shop's card pays an advertisement (未払金); the rent is a
-// fixed entry of the landlord with a T-number; the director and the staff
-// get their pay. The card also pays the rent of a store room: a person
-// saves it with the wrong month and amount and corrects it (its reversal
-// and a new entry in the next month), and reverses a rent that the shop
-// never paid. After the three month closes and the year close:
-// - the list of the files names each file of the tax office, the columns
-//   that the person types and the sheets that the books cannot fill;
-// - each file is Shift_JIS with CRLF line ends and no header row, and each
-//   record has the field count and the codes of the published layout
-//   (HOT010 Ver.3.0 of csv_jyoho4_5_1.pdf with SScode_2019.xlsx, HOI010,
-//   HOI090, HOI141 and HOI150 of 令和6年3月1日以後終了事業年度分);
-// - each title of the statements has an amount under it; the net assets
-//   have the items of 会社計算規則 第76条, and the 株主資本等変動計算書
-//   (法人税法施行規則 第35条 第2号) has those of 第96条;
-// - the totals of the files equal the statements of the year, and the rent
-//   sheet holds no reversed rent;
-// - the ZIP file holds the same bytes, and an operator gets none of it.
-// After the year close, a person reverses the landlord's rent of the last
-// month: the reversal is in the next year, so the closed year keeps the
-// rent, and the rent sheet of the next year holds the reversal, as its
-// statements do.
-// The artifacts are output/plan-113/etax/etax-files.zip (the files as they
-// download) and books-etax-files.json (their text and the list).
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -58,9 +28,7 @@ import {
 const MILL_T_NUMBER = "T1234567890123";
 const LANDLORD = "株式会社大家不動産";
 const LANDLORD_T_NUMBER = "T9876543210987";
-/** The codes of the balance sheet and the profit and loss statement (業種番号 10). */
 const CODE = /^10[A-F][0-9]{6}(-[0-9]+)?$/u;
-/** The codes of the 株主資本等変動計算書 (SScode_2019.xlsx). */
 const SS_CODE = /^SS[0-9]{4}$/u;
 
 it(
@@ -99,9 +67,6 @@ it(
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
     const booksId = (await setUpView(fixture, owner)).books.booksId;
 
-    // The sub-accounts that the bank statements and the bills of Plan 110
-    // add, through Pantry's client of the engine: two bank accounts, two
-    // suppliers and the card of the shop.
     const ledger = await organisationLedger(
       env,
       fixture.organisationId,
@@ -159,7 +124,6 @@ it(
       accountCode: "ordinary_deposits",
       subAccountCode: "bank-smbc",
     };
-    // 4,500,000 of the opening goes to the two banks; 1,500,000 names none.
     await entry(`${first}-01`, "口座へ振替", [
       { ...smbc, side: "debit", amount: 3_500_000 },
       {
@@ -185,8 +149,6 @@ it(
       { accountCode: "sales", side: "credit", amount: 2_400_000 },
     ]);
 
-    // The bills on account, as the bill of Plan 110 posts them: the
-    // supplier's name and T-number on the entry, 買掛金 of the supplier.
     const bill = async (
       bookDate: string,
       supplier: string,
@@ -243,8 +205,6 @@ it(
       { ...smbc, side: "credit", amount: 200_000 },
     ]);
 
-    // The admin paid with their own money, and the card of the shop paid
-    // an advertisement: both are 未払金, each of its sub-account.
     for (const [bookDate, payee, purpose, amount, accountCode, paidBy] of [
       [`${second}-05`, "文具店", "伝票", 12_000, "supplies", "me"],
       [`${third}-05`, "地域新聞", "広告", 33_000, "advertising", "card"],
@@ -260,10 +220,6 @@ it(
       expect(paid.status, JSON.stringify(paid.body)).toBe(200);
     }
 
-    // The card pays the rent of a store room. The person saves ¥35,000 in
-    // the first month, then sees that it was ¥30,000 of the second month:
-    // the edit posts the reversal in the first month and the new entry in
-    // the second. A rent of ¥8,000 that the shop never paid is reversed.
     const storeRoom = async (
       bookDate: string,
       payee: string,
@@ -319,9 +275,6 @@ it(
     );
     expect(reversed.status, JSON.stringify(reversed.body)).toBe(200);
 
-    // The rent of the shop: a fixed entry of the landlord, which each
-    // month close posts from the account at みずほ (a shop with two bank
-    // accounts names the one that pays).
     const rent = await books(
       fixture,
       admin,
@@ -375,8 +328,6 @@ it(
     const statements = (await yearView(fixture, admin, year)).statements;
     expect(statements.year.state).toBe("closed");
 
-    // The list: each file with its name for e-Tax, the columns that the
-    // person types, and the sheet that the books cannot fill.
     const listed = await books(fixture, admin, "GET", `/years/${year}/files`);
     expect(listed.status, JSON.stringify(listed.body)).toBe(200);
     const list = parseBooksYearFilesView(listed.body);
@@ -386,9 +337,6 @@ it(
       form: "company",
       state: "closed",
     });
-    // The first year of the books: the opening balances are 当期首残高 of
-    // the 株主資本等変動計算書, which a company that starts in the year
-    // shows as new shares.
     expect(
       list.value.files.map((each) => [
         each.key,
@@ -442,7 +390,6 @@ it(
       { formId: "HOI141", title: "役員給与等の内訳書（役員ごとの行）" },
     ]);
 
-    // Each file: Shift_JIS, CRLF, no byte order mark, no header row.
     const texts = new Map<string, string>();
     const downloads = new Map<string, Uint8Array>();
     for (const listedFile of list.value.files) {
@@ -459,7 +406,6 @@ it(
         `attachment; filename="${listedFile.fileName}"`,
       );
       const bytes = new Uint8Array(await response.arrayBuffer());
-      // Japanese text in Shift_JIS is no UTF-8; a file of digits is both.
       const strict = { fatal: true, ignoreBOM: false };
       if (bytes.some((byte) => byte >= 0x80))
         expect(
@@ -473,8 +419,6 @@ it(
       texts.set(listedFile.key, text);
       downloads.set(listedFile.fileName, bytes);
     }
-    // The fifth line of the statements is 「貸借対照表」 in Shift_JIS; the
-    // file starts with "A", with no byte order mark.
     const statementBytes = downloads.get("HOT010_3.0.csv")!;
     let fifthLine = 0;
     for (let line = 0; line < 4; line += 1)
@@ -484,8 +428,6 @@ it(
     ]);
     expect(statementBytes[0]).toBe(0x41);
 
-    // HOT010: five fields in each record, the header records, the codes of
-    // the code list and the depth rule; the totals are the statements.
     const records = rows(texts.get("statements")!);
     for (const record of records) expect(record).toHaveLength(5);
     expect(records.slice(0, 5)).toEqual([
@@ -517,8 +459,6 @@ it(
         expect(Number(level)).toBeGreaterThanOrEqual(2);
         expect(Number(level)).toBeLessThanOrEqual(depth + 1);
         depth = Number(level);
-        // A title has an amount other than 0 under it, before the next
-        // record at its depth or above.
         if (kind !== "T") return;
         const rest = statement.slice(index + 1);
         const end = rest.findIndex((each) => Number(each[3]) <= depth);
@@ -543,9 +483,6 @@ it(
     );
     expect(amountOf(incomeStatement, "10F000160")).toBe(statements.netIncome);
     expect(amountOf(incomeStatement, "10D100030")).toBe(2_400_000);
-    // The profit before tax, by hand: sales 2,400,000 less the purchases
-    // (410,000 × 2 + 180,000) and the costs (900,000 + 750,000 + the rent
-    // 690,000 + 12,000 + 33,000).
     expect(amountOf(incomeStatement, "10F000150")).toBe(
       2_400_000 - 1_000_000 - 2_385_000,
     );
@@ -554,10 +491,6 @@ it(
       -985_000 - (amountOf(incomeStatement, "10F100070") || 0),
     );
 
-    // The net assets in the items of 会社計算規則 第76条: 株主資本 holds
-    // 資本金 and 利益剰余金, whose その他利益剰余金 holds 繰越利益剰余金
-    // (第5項, 第6項); the books have no other equity, so 株主資本合計 is
-    // 純資産合計. 繰越利益剰余金 is the result of the first year.
     const netAssets = balanceSheet.slice(
       balanceSheet.findIndex((record) => record[4] === "10C000010"),
     );
@@ -578,10 +511,6 @@ it(
       6_000_000 + netIncome,
     );
 
-    // The 株主資本等変動計算書 (会社計算規則 第96条): for each item the
-    // balance at the start, each change with its cause and the balance at
-    // the end. The opening balances are the start of the first year; the
-    // one change is the result of the year (当期純利益).
     const yearResult = (block: string, depth: number) => [
       ["当期首残高", "0", "1", String(depth + 1), `SS${block}01`],
       ["当期変動額", "", "T", String(depth + 1), `SS${block}02`],
@@ -621,8 +550,6 @@ it(
       ["純資産合計", "", "T", "2", "SS3100"],
       ...withCapital(yearResult("31", 2)),
     ]);
-    // The statement agrees with the engine's changes of each equity
-    // account, and its end with the balance sheet.
     expect(
       statements.equity.map((each) => [
         each.accountCode,
@@ -638,8 +565,6 @@ it(
     expect(amountOf(changes, "SS3199")).toBe(
       amountOf(balanceSheet, "10C000030"),
     );
-    // 販売費及び一般管理費: a record for each account between its title and
-    // its total, which is the line of the statements.
     const sgaFrom = incomeStatement.findIndex(
       (record) => record[4] === "10E200010",
     );
@@ -667,8 +592,6 @@ it(
       lineAmount(statements, "selling_and_administrative"),
     );
 
-    // HOI010: eight fields; each bank account with its parts, the deposits
-    // that name no bank, and the total of the page, which is 普通預金.
     const deposits = rows(texts.get("deposits")!);
     for (const record of deposits) expect(record).toHaveLength(8);
     const depositsBalance = accountPart(
@@ -684,9 +607,6 @@ it(
     ]);
     expect(4_050_000 + 340_000 + 1_500_000).toBe(depositsBalance);
 
-    // HOI090 (9-1): nine fields; the mill with its T-number, the dairy, the
-    // card's charges and the money of the member; the total is 買掛金 and
-    // 未払金 of the statements.
     const payables = rows(texts.get("payables")!);
     for (const record of payables) expect(record).toHaveLength(9);
     const member = (await setUpView(fixture, admin)).accounts
@@ -707,8 +627,6 @@ it(
       ],
       ["9-1", "0", "買掛金", "", "", "コーナー乳業", "", "180000", ""],
     ]);
-    // The card's charges: the advertisement and the corrected rent of the
-    // store room (33,000 + 30,000); the reversed rents add nothing.
     expect(
       payables.slice(2, 4).map((record) => [record[2], record[7], record[8]]),
     ).toEqual([
@@ -720,11 +638,6 @@ it(
     expect(620_000 + 180_000).toBe(lineAmount(statements, "accounts_payable"));
     expect(63_000 + 12_000).toBe(lineAmount(statements, "other_payables"));
 
-    // HOI150 (15-1): nineteen fields; the landlord with its T-number and
-    // the store room, each with the months of its rent in 令和. The store
-    // room's rent is the corrected entry of the second month only: its
-    // reversed entry of the first month is in no row, nor is the rent that
-    // the person reversed. The sum is 地代家賃 of the statements.
     const rentRows = rows(texts.get("rent")!);
     const reiwa = (date: string) => [
       "5",
@@ -762,8 +675,6 @@ it(
       accountPart(statements, "selling_and_administrative", "rent"),
     );
 
-    // HOI141 (14-3): ten fields; the director pay and the salaries of the
-    // statements and their sum.
     expect(rows(texts.get("personnel")!)).toEqual([
       ["14-3", "0", "900000", "", "750000", "", "", "", "1650000", ""],
     ]);
@@ -774,8 +685,6 @@ it(
       accountPart(statements, "selling_and_administrative", "salaries"),
     ).toBe(750_000);
 
-    // A sheet with no row has no file. The ZIP file holds each file with the
-    // same bytes.
     const none = await download(
       fixture,
       admin,
@@ -798,7 +707,6 @@ it(
     for (const [name, bytes] of downloads)
       expect(files.get(name)).toEqual(bytes);
 
-    // An operator reads no file and no list.
     for (const path of [
       `/years/${year}/files`,
       `/years/${year}/files/statements.csv`,
@@ -806,10 +714,6 @@ it(
     ])
       expect((await download(fixture, operator, path)).status).toBe(404);
 
-    // After the year close, the person reverses the landlord's rent of the
-    // last month. That month is closed, so the reversal is in this month:
-    // the next business year. The closed year keeps its rent sheet; the
-    // rent sheet of the next year holds the reversal, as its statements do.
     const thirdEntries = await ledger.listEntries(booksId, { month: third });
     if (!thirdEntries.ok) throw new Error(JSON.stringify(thirdEntries));
     const landlordRent = thirdEntries.value.entries.find(
@@ -879,7 +783,6 @@ it(
   },
 );
 
-/** The fields of each record of a file of e-Tax: no field has quotes. */
 function rows(text: string): string[][] {
   return text
     .split("\r\n")

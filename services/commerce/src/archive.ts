@@ -1,14 +1,3 @@
-// The archive (Plan 76A step 5). Finished orders and old events move from
-// the merchant DO to R2 files that never change. Each record is its own gzip
-// member, so one range read returns one record.
-//
-// The write order is safe after a crash:
-// 1. Build each file and its index from one batch; the bytes are the same for
-//    the same batch.
-// 2. Write both objects to R2, or find them already there with the same
-//    digest from an interrupted run.
-// 3. In one transaction, record an entry for each record and delete the
-//    source rows, after checking that no source row changed since step 1.
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 
@@ -39,7 +28,6 @@ export interface ArchiveStore {
   read(key: string, offset: number, length: number): Promise<Uint8Array | null>;
 }
 
-/** The R2 bucket binding, as far as the archive uses it. */
 export type R2BucketLike = Readonly<{
   head: (key: string) => Promise<{
     size: number;
@@ -82,9 +70,7 @@ export class R2ArchiveStore implements ArchiveStore {
 }
 
 export type ArchiveOptions = Readonly<{
-  /** Days since an order's last change before it may move. */
   orderDelayDays: number;
-  /** Days before a delivered event may move. */
   eventRetentionDays: number;
   batchSize: number;
 }>;
@@ -99,7 +85,6 @@ const DAY_MS = 24 * 60 * 60 * 1_000;
 
 type Row = Readonly<Record<string, unknown>>;
 
-/** Every table that holds part of an order, children after parents. */
 const ORDER_TABLES = [
   "commerce_order",
   "payment",
@@ -204,12 +189,6 @@ export class ArchiveAuthority {
     };
   }
 
-  /**
-   * The earliest time at which a record of the merchant may move, or null
-   * when none can: its oldest live event after the retention, and its oldest
-   * finished order after the delay. Both are lower bounds, so a run at that
-   * time can still move nothing.
-   */
   nextDueAt(
     merchantId: string,
     options: ArchiveOptions = DEFAULT_ARCHIVE_OPTIONS,
@@ -237,7 +216,6 @@ export class ArchiveAuthority {
     return due.length === 0 ? null : Math.min(...due);
   }
 
-  /** One order, read from the live tables or from its archive entry. */
   async readOrderRecord(
     merchantId: string,
     orderId: string,
@@ -256,7 +234,6 @@ export class ArchiveAuthority {
     });
   }
 
-  /** The event feed across the archive and the live outbox. */
   async readEvents(
     merchantId: string,
     after: string | undefined,
@@ -349,8 +326,6 @@ export class ArchiveAuthority {
     return files;
   }
 
-  // Writes the file and its index, unless an interrupted run already wrote
-  // the same bytes. Returns whether this run wrote the file.
   async #upload(store: ArchiveStore, file: PlannedFile): Promise<boolean> {
     const index = Buffer.from(
       `${canonicalJson(
@@ -383,7 +358,6 @@ export class ArchiveAuthority {
     return written;
   }
 
-  // Deletes the source rows only if they still match what was written.
   #commit(merchantId: string, file: PlannedFile): boolean {
     const database = this.#database;
     const archivedAt = this.#now();
@@ -553,13 +527,10 @@ export class ArchiveAuthority {
     this.#database
       .prepare("DELETE FROM commerce_order WHERE merchant_id = ? AND resource_id = ?")
       .run(merchantId, orderId);
-    // A query reads each record that its index names, so the index forgets them.
     for (const [type, id] of entities)
       deleteCommerceEntityRelationText(this.#database, merchantId, "system", type, id);
   }
 
-  // The oldest events, up to the first one that must stay: one Platform has
-  // not acknowledged, one too young, or one a webhook still needs.
   #oldEvents(merchantId: string, cutoff: number): CommerceEventV1[] {
     const rows = this.#database
       .prepare(

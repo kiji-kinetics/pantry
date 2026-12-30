@@ -28,7 +28,6 @@ const PRICES = {
   taxIncluded: Type.Boolean(),
 };
 
-/** What goes into the box of one order, as Orders prints it. */
 export const packingSlipRead = defineRead({
   id: "packing_slip.read",
   title: { en: "Packing slip", ja: "納品書" },
@@ -50,11 +49,9 @@ export const packingSlipRead = defineRead({
     handover: orNull(
       Type.Object({
         kind: oneOf(["shipping", "pickup"]),
-        /** Shipping: when the shop ships, and what the buyer asked for. */
         shipOn: orNull(ISO_DAY),
         arriveOn: orNull(ISO_DAY),
         slot: orNull(CODE_WORD),
-        /** Pickup: when the order is ready for the buyer. */
         pickupAt: orNull(ISO_TIME),
       }),
     ),

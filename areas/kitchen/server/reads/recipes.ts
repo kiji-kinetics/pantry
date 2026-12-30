@@ -18,18 +18,15 @@ import { recipeCollectionOf } from "../recipe-commands";
 
 const RECIPES = 500;
 const ITEMS = 1_000;
-/** The most ingredients that a save takes. */
 const INPUTS = 100;
 
 const UNIT = oneOf(["each", "gram", "kilogram", "milliliter", "liter"]);
-/** The value is amount / 10^scale. */
 const QUANTITY = Type.Object({
   amount: Type.Integer(),
   scale: Type.Integer(),
   unit: UNIT,
 });
 
-/** The recipes of the shop, as the Recipes page lists them. */
 export const recipeRead = defineRead({
   id: "recipe.read",
   title: { en: "Recipes", ja: "レシピ" },
@@ -89,7 +86,6 @@ export const recipeRead = defineRead({
       }),
       RECIPES,
     ),
-    /** The stock items that a recipe can use. */
     items: Type.Array(
       Type.Object({
         id: RECORD_ID,

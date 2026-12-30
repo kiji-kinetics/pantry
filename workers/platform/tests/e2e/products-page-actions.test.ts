@@ -1,7 +1,3 @@
-// An owner edits, archives, restores and deletes products from the Portal's
-// Products page. The page's requests run through the operations of a product
-// (FND-12) on the real Platform and the real Commerce Worker; the shop shows
-// each outcome to a buyer.
 import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, vi, type TestContext } from "vitest";
@@ -28,7 +24,6 @@ const STOREFRONT = "storefront_cafe";
 
 type ProductLink = NonNullable<InventoryData["rows"][number]["product"]>;
 
-/** One product as a list shows it: its variant and its price. */
 type ProductPrice = Readonly<{
   variantId: string;
   amountMinor: number;
@@ -101,7 +96,6 @@ async function productsPageActions(context: TestContext): Promise<void> {
     expect(response.status, await response.clone().text()).toBe(200);
     return parseInventory(await response.json());
   }
-  /** One press of the row menu: the operation, with the revision of the page. */
   function act(
     person: typeof owner,
     action: "edit" | "status_set" | "delete",
@@ -142,9 +136,6 @@ async function productsPageActions(context: TestContext): Promise<void> {
   const link = stocked.product;
   const newPrice = link.price.amountMinor + 100;
 
-  // 1. An edit reaches the page and the shop, and its retry changes nothing.
-  //    The page sends the price first, as the operation `product_price.change`,
-  //    and then the texts.
   const priceKey = `portal-${crypto.randomUUID()}`;
   const price = () =>
     operate(
@@ -163,7 +154,6 @@ async function productsPageActions(context: TestContext): Promise<void> {
   expect(priced.status, JSON.stringify(priced.body)).toBe(200);
   expect(priced.body).toMatchObject({ outcome: { changed: true } });
   expect((await price()).status).toBe(200);
-  // The operation also renames the variant that shows the name of the product.
   const editBody = {
     productId: link.productId,
     expectedProductRevision: link.productRevision,
@@ -203,7 +193,6 @@ async function productsPageActions(context: TestContext): Promise<void> {
     { timeout: 15_000, interval: 1_000 },
   );
 
-  // 2. An edit of an older view and an operator's click change nothing.
   const stale = await act(owner, "edit", { ...editBody, title: "Old view" });
   expect(stale).toMatchObject({
     status: 409,
@@ -225,9 +214,6 @@ async function productsPageActions(context: TestContext): Promise<void> {
     "Spring ginger",
   );
 
-  // 3. The page lists what a buyer sees. An archived product leaves the
-  //    page and the shop, and its stock leaves the page with no false alarm.
-  //    A restored product returns.
   expect(portalProducts(await portal())).toEqual(shopProducts(await shop()));
   for (const product of [madeToOrder, retired.product]) {
     const archived = await act(owner, "status_set", {
@@ -283,7 +269,6 @@ async function productsPageActions(context: TestContext): Promise<void> {
     { timeout: 15_000, interval: 1_000 },
   );
 
-  // 4. A sold product and a product on the menu stay, and the page knows why.
   await publishCafeMenu(merchantId);
   await placeCafeOrder(merchantId, ["item_cookie"]);
   const afterOrder = await portal();
@@ -312,7 +297,6 @@ async function productsPageActions(context: TestContext): Promise<void> {
     });
   }
 
-  // 5. A never-sold product goes, with no row and no false stock alarm.
   const deleteKey = `portal-${crypto.randomUUID()}`;
   const deleteBody = {
     productId: link.productId,

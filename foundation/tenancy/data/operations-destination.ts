@@ -9,11 +9,6 @@ import type {
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The Organisation's operations channel in Slack: the setup's communication
- * destination. Paid receipts, device alerts, WhatsApp notices and bake
- * proposals post their cards there.
- */
 export type OperationsDestination = Readonly<{
   integrationAccountId: IntegrationAccountId;
   connectorId: ConnectorId;
@@ -26,10 +21,6 @@ export type OperationsDestinationError =
   | "operations_destination_invalid"
   | "operations_destination_unavailable";
 
-/**
- * The read of the operations destination. The Organisation area owns its
- * record and gives the read; the Worker registers it (`worker-ports.ts`).
- */
 export type OperationsDestinationRead = (
   database: OrganisationDatabase,
   organisationId: OrganisationId,

@@ -4,22 +4,16 @@ import { formatRelativeTime } from "@kiji-kinetics/ui/formatting";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
-/**
- * The text of a provider sign-in. This file is public, so it reads no Portal
- * state: the caller passes the language.
- */
 export const PROVIDER_ONBOARDING_MESSAGES = defineMessages({
   en: {
     cancel: "Cancel",
     opening: (service: string) => `Opening ${service}…`,
-    /** A sign-in window that is open: "Waiting for Google…". */
     waitingFor: (service: string) => `Waiting for ${service}…`,
     openingInWindow: (service: string) => `Opening ${service} in a new window…`,
     lastAttempt: (when: string) => `Your last attempt (${when}) didn’t finish.`,
     nothingStored: (summary: string) =>
       `${summary} Nothing was stored, and anything already connected is unchanged.`,
     supportReference: (nextStep: string) => `${nextStep} Support reference:`,
-    /** What went wrong at the provider, and what to do, by reason code. */
     failures: {
       authorization_cancelled: {
         summary: (service: string) =>
@@ -164,29 +158,12 @@ export const PROVIDER_ONBOARDING_MESSAGES = defineMessages({
 type OnboardingMessages = (typeof PROVIDER_ONBOARDING_MESSAGES)["en"];
 type FailureKey = keyof OnboardingMessages["failures"];
 
-/**
- * The pieces every provider onboarding card shares: the one primary action
- * with its progress spoken aloud, and the dated record of a last attempt that
- * did not finish. File storage, email, and WhatsApp compose these with their
- * own copy; nothing here knows a provider by name.
- */
-
-/**
- * Where one provider's connection stands, from the pieces the route keeps:
- * the in-flight start request, the consent window it is waiting on, and the
- * last failure it recorded. At most one of them holds at a time.
- */
 export type ProviderConnectionState =
   | { readonly kind: "idle" }
   | { readonly kind: "opening" }
   | { readonly kind: "waiting" }
   | { readonly kind: "failed"; readonly message: string };
 
-/**
- * The organisation's latest connection attempt that failed at the provider
- * callback, as the control plane recorded it. It stays until a later attempt
- * for the same provider succeeds, so it is dated rather than treated as live.
- */
 export type ProviderAttemptDiagnostics = {
   readonly provider: string;
   readonly supportReference: string;
@@ -195,31 +172,20 @@ export type ProviderAttemptDiagnostics = {
 };
 
 export type ProviderAttemptFailureCopy = {
-  /** What went wrong, in the operator's words. */
   readonly summary: string;
-  /** What to do about it. */
   readonly nextStep: string;
 };
 
-/**
- * The one primary action of an onboarding card. The button names what it is
- * doing, a live region narrates the wait, a cancel appears only while a
- * consent window is open, and the help and error text are tied to the button.
- */
 export function ProviderConnectAction(props: {
   readonly id: string;
-  /** The service whose window opens, as the operator knows it (Meta, Google). */
   readonly service: string;
   readonly label: string;
   readonly state: ProviderConnectionState;
-  /** Held closed by something outside the state, such as a missing deployment credential. */
   readonly disabled: boolean;
   readonly connect: () => Promise<void>;
   readonly cancel: () => void;
-  /** A line under the button; null when the card already says it. */
   readonly help: string | null;
   readonly waitingHint: string;
-  /** The caller passes `useLanguage()`. */
   readonly language: Language;
 }): React.ReactNode {
   const messages = PROVIDER_ONBOARDING_MESSAGES[props.language];
@@ -320,15 +286,9 @@ function providerConnectProgress(
   }
 }
 
-/**
- * A dated account of the last attempt that failed at the provider, with the
- * reference support will ask for. It is not a live alert: the operator may be
- * reading it days later, so it says when, what, and what to do next.
- */
 export function LastAttemptNotice(props: {
   readonly attempt: ProviderAttemptDiagnostics;
   readonly copy: ProviderAttemptFailureCopy;
-  /** The caller passes `useLanguage()`. */
   readonly language: Language;
 }): React.ReactNode {
   const messages = PROVIDER_ONBOARDING_MESSAGES[props.language];
@@ -348,11 +308,6 @@ export function LastAttemptNotice(props: {
   );
 }
 
-/**
- * The reason codes a provider callback can record, in the operator's words.
- * Codes without their own sentence still get an honest generic one; nothing
- * here echoes the code itself.
- */
 export function providerAttemptFailureCopy(
   service: string,
   reasonCode: string,

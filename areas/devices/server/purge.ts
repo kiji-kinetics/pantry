@@ -5,10 +5,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { listGateways } from "./store";
 
-/**
- * Empties the fleet Actors of an Organisation that ends. It runs before the D1
- * rows that name their locations are deleted, so that a repeat can find them.
- */
 export async function purgeOrganisationDeviceFleets(
   env: Env,
   db: OrganisationDatabase,

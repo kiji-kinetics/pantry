@@ -1,17 +1,8 @@
 import type { MachineCensus } from "@kiji-kinetics/actor-runtime/actors/lifecycle/machine-census";
 
 const DAY_MS = 24 * 60 * 60_000;
-/** A kind or a reason is a code, never free text. Anything else is `other`. */
 const CODE = /^[a-z][a-z0-9_.]{0,63}$/;
 
-/**
- * The census of this Session's outbox effects whose result nobody knows,
- * keyed by the request kind of the effect, the reason that made it
- * indeterminate and the age of that state (for example
- * `code_mode_execution.v1:process_lost:ge_7d`). Each one keeps the Session
- * quarantined. Counts only, never content or ids. Null when the Session holds
- * no indeterminate effect.
- */
 export function indeterminateEffectCensus(
   sql: SqlStorage,
   now: number,

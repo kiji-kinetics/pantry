@@ -1,39 +1,19 @@
 import { assertNever, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type { EmailCommerceEvidence } from "./supplier-context";
 
-/** The most citations that one draft may carry. More are dropped. */
 export const MAX_REPLY_CITATIONS = 12;
-/** The longest run of the draft's words that one citation may name. */
 const MAX_REPLY_SPAN_CHARS = 600;
 
-/**
- * A source that a Portal chat read: a connector, a file or the commerce
- * data, named by the integration and the resource scope of the grant that
- * its read used. Its label is derived again from the source's current
- * policy at each surface.
- */
 export type EmailChatSource = Readonly<{
   integrationAccountId: string;
   resourceScope: string;
 }>;
 
-/**
- * The Memory revisions and the Projects that a Portal chat's accepted
- * context showed its model before it drafted a reply, by identity only. A
- * Memory keeps the latest revision that the chat was shown.
- */
 export type EmailChatContext = Readonly<{
   memory: readonly Readonly<{ memoryId: string; revision: number }>[];
   projects: readonly string[];
 }>;
 
-/**
- * A record that a turn read and that its draft may cite, by identity only.
- * A mailbox turn's commerce record keeps the evidence of its read, which
- * names the grant, the source and the digest of the source's label. An order
- * that a Portal chat read keeps the revision it read and its source. A Memory
- * revision's label stays with the revision in the OrganisationActor.
- */
 export type EmailReplySourceRecord =
   | Readonly<{
       kind: "memory";
@@ -58,7 +38,6 @@ export type EmailReplySourceRecord =
   | Readonly<{
       kind: "chat_order";
       orderId: string;
-      /** The order's revision that the chat read. */
       revision: number;
       source: EmailChatSource;
       memoryId?: never;
@@ -77,14 +56,8 @@ export type EmailReplySourceRecord =
       source?: never;
     }>;
 
-/** What the model claims: a record it names and the words it supports. */
 export type EmailReplyCitation = Readonly<{ source: string; text: string }>;
 
-/**
- * One run of the draft's words that a record supports. The words are not
- * kept: the Connector stores no body. A digest and a rolling fingerprint find
- * the same words again in the body that Gmail holds.
- */
 export type EmailReplySpan = Readonly<{
   start: number;
   end: number;
@@ -92,18 +65,12 @@ export type EmailReplySpan = Readonly<{
   fingerprint: number;
 }>;
 
-/** One cited record and the runs of the draft that it supports. */
 export type EmailReplySource = Readonly<{
   number: number;
   record: EmailReplySourceRecord;
   spans: readonly EmailReplySpan[];
 }>;
 
-/**
- * The sources that a draft keeps, and how many citations were refused: a
- * citation of a record that the turn did not read, of words that are not in
- * the draft, or one that was malformed.
- */
 export type EmailReplySources = Readonly<{
   sources: readonly EmailReplySource[];
   dropped: number;
@@ -111,14 +78,12 @@ export type EmailReplySources = Readonly<{
 
 export const NO_REPLY_SOURCES: EmailReplySources = { sources: [], dropped: 0 };
 
-/** A source as it stands in one body: its record and where its words are. */
 export type LocatedReplySource = Readonly<{
   number: number;
   record: EmailReplySourceRecord;
   spans: readonly Readonly<{ start: number; end: number }>[];
 }>;
 
-/** The name by which the model cites a record. */
 export function replySourceReference(record: EmailReplySourceRecord): string {
   switch (record.kind) {
     case "memory":
@@ -133,11 +98,6 @@ export function replySourceReference(record: EmailReplySourceRecord): string {
   }
 }
 
-/**
- * The citations of a reply tool call. An absent list is empty. An entry that
- * is not a source and a text is counted as malformed, and so are entries
- * beyond the limit.
- */
 export function parseReplyCitations(
   raw: unknown,
 ): Readonly<{ citations: readonly EmailReplyCitation[]; malformed: number }> {
@@ -160,12 +120,6 @@ export function parseReplyCitations(
   return { citations, malformed };
 }
 
-/**
- * Keeps a citation only when the turn read the record it names and its words
- * are in the body. The model's claim alone proves neither: `reads` holds the
- * records that the Session recorded for this turn. Sources are numbered in
- * the order in which their words first appear.
- */
 export async function verifyReplySources(
   input: Readonly<{
     body: string;
@@ -210,12 +164,6 @@ export async function verifyReplySources(
   };
 }
 
-/**
- * Where each source's words are in `body` now. A span whose words are gone
- * is left out, and so is a source with no span left: a person who removes
- * the words a record supports removes that source. The rest are numbered
- * again in the order of their words.
- */
 export async function locateReplySources(
   body: string,
   sources: readonly EmailReplySource[],
@@ -242,7 +190,6 @@ export async function locateReplySources(
 
 const FINGERPRINT_BASE = 31;
 
-/** A polynomial hash of UTF-16 code units, modulo 2^32. */
 function fingerprint(text: string): number {
   let hash = 0;
   for (let index = 0; index < text.length; index++)
@@ -250,11 +197,6 @@ function fingerprint(text: string): number {
   return hash;
 }
 
-/**
- * The first place in `body` that holds the span's words. The span's own place
- * is tried first; otherwise a rolling fingerprint finds candidates, and the
- * digest confirms one.
- */
 async function findSpan(
   body: string,
   span: EmailReplySpan,

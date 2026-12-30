@@ -21,9 +21,6 @@ import {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-// Chat preparation opens a one-tray rehearsal on the production scheduler.
-// The tray keeps its request but starts without results, so simulate_workcell
-// has a step to run; the dispatch time becomes its earliest staging time.
 export type PreparedWorkcell = Readonly<{
   plan: ProductionWorkcells;
   notice: string;
@@ -44,8 +41,6 @@ export function canPrepareWorkcell(state: SimulatorState): boolean {
   );
 }
 
-// The notice is for the person; the invalid messages answer the agent's
-// command, so they stay English.
 const PREPARED_TEXT = defineMessages({
   en: {
     openRecording: "the open recording",
@@ -129,7 +124,6 @@ export async function prepareWorkcell(
   };
 }
 
-// Preparation is one atomic step even when it opens the workspace too.
 export function applyWorkcellPreparation(
   state: SimulatorState,
   prepared: PreparedWorkcell,

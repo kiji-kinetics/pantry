@@ -21,23 +21,15 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * The board and screen commands that the Organisation Actor runs for its
- * control routes and its screens (Plan 40B phase 1). The routes check the
- * caller's role; a screen command checks the screen's own secret here.
- */
 export type MenuBoardCommand =
   | Readonly<{ kind: "list_boards" }>
-  // The board gallery: one board's draft, also of an archived board.
   | Readonly<{ kind: "board_picture"; boardId: string }>
-  // The look at a draft before an agent publishes it (CAFE-01).
   | Readonly<{ kind: "board_on_screens"; boardId: string }>
   | Readonly<{
       kind: "create_board";
       title: string;
       layout: MenuBoardLayout;
       start?: MenuBoardStart;
-      /** The key of the call: the same call makes one board. */
       key: string;
       userId: UserId;
     }>
@@ -58,7 +50,6 @@ export type MenuBoardCommand =
       userId: UserId;
     }>
   | Readonly<{ kind: "assign_screen"; screenId: string; boardId: string }>
-  // Plan 103 D8: the screen's one or two languages; empty for the source.
   | Readonly<{
       kind: "set_screen_languages";
       screenId: string;
@@ -67,8 +58,6 @@ export type MenuBoardCommand =
   | Readonly<{ kind: "remove_screen"; screenId: string }>
   | Readonly<{ kind: "screen_feed"; screenId: string; secret: string }>
   | Readonly<{ kind: "published_media"; mediaId: string }>
-  // Plan 40B, board removal: archive or restore, and the boards that show
-  // a library image before a person deletes it.
   | Readonly<{
       kind: "set_board_archived";
       boardId: string;
@@ -76,8 +65,6 @@ export type MenuBoardCommand =
       userId: UserId;
     }>
   | Readonly<{ kind: "media_on_boards"; mediaId: string }>
-  // Plan 40B phase 5, slice 6: comments pinned to a board's elements.
-  // `userId` marks the comments that the reader may delete; null marks none.
   | Readonly<{ kind: "list_comments"; boardId: string; userId: UserId | null }>
   | Readonly<{
       kind: "add_comment";
@@ -87,7 +74,6 @@ export type MenuBoardCommand =
       body: string;
       operationId: string;
       userId: UserId;
-      /** The name of the agent that writes for the person, or null. */
       agentName: string | null;
     }>
   | Readonly<{
@@ -104,14 +90,8 @@ export type MenuBoardCommand =
       commentId: string;
       userId: UserId;
     }>
-  // Plan 40B phase 5, slice 7: the board's versions. An operation saves
-  // and restores one in the room (`changeMenuBoard`).
   | Readonly<{ kind: "list_versions"; boardId: string }>;
 
-/**
- * The id of the comment that one person sends with one key (`operationId` of
- * `add_comment`): a second request with that key adds no second comment.
- */
 export async function menuBoardCommentId(
   userId: UserId,
   operationId: string,
@@ -120,11 +100,6 @@ export async function menuBoardCommentId(
   return `comment_${digest.slice(0, 20)}`;
 }
 
-/**
- * What a browser needs to draw a board's draft as its screens show it: the
- * draft, the menu copy that it names, and the languages of each screen that
- * plays the board, one entry for each different set.
- */
 export type MenuBoardOnScreens = Readonly<{
   picture: MenuBoardPicture;
   menu: MenuDraftSnapshot;
@@ -150,7 +125,6 @@ type MenuScreenFeedRead = Readonly<{
   release: MenuBoardRelease | null;
 }>;
 
-/** The result of each command kind. */
 export type MenuBoardCommandResults = Readonly<{
   list_boards: Result<
     Readonly<{
@@ -209,7 +183,6 @@ export type MenuBoardCommandResults = Readonly<{
 export type MenuBoardCommandResult<C extends MenuBoardCommand> =
   MenuBoardCommandResults[C["kind"]];
 
-/** What the Actor answers: the result, or a refusal before the command ran. */
 export type MenuBoardCommandReply<C extends MenuBoardCommand> =
   | MenuBoardCommandResult<C>
   | Result<never, Readonly<{ code: "organisation_placement_conflict" }>>;
@@ -232,7 +205,6 @@ export type MenuBoardEditError = Readonly<{
     | MenuBoardCommentError["code"]
     | "menu_board_version_missing"
     | "menu_board_version_invalid"
-    /** Plan 103: the language is not one of the menu's translation languages. */
     | "menu_board_language_missing"
     | "organisation_placement_conflict"
     | "access_revoked"
@@ -267,7 +239,6 @@ export type MenuBoardArchiveResult = Result<
   Readonly<{
     boardId: string;
     archived: boolean;
-    /** The active boards after the change. */
     boards: number;
     archivedBoards: readonly ArchivedMenuBoard[];
   }>,
@@ -277,12 +248,6 @@ export type MenuBoardArchiveResult = Result<
   >
 >;
 
-/**
- * The RPC methods of the Organisation Actor that run a board or screen
- * command and that tell the shop's screens to read their feed again. The
- * Café and Commerce call them. `OrganisationDO`, the class of the Worker,
- * implements this interface, and the callers name it, not the class.
- */
 export interface OrganisationMenuBoardRpc {
   menuBoardCommand(
     input: Readonly<{
@@ -290,17 +255,12 @@ export interface OrganisationMenuBoardRpc {
       command: MenuBoardCommand;
     }>,
   ): Promise<MenuBoardCommandReply<MenuBoardCommand>>;
-  /**
-   * The number of screens that the signal reached. `orderQueue` names what
-   * changed for the order queue pages; without it they hear nothing.
-   */
   signalMenuScreens(
     input: Readonly<{
       organisationId: OrganisationId;
       orderQueue?: OrderQueueChange;
     }>,
   ): Promise<number>;
-  /** Tells only the order queue pages; the number that the signal reached. */
   signalOrderQueue(
     input: Readonly<{
       organisationId: OrganisationId;
@@ -309,6 +269,5 @@ export interface OrganisationMenuBoardRpc {
   ): Promise<number>;
 }
 
-/** The Organisation Actor as a board or screen caller sees it. */
 export type MenuBoardOrganisationActor = PlacedActorRpc &
   OrganisationMenuBoardRpc;

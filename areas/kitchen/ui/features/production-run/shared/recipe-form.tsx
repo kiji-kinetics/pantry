@@ -14,7 +14,6 @@ import { inductionHob, type InductionHob } from "./induction-hob";
 
 type Choice<Value extends string> = Readonly<{ value: Value; label: string }>;
 
-/** One item of a recipe dropdown. */
 function renderChoice(item: Choice<string>): React.ReactNode {
   return (
     <Select.Item key={item.value} value={item.value}>
@@ -23,35 +22,21 @@ function renderChoice(item: Choice<string>): React.ReactNode {
   );
 }
 
-/** The most options that a setup form shows as cards. */
 const CARD_OPTIONS = 4;
 
 const SetupForm = React.createContext(false);
 
-/**
- * The forms of a recipe setup. Inside, a choice of up to four options shows
- * as cards; a scenario form of a recipe view keeps its dropdowns.
- */
 export function RecipeSetupForms(
   props: Readonly<{ children: React.ReactNode }>,
 ): React.ReactNode {
   return <SetupForm.Provider value>{props.children}</SetupForm.Provider>;
 }
 
-/**
- * A label and the part in brackets at its end: "Coffee dose (g)" gives
- * "Coffee dose" and "g". A label with no such part gives null for it.
- */
 function bracketPart(label: string): readonly [string, string | null] {
   const parts = /^(.+?)\s*[(（]([^()（）]+)[)）]$/u.exec(label);
   return parts === null ? [label, null] : [parts[1] ?? label, parts[2] ?? null];
 }
 
-/**
- * A card of one item. A label that ends with a part in brackets shows that
- * part as the second line; a longer label separated by " · " splits its title
- * and detail on the first dot. The whole label stays the card's accessible name.
- */
 function cardOption<Value extends string>(
   item: Choice<Value>,
 ): ChoiceCardOption<Value> {
@@ -71,20 +56,8 @@ function cardOption<Value extends string>(
   return item;
 }
 
-/**
- * A unit of a number field: "g", "°C", "min", "分", or the thing that a count
- * counts: "trays", "batches", "枚". It is one short word. A word of more than
- * four characters is a unit only in plain letters: Japanese text has no
- * spaces, so a longer note in brackets there is a note.
- */
 const UNIT = /^(?:\S{1,4}|[a-z]{5,7})$/u;
 
-/**
- * A number field of a recipe author. A label that ends with a unit in
- * brackets shows the unit as a mark in the box, and the words after the unit
- * ("g · 75–80% depth") stay in the label. The whole label is the field's
- * name, unless `name` gives one.
- */
 export function RecipeNumber(
   props: Readonly<
     { label: string; name?: string } & Pick<
@@ -108,17 +81,12 @@ export function RecipeNumber(
   );
 }
 
-/**
- * A labelled choice of a recipe author or a scenario form: cards in a setup
- * form for up to four options, a dropdown otherwise.
- */
 export function RecipeChoice<Value extends string>(
   props: Readonly<{
     label: React.ReactNode;
     items: readonly Choice<Value>[];
     value: Value;
     choose(value: Value): void;
-    /** The trigger's own accessible name, when the label does not give it. */
     triggerLabel?: string;
   }>,
 ): React.ReactNode {
@@ -159,16 +127,9 @@ type Prepared<Source> =
   | Readonly<{ ok: true; value: Source }>
   | Readonly<{ ok: false; error: string }>;
 
-/**
- * Prepares the recipe of an author form. The form is ready again after each
- * result, because it can stay open behind the recipe view: with no notice
- * after a recipe, and with the reason after a refusal or an error. An author
- * that closed meanwhile shows nothing.
- */
 export async function prepareRecipe<Source>(
   author: Readonly<{
     mounted(): boolean;
-    /** The form takes input again and shows this notice. */
     ready(notice: string): void;
     prepared(source: Source): void;
   }>,
@@ -193,12 +154,10 @@ export async function prepareRecipe<Source>(
   }
 }
 
-/** The scenario form of a recipe workspace: its fields, the submit button and the notice. */
 export function RecipeScenarioForm(
   props: Readonly<{
     label?: string;
     notice: string;
-    /** The submit button's words; "Apply scenario" when none. */
     submit?: string;
     apply(): void;
     children: React.ReactNode;
@@ -220,29 +179,19 @@ export function RecipeScenarioForm(
   );
 }
 
-/** The words of a recipe author's frame. */
 export type AuthorText = Readonly<{
-  /** The form's name for a screen reader. */
   label: string;
   heading?: string;
   notes: readonly React.ReactNode[];
-  /** The name of the fieldset, when the form has one. */
   legend?: string;
   prepare: React.ReactNode;
 }>;
 
-/**
- * The frame of a recipe author: its name for a screen reader, an optional
- * heading, its notes, its fields, the prepare button and the status line.
- * With `fieldset`, the fields and the button sit in a fieldset, which
- * `busy` disables while a preparation runs.
- */
 export function RecipeAuthorForm(
   props: Readonly<{
     text: AuthorText;
     fieldset?: boolean;
     busy?: boolean;
-    /** The status line; a form without one leaves it out. */
     notice?: string;
     submit(event: React.FormEvent<HTMLFormElement>): void;
     children: React.ReactNode;
@@ -274,7 +223,6 @@ export function RecipeAuthorForm(
   );
 }
 
-/** One numeric parameter of a shared recipe author form. */
 export type NumericFieldSpec = Readonly<{
   key: string;
   label: string;
@@ -284,10 +232,6 @@ export type NumericFieldSpec = Readonly<{
   initial: number;
 }>;
 
-/**
- * Shared form for compiled recipes configured by numeric parameters. Handles
- * field state, busy disabling, unmount safety and preparation notices in one place.
- */
 export function NumericRecipeAuthor<Source>(
   props: Readonly<{
     text: AuthorText;
@@ -367,7 +311,6 @@ export function NumericRecipeAuthor<Source>(
   );
 }
 
-/** Shared frame for recipe authors whose first choice selects an induction/gas hob. */
 export function HobRecipeAuthorForm(
   props: Readonly<{
     text: AuthorText;
@@ -404,7 +347,6 @@ export function HobRecipeAuthorForm(
   );
 }
 
-/** Shared busy/notice/mounted submit state for functional station recipe authors. */
 export function useRecipePrepare<Source>(
   preparingNotice: string,
   onPrepared: (source: Source) => void,

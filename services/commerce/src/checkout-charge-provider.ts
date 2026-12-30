@@ -1,6 +1,3 @@
-// The tax and duty contract of a shipping quote. A regional shipping
-// plugin supplies the provider (src/plugins/japan-export/); the core keeps
-// each quote durable (checkout-charge-attempt.ts).
 import { createHash } from "node:crypto";
 
 import type {
@@ -74,7 +71,6 @@ export type DutyQuoteProviderRequest =
         }>[];
       }>);
 
-/** A duty request for any destination outside Japan. */
 export type InternationalDutyQuoteProviderRequest = Exclude<
   DutyQuoteProviderRequest,
   Readonly<{ destinationCountry: "JP" }>

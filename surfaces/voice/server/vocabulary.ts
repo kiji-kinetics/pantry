@@ -15,14 +15,8 @@ import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 
 const CACHE_MS = 5 * 60_000;
-/** A prompt of this length stays well inside Whisper's 224 tokens. */
 const PROMPT_CHARACTER_LIMIT = 600;
 const TERM_CHARACTER_LIMIT = 80;
-/**
- * The names that a person says to the agent, first in the list. "Sous Chef" is
- * the agent and the wake phrase's name (Plan 91 phase 6), and "Pantry" the
- * short name of Kiji Pantry.
- */
 const ASSISTANT_NAMES = ["Sous Chef", "Pantry"] as const;
 
 const cache = new Map<
@@ -32,22 +26,8 @@ const cache = new Map<
 
 type StockNames = Readonly<{ recipes: string[]; items: string[] }>;
 
-/** A shop with no Commerce merchant has no products, recipes or stock items. */
 const NO_STOCK: StockNames = { recipes: [], items: [] };
 
-/**
- * The shop vocabulary for Whisper: the names that a baker says. Each name is
- * one that every member may read, from the viewer role up: the products that
- * the shop publishes, and the recipes, stock items and confirmed devices on the
- * Recipes, Stock levels and Devices pages. The list goes only to the
- * shop's enrolled Mac and to Workers AI, and no person reads it back, so it
- * adds no information-flow label to a transcript (Plan 82).
- *
- * Each source takes a turn, so a long menu does not push out the ingredients.
- * Null when a source fails: the Mac then keeps its last whole list, which a
- * short list would replace for five minutes. A shop with no Commerce merchant
- * is not a failure: its list holds the agent's names and the devices.
- */
 export async function readVoiceVocabulary(
   env: Env,
   organisationId: OrganisationId,
@@ -76,7 +56,6 @@ export async function readVoiceVocabulary(
   return terms;
 }
 
-/** The assistant's name, then one name from each source in turn. */
 function vocabularyOf(
   first: readonly string[],
   sources: readonly (readonly string[])[],
@@ -106,7 +85,6 @@ function vocabularyOf(
   return terms;
 }
 
-/** The published products as a guest of the order page sees them, the menu first. */
 async function readCatalogNames(shop: CafeShop): Promise<string[] | null> {
   try {
     const session = await shop.buyer.createSession(
@@ -139,7 +117,6 @@ async function readCatalogNames(shop: CafeShop): Promise<string[] | null> {
   }
 }
 
-/** Active recipes and active stock items, as the Recipes page reads them. */
 async function readStockNames(
   env: Env,
   organisationId: OrganisationId,
@@ -166,7 +143,6 @@ async function readStockNames(
   }
 }
 
-/** The devices that a person confirmed on the Devices page and did not revoke. */
 async function readDeviceNames(
   env: Env,
   organisationId: OrganisationId,

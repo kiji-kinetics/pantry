@@ -27,19 +27,8 @@ import type { CarrierStep, TaskDefinition } from "./scenario.ts";
 import type { Blocker, CarrierState, WorkflowInstanceState } from "./state.ts";
 import { advance as later, type LogicalTime } from "./time.ts";
 
-/**
- * Carriers and their custody. A carrier is in one place at any logical time:
- * a named position, or the task transporting it. Entering or leaving a cell
- * commits the cell's own state with the custody change, or neither.
- */
-
 type Move = Variant<CarrierStep, "move">;
 
-/**
- * Raised when a timestamp reaches a carrier's admission or removal and the
- * physics host has not yet prepared it. The timestamp is abandoned unapplied
- * and processed again once the candidate arrives.
- */
 export class BoundaryRequired extends Error {
   readonly request: BoundaryRequest;
 
@@ -57,7 +46,6 @@ export function sameSlot(left: CarrierSlot, right: CarrierSlot): boolean {
   );
 }
 
-/** The slot a boundary change must produce, or null if the slot forbids it. */
 export function slotAfter(
   slot: CarrierSlot,
   operation: BoundaryOperation,
@@ -80,7 +68,6 @@ function moveAt(definition: TaskDefinition, carrierStep: number): Move {
   return step;
 }
 
-/** The carrier an instance holds in a role. Admission ordered the route. */
 export function boundCarrier(
   draft: Draft,
   instance: WorkflowInstanceState,
@@ -104,7 +91,6 @@ function freeCarrier(
   return null;
 }
 
-/** Whether a carrier holds the cell's slot or is already on its way in. */
 function cellClaimed(draft: Draft, cell: CellId): boolean {
   if (held(draft.cells, cell, "cell").slot.kind === "active") return true;
   for (const storage of draft.storages.values())
@@ -113,7 +99,6 @@ function cellClaimed(draft: Draft, cell: CellId): boolean {
   return false;
 }
 
-/** What a task's carrier steps and native cell need before it can start. */
 export function carrierBlockers(
   draft: Draft,
   definition: TaskDefinition,
@@ -152,11 +137,6 @@ export function carrierBlockers(
   return blockers;
 }
 
-/**
- * Binds acquired carriers and reserves every destination before any pickup.
- * A declared move schedules its own pickup and placement; a native move
- * waits for the controller to evidence them.
- */
 export function bindCarriers(
   draft: Draft,
   time: LogicalTime,
@@ -223,10 +203,6 @@ export function bindCarriers(
   }
 }
 
-/**
- * Ends a settled hold at `time`. The world did not step while it was held:
- * the held span is counted as factory time and never as steps.
- */
 export function wake(draft: Draft, cellId: CellId, time: LogicalTime): void {
   const cell = held(draft.cells, cellId, "cell");
   if (cell.phase.kind !== "held") return;
@@ -240,11 +216,6 @@ export function wake(draft: Draft, cellId: CellId, time: LogicalTime): void {
   emit(draft, time, { kind: "cell-hold", cell: cellId, state: "left", model });
 }
 
-/**
- * Commits a carrier's admission to, or removal from, a cell: the slot and the
- * cell's checkpoint change together, from a candidate prepared against the
- * exact state the cell is in.
- */
 function commitBoundary(
   draft: Draft,
   time: LogicalTime,
@@ -252,7 +223,6 @@ function commitBoundary(
   boundary: BoundaryId,
   operation: BoundaryOperation,
 ): void {
-  // A carrier entering or leaving ends the hold before anything changes.
   wake(draft, cellId, time);
   const cell = held(draft.cells, cellId, "cell");
   if (cell.phase.kind !== "idle" || cell.committed.boundary !== time)
@@ -291,10 +261,6 @@ function commitBoundary(
   });
 }
 
-/**
- * The accepted pickup: the carrier leaves its position and the task
- * transporting it has custody. Leaving a cell removes it from that world.
- */
 export function pickUp(
   draft: Draft,
   time: LogicalTime,
@@ -345,10 +311,6 @@ export function pickUp(
   });
 }
 
-/**
- * The accepted placement: custody passes to the destination, which becomes
- * occupied. Entering a cell admits the carrier to that world.
- */
 export function place(
   draft: Draft,
   time: LogicalTime,
@@ -379,7 +341,6 @@ export function place(
   });
 }
 
-// The destination's reservation becomes its occupancy.
 function settleAt(
   draft: Draft,
   time: LogicalTime,
@@ -403,7 +364,6 @@ function settleAt(
   });
 }
 
-/** The carrier steps a native controller evidences, by their position. */
 export function nativeMoves(definition: TaskDefinition): number[] {
   const moves: number[] = [];
   for (const [carrierStep, step] of definition.carriers.entries())
@@ -412,7 +372,6 @@ export function nativeMoves(definition: TaskDefinition): number[] {
   return moves;
 }
 
-/** Returns released carriers to the pool, empty, where they stand. */
 export function releaseCarriers(
   draft: Draft,
   time: LogicalTime,
@@ -436,10 +395,6 @@ export function releaseCarriers(
   }
 }
 
-/**
- * Records where a failed native move left its carrier. Reservations stay, so
- * nothing else takes the positions involved before an explicit recovery.
- */
 export function failCarriers(
   draft: Draft,
   time: LogicalTime,

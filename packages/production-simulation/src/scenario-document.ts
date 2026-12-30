@@ -418,7 +418,6 @@ const CompiledScenarioSchema = strictObject({
   availability: Type.Array(AvailabilityIntervalSchema),
 });
 
-/** Decodes the wire shape once; admission then checks its domain relationships. */
 export function readScenario(raw: unknown): S.CompiledScenario {
   return decodeSchema<S.CompiledScenario>(CompiledScenarioSchema, raw);
 }

@@ -1,11 +1,3 @@
-// Plan 40B phase 5, slice 6: comments pinned to a board's elements. The
-// owner pins a thread to the order QR code and staff reply; a repeated reply
-// adds one comment. A viewer reads the thread but cannot write, and staff
-// cannot delete the owner's comment. Sous Chef reads the thread, does what it
-// asks with a board edit, replies and resolves it; a comment on an element
-// that is not on the board is refused in words that it can act on. A thread
-// on an element that staff remove stays readable as off the board, and its
-// author deletes it. The next release carries no comment.
 import { expect, it, type TestContext } from "vitest";
 import type { MenuBoardCommentThread } from "@kiji-kinetics/control-api";
 import type { MenuBoardElement } from "@kiji-kinetics/menu-board-crdt";
@@ -82,8 +74,6 @@ it(
       const heading = elementOf(ownerPeer.read().elements, "heading");
       script.qrId = qr.id;
 
-      // The owner pins a thread to the QR code; staff reply twice with one
-      // operation, which adds one comment.
       const pinned = await addComment(journey.owner, script.boardId, {
         elementId: qr.id,
         commentId: null,
@@ -110,7 +100,6 @@ it(
           commentKey: "staff-reply",
         });
         expect(reply.status, `reply ${attempt}`).toBe(200);
-        // The second request finds the comment of the first one.
         expect(reply.body).toMatchObject({ outcome: { added: attempt === 1 } });
       }
       const staffRead = threadsOf(
@@ -121,8 +110,6 @@ it(
         true,
       ]);
 
-      // A viewer reads the thread and cannot write; staff cannot delete the
-      // owner's comment.
       const viewerRead = await send(comments, journey.viewer, "GET");
       expect(viewerRead.status).toBe(200);
       expect(threadsOf(viewerRead.body)[0]?.comments).toHaveLength(2);
@@ -143,7 +130,6 @@ it(
         script.boardId,
         thread.threadId,
       );
-      // A role refusal answers 404 with its code, as every control route does.
       expect([viewerWrite.status, viewerResolve.status, staffDelete.status]).toEqual(
         [404, 404, 409],
       );
@@ -155,8 +141,6 @@ it(
         error: "menu_board_comment_not_author",
       });
 
-      // Sous Chef reads the thread, makes the QR code bigger, replies and
-      // resolves it.
       await sendListingMessage(
         "app_mention",
         "EvCommentsUrk",
@@ -180,8 +164,6 @@ it(
       const merchantAgentName = handled?.comments[2]?.author.name ?? "";
       expect(handled?.resolvedBy).toBe(merchantAgentName);
 
-      // A thread on the heading, which staff then remove, stays readable as
-      // off the board; its author deletes it.
       const headingNote = await addComment(journey.owner, script.boardId, {
         elementId: heading.id,
         commentId: null,
@@ -208,8 +190,6 @@ it(
         thread.threadId,
       ]);
 
-      // Sous Chef wrote its reply for the owner, who asked in the channel.
-      // So the reply is the owner's to delete, and staff cannot delete it.
       const agentReply = left[0]?.comments[2];
       expect(agentReply).toMatchObject({ author: { kind: "agent" }, mine: true });
       const replyId = agentReply?.commentId ?? "";
@@ -229,7 +209,6 @@ it(
       expect(ownerDeletesReply.body).toMatchObject({
         outcome: { deleted: true },
       });
-      // The same delete again finds nothing, and changes nothing.
       expect(
         (await deleteComment(journey.owner, script.boardId, replyId)).body,
       ).toMatchObject({ outcome: { deleted: false } });
@@ -238,7 +217,6 @@ it(
           ?.comments,
       ).toHaveLength(2);
 
-      // A release carries the board and no comment.
       const token = await pairScreen(journey.owner, script.boardId);
       const release = await publishBoard(journey.owner, script.boardId, null);
       const raw = JSON.stringify(await rawFeed(token));
@@ -310,7 +288,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       const read: unknown = JSON.parse(last);
       const board =
         isRecord(read) && Array.isArray(read.boards) ? read.boards[0] : null;
-      // The read shows the thread on the QR code, with both comments.
       expect(board).toMatchObject({
         comments: [
           {
@@ -344,7 +321,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "cm_reply",
       );
     case 6:
-      // The answer names the comment and holds no text of the thread.
       expect(JSON.parse(last)).toMatchObject({
         kind: "operation_done",
         outcome: { threadId: script.threadId, added: true },
@@ -366,7 +342,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   }
 }
 
-/** A comment as the model writes it: on an element, or as a reply. */
 function comment(
   script: Script,
   fields: Readonly<Record<string, unknown>>,
@@ -382,7 +357,6 @@ function comment(
 
 type Session = Parameters<typeof send>[1];
 
-/** A comment of a person, as the Comments panel sends it. */
 function addComment(
   session: Session,
   boardId: string,

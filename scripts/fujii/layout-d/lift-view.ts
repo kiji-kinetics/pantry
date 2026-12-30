@@ -1,4 +1,3 @@
-// The MuJoCo file uses Z up and +Y away from the jaws. The shop uses Y up.
 function setLiftPose(body, sample, start) {
   body.position.set(
     -1.13 + sample[start],
@@ -134,7 +133,6 @@ class LiftStudy {
       setLiftPose(body, sample, 9 + 7 * i);
     const gap = Math.round(1000 * (gripInterface.open - left - right));
     const fingers = replay.endTool.fingers;
-    // The jaws close in opposite directions in the local gripper frame.
     fingers[0].jaw.position.x = right - 0.05;
     fingers[1].jaw.position.x = 0.05 - left;
     replay.tipStatus.textContent = this.tip + " · " + gap + " mm opening";

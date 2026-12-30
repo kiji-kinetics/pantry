@@ -1,18 +1,3 @@
-// The statements of the books (Plan 110 phase 7; migration step 9). An
-// account with statements is a sub-account of the chart: a bank account or a
-// card, with the closing day of a card and the column map of its file. A
-// statement line is kept one time: the unique index holds its account, its
-// date, its amount, its text, the balance after it and its place among equal
-// lines, so a second file over the same dates adds only the new lines. A
-// line's balance follows from the line before it in its statement period (a
-// bank's never ends; a card's is its cycle), and a file whose first new line
-// does not continue from the kept line before it is refused.
-//
-// A match links a line to an entry that it proves, with a part of the line's
-// amount; one line can match many entries. A match counts while its entry is
-// live, so a reversal opens the line again, and no row changes. The lines,
-// the files and the matches never change: the triggers refuse it. Only the
-// column map and the time of its change change on an account.
 import {
   LEDGER_STATEMENT_LINE_SOURCE,
   ledgerStatementMonthOf,
@@ -40,7 +25,6 @@ import {
   sqlText,
 } from "./sql.ts";
 
-/** The tables of step 9. */
 export const LEDGER_STATEMENT_TABLES = `
 CREATE TABLE ledger_statement_account (
   account_code TEXT NOT NULL,
@@ -107,10 +91,8 @@ ${immutableTriggers("ledger_statement_import")}
 ${immutableTriggers("ledger_statement_match")}
 `;
 
-/** At most this many open lines in one answer, the oldest first. */
 const OPEN_LINE_LIMIT = 500;
 
-/** A match counts while its entry is live: nothing reverses it. */
 const LIVE_MATCH = `NOT EXISTS (SELECT 1 FROM ledger_entry r WHERE r.reverses_entry_id = m.entry_id)`;
 
 type Clock = Readonly<{ now(): string; newId(prefix: string): string }>;
@@ -154,11 +136,6 @@ function readStatementAccount(
   return row === undefined ? undefined : accountOf(row);
 }
 
-/**
- * Names an account with statements, or changes its column map, inside the
- * transaction of its caller. The same request again writes nothing; the
- * kind and the closing day stay once the account has a line.
- */
 export function setStatementAccount(
   sql: SqlStorage,
   input: SetLedgerStatementAccount,
@@ -260,12 +237,6 @@ function hasLines(sql: SqlStorage, accountCode: string, sub: string): boolean {
   );
 }
 
-/**
- * Keeps the lines of one statement file, inside the transaction of its
- * caller: each line one time, in the order of the file. A line whose
- * balance does not follow from the line before it in its period refuses
- * the whole file. The file of the month is kept as an import, one time.
- */
 export function addStatementLines(
   sql: SqlStorage,
   input: AddLedgerStatementLines,
@@ -296,7 +267,6 @@ export function addStatementLines(
       ? null
       : ledgerStatementPeriod(account, ledgerStatementMonthOf(account, date))
           .from;
-  // The place of each line among the equal lines before it in the file.
   const seen = new Map<string, number>();
   const lines = input.lines.map((line) => {
     const key = JSON.stringify([
@@ -330,8 +300,6 @@ export function addStatementLines(
         );
       continue;
     }
-    // The first line of the file, or of a card's cycle: it is kept, or it
-    // continues from the kept line before it in its period.
     if (line.kept !== undefined) continue;
     const previous = sqlRows(
       sql,
@@ -370,8 +338,6 @@ export function addStatementLines(
       ids.push({ lineId: line.kept, added: false });
       continue;
     }
-    // Two equal lines of one file have their places; a line that came in
-    // this same file above is kept already by its insert.
     const again = keptLine(sql, input, line);
     if (again !== undefined) {
       ids.push({ lineId: again, added: false });
@@ -432,7 +398,6 @@ export function addStatementLines(
   };
 }
 
-/** The id of a kept line equal to `line`, or undefined. */
 function keptLine(
   sql: SqlStorage,
   account: Readonly<{ accountCode: string; subAccountCode: string }>,
@@ -458,11 +423,6 @@ function keptLine(
   return row === undefined ? undefined : sqlText(row, "line_id");
 }
 
-/**
- * The statement of an account for a month (its period, its files, the
- * balances before and after it and its lines), or each line whose live
- * matches do not cover its amount.
- */
 export function statementLines(
   sql: SqlStorage,
   query: LedgerStatementLineQuery,
@@ -542,8 +502,6 @@ export function statementLines(
       to,
       imports,
       openingBalance: opening,
-      // A card's period with no line owes nothing; a bank's keeps its
-      // balance from before.
       closingBalance: closing ?? (account.kind === "card" ? 0 : opening),
       lines: sqlRows(
         sql,
@@ -557,13 +515,6 @@ export function statementLines(
   };
 }
 
-/**
- * Adds the matches of one call, inside the transaction of its caller. A
- * repeat of the same call answers its matches; a different call under its
- * key is refused. Each entry is live and has a line of the line's account
- * (of its sub-account, or with none), and the live matches of a line never
- * exceed its amount.
- */
 export function linkStatementMatches(
   sql: SqlStorage,
   input: LinkLedgerStatementMatch,
@@ -656,7 +607,6 @@ export function linkStatementMatches(
   };
 }
 
-/** The imports of each account, for the head of the export. */
 export function listStatementImports(sql: SqlStorage): LedgerStatementImport[] {
   return sqlRows(
     sql,
@@ -664,7 +614,6 @@ export function listStatementImports(sql: SqlStorage): LedgerStatementImport[] {
   ).map(importOf);
 }
 
-/** The lines after `afterSeq` with each of their matches, for the export. */
 export function exportStatementLines(
   sql: SqlStorage,
   afterSeq: number,

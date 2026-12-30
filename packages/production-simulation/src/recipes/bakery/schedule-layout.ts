@@ -1,9 +1,5 @@
 import type { Settings, StationId } from "@kiji-kinetics/bakery-model/bakery";
 
-// The bakery stations and the walks between them. A floor layout moves the
-// stations and plans the walks; each run takes its layout as an input and
-// keeps the resolved layout, so that no module holds a layout.
-
 export type Point = readonly [number, number];
 
 export type Station = {
@@ -52,7 +48,6 @@ export const stations: readonly Station[] = [
   },
 ];
 
-/** A floor layout as the Portal authors it: station points and a walk planner. */
 export type ScheduleSpatialLayout = Readonly<{
   handoffs: Readonly<Record<StationId, Point>>;
   positions?: Readonly<Record<StationId, readonly [number, number, number]>>;
@@ -60,31 +55,22 @@ export type ScheduleSpatialLayout = Readonly<{
   routeBetween?: (from: Point, to: Point) => readonly Point[];
 }>;
 
-/**
- * The layout that one run used, as plain data: each station at its layout
- * point, the start of each baker, and the walk from each start or handoff to
- * each handoff. A run input and its run carry it. A run on the built-in layout
- * carries none, so its data and its digests do not change.
- */
 export type ResolvedScheduleLayout = Readonly<{
   stations: readonly Station[];
   workerStarts: readonly Point[];
   routes: Readonly<Record<string, readonly Point[]>>;
 }>;
 
-/** Resolve a layout for a run of `workerCount` bakers; null is the built-in layout. */
 export function resolveScheduleLayout(
   layout: ScheduleSpatialLayout | null,
   workerCount: number,
 ): ResolvedScheduleLayout | undefined {
-  // Untyped journey scripts omit the layout; that also means the built-in one.
   if (!layout) return undefined;
   const placed = stations.map(placedStation.bind(null, layout));
   const workerStarts: Point[] = [];
   for (let id = 0; id < workerCount; id++)
     workerStarts.push(layout.workerStarts?.[id] ?? builtInWorkerStart(id));
   const routes: Record<string, readonly Point[]> = {};
-  // A baker stands at a start or at a handoff, and walks to a handoff.
   const origins = [...workerStarts, ...placed.map(stationHandoff)];
   for (const from of origins)
     for (const item of placed) {
@@ -115,7 +101,6 @@ function builtInWorkerStart(id: number): Point {
   return [-4 + id * 0.4, 0.6];
 }
 
-/** Where baker `id` starts in `layout`; undefined is the built-in layout. */
 export function workerStart(
   id: number,
   layout: ResolvedScheduleLayout | undefined,
@@ -133,7 +118,6 @@ function builtInRoute(from: Point, to: Point): readonly Point[] {
     : [from, [from[0], 0.6], [to[0], 0.6], to];
 }
 
-/** The station at its point in `layout`; undefined is the built-in layout. */
 export function station(
   id: StationId,
   layout: ResolvedScheduleLayout | undefined,
@@ -147,7 +131,6 @@ export function station(
   return result;
 }
 
-/** A station label does not depend on the layout. */
 export function stationLabel(id: StationId): string {
   return station(id, undefined).label;
 }
@@ -181,7 +164,6 @@ export function distance(points: readonly Point[]): number {
   return total;
 }
 
-/** Shared recipe timing for scheduling, persistent compilation and route display. */
 export function travelSeconds(
   from: Point,
   to: Point,

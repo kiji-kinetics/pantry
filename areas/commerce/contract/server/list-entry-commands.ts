@@ -1,5 +1,3 @@
-// The Commerce commands behind a production request and a purchase request.
-// The person's route and an approved agent action build them here.
 import {
   parseEntityPlaneCommand,
   productionRequestAttributes,

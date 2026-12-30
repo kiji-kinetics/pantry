@@ -6,20 +6,9 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 
-/**
- * Plan 106 phase 2: the bake plan of the next sale day on the Bakes page. For
- * each product with a level: the last 4 same weekdays as one short state, the
- * level of that day, and a suggested level or price with its reasons. The
- * paid-off lines show what each accepted step earned (D7); the deadline shows
- * when the dough of a product must be decided (D8); the oven loads (D10) show
- * whether the levels fit the oven of the products with a recipe workflow.
- * The Bakes page, the agent and the deadline card share these shapes.
- */
-
 const text = textLimit(Type.String({ minLength: 1, maxLength: 255 }));
 const longText = textLimit(Type.String({ minLength: 1, maxLength: 500 }));
 const date = Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" });
-/** A local time of day, `HH:MM`, in the time zone of the plan. */
 const clock = Type.String({ pattern: "^\\d{2}:\\d{2}$" });
 const instant = textLimit(Type.String({ minLength: 1, maxLength: 40 }));
 const minor = Type.Integer({ minimum: 0 });
@@ -27,25 +16,20 @@ const pieces = Type.Integer({ minimum: 1, maximum: 10_000 });
 const weekday = Type.Integer({ minimum: 0, maximum: 6 });
 const closed = { additionalProperties: false } as const;
 
-/** One of the last same weekdays, for the state line and the chart. */
 const pastDaySchema = Type.Object(
   {
     date,
     soldPieces: NonNegativeInteger,
-    /** The first local time off sale; null when the product did not sell out. */
     soldOutAt: Type.Union([clock, Type.Null()]),
-    /** A sell-out in the last 60 minutes before the close of a 1-day product. */
     onTarget: Type.Boolean(),
     lostPieces: NonNegativeInteger,
     wastePieces: NonNegativeInteger,
     asks: NonNegativeInteger,
-    /** The level that held on that day. */
     levelPieces: pieces,
   },
   closed,
 );
 
-/** Why the plan suggests a step, as facts that each language words. */
 const reasonSchema = Type.Union([
   Type.Object(
     {
@@ -91,7 +75,6 @@ const reasonSchema = Type.Union([
 ]);
 export type BakePlanReason = Static<typeof reasonSchema>;
 
-/** The Commerce action that a price step opens (D12), as the engine has it now. */
 const priceActionSchema = Type.Object(
   {
     offerId: text,
@@ -112,9 +95,7 @@ const suggestionSchema = Type.Union([
       kind: Type.Literal("level"),
       fromPieces: pieces,
       toPieces: pieces,
-      /** The first sale date that Accept changes. */
       firstDate: date,
-      /** A product on the same oven that gives oven time (D10). */
       lower: Type.Union([
         Type.Object(
           {
@@ -128,7 +109,6 @@ const suggestionSchema = Type.Union([
         Type.Null(),
       ]),
       reasons: Type.Array(reasonSchema),
-      /** The reasons in English, for the receipt, the agent and Slack. */
       reasonText: longText,
     },
     closed,
@@ -150,7 +130,6 @@ const paidOffDaySchema = Type.Object(
   {
     date,
     soldPieces: NonNegativeInteger,
-    /** Pieces sold above the old level, or every piece of a price step. */
     extraPieces: NonNegativeInteger,
     gainMinor: minor,
     soldOutAt: Type.Union([clock, Type.Null()]),
@@ -168,7 +147,6 @@ const paidOffSchema = Type.Object(
     fromValue: NonNegativeInteger,
     toValue: NonNegativeInteger,
     firstDate: date,
-    /** The sell-out time on the last same weekday before the step. */
     soldOutBefore: Type.Union([clock, Type.Null()]),
     days: Type.Array(paidOffDaySchema),
     gainMinor: minor,
@@ -182,11 +160,9 @@ const rowSchema = Type.Object(
     inventoryItemId: text,
     productName: text,
     variantId: Type.Union([text, Type.Null()]),
-    /** The level on the plan's sale date. */
     levelPieces: pieces,
     trayPieces: PositiveInteger,
     limitPieces: Type.Union([pieces, Type.Null()]),
-    /** The days that a lot of the product keeps, from its lots; 1 without lots. */
     keepsDays: PositiveInteger,
     state: Type.Union([
       Type.Object(
@@ -212,7 +188,6 @@ const rowSchema = Type.Object(
       Type.Object(
         {
           kind: Type.Literal("needs_days"),
-          /** Same weekdays with sales since the last change of the level. */
           days: NonNegativeInteger,
         },
         closed,
@@ -221,14 +196,11 @@ const rowSchema = Type.Object(
     ]),
     pastDays: Type.Array(pastDaySchema),
     suggestion: Type.Union([suggestionSchema, Type.Null()]),
-    /** A dismissed suggestion stays away until this date. */
     dismissedUntil: Type.Union([date, Type.Null()]),
-    /** The deadline of the plan's sale date (D8), or null without one. */
     decideBy: Type.Union([
       Type.Object(
         {
           at: instant,
-          /** The local date and time of the deadline. */
           date,
           time: clock,
           passed: Type.Boolean(),
@@ -269,11 +241,9 @@ const planSchema = Type.Object(
   {
     ok: Type.Literal(true),
     timeZone: text,
-    /** The sale date of the plan: tomorrow in the shop's time zone. */
     date,
     weekday,
     currency: Type.Union([text, Type.Null()]),
-    /** The lost margin and the waste of the last 4 weeks, every product. */
     lastFourWeeks: Type.Object(
       {
         lostProfitMinor: Type.Union([minor, Type.Null()]),
@@ -282,7 +252,6 @@ const planSchema = Type.Object(
       closed,
     ),
     rows: Type.Array(rowSchema),
-    /** Every accepted step's result, newest first (D7). */
     paidOff: Type.Object(
       {
         since: Type.Union([date, Type.Null()]),
@@ -291,7 +260,6 @@ const planSchema = Type.Object(
       },
       closed,
     ),
-    /** The products that have no oven time, with the reason (D10). */
     ovens: Type.Array(ovenLoadSchema),
     ovenUnknown: Type.Array(
       Type.Object({ inventoryItemId: text, reason: text }, closed),
@@ -309,7 +277,6 @@ export function parseBakePlan(value: unknown): BakePlan {
   return result.value;
 }
 
-/** The input of the operation `bake_plan.accept` (FND-12). */
 export const bakePlanAcceptSchema = Type.Object(
   {
     inventoryItemId: text,
@@ -319,7 +286,6 @@ export const bakePlanAcceptSchema = Type.Object(
     firstDate: date,
     timeZone: text,
     reasonText: longText,
-    /** A product on the same oven that gives its oven time (D10), or null. */
     lower: Type.Union([
       Type.Object(
         { inventoryItemId: text, fromPieces: pieces, toPieces: pieces },
@@ -332,7 +298,6 @@ export const bakePlanAcceptSchema = Type.Object(
 );
 export type BakePlanAcceptInput = Static<typeof bakePlanAcceptSchema>;
 
-/** The input of the operation `bake_plan.dismiss` (FND-12). */
 export const bakePlanDismissSchema = Type.Object(
   { inventoryItemId: text, weekday, timeZone: text },
   closed,

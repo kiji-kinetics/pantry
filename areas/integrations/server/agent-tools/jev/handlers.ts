@@ -4,12 +4,6 @@ import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/contex
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import { JevFeatureRequestError } from "./services";
 
-/**
- * The Jev settings for the agent (Plan 88 section 6): the view that Settings ›
- * Jev reads, so fields that a later phase adds reach the agent too. Every
- * member may read it. A mailbox name enters the turn only after the
- * information-flow boundary admits it.
- */
 export function readJevFeaturesForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<JevFeaturesView> {

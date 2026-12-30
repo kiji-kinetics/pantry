@@ -19,10 +19,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
 
-// Tray edits of a multi-tray rehearsal. Edit trays and chat both prepare an
-// edit here from the plan in view; the workspace's rehearsalEdited action then
-// commits it only while that plan is still current.
-
 export type PreparedRehearsalEdit = Readonly<{
   from: ProductionWorkcells;
   plan: ProductionWorkcells;
@@ -124,7 +120,6 @@ function trayEditNotice(edit: RehearsalEdit): string {
   }
 }
 
-/** A browser tray chain: loading, retrieval and racking in the combined cell. */
 export async function trayChainEdit(
   rackCase: "nominal" | "slip",
   read: ReadExample = readBundledExample,
@@ -138,7 +133,6 @@ export async function trayChainEdit(
       ...template.loading.request,
       runId: `rehearsal-${identity}`,
       attemptId: `attempt-${identity}`,
-      // A recording keeps the model it ran on. A new request names the pinned one.
       modelHash: await workcellModelHash(
         template.loading.request.robot,
         "combined",

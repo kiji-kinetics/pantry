@@ -29,13 +29,8 @@ import type {
 } from "../agent-session-turn-start";
 import type { CanonicalEmbeddedHarnessTextTurnError } from "./types";
 
-/** The wait before a recovery repeats a lease rebind that an owner deferred. */
 export const CODE_MODE_LEASE_REBIND_RETRY_MS = 1_000;
 
-/**
- * The wait before the Session repeats the release of an ended execution. A
- * reservation ends by itself within its lease, so few repeats follow.
- */
 export const CODE_MODE_RELEASE_RETRY_MS = 30_000;
 
 export const SESSION_REPLAY_POLL_MS = 50;
@@ -74,9 +69,7 @@ export async function destroyWorkspaceExecutor(
 ): Promise<void> {
   try {
     await env.WORKSPACE_EXECUTOR.getByName(allocationId).destroy();
-  } catch {
-    // The executor request still owns deadline cleanup when destruction races completion.
-  }
+  } catch {}
 }
 
 export type CanonicalTextTurnInput = {
@@ -84,18 +77,7 @@ export type CanonicalTextTurnInput = {
   readonly requestId: RequestId;
   readonly inputDigest: SessionTurnInputDigest;
   readonly start: CanonicalTextTurnStartRequest | CanonicalCaseTurnStartRequest;
-  /**
-   * The route that a new Session of this conversation takes now. A Session
-   * whose pinned model left its list continues on this route, in a new
-   * lineage with its history.
-   */
   readonly currentModelRoute?: ModelRoute;
-  /**
-   * The conversation that takes the turn's streamed output. The Session then
-   * decides that sink from the turn's flow binding and its live authority,
-   * and starts no turn that the conversation may not receive. Null for a
-   * caller that streams nothing.
-   */
   readonly streamSink: { readonly channelId: string } | null;
   readonly harnessInstructions: string;
   readonly thinkingLevel?: import("../embedded-harness").EmbeddedHarnessThinkingLevel;

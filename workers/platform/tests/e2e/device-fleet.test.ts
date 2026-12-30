@@ -34,10 +34,6 @@ import { sideCaseSlack } from "./slack-side-case-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import { saveShopHours } from "./operation-support";
 
-/**
- * Plan 85, journeys J2, J3 and J4, with a simulated gateway that speaks the real
- * protocol over the real socket route. The fake Slack only records and answers.
- */
 it(
   "J2: enrolls a gateway with a one-time code, and a found device waits for a person",
   { timeout: 180_000 },
@@ -58,7 +54,6 @@ async function enrollmentJourney(): Promise<void> {
   const { owner, staff, viewer, organisationId } = await deviceShop("fleet");
   const base = controlBase(organisationId);
 
-  // 1. Only an admin or an owner starts an enrollment.
   const refused = await send(
     `${base}/devices/gateways`,
     staff.session,
@@ -76,8 +71,6 @@ async function enrollmentJourney(): Promise<void> {
   );
   expect(first.command).toContain(first.code);
 
-  // 2. A wrong code and an expired code are refused. The right code works one
-  //    time.
   expect(
     (await enrollGateway(organisationId, first.gatewayId, "x".repeat(43)))
       .status,
@@ -106,11 +99,9 @@ async function enrollmentJourney(): Promise<void> {
   ).toBe(401);
   expect(credential.startsWith(`sgw1.${organisationId}.`)).toBe(true);
 
-  // 3. A socket needs the true credential.
   expect((await gatewaySocketResponse(`${credential}x`)).status).toBe(401);
   const gateway = await connectGateway(credential);
 
-  // 4. What the gateway finds stays pending.
   await helloAndWait(gateway, [
     found("cobot-1", "Tray cobot"),
     found("oven-1", "Oven", { kind: "appliance" }),
@@ -130,8 +121,6 @@ async function enrollmentJourney(): Promise<void> {
     readiness: { kind: "blocked", reason: "pending" },
   });
 
-  // 5. A viewer and an operator cannot confirm. The owner confirms, and the
-  //    same request again gives the same receipt.
   const confirm = (member: typeof owner, key?: string) =>
     deviceCommand(
       base,
@@ -169,7 +158,6 @@ async function enrollmentJourney(): Promise<void> {
     readiness: { kind: "ready" },
   });
 
-  // 6. A second gateway cannot report on the first gateway's device.
   const second = await startGateway(
     organisationId,
     owner.session,
@@ -201,7 +189,6 @@ async function enrollmentJourney(): Promise<void> {
     ).health,
   ).toBe("not_reported");
 
-  // 7. The same hello adds nothing. New capabilities start a new revision.
   await helloAndWait(gateway, [
     found("cobot-1", "Other name", {
       capabilities: [{ id: "move_tray", label: "Move a tray", revision: 2 }],
@@ -217,8 +204,6 @@ async function enrollmentJourney(): Promise<void> {
     after.devices.filter((device) => device.kind === "kitchen_device"),
   ).toHaveLength(2);
 
-  // 8. An operator restricts. Only an admin lifts it. Rename stays open to
-  //    the operator, and a move is not.
   const device = `${base}/devices/${cobot.deviceId}`;
   const command = (
     member: typeof owner,
@@ -243,7 +228,6 @@ async function enrollmentJourney(): Promise<void> {
     (await command(staff, "move", { stationId: "station_bar" })).status,
   ).toBeGreaterThanOrEqual(403);
 
-  // 9. A pause reaches the gateway, and its answer goes on the record.
   const paused = await command(staff, "pause");
   expect(paused.status).toBe(200);
   await expect
@@ -269,8 +253,6 @@ async function enrollmentJourney(): Promise<void> {
   expect(
     (await send(activity, viewer.session, "GET")).status,
   ).toBeGreaterThanOrEqual(403);
-  // The charts of the page: the cobot's last 24 hours end in the pause, and
-  // after the resume they end with no pause. A viewer reads no history.
   const lastState = async () =>
     (await readHistory(organisationId, staff.session, cobot.deviceId)).spans.at(
       -1,
@@ -282,7 +264,6 @@ async function enrollmentJourney(): Promise<void> {
   expect((await command(staff, "resume")).status).toBe(200);
   expect(await lastState()).toBe("ok");
 
-  // 10. A message that the protocol does not hold ends the connection.
   gateway.raw(JSON.stringify({ type: "shell", command: "ls" }));
   expect(await gateway.closed).toBe(1008);
   await intruder.close();
@@ -320,7 +301,6 @@ async function faultJourney(): Promise<void> {
   }
   const cobotId = requireKitchenDevice(pending, "Tray cobot").deviceId;
 
-  // 1. A samples report keeps one value a minute, for this gateway's devices.
   gateway.send({
     type: "samples",
     samples: [
@@ -338,7 +318,6 @@ async function faultJourney(): Promise<void> {
     })
     .toEqual([41]);
 
-  // 2. A device fault with no task reaches only the page.
   gateway.send({
     type: "health",
     reports: [
@@ -360,15 +339,11 @@ async function faultJourney(): Promise<void> {
     )
     .toBe(true);
   expect(slack.posts()).toHaveLength(0);
-  // The charts of the page: the servo's last 24 hours end in the fault, in
-  // one line with no gap. The cobot has no fault, and its measure is the load.
   const servo = await readHistory(
     organisationId,
     session,
     requireKitchenDevice(pending, "Door servo").deviceId,
   );
-  // The servo's spans start at its record, which its gateway's first hello
-  // made: a new device has no lost day before it (Plan 150).
   expect(servo.spans.map((span) => span.state)).toEqual(["ok", "fault"]);
   expect(servo.spans[1]?.from).toBe(servo.spans[0]?.to);
   expect(servo.reading).toBeNull();
@@ -377,9 +352,6 @@ async function faultJourney(): Promise<void> {
   expect(cobot.reading).toMatchObject({ name: "load", unit: "%" });
   expect(cobot.reading?.points.map((point) => point.value)).toEqual([41]);
 
-  // 3. A gateway with no task goes silent outside shop hours: the page shows
-  //    it, and Slack stays quiet. Inside shop hours, one card goes out after
-  //    the delay.
   const bar = await startGateway(organisationId, session, "Bar gateway");
   const barGateway = await connectGateway(
     await credentialOf(
@@ -397,8 +369,6 @@ async function faultJourney(): Promise<void> {
       bar.gatewayId,
     );
   });
-  // The shop hours of the Shop hours page (Plan 102) decide when an alert
-  // goes out: today is a closed special day, so the alert waits.
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
@@ -435,7 +405,6 @@ async function faultJourney(): Promise<void> {
     (await readHistory(organisationId, session, bar.gatewayId)).spans.at(-1)
       ?.state,
   ).toBe("offline");
-  // The same date opens now: one card goes out.
   await saveShopHours(
     { organisationId },
     { session },
@@ -454,7 +423,6 @@ async function faultJourney(): Promise<void> {
   await gateway.close();
 }
 
-/** The last 24 hours of one device, as the Devices page reads them. */
 async function readHistory(
   organisationId: string,
   session: Parameters<typeof send>[1],
@@ -494,15 +462,12 @@ async function revokeJourney(): Promise<void> {
     stationId: "station_bakery",
   });
 
-  // 1. An operator and a viewer cannot revoke.
   const revoke = (member: typeof owner) =>
     deviceCommand(base, member.session, started.gatewayId, "revoke");
   for (const member of [staff, viewer])
     expect((await revoke(member)).status).toBeGreaterThanOrEqual(403);
   expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
 
-  // 2. The owner revokes. The socket closes within 5 s, and the credential is
-  //    refused.
   const at = Date.now();
   const revoked = await revoke(owner);
   expect(revoked.status, JSON.stringify(revoked.body)).toBe(200);
@@ -510,7 +475,6 @@ async function revokeJourney(): Promise<void> {
   expect(Date.now() - at).toBeLessThan(5_000);
   expect((await gatewaySocketResponse(credential)).status).toBe(401);
 
-  // 3. The page shows the gateway and its device as revoked.
   const after = await readDeviceList(organisationId, owner.session);
   expect(requireGatewayRow(after, started.gatewayId)).toMatchObject({
     enrollment: "revoked",

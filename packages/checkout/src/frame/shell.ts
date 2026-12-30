@@ -2,34 +2,25 @@ import type { FrameMessage, OpenMessage } from "../shared/protocol.ts";
 import type { Texts } from "./texts.ts";
 import { el, showRoot, type Child } from "./view.ts";
 
-/** One screen. What an old screen started must not change the one after it. */
 export type Screen = Readonly<{
   isCurrent(): boolean;
-  /** Runs when another screen replaces this one, or now when it is gone. */
   onLeave(work: () => void): void;
 }>;
 
 export type Shell = Readonly<{
-  /**
-   * Replaces the screen. `focus` gets the focus when it is in the frame, so a
-   * keyboard and a screen reader continue there. `announce` is read aloud.
-   */
   show(
     children: readonly Child[],
     next?: Readonly<{ focus?: HTMLElement | null; announce?: string }>,
   ): Screen;
   current(): Pick<Screen, "isCurrent">;
-  /** The status line of the current screen. */
   say(text: string): void;
 }>;
 
-/** The frame's title, its close button and its place for the screens. */
 export function createShell(
   open: OpenMessage,
   texts: Texts,
   send: (message: FrameMessage) => void,
   onClose: () => void,
-  /** While the provider takes the payment, Escape belongs to its own dialog. */
   onEscape: () => void,
 ): Shell {
   const body = el("div", { className: "page" });
@@ -37,7 +28,6 @@ export function createShell(
     className: "status",
     attributes: { role: "status", "aria-live": "polite" },
   });
-  // It stays in the document, so each new text is read.
   const announcer = el("p", {
     className: "read-only",
     attributes: { "aria-live": "polite" },
@@ -78,10 +68,8 @@ export function createShell(
     open,
     (height) => send({ type: "size", height }),
   );
-  // The focus is in the frame, so the page's dialog does not see Escape.
   if (modal)
     document.addEventListener("keydown", (event) => {
-      // Escape also ends the conversion of an input method.
       const converting = event.isComposing || event.keyCode === 229;
       if (event.key === "Escape" && !event.defaultPrevented && !converting)
         onEscape();
@@ -118,7 +106,6 @@ export function createShell(
   };
 }
 
-/** A line drawing that takes the colour of its text. */
 export function icon(path: string): SVGSVGElement {
   const namespace = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(namespace, "svg");

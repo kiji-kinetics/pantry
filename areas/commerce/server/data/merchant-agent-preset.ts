@@ -21,14 +21,8 @@ import {
   type AgentOperationsError,
 } from "@kiji-kinetics/agent/data/agent-operations";
 import type { AgentSkillRef } from "@kiji-kinetics/control-api";
-/**
- * The capability Sous Chef requests and must be granted to read commerce records.
- * Reports and entity context share it, so one grant covers both read tools.
- */
 export const MERCHANT_AGENT_READ_CAPABILITY = "commerce.entity_plane.context";
 
-// Sous Chef's record identifiers derive from the organisation
-// (`merchant-agent-ids.ts`).
 export function merchantAgentAreaId(organisationId: OrganisationId): string {
   return `area_urk_merchant_operations_${merchantAgentSuffix(organisationId)}`;
 }
@@ -47,22 +41,12 @@ export function merchantAgentSkillId(
 type MerchantAgentInstallInput = Readonly<{
   db: OrganisationDatabase;
   organisationId: OrganisationId;
-  /** The control identity performing the installation. */
   actorUserId: string;
   policyRevision: number;
-  /** The merchant skills to attach, in the order Sous Chef should load them. */
   skills: readonly MerchantAgentSkillName[];
   now: number;
 }>;
 
-/**
- * Installs Sous Chef through the ordinary agent configuration commands.
- *
- * Every step is a command an operator could issue from the Portal, so an
- * installed Sous Chef is an ordinary agent with no privileged path of its own. The
- * read capability is requested by the definition and granted to the
- * installation explicitly; nothing here widens a grant on its own.
- */
 export async function installMerchantAgent(
   input: MerchantAgentInstallInput,
 ): Promise<
@@ -71,11 +55,6 @@ export async function installMerchantAgent(
     AgentOperationsError
   >
 > {
-  // Each step commits on its own, so an install interrupted midway leaves
-  // some of its rows behind. Because every id is derived from the organisation, a
-  // row that already exists is this install's own earlier progress, and the
-  // step is skipped rather than refused — otherwise a partial install could
-  // never be finished.
   const existing = await readAgentOperations(input.db, input.organisationId);
   const areaId = merchantAgentAreaId(input.organisationId);
   if (!existing.areas.some((area) => area.areaId === areaId)) {
@@ -160,7 +139,6 @@ export async function installMerchantAgent(
   return { ok: true, value: { installationId, skillRefs } };
 }
 
-/** All five merchant skills, in the order the parity target lists them. */
 export function merchantAgentDefaultSkills(): readonly MerchantAgentSkillName[] {
   return MERCHANT_AGENT_SKILL_NAMES;
 }

@@ -11,7 +11,8 @@ import {
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn, withSpan } from "@kiji-kinetics/kernel/observability";
 import { factTexts } from "@kiji-kinetics/control-api";
-import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   activityIdOf,
   beginActivity,
@@ -20,6 +21,7 @@ import {
   type ActivityTurn,
 } from "./activity";
 import {
+  NO_TWINS,
   answerOperationDecision,
   decisionDigest,
   finishOperationDecision,
@@ -29,9 +31,13 @@ import {
   refreshDecisionFacts,
   stageOperationDecision,
   takeForRecovery,
+  type DecisionEnd,
+  type DecisionIn,
   type DecisionReason,
   type DecisionState,
+  type OpenTwins,
   type OperationDecision,
+  type PassedOnDecision,
 } from "./decisions";
 import {
   decideRoleOf,
@@ -95,7 +101,7 @@ export type GateAnswer =
       /** The decision whose unknown outcome this call found. */
       recovered?: string;
     }>
-  | Readonly<{
+  | (Readonly<{
       kind: "staged";
       /** `waiting`, or the end of a decision that a repeated call finds. */
       state: DecisionState;
@@ -106,17 +112,21 @@ export type GateAnswer =
       /** The level of this decision: a rule can raise the one of the operation. */
       level: DecisionLevel;
       reason: DecisionReason;
-      /** Null: each person with the role decides. */
-      askerPersonId: string | null;
       /** The lowest role that decides, when no one person does. */
       role: ControlRole;
-      /**
-       * True: the answer of the person who asked does not run the step. Each
-       * person with the role then gets the card.
-       */
-      passesOn: boolean;
       expiresAt: number;
-    }>
+    }> &
+      (
+        | Readonly<{
+            askerPersonId: string;
+            /**
+             * True: the answer of the person who asked does not run the step.
+             * Each person with the role then gets the card.
+             */
+            passesOn: boolean;
+          }>
+        | Readonly<{ askerPersonId: null; passesOn: false }>
+      ))
   | Readonly<{
       kind: "refused";
       code: string;
@@ -133,6 +143,11 @@ export type GateAnswer =
   | Readonly<{ kind: "unavailable" }>
   /** The step started, and nobody knows if the change happened. */
   | Readonly<{ kind: "unknown"; activityId: string }>;
+
+type RunAnswer = Variant<
+  GateAnswer,
+  "done" | "refused" | "unavailable" | "unknown"
+>;
 
 const ROLE_RANK: Readonly<Record<ControlRole, number>> = {
   viewer: 0,
@@ -192,7 +207,7 @@ async function passGate<Bindings>(
   const [card, twins] = await Promise.all([
     reason === null ? null : readCard(operation, call, input),
     decidesByPress(actor, operation)
-      ? []
+      ? NO_TWINS
       : openTwins(
           context.scope,
           {
@@ -206,8 +221,8 @@ async function passGate<Bindings>(
         ),
   ]);
   if (card?.kind === "unavailable") return card;
-  const lost = twins.find((twin) => twin.state !== "waiting");
-  if (lost !== undefined) {
+  const { lost } = twins;
+  if (lost !== null) {
     const found = await recoverStep(call, lost, reason, card);
     if (found !== null) return found;
     // A new call has a new key, so only a `value` step is safe to ask again.
@@ -237,7 +252,7 @@ async function passGate<Bindings>(
       call,
       input,
       { reason, facts: card.facts, flow: flow?.context ?? null },
-      twins,
+      twins.waiting,
       activity,
     );
   // `whyDecide` always asks for a run with no person.
@@ -254,7 +269,7 @@ async function passGate<Bindings>(
  */
 async function recoverStep<Bindings>(
   { operation, actor, context }: GateCall<Bindings>,
-  lost: OperationDecision,
+  lost: DecisionIn<"allowed" | "unknown">,
   reason: DecisionReason | null,
   card: OperationCard<string> | null,
 ): Promise<GateAnswer | null> {
@@ -280,8 +295,9 @@ async function recoverStep<Bindings>(
   // it gives the outcome of the first run.
   if (today.kind === "card" && !allowedOrMade(today.facts, lost.facts))
     return null;
-  if (!(await takeForRecovery(scope, lost, now))) return unknown;
-  const answer = await runAllowed(operation, lost, {
+  const taken = await takeForRecovery(scope, lost, now);
+  if (taken === null) return unknown;
+  const answer = await runAllowed(operation, taken, {
     ...context,
     actor: { kind: "person", member: decider, through: "page" },
   });
@@ -310,9 +326,9 @@ function allowedOrMade(
 export type AllowRefusal = "asker_role_lost" | "flow_refused";
 
 export type AllowAnswer =
-  | GateAnswer
+  | RunAnswer
   /** A value of the card is different now. The card holds the new values. */
-  | Readonly<{ kind: "values_changed"; decision: OperationDecision }>
+  | Readonly<{ kind: "values_changed"; decision: DecisionIn<"waiting"> }>
   /** Another answer came first, or the time of the question ended. */
   | Readonly<{ kind: "not_waiting" }>
   /** The values of today could not be read. The step waits still. */
@@ -321,7 +337,7 @@ export type AllowAnswer =
    * The person who asked allowed the content of the chat. The step waits now
    * for each person with the decide role.
    */
-  | Readonly<{ kind: "passed_on"; decision: OperationDecision }>
+  | Readonly<{ kind: "passed_on"; decision: PassedOnDecision }>
   | Readonly<{ kind: "stopped"; because: AllowRefusal }>;
 
 /**
@@ -349,21 +365,17 @@ export async function allowOperation<Bindings>(
   const { scope, actor, now } = context;
   if (decision.state !== "waiting") return { kind: "not_waiting" };
   if (digest !== decision.digest) return { kind: "values_changed", decision };
-  const answer = {
-    decisionId: decision.decisionId,
-    digest,
-    userId: actor.member.userId,
-    factor,
-    now,
-  };
+  const answer = { userId: actor.member.userId, factor, now };
   const because = await whyStop(operation, decision, allow);
   if (because !== null) {
-    const stopped = await answerOperationDecision(scope, {
-      ...answer,
-      allow: true,
-    });
+    const stopped = await answerOperationDecision(
+      scope,
+      decision,
+      "allowed",
+      answer,
+    );
     if (stopped === null) return { kind: "not_waiting" };
-    await finishOperationDecision(scope, decision.decisionId, {
+    await finishOperationDecision(scope, stopped, {
       state: "refused",
       refusalCode: because,
     });
@@ -391,17 +403,16 @@ export async function allowOperation<Bindings>(
   }
   if (!roleReaches(actor.member.role, decideRoleOf(operation))) {
     const passed = await passDecisionOn(scope, decision, now);
-    return passed
-      ? {
-          kind: "passed_on",
-          decision: { ...decision, askerPersonId: null, askerAllowed: true },
-        }
-      : { kind: "not_waiting" };
+    return passed === null
+      ? { kind: "not_waiting" }
+      : { kind: "passed_on", decision: passed };
   }
-  const answered = await answerOperationDecision(scope, {
-    ...answer,
-    allow: true,
-  });
+  const answered = await answerOperationDecision(
+    scope,
+    decision,
+    "allowed",
+    answer,
+  );
   return answered === null
     ? { kind: "not_waiting" }
     : runAllowed(operation, answered, context);
@@ -436,16 +447,16 @@ async function whyStop<Bindings>(
     answer === "no_account_right" ||
     (answer === "asks" &&
       askerId !== actor.member.personId &&
-      !decision.askerAllowed)
+      decision.decider !== "role_after_asker")
     ? "flow_refused"
     : null;
 }
 
 async function runAllowed<Bindings>(
   operation: Operation<Bindings>,
-  decision: OperationDecision,
+  decision: DecisionIn<"allowed">,
   context: Omit<OperationContext<Bindings>, "key">,
-): Promise<GateAnswer> {
+): Promise<RunAnswer> {
   const { activityId } = decision;
   const answer = await execute(
     operation,
@@ -457,21 +468,22 @@ async function runAllowed<Bindings>(
         settleActivity(context.scope, activityId, outcome, Date.now()),
     },
   );
-  await finishOperationDecision(context.scope, decision.decisionId, {
-    state:
-      answer.kind === "done"
-        ? "done"
-        : answer.kind === "unknown"
-          ? "unknown"
-          : "refused",
-    refusalCode:
-      answer.kind === "refused"
-        ? answer.code
-        : answer.kind === "unavailable"
-          ? "unavailable"
-          : null,
-  });
+  await finishOperationDecision(context.scope, decision, endOfRun(answer));
   return answer;
+}
+
+function endOfRun(answer: RunAnswer): DecisionEnd {
+  switch (answer.kind) {
+    case "done":
+    case "unknown":
+      return { state: answer.kind };
+    case "refused":
+      return { state: "refused", refusalCode: answer.code };
+    case "unavailable":
+      return { state: "refused", refusalCode: "unavailable" };
+    default:
+      return assertNever(answer);
+  }
 }
 
 /** The activity line of a step, and the function that writes its outcome. */
@@ -554,7 +566,7 @@ async function stage<Bindings>(
     facts: readonly OperationFact[];
     flow: string | null;
   }>,
-  twins: readonly OperationDecision[],
+  waiting: OpenTwins["waiting"],
   activity: Line,
 ): Promise<GateAnswer> {
   const { scope, now } = context;
@@ -571,10 +583,10 @@ async function stage<Bindings>(
   // A step that the person who asked allowed already waits for the role: the
   // same call again gets that card, and no second question.
   const same =
-    twins.find(
+    waiting.find(
       (twin) =>
-        twin.state === "waiting" &&
-        (twin.askerPersonId === askerPersonId || twin.askerAllowed),
+        twin.askerPersonId === askerPersonId ||
+        twin.decider === "role_after_asker",
     ) ?? null;
   const staged = await stageOperationDecision(
     scope,
@@ -602,6 +614,14 @@ async function stage<Bindings>(
       status: "staged",
       reference: { kind: "decision", id: staged.decisionId },
     });
+  const asks =
+    askerPersonId === null || same?.decider === "role_after_asker"
+      ? ({ askerPersonId: null, passesOn: false } as const)
+      : {
+          askerPersonId,
+          passesOn:
+            actor.kind === "person" && !roleReaches(actor.member.role, role),
+        };
   return {
     kind: "staged",
     state: staged.state,
@@ -611,13 +631,8 @@ async function stage<Bindings>(
     facts,
     level,
     reason,
-    askerPersonId: same?.askerAllowed === true ? null : askerPersonId,
+    ...asks,
     role,
-    passesOn:
-      same?.askerAllowed !== true &&
-      askerPersonId !== null &&
-      actor.kind === "person" &&
-      !roleReaches(actor.member.role, role),
     expiresAt: staged.expiresAt,
   };
 }
@@ -627,7 +642,7 @@ async function execute<Bindings>(
   context: OperationContext<Bindings>,
   input: unknown,
   { activityId, settle }: Line,
-): Promise<GateAnswer> {
+): Promise<RunAnswer> {
   let result;
   try {
     result = await operation.run(context, input);

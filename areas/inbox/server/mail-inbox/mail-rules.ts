@@ -13,15 +13,10 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { findInboxConnector } from "./agent-mailbox-connector";
 
-/** `view` null: no Connector ever worked for the mailbox, so it has no rule. */
 type MailRulesRead =
   | Readonly<{ kind: "read"; view: MailOrganizationView | null }>
   | Readonly<{ kind: "missing" | "unavailable" }>;
 
-/**
- * The rules of one mailbox for a member who may read its mail. It reserves no
- * Connector, and it asks the right one more time after the Connector answered.
- */
 export async function readMailRules(
   env: Env,
   reader: MemberReader,
@@ -62,7 +57,6 @@ export async function readMailRules(
   return view === null ? { kind: "unavailable" } : { kind: "read", view };
 }
 
-/** The authority of a member who may read the mail of this mailbox. */
 export async function mailReaderAuthority(
   env: Env,
   reader: MemberReader,

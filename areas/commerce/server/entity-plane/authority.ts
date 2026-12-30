@@ -189,10 +189,6 @@ export function buildSavedSelectorCommerceReadAuthority(
   }
 }
 
-/**
- * Checks the Pantry-minted read authority before a source adapter is touched.
- * Source adapters receive only the already validated authority context.
- */
 export function enforceCommerceGraphReadAuthority(
   input: Readonly<{
     organisationId: string;
@@ -232,30 +228,11 @@ export function enforceCommerceGraphReadAuthority(
   return { ok: true, value: input.authority };
 }
 
-/**
- * Whether an aggregation may only be read under a restricted ceiling.
- *
- * The blanket rule existed because a result count cannot be filtered after
- * the fact the way entities and attribute values can: filterCommerceGraphSensitivity
- * has nothing to redact in a number. That reasoning holds wherever the count
- * could be larger than the population the same authority may enumerate — but
- * not for a plain count of system records over platform-declared attributes,
- * where the count is exactly the size of the page this authority may already
- * read row by row. Refusing that told a scheduled brief it could not know how
- * many orders were open while letting it list them.
- *
- * Everything else stays restricted, and anything unrecognised fails closed.
- */
 function aggregationNeedsRestrictedCeiling(
   query: Variant<CommerceGraphQuery, "aggregation">,
 ): boolean {
-  // A sum, a minimum, a grouped count: these report attribute VALUES, not a
-  // population size, so they can carry what the ceiling hides.
   if (query.aggregation.kind !== "count") return true;
-  // List entries carry their own attribute values and sensitivities.
   if (query.source.kind !== "entity_type") return true;
-  // Custom entities carry a sensitivity of their own, so a count of them can
-  // include rows this authority would not be shown.
   if (query.source.entityTypeId.origin !== "system") return true;
   return !filterUsesDeclaredSystemAttributesOnly(
     query.filter,
@@ -263,15 +240,6 @@ function aggregationNeedsRestrictedCeiling(
   );
 }
 
-/**
- * Whether a filter narrows only by attributes the platform itself declares.
- *
- * A merchant's own extension attribute on a system type carries a sensitivity
- * this function cannot see, and counting by one would let a caller learn its
- * values a predicate at a time. Only the platform's own attributes — whose
- * sensitivity is fixed and no higher than internal — are safe to count by.
- */
-/** The only system attributes that a graph read of Pantry filters or sorts on. */
 export function commerceBlotterSystemAttributeIds(
   entityType: SystemCommerceEntityKind,
 ): readonly string[] {
@@ -297,8 +265,6 @@ function filterUsesDeclaredSystemAttributesOnly(
       return commerceBlotterSystemAttributeIds(entityType).includes(
         String(filter.filter.attributeId),
       );
-    // A relationship predicate reaches records of another type, and free text
-    // matches whatever the search index holds; neither is bounded here.
     case "relationship":
     case "search":
       return false;

@@ -1,6 +1,3 @@
-/* Inbox uses Portal tokens. The page has two panes: the list of conversations
-   and one conversation, with its reply box at the foot. Without room for two
-   panes, it shows one at a time. */
 .mail-inbox {
   --mail-drawer-width: 600px;
   --mail-list-width: 348px;
@@ -52,11 +49,9 @@
   font-size: 16px;
   min-width: 0;
 }
-/* Each button of the page has one text size, whatever the text beside it. */
 .mail-inbox button:not(:where(.pantry-select-trigger)) {
   font-size: 14px;
 }
-/* A touch screen keeps 16px, because iOS zooms the page on smaller text. */
 @media (pointer: fine) {
   .mail-inbox :is(input, button:where(.pantry-select-trigger), textarea) {
     font-size: 14.5px;
@@ -66,8 +61,6 @@
   width: 100%;
   resize: vertical;
 }
-/* The Portal's button ring draws the edge. The border stays transparent, so
-   that the edge is not doubled and forced colors still draw one. */
 .mail-inbox button {
   cursor: pointer;
   display: inline-flex;
@@ -97,8 +90,6 @@
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-/* A heading or a note takes focus from a script, so that a screen reader reads
-   it. Tab cannot reach it, and a box would cover the line below it. */
 .mail-inbox [tabindex="-1"]:focus-visible {
   outline: none;
 }
@@ -132,7 +123,6 @@
   background: var(--surface);
   color: var(--ink);
 }
-/* The fold chevron is the shared one in styles.css (Disclosures). */
 .mail-inbox summary {
   cursor: pointer;
   min-height: 44px;
@@ -140,7 +130,6 @@
   font-size: 13px;
 }
 
-/* ---------- the page column ---------- */
 .mail-page {
   container: mail-page / inline-size;
   flex: 1 1 0;
@@ -173,7 +162,6 @@
   gap: 4px;
   margin-inline-start: auto;
 }
-/* Search and the channel sit on the list's top edge. */
 .mail-page-bar {
   display: flex;
   flex-wrap: wrap;
@@ -181,7 +169,6 @@
   gap: 8px;
   margin-block-start: 12px;
 }
-/* ---------- the sections of the one list ---------- */
 .mail-section {
   margin-block-start: 20px;
 }
@@ -207,7 +194,6 @@
 .mail-section .mail-inbox-status {
   margin: 10px 0 0;
 }
-/* An empty section says so in one plain line, with no card. */
 .mail-section .mail-case-empty {
   margin-block-start: 6px;
   padding: 0;
@@ -229,13 +215,11 @@
   font-size: 13.5px;
   font-weight: 600;
 }
-/* Read mail is quieter than mail that is new. */
 .mail-case-list[data-list="other"]
   .mail-case-row:not([data-unread])
   .mail-case-row-name {
   font-weight: 500;
 }
-/* The mailbox and its agent, in one small control. */
 .mail-inbox .mail-status-trigger {
   flex: 0 1 auto;
   min-width: 0;
@@ -279,8 +263,6 @@
   padding: 4px 10px 8px;
   font-size: 13px;
 }
-/* The check is read out; the header's busy mark shows it, so that the
-   header keeps its height. */
 .mail-agent-check {
   position: absolute;
   width: 1px;
@@ -307,7 +289,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* An agent that is off is a state, not a warning: one quiet line. */
 .mail-agent-strip[data-agent="off"] {
   justify-content: flex-start;
   flex-wrap: nowrap;
@@ -328,7 +309,6 @@
   font-size: 13px;
   font-weight: 500;
 }
-/* A pause and a wait for the model both stop the agent's replies. */
 .mail-agent-strip:is([data-agent="paused"], [data-agent="held"]) {
   background: var(--warn-bg);
 }
@@ -359,7 +339,6 @@
   font-weight: 500;
   text-underline-offset: 3px;
 }
-/* The status regions stay in the page, so that a later status is read out. */
 .mail-pane-notice {
   margin: 12px 0 0;
 }
@@ -367,7 +346,6 @@
   margin: 0;
 }
 
-/* ---------- one quiet list ---------- */
 .mail-case-list {
   list-style: none;
   margin: 12px 0 0;
@@ -380,7 +358,6 @@
 .mail-case-list > li + li {
   border-block-start: 1px solid var(--border);
 }
-/* The list draws the dividers, so a row has no edge of its own. */
 .mail-inbox .mail-case-row {
   position: relative;
   justify-content: flex-start;
@@ -399,8 +376,6 @@
     background: color-mix(in oklch, var(--surface) 60%, transparent);
   }
 }
-/* Three lines: the name and the wait, the subject or the message at the full
-   width of the row, and then what the row waits for. */
 .mail-inbox .mail-case-row:not(.mail-handled-row) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -420,8 +395,6 @@
   align-self: start;
   margin-block-start: 2px;
 }
-/* The button does not wrap its text, so a long name ends in an ellipsis
-   before the wait. The conversation shows the whole name. */
 .mail-case-row-name {
   grid-area: name;
   min-width: 0;
@@ -441,7 +414,6 @@
 .mail-inbox .mail-case-row[aria-current="true"] {
   background: var(--surface);
 }
-/* The open case has a short bar, clear of the list's rounded corners. */
 .mail-inbox .mail-case-row[aria-current="true"]::before {
   content: "";
   position: absolute;
@@ -547,7 +519,6 @@
 .mail-case-empty svg {
   color: var(--ok-text);
 }
-/* Done, All mail and Spam are views, below the last section. */
 .mail-view-links {
   display: flex;
   flex-wrap: wrap;
@@ -573,7 +544,6 @@
   }
 }
 
-/* ---------- All mail and Spam ---------- */
 .mail-view {
   margin-block-start: 12px;
   overflow: hidden;
@@ -588,7 +558,6 @@
   gap: 12px;
   padding: 12px 10px 4px 18px;
 }
-/* All mail and Spam have the heading of Done and of each section. */
 .mail-inbox .mail-view-head h2 {
   font-family: inherit;
   font-size: 15px;
@@ -596,8 +565,6 @@
   line-height: 1.4;
   letter-spacing: 0;
 }
-/* The search field is a pill. The pill shows the focus, so the field inside
-   it draws none of its own. */
 .mail-search {
   display: flex;
   flex: 1 1 8rem;
@@ -626,7 +593,6 @@
 .mail-inbox .mail-search input:focus-visible {
   outline: none;
 }
-/* With a mouse the search is as tall as the controls beside it. */
 @media (pointer: fine) {
   .mail-inbox .mail-search input {
     min-height: 38px;
@@ -670,7 +636,6 @@
 .mail-inbox-coverage p {
   margin: 0;
 }
-/* The status and the page arrows share one bar above the list. */
 .mail-list-bar {
   display: flex;
   align-items: center;
@@ -691,9 +656,6 @@
 .mail-inbox-messages > li {
   border-block-start: 1px solid var(--border);
 }
-/* One row a message: sender, subject with its marks, then the date. Read
-   mail sits on the surface tint and unread mail on paper. A Spam row is a
-   link to Gmail. */
 .mail-inbox :is(button:not(:where(.pantry-select-trigger)), a).mail-inbox-row {
   position: relative;
   display: grid;
@@ -798,9 +760,6 @@
   margin-block-start: var(--pantry-space-3);
 }
 
-/* ---------- the drawer ---------- */
-/* Beside the list, from the app's toolbar to the foot of the window. The
-   list stays in reach. */
 .mail-drawer {
   position: sticky;
   top: var(--portal-header-top, 0px);
@@ -813,7 +772,6 @@
   background: var(--paper);
   border-inline-start: 1px solid var(--border);
 }
-/* The column with no email open. */
 .mail-column-empty {
   position: relative;
   isolation: isolate;
@@ -833,7 +791,6 @@
   text-wrap: balance;
 }
 
-/* The busy mark has its own fixed slot in the header. */
 .mail-busy {
   flex: none;
   display: inline-flex;
@@ -866,14 +823,10 @@
   display: flex;
   flex-direction: column;
 }
-/* Two panes: the list and the conversation meet the window's edges. Each pane
-   scrolls by itself. */
 @media (min-width: 1160px) {
   .portal-main[data-page="inbox"] > .portal-main-inner:has(.mail-inbox) {
     padding: 0;
   }
-  /* The list reaches the top of the window. The app's toolbar has its tools
-     on the right, above the conversation. */
   .mail-inbox .mail-page {
     position: sticky;
     top: 0;
@@ -897,14 +850,12 @@
   .mail-inbox .mail-jev-panel {
     background: var(--paper);
   }
-  /* The pane draws the list's edge, so the rows meet it. */
   .mail-inbox .mail-case-list {
     margin-inline: -16px;
     border-inline: 0;
     border-radius: 0;
   }
 }
-/* ---------- one case ---------- */
 .mail-case {
   display: flex;
   flex: 1;
@@ -930,7 +881,6 @@
   gap: 2px;
   min-width: var(--mail-case-title-room, 8rem);
 }
-/* A long subject takes a second line. Its full text is the heading's title. */
 .mail-inbox .mail-case-heading h2 {
   display: -webkit-box;
   overflow: hidden;
@@ -953,14 +903,9 @@
   margin: 0;
   padding: 24px;
 }
-/* The tools ask for their full width and give way to the title's last
-   8rem. What does not fit waits behind an ellipsis. */
 .mail-case-tools {
   gap: 2px;
 }
-/* ---------- the console's tools in the pane ---------- */
-/* On a wide screen the console's tools share the conversation's top row.
-   The handle between the two groups moves; each group keeps what fits. */
 .mail-drawer > .mail-console-dock {
   position: absolute;
   inset-block-start: 0;
@@ -1014,8 +959,6 @@
   align-items: flex-start;
   padding-inline-end: var(--mail-console-dock, 0px);
 }
-/* The tools stay on the row's first line, level with the console's tools,
-   when a long title takes a second line. */
 .mail-drawer:has(> .mail-console-dock) .mail-case-tools {
   margin-block-start: 6px;
 }
@@ -1039,14 +982,12 @@
   min-height: 0;
   overflow: hidden;
 }
-/* The messages scroll. The reply box stays at the foot of the pane. */
 .mail-conversation {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
-/* On a very wide screen, the text and the reply box keep a reading width. */
 .mail-conversation {
   --mail-pane-inset: max(24px, calc((100% - 58rem) / 2));
 }
@@ -1119,8 +1060,6 @@
   gap: 8px;
   margin-block: 16px;
 }
-/* A message is a bubble: the customer's on the left, the mailbox's on the
-   right. */
 .mail-inbox-message {
   display: flex;
   flex-direction: column;
@@ -1147,7 +1086,6 @@
   border-color: transparent;
   color: var(--pantry-on-primary);
 }
-/* Above each bubble: the sender's name, the address and the date. */
 .mail-message-head {
   display: flex;
   align-items: baseline;
@@ -1174,7 +1112,6 @@
   font-size: 14px;
   max-width: 75ch;
 }
-/* The automatic acknowledgement is one quiet line. */
 .mail-inbox-own {
   display: flex;
   align-items: center;
@@ -1195,7 +1132,6 @@
   flex: none;
   font-size: 12px;
 }
-/* The earlier mail that the first message of a thread carries. */
 .mail-inbox-quoted {
   margin-block-start: 8px;
 }
@@ -1305,7 +1241,6 @@
   display: grid;
   gap: 8px;
 }
-/* The bar holds to the pane's lower edge while the conversation scrolls. */
 .mail-draft-bar {
   position: sticky;
   bottom: 0;
@@ -1316,8 +1251,6 @@
   padding-block: 0 max(14px, env(safe-area-inset-bottom));
   background: var(--paper);
 }
-/* Text fades out as it scrolls under the bar. A rule here would double
-   each divider that passes under it. */
 .mail-draft-bar::before {
   content: "";
   position: absolute;
@@ -1337,7 +1270,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-/* Focus scrolls a control clear of the bar. */
 .mail-conversation :is(a, button:not(:where(.pantry-select-trigger)), input, button:where(.pantry-select-trigger), summary, textarea) {
   scroll-margin-block-end: 96px;
 }
@@ -1396,8 +1328,6 @@
   font-size: 13px;
   font-weight: 600;
 }
-/* No mailbox yet: the page title, then the shared empty state with the way
-   in. The page has no padding of its own, so this state brings it. */
 .mail-inbox-empty {
   flex-direction: column;
   align-items: stretch;
@@ -1585,8 +1515,6 @@
   font-size: 14px;
   font-weight: 600;
 }
-/* A narrow list puts each mail row on two lines: sender and date, then the
-   subject. */
 @container mail-page (max-width: 36rem) {
   .mail-inbox :is(button:not(:where(.pantry-select-trigger)), a).mail-inbox-row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1618,8 +1546,6 @@
     gap: 12px;
     padding: 12px 16px;
   }
-  /* One line of tools: the mailbox lines up with the title, and the icons with
-     the list's far edge. The busy mark waits beside the mailbox. */
   .mail-inbox .mail-page-tools {
     flex: 1 1 100%;
     flex-wrap: nowrap;
@@ -1630,8 +1556,6 @@
   .mail-inbox .mail-busy {
     margin-inline-end: auto;
   }
-  /* The name needs the room. The strip below says the same, and a screen
-     reader still reads the word. */
   .mail-status-word {
     position: absolute;
     width: 1px;
@@ -1640,7 +1564,6 @@
     clip-path: inset(50%);
   }
 }
-/* Three actions do not fit one row of a phone: the main action leads. */
 @container mail-case (max-width: 22rem) {
   .mail-draft-actions button:not(:where(.pantry-select-trigger)) {
     flex: 1 1 0;
@@ -1652,8 +1575,6 @@
     scroll-margin-block-end: 152px;
   }
 }
-/* Without room for two panes, the page shows the list or the conversation.
-   Close returns to the list. */
 @media (max-width: 1159px) {
   .mail-drawer[data-open="false"] {
     display: none;
@@ -1665,7 +1586,6 @@
   .mail-inbox[data-drawer="open"] .mail-page {
     display: none;
   }
-  /* The app's toolbar stands above the page here, so nothing needs to stick. */
   .mail-inbox .mail-drawer {
     position: relative;
     top: 0;
@@ -1701,7 +1621,6 @@
 .mail-sender-supplier-empty p {
   margin: 0;
 }
-/* Plan 40D: the shared reply draft, with presence and agent cursors. */
 .mail-reply-draft {
   display: grid;
   gap: 8px;
@@ -1727,12 +1646,10 @@
 .mail-reply-draft-error {
   color: var(--danger-text);
 }
-/* Plan 83: WhatsApp rows and the agent setting. */
 .mail-avatar[data-channel="whatsapp"] {
   background: var(--surface);
   color: var(--ok-text);
 }
-/* The open row has the same tint, so the mark takes the paper. */
 .mail-case-row[aria-current="true"] .mail-avatar[data-channel="whatsapp"] {
   background: var(--paper);
 }
@@ -1743,7 +1660,6 @@
 .mail-channel-filter button:where(.pantry-select-trigger) {
   width: 100%;
 }
-/* With a mouse the filter matches the mailbox control beside it. */
 @media (pointer: fine) {
   .mail-inbox
     .mail-channel-filter
@@ -1755,9 +1671,6 @@
     font-weight: 500;
   }
 }
-/* ---------- the person's reply ---------- */
-/* Closed, the reply is one bar across the pane's foot. Open, it is an email
-   composer card, as in Gmail; it can also take the whole pane. */
 .mail-composer[data-kind="person"] {
   position: absolute;
   inset-inline: 0;
@@ -1772,7 +1685,6 @@
   background: transparent;
   border: 0;
   border-radius: 0;
-  /* The mail under the card's margins stays readable and selectable. */
   pointer-events: none;
 }
 .mail-composer[data-kind="person"] .mail-reply,
@@ -1854,7 +1766,6 @@
 .mail-reply[hidden] {
   display: none;
 }
-/* The whole pane: the messages give their room to the reply. */
 .mail-conversation[data-replying="expanded"] > .mail-conversation-scroll {
   display: none;
 }
@@ -1902,7 +1813,6 @@
   overflow-wrap: anywhere;
   outline: none;
 }
-/* The caret shows the focus, as in a mail client. */
 .mail-inbox .mail-reply-editor:is(:focus, :focus-visible) {
   outline: none;
   box-shadow: none;
@@ -1913,7 +1823,6 @@
   color: var(--ink-2);
   pointer-events: none;
 }
-/* The editor reads bold from the weight, and the mail shows it at 700. */
 .mail-inbox .mail-reply-editor :is(b, strong) {
   font-weight: 700;
 }
@@ -1939,7 +1848,6 @@
 .mail-reply-editor a {
   color: #1a73e8;
 }
-/* Each file is one chip, as in Gmail: its name, its size and Remove. */
 .mail-reply-files {
   display: grid;
   gap: 6px;
@@ -2174,7 +2082,6 @@
   font-weight: 400;
   resize: vertical;
 }
-/* A link in mail text shows its host. Its title holds the whole address. */
 .mail-body-link {
   color: var(--ink-strong);
   text-decoration: underline;
@@ -2187,8 +2094,6 @@
   margin: 0;
   padding: 0 var(--mail-pane-inset) 20px;
 }
-/* The route's wrapper only catches the links that open and close the
-   mailbox settings page; it takes no box of its own. */
 .mail-inbox-route {
   display: contents;
 }

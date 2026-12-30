@@ -5,22 +5,6 @@ import {
   PositiveInteger,
 } from "@kiji-kinetics/contract-schema";
 
-/**
- * Plan 24 S4: one approved bake run with two cobots and the oven, as the
- * Bakes page, the agent and the journeys read it. The canvas, the timeline
- * and the positions of the mould groups all read `view`, so they agree on
- * each task. Every observed value comes from a device receipt; a position
- * that no receipt proves is `unknown`.
- *
- * S6: a hold is the one visible disposition of an uncertain outcome. A person
- * settles it with what they saw (`seen`), and settling never sends a move
- * again. `unloadRisk` is the over-bake risk of a late unload.
- *
- * S5: a run in `shadow` mode sends nothing. The controller runs the bake from
- * its own script, and the run matches each observed move to its planned task
- * (`shadow`). The same `view` shows the observed times of those moves.
- */
-
 const text = Type.String({ minLength: 1 });
 const time = NonNegativeInteger;
 const seconds = Type.Number();
@@ -146,7 +130,6 @@ const shadowMatchSchema = Type.Object({
     startSeconds: nullable(seconds),
     endSeconds: nullable(seconds),
   }),
-  /** The planned task with the same move, or null for a move outside the plan. */
   planned: nullable(
     Type.Object({
       key: text,
@@ -156,7 +139,6 @@ const shadowMatchSchema = Type.Object({
     }),
   ),
   sameCobot: nullable(Type.Boolean()),
-  /** Observed minus planned, in seconds. */
   difference: Type.Object({
     startSeconds: nullable(seconds),
     endSeconds: nullable(seconds),
@@ -164,12 +146,12 @@ const shadowMatchSchema = Type.Object({
 });
 export type BakeShadowMatch = Static<typeof shadowMatchSchema>;
 
-const modeSchema = Type.Union([
+export const bakeRunModeSchema = Type.Union([
   Type.Literal("shadow"),
   Type.Literal("approval"),
 ]);
 
-const holdSchema = Type.Object({
+export const bakeRunHoldSchema = Type.Object({
   code: Type.Union([
     Type.Literal("failed_attempt"),
     Type.Literal("result_unknown"),
@@ -188,9 +170,8 @@ const holdSchema = Type.Object({
   sourceKey: nullable(text),
   at: time,
 });
-export type BakeRunHold = Static<typeof holdSchema>;
+export type BakeRunHold = Static<typeof bakeRunHoldSchema>;
 
-/** Where a person saw the mould group of a held task. */
 const seenSchema = Type.Union([
   Type.Literal("source"),
   Type.Literal("tool"),
@@ -199,21 +180,28 @@ const seenSchema = Type.Union([
 ]);
 export type BakeRunSeen = Static<typeof seenSchema>;
 
-const settlementSchema = Type.Object({
-  holdCode: holdSchema.properties.code,
+export const bakeRunSettlementSchema = Type.Object({
+  holdCode: bakeRunHoldSchema.properties.code,
   step: nullable(text),
   decision: Type.Union([Type.Literal("continue"), Type.Literal("stop")]),
   seen: nullable(seenSchema),
   by: text,
   at: time,
 });
-export type BakeRunSettlement = Static<typeof settlementSchema>;
+export type BakeRunSettlement = Static<typeof bakeRunSettlementSchema>;
 
 const role = Type.Union([
   Type.Literal("owner"),
   Type.Literal("admin"),
   Type.Literal("operator"),
 ]);
+
+export const bakeRunApprovalSchema = Type.Object({
+  by: text,
+  role,
+  via: Type.Union([Type.Literal("portal"), Type.Literal("slack")]),
+  at: time,
+});
 
 const runStateSchema = Type.Union([
   Type.Literal("not_started"),
@@ -230,30 +218,17 @@ const runSchema = Type.Object({
   runId: text,
   proposalId: Type.String({ pattern: "^bake_[a-f0-9]{24}$" }),
   productName: text,
-  /** `shadow`: the run watches and sends nothing (S5). */
-  mode: modeSchema,
+  mode: bakeRunModeSchema,
   state: runStateSchema,
-  /** Why the run did not start, while it has not started. */
   problem: nullable(Type.Object({ code: text, message: text })),
-  hold: nullable(holdSchema),
-  approval: nullable(
-    Type.Object({
-      by: text,
-      role,
-      via: Type.Union([Type.Literal("portal"), Type.Literal("slack")]),
-      at: time,
-    }),
-  ),
+  hold: nullable(bakeRunHoldSchema),
+  approval: nullable(bakeRunApprovalSchema),
   devices: Type.Array(
     Type.Object({
       deviceId: text,
       sourceKey: text,
       name: text,
       role: Type.Union([Type.Literal("cobot"), Type.Literal("oven")]),
-      /**
-       * The run's pause holds this device, and the run's resume lifts it. A
-       * device that a person paused on the Devices page is not in this state.
-       */
       pausedByRun: Type.Boolean(),
     }),
   ),
@@ -274,7 +249,6 @@ const runSchema = Type.Object({
       receiptId: text,
     }),
   ),
-  /** The dispatch record of each task the run sent, oldest first. */
   dispatches: Type.Array(
     Type.Object({
       requestId: text,
@@ -292,27 +266,19 @@ const runSchema = Type.Object({
       sentAt: nullable(time),
     }),
   ),
-  /**
-   * An unload that did not start within the recipe's grace time after the
-   * bake ended: the pieces can over-bake in the hot oven.
-   */
   unloadRisk: nullable(
     Type.Object({
       step: text,
       lateSeconds: Type.Number({ minimum: 0 }),
       graceSeconds: Type.Number({ minimum: 0 }),
-      /** When the person on shift was told in Slack, or null. */
       notifiedAt: nullable(time),
     }),
   ),
-  /** Each hold that a person settled, oldest first. */
-  settlements: Type.Array(settlementSchema),
+  settlements: Type.Array(bakeRunSettlementSchema),
   view: nullable(viewSchema),
-  /** A shadow run's observed moves, each matched to its planned task. */
   shadow: nullable(
     Type.Object({
       matches: Type.Array(shadowMatchSchema),
-      /** Planned tasks that no observed move made yet. */
       unobserved: Type.Array(text),
     }),
   ),
@@ -342,7 +308,6 @@ const actionInputSchema = Type.Union([
     {
       action: Type.Literal("settle"),
       decision: Type.Union([Type.Literal("continue"), Type.Literal("stop")]),
-      /** Where the person saw the mould group; a failed task needs it. */
       seen: Type.Optional(seenSchema),
     },
     { additionalProperties: false },
@@ -366,7 +331,6 @@ export function parseBakeRunRead(value: unknown): BakeRunRead {
   return result.value;
 }
 
-/** Null when the body is not a run action. */
 export function parseBakeRunActionInput(
   value: unknown,
 ): BakeRunActionInput | null {

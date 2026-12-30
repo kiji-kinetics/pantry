@@ -32,7 +32,6 @@ export function parseTwoArmBakeRecipe(raw: unknown): TwoArmBakeRecipe {
   return { revision, mode };
 }
 
-/** One coupled two-arm FR10 + MBCO-4ME bake swap on a prepared cell. */
 export async function compileTwoArmBake(
   input: TwoArmBakeRecipe,
   cell: NativeCell,

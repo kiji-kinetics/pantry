@@ -27,26 +27,7 @@ import {
   type TickDuration,
 } from "./time.ts";
 
-/**
- * The cell lifecycle. `cellStep` is the one function that changes a cell;
- * the engine names what happened, and the step refuses an event that the
- * cell's phase does not allow.
- *
- * ```
- * idle ⇄ held                      (rested with a hold offer; woke)
- * idle → dispatched                (dispatched)
- * faulted → dispatched             (dispatched: a recovery attempt)
- * dispatched → started | running   (started: original | continuation)
- * started | running → running      (segment)
- * started | running → ended        (terminal)
- * ended → idle | faulted           (settled: completed | failed)
- * ```
- */
 export type CellEvent = StrictUnion<
-  /**
-   * An idle or faulted cell advanced under its held servo targets. A hold
-   * offer that the scenario qualifies makes an idle cell held.
-   */
   | Readonly<{
       kind: "rested";
       checkpoint: CheckpointRef;
@@ -54,39 +35,26 @@ export type CellEvent = StrictUnion<
       steps: StepCount;
       hold: SettledHold | null;
     }>
-  /** A settled hold ends: the held span is factory time, never steps. */
   | Readonly<{ kind: "woke"; at: LogicalTime }>
-  /** A carrier admission or removal is prepared against this state. */
   | Readonly<{ kind: "boundary-prepared"; candidate: BoundaryCandidate }>
-  /** The prepared change commits: the slot and the checkpoint change together. */
   | Readonly<{
       kind: "boundary-committed";
       slot: CarrierSlot;
       checkpoint: CheckpointRef;
     }>
   | Readonly<{ kind: "dispatched"; attempt: CellAttempt }>
-  /** The controller accepted the plan of the dispatched attempt. */
   | Readonly<{ kind: "started" }>
   | Readonly<{
       kind: "segment";
       digest: Sha256Hex;
       checkpoint: CheckpointRef;
       boundary: LogicalTime;
-      /** The attempt's steps since dispatch, through the segment's end. */
       end: StepCount;
-      /** The steps of this segment. */
       steps: StepCount;
     }>
   | Readonly<{ kind: "terminal"; end: AttemptEnd }>
-  /** The end of the attempt applies at its own logical time. */
   | Readonly<{ kind: "settled"; at: LogicalTime }>
-  /** A recovery's human handoff takes the carrier out of the world. */
   | Readonly<{ kind: "carrier-removed" }>
-  /**
-   * A new execution continues a saved run. A candidate belongs to the host
-   * that prepared it, and an operation in progress dispatches again as a
-   * continuation of the saved one.
-   */
   | Readonly<{ kind: "continued"; sourceExecution: ExecutionId }>
 >;
 
@@ -172,8 +140,6 @@ export function cellStep(
       });
     case "started":
       if (phase.kind !== "dispatched") return refuse(cell, event);
-      // A continuation starts inside its restored world, which is its
-      // checkpoint. An original start loads the operation at `start`.
       return ok({
         ...cell,
         phase: {
@@ -263,7 +229,6 @@ export function cellStep(
         case "ended":
         case "faulted":
           return ok(cell);
-        // A saved cell reads as running: the save took its loaded state.
         case "started":
           return refuse(cell, event);
         default:
@@ -274,11 +239,6 @@ export function cellStep(
   }
 }
 
-/**
- * The saved form of a started cell: the controller's state after the start,
- * at the same step, with the operation loaded. It reads as running from that
- * state, so the next segment names it as its predecessor.
- */
 export function loadedCell(
   cell: CellState,
   loaded: CheckpointRef,
@@ -297,19 +257,16 @@ export function loadedCell(
   });
 }
 
-/** The attempt the cell holds in its phase, or null. */
 export function cellAttempt(cell: CellState): CellAttempt | null {
   const phase = cell.phase;
   return phase.kind === "idle" || phase.kind === "held" ? null : phase.attempt;
 }
 
-/** Whether the cell runs an operation that can still report an event. */
 export function cellOperates(cell: CellState): boolean {
   const kind = cell.phase.kind;
   return kind === "dispatched" || kind === "started" || kind === "running";
 }
 
-/** The boundary changes prepared against the cell and not yet committed. */
 export function cellPrepared(cell: CellState): readonly BoundaryCandidate[] {
   const phase = cell.phase;
   return phase.kind === "idle" || phase.kind === "held" ? phase.prepared : [];
@@ -351,7 +308,6 @@ function storedLifecycle(phase: CellPhase): AttemptLifecycle | null {
   }
 }
 
-/** The stored shape of a cell. */
 export function storedCell(cell: CellState): StoredCellState {
   const attempt = cellAttempt(cell);
   const lifecycle = storedLifecycle(cell.phase);
@@ -367,7 +323,6 @@ export function storedCell(cell: CellState): StoredCellState {
   };
 }
 
-/** The stored shape of a run, for a save or a host reply. */
 export function storedRun(run: RunState): StoredRunState {
   return { ...run, cells: run.cells.map(storedCell) };
 }
@@ -378,10 +333,6 @@ export type StoredCellProblem = Readonly<{
   lifecycle: AttemptLifecycle["kind"] | null;
 }>;
 
-/**
- * Reads a stored cell into its phase. A stored attempt that runs reads as
- * `running`: the stored state is the controller's state at its boundary.
- */
 export function cellFromStored(
   stored: StoredCellState,
 ): Result<CellState, StoredCellProblem> {
@@ -443,7 +394,6 @@ export function cellFromStored(
   }
 }
 
-/** Reads a run in the stored shape. A cell that makes no phase is refused. */
 export function runFromStored(
   stored: StoredRunState,
 ): Result<RunState, StoredCellProblem> {

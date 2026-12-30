@@ -49,10 +49,6 @@ export async function readMenuDraftForEmbeddedHarness(
   return result.value;
 }
 
-/**
- * Plan 108 phase 3: the shop's active stock items, which an option's stock
- * effect names, for menu_draft_read. It has the read check of the menu.
- */
 export async function readMenuStockItemsForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<readonly MenuStockItem[]> {
@@ -74,7 +70,6 @@ function organisationActor(context: SessionToolContext) {
   });
 }
 
-/** The boards that an agent reads, with the menu copy and the live menu. */
 async function readBoards(context: SessionToolContext, boardId: string | null) {
   const { env, storage, execution, lease } = context;
   await requireSessionExecution(execution, lease);
@@ -98,10 +93,6 @@ async function readBoards(context: SessionToolContext, boardId: string | null) {
   return { ...result.value, published };
 }
 
-/**
- * A screenshot of one board's draft for an agent, as a screen shows it, with
- * the faults that the page measured. It has the checks of the board read.
- */
 export async function screenshotMenuBoardForEmbeddedHarness(
   context: SessionToolContext,
   request: MenuBoardScreenshotRequest,
@@ -159,11 +150,6 @@ export async function screenshotMenuBoardForEmbeddedHarness(
   );
 }
 
-/**
- * Plan 40B phase 4: the shop's menu boards for an agent, with the menu items
- * that they name and each item's live price, deal and availability. A board
- * holds no price; the prices here are the ones that the screens show now.
- */
 export async function readMenuBoardsForEmbeddedHarness(
   context: SessionToolContext,
   request: Readonly<{ boardId: string | null }>,
@@ -187,12 +173,9 @@ export async function readMenuBoardsForEmbeddedHarness(
       title: board.board.title,
       layout: board.board.layout,
       style: board.board.style,
-      // Plan 103 D10: `texts` gives each translation once, with its state.
       elements: board.board.elements.map(withoutBoardTranslations),
       unplaced: board.board.unplaced.map(withoutBoardTranslations),
       texts: menuBoardTexts(board.board, languages),
-      // Plan 40B phase 5, slice 8: where each element of a free canvas
-      // shows, with the elements of each stack placed.
       canvasRects: MENU_BOARD_LAYOUTS[board.board.layout].canvas
         ? Object.fromEntries(
             menuBoardCanvasRects(
@@ -211,7 +194,6 @@ export async function readMenuBoardsForEmbeddedHarness(
       release: board.release,
       screens: board.screens,
     })),
-    // Plan 40B, board removal: boards that menu_board_archive can restore.
     archivedBoards: archivedBoards,
     sections: menu.sections.map((section) => ({
       sectionId: section.id,
@@ -230,10 +212,6 @@ export async function readMenuBoardsForEmbeddedHarness(
           availability: entry?.availability ?? null,
         };
       }),
-      // Plan 40B phase 5: the published menu can hold items that the menu
-      // draft does not, for example a menu that a shop set up through the
-      // Commerce API. Their itemId is the menu entry, so that a price
-      // proposal works with no board and no draft.
       ...(published?.names ?? [])
         .filter(
           (name) => !menu.items.some((item) => item.id === name.menuEntryId),
@@ -252,8 +230,6 @@ export async function readMenuBoardsForEmbeddedHarness(
           };
         }),
     ],
-    // Plan 40B, the image element: the shop's images that add_image can
-    // place on a free canvas, by mediaId.
     images: images ?? [],
     pricesVerified: facts !== null,
     observedAt: facts?.observedAt ?? Date.now(),

@@ -1,6 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/** The text of the Portal frame: the top bar, the sidebar and the search. */
 export const SHELL_MESSAGES = defineMessages({
   en: {
     ask: "Ask",

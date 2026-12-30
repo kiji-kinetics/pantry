@@ -1,6 +1,3 @@
-// The mutations of cancellations and refunds, as the ledger commits them. A
-// refund first reserves its attempt with a delivery and no receipt; the
-// resolution after the payment provider answers records the receipt.
 import {
   advanceRefundAttempt,
   insertRefundCommand,
@@ -42,7 +39,6 @@ import type {
   MerchantRow,
 } from "./ledger.ts";
 
-/** The records that every cancellation changes, and their writes. */
 function cancelledRecords(
   merchantId: string,
   plan: RefundedOrderClosePlan,
@@ -73,10 +69,6 @@ function cancelledRecords(
   };
 }
 
-/**
- * The close of an order that is refunded in full: one commit with its
- * receipt, which names the order. No refund attempt exists.
- */
 export function refundedOrderCloseMutation(
   command: CancelCommerceOrderV1,
   merchant: MerchantRow,
@@ -227,8 +219,6 @@ function refundResolution(
       plan.kind === "refunded"
         ? [orderObservation(plan.order), paymentObservation(plan.payment)]
         : [orderObservation(plan.order)],
-    // A processing or indeterminate refund leaves the command open to a
-    // retry, so no receipt answers it yet.
     recordReceipt: plan.kind !== "processing" && plan.kind !== "indeterminate",
     write: (database) => {
       if (
@@ -246,8 +236,6 @@ function refundResolution(
       writeOrder(database, command.merchantId, plan.order);
       if (plan.kind === "refunded") {
         writePayment(database, command.merchantId, plan.payment);
-        // A refund with no payment provider credits its money here, in the
-        // same transaction as the refund it records.
         if (plan.storedValueCredit !== undefined) {
           creditStoredValueRefund(
             database,

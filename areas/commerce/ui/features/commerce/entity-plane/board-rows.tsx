@@ -28,11 +28,6 @@ import type {
 } from "./board-list";
 import { entityPlaneText } from "./entity-plane-messages";
 
-/**
- * The lanes and rows of a board view, read from its published model. Pure
- * reads: the route owns the moves and the drawers.
- */
-
 export type CommerceBoardLaneOption = Readonly<{
   id: string;
   label: string;
@@ -84,10 +79,6 @@ export function commerceBoardLaneChip(
   return chip ?? { kind: "neutral", label: lane.label };
 }
 
-/**
- * The facts of one entry for its drawer. A quantity shows with its unit, such
- * as "6,560 g", so the unit has no line of its own.
- */
 export function commerceBoardFacts(
   model: CommercePublishedCollectionModel,
   names: ReadonlyMap<string, string>,
@@ -112,7 +103,6 @@ export function commerceBoardFacts(
 
 const QUANTITY_UNIT = "quantity_unit";
 
-/** A number of units, such as the required and the received quantity. */
 function isQuantityFact(
   fact: CommerceBoardListFact,
 ): fact is CommerceBoardListFact & Readonly<{ value: string }> {
@@ -162,7 +152,6 @@ function commerceBoardFact(
   };
 }
 
-/** A card fact as plain text, or "" when the entry has no value for it. */
 export function commerceBoardFactText(
   model: CommercePublishedCollectionModel,
   names: ReadonlyMap<string, string>,
@@ -189,7 +178,6 @@ function attributeHasId(
   return String(attribute.attributeId) === attributeId;
 }
 
-/** A stored identifier shows as the record's name once that name is known. */
 export function resolveCommerceReferenceName(
   names: ReadonlyMap<string, string>,
   value: string,
@@ -263,10 +251,6 @@ export function renderCommerceBoardLaneOption(
   ) : null;
 }
 
-/**
- * The published definition for one of a list's entry attributes, which carries
- * the label a merchant reads and the option labels a status resolves through.
- */
 export function listAttributeDefinition(
   model: CommercePublishedCollectionModel,
   attributeId: string,

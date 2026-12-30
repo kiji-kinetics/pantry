@@ -1,11 +1,3 @@
-// The Google Business Profile protocol (Plan 105): the sign-in of a shop
-// owner and the reads of one location: its name, hours, website and order
-// links. Phase 1 reads only. The write of the hours (`locations.patch`)
-// belongs in this file too, when the Hours page has a source for it.
-//
-// Google gives these APIs to a project only after an application. Until
-// then every call answers 403 or 429 for the project, which `refusal`
-// reports as `not_approved`.
 import type { MenuHourDay } from "@kiji-kinetics/control-api";
 import {
   configuredValue,
@@ -21,13 +13,11 @@ const INFORMATION_URL =
   "https://mybusinessbusinessinformation.googleapis.com/v1";
 const PLACE_ACTIONS_URL = "https://mybusinessplaceactions.googleapis.com/v1";
 
-/** The one scope of the Business Profile APIs. It also allows changes. */
 const GOOGLE_BUSINESS_PROFILE_SCOPE =
   "https://www.googleapis.com/auth/business.manage";
 
 const LOCATION_READ_MASK =
   "name,title,websiteUri,regularHours,specialHours,metadata,storefrontAddress";
-/** The accounts and the locations that one read lists. */
 const LIST_LIMIT = 100;
 
 type Configuration = Readonly<{ clientId: string; clientSecret: string }>;
@@ -37,7 +27,6 @@ type GoogleBusinessProfileEnv = Readonly<{
   GOOGLE_PROFILE_OAUTH_CLIENT_SECRET?: string;
 }>;
 
-/** Null until this deployment has the OAuth client of an approved project. */
 export function googleBusinessProfileConfiguration(
   env: GoogleBusinessProfileEnv,
 ): Configuration | null {
@@ -53,11 +42,6 @@ export type GoogleBusinessProfileError =
   | Readonly<{ code: "google_profile_http_rejected"; status: number }>
   | Readonly<{ code: "google_profile_response_invalid" }>;
 
-/**
- * What a refused call means for the connection: Google refuses the sign-in,
- * Google has not approved the API for the project (or its quota is zero), or
- * Google did not answer.
- */
 export function googleBusinessProfileRefusal(
   error: GoogleBusinessProfileError,
 ): "sign_in_refused" | "not_approved" | "unavailable" {
@@ -70,7 +54,6 @@ export function googleBusinessProfileRefusal(
 
 type Tokens = Readonly<{
   accessToken: string;
-  /** Null: a refresh answers no new refresh token. */
   refreshToken: string | null;
   expiresInSeconds: number;
 }>;
@@ -156,7 +139,6 @@ async function requestTokens(
   };
 }
 
-/** A token answer that names its scopes must name the profile scope. */
 function grantsProfileScope(scope: unknown): boolean {
   return (
     scope === undefined ||
@@ -166,7 +148,6 @@ function grantsProfileScope(scope: unknown): boolean {
 }
 
 export type GoogleBusinessAccount = Readonly<{
-  /** `accounts/123`. */
   account: string;
   name: string;
 }>;
@@ -195,7 +176,6 @@ export async function listGoogleBusinessAccounts(
   return { ok: true, value: accounts };
 }
 
-/** One opening period of the profile. An overnight period ends on the next day. */
 export type GoogleBusinessPeriod = Readonly<{
   openDay: MenuHourDay;
   opens: string;
@@ -211,18 +191,15 @@ type GoogleBusinessSpecialDay = Readonly<{
 }>;
 
 export type GoogleBusinessLocation = Readonly<{
-  /** `locations/456`. */
   location: string;
   title: string;
   websiteUri: string | null;
   mapsUri: string | null;
   address: string | null;
-  /** Null: the profile has no regular hours. */
   periods: readonly GoogleBusinessPeriod[] | null;
   specialDays: readonly GoogleBusinessSpecialDay[];
 }>;
 
-/** The locations of one account, at most `LIST_LIMIT`. */
 export async function listGoogleBusinessLocations(
   input: Readonly<{
     accessToken: string;
@@ -247,7 +224,6 @@ export async function listGoogleBusinessLocations(
   return { ok: true, value: locations };
 }
 
-/** The addresses of the links that a customer orders through. */
 export async function listGoogleBusinessOrderLinks(
   input: Readonly<{
     accessToken: string;
@@ -315,7 +291,6 @@ function parseLocation(raw: unknown): GoogleBusinessLocation | null {
   };
 }
 
-/** Undefined: the value is not hours. Null: the profile has none. */
 function parsePeriods(
   raw: unknown,
 ): readonly GoogleBusinessPeriod[] | null | undefined {
@@ -366,7 +341,6 @@ function parseSpecialDays(
   return days;
 }
 
-/** Google leaves out a zero: `{}` is midnight, and `{hours: 24}` ends a day. */
 function clockTime(raw: unknown): string | null {
   if (raw === undefined) return "00:00";
   if (!isRecord(raw)) return null;

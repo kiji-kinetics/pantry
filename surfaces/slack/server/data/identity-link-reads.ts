@@ -6,16 +6,6 @@ import type {
   SlackLinkedMember,
 } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 
-// The reads of the Slack identity links that the conversation module makes
-// (Refactor 17). The Worker registers them (`worker-ports.ts`). Each one is
-// one D1 read and writes nothing.
-
-/**
- * The member behind a Slack user, right now: a verified link to their Pantry
- * user in the Slack workspace of an active Slack account, and an active
- * membership. Null when there is none. Each caller checks the role that its
- * action needs.
- */
 export const resolveSlackLinkedMember: SlackIdentityLinks["resolveLinkedMember"] =
   async (db, input): Promise<SlackLinkedMember | null> => {
     const row = await db
@@ -75,7 +65,6 @@ export const SLACK_IDENTITY_LINKS: SlackIdentityLinks = {
   },
 };
 
-/** The Slack user of a member, in a workspace of an active Slack account. */
 export type MemberSlackLink = Readonly<{
   userId: string;
   slackUserId: string;
@@ -83,10 +72,6 @@ export type MemberSlackLink = Readonly<{
   integrationAccountId: string;
 }>;
 
-/**
- * The verified Slack links of members in the active Slack accounts of the
- * Organisation, the newest first. One D1 read; it writes nothing.
- */
 export async function readMemberSlackLinks(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

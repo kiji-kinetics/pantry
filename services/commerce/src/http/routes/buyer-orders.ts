@@ -82,8 +82,6 @@ export async function openBuyerOrderBalanceRoute(
     .order(recovery.claims.orderId);
   if (order === undefined)
     return jsonResponse(404, { message: "Order not found" });
-  // One order revision is one buyer session, so every opening of the
-  // order link reaches the same balance checkout.
   const session = ctx.buyerSessions.issue({
     merchantId: route.merchantId,
     storefrontId: route.storefrontId,

@@ -4,22 +4,6 @@ import type {
   CobotDispatchState,
 } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 
-/**
- * The cobot dispatch ledger of one shop location inside DeviceFleetActor
- * (Plan 24 S4). A dispatch is one row from before its `cobot_task` is sent
- * until its run ends. A second dispatch with the same identity reads the row
- * and sends nothing, so no cobot makes one move twice. A lost socket turns
- * each open dispatch into `result_unknown`; the gateway's next hello asks its
- * state with `cobot_inquire`, never with `cobot_task`.
- *
- * A run watches its devices while it is active, so that the Actor knows which
- * run's Durable Object gets each report, clock, observed move and fault. The
- * Actor knows the run only by the id string of that Durable Object.
- *
- * An idle shop writes nothing here: a row starts with an approved bake run.
- */
-
-/** The settled dispatches stay this long, for the run's record. */
 const DISPATCH_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
 type DispatchRow = Readonly<{
@@ -66,8 +50,6 @@ export function cobotDispatchSchemaStatements(): readonly string[] {
        source_key TEXT NOT NULL,
        PRIMARY KEY (run_actor_id, gateway_id, source_key)
      )`,
-    // Each run that this location served, so that the Organisation's end
-    // empties its Durable Object too. One row for each run.
     `CREATE TABLE IF NOT EXISTS cobot_run_known (
        run_actor_id TEXT PRIMARY KEY
      )`,
@@ -125,7 +107,6 @@ export function listRunDispatches(
     .map(fromRow);
 }
 
-/** Writes the dispatch before its send. False when the identity is known. */
 export function insertCobotDispatch(
   sql: SqlStorage,
   input: Readonly<{
@@ -170,12 +151,6 @@ export function setCobotDispatchState(
   );
 }
 
-/**
- * Records a report of a known dispatch. A dispatch whose result became
- * unknown keeps that state until a person settles it; the report is still
- * kept, so the run reads what the controller said. Returns the dispatch
- * before the change.
- */
 export function recordCobotReport(
   sql: SqlStorage,
   gatewayId: string,
@@ -203,7 +178,6 @@ export function recordCobotReport(
   return before;
 }
 
-/** The open dispatches of a gateway whose socket ended now. */
 export function markGatewayDispatchesUnknown(
   sql: SqlStorage,
   gatewayId: string,
@@ -259,7 +233,6 @@ export function unwatchCobotRun(sql: SqlStorage, runActorId: string): void {
   sql.exec("DELETE FROM cobot_run_watch WHERE run_actor_id = ?", runActorId);
 }
 
-/** The runs that watch any of these devices of a gateway. */
 export function watchingRuns(
   sql: SqlStorage,
   gatewayId: string,

@@ -48,11 +48,6 @@ export function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
-/**
- * The parts of a quote that its digest covers, in the order that the digest
- * hashes them. A part that a quote does not have is absent, so the digest of
- * an older quote does not change.
- */
 function digestedQuote(
   input: Omit<CheckoutQuoteSnapshot, "quoteDigest">,
 ): Omit<CheckoutQuoteSnapshot, "quoteDigest"> {
@@ -80,14 +75,12 @@ export function checkoutQuoteDigest(
   return `quote_${sha256(JSON.stringify(digestedQuote(input)))}`;
 }
 
-/** A quote with its digest: the parts that the digest covers, and no other. */
 export function buildCheckoutQuote(
   input: Omit<CheckoutQuoteSnapshot, "quoteDigest">,
 ): CheckoutQuoteSnapshot {
   return { quoteDigest: checkoutQuoteDigest(input), ...digestedQuote(input) };
 }
 
-/** What a payment provider must collect: the total less stored value. */
 export function amountDue(
   quote: CheckoutQuoteSnapshot,
 ): Readonly<{ amountMinor: number; currency: string }> {
@@ -105,7 +98,6 @@ export function sameMoney(
 
 export function checkoutOrderProfileMatches(
   origin: CommerceOrderOriginV1,
-  /** Absent for a counter sale, which matches no online origin. */
   checkoutProfile: CheckoutProfileReference | undefined,
 ): origin is Variant<CommerceOrderOriginV1, "online"> &
   Readonly<{
@@ -124,25 +116,13 @@ export function checkoutOrderProfileMatches(
   );
 }
 
-/**
- * Whether an Order's origin agrees with the Checkout it was placed from.
- *
- * An online Order pins its published checkout profile in the origin, so that is
- * what is compared. A counter Order has no storefront profile to pin — its
- * policy is the POS configuration revision the Checkout recorded — so the
- * binding that matters is the Checkout identity itself, which both branches
- * carry.
- */
 export function checkoutOrderMatchesCheckout(
   origin: CommerceOrderOriginV1,
   checkoutId: string,
-  /** Absent for a counter sale, which is priced by its own configuration. */
   checkoutProfile: CheckoutProfileReference | undefined,
 ): boolean {
   if (orderOriginCheckoutId(origin) !== checkoutId) return false;
   if (origin.kind === "point_of_sale") return true;
-  // An online Order whose Checkout pins no profile is not a match: the two
-  // describe different sales.
   return (
     checkoutProfile !== undefined &&
     checkoutOrderProfileMatches(origin, checkoutProfile)
@@ -168,12 +148,6 @@ export function orderLineIdFor(
   return `order_line_${sha256(`${orderId}:${checkoutLineId}`)}`;
 }
 
-/**
- * The optional order facts that no later revision changes: the market of a
- * market-currency order, the time that the buyer placed it and its gift. A
- * builder that lists the order's fields one by one spreads these, so that
- * none is lost.
- */
 export function orderFactsKept(
   order: CommerceOrderV1,
 ): Pick<CommerceOrderV1, "market" | "placedAt" | "orderDetails"> {
@@ -186,7 +160,6 @@ export function orderFactsKept(
   };
 }
 
-/** A storefront sells a variant only while it and its product are active. */
 export function variantIsSellable(
   products: readonly CommerceProductV1[],
   variant: CommerceVariantV1,

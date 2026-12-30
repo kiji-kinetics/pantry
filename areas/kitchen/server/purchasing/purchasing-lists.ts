@@ -1,6 +1,3 @@
-// The reads of the purchasing lists of the commerce engine that the supplier
-// directory and the supply costs share: a list at the revision that the
-// caller needs, and each entry of a list.
 import {
   parseCommerceGraphQuery,
   type CommerceEntityPlaneClient,
@@ -18,10 +15,8 @@ type ListQueryResult =
       : never
     : never;
 
-/** One entry of a purchasing list, with its attribute values. */
 export type PurchasingListEntry = ListQueryResult["listEntries"][number];
 
-/** The entries of a list, and the display name of each entity in them. */
 export type PurchasingListEntries = Readonly<{
   entries: readonly PurchasingListEntry[];
   displayNames: ReadonlyMap<string, string>;
@@ -39,12 +34,6 @@ export type PurchasingListError =
 const PAGE_LIMIT = 500;
 const PAGE_COUNT_LIMIT = 20;
 
-/**
- * The published list at `minimumRevision` or later. An older revision gets the
- * current purchasing preset, which adds the attributes of the new revision.
- * A missing list gets the preset too, or "purchasing_inactive" when only an
- * admin's activation may publish it.
- */
 export async function ensurePurchasingList(
   input: Readonly<{
     client: Pick<
@@ -71,7 +60,6 @@ export async function ensurePurchasingList(
   if (!published.ok) return { ok: false, error: "commerce_unavailable" };
   const again = await readPublishedList(input);
   if (!again.ok) return again;
-  // An engine that is older than this Worker has no such revision yet.
   return again.value === null ||
     again.value.listRevision < input.minimumRevision
     ? { ok: false, error: "commerce_unavailable" }
@@ -114,7 +102,6 @@ async function readPublishedList(
   };
 }
 
-/** Each active entry of a list, page by page, or null when a page fails. */
 export async function loadPurchasingListEntries(
   client: Pick<CommerceEntityPlaneClient, "query">,
   merchantId: string,
@@ -145,7 +132,6 @@ export async function loadPurchasingListEntries(
   return null;
 }
 
-/** The text of a short or long text attribute of an entry, or null. */
 export function listEntryText(
   attributes: PurchasingListEntry["attributeValues"],
   attributeId: string,
@@ -158,7 +144,6 @@ export function listEntryText(
     : null;
 }
 
-/** The value of a decimal attribute of an entry as text, or null. */
 export function listEntryDecimal(
   attributes: PurchasingListEntry["attributeValues"],
   attributeId: string,

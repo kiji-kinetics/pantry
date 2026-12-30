@@ -1,17 +1,3 @@
-//! A small receive-only MQTT broker for the shop's sensors.
-//!
-//! Two kinds of client publish here. The network server of the shop's LoRaWAN
-//! gateway (ChirpStack on a SenseCAP M2, for example) publishes one event for
-//! each uplink, and each Wi-Fi sensor with ESPHome firmware publishes its own
-//! readings. This broker listens on the shop LAN, accepts MQTT 3.1.1 and 5
-//! clients with the user name and password of `sensors.json`, and hands each
-//! published message whose topic matches one of its filters to its receiver.
-//! A client that goes away without DISCONNECT leaves its will message, as
-//! MQTT says: an ESPHome node's will tells that it is offline. The broker
-//! answers a subscription with a refusal and forwards nothing: no other
-//! program reads here. It needs only the standard library and no async
-//! runtime.
-
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
@@ -22,13 +8,9 @@ use std::time::{Duration, Instant};
 
 const BIND_RETRY: Duration = Duration::from_secs(30);
 const READ_TICK: Duration = Duration::from_millis(500);
-/// A client must send CONNECT this soon after it connects.
 const CONNECT_WAIT: Duration = Duration::from_secs(10);
-/// The wait for a client that asked for no keep-alive.
 const LONGEST_SILENCE: Duration = Duration::from_secs(300);
-/// The network server and each Wi-Fi sensor hold one connection.
 const MOST_CLIENTS: usize = 48;
-/// A message larger than this closes the connection.
 const LARGEST_PACKET: usize = 256 * 1024;
 
 const CONNECT: u8 = 1;
@@ -38,26 +20,21 @@ const SUBSCRIBE: u8 = 8;
 const PINGREQ: u8 = 12;
 const DISCONNECT: u8 = 14;
 
-/// Where the broker listens, whom it accepts and what it keeps.
 #[derive(Clone, Debug)]
 pub struct Listen {
     pub host: String,
     pub port: u16,
     pub username: Option<String>,
     pub password: Option<String>,
-    /// MQTT topic filters, with `+` and `#`.
     pub topics: Vec<String>,
 }
 
-/// One message that a client published.
 #[derive(Debug)]
 pub struct Delivery {
     pub topic: String,
     pub payload: Vec<u8>,
 }
 
-/// Listens on its own thread until the receiver goes away. A port that is
-/// taken is tried again, so the other adapters keep running.
 pub fn spawn(listen: Listen, deliveries: Sender<Delivery>) {
     thread::spawn(move || {
         let listener = loop {
@@ -122,7 +99,6 @@ fn serve(
                 && session.password.as_deref() == listen.password.as_deref()
         }
     };
-    // MQTT 5 adds an empty property list to CONNACK.
     let refusal = match (accepted, session.level) {
         (true, _) => 0,
         (false, 5) => 0x86,
@@ -138,7 +114,6 @@ fn serve(
     }
     let will = session.will.take();
     let ended = receive(&mut stream, &mut reader, &session, listen, deliveries);
-    // MQTT 3.1.2.5: a client that leaves without DISCONNECT leaves its will.
     if ended.is_err()
         && let Some(will) = will
         && covers_any(&listen.topics, &will.topic)
@@ -148,8 +123,6 @@ fn serve(
     ended
 }
 
-/// The packets of one accepted client, until it sends DISCONNECT (Ok) or
-/// goes away (Err).
 fn receive(
     stream: &mut TcpStream,
     reader: &mut PacketReader,
@@ -183,7 +156,6 @@ fn receive(
             }
             SUBSCRIBE => {
                 let id = packet.body.get(..2).ok_or("a SUBSCRIBE has no id")?;
-                // 0x80 refuses each filter: this broker forwards nothing.
                 if session.level == 5 {
                     write(stream, &[0x90, 4, id[0], id[1], 0, 0x80])?;
                 } else {
@@ -205,7 +177,6 @@ fn covers_any(filters: &[String], topic: &str) -> bool {
     filters.iter().any(|filter| covers(filter, topic))
 }
 
-/// True when an MQTT topic filter with `+` and `#` covers a topic.
 fn covers(filter: &str, topic: &str) -> bool {
     let mut levels = topic.split('/');
     for wanted in filter.split('/') {
@@ -220,13 +191,11 @@ fn covers(filter: &str, topic: &str) -> bool {
     levels.next().is_none()
 }
 
-/// What a client's CONNECT says.
 struct Session {
     level: u8,
     keep_alive: u16,
     username: Option<String>,
     password: Option<String>,
-    /// The message to deliver when the client goes away without DISCONNECT.
     will: Option<Delivery>,
 }
 
@@ -314,7 +283,6 @@ impl<'a> Cursor<'a> {
         Err("a length is malformed".to_string())
     }
 
-    /// MQTT 5 properties: a length, then bytes this broker does not read.
     fn skip_properties(&mut self) -> Result<(), String> {
         let length = self.varint()?;
         if self.at + length > self.bytes.len() {
@@ -325,7 +293,6 @@ impl<'a> Cursor<'a> {
     }
 }
 
-/// The topic and payload of a PUBLISH, and its packet id at QoS 1.
 fn publish_of(packet: &Packet, level: u8) -> Result<(Delivery, Option<u16>), String> {
     let qos = (packet.flags >> 1) & 0b11;
     if qos == 2 {
@@ -348,7 +315,6 @@ fn publish_of(packet: &Packet, level: u8) -> Result<(Delivery, Option<u16>), Str
     Ok((Delivery { topic, payload }, packet_id))
 }
 
-/// A packet's type and flags, and its bytes after the fixed header.
 struct Packet {
     kind: u8,
     flags: u8,
@@ -361,7 +327,6 @@ struct PacketReader {
 }
 
 impl PacketReader {
-    /// One whole packet, or None after a quiet tick.
     fn poll(&mut self, stream: &mut TcpStream) -> Result<Option<Packet>, String> {
         if let Some(packet) = self.take()? {
             return Ok(Some(packet));
@@ -390,7 +355,6 @@ impl PacketReader {
         Err("it sent nothing in time".to_string())
     }
 
-    /// The first whole packet in the buffer, if one is there.
     fn take(&mut self) -> Result<Option<Packet>, String> {
         let Some(first) = self.buffer.first().copied() else {
             return Ok(None);

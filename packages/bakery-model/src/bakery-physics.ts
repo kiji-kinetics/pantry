@@ -49,19 +49,11 @@ const MARUZEN_GLB_SHA256 =
   "a933f3458b83e61242b27727ac3f54a1b40799468ba17488d80881e3cbdb2599";
 const MARUZEN_MBCO4_GLB_SHA256 =
   "1e04152e74446ed8479cdcfa5419e58918b918dd770b5fb4659cd8fce4eeee85";
-/**
- * Earlier exports of the Maruzen visual that recordings may name. A recording
- * keeps the identity that produced it. The export of 2026-10-16 only removed
- * zero-area triangles: no transform, hinge or collision changed, so a
- * recording made with the earlier export replays on the current one. Never
- * add an export whose geometry moved.
- */
 const EARLIER_MARUZEN_GLB_SHA256: ReadonlySet<string> = new Set([
   "835cdad18287a279f5f7dd67676e2d1dffeada75e655b2cdec73bff07bf10b4f",
 ]);
 
 type Vector3 = readonly [number, number, number];
-/** Metres, Z-up; quaternion WXYZ. */
 export type PhysicsPose = readonly [
   number,
   number,
@@ -94,11 +86,6 @@ export type PhysicsSample = Readonly<{
   tool: PhysicsPose;
   jaw: PhysicsPose;
   tray: PhysicsPose;
-  /**
-   * A composed workcell: the pose of each carrier slot, in slot order
-   * (`tray` is the carrier that the operation handles), and the angle of
-   * its articulated door in radians.
-   */
   carriers?: readonly PhysicsPose[];
   door?: number;
 }>;
@@ -118,7 +105,6 @@ export type PhysicsOutcome =
         angularSpeedRadps: number;
         settledSeconds: number;
       }>;
-      /** Absent from an engine before Refactor 16 step 7: "not measured". */
       margins?: OperationMargins;
       reason?: never;
       message?: never;
@@ -129,7 +115,6 @@ export type PhysicsOutcome =
       step: number;
       reason: string;
       trayDisposition: "source" | "gripped" | "destination" | "unknown";
-      /** Absent before the first step, or from an older engine. */
       margins?: OperationMargins;
       evidence?: never;
       message?: never;
@@ -191,16 +176,6 @@ export function parsePhysicsLayout(value: unknown): PhysicsLayout {
   return { kind: "rack-translation", xMm, yMm };
 }
 
-// The model identity of a request is the one TypeScript copy of the rule in
-// Assets::model_hash, Assets::layout_hash and Assets::cell of
-// crates/bakery-native/src/assets.rs. A change to the rule changes both
-// copies; the Rust file is part of the engine identity, so it also needs an
-// engine release. The Portal, the engine worker and the appliance registry
-// check use these functions. Two checks prove that the copies agree: the
-// registry check reads the example recordings that bakery-native wrote, and
-// the robot selection journey compares native and browser requests.
-
-/** The fixture cells of the engine, named as Cell::stem names them. */
 const PHYSICS_CELLS = [
   "separate",
   "combined",
@@ -215,11 +190,6 @@ const PHYSICS_CELLS = [
 
 type PhysicsCell = (typeof PHYSICS_CELLS)[number];
 
-/**
- * The model hash of a fixture cell. `assetsSha256` is the SHA-256 of the
- * asset list; the engine worker gives the hash of the list that its bundle
- * holds.
- */
 export async function workcellModelHash(
   robot: RobotModel,
   cell: PhysicsCell,
@@ -228,7 +198,6 @@ export async function workcellModelHash(
   return sha256Hex(`robot-v1:${robot}:${cell}:${assetsSha256}`);
 }
 
-/** The model hash of a cell with its rack at `layout`. */
 export async function rackLayoutHash(
   layout: PhysicsLayout,
   robot: RobotModel,
@@ -242,10 +211,6 @@ export async function rackLayoutHash(
   );
 }
 
-/**
- * The fixture cell of the model that a request names, or null when the
- * request names no model of these assets.
- */
 export async function physicsCellOf(
   request: Readonly<{
     robot: RobotModel;
@@ -280,7 +245,6 @@ export type IngredientLoad = Readonly<{
   lateralMm: number;
 }>;
 
-/** Pinned controller input for a one-carrier persistent fixture. */
 type PersistentCellBase = Readonly<{
   [validatedCell]: true;
   schemaVersion: 1;
@@ -320,7 +284,6 @@ export type PersistentRackCell = PersistentCellBase &
     ingredients: IngredientLoad;
     layout?: PhysicsLayout;
   }>;
-/** A workcell composed at runtime from curated packs (Plan 107 Phase 5). */
 type PersistentComposedCell = PersistentCellBase &
   Readonly<{
     fixture: "persistent-composed/1";
@@ -375,7 +338,6 @@ export type PersistentPourOverCell = Omit<
     timestep: 0.002;
     station: PourOverStation;
     grinderModelHash?: string;
-    /** The layout of a composed station. */
     layout?: WorkcellLayout;
     ingredients?: never;
     clampForceN?: never;
@@ -641,7 +603,6 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         ...(raw.recipe === undefined ? [] : ["recipe"]),
         "execution",
       ]);
-      // Old retained Linea documents omitted the machine; normalize only here.
       const appliance = raw.appliance === undefined ? "linea" : raw.appliance;
       if (appliance !== "linea" && appliance !== "eagle-one") return null;
       const grinder =
@@ -944,7 +905,6 @@ export type PhysicsSequence = Readonly<{
 export type PhysicsReplay =
   PhysicsRecording | PhysicsSequence | PhysicsRackSequence;
 
-/** Accepted cell poses. Operation identity belongs to the orchestration view. */
 export type PersistentPhysicsMotion = Readonly<{
   [validatedPersistentMotion]: true;
   kind: "persistent-physics-motion";
@@ -971,7 +931,6 @@ export type PersistentPhysicsScene = Readonly<{
   geometry: readonly PhysicsGeometry[];
 }>;
 
-/** Parse the retained scene once. Each live frame reuses these exact mappings. */
 export function parsePersistentPhysicsScene(
   cell: PersistentCell,
   setup: unknown,
@@ -1033,7 +992,6 @@ export function parsePersistentPhysicsScene(
   };
 }
 
-/** Accepted samples can cover a complete operation or one live segment. */
 export function parsePersistentPhysicsMotion(
   scene: PersistentPhysicsScene,
   rawSamples: readonly unknown[],
@@ -1864,7 +1822,6 @@ function parseFixture(
   };
 }
 
-/** The fixture of a composed workcell: its door can have each angle. */
 function parseComposedFixture(value: unknown): PhysicsFixture {
   const raw = object(value);
   if (raw.kind === "rack") {
@@ -2098,7 +2055,6 @@ function parsePose(value: unknown): PhysicsPose {
   const norm = Math.hypot(w, qx, qy, qz);
   if (Math.abs(norm - 1) > 0.001)
     throw new Error("Pose quaternions must be unit length.");
-  // Preserve unit quaternions on re-import so evidence identity stays stable.
   const divisor = Math.abs(norm - 1) <= Number.EPSILON * 8 ? 1 : norm;
   return [x, y, z, w / divisor, qx / divisor, qy / divisor, qz / divisor];
 }
@@ -2108,7 +2064,6 @@ function object(value: unknown): Record<string, unknown> {
     throw new Error("Expected a recording object.");
   return value as Record<string, unknown>;
 }
-/** Exactly the `expected` fields; an `optional` one may be absent. */
 function keys(
   raw: Record<string, unknown>,
   expected: readonly string[],
@@ -2134,7 +2089,6 @@ function number(value: unknown, min: number, max: number): number {
     value > max
   )
     throw new Error("Recording contains an invalid numeric value.");
-  // JSON exports normalize negative zero; normalize it on first import too.
   return value === 0 ? 0 : value;
 }
 function numbers(
@@ -2168,7 +2122,6 @@ function step(value: unknown): number {
     throw new Error("Physics steps must be integers.");
   return result;
 }
-// Persistent samples use the cell's absolute clock, beyond one operation.
 function sampleStep(value: unknown): number {
   const result = number(value, 0, Number.MAX_SAFE_INTEGER / 2000);
   if (!Number.isSafeInteger(result))

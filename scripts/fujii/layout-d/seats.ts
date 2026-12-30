@@ -137,7 +137,6 @@ function addDiningChairs(run, side, brass, chairCount = Infinity) {
   }
 }
 
-// Scribe each bench end to the adjoining wall or shared seam.
 function fitRearSeam(run, end, seamYaw, x, z) {
   const normal = new THREE.Vector3(Math.cos(seamYaw), 0, -Math.sin(seamYaw));
   const corner = new THREE.Vector3(x, 0, z);
@@ -158,7 +157,6 @@ function fitRearSeam(run, end, seamYaw, x, z) {
   }
 }
 
-// Positions follow the five numbered tables on the site sketch.
 function pitSeating(pose, brass, frame, wetEdge) {
   const group = new THREE.Group();
   group.name = "decor:decor-bench";
@@ -249,7 +247,6 @@ function pitSeating(pose, brass, frame, wetEdge) {
       -0.248,
     ),
   );
-  // The end tile touches the sink at z = -1.43 and overlaps the angled partition.
   wallTileCoordinates(
     block(
       group,
@@ -263,7 +260,6 @@ function pitSeating(pose, brass, frame, wetEdge) {
     ),
   );
   if (contour.stations) {
-    // Return the partition to the glass jamb. Keep the short side open above the sink.
     const jamb = block(
       group,
       plaster,

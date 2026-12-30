@@ -38,36 +38,25 @@ type Gesture =
       moved: boolean;
     }>;
 
-/** What navigation needs from the drawing it moves. */
 type PlanNavigationTarget = Readonly<{
   size(): PlanSize;
   insets(): PlanInsets;
-  /** The area fitted whenever the viewer has not navigated or framed equipment. */
   room(): PlanRect;
   selection(): PlanRect | null;
-  /** The overview is always fitted and never navigates. */
   overview(): boolean;
-  /** A placement move when the pointer starts on draggable equipment. */
   grab(
     target: EventTarget | null,
     point?: PlanPoint,
   ): ((xMm: number, yMm: number) => void) | null;
-  /** A click that did not end a drag. */
   click(target: EventTarget | null): void;
   render(): void;
 }>;
 
-/** Fit selection never zooms tighter than this span, in metres. */
 const selectionSpan = 1.5;
-/** Pixels between framed equipment and the view controls. */
 const framingGap = 8;
 const keyboardPan = 48;
 const zoomStep = 1.4;
 
-/**
- * Pan, zoom and fit for one plan drawing. A drag that starts on draggable
- * equipment moves that equipment instead; every other drag moves the view.
- */
 export class PlanNavigation {
   readonly element = document.createElement("div");
   private readonly scale = document.createElement("div");
@@ -88,7 +77,6 @@ export class PlanNavigation {
     this.text.fitSelection,
     this.text.fitSelectionTitle,
   );
-  /** Null follows the framed equipment, or else the fitted room. */
   private view: PlanView | null = null;
   private framed: PlanRect | null = null;
   private gesture: Gesture = { kind: "idle" };
@@ -127,8 +115,6 @@ export class PlanNavigation {
       "click",
       this.fitSelection.bind(this),
     );
-    // Zoom stays put; the fit actions stack above it only while they would
-    // change the view.
     this.stack.className = "spatial-plan-stack";
     this.stack.append(this.fitRoomButton, this.fitSelectionButton, zoom);
     this.element.append(this.scale, this.stack);
@@ -146,7 +132,6 @@ export class PlanNavigation {
     return this.view !== null;
   }
 
-  /** The overview always shows the whole room; navigation belongs to the panel. */
   current(): PlanView {
     if (this.target.overview()) return this.fitted();
     if (this.view !== null) return this.view;
@@ -160,13 +145,11 @@ export class PlanNavigation {
         );
   }
 
-  /** Keeps a rect in view, as Fit selection does, until the viewer navigates. */
   frame(rect: PlanRect | null): void {
     this.framed = rect;
     this.view = null;
   }
 
-  /** Sizes the scale bar; Fit room shows once the view leaves the room. */
   showView(view: PlanView): void {
     const length = scaleBarLength(view.scale);
     this.scale.style.width = `${length * view.scale}px`;
@@ -174,17 +157,14 @@ export class PlanNavigation {
     this.fitRoomButton.hidden = this.view === null && this.framed === null;
   }
 
-  /** Fit selection shows only while there is a selection to fit. */
   setSelectable(selectable: boolean): void {
     this.fitSelectionButton.hidden = !selectable;
   }
 
-  /** Places a control beside the scale bar, ahead of the view controls. */
   addInfoControl(control: HTMLElement): void {
     this.element.insertBefore(control, this.stack);
   }
 
-  /** Adds a pane action below zoom, in the drawing's corner. */
   addCornerControl(
     name: IconName,
     label: string,
@@ -196,12 +176,10 @@ export class PlanNavigation {
     return button;
   }
 
-  /** Returns to the fitted room without drawing; the caller redraws. */
   reset(): void {
     this.view = null;
   }
 
-  /** Ends a placement drag whose equipment is no longer draggable. */
   release(): void {
     if (this.gesture.kind === "place") this.gesture = { kind: "idle" };
   }
@@ -214,10 +192,6 @@ export class PlanNavigation {
     );
   }
 
-  /**
-   * Framed equipment stays clear of the controls at the drawing's edge. The
-   * room keeps the full width; an overlap there covers only its margin.
-   */
   private framingInsets(): PlanInsets {
     const insets = this.target.insets();
     const edge = this.map.getBoundingClientRect().right;
@@ -231,7 +205,6 @@ export class PlanNavigation {
 
   private limits(): Readonly<{ min: number; max: number }> {
     const fitted = this.fitted().scale;
-    // 800 px per metre resolves 1.25 mm per pixel.
     return { min: fitted * 0.5, max: Math.max(fitted * 4, 800) };
   }
 
@@ -274,7 +247,6 @@ export class PlanNavigation {
     this.target.render();
   }
 
-  /** The button hides once the room is fitted, so focus stays on the zoom. */
   private fitRoomPressed(): void {
     const focused = document.activeElement === this.fitRoomButton;
     this.fitRoom();
@@ -383,7 +355,6 @@ export class PlanNavigation {
     const dy = point.y - gesture.start.y;
     if (!gesture.moved) {
       if (Math.hypot(dx, dy) < 4) return;
-      // Capture only once dragging starts, so a plain click keeps its target.
       this.map.setPointerCapture(event.pointerId);
       this.map.dataset.panning = "true";
       this.gesture = { ...gesture, moved: true };
@@ -413,7 +384,6 @@ export class PlanNavigation {
     if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) delta *= 16;
     else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE)
       delta *= this.target.size().height;
-    // Trackpad pinches arrive as ctrl-wheel events with small deltas.
     const factor = Math.exp(-delta * (event.ctrlKey ? 0.01 : 0.0015));
     this.show(
       zoomAt(

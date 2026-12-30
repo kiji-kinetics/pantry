@@ -139,7 +139,6 @@ describe("point of sale configuration publication", function publicationSuite() 
       }),
     });
     expect(republished.ok && republished.value.revision).toBe(2);
-    // A sale rung up under revision 1 still resolves the tax it was quoted at.
     const pinnedRevision = readPointOfSaleConfigurationForCheckout(
       database,
       MERCHANT,

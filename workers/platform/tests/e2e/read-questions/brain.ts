@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of Brain, not the words of the read. */
 export const BRAIN_QUESTIONS = {
   "agent_work.read": {
     en: [

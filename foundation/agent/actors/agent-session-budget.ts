@@ -162,10 +162,6 @@ export type ReserveRunBudgetInput = RunBudgetIdentity & {
 
 type AcceptRunModelUsageInput = RunBudgetIdentity & {
   readonly usage: SessionBudgetUsage;
-  /**
-   * The run has already ended and its usage only needs recording; its time
-   * limit no longer stops anything.
-   */
   readonly afterRunEnded?: boolean;
 };
 
@@ -894,8 +890,6 @@ export function reconcileExpiredRunBudget(
   if (input.now < account.value.reservation.reservation.deadlineAt) {
     return { ok: false, error: { code: "budget_deadline_not_elapsed" } };
   }
-  // A run still going a grace period after its time limit could not stop
-  // at a step of its own; it is cut off and its Session closes.
   if (
     input.now <
     account.value.reservation.reservation.deadlineAt + RUN_TIME_STOP_GRACE_MS
@@ -925,13 +919,8 @@ export function reconcileExpiredRunBudget(
   );
 }
 
-/**
- * How long a run may go on after its time limit to finish the model call it
- * is in; it starts no new step in that time.
- */
 export const RUN_TIME_STOP_GRACE_MS = 60_000;
 
-/** The stop of one run that reached its time limit; it is not stored. */
 function runTimeExhaustion(
   input: Pick<RunBudgetIdentity, "sessionId" | "runId" | "now">,
   account: SessionBudgetAccount,
@@ -1107,8 +1096,6 @@ function acceptReservationUsage(
   settling = false,
   afterRunEnded = settling,
 ): Result<SessionBudgetAccount, SessionBudgetError> {
-  // An ended run records at most its own time limit, so the reservation stays
-  // within its allowance; the run's time no longer limits anything.
   const runUsage: SessionBudgetUsage =
     afterRunEnded &&
     reportedUsage.activeWallMs > reservation.allowance.activeWallMs
@@ -1134,8 +1121,6 @@ function acceptReservationUsage(
   ) {
     return { ok: false, error: { code: "budget_usage_not_monotonic" } };
   }
-  // A run past its time stops, but the Session stays open: the failed-turn
-  // path then settles the run with its whole time, as after any failure.
   if (
     !afterRunEnded &&
     runUsage.activeWallMs > reservation.allowance.activeWallMs
@@ -1858,7 +1843,6 @@ function isUsageWithinAllowance(
   );
 }
 
-/** The Session's total time is not limited; each run's time is. */
 function isUsageWithinBudget(
   usage: SessionBudgetUsage,
   budget: SessionBudget,
@@ -2552,7 +2536,6 @@ function remainingAllowance(
 ): SessionBudgetAllowance {
   return {
     tokens: Math.max(0, budget.maxTokens - usage.tokens),
-    // Each run gets the whole time limit.
     activeWallMs: budget.maxWallMs,
     capabilityCalls: Math.max(0, budget.maxToolCalls - usage.capabilityCalls),
   };

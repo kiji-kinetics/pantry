@@ -1,41 +1,4 @@
 #!/usr/bin/env node
-// The unused-code ratchet (Refactor 17, step A0.8).
-//
-// knip reads the import graph from the entry files in knip.json. It reports a
-// file that no entry reaches, and an export that no other file imports. The
-// baseline scripts/unused-ratchet.json holds the known ones.
-//
-//   A new unused file is refused. Delete it, or import it.
-//   A new unused export is refused. Remove the `export`, or delete the code.
-//   A new unused dependency of a package.json is refused. Remove its line.
-//   An entry that is gone must leave the baseline, so that it cannot come back.
-//
-// knip is wrong for a file that only a tool starts: a new Worker, a new page
-// with its own HTML file, a new config. Add that file to the entry list of its
-// workspace in knip.json. Do not add it to the baseline.
-//
-// knip does not judge a file that a generator writes, such as
-// foundation/authority/generated/ (generate-actions.ts of workers/platform):
-// the generator decides its exports, and a hand edit is lost at the next run.
-// Its folder is in the ignore list of knip.json.
-//
-// knip does not judge the exports of an entry file. Each file in the
-// `exports` map of a workspace package is such an entry, so an export there
-// with no importer is not in the list above. scripts/check-entry-exports.mjs
-// (`pnpm lint:entry-exports`) judges them.
-//
-// A package in foundation/ is a module of the Worker, not an entry for others.
-// knip.json sets `includeEntryExports` for foundation/*, so an export there
-// with no importer is in the list above, by name, as before its move.
-//
-// An export that something outside the import graph reads at run time, such
-// as a browser check script or a lint that reads the source text, carries a
-// `@public` tag in its doc comment, with the reader.
-//
-//   node scripts/check-unused.mjs            check
-//   node scripts/check-unused.mjs --update   drop the entries that are gone
-//   node scripts/check-unused.mjs --init     write the baseline from the tree
-//   node scripts/check-unused.mjs --report   print the totals for each folder
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -133,9 +96,6 @@ if (goneCount > 0) {
 if (failed) process.exit(1);
 console.log(`${counted(current, "known unused")}. No new one.`);
 
-// An export entry is "<file>#<name>", and a dependency entry is
-// "<package.json>#<package>". A value and a type of one name in one
-// file are one entry.
 function scanTree() {
   const files = new Set();
   const exports = new Set();

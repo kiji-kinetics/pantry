@@ -18,8 +18,6 @@ import {
   type ResolveCommerceUnplacedCaptureV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
 
-// The payments that need staff (Plan 98): disputes, and captures that placed
-// no order.
 export type {
   CommercePaymentDisputesV1,
   CommerceUnplacedCaptureV1,

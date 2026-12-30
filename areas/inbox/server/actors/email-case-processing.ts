@@ -181,10 +181,6 @@ const PROPOSAL_TTL_MS = 72 * 3_600_000;
 const HUMAN_REVIEW_ACKNOWLEDGEMENT =
   "Thanks for your email. We've received your message and will get back to you shortly.";
 
-/**
- * What a reply turn is asked. An eval turn is asked the same words, so the
- * agent cannot tell a tried message from mail that arrived.
- */
 export function emailReplyRequest(
   threadId: string,
   messageIds: readonly string[],
@@ -251,11 +247,6 @@ export type EmailThreadTurnInput = Readonly<{
   limits: EmailIngressLimits;
   responsePolicy: Exclude<EmailResponsePolicy, "correction_learning">;
   correction?: never;
-  /**
-   * The claim a queued reply turn runs under. Its attempt names the Session
-   * and the assignment, so each attempt keeps its own records. A turn with
-   * no claim is one attempt and does no recovery.
-   */
   claim?: Readonly<{
     attempt: number;
     disposition: EmailReplyDisposition | null;
@@ -263,11 +254,6 @@ export type EmailThreadTurnInput = Readonly<{
   now: number;
 }>;
 
-/**
- * One reviewed correction of a reply draft, for the turn that learns from
- * it. `correctedReply` is the corrected body as Gmail holds it now. It
- * reaches the model with the turn's request and is stored nowhere.
- */
 type EmailReplyCorrectionLesson = Readonly<{
   proposalId: string;
   version: number;
@@ -281,17 +267,12 @@ type EmailCorrectionLearningInput = Omit<
 > &
   Readonly<{
     correction: EmailReplyCorrectionLesson;
-    /**
-     * The claim a queued learning turn runs under. Its attempt names the
-     * Session and the assignment, as a reply turn's does.
-     */
     claim?: Readonly<{ attempt: number }>;
   }>;
 
 type EmailCorrectionLearningRun = EmailCorrectionLearningInput &
   Readonly<{ responsePolicy: "correction_learning" }>;
 
-/** What a learning turn settled on. A candidate is not in use until a person accepts it. */
 type EmailCorrectionLearningOutcome =
   | Readonly<{
       kind: "learned";
@@ -360,14 +341,6 @@ export type EmailProposalDraftRecord = Readonly<{
   lifecycle: { readonly kind: "awaiting_approval" };
 }>;
 
-/**
- * One transient email turn for one admitted thread: reserve a bounded token
- * allowance from the mailbox's daily window, run the transient AgentSession
- * turn, freeze the reply target from the exact triggering message, create
- * the visible Gmail draft, and hand the CaseActor metadata only. Every
- * failure path settles the assignment, settles or releases the reservation,
- * and leaves the Case retryable without content.
- */
 export async function processEmailThreadTurn(
   env: Env,
   input: EmailThreadTurnInput,
@@ -379,12 +352,6 @@ export async function processEmailThreadTurn(
     : { ok: true, value: settled.value };
 }
 
-/**
- * One transient turn that reads the admitted thread and one reviewed
- * correction of its reply, and proposes at most one Memory candidate. It runs
- * as its own Case assignment, with the reply turn's authority, budget and
- * fencing. It drafts and sends nothing, and a person decides the candidate.
- */
 export async function processEmailCorrectionLearning(
   env: Env,
   input: EmailCorrectionLearningInput,
@@ -416,18 +383,12 @@ async function runEmailTurn(
   );
   const caseId = parseCaseId(input.caseId);
   const newest = input.messageIds.at(-1);
-  // A turn is named by the newest message it answers. A learning turn is a
-  // turn of its own, named by that message and the corrected version.
   const turnKey =
     input.responsePolicy === "correction_learning"
       ? `${newest}_learn_${input.correction.version}`
       : `${newest}`;
-  // An attempt after the first is named apart, so what each attempt was
-  // shown and did stays on record beside the others.
   const attempt = input.claim?.attempt ?? 1;
   const attemptKey = emailTurnAttemptKey(turnKey, attempt);
-  // A Case gives each assignment its own Session, so every attempt at every
-  // turn runs in a Session of its own. A later message is a later turn.
   const sessionId = parseSessionId(
     emailTurnSessionId(input.caseId, attemptKey),
   );
@@ -448,7 +409,6 @@ async function runEmailTurn(
   if (organisationId.value !== input.scope.organisationId)
     return { ok: false, error: { code: "connector_placement_conflict" } };
   if (!(await isEmailTurnActive(input))) return deferredEmailTurn();
-  // A learning turn answers nobody, so no response owner is consulted.
   const owned =
     input.responsePolicy === "correction_learning"
       ? true
@@ -467,10 +427,6 @@ async function runEmailTurn(
   if (responseInstructions === null)
     return { ok: false, error: { code: "email_response_owner_conflict" } };
   const proposalId = `proposal_${input.caseId}_${newest}`;
-  // A claimed turn first settles what an earlier attempt left on the Case
-  // and in Gmail, so nothing it does repeats an effect already made. This
-  // comes before the budget: an attempt that stopped still holds its
-  // reservation until it is settled here.
   let adopted: EmailDraftOperation | null = null;
   if (input.claim !== undefined && input.responsePolicy !== "draft_only") {
     const recovering = await resolveActiveCaseActor({
@@ -489,8 +445,6 @@ async function runEmailTurn(
       turnKey,
       attemptKey,
     };
-    // A learning turn makes nothing in Gmail, so only the Case and the
-    // reservations hold what an earlier attempt at it left.
     const recovered =
       input.responsePolicy === "cue_routed"
         ? await recoverEmailReplyTurn(env, input, {
@@ -512,8 +466,6 @@ async function runEmailTurn(
   );
   const remaining =
     input.limits.dailyTokenBudget - window.reserved - window.consumed;
-  // A reply whose draft stands is finished without a model turn, so it needs
-  // no budget and reserves none.
   if (adopted === null && remaining <= 0) {
     return {
       ok: true,
@@ -590,8 +542,6 @@ async function runEmailTurn(
   const agent = await resolveCaseTurnAgentProfile(input.scope, {
     caseId: caseId.value,
     assignmentId: assignmentId.value,
-    // An email turn requires its agent, and the pin is recorded here,
-    // before the Case holds the assignment.
     assignment: "new",
     selection: {
       kind: "installed",
@@ -700,8 +650,6 @@ async function runEmailTurn(
     );
     return caseContextCollection;
   }
-  // A plain reply is bound to the verified contact its message came from, so
-  // context bound to that same recipient may be offered to this turn.
   const plainRecipient =
     caseContextCollection.value.kind === "source_only"
       ? await readPlainReplyRecipient(input.scope.database, {
@@ -711,7 +659,6 @@ async function runEmailTurn(
           triggeringMessageId: newest,
         })
       : null;
-  // The one verified recipient everything this turn drafts goes to.
   const replyRecipient =
     caseContextCollection.value.kind === "source_only"
       ? plainRecipient
@@ -724,7 +671,6 @@ async function runEmailTurn(
     );
     return deferredEmailTurn();
   }
-  // The objective is kept with the assignment, so it names records only.
   const objective =
     input.responsePolicy === "correction_learning"
       ? `Decide what the reviewed correction of reply proposal ${input.correction.proposalId} ` +
@@ -761,7 +707,6 @@ async function runEmailTurn(
       caseId: caseId.value,
       messageId: newest,
       skillIds: agent.profile.skills.map(pinnedSkillId),
-      // The reply is drafted on this mailbox for this turn's recipient.
       destinationMayReceive: async (label) =>
         emailTurnDestinationMayReceive(
           input.scope.database,
@@ -908,7 +853,6 @@ async function runEmailTurn(
       agent.profile,
     ),
     responsePolicy: input.responsePolicy,
-    // The corrected reply reaches the model with the request and is not kept.
     turnPrompt:
       input.responsePolicy === "correction_learning"
         ? `${objective}\n\nThe reply as the operator corrected it:\n${input.correction.correctedReply}`
@@ -935,7 +879,6 @@ async function runEmailTurn(
         settledAt: input.now + 1,
       },
     });
-    // Only missing provider usage falls back to the conservative reservation.
     settleEmailReservation(input.connectorSql, {
       reservationId,
       actualTokens:
@@ -1006,7 +949,6 @@ async function runEmailTurn(
     });
     return { ok: true, value: { kind: "skipped", reason: "cue_irrelevant" } };
   }
-  // Only a learning turn has the tool that proposes Memory.
   if (turn.value.outcome.kind === "memory_candidate") {
     await settleTransientEmailAssignment({
       caseActor: caseActor.value,
@@ -1020,7 +962,6 @@ async function runEmailTurn(
     });
     return { ok: false, error: { code: "email_reply_outcome_invalid" } };
   }
-  // The dispatcher enforces the policy even if a harness returns an invalid outcome.
   if (
     input.responsePolicy === "draft_only" &&
     turn.value.outcome.kind !== "approval_required"
@@ -1069,8 +1010,6 @@ async function runEmailTurn(
     });
     return { ok: false, error: { code: "email_turn_authority_changed" } };
   }
-  // The agent's choice is a request. A direct reply goes only to a verified
-  // contact, from a turn that read no other record (Plan 89 step 5).
   const replyDisposition = mailboxReplyDisposition({
     chosen: turn.value.outcome.kind,
     verifiedSender: plainRecipient !== null,
@@ -1083,8 +1022,6 @@ async function runEmailTurn(
       requestId,
       verifiedSender: plainRecipient !== null,
     });
-  // Kept before the draft exists, so an attempt that takes the draft over
-  // finishes what this one chose.
   if (input.responsePolicy === "cue_routed")
     recordEmailReplyTurnDisposition(
       input.connectorSql,
@@ -1125,7 +1062,6 @@ async function runEmailTurn(
     });
     return { ok: false, error: proposal.error };
   }
-  // The count of refused citations is part of the turn's trace.
   traceLog("email_reply.sources", {
     requestId,
     accepted: turn.value.sources.sources.length,
@@ -1172,7 +1108,6 @@ type EmailReplyTurnSettlement = Readonly<{
   proposalId: string;
   version: number;
   record: EmailProposalDraftRecord;
-  /** What the turn chose, or that the reply is already sent. */
   disposition:
     | Readonly<{ kind: "draft_only" | EmailReplyDisposition }>
     | Readonly<{ kind: "sent"; providerMessageId: string }>;
@@ -1180,13 +1115,6 @@ type EmailReplyTurnSettlement = Readonly<{
   observation?: string;
 }>;
 
-/**
- * Takes a reply whose Gmail draft exists to its end: the Case accepts the
- * proposal, the reply is sent or acknowledged as the turn chose, and the
- * assignment completes. Every step answers a repeat with what it did before,
- * so an attempt that takes over a draft finishes it here without a second
- * draft or a second send.
- */
 async function settleEmailReplyProposal(
   env: Env,
   input: EmailThreadTurnInput,
@@ -1326,10 +1254,6 @@ async function settleEmailReplyProposal(
   };
 }
 
-/**
- * Records on the Case that a reply an earlier attempt sent is sent. The
- * Connector holds the provider's receipt for it.
- */
 async function recordSentEmailProposal(
   input: EmailThreadTurnInput,
   caseActor: EmailReplyTurnSettlement["caseActor"],
@@ -1350,7 +1274,6 @@ async function recordSentEmailProposal(
   });
   if (!(await isEmailTurnActive(input)))
     return { ok: false, error: { code: "connector_placement_conflict" } };
-  // The Case answers a repeat of a recorded send as immutable.
   if (
     !transitioned.ok &&
     transitioned.error.code !== "case_email_proposal_immutable"
@@ -1360,20 +1283,13 @@ async function recordSentEmailProposal(
   return { ok: true, value: sent.providerMessageId };
 }
 
-/** How long after its wall time a turn nobody settled counts as stopped. */
 const ABANDONED_ASSIGNMENT_GRACE_MS = 30_000;
 
-/**
- * Names the start that recovery gave an assignment no attempt began, before
- * the Case had an abandon move (Refactor 15, refactor 9). Rows from then
- * still carry it.
- */
 const RECOVERY_START_PREFIX = "start_recovery_";
 
 type EmailReplyRecovery =
   | Readonly<{
       kind: "run";
-      /** The recorded draft an earlier attempt created, to finish. */
       adopted: EmailDraftOperation | null;
       result?: never;
     }>
@@ -1390,22 +1306,6 @@ type EarlierEmailAttempts = Readonly<{
   attemptKey: string;
 }>;
 
-/**
- * Settles what earlier attempts at one claimed mail turn left on the Case
- * and in the mailbox's budget. It returns how the turn stops, or null when
- * this attempt may go on.
- *
- * An assignment nobody settled is failed as abandoned once nothing can
- * still be running it. The holder of the claim is the only one who runs
- * this turn, so an earlier attempt at it is abandoned as soon as its
- * Session runs no turn. A Session whose instance stopped runs none, so that
- * attempt does not wait for the stopped turn's lease to end. Another turn's
- * assignment is left alone until its wall time has passed. The tokens a
- * stopped attempt reserved are settled with it: an attempt that stopped
- * before its assignment began asked the model nothing and is charged
- * nothing, and one that stopped later is charged a part of its reservation,
- * because its usage was never reported.
- */
 async function settleEarlierEmailAttempts(
   env: Env,
   input: EmailThreadTurnInput | EmailCorrectionLearningRun,
@@ -1428,7 +1328,6 @@ async function settleEarlierEmailAttempts(
   for (const lifecycle of before.value.assignmentLifecycles) {
     const { assignmentId } = lifecycle.assignment;
     if (assignmentId === current) continue;
-    // An earlier attempt that completed or chose no reply settled the turn.
     if (
       lifecycle.kind === "settled" &&
       isEarlier(assignmentId) &&
@@ -1436,7 +1335,6 @@ async function settleEarlierEmailAttempts(
       lifecycle.disposition.kind !== "abandoned"
     )
       return skipped("email_turn_already_settled");
-    // Only the claim's holder knows that nothing will begin this one.
     if (lifecycle.kind === "assigned" && !isEarlier(assignmentId))
       return skipped("case_assignment_in_progress");
   }
@@ -1445,8 +1343,6 @@ async function settleEarlierEmailAttempts(
     { organisationId: turn.organisationId, placement: input.scope.placement },
     "transient",
   );
-  // The holder of the claim ends an earlier attempt at once; another turn's
-  // assignment waits for its wall time.
   const earlier = await recoverAbandonedAssignments({
     caseActor: turn.caseActor,
     proveQuiescence,
@@ -1473,7 +1369,6 @@ async function settleEarlierEmailAttempts(
     ...others.value.abandoned,
   ]) {
     const reservationId = `turn_${lifecycle.assignment.assignmentId.slice("assignment_".length)}`;
-    // No model turn ran under an assignment that never began.
     if (lifecycle.kind === "assigned")
       releaseEmailReservation(input.connectorSql, reservationId);
     else settleAbandonedEmailReservation(input.connectorSql, reservationId);
@@ -1486,15 +1381,10 @@ async function settleEarlierEmailAttempts(
     return skipped("case_assignment_in_progress");
   const snapshot = await turn.caseActor.inspect();
   if (!snapshot.ok) return stop({ ok: false, error: snapshot.error });
-  // No earlier attempt at this turn runs now, so none still needs the tokens
-  // it reserved. An attempt reserves before its assignment exists and settles
-  // after it, and may have stopped at either point.
   for (let attempt = 1; attempt < (input.claim?.attempt ?? 1); attempt += 1) {
     const attemptKey = emailTurnAttemptKey(turn.turnKey, attempt);
     const assignmentId = emailTurnAssignmentId(input.caseId, attemptKey);
     const reservationId = emailTurnReservationId(input.caseId, attemptKey);
-    // The model is asked only under an assignment that the attempt itself
-    // began. Recovery begins an assignment only to fail it.
     const began = snapshot.value.assignmentLifecycles.some(
       (lifecycle) =>
         lifecycle.assignment.assignmentId === assignmentId &&
@@ -1509,14 +1399,6 @@ async function settleEarlierEmailAttempts(
   return null;
 }
 
-/**
- * Settles what earlier attempts at one claimed reply turn left behind, and
- * says how this attempt goes on. The Case and the budget are settled first.
- * In Gmail, a draft with a recorded receipt is then taken over and
- * finished. A plain reply's draft with no receipt is removed and its flow
- * record cleared, so the turn runs afresh. A reply on collected evidence
- * that reached its draft is never drafted a second time.
- */
 async function recoverEmailReplyTurn(
   env: Env,
   input: EmailThreadTurnInput,
@@ -1538,9 +1420,6 @@ async function recoverEmailReplyTurn(
     turn.proposalId,
   );
   if (operation !== null) {
-    // A version an operator already changed is under review, not this turn's.
-    // A reply whose send is recorded is finished here even while its draft
-    // still waits for removal, so the Case learns that it was sent.
     return operation.version === 1 &&
       (operation.state === "awaiting_approval" ||
         operation.state === "send_indeterminate" ||
@@ -1561,12 +1440,6 @@ async function recoverEmailReplyTurn(
   return cleared.ok ? { kind: "run", adopted: null } : stop(cleared);
 }
 
-/**
- * An earlier attempt at a plain reply recorded its flow and stopped before a
- * draft receipt was kept. Gmail may hold that draft. It is found by the
- * Message-ID the proposal gives it and removed, and the flow record is
- * cleared, so a fresh attempt creates the one draft of this proposal.
- */
 async function removeUnreceiptedEmailDraft(
   env: Env,
   input: EmailThreadTurnInput,
@@ -1624,11 +1497,6 @@ async function removeUnreceiptedEmailDraft(
   return { ok: true, value: null };
 }
 
-/**
- * Finishes a reply whose draft an earlier attempt created and recorded. No
- * model turn runs. This attempt's assignment records that the reply was
- * finished, under a binding of its own that carries no content.
- */
 async function finishAdoptedEmailReply(
   env: Env,
   input: EmailThreadTurnInput,
@@ -1685,15 +1553,10 @@ async function finishAdoptedEmailReply(
   });
 }
 
-/**
- * The name of one attempt at a mail turn. `turnKey` names the turn on its
- * Case. The first attempt carries the turn's own name.
- */
 function emailTurnAttemptKey(turnKey: string, attempt: number): string {
   return attempt <= 1 ? turnKey : `${turnKey}_attempt_${attempt}`;
 }
 
-/** The Session one attempt at a mail turn runs in. */
 export function emailTurnSessionId(caseId: string, attemptKey: string): string {
   return `session_${caseId}_${attemptKey}`;
 }
@@ -1723,12 +1586,6 @@ function inboxHarnessInstructions(sql: SqlStorage): string | null {
   return null;
 }
 
-/**
- * Settles a learning turn. With a candidate, the agent proposes it for the
- * verified supplier the corrected reply was addressed to, and the Case
- * records that it did. Without a supplier, or when the agent found nothing
- * reusable, the assignment ends with no proposal.
- */
 async function settleCorrectionLearning(
   env: Env,
   input: EmailCorrectionLearningRun,
@@ -1793,7 +1650,6 @@ async function settleCorrectionLearning(
     return failFrozenEmailAssignment(turn.caseActor, turn.prepared);
   if (supplier.kind === "unreadable")
     return fail("email_learning_subject_unreadable");
-  // A fact with nobody verified to attach it to is not proposed.
   if (supplier.kind !== "supplier") {
     await settle({
       kind: "cancelled",
@@ -1803,9 +1659,6 @@ async function settleCorrectionLearning(
   }
   const flow = await FlowBinding.restore(turn.flowBinding);
   if (!flow.ok) return fail("email_completion_flow_invalid");
-  // The turn read this mailbox's mail through its tools, so what it proposes
-  // carries the mailbox's own source label, whatever else the corrected
-  // draft drew on. A plain reply's flow records no source of its own.
   const source =
     turn.requestAuthority.kind === "agent_mailbox"
       ? await createCurrentSourceFlowLabel({
@@ -1849,11 +1702,6 @@ async function settleCorrectionLearning(
   if (!(await isEmailTurnActive(input)))
     return failFrozenEmailAssignment(turn.caseActor, turn.prepared);
   if (!proposed.ok) return fail(proposed.error.code);
-  // The agent's test of the fact becomes a candidate Eval beside the Memory
-  // candidate, under the same label. The agent knows no local calendar and
-  // not what the right answer is: it sets the arrival to now in UTC and
-  // expects that a person is asked, and the reviewer corrects both. A test
-  // that cannot be proposed leaves the Memory candidate standing.
   if (turn.outcome.check !== null) {
     const tested = await memoryService.use().proposeEvalFromCorrection({
       env,
@@ -1966,7 +1814,6 @@ async function completeEmailAssignment(
     proposalId: string;
     settledAt: number;
     producingFlow: SerializedFlowBinding;
-    /** What the Case records the turn did. It names no content. */
     observation?: string;
   }>,
 ): Promise<Result<null, EmailThreadTurnError>> {
@@ -2254,9 +2101,6 @@ async function loadEmailTurnPolicy(
   });
   if (!(await isEmailTurnActive(input)))
     return { ok: false, error: { code: "connector_placement_conflict" } };
-  // New mail waits until an owner or admin accepts the model's terms. The
-  // operations channel hears of each wait once, and its card says when mail
-  // goes to the model again.
   const notice = {
     sql: input.connectorSql,
     integrationAccountId: input.integrationAccountId,
@@ -2364,21 +2208,15 @@ export async function createEmailProposalDraft(
           kind: "session";
           dependency: CaseContextCollectionEvidenceDependency;
           binding: SerializedFlowBinding;
-          /** The Memory revisions the turn's model was shown. */
           memory: readonly ShownMemoryRevision[];
-          /** The records that the draft cites, as the Session verified them. */
           sources: EmailReplySources;
           chatSources?: never;
           chatContext?: never;
         }>
       | Readonly<{
-          /** A reply that a Portal chat agent drafted with email_reply_propose. */
           kind: "chat_turn";
-          /** The records that the draft cites, as the chat's Session verified them. */
           sources: EmailReplySources;
-          /** Every source that the chat read before it drafted. */
           chatSources: readonly EmailChatSource[];
-          /** The Memories and Projects that the chat's context showed. */
           chatContext: EmailChatContext;
           dependency?: never;
           binding?: never;
@@ -2467,7 +2305,6 @@ export async function createEmailProposalDraft(
       proposal.producingFlow.binding,
     );
     if (!recorded.ok) return recorded;
-    // Kept with the flow, so each later surface can ask if it still stands.
     recordEmailProposalMemory(
       input.connectorSql,
       proposal.proposalId,
@@ -2482,15 +2319,11 @@ export async function createEmailProposalDraft(
     proposal.producingFlow.kind === "chat_turn" &&
     latestEmailDraftOperation(input.connectorSql, proposal.proposalId) === null
   ) {
-    // Kept before the draft exists, so no surface shows the reply without
-    // the sources that cover it.
     recordChatReplyProvenance(input.connectorSql, proposal.proposalId, {
       sources: proposal.producingFlow.sources,
       chatSources: proposal.producingFlow.chatSources,
       chatContext: proposal.producingFlow.chatContext,
     });
-    // As for a mailbox reply, each later surface asks if the Memory that the
-    // chat was shown still stands.
     clearEmailProposalMemory(input.connectorSql, proposal.proposalId);
     recordEmailProposalMemory(
       input.connectorSql,
@@ -2663,7 +2496,6 @@ export async function createEmailProposalDraft(
     fetcher: fetchEmailDraft.bind(null, env, input, origin),
   });
   if (!draft.ok) return { ok: false, error: { code: draft.error.code } };
-  // Retain the receipt of an issued provider effect before relocation exports this Actor.
   recordEmailDraftOperation(input.connectorSql, {
     proposalId: proposal.proposalId,
     version: proposal.version,

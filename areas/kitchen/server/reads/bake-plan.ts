@@ -22,12 +22,10 @@ import { Type } from "typebox";
 import { readBakePlan } from "../bakes/plan-commands";
 
 const PRODUCTS = 200;
-/** The steps of one product, and the days of one step. */
 const STEPS = 20;
 const OVENS = 20;
 
 const NAME = writtenText("member", 280);
-/** `HH:MM` on the shop's clock. */
 const CLOCK = Type.String({ pattern: String.raw`^\d\d:\d\d$` });
 const COUNT = Type.Integer();
 const CLOCK_SPAN = Type.Object({ from: CLOCK, to: CLOCK });
@@ -61,7 +59,6 @@ const SUGGESTION = Type.Union([
     fromPieces: COUNT,
     toPieces: COUNT,
     firstDate: ISO_DAY,
-    /** A product on the same oven that gives its oven time. */
     lower: orNull(
       Type.Object({
         inventoryItemId: RECORD_ID,
@@ -107,7 +104,6 @@ const STATE = Type.Union([
   Type.Object({ kind: Type.Literal("needs_cost") }),
 ]);
 
-/** The bake plan of tomorrow, as the Bakes page shows it (Plan 106). */
 export const bakePlanRead = defineRead({
   id: "bake_plan.read",
   title: { en: "Bake plan for tomorrow", ja: "明日の製造計画" },
@@ -141,7 +137,6 @@ export const bakePlanRead = defineRead({
     Type.Object({
       state: Type.Literal("planned"),
       timeZone: writtenText("pantry", 64),
-      /** The sale date of the plan: tomorrow in the shop's time zone. */
       date: ISO_DAY,
       weekday: COUNT,
       currency: orNull(CODE_WORD),
@@ -240,7 +235,6 @@ export const bakePlanRead = defineRead({
       view: {
         ...value,
         state: "planned" as const,
-        // The chart of the past days stays on the page.
         rows: rows.map(({ pastDays: _pastDays, ...row }) => ({
           ...row,
           suggestion: row.suggestion && suggestionOf(row.suggestion),
@@ -262,7 +256,6 @@ export const bakePlanRead = defineRead({
   },
 });
 
-/** `reasonText` has the reasons in words, so the facts stay on the page. */
 function suggestionOf(suggestion: BakePlanSuggestion) {
   const { reasons: _reasons, ...step } = suggestion;
   return step;

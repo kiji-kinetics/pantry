@@ -109,7 +109,6 @@ export function parseContactVerificationCommand(
   };
 }
 
-/** Only the authenticated contact-administration boundary publishes this evidence. */
 export async function publishContactVerification(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -223,27 +222,13 @@ export async function publishContactVerification(
     : failure("contact_verification_conflict");
 }
 
-/**
- * Whether one verification revision currently establishes its contact.
- *
- * `not_current` is a known fact: the verification is missing, revoked or
- * superseded, one of the records it rests on is no longer active, or its
- * endpoint is ambiguous. `unreadable` means a record it rests on is in a state
- * this cannot interpret, which establishes nothing either way.
- */
 type ContactVerificationStanding =
   | Readonly<{ kind: "verified"; endpoint: VerifiedContactEndpoint }>
   | Readonly<{ kind: "not_current"; endpoint?: never }>
   | Readonly<{ kind: "unreadable"; endpoint?: never }>;
 
-/** The most verified contacts of one mailbox that a list returns. */
 const MAX_VERIFIED_CONTACTS = 50;
 
-/**
- * The contacts of one mailbox whose verification stands now, by address. A
- * verification that is superseded, revoked or no longer backed by its
- * contact is absent. Null is a failed read, which decides nothing.
- */
 export async function listVerifiedContactEndpoints(
   input: VerifiedContactQuery,
 ): Promise<readonly VerifiedContactEndpoint[] | null> {
@@ -273,8 +258,6 @@ export async function listVerifiedContactEndpoints(
       expectedRevision: row.revision,
     });
     if (standing.kind === "unreadable") return null;
-    // An earlier revision can name this mailbox while the current one names
-    // another. Only a contact that is verified for this mailbox now counts.
     if (
       standing.kind === "verified" &&
       standing.endpoint.integrationAccountId === input.integrationAccountId
@@ -331,8 +314,6 @@ export async function readContactVerificationStanding(
   });
   const merchant =
     await resolveCurrentOrganisationCommerceMerchantBinding(input);
-  // A record that cannot be interpreted decides nothing. One that is known
-  // to be gone or inactive ends the verification's standing.
   if (
     (!contact.ok &&
       contact.error.code !== "email_operational_contact_not_found" &&
@@ -353,7 +334,6 @@ export async function readContactVerificationStanding(
   ) {
     return { kind: "not_current" };
   }
-  // An endpoint with several current associations has no unique identity.
   const matches = await input.db
     .prepare(
       `SELECT verification_id FROM contact_endpoint_verification AS candidate
@@ -383,12 +363,6 @@ export async function readContactVerificationStanding(
   };
 }
 
-/**
- * Whether one address is, right now, exactly one verified contact endpoint
- * of this mailbox. An address with no current verification, or with more
- * than one, is a known absence. A record that could not be interpreted
- * decides nothing.
- */
 export async function readEndpointVerificationStanding(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -475,10 +449,6 @@ export async function resolveVerifiedContactEndpointByEndpoint(
   });
 }
 
-/**
- * The latest revision of one verification, whatever its state, or null when
- * it has none. A record that cannot be interpreted throws.
- */
 export async function readLatestContactVerification(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -508,10 +478,6 @@ export async function readLatestContactVerification(
       };
 }
 
-/**
- * The verifications whose latest revision verifies this endpoint for this
- * mailbox now, by identity. At most three are named.
- */
 export async function listCurrentEndpointVerificationIds(
   input: Readonly<{
     db: OrganisationDatabase;

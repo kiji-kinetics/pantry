@@ -1,8 +1,3 @@
-// The governed action that changes which payment account takes each method
-// of a storefront's checkout (Plan 98 Slice 3). The proposal freezes the
-// active profile revision and the routes before and after, so that the
-// approval signs that exact change. The approved action has the same payment
-// check as the Checkout page (`checkout-profile-change.ts` runs it).
 import { isRecord } from "@kiji-kinetics/std";
 import type {
   CheckoutPaymentMethodRoute,
@@ -51,7 +46,6 @@ import type { EngineChangeOutcome } from "./engine-receipt";
 export const CHECKOUT_ROUTES_CHANGE_VERB =
   "commerce.checkout.change_payment_routes";
 
-/** What the agent asks: a storefront (or the only one) and its new routes. */
 export type CheckoutRoutesChangeRequest = Readonly<{
   storefrontId: string | null;
   routes: readonly CheckoutPaymentMethodRoute[];
@@ -59,7 +53,6 @@ export type CheckoutRoutesChangeRequest = Readonly<{
 
 type ParseError = Readonly<{ code: "commerce_action_invalid"; field: string }>;
 
-/** Routes with each method once, each naming a binding; null otherwise. */
 export function parseCheckoutRoutes(
   raw: unknown,
 ): CheckoutPaymentMethodRoute[] | null {
@@ -109,7 +102,6 @@ export function checkoutRoutesActionPath(
   return definitionActionPath(checkoutRoutesPathname(action), action);
 }
 
-/** Null when this is not a routing change. */
 export function parseCheckoutRoutesActionPath(
   verb: string,
   url: URL,
@@ -124,25 +116,21 @@ export function parseCheckoutRoutesActionPath(
     : null;
 }
 
-/** One storefront's live checkout and the route of each of its methods. */
 type StorefrontRouting = Readonly<{
   storefrontId: string;
   checkoutProfileId: string;
   checkoutProfileRevision: number;
   profileName: string;
-  /** The look and the help of the checkout page (Plan 170). */
   design: CheckoutDesign;
   routes: readonly Readonly<{
     method: CheckoutPaymentMethodRoute["method"];
     methodLabel: string;
     paymentProviderBindingId: string;
     account: string;
-    /** Why this route cannot take a payment now, or null. */
     problem: string | null;
   }>[];
 }>;
 
-/** What the payment routes read tool answers. It holds no key. */
 export type CheckoutPaymentRoutingRead = Readonly<{
   storefronts: readonly StorefrontRouting[];
   accounts: readonly Readonly<{
@@ -153,10 +141,6 @@ export type CheckoutPaymentRoutingRead = Readonly<{
   }>[];
 }>;
 
-/**
- * The payment methods of each storefront's active checkout, the account
- * that takes each method, and the shop's payment accounts.
- */
 export async function readCheckoutPaymentRouting(
   client: CommerceAdminClient,
   merchantId: string,
@@ -229,11 +213,6 @@ function storefrontRouting(
   };
 }
 
-/**
- * Freezes a routing change of one storefront's active checkout. It refuses,
- * in words the agent can act on, a storefront that it cannot name, routes
- * that could not go live, and routes that change nothing.
- */
 export async function planCheckoutRoutesChange(
   client: CommerceAdminClient,
   merchantId: string,
@@ -267,7 +246,6 @@ export async function planCheckoutRoutesChange(
   return { kind: "change_checkout_payment_routes", ...target, before, after };
 }
 
-/** Runs the approved routes; routes that could not go live now are refused. */
 export function runCheckoutRoutesChange(
   client: CommerceAdminClient,
   action: ChangeCheckoutPaymentRoutesAction,

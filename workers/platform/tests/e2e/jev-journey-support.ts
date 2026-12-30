@@ -1,8 +1,3 @@
-// The fixtures that the Jev journeys share: plan-88-jev-features.test.ts and
-// plan-95-stripe-billing.test.ts. The fake TypeSafe only records the key and
-// the purpose of each request and answers; the fake Gmail answers a message.
-// Product code chooses the key, writes the records and refuses the requests
-// that the journeys assert.
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { expect } from "vitest";
@@ -43,7 +38,6 @@ const RULE = {
 export type JevClient = Awaited<ReturnType<typeof commerceClient>>;
 export type TypeSafeCall = Readonly<{ key: string; purpose: "probe" | "mail" }>;
 
-/** One settled Pantry-funded related Cases row with a token total, this month. */
 export function seedTokenUse(
   organisationId: OrganisationId,
   evaluationId: string,

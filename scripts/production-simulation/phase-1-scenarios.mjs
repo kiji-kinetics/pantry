@@ -1,9 +1,3 @@
-// The headless runs of Refactor 16 phase 1: the scenarios, one run from its
-// scenario to its end, and the fingerprints that compare two runs. The phase
-// 1 measurement and the physics result cache journey use them.
-//   one-cell   the four-order cold-cell scenario of Plan 70 J1/J2, one cell
-//   two-cell   the same orders with a second cell after a handoff (Plan 70 J2)
-//   orders-24  the 24-order stress route of Plan 70C (one buffer slot)
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { performance } from "node:perf_hooks";
@@ -31,7 +25,6 @@ function definition(cell) {
   };
 }
 
-/** The event history without the fields that name the execution. */
 export function history(events) {
   const result = [];
   for (const { sequence: _sequence, execution: _execution, ...event } of events)
@@ -39,7 +32,6 @@ export function history(events) {
   return result;
 }
 
-/** The cell definitions and the compiled scenario of one phase 1 run. */
 export async function phase1Scenario(E, runtime, name) {
   if (name === "orders-24") {
     const cells = [
@@ -66,10 +58,6 @@ export async function phase1Scenario(E, runtime, name) {
     : { cells, scenario };
 }
 
-/**
- * Begins `scenario` on `transport` and drives it to its end without a
- * pause. `onDriveStart` runs after the cells open, before the first drive.
- */
 export async function runToEnd(
   E,
   transport,
@@ -109,8 +97,6 @@ export async function runToEnd(
     view = reply.view;
     if (
       view.status.kind === "completed" ||
-      // The one-cell scenario ends after two orders: both trays then wait on
-      // the outbound shelf, as in Plan 70 J1.
       view.status.kind === "blocked" ||
       view.time >= scenario.limits.horizon
     )
@@ -123,13 +109,6 @@ export async function runToEnd(
   return { host, view, state, beginMs, driveMs, drives };
 }
 
-/**
- * What two runs must share. `fingerprint`: the results, the event history
- * and the final world, without build and run identities. `recorded`: every
- * recorded sample, contact and event by step (`recordedPhysics`).
- * `segments`: the SHA-256 of each operation recording in stored order; the
- * controller wrote those bytes, so equal digests mean equal bytes.
- */
 export async function runFingerprints(E, run) {
   const { host, state } = run;
   const results = E.runResults(state.run, {

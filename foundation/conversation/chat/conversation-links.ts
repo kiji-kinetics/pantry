@@ -20,7 +20,6 @@ export function unreadConversationCount(
   return count;
 }
 
-/** The forks, the side Cases and the source of one chat, for its reader. */
 export async function readConversationLinks(
   env: Env,
   placement: OrganisationExecutionScope,

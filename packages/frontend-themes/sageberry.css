@@ -1,7 +1,3 @@
-/* Sageberry: chiffon surfaces, sage actions, and lilac accents. Anchors are
-   the Sageberry Bliss reference: purple #B296CA (lilac 400), lilac #CEB7D7
-   (lilac 300), chiffon #E0DCD1 (chiffon 200), soft sage #ACB9AD (sage 300),
-   and sage #81987F (sage 400). */
 :root[data-pantry-theme="sageberry"] {
   --pantry-chiffon-50: oklch(0.977 0.006 90);
   --pantry-chiffon-100: oklch(0.945 0.011 90);
@@ -37,7 +33,6 @@
   --pantry-sage-750: oklch(0.37 0.03 143);
   --pantry-sage-800: oklch(0.335 0.027 143);
 
-  /* Sage lightness and hue, with 30% of its chroma. */
   --pantry-sage-muted-50: oklch(0.977 0.002 147);
   --pantry-sage-muted-100: oklch(0.94 0.004 147);
   --pantry-sage-muted-150: oklch(0.904 0.005 147);

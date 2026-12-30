@@ -6,12 +6,6 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { resolveActiveConnectorActorAtPlacement } from "./actor-router";
 
-/**
- * One card in the Organisation's operations channel, through its Slack
- * Connector. The Connector keeps one receipt for each delivery id, so a
- * repeated card answers with the first message. Device alerts and bake
- * proposals post this way; no agent turn takes part.
- */
 export type OperationsCard = Readonly<{
   deliveryId: string;
   bindingId: string;
@@ -19,25 +13,16 @@ export type OperationsCard = Readonly<{
   caseRevision: number;
   text: string;
   idempotencyKey: string;
-  /** The trace name of a card that did not go out, for example `devices.alert`. */
   trace: string;
-  /** A reply in this message's thread, in place of a channel message. */
   threadTs?: string;
 }>;
 
-/**
- * What one card came to. `retry` is a refusal that can pass later, such as a
- * Slack that did not answer. `refused` is final for this delivery id: Slack
- * refused it, for example because the app is not in the channel. The
- * Connector keeps that refusal, so a later try needs a new delivery id.
- */
 export type OperationsCardResult =
   | Readonly<{ kind: "sent"; ts: string }>
   | Readonly<{ kind: "retry"; reason: string; retryAt: number }>
   | Readonly<{ kind: "refused"; reason: string }>
   | Readonly<{ kind: "unavailable"; code: string }>;
 
-/** The Slack message ts of the card, or null when it did not go out. */
 export async function deliverOperationsCard(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -56,7 +41,6 @@ export async function deliverOperationsCard(
   return null;
 }
 
-/** Posts one card and says what it came to, with Slack's reason. */
 export async function sendOperationsCard(
   env: Env,
   scope: OrganisationExecutionScope,

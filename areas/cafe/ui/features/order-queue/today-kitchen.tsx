@@ -12,18 +12,6 @@ import { useLateAfter } from "./late-after";
 import { orderTime } from "./order-times";
 import { readOrderQueue } from "./requests";
 
-/**
- * The "Kitchen orders" tile of the strip of Today: the open pickups of the
- * order queue as one number, and one dot for each order. Red is an order that
- * is late by the rule of this device (`useLateAfter`), amber is an order that
- * staff still make, and green is an order that waits for its buyer. With a
- * late order the tile is red, and its number is the late orders: a buyer
- * waits now. The tile opens the order queue, where the person moves an order.
- *
- * The tile reads the queue again each 20 seconds while the page is on screen.
- * It keeps no socket: the order queue page is the live view.
- */
-
 const REFRESH_MS = 20_000;
 
 const MESSAGES = defineMessages({
@@ -35,7 +23,6 @@ const MESSAGES = defineMessages({
     failed: "Could not be read",
     none: "No open order",
     allLate: "No other open order",
-    /** The other dots, when the number of the tile is the late orders. */
     parts: (making: number, ready: number) =>
       [
         ...(making > 0 ? [`${making} to make`] : []),
@@ -58,7 +45,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The dots come in this order: the late orders first. */
 const MARK_ORDER: readonly StateTone[] = ["bad", "warn", "ok"];
 
 function orderMark(
@@ -96,8 +82,6 @@ export default function TodayKitchen(
         <StateDots marks={[]} empty={6} />
       </GlanceTile>
     );
-  // Old orders keep the state of their time: the page does not know if the
-  // kitchen made them since.
   const at = loaded.oldSince ?? now;
   const marks = loaded.value
     .map((entry) => orderMark(entry, at, lateAfter.ms))

@@ -25,13 +25,6 @@ import "@kiji-kinetics/surface-portal/ui/styles.css";
 import "@kiji-kinetics/surface-portal/ui/features/chat/styles.css";
 import "./agent-components-preview.css";
 
-/**
- * The voice dialog, its Shop Mac view, its access prompt, the composer's
- * edge and the page's voice button, with no microphone and no Platform. `status` picks the session's
- * state, `work=1` adds agent work, and `cycle=1` steps through a spoken
- * command. `macs` picks the manager's list and `member=1` a refused list.
- * `window.__voiceMacs` changes the list while the dialog is open.
- */
 const query = new URLSearchParams(window.location.search);
 const organisationId = "organisation_preview";
 const now = Date.now();
@@ -99,7 +92,6 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-// The Portal sends a change only with a session's CSRF cookie, so the preview sets one.
 document.cookie = "pantry_csrf=preview; path=/";
 
 const realFetch = window.fetch.bind(window);
@@ -149,7 +141,6 @@ window.fetch = async (input, init) => {
   );
 };
 
-/** The dialog needs the session's state and calls. A real one opens the microphone. */
 function previewSession(): Readonly<{
   session: VoiceSession;
   set: (next: VoiceStatus) => void;
@@ -174,7 +165,6 @@ function previewSession(): Readonly<{
     macLanguageLimit: () => null,
     hostChoice: "shop_mac",
     chooseHost: () => undefined,
-    // A voice in syllables, louder and quieter about four times a second.
     level: () => {
       const seconds = performance.now() / 1000;
       return Math.max(
@@ -206,7 +196,6 @@ function previewSession(): Readonly<{
 
 const { session, set: setStatus } = previewSession();
 
-/** A spoken command: the wake phrase, the command, its text, then the agent's turn. */
 const CYCLE: readonly Readonly<{
   status: VoiceStatus;
   working: boolean;
@@ -233,7 +222,6 @@ function useCycle(): boolean {
     : query.get("work") === "1";
 }
 
-/** `role=member` reads no change action on the capability, so the prompt explains. */
 const access: Pick<AccessRouteTransport, "read" | "mutate"> = {
   read: async () => ({
     ok: true,

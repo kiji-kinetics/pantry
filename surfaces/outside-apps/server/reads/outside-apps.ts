@@ -30,10 +30,6 @@ import {
 
 const CONNECTIONS = 100;
 
-/**
- * What Settings › Connected apps shows. `reads` gives the names of what an app
- * read, so it holds each read that may leave Pantry.
- */
 export function defineOutsideAppsRead(
   reads: readonly Pick<Read, "id" | "title" | "mayLeave">[],
 ) {
@@ -58,7 +54,6 @@ export function defineOutsideAppsRead(
     subject: () => ({ type: "outside_apps", id: null }),
     view: Type.Object({
       allowed: Type.Boolean(),
-      /** The person may allow outside apps and end each connection. */
       mayManage: Type.Boolean(),
       address: writtenText("pantry", 300),
       ...boundedList(
@@ -131,7 +126,6 @@ export function defineOutsideAppsRead(
                   ? []
                   : [{ ...title, lastUsedAt: isoTime(at) }];
               }),
-              // The list has a place for each read that may leave Pantry.
               more: false,
             };
           }),

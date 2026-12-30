@@ -17,10 +17,6 @@ import {
   sha256Hex,
 } from "@kiji-kinetics/std";
 
-/**
- * A Google step-up proves a fresh sign-in for this long: an approval needs a
- * session signed in within it, and a step-up challenge lasts at most this.
- */
 export const APPROVAL_STEP_UP_MAX_AGE_MS = 10 * 60 * 1000;
 
 declare const approvalProofDigestBrand: unique symbol;
@@ -68,12 +64,6 @@ export type ApprovalEvidence = {
         readonly challenge: ApprovalActionBinding;
       }
     | {
-        /**
-         * A click on Approve in a Slack card by an owner or admin whose
-         * Slack user has a verified link to their Pantry user. It proves
-         * less than a step-up, so the ledger refuses it for an action that
-         * moves money (`SLACK_APPROVABLE_ACTION_KINDS`).
-         */
         readonly kind: "slack_verified_link";
         readonly integrationAccountId: string;
         readonly workspaceId: string;
@@ -93,7 +83,6 @@ export type MerchantActionRejectionEvidence = {
         readonly authenticatedAt: number;
       }
     | {
-        /** A click on Decline in a Slack card, as `slack_verified_link` above. */
         readonly kind: "slack_verified_link";
         readonly integrationAccountId: string;
         readonly workspaceId: string;
@@ -490,7 +479,6 @@ function invalidApprovalEvidence(): Result<never, ApprovalEvidenceError> {
   return { ok: false, error: { code: "approval_evidence_invalid" } };
 }
 
-/** Whether a value has the form of the nonce of a commerce action. */
 export function isCommerceActionNonce(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
     value,

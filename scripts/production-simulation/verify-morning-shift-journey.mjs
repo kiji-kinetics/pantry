@@ -68,7 +68,6 @@ function drive(host, until = HORIZON_US) {
   });
 }
 
-/** Packed financiers of each flavour, read from the packing task's load. */
 function packedByFlavour(run) {
   const packed = {};
   for (const flavour of FINANCIER_FLAVOURS) packed[flavour] = 0;
@@ -96,12 +95,10 @@ function findTask(run, taskId) {
   throw new Error(`Missing task ${taskId}`);
 }
 
-// The operator rejects the coffee financier tray at bake inspection.
 const REJECTED_TRAY = "load-coffee-a#0/inspect-bake";
 
 function inspectionOutcomeFor(pending, timing) {
   if (pending.task === REJECTED_TRAY) return "reject";
-  // Explicit disposition for any missed tea extraction deadline.
   if (pending.task.endsWith("/inspect-strained-tea") && timing.kind === "late")
     return "reject";
   return "accept";
@@ -196,9 +193,6 @@ function totalMassMg(run) {
   return mass;
 }
 
-// Every customer drink order: the workflow, and the destination that counts
-// one served drink. A rejected tea reports to its rejected destination, so it
-// counts as not served.
 const ORDER_SERVINGS = {
   "sesame-drink": "drinks-served",
   "ginger-milk-tea-batch": "servings",
@@ -255,7 +249,6 @@ function summarizeRun(name, input, run, view, inspections) {
   const orders = drinkOrders(run);
   const sesame = orders.filter((order) => order.drink === "sesame-drink");
 
-  // Resource occupancy from resourceHistory.
   const occupancy = {};
   if (view.resourceHistory.kind === "available") {
     for (const res of view.resourceHistory.resources) {
@@ -341,7 +334,6 @@ function summarizeRun(name, input, run, view, inspections) {
   };
 }
 
-// 1. The previous afternoon's mise en place, run on the same engine.
 const afternoonScenario = value(await compileAfternoonPrep({ piesPerType: 6 }));
 value(await E.admitScenario(afternoonScenario));
 save("afternoon-prep-scenario.json", afternoonScenario);
@@ -352,7 +344,6 @@ assert.equal(afternoon.run.status.kind, "completed");
 save("afternoon-prep.json", await afternoonHost.handle({ kind: "save" }));
 await afternoonHost.handle({ kind: "dispose" });
 
-// 2. Baseline scenario compilation & admission: the optimised shift.
 const baselineInput = morningShiftRecipeInput();
 const baselineScenario = value(await compileBakeryShift(baselineInput, cell));
 value(await E.admitScenario(baselineScenario));
@@ -362,8 +353,6 @@ save("baseline-recipe.json", {
 });
 save("baseline-scenario.json", baselineScenario);
 
-// The morning's opening stock is exactly what the afternoon left in the
-// refrigerator, and each lot is inside its hold at the end of the shift.
 const decoctionLots = gingerDecoctions().map((decoction) => ({
   product: decoction.product,
   quantityMg: decoctionMass(decoction) * 2,
@@ -411,7 +400,6 @@ save("mise-en-place-provenance.json", {
   lots: provenance,
 });
 
-// 3. Uninterrupted baseline control run
 console.log("Running baseline control shift...");
 const controlHost = await open(baselineScenario, null, "baseline-control");
 const control = await finishShift(controlHost, await drive(controlHost), true);
@@ -422,15 +410,12 @@ const baselineSummary = summarizeRun(
   control.view,
   control.inspections,
 );
-// Four flavours, one 8-cavity tray each. The coffee tray is rejected and
-// one hazelnut financier is the crumb sample.
 const EXPECTED_FINANCIERS = {
   hazelnut: 7,
   coffee: 0,
   matcha: 8,
   "black-sesame": 8,
 };
-// Six 12 cm pies of each type; each bakes from 455 g to 430 g.
 const EXPECTED_PIES = {
   "steak-and-pepper": 6,
   "beef-and-carotte": 6,
@@ -454,8 +439,6 @@ assertShopProducts(baselineSummary);
 assert.equal(baselineSummary.outputs.sampledFinanciers, 1);
 assert.equal(baselineSummary.outputs.espressoServedMassMg, 72_000);
 assert.equal(baselineSummary.outputs.pourOverServedMassMg, 620_000);
-// Every customer drink is served within 900 s of its order, and every tea
-// is strained on time, so none is discarded.
 assert.equal(baselineSummary.drinkOrders.orders, 18);
 assert.equal(
   baselineSummary.drinkOrders.lateOrders,
@@ -463,7 +446,6 @@ assert.equal(
   `Late drink orders: ${JSON.stringify(baselineSummary.drinkOrders.details.filter((order) => order.late))}`,
 );
 assert.equal(baselineSummary.outputs.teaServingsRejected, 0);
-// The sesame drinks pour the day-before concentrate.
 const firstDose = control.run.lots.find(
   (entry) => entry.id === "sesame-orders#0/dose",
 );
@@ -474,8 +456,6 @@ assert.ok(
 save("baseline-control.json", await controlHost.handle({ kind: "save" }));
 await controlHost.handle({ kind: "dispose" });
 
-// 4. Interrupted native cold-carrier transfer of the first financier tray,
-// saved and reopened in a fresh session (E5).
 console.log("Running interrupted native cold-carrier transfer journey...");
 const TRANSFER = "load-hazelnut-a#0/transfer-cold-carrier";
 const interruptedHost = await open(baselineScenario, null, "interrupted");
@@ -502,8 +482,6 @@ assert.equal(
   "executing",
   `Expected ${TRANSFER} to be executing at the interruption point`,
 );
-// The cooling grid is in the robot's custody, the arm stays allocated and
-// none of the tray's financiers is packed before the transfer ends.
 const grid = midFlight.run.carriers.find(
   (entry) =>
     entry.custody.kind === "transport" && entry.custody.task === TRANSFER,
@@ -545,7 +523,6 @@ assert.equal(savedInterrupted.kind, "saved");
 save("interrupted-transfer.json", savedInterrupted);
 await interruptedHost.handle({ kind: "dispose" });
 
-// Reopen in a fresh Wasm worker session and complete the shift
 const restoredHost = await open(baselineScenario, savedInterrupted, "restored");
 const restoredResult = await finishShift(
   restoredHost,
@@ -586,7 +563,6 @@ assert.ok(
 );
 await restoredHost.handle({ kind: "dispose" });
 
-// 5. Ablations (E4): each removes one lever of the optimised shift.
 const variantSpecs = [
   {
     id: "without-day-before-prep",

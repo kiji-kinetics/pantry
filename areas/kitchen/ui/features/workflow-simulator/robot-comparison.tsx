@@ -148,7 +148,6 @@ function comparisonText(): (typeof COMPARISON_TEXT)["en"] {
 
 type Item = Readonly<{ value: string; label: string }>;
 
-/** The workcell, task and case items, in the Portal's language. */
 function comparisonItems(): Readonly<{
   workcells: readonly Item[];
   tasks: readonly Item[];
@@ -208,10 +207,6 @@ type Props = Readonly<{
   active: boolean;
 }>;
 
-/**
- * Each transfer runs on a new persistent cell, as the first transfer of a
- * production run does (Refactor 16, step 5), in the page's engine worker.
- */
 export class RobotComparison extends React.Component<Props, State> {
   state: State = {
     massKg: "1",

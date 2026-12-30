@@ -32,17 +32,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * The Portal shows supplier payout figures only to a person whom a payout
- * read grant admits.
- *
- * A café owner opens the Suppliers page before anyone has allowed payout
- * reads: the payout list, the payout and its audit are refused. The owner
- * turns payout reads on and grants them to the Owner role on the Access
- * page, and then sees the outstanding flour payout. A viewer of the same
- * Organisation still gets the refusal and no figure. When the owner takes
- * the grant away, the owner's next read is refused too.
- */
 it(
   "shows supplier payouts in the Portal only to a person whom a payout read grant admits",
   { timeout: 120_000 },
@@ -75,11 +64,9 @@ async function portalPayoutReadJourney(test: TestContext): Promise<void> {
   );
   await seedOutstandingPayout(organisationId, MERCHANT_ID);
 
-  // 1. Nobody has allowed payout reads: the owner sees no figure.
   const before = await readPayouts(organisationId, owner.session);
   await expectRefused(before);
 
-  // 2. The owner allows payout reads for the Owner role on the Access page.
   await enableCapability(
     organisationId,
     owner.session,
@@ -108,8 +95,6 @@ async function portalPayoutReadJourney(test: TestContext): Promise<void> {
       },
     ],
   });
-  // The timeline finds the same payout in its month, and a longer window is
-  // refused.
   const base = `https://localhost/v1/control/organisations/${organisationId}/commerce/supplier-payouts`;
   const now = Date.now();
   const month = await exports.default.fetch(
@@ -146,11 +131,9 @@ async function portalPayoutReadJourney(test: TestContext): Promise<void> {
     supplierPayout: { recipientAmountMinor: AMOUNT_MINOR },
   });
 
-  // 3. A viewer of the same Organisation holds no grant: still refused.
   const viewerReads = await readPayouts(organisationId, viewer.session);
   await expectRefused(viewerReads);
 
-  // 4. The owner takes the grant away: the owner's next read is refused.
   await revokeGrant(
     organisationId,
     owner.session,
@@ -170,7 +153,6 @@ async function portalPayoutReadJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** The three payout reads of the Suppliers page and its audit download. */
 async function readPayouts(
   organisationId: OrganisationId,
   session: IssuedControlSession,
@@ -190,7 +172,6 @@ async function readPayouts(
   };
 }
 
-/** Each read is refused, and no answer names the supplier or the amount. */
 async function expectRefused(reads: Reads): Promise<void> {
   for (const response of [
     reads.list,
@@ -206,7 +187,6 @@ async function expectRefused(reads: Reads): Promise<void> {
   }
 }
 
-/** The Owner role as the Access page's grant dialog offers it. */
 async function ownerRoleSubject(
   organisationId: OrganisationId,
   session: IssuedControlSession,

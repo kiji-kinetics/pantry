@@ -60,7 +60,6 @@ type CafeMenuEntryName = Readonly<{
   displayName: string;
 }>;
 
-/** Plan 108: a changed or new option price; `before` is null for a new option. */
 type CafeOptionPriceChangeDetails = Readonly<{
   group: string;
   option: string;
@@ -68,7 +67,6 @@ type CafeOptionPriceChangeDetails = Readonly<{
   after: Readonly<{ amountMinor: number; currency: string }>;
 }>;
 
-/** What the approval card shows of the menu that the approval signs. */
 type CafeMenuDetails = Readonly<{
   menuId: string;
   name: string;
@@ -153,7 +151,6 @@ export type CommerceActionDetails =
         readonly amountMinor: number;
       }[];
       readonly shippingMinor: number;
-      /** KOMOJU's refund id: the approval records a refund made there. */
       readonly providerRefundReference: string | null;
     }
   | {
@@ -194,7 +191,6 @@ export type CommerceActionDetails =
       readonly entryNames: readonly CafeMenuEntryName[];
       readonly addedEntryIds: readonly string[];
       readonly removedNames: readonly string[];
-      /** Plan 108: the names of the option groups that change with the menu. */
       readonly changedOptionGroups: readonly string[];
       readonly priceChanges: readonly CafeOptionPriceChangeDetails[];
     };
@@ -220,7 +216,6 @@ type CommerceCancellationExecution =
       readonly refundCurrency: string;
     }>
   | Readonly<{
-      /** A counter sale: the way the money goes back, and how much. */
       readonly kind: "commerce_counter_sale";
       readonly merchantRevision: number;
       readonly paymentId: string;
@@ -282,11 +277,6 @@ export function parseCommerceActionRecordResponse(
   };
 }
 
-/** A pending reconciliation keeps the same indeterminate action and can be checked again. */
-/**
- * The Slack notice that an action's read or run answers with. An answer with
- * no notice, such as a rejection, knows of none.
- */
 export function parseCommerceActionSlackNotice(
   raw: unknown,
 ): CommerceActionSlackNotice {
@@ -892,7 +882,6 @@ function parseCommerceCancellationExecution(
         !isPositiveInteger(raw.fulfillmentRevision) ||
         refundWay === undefined ||
         typeof refundAmountMinor !== "number" ||
-        // The amount is zero only when no money goes back.
         (refundWay === "none"
           ? refundAmountMinor !== 0
           : !isPositiveInteger(refundAmountMinor)) ||

@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { requireOrganisationBootstrap } from "./organisation-execution-fixture";
@@ -187,7 +186,6 @@ function policyBoundaryTest(): void {
   expect(
     parseMailboxIngressPolicyPublishRequest(enabledPublishRequest()).ok,
   ).toBe(true);
-  // The Portal's Turn on names no limits; the mailbox takes the defaults.
   expect(parseMailboxIngressPolicyPublishRequest({ kind: "enabled" }).ok).toBe(
     true,
   );

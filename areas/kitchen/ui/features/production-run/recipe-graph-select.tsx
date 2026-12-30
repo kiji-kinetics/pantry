@@ -1,10 +1,6 @@
 import React from "react";
 import { Select } from "@kiji-kinetics/ui/select";
 
-// The dropdowns of the recipe workflow graph. Each one renders its items as
-// its options, so the trigger label and the list cannot drift. It lives
-// beside recipe-workflow-graph.tsx, which may not grow (pnpm lint:file-size).
-
 export type GraphChoice = Readonly<{
   value: string;
   label: string;
@@ -38,7 +34,6 @@ export function GraphSelect({
   );
 }
 
-/** A choice whose label is its value, such as a lot, a place or a program. */
 export function graphChoice(value: string): GraphChoice {
   return { value, label: value };
 }

@@ -44,7 +44,6 @@ function stepFacts(document: BakeryWorkflowDocument) {
   return { steps, arrows };
 }
 
-/** Plan 84: the recipe as the Workflow page shows it, after the same boundary as a page read. */
 export function readRecipeWorkflowForEmbeddedHarness(
   context: KitchenToolContext,
   request: RecipeWorkflowReadRequest,

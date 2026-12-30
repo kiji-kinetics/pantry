@@ -1,10 +1,6 @@
-// The bank account that each payment provider pays into (Plan 110, Gemini
-// fix): a sub-account of 普通預金, for a shop with two or more bank
-// accounts. Books owns `books_payout_bank`.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-/** The bank account of each provider that has one, by the provider. */
 export async function readPayoutBanks(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -18,10 +14,6 @@ export async function readPayoutBanks(
   return new Map(rows.results.map((row) => [row.provider, row.subAccountCode]));
 }
 
-/**
- * Sets or clears the bank account of a provider. The same account again
- * writes nothing; the answer says whether it changed.
- */
 export async function writePayoutBank(
   db: OrganisationDatabase,
   input: Readonly<{

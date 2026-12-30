@@ -1,5 +1,3 @@
-// Run two different arms through the scheduler, save/restore, and reject a
-// conflicting cell edit. Evidence includes the accepted requests and recordings.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

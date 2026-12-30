@@ -28,38 +28,25 @@ import { RuleSource, useBooksYear, yearStateWords } from "./year-sheet";
 
 const CLOSE = "close";
 
-/** The sheets that an item of a check can show. */
 export type YearSheetTarget = "journal" | "assets" | "close";
 
-/**
- * The close of the business year, on the Close sheet under the close of the
- * month: the items of its checks, and **Close the year…** when each item
- * passes. The question is a dialog with the two figures that the close
- * proves, because a closed year never opens again.
- */
 export function YearClose(
   props: Readonly<{
     organisationId: string;
     view: SetUpBooks;
     month: string;
-    /** Whether the controls that write show (not in the demo). */
     live: boolean;
-    /** Counts the changes of the books, from the room and from this page. */
     changes: number;
-    /** The year closed: the workbook reads the books again. */
     onClosed: () => void;
-    /** Shows another sheet, in a month of the year when the item names one. */
     show: (sheet: YearSheetTarget, month?: string) => void;
   }>,
 ): React.ReactNode {
   const { organisationId, view } = props;
   const { messages, text, year, read } = useBooksYear(props);
-  /** The keys of the items that the person accepts. */
   const [accepted, setAccepted] = React.useState<ReadonlySet<string>>(
     () => new Set(),
   );
   const [asking, setAsking] = React.useState(false);
-  /** The answer of the close, until the read shows the closed year. */
   const [closed, setClosed] = React.useState<BooksYearView | null>(null);
   const write = useMutation((request: BooksYearCloseRequest, key: string) =>
     closeBooksYear(organisationId, year, request, key),
@@ -75,7 +62,6 @@ export function YearClose(
       : read.read.kind === "ready"
         ? read.read.value
         : null;
-  // An item of an asset shows the name of the asset.
   const namesAssets =
     shown?.checks.some((item) => item.check === "write_off_unposted") ?? false;
   const assets = useLatestRead(
@@ -88,7 +74,6 @@ export function YearClose(
     ),
   );
 
-  // The close of the month above shows the wait of the page.
   if (shown === null)
     return read.read.kind === "failed" ? (
       <p className="error-text" role="alert">
@@ -106,8 +91,6 @@ export function YearClose(
   const yearEnd = ledgerLastDay(shown.year.lastMonth);
   const assetNames = assets.read.kind === "ready" ? assets.read.value : [];
   const nameOf = (item: BooksYearCheckItem): string => {
-    // The item of a director's pay is a month of the year, with the
-    // director when the books name one.
     if (item.check === "director_pay") {
       const director = item.key.slice(8);
       const month = monthWords(item.key.slice(0, 7));
@@ -126,8 +109,6 @@ export function YearClose(
       : item.check === "write_off_unposted" || item.check === "asset_limits"
         ? { sheet: "assets" }
         : null;
-  // A year in progress has an item for each month to come: one row names
-  // them all, from the first one to close.
   const openMonths = checks
     .filter((item) => item.check === "months_open")
     .map((item) => item.key)
@@ -140,7 +121,6 @@ export function YearClose(
     shown.year.ended &&
     open.length === checks.length &&
     open.every((item) => accepted.has(booksYearCheckKey(item)));
-  // What is left: the months to close count as one, like their row.
   const left =
     (openMonths.length > 0 ? 1 : 0) +
     checks.filter(
@@ -158,7 +138,6 @@ export function YearClose(
           .filter((key) => accepted.has(key)),
       })
       .then((outcome) => {
-        // The books changed since the read: show them again.
         if (
           outcome.kind === "failed" &&
           controlRefusalCode(outcome.error) === "close_proof_mismatch"

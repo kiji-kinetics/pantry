@@ -13,12 +13,6 @@ import type {
   TerminalOperationsReadback,
   TerminalOperationsRequest,
 } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
-/**
- * Read every card-present counter for one organisation.
- *
- * Locations with no active assignment do not appear: an unpaired counter is not
- * a terminal in a bad state, it is a location that does not sell this way.
- */
 export async function readTerminalOperations(
   input: TerminalOperationsRequest,
 ): Promise<TerminalOperationsReadback> {
@@ -51,7 +45,6 @@ export async function readTerminalOperations(
   };
 }
 
-/** One counter: its assignment, its Square connection and its payment link. */
 export async function readTerminalCounter(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -77,7 +70,6 @@ export async function readTerminalCounter(
 
   return {
     pantryLocationId: assignment.pantryLocationId,
-    // A retired assignment has no binding.
     blockedReason: binding.ok ? null : "assignment_retired",
     assignment: described,
     credentialHealth: authority.credentialHealth,

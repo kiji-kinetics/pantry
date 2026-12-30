@@ -59,10 +59,6 @@ import { failOrphanedSessionTurnStreams } from "./replay";
 import { CODE_MODE_LEASE_REBIND_RETRY_MS } from "./support";
 import { KNOWN_ZERO_MODEL_USAGE } from "./transient-turns";
 
-/**
- * What a Session termination ends by itself: the quarantine, and the open
- * billing of its turns.
- */
 const BLOCKERS_THAT_TERMINATION_ENDS: ReadonlySet<SessionCutoverBlocker> =
   new Set(["quarantined_lifecycle", "pending_effects", "dispatching_effects"]);
 
@@ -71,9 +67,6 @@ const INTERRUPTED_CALL_NOTE =
 const INTERRUPTED_TURN_NOTE =
   "The turn stopped before it finished, so Sous Chef did not complete this request.";
 
-/**
- * Recovery of interrupted harness turns and of checkpoint publication and finalization.
- */
 export class SessionTurnRecovery {
   constructor(
     private readonly shared: SessionShared,
@@ -86,17 +79,6 @@ export class SessionTurnRecovery {
     discardHarnessTurnContinuation(this.shared.ctx.storage.sql);
   }
 
-  /**
-   * Ends a turn that a process loss interrupted and that Pi cannot resume
-   * (Refactor 15, refactor 3). The turn ends as a failed turn, as a Stop
-   * does, so the Session sleeps and takes the thread's next message. Its
-   * history ends on a stop notice, its run budget settles with the tokens
-   * that Pi recorded, and its stream fails as `session_interrupted`, so the
-   * surface runs the message again as a new turn. An effect that the turn
-   * may have caused keeps its own record: a Code Mode settlement or a
-   * commerce action reconciles on its own path. Only a turn that cannot end
-   * this way quarantines the Session.
-   */
   async endOrQuarantineInterruptedTurn(): Promise<void> {
     if (await this.endInterruptedTurn()) return;
     this.shared.ctx.storage.transactionSync(
@@ -105,13 +87,6 @@ export class SessionTurnRecovery {
     await this.endInterruptedTurnQuarantine();
   }
 
-  /**
-   * Ends the quarantine of an interrupted turn that could not end as a failed
-   * turn, or of a refused Code Mode settlement. The Session ends as failed,
-   * so its Case may end the assignment. A Session that holds an
-   * indeterminate effect, or any work other than the billing of its turns,
-   * stays quarantined: the effect may have happened, and a person decides it.
-   */
   async endInterruptedTurnQuarantine(): Promise<void> {
     const sql = this.shared.ctx.storage.sql;
     const row = sql
@@ -146,8 +121,6 @@ export class SessionTurnRecovery {
         `quarantine:${lifecycle.state.reason}:${lifecycle.state.recovery.kind}`,
       );
     const now = Date.now();
-    // A refused Code Mode settlement settles from the owners' records first;
-    // one that no record decides stays and keeps the quarantine.
     await reconcileQuarantinedCodeModeSettlements({
       env: this.shared.env,
       storage: this.shared.ctx.storage,
@@ -261,11 +234,6 @@ export class SessionTurnRecovery {
     return true;
   }
 
-  /**
-   * The history of an ended turn ends on an answer: each tool call that has
-   * no result gets a failed result, and a stop notice follows them, as the
-   * next turn reads only a history that ends on an answer.
-   */
   private async closeInterruptedHistory(
     lease: HarnessTurnLease,
     model: string,
@@ -343,8 +311,6 @@ export class SessionTurnRecovery {
     const authorized =
       execution !== null &&
       (await execution.isRecoveryAuthorized(pending.lease));
-    // The owners of an unfinished Code Mode reservation confirm the lease of
-    // the next runtime generation before the resume commits that generation.
     const rebind = authorized
       ? await rebindPiRecoveryCodeModeLease({
           env: this.shared.env,
@@ -368,8 +334,6 @@ export class SessionTurnRecovery {
         this.shared.ctx.storage,
         Date.now() + CODE_MODE_LEASE_REBIND_RETRY_MS,
       );
-    // No owner will hold the reservation again, so the script can neither
-    // continue nor settle. The turn ends, and the operator can send a new one.
     if (rebind.kind === "refused") await this.endUnresumableTurn();
     if (resumed === null) return;
     const work = this.resumeHarnessTurn(resumed);
@@ -379,10 +343,6 @@ export class SessionTurnRecovery {
     );
   }
 
-  /**
-   * Ends the turn of a recovery that cannot resume, as an interruption does.
-   * A failure here leaves the recovery as it was, and the next alarm repeats it.
-   */
   private async endUnresumableTurn(): Promise<void> {
     const row = this.shared.ctx.storage.sql
       .exec<{ organisation_id: string }>(
@@ -442,7 +402,6 @@ export class SessionTurnRecovery {
       if (!history.ok) throw new Error(history.error.code);
       const materialized = materializedHarnessHistory(history.value);
       if (!materialized.ok) throw new Error(materialized.error.code);
-      // Pi restores its own usage; this attempt starts from none.
       const priorUsage = { ...KNOWN_ZERO_MODEL_USAGE };
       const result =
         await this.harnessTurns.runAndCheckpointCanonicalEmbeddedHarnessTextTurn(
@@ -496,10 +455,6 @@ export class SessionTurnRecovery {
     }
   }
 
-  /**
-   * Finish what an interrupted turn left: the completion of a turn whose
-   * checkpoint is accepted, or the archive write of a completed turn.
-   */
   async resumeAcceptedCheckpointFinalization(): Promise<void> {
     const pending = readAcceptedCheckpointFinalization(
       this.shared.ctx.storage.sql,
@@ -509,7 +464,6 @@ export class SessionTurnRecovery {
       await this.resumeCheckpointPublication();
       return;
     }
-    // The foreground turn owns completion until its execution settles.
     if (this.shared.canonicalTurn !== null) {
       await this.checkpoints.scheduleCheckpointFinalization();
       return;
@@ -560,7 +514,6 @@ export class SessionTurnRecovery {
   }
 }
 
-/** The tool calls of the turn whose results the history does not hold. */
 function pendingToolCalls(
   sql: SqlStorage,
   lease: HarnessTurnLease,

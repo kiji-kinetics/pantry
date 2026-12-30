@@ -1,16 +1,4 @@
 async (page) => {
-  // A price that the chat agent proposes shows as a card in the chat, with
-  // one Approve and apply button (the owner, 2026-11-07: "the approval
-  // prompts should either be in the LLM chat, 1 click to confirm"). The chat
-  // preview (?scenario=commerce-action) answers the action's read, approval
-  // and apply as the Worker does; pi-menu-board-price.test.ts proves those
-  // routes and the before-and-after record.
-  //
-  // Part 2 checks the step-up sign-in in a small window (&stepup=1).
-  //
-  // Run: start `vite --port 3191` in apps/portal, then
-  //   playwright_cli.sh -s=price-card open http://127.0.0.1:3191/chat-preview.html?scenario=commerce-action&conversation=conv_00000000-0000-0000-0000-000000000001
-  //   playwright_cli.sh -s=price-card run-code --filename=scripts/plan-40b/browser-chat-price-card.js
   const PREVIEW = "http://127.0.0.1:3191/chat-preview.html?scenario=commerce-action&conversation=conv_00000000-0000-0000-0000-000000000001";
   const checks = [];
   const check = (name, passed, detail) => {
@@ -40,9 +28,6 @@ async (page) => {
   check("no decision button stays after the change is live", (await card.getByRole("button").count()) === 0);
   await page.screenshot({ path: "output/playwright/plan-40b-price-card/02-applied.png" });
 
-  // 2. The step-up sign-in opens in a small window, and the chat page
-  // stays. Google is out of reach here, so the window opens the return page
-  // at once, as Google sends it there after the sign-in.
   await page.goto(`${PREVIEW}&stepup=1`);
   await page.locator("a[href$='/chat']").first().click();
   const again = page.getByRole("region", { name: "Change a menu price" });

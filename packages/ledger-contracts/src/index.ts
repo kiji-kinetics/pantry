@@ -1,5 +1,3 @@
-// The public names of the package. Each one has an importer;
-// `pnpm lint:entry-exports` keeps this list to them.
 export {
   ledgerCodeSchema,
   ledgerDateSchema,
@@ -42,6 +40,9 @@ export {
   ledgerDraftSchema,
   type LedgerDraft,
   parseLedgerDraft,
+  type WaitingLedgerDraft,
+  type PostedLedgerDraft,
+  parsePostedLedgerDraft,
   type LedgerDraftList,
   parseLedgerDraftList,
   LEDGER_DOCUMENT_KINDS,
@@ -49,6 +50,7 @@ export {
   ledgerDocumentSchema,
   type LedgerDocument,
   parseLedgerDocument,
+  ledgerDocumentId,
   type LedgerCopyReason,
   type LedgerDocumentFound,
   type LedgerDocumentList,

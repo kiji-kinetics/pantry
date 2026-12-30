@@ -82,7 +82,6 @@ export async function mutateProjectAccess(
     execution.placement.placementCellId,
     execution.fenceToken,
   ];
-  // Self-removal can revoke management permission after the operation is accepted.
   const digest = await sha256Hex(canonicalJson({ projectId, command }));
   const replay = await readAccessOperation(
     db,

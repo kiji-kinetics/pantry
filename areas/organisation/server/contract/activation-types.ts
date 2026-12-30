@@ -1,4 +1,3 @@
-// The errors of the activation of an Organisation.
 export type OnboardingActivationError =
   | { readonly code: "organisation_placement_conflict" }
   | { readonly code: "activation_readiness_stale"; readonly detail: string }

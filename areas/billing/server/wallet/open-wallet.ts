@@ -10,7 +10,6 @@ import { trialMicro } from "../prices/charge";
 import { claimAiTrial } from "./ai-trial";
 import type { AiWallet } from "./wallet-store";
 
-/** The currency of the request `{ currency }`, or null. */
 export function parseWalletOpening(raw: unknown): AiCurrency | null {
   return isRecord(raw) &&
     Object.keys(raw).length === 1 &&
@@ -19,18 +18,11 @@ export function parseWalletOpening(raw: unknown): AiCurrency | null {
     : null;
 }
 
-/**
- * Ends the free use of Kiji AI of one shop: from now on its wallet pays. The
- * wallet starts with the trial of the person who owns the shop, if that person
- * had none in another shop. A repeat changes nothing. The currency of a wallet
- * does not change, so another currency is refused.
- */
 export async function openOrganisationAiWallet(
   input: Readonly<{
     env: Pick<Env, "DB" | "ORGANISATION">;
     scope: OrganisationExecutionScope;
     currency: AiCurrency;
-    /** The staff member, or `new_shop` for a shop that pays from its start. */
     openedBy: UserId | "new_shop";
     now: number;
   }>,
@@ -82,7 +74,6 @@ export async function openOrganisationAiWallet(
     : { ok: false, error: { code: "ai_wallet_currency_fixed" } };
 }
 
-/** The person who has owned the shop the longest: the one who made it. */
 async function readFirstOwner(
   scope: OrganisationExecutionScope,
 ): Promise<UserId | null> {

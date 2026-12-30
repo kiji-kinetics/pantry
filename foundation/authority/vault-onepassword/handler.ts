@@ -15,19 +15,6 @@ import type {
   OnePasswordResponse,
 } from "./protocol";
 
-/**
- * The 1Password store (Plan 79): one operation of the Platform against the
- * 1Password SDK. The production Worker passes the real SDK client; the E2E
- * runtime passes an in-memory client of the same shape, so this mapping is
- * the code under test in both.
- *
- * A Pantry login is a 1Password Login with the built-in `username` and
- * `password` fields and one exact-domain website for each origin. A contact
- * profile is an Identity whose values live in a "Pantry contact" section, so
- * it reads back exactly. Other categories are not listed yet.
- */
-
-/** The part of the 1Password SDK client that the store uses. */
 export type OnePasswordClient = Readonly<{
   vaults: Readonly<{
     list(): Promise<readonly OnePasswordVaultRecord[]>;
@@ -98,7 +85,6 @@ export type OnePasswordItemCreate = Readonly<{
 const LOGIN = "Login";
 const IDENTITY = "Identity";
 const CONTACT_SECTION = { id: "pantry_contact", title: "Kiji Pantry contact" };
-/** Items that Pantry writes carry this tag, so people see where they came from. */
 const PANTRY_TAG = "Kiji Pantry";
 
 export async function handleOnePasswordOperation(
@@ -177,7 +163,6 @@ function itemResponse(item: OnePasswordItem): OnePasswordResponse {
     : { ok: true, item: view };
 }
 
-/** The item as the Vault page shows it: never a password. */
 function itemView(item: OnePasswordItem): VaultItemView | null {
   const common = {
     itemId: item.id,
@@ -319,7 +304,6 @@ function loginFields(username: string, password: string): OnePasswordField[] {
 }
 
 function websites(origins: readonly string[]): OnePasswordWebsite[] {
-  // Exact domain matches the Vault's rule: fill only on these origins.
   return origins.map((origin) => ({
     url: origin,
     label: "website",
@@ -417,7 +401,6 @@ function failure(code: OnePasswordErrorCode): OnePasswordResponse {
   return { ok: false, code };
 }
 
-/** The SDK reports failures as errors with a name or a message. */
 function errorCode(error: unknown): OnePasswordErrorCode {
   const name = error instanceof Error ? error.name : "";
   const message = error instanceof Error ? error.message.toLowerCase() : "";
@@ -435,7 +418,6 @@ function errorCode(error: unknown): OnePasswordErrorCode {
   return "onepassword_unavailable";
 }
 
-/** The request body, checked on the Worker side of the binding. */
 export function parseOnePasswordRequest(
   raw: unknown,
 ): (OnePasswordOperation & Readonly<{ token: string }>) | null {

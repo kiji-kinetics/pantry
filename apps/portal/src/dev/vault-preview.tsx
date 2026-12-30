@@ -22,9 +22,6 @@ const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Vault preview is development-only.");
 
-// ?scenario=populated|empty|viewer|failing|onepassword|onepassword-down,
-// ?theme=dark. "onepassword-down" is a 1Password store that does not answer.
-// The token "ops_preview" connects; "ops_two" reaches two vaults.
 const params = new URL(window.location.href).searchParams;
 const scenario = params.get("scenario") ?? "populated";
 if (params.get("theme") === "dark") {
@@ -109,7 +106,6 @@ const SAMPLE_KEYS: readonly VaultKeyView[] = [
   },
 ];
 
-/** An in-memory Platform: revisions, generations and removal behave as the routes do. */
 function previewTransport(): VaultTransport {
   let items: VaultItemView[] =
     scenario === "populated" ||

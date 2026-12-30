@@ -59,30 +59,6 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 
-/**
- * Plan 107, Phase 4: server MuJoCo jobs of the Kitchen simulation. The job
- * program is the real one: `services/bakery-simulation/server.mjs` with the
- * native runner (`tests/simulation-container-adapters.ts`).
- *
- * 1. A viewer cannot start a job, and a schedule with no robot cell is
- *    refused. A browser reports a physics summary, and the schedule run of
- *    the agent in Slack counts its steps as reported by a browser.
- * 2. Without the grant the agent has no `kitchen_physics_verify`: it asks for
- *    `kitchen.physics.run`. With the grant it starts a job from Slack, with no
- *    open page. The job runs in more than one chunk, and a member reads its
- *    progress between two chunks. A second job is refused while it runs.
- * 3. The finished job replaces the browser's summary: the agent reads the
- *    job, and its next schedule run counts the steps as verified on the
- *    server, with the measured time. The recording of the job is stored,
- *    and an operator saves it as a saved run.
- * 4. A job from the control API is cancelled while it runs: its container is
- *    destroyed, and its reserved seconds leave the meter.
- * 5. A container that crashes makes no progress. When the lease ends, the
- *    next read expires the job, and a new job starts in its place.
- * 6. At the monthly limit a submit gets 429.
- * 7. After the grant is revoked the agent has no tool. No job Actor keeps an
- *    alarm or a stored row.
- */
 it(
   "runs server MuJoCo jobs from Slack and the control API: chunks, verified summaries, cancel, lease expiry and the monthly limit",
   { timeout: 480_000 },
@@ -100,11 +76,6 @@ const REACH =
 const AFTER_REVOKE = "Verify 40 financiers on the server once more.";
 const REACH_LAYOUT = "reach-floor";
 
-/**
- * A floor with a robot cell turned a quarter, a table, a cooling rack, an
- * oven and a storage column. `change` moves the table or the rack away
- * from the arm, or takes the robot cell away.
- */
 function reachFloor(
   layoutId: string,
   change: Readonly<{ tableZ?: number; rackX?: number; robot?: boolean }> = {},
@@ -197,7 +168,6 @@ async function submitJob(
   return jobAnswer(await send(jobsUrl, session, "POST", { target }));
 }
 
-/** Reads the job until `done` holds, and keeps each state that it saw. */
 async function follow(
   session: IssuedControlSession,
   jobId: string,
@@ -282,8 +252,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     slack.handler,
   );
 
-  // 1. A viewer cannot start a job; a schedule with no robot cell has no
-  // physics to verify.
   await setSlackActorRole("viewer");
   const viewerSubmit = await submitJob(actorSession, {
     kind: "preset",
@@ -301,7 +269,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   expect(noCell.status).toBe(422);
   expect(noCell.error).toBe("physics_no_native_cell");
 
-  // A browser reported the rack transfer of the FR10 cell: 12.5 s.
   const modelHash = parseSha256Hex(
     await workcellModelHash("fairino-fr10", "separate"),
   );
@@ -336,8 +303,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   const upload = await postPhysicsSummaries(owner, [browserSummary]);
   expect(upload.body).toEqual({ stored: 1, existing: 0 });
 
-  // 2. The operator asks in Slack. The agent has no tool for server physics
-  // and asks for the permissions.
   await postMention("Ev_SERVER_PHYSICS_ASK", ROOT_TS, ASK);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   expect(recorded.offeredByTurn[0]).not.toContain("kitchen_physics_verify");
@@ -347,7 +312,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     requestIdIn(slack.messages),
   );
   expect(allowed.status, await allowed.clone().text()).toBe(200);
-  // The continued turn runs the schedule: a browser reported each step.
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
   const before = recorded.outputs.kitchen_schedule_run?.[0];
   expect(before).toMatchObject({
@@ -361,7 +325,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     },
   });
 
-  // The agent starts the job from Slack. No page is open.
   await postMention(
     "Ev_SERVER_PHYSICS_SUBMIT",
     "1787700010.000001",
@@ -380,7 +343,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   const slackJobId = String(submitted?.receiptId);
   recorded.jobId = slackJobId;
 
-  // While it waits or runs, a second job is refused with the limit's status.
   const second = await submitJob(owner, {
     kind: "preset",
     preset: "ginger-milk-tea",
@@ -389,7 +351,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   expect(second.status).toBe(429);
   expect(second.error).toBe("simulation_job_running");
 
-  // Every member reads the progress. The job takes more than one chunk.
   const slackStates = await follow(
     actorSession,
     slackJobId,
@@ -413,8 +374,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   expect(finished?.chunks).toBeGreaterThan(2);
   expect(finished?.usedWallSeconds).toBeGreaterThan(0);
 
-  // 3. The agent reads the job, and the next schedule run counts the steps
-  // as verified on the server, with the time that MuJoCo measured.
   await postMention(
     "Ev_SERVER_PHYSICS_STATUS",
     "1787700020.000001",
@@ -444,15 +403,12 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
       verifiedSummaryKeys: [summaryKey],
     },
   });
-  // The measured transfer is longer than the 12.5 s of the browser's report.
   expect(Number(after?.completedAtSeconds)).toBeGreaterThan(
     Number(before?.completedAtSeconds),
   );
-  // A browser's report does not replace the server's summary.
   const again = await postPhysicsSummaries(owner, [browserSummary]);
   expect(again.body).toEqual({ stored: 0, existing: 1 });
 
-  // The recording of the job: its run document and each artifact by digest.
   const recording = parseKitchenSimulationJobRecordingResponse(
     (await send(`${jobsUrl}/${slackJobId}/recording`, actorSession, "GET"))
       .body,
@@ -472,8 +428,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     bundle: { backend: "headless" },
   });
 
-  // The operator saves the run of the job: the saved runs of the shop list it,
-  // and a second save finds the same run.
   const runName = "Financier 40, server run";
   const saved = await send(
     `${jobsUrl}/${slackJobId}/save`,
@@ -502,10 +456,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   );
   expect(JSON.stringify(savedRuns.body)).toContain(runName);
 
-  // 3b. The reach check of a saved floor layout (Phase 5). The operator
-  // saves a floor with a robot cell, and the agent starts the check: the
-  // engine composes the workcell of that floor, and the arm carries a tray
-  // to the oven and to the rack.
   const saveFloor = async (document: Record<string, unknown>) => {
     const answer = await saveLayout(
       { organisationId: ORGANISATION_ID },
@@ -532,14 +482,11 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     reachId,
     (job) => job.state === "completed",
   );
-  // Each carry passed: one verified summary for the oven and one for the rack.
   expect(reachStates.at(-1)).toMatchObject({
     runStatus: "completed",
     failedTask: null,
     storedSummaries: 2,
   });
-  // The recording has the scene of the composed cell: the parts stand where
-  // the floor puts them, and the column of the floor is an obstacle.
   const reachRecording = parseKitchenSimulationJobRecordingResponse(
     (await send(`${jobsUrl}/${reachId}/recording`, actorSession, "GET")).body,
   );
@@ -562,8 +509,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     ).length,
   ).toBeGreaterThan(1);
 
-  // A rack that stands out of the arm's reach: the oven carry passes, and
-  // the job names the carry that failed.
   await saveFloor(reachFloor("reach-floor-far-rack", { rackX: 3.6 }));
   const farJob = await submitJob(actorSession, {
     kind: "layout",
@@ -581,8 +526,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   });
   expect(farStates.at(-1)?.failedTask).toContain("rack-transfer");
 
-  // A table outside the cell: the engine refuses the workcell with its
-  // reason, and the job fails with those words.
   await saveFloor(reachFloor("reach-floor-no-table", { tableZ: -1.3 }));
   const refusedJob = await submitJob(actorSession, {
     kind: "layout",
@@ -600,7 +543,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   });
   expect(refusedStates.at(-1)?.errorDetail).toContain("table");
 
-  // A floor with no robot cell starts no job; an unknown floor is not found.
   await saveFloor(reachFloor("reach-floor-no-robot", { robot: false }));
   const noRobot = await submitJob(actorSession, {
     kind: "layout",
@@ -615,7 +557,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   });
   expect(noFloor.status).toBe(404);
 
-  // 4. A job from the control API is cancelled while it runs.
   const apiJob = await submitJob(actorSession, {
     kind: "preset",
     preset: "financier",
@@ -642,7 +583,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   );
   expect(cancelAgain.status).toBe(409);
 
-  // 5. A container crashes after a stored chunk. The job makes no progress.
   const lostJob = await submitJob(owner, {
     kind: "preset",
     preset: "financier",
@@ -657,14 +597,12 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   );
   const stuck = await readJob(owner, lostId);
   expect(stuck.job?.state).toBe("running");
-  // The place is taken until the lease ends.
   const blocked = await submitJob(owner, {
     kind: "preset",
     preset: "ginger-milk-tea",
     pieces: null,
   });
   expect(blocked.status).toBe(429);
-  // 120 s pass with no stored chunk: the lease of the job ends.
   await fixtureDatabase()
     .prepare(
       `UPDATE kitchen_simulation_job SET lease_expires_at = ?
@@ -678,7 +616,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
     errorCode: "lease_expired",
   });
   expect(expired.quota?.reservedWallSeconds).toBe(0);
-  // The place is free: a job with another robot cell runs to its end.
   const next = await submitJob(owner, {
     kind: "preset",
     preset: "ginger-milk-tea",
@@ -692,8 +629,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   );
   expect(nextStates.at(-1)).toMatchObject({ storedSummaries: 1 });
 
-  // 6. The Platform operator sets the monthly limit of this shop to the
-  // seconds that it used: a submit gets 429.
   const listed = parseKitchenSimulationJobListResponse(
     (await send(jobsUrl, actorSession, "GET")).body,
   );
@@ -726,7 +661,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   expect(atLimit.status).toBe(429);
   expect(atLimit.error).toBe("simulation_quota_exhausted");
 
-  // 7. Without the grant the agent has no tool for server physics.
   await revokeGrant(
     ORGANISATION_ID,
     owner,
@@ -742,7 +676,6 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(8);
   expect(recorded.offeredByTurn.at(-1)).not.toContain("kitchen_physics_verify");
 
-  // No job Actor keeps an alarm or a row: an ended job costs nothing more.
   const actors = env.SIMULATION_JOB;
   for (const jobId of (listed?.jobs ?? []).map((job) => job.jobId)) {
     const stub = actors.get(actors.idFromName(containerName(jobId)));
@@ -802,7 +735,6 @@ const SCHEDULE_ARGS = {
   includeNativeCell: true,
 };
 
-/** The tool call of each turn of the journey, by its number. */
 function turnCall(
   recorded: Recorded,
 ): Readonly<{ tool: string; args: Record<string, unknown> }> | null {
@@ -851,11 +783,6 @@ function turnCall(
   }
 }
 
-/**
- * The fake model: it asks for the permissions in the first turn, then it
- * calls the tool of each turn. It only answers; the tools produce every
- * outcome.
- */
 async function replyToModel(
   recorded: Recorded,
   { request }: Parameters<HttpResponseResolver>[0],

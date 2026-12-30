@@ -1,12 +1,3 @@
-// Plan 90 Phase 3A: Square Terminal Japan multi-tender (CARD_PRESENT,
-// FELICA_ALL, QR_CODE), payment readback verification, FeliCa manual cash
-// refund accounting without calling Square Refunds API, and switching a
-// cancelled terminal prompt to cash. Phase 3B: the same tenders through the
-// Square Point of Sale app on the Register's iPad, where the app's answer is
-// only a hint until Commerce reads the order and the payment from Square.
-// The fake answers with Square's documented Payment shapes: e-money is a
-// CARD payment with card brand FELICA and electronic_money_details.
-// Set SQUARE_JAPAN_TENDERS_ARTIFACT_DIR to keep repeatable evidence.
 import type {
   CommerceAdminClient,
   CommerceCounterSaleV1,
@@ -66,7 +57,6 @@ it(
   squarePosAppHandoffJourney,
 );
 
-/** Connects the Square Japan account, links the Tokyo location and opens the counter. */
 async function openJapanCounter(square: FakeJapanSquare) {
   let clock = Date.parse(NOW);
   const backend = await startBackend({
@@ -107,7 +97,6 @@ async function squareJapanTendersJourney(): Promise<void> {
       transport: "server_terminal",
     };
 
-    // 1. Card sale (CARD_PRESENT -> CARD / VISA, providerRefundable: true -> Square refund works).
     const cardSale = await desk.sellOnTerminal("card_1", "card", binding);
     expect(square.createdPaymentTypes).toEqual(["CARD_PRESENT"]);
     expect(cardSale.sale.paymentAttempt?.lifecycle).toMatchObject({
@@ -124,7 +113,6 @@ async function squareJapanTendersJourney(): Promise<void> {
     expect(cardRefund).toMatchObject({ outcome: "applied" });
     expect(square.refundRequests).toHaveLength(1);
 
-    // 2. FeliCa sale (FELICA_ALL -> FELICA / FELICA_TRANSPORTATION, providerRefundable: false).
     const felicaSale = await desk.sellOnTerminal("felica_1", "felica", binding);
     expect(square.createdPaymentTypes).toEqual(["CARD_PRESENT", "FELICA_ALL"]);
     expect(felicaSale.sale.paymentAttempt?.lifecycle).toMatchObject({
@@ -134,7 +122,6 @@ async function squareJapanTendersJourney(): Promise<void> {
       providerRefundable: false,
     });
 
-    // Normal provider refund refuses FeliCa and makes zero calls to Square /v2/refunds.
     const refusedProviderRefund = await desk.providerRefund(
       felicaSale.order,
       felicaSale.payment,
@@ -145,7 +132,6 @@ async function squareJapanTendersJourney(): Promise<void> {
     );
     expect(square.refundRequests).toHaveLength(1);
 
-    // Manual cash refund succeeds without calling Square, and replay returns the same receipt.
     const felicaCashRefund = await desk.manualCashRefund(
       felicaSale.order,
       felicaSale.payment,
@@ -172,7 +158,6 @@ async function squareJapanTendersJourney(): Promise<void> {
       }),
     ]);
 
-    // 3. QR code sale (QR_CODE -> WALLET / PAYPAY, providerRefundable: true -> Square refund works).
     const qrSale = await desk.sellOnTerminal("qr_1", "qr_code", binding);
     expect(square.createdPaymentTypes).toEqual([
       "CARD_PRESENT",
@@ -185,8 +170,6 @@ async function squareJapanTendersJourney(): Promise<void> {
       tenderBrand: "PAYPAY",
       providerRefundable: true,
     });
-    // Square makes the refund and answers 409: the alarm finds it, and asks
-    // for no second one.
     square.conflictsAtNextRefund = true;
     const qrRefund = await desk.providerRefund(
       qrSale.order,
@@ -205,7 +188,6 @@ async function squareJapanTendersJourney(): Promise<void> {
     });
     expect(square.refundRequests).toHaveLength(2);
 
-    // 4. Cancelled terminal prompt allows switching the same basket to cash.
     square.nextCheckoutStatus = "CANCELED";
     const cancelledId = "checkout_cancelled_term";
     await desk.openMenuCheckout(cancelledId, 1);
@@ -218,7 +200,6 @@ async function squareJapanTendersJourney(): Promise<void> {
       "declined",
     );
 
-    // Re-open the same basket with no terminal and settle in cash.
     const cashFallbackId = "checkout_cash_fallback";
     await desk.openMenuCheckout(cashFallbackId, null);
     const fallbackSale = await required(
@@ -236,10 +217,6 @@ async function squareJapanTendersJourney(): Promise<void> {
       receipt: { commandKind: "record_counter_cash_payment" },
     });
 
-    // 5. A cancellation before pickup (Plan 90 Phase 6). A card sale goes
-    //    back through Square. A FeliCa sale cannot: the ordinary cancellation
-    //    is refused with no call to Square, and the cash cancellation records
-    //    cash from the drawer.
     const cardToCancel = await desk.sellOnTerminal("card_2", "card", binding);
     expect(await desk.cancel(cardToCancel.order, "manual_cash")).toMatchObject(
       rejectedWith({ field: "payment.manualCashRefund" }),
@@ -329,8 +306,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
       transport: "client_app_handoff",
     };
 
-    // 1. A card sale. The Register receives what it needs to open the app;
-    // Commerce has not touched Square yet.
     await desk.openMenuCheckout("checkout_ipad_card", 1);
     const cardHandoff = await desk.handOffToPosApp(
       "checkout_ipad_card",
@@ -352,9 +327,7 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     );
     expect(waiting.checkout.lifecycle.state).toBe("payment_pending");
 
-    // The buyer pays on the Reader, and the app returns to the Register.
     const cardPaid = square.takePosPayment(cardHandoff.amountMinor, "card");
-    // An answer with another reference is refused and changes nothing.
     const forged = await admin.recordCounterSaleHandoffResult(
       merchantId,
       "checkout_ipad_card",
@@ -382,7 +355,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
       providerRefundable: true,
     });
     expect(square.orderReads).toEqual([cardPaid.transactionId]);
-    // The same answer again is a retry; another answer is refused.
     const retried = await required(
       admin.recordCounterSaleHandoffResult(
         merchantId,
@@ -402,9 +374,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     );
     expect(httpStatus(conflicting)).toBe(409);
 
-    // 2. The barista asked for a card payment and the buyer tapped Suica:
-    // the app offers e-money as a card tender, and the readback records it
-    // as FeliCa that is refunded in cash.
     await desk.openMenuCheckout("checkout_ipad_suica", 1);
     const suicaHandoff = await desk.handOffToPosApp(
       "checkout_ipad_suica",
@@ -445,7 +414,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     ).toMatchObject({ outcome: "applied" });
     expect(square.refundRequests).toEqual([]);
 
-    // 3. PayPay: the QR choice offers only the PayPay tender.
     await desk.openMenuCheckout("checkout_ipad_paypay", 1);
     const paypayHandoff = await desk.handOffToPosApp(
       "checkout_ipad_paypay",
@@ -470,7 +438,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
       tenderBrand: "PAYPAY",
     });
 
-    // 4. A replayed transaction cannot pay a second sale.
     await desk.openMenuCheckout("checkout_ipad_replay", 1);
     const replayHandoff = await desk.handOffToPosApp(
       "checkout_ipad_replay",
@@ -488,7 +455,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     );
     expect(httpStatus(replayed)).toBe(409);
 
-    // 5. A payment that Square holds for another amount places no order.
     const short = await required(
       admin.recordCounterSaleHandoffResult(
         merchantId,
@@ -503,8 +469,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     expect(short.checkout.lifecycle.state).toBe("payment_pending");
     expect(short.paymentAttempt?.lifecycle.state).toBe("indeterminate");
 
-    // 6. The barista cancels in the app: the attempt is declined and the
-    // basket can go to cash.
     await desk.openMenuCheckout("checkout_ipad_cancel", 1);
     const cancelHandoff = await desk.handOffToPosApp(
       "checkout_ipad_cancel",
@@ -525,8 +489,6 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     expect(cancelled.checkout.lifecycle.state).toBe("expired");
     expect(cancelled.paymentAttempt?.lifecycle.state).toBe("declined");
 
-    // 7. Offline Mode: the app says ok without a transaction id, so the sale
-    // waits for staff to check the Square Dashboard.
     await desk.openMenuCheckout("checkout_ipad_offline", 1);
     const offlineHandoff = await desk.handOffToPosApp(
       "checkout_ipad_offline",
@@ -681,7 +643,6 @@ class JapanTerminalDesk extends StaffDesk {
     );
   }
 
-  /** Starts the handoff and returns what the Register opens the app with. */
   async handOffToPosApp(
     checkoutId: string,
     paymentMethod: InPersonPaymentMethod,
@@ -700,7 +661,6 @@ class JapanTerminalDesk extends StaffDesk {
     return collected.session;
   }
 
-  /** What the Register's callback page sends after the app returns. */
   answer(
     checkoutId: string,
     handoffReference: string,
@@ -784,7 +744,6 @@ class JapanTerminalDesk extends StaffDesk {
     );
   }
 
-  /** Cancels a sale that is not handed over, in the given refund way. */
   async cancel(order: CommerceOrderV1, refund: "manual_cash" | undefined) {
     const record = await required(
       this.admin.readOrderRecord(merchantId, order.id),
@@ -808,7 +767,6 @@ class JapanTerminalDesk extends StaffDesk {
     );
   }
 
-  /** The states of a sale and the references of its succeeded refunds. */
   async afterCancel(orderId: string) {
     const record = await required(
       this.admin.readOrderRecord(merchantId, orderId),
@@ -876,7 +834,6 @@ class JapanTerminalDesk extends StaffDesk {
 class FakeJapanSquare {
   readonly createdPaymentTypes: string[] = [];
   readonly refundRequests: Record<string, unknown>[] = [];
-  /** Square makes the next refund, and answers it with a 409. */
   conflictsAtNextRefund = false;
   readonly #refunds = new Map<string, Record<string, unknown>>();
   readonly orderReads: string[] = [];
@@ -888,11 +845,6 @@ class FakeJapanSquare {
     Readonly<{ payment: Readonly<Record<string, unknown>> }>
   >();
 
-  /**
-   * What the Square Point of Sale app does when the buyer pays on the
-   * Reader: Square keeps an order with one tender and its payment. Returns
-   * the ids that the app hands back to the Register.
-   */
   takePosPayment(
     amountMinor: number,
     tender: InPersonPaymentMethod,
@@ -1087,7 +1039,6 @@ class FakeJapanSquare {
   };
 }
 
-/** The tender fields of a Square Payment, as Square documents them for Japan. */
 function squareTender(method: InPersonPaymentMethod): Record<string, unknown> {
   switch (method) {
     case "felica":

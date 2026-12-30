@@ -14,33 +14,13 @@ import {
   type OrganisationGoogleModel,
 } from "@kiji-kinetics/agent/models/catalog";
 
-/**
- * Supported model routes for Gmail content.
- *
- * Every connected shop provider — ChatGPT (sign-in or API key), Claude
- * (sign-in or API key), Gemini (API key), and Kiji AI — can process Gmail
- * once an owner or admin accepts sending mail to that provider with the
- * checkbox beside Turn on. Choice of provider and its terms belong to the
- * shop.
- *
- * The acceptance copies the route entry into `gmail_inference_eligibility`,
- * and each dispatch checks the row against this list again: a changed
- * provider or model stops new mail until an owner or admin confirms the new
- * provider.
- */
 export type GmailModelReview = Readonly<{
   route: ReviewedRoute;
-  /** The model's name, as a person reads it. */
   name: string;
-  /** The provider terms URL named by the acceptance. */
   evidenceReference: string;
-  /** Who registered the route entry. */
   evidenceOwner: string;
-  /** Who receives the content of new mail, as a person reads it. */
   disclosedRecipients: string;
-  /** What the content is for. Nothing else may use it. */
   permittedPurpose: "email_processing";
-  /** Summary of who receives mail on this route. */
   finding: string;
   reviewedAt: number;
   reviewExpiresAt: number;
@@ -54,10 +34,6 @@ type ReviewedRoute =
     }>
   | DirectAccountRoute;
 
-/**
- * A shop's own connected AI account (API key or subscription sign-in).
- * Mail runs on the default model of the chosen source.
- */
 type DirectAccountRoute = Readonly<
   | {
       keySource: "organisation_byo";
@@ -86,7 +62,6 @@ type DirectAccountRoute = Readonly<
     }
 >;
 
-// Kept unchanged until Part 2 replaces OpenRouter so existing Kiji AI consent rows stay valid.
 const OPENROUTER_TERMS = "https://openrouter.ai/docs/guides/features/zdr";
 const CLOUDFLARE_TERMS = "https://www.cloudflare.com/terms/";
 const OPENAI_API_TERMS = "https://openai.com/policies/business-terms";
@@ -217,7 +192,6 @@ function shopAccountReview(
   };
 }
 
-/** The route entry that covers this exact route now, or null. */
 export function findGmailModelReview(
   route: Pick<ModelRoute, "keySource" | "provider" | "model">,
   now: number,

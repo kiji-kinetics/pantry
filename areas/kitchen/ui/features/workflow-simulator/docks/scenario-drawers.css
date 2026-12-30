@@ -1,7 +1,3 @@
-/* Wide data-oriented drawers in the Workflow Simulator Scenarios dock:
- * Import from Pantry data (`workflow-analytics-drawer`) and Custom floor
- * layouts, New custom scenario, & sweeps (`workflow-sweep-drawer`). */
-
 .side-drawer.workflow-analytics-drawer[open] {
   inline-size: min(760px, 100vw);
 }
@@ -154,8 +150,6 @@
   min-inline-size: 0;
 }
 
-/* --- New custom scenario form (`custom-scenario-form.tsx`) --- */
-
 .custom-scenario-header-row {
   display: flex;
   flex-wrap: wrap;
@@ -306,8 +300,6 @@
   align-items: center;
   gap: 8px;
 }
-
-/* --- v3 Mini-DAG Workflow Step Editor & Version History --- */
 
 .scenario-history-pill {
   display: inline-flex;
@@ -648,8 +640,6 @@
   align-items: end;
   gap: 8px;
 }
-
-/* --- On-demand Version History panel --- */
 
 .scenario-history-panel {
   display: grid;

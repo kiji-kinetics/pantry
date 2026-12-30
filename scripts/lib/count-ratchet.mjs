@@ -1,11 +1,3 @@
-// A ratchet on a count for each file: the baseline lists each file with a
-// count above zero. A listed file may not pass its count, and a file that is
-// not listed must stay at zero. When a file loses a count, lower its entry
-// with --update.
-//
-//   check      fails when a file passes its entry
-//   --update   lowers entries and drops the files at zero
-//   --init     writes the baseline from the current tree
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,13 +5,6 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-/**
- * Runs one count ratchet and ends the process with its exit code.
- *
- * `count(file, text)` gives the count of one tracked file, and zero for a file
- * that the ratchet does not read. `refusal(file, count, allowed)` is the error
- * line for a file over its entry.
- */
 export function runCountRatchet({ name, script, baseline, count, refusal }) {
   const mode = process.argv[2] ?? "check";
   if (!["check", "--update", "--init"].includes(mode)) {
@@ -36,7 +21,6 @@ export function runCountRatchet({ name, script, baseline, count, refusal }) {
     if (file === "") continue;
     let text = null;
     const read = () => {
-      // Read only the files that the ratchet asks for.
       if (text === null) text = readFileSync(join(root, file), "utf8");
       return text;
     };
@@ -44,7 +28,7 @@ export function runCountRatchet({ name, script, baseline, count, refusal }) {
     try {
       found = count(file, read);
     } catch (error) {
-      if (error?.code === "ENOENT") continue; // listed by git, deleted in the tree
+      if (error?.code === "ENOENT") continue;
       throw error;
     }
     if (found > 0) current.set(file, found);

@@ -32,12 +32,6 @@ import {
   type BooksRefused,
 } from "./parts";
 
-/**
- * The close of a month (Plan 110 phase 7, BKS-01), as an operation (FND-12).
- * The Close sheet of the Books page and the agent run the same close: its
- * checks, the entries of the close and the lock of the month.
- */
-
 type Step = OperationCardContext<Env>;
 
 const TEXT = {
@@ -67,11 +61,8 @@ const closeInput = Type.Object(
 const closeOutcome = Type.Object(
   {
     month: BOOK_MONTH,
-    /** False: the close posted its entries, a check then failed, and the month is open. */
     closed: Type.Boolean(),
-    /** False: the month was closed already, and this call posted nothing. */
     postingStarted: Type.Boolean(),
-    /** The checks that fail when the month is not closed. */
     failed: Type.Array(Type.String({ pattern: "^[a-z_]{1,32}$" }), {
       maxItems: 40,
     }),
@@ -79,7 +70,6 @@ const closeOutcome = Type.Object(
   { additionalProperties: false },
 );
 
-/** One failed check of the month close in words, with no name of an account. */
 function checkWords(check: BooksMonthCloseCheck): string {
   const dates = check.dates.join(", ");
   const account = check.account?.subAccountCode ?? "An account";
@@ -112,7 +102,6 @@ function failedChecks(view: BooksMonthCloseView): BooksMonthCloseCheck[] {
   return view.checks.filter((check) => check.state === "fail");
 }
 
-/** The refusal of a month that cannot close today. Null: the close can run. */
 function closeRefusal(view: BooksMonthCloseView): BooksRefused | null {
   if (view.state === "not_ended") return refused("period_not_ended");
   if (view.state === "closed") return refused("month_already_closed");
@@ -139,13 +128,8 @@ export const booksMonthClose = defineOperation({
     capability: CAPABILITY_KEYS.booksMonthClose,
     ...BOOKS_ROLES,
   },
-  // A month, a count and a choice: the input holds no text.
   content: JOURNAL_FACTS,
-  // A closed month never opens again, and a phrase does not decide that: an
-  // admin or the owner answers the card.
   level: 3,
-  // A closed month answers its close, and each attempt posts only what the
-  // books lack then.
   repeat: "value",
   undo: { kind: "final" },
   readBack: "ledger_read",
@@ -219,8 +203,6 @@ export const booksMonthClose = defineOperation({
       },
     );
     if (!result.ok) {
-      // The close stopped after it started to post, or its end is not read:
-      // nobody knows what the books hold, and a second close is safe.
       if (result.error.code === CLOSE_UNCONFIRMED.code)
         throw new Error("The end of the month close is not confirmed");
       return result.error.status >= 500
@@ -233,7 +215,6 @@ export const booksMonthClose = defineOperation({
         kind: "done",
         outcome: { month, closed: true, postingStarted, failed: [] },
       };
-    // A refused close that posted nothing changed nothing.
     if (!postingStarted)
       return (
         closeRefusal(close) ??

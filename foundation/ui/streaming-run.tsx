@@ -3,8 +3,6 @@ import React from "react";
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 type Props = { readonly text: string; readonly streaming: boolean };
 
-// Animate only appended graphemes. The browser interpolates between arrivals;
-// React never drives animation frames or replays the already-visible prefix.
 export class StreamingRun extends React.Component<
   Props,
   { settledText: string | null }

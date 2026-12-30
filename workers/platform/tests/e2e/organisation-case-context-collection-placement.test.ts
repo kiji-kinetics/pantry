@@ -151,7 +151,6 @@ async function configurationJourney(
     expect(source.cleanup).toBe(0);
     if (boundary === "disconnect") {
       expect(source.connection).toEqual({ kind: "disconnected", revision: 2 });
-      // Plan 88: a disconnect moves the policy to Pantry's key; it stays on.
       expect(source.policy.policy).toMatchObject({
         mode: "party_context",
         route: { funding: "pantry_platform" },
@@ -302,7 +301,6 @@ async function configurationCleanupJourney({
       kind: "connected",
       revision: 2,
     });
-    // Plan 88: a key change re-pins the policy to the new key; it stays on.
     expect(pending.policy.policy).toMatchObject({
       mode: "party_context",
       route: { funding: "organisation_byo", connectionRevision: 2 },
@@ -968,7 +966,6 @@ async function connectorDiscoveryJourney(
       ok: false,
       error: { code: "organisation_placement_conflict" },
     });
-    // The evicted retired Connector cannot consume the retained work.
     await evictDurableObject(connector);
     await runInDurableObject(connector, armDiscoveryAlarm);
     await runAlarmHandler(connector);
@@ -1071,8 +1068,6 @@ function discoveryState(_actor: unknown, state: DurableObjectState) {
     .toArray();
   return {
     evaluations,
-    // The usage of the UTC day of the call, also when the journey crosses
-    // midnight and the daily budget starts again.
     usage: readDailyTypeSafeUsage(
       sql,
       ORGANISATION_ID,

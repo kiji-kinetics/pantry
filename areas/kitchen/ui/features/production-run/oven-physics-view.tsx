@@ -19,11 +19,6 @@ import {
   type OvenLiveFrame,
 } from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
 
-/*
- * The view of one cell's recorded motion (Plan 101). The live view is in the
- * Portal's language; the inspection, the contacts and the solver values are
- * physics evidence for engineers and stay in English.
- */
 const MESSAGES = defineMessages({
   en: {
     live: "Live recorded physics",
@@ -94,7 +89,6 @@ const ENDPOINTS = [
   { value: "after", label: "After handoff" },
 ];
 
-/** Seeks stored samples only. It has no reference to the execution worker. */
 export class OvenPhysicsView extends React.Component<Props, State> {
   state: State = {
     sample: 0,
@@ -126,10 +120,6 @@ export class OvenPhysicsView extends React.Component<Props, State> {
     if (this.updateTimer !== null) clearTimeout(this.updateTimer);
     this.host.dispose();
   }
-  // Each live observation would move the cell model, the floor plan and the
-  // contact outlines. That work can block the page and the run behind it, so
-  // updates coalesce, and the next waits as long as a usual update takes.
-  // The scene host spaces the frames themselves by the same rule.
   private updateTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly updatePace = new FramePace();
   private scheduleScene(): void {
@@ -384,7 +374,6 @@ export class OvenPhysicsView extends React.Component<Props, State> {
   }
 }
 
-/** The name of a frame: its task, or what the cell does without one. */
 function frameLabel(
   frame: OvenLiveFrame,
   names: (typeof MESSAGES)["en"]["frame"],

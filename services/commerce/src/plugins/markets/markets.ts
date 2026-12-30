@@ -106,8 +106,6 @@ export class MarketAuthority {
       .map((row) => parseMarket(JSON.parse(row.json)));
   }
 
-  // The storefronts must exist, and a price list may name only known
-  // variants.
   #checked(
     merchantId: string,
     market: CommerceMarketV1,
@@ -210,7 +208,6 @@ export function readMarket(
   return row === undefined ? undefined : parseMarket(JSON.parse(row.json));
 }
 
-/** A variant's unit price in a market, or undefined when it has none. */
 export function marketUnitPrice(
   market: CommerceMarketV1,
   variantId: string,
@@ -236,7 +233,6 @@ export function marketUnitPrice(
   };
 }
 
-/** Whether a market's price list names this variant. */
 export function marketCitesVariant(
   database: CommerceDatabase,
   merchantId: string,

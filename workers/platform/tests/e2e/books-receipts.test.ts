@@ -1,17 +1,3 @@
-// Plan 110 phase 5, without the model read: receipts and "No receipt". An
-// operator adds a receipt from the Register, paid from the drawer; it waits
-// for the owner, and the operator reads no books. Who paid names the credit
-// line: the drawer is 仮払金, the owner's own money is 役員借入金 of a company,
-// and an admin's own money is 未払金 of that person, a sub-account that the
-// first payment makes. A photo with too few pixels, or one added after the
-// input period, posts its entry, and its document gets the mark copy; a large
-// photo on time stays the original. "No receipt" posts an expense with no
-// document: 少額特例 under ¥10,000, 控除不可 above, one time for one request.
-// The search of the documents finds a receipt by a date range and an amount
-// range together, and by part of its counterparty; the agent finds it the
-// same way. The agent puts an expense in the books from the owner's words as
-// a row that waits, with the line of who paid; a viewer's chat message never
-// reaches it.
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
 import {
@@ -87,9 +73,6 @@ it(
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-    // 1. The Register: an operator adds a receipt paid from the drawer. It
-    //    waits with 仮払金 as its credit line. The operator reads no books,
-    //    no row and no file, and a viewer adds no receipt.
     const fromRegister = await addReceipt(
       fixture,
       operator,
@@ -128,8 +111,6 @@ it(
     );
     expect(viewerAdd.status).not.toBe(200);
 
-    // 2. Who paid with their own money: an admin gets a sub-account of 未払金
-    //    on the first payment; the owner of a company gets 役員借入金.
     const adminRow = draftOf(
       (await addReceipt(fixture, admin, photo(1, 1, 2), today, "me")).body,
     );
@@ -155,8 +136,6 @@ it(
       subAccountCode: null,
     });
 
-    // 3. The owner confirms the receipt of the Register with its counterparty.
-    //    The large photo on time stays the original.
     const registerEntry = await confirm(fixture, owner, registerRow.draftId, {
       bookDate: today,
       memo: "Piping bags",
@@ -174,8 +153,6 @@ it(
       copyReasons: [],
       pixelCount: 4_000_000,
     });
-    // An edit of the entry keeps its receipt: the reversal and the corrected
-    // entry post in one step, and the corrected entry proves the same file.
     const edited = await books(
       fixture,
       owner,
@@ -200,7 +177,6 @@ it(
       documentIds: [registerDocument],
     });
 
-    // 4. A photo of too few pixels posts its entry; its document is a copy.
     const smallEntry = await confirm(fixture, owner, adminRow.draftId, {
       bookDate: today,
       memo: "Lemons",
@@ -218,8 +194,6 @@ it(
       await documentMark(fixture, owner, adminRow.documentIds[0] ?? ""),
     ).toEqual({ mark: "copy", copyReasons: ["pixels"], pixelCount: 1 });
 
-    // 5. A photo added five months after its date posts its entry all the
-    //    same; its document is a copy because it is late.
     const lateRow = draftOf(
       (await addReceipt(fixture, owner, photo(2_000, 2_000, 4), late, "drawer"))
         .body,
@@ -236,10 +210,6 @@ it(
       await documentMark(fixture, owner, lateRow.documentIds[0] ?? ""),
     ).toEqual({ mark: "copy", copyReasons: ["late"], pixelCount: 4_000_000 });
 
-    // 6. "No receipt": cash from the drawer with a payee and a purpose posts
-    //    an expense with no document. Under ¥10,000 it keeps its input tax
-    //    (少額特例); above, it has none (控除不可). A second send of the same
-    //    request posts nothing, and an operator posts none.
     const milkKey = `no-receipt-${crypto.randomUUID()}`;
     const milkRequest = {
       bookDate: today,
@@ -312,8 +282,6 @@ it(
     );
     expect(byOperator.status).not.toBe(200);
 
-    // 7. The search of the documents: a date range and an amount range
-    //    together, part of the counterparty, and a range that fits nothing.
     const byDateAndAmount = await search(
       fixture,
       owner,
@@ -340,7 +308,6 @@ it(
     );
     expect(invalid.status).toBe(422);
 
-    // 8. The agent finds the receipt the same way.
     const journey = installScriptedModel({
       FINDRECEIPT: {
         tool: "ledger_read",
@@ -386,9 +353,6 @@ it(
       },
     );
 
-    // 9. The agent puts an expense in the books from the owner's words: it
-    //    waits as a row with the line of who paid, and it posts nothing. A
-    //    viewer's chat message does not reach the agent.
     await scriptedChat(fixture, owner, "STAGEMILK");
     expect(lastScriptedOutput(journey, "STAGEMILK")).toContain(
       "waits on the Books page",

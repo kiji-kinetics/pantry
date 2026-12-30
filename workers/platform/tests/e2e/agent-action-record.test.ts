@@ -1,16 +1,3 @@
-// The agent keeps a record of its own actions (FND-09). In one message of a
-// Portal chat, the agent pins the chat and asks to close the shop on one
-// date, which waits for the person. The next message runs in a new Session,
-// which holds no tool call of the first. It still knows what it did: its
-// prompt carries the two lines, and `activity_read` gives the id and the
-// state of the decision, before and after the person allows it. Another
-// administrator does not find the step in their own activity. In the activity
-// of the Organisation they see who asked for the hours, which each member may
-// read, and not that the owner pinned a chat. A script that saves a roster
-// shift and prints more than its limit still shows its call, with its id.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code writes the lines, builds the prompt and reads the decision.
 import { expect, it } from "vitest";
 import {
   addShopDays,
@@ -75,8 +62,6 @@ it(
       model.reply(answer),
     ];
 
-    // 1. One message: the agent pins the chat (a change with a receipt) and
-    //    stages a card (a proposal). The first prompt holds no record yet.
     const chat = newConversationId();
     await createConversation(author, chat, route);
     const firstPrompt = await turn(
@@ -95,8 +80,6 @@ it(
     const [card] = await waitingOperations(fixture, author);
     if (card === undefined) throw new Error("No operation waits");
 
-    // 2. The next message runs in a new Session. Its prompt holds the two
-    //    lines of the first message, newest first, with the id of the card.
     const secondPrompt = await turn(
       author,
       chat,
@@ -116,7 +99,6 @@ it(
     ]);
     expect(String(promptLines[1]?.receipt)).toMatch(/^chat_keep:/u);
 
-    //    The read gives the same two actions and the state of the card today.
     const before = linesIn(model.lastOutput());
     expect(before).toEqual([
       expect.objectContaining({
@@ -142,8 +124,6 @@ it(
       }),
     ]);
 
-    // 3. The person allows the step. The agent gets one turn that says so. The
-    //    next message reads the step by its id: the change happened.
     const beforeAllow = model.requests.length;
     model.add(model.tell("The shop is closed for New Year now."));
     const allowed = await decideOperation(fixture, author, card, "allow");
@@ -170,11 +150,6 @@ it(
       }),
     ]);
 
-    // 4. Another administrator asks for the same step in their own chat. It
-    //    is not in their own activity, so the id is refused there. In the
-    //    activity of the Organisation they read the two changes of the hours,
-    //    by the owner on the page and by the agent for the owner. The pinned
-    //    chat is not in it: that line is for the owner only.
     const otherChat = newConversationId();
     await createConversation(reviewer, otherChat, route);
     let refusal = "";
@@ -204,7 +179,6 @@ it(
     expect(refusal).toContain(
       "No line with this id is in the activity that the person who asked may read",
     );
-    // The pages have lines of their own, such as the invitations of the setup.
     const forOther = linesIn(model.lastOutput()).filter(
       ({ operation }) => operation === "shop_hours.change",
     );
@@ -222,9 +196,6 @@ it(
       }),
     ]);
 
-    // 5. A script gives the baker a shift and prints more than its limit.
-    //    The output is replaced by the limit notice. The result still names
-    //    the call, its status and its id, and the roster page shows the shift.
     const scriptChat = newConversationId();
     await createConversation(author, scriptChat, route);
     await turn(
@@ -268,10 +239,6 @@ it(
       },
     ]);
 
-    //    The activity of the Organisation holds the call of the script, beside
-    //    the two steps of the first chat and the two saves of the page: the
-    //    baker of the roster and the hours. A line with no tool and no
-    //    readWith is a page change of the setup.
     await turn(
       author,
       scriptChat,
@@ -340,7 +307,6 @@ function closeDay(date: string, reason: string): Record<string, unknown> {
   };
 }
 
-/** The shifts of the baker on the day of the script, as the page reads them. */
 async function shiftsOfBaker(owner: Member): Promise<readonly unknown[]> {
   const response = await send(
     `${controlBase(owner.organisationId)}/roster?week=${shiftDay}`,
@@ -355,7 +321,6 @@ async function shiftsOfBaker(owner: Member): Promise<readonly unknown[]> {
   );
 }
 
-/** The call list that ends a script result. */
 function scriptCallsIn(result: string): readonly ActionView[] {
   const plain = result.replaceAll("\\", "");
   const heading = plain.indexOf("Tool calls that this script made");

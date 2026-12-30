@@ -26,18 +26,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * Supplier payout figures reach only a Slack channel whose audience may read
- * them.
- *
- * The café has two connected channels: #finance and the shop floor. Payout
- * reads are enabled, the operator role holds a payout read grant, and only
- * #finance holds a grant of its own. The same operator asks for the
- * outstanding supplier payouts in each channel. #finance gets the figures.
- * The shop floor gets the fixed refusal and no figure, although the person
- * who asked may read payouts: a channel answer reaches everyone in the
- * channel, so the requester's own grant does not admit it.
- */
 it(
   "posts supplier payout figures only to a Slack channel with its own payout read grant",
   { timeout: 120_000 },
@@ -101,7 +89,6 @@ async function supplierPayoutAudienceJourney(test: TestContext): Promise<void> {
     ),
   );
 
-  // 1. #finance holds a grant: the thread gets the figures.
   await askForPayouts("Ev_PAYOUT_FINANCE", CHANNEL_ID, ROOT_TS);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(1);
   const finance = slack.messages[0];
@@ -109,7 +96,6 @@ async function supplierPayoutAudienceJourney(test: TestContext): Promise<void> {
   expect(finance?.text).toContain("GMO Aozora");
   expect(finance?.text).toContain(`${SUPPLIER_ID}: ${FIGURE}`);
 
-  // 2. The shop floor holds none: the same person gets the refusal there.
   await askForPayouts("Ev_PAYOUT_FLOOR", FLOOR_CHANNEL_ID, FLOOR_ROOT_TS);
   await expect.poll(slack.visibleMessageCount, { timeout: 30_000 }).toBe(2);
   const floor = slack.messages[1];
@@ -120,7 +106,6 @@ async function supplierPayoutAudienceJourney(test: TestContext): Promise<void> {
   });
   expect(floor?.text).not.toContain(FIGURE);
   expect(floor?.text).not.toContain(SUPPLIER_ID);
-  // A payout question is answered without the model.
   expect(modelRequests).toEqual([]);
 
   Object.assign(test.task.meta, {
@@ -140,7 +125,6 @@ async function supplierPayoutAudienceJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** An operator asks Pantry in a channel, as the Slack app delivers it. */
 async function askForPayouts(
   eventId: string,
   channelId: string,
@@ -163,7 +147,6 @@ async function askForPayouts(
   expect(response.status).toBe(200);
 }
 
-/** A second channel that the Organisation connected, with no grant of its own. */
 async function connectFloorChannel(
   integrationAccountId: string,
 ): Promise<void> {
@@ -194,7 +177,6 @@ async function connectFloorChannel(
   ]);
 }
 
-/** A flour payout whose outcome Pantry does not know, so it is outstanding. */
 async function seedOutstandingPayout(now: number): Promise<void> {
   await fixtureDatabase().batch([
     fixtureDatabase()

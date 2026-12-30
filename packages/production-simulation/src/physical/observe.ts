@@ -15,19 +15,9 @@ import {
 } from "./evidence.ts";
 import type { CarrierAt, CobotPlace, CobotTask } from "./protocol.ts";
 
-/**
- * The one read of a physical run. The workflow canvas, the timeline and the
- * 3D kitchen show this and nothing else, so they agree on each task. Every
- * observed value comes from an accepted receipt; a position that no receipt
- * proves stays `unknown`.
- */
-
 type ObservedTaskState =
-  /** Not yet wanted by the engine. */
   | "planned"
-  /** The engine wants it sent; no dispatch record exists. */
   | "ready"
-  /** Its dispatch record exists; no receipt yet. */
   | "dispatched"
   | "accepted"
   | "running"
@@ -47,7 +37,6 @@ type BakeTaskView = Readonly<{
   observed: Readonly<{
     startSeconds: number | null;
     endSeconds: number | null;
-    /** The controller's own measure of the task, from its completion. */
     observedSeconds: number | null;
   }>;
   phase: string | null;
@@ -64,7 +53,6 @@ type MouldGroupPosition =
 type MouldGroupView = Readonly<{
   mouldGroup: number;
   position: MouldGroupPosition;
-  /** `declared` before any receipt about the group, then `receipt`. */
   basis: "declared" | "receipt";
 }>;
 
@@ -74,7 +62,6 @@ export type BakeRunView = Readonly<{
   logicalSeconds: number;
   tasks: readonly BakeTaskView[];
   groups: readonly MouldGroupView[];
-  /** The failed attempt a person must settle, or null. */
   disposition: Variant<PhysicalWait, "disposition"> | null;
 }>;
 
@@ -178,11 +165,6 @@ function positionAt(
   }
 }
 
-/**
- * The last evidenced position of a mould group. Its moves apply in order;
- * once a receipt leaves the position unknown, no later value replaces it,
- * because no later move of that group can start.
- */
 function groupView(
   physical: PhysicalRun,
   mouldGroup: number,

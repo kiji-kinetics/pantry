@@ -36,12 +36,6 @@ import {
   type BooksStep,
 } from "./parts";
 
-/**
- * The year end of the books (Plan 113, BKS-01), as operations (FND-12): the
- * tax entries of a year end, and the close of a business year. The shop
- * files its own return: no step files one.
- */
-
 type Step = OperationCardContext<Env>;
 
 const TEXT = {
@@ -120,10 +114,6 @@ export const yearTaxEntriesPost = defineOperation({
   },
 });
 
-/**
- * The Year sheet of a business year, or the refusal of today. Null: the
- * books gave no answer.
- */
 async function yearView(
   step: BooksStep,
   year: string,
@@ -141,7 +131,6 @@ const closeInput = Type.Object(
       textLimit(Type.String({ minLength: 1, maxLength: 160 })),
       { maxItems: 200 },
     ),
-    // The two figures that the page showed. Null: the figures of the card.
     netIncome: orNull(Type.Integer()),
     totalAssets: orNull(Type.Integer()),
   },
@@ -160,7 +149,6 @@ const closeOutcome = Type.Object(
   { additionalProperties: false },
 );
 
-/** The refusal of a year that cannot close today. Null: the close can run. */
 function closeRefusal(
   view: BooksYearView,
   input: CloseInput,
@@ -178,7 +166,6 @@ function closeRefusal(
       blocking: blocking.map(booksYearCheckKey).slice(0, 100),
       open: open.map(booksYearCheckKey).slice(0, 100),
     });
-  // The figures that the person saw are the proof of the close.
   if (
     (input.netIncome !== null && input.netIncome !== statements.netIncome) ||
     (input.totalAssets !== null && input.totalAssets !== statements.totalAssets)
@@ -201,13 +188,8 @@ export const booksYearClose = defineOperation({
     capability: CAPABILITY_KEYS.booksYearClose,
     ...BOOKS_ROLES,
   },
-  // A year, keys of the checks and two figures: the input holds no text of
-  // its own.
   content: JOURNAL_FACTS,
-  // A closed year never opens again, and a phrase does not decide that: an
-  // admin or the owner answers the card.
   level: 3,
-  // A closed year answers its close.
   repeat: "value",
   undo: { kind: "final" },
   readBack: "books_year_read",
@@ -257,7 +239,6 @@ export const booksYearClose = defineOperation({
           totalAssets: closed.statements.totalAssets,
         },
       }) as const;
-    // A closed year answers its close.
     if (view.year.state === "closed") return done(view);
     const stop = closeRefusal(view, input);
     if (stop !== null) return stop;

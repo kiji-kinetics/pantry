@@ -4,13 +4,6 @@ export async function digestCanonical(value: unknown): Promise<string> {
   return sha256Hex(serializeCanonical(value));
 }
 
-/**
- * Sorted-key `JSON.stringify`, the serialization behind persisted flow digests.
- * It is not @kiji-kinetics/std's canonicalJson: it honours `toJSON` (flow bindings and
- * contexts are Wasm classes), writes integer-like keys in ascending numeric
- * order, writes non-finite numbers as null and rejects bigints. Changing any of
- * these would change digests already stored in receipts and ledgers.
- */
 export function serializeCanonical(value: unknown): string {
   const serialized = JSON.stringify(value, sortObjectKeys);
   if (serialized === undefined)

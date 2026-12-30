@@ -17,24 +17,8 @@ import { listKitchenProductWorkflows } from "../scenarios/product-workflows";
 import { bakeParts } from "./parts";
 import { BAKE_CAPABILITY } from "./run-start";
 
-/**
- * The oven check of the bake plan (Plan 106 D10, phase 3): do the counter
- * stock levels of a day fit the oven? A product with a workflow binding
- * (`kitchen_product_workflow`, Plan 107) bakes by the applied revision of its
- * recipe workflow (Plan 84). The `bake` step of that revision gives the bake
- * time of one batch and the pieces that it makes, and the resource that the
- * step holds is the oven: its capacity, and the units that one batch takes.
- * The enrolled oven of the location (Plan 85) names it, as on a bake
- * proposal. A product whose revision lacks one of these values stays out of
- * the check with its reason: Pantry does not guess. A hand bake has no
- * binding, so it has no oven time. The read writes nothing, and the two
- * checks are pure.
- */
-
 type RecipeOven = Readonly<{
-  /** The capacity of the resource that the `bake` step holds. */
   ovenTrays: number;
-  /** The units of that resource that one batch holds. */
   traysPerBatch: number;
   piecesPerBatch: number;
   bakeMinutesPerBatch: number;
@@ -45,31 +29,19 @@ export type OvenProfile = RecipeOven &
     inventoryItemId: string;
     locationId: string;
     workflowId: string;
-    /** The enrolled oven's device id, else `${locationId}:bake`. */
     ovenKey: string;
-    /** The enrolled oven's name, else the location. */
     ovenName: string;
   }>;
 
-/** Why a product with a binding has no oven profile. */
 type OvenGap =
-  /** The recipe workflow has no applied revision. */
   | "recipe_not_applied"
-  /** The applied revision is missing or damaged in storage. */
   | "recipe_unreadable"
-  /** No `bake` step with a declared or attended time. */
   | "bake_step_missing"
-  /** The `bake` step holds no resource other than a worker. */
   | "oven_missing"
-  /** The `bake` step holds more than one resource. */
   | "oven_ambiguous"
-  /** One batch takes more of the oven than the oven has. */
   | "oven_too_small"
-  /** The `bake` step makes no counted pieces. */
   | "pieces_missing"
-  /** The `bake` step makes more than one counted product. */
   | "pieces_ambiguous"
-  /** The `bake` step measures its pieces only when it runs. */
   | "pieces_measured";
 
 type OvenUnknown = Readonly<{
@@ -138,7 +110,6 @@ export async function readOvenProfiles(
   return { profiles, unknown };
 }
 
-/** One read for each distinct key, at the same time. */
 async function readEach<T>(
   keys: readonly string[],
   read: (key: string) => Promise<T>,
@@ -150,10 +121,6 @@ async function readEach<T>(
   );
 }
 
-/**
- * The oven of each recipe revision that a check named. A revision never
- * changes, so its document is read from R2 one time in an isolate.
- */
 const recipeOvens = new Map<string, RecipeOven | OvenGap>();
 const RECIPE_OVENS_LIMIT = 200;
 
@@ -169,7 +136,6 @@ async function recipeOvenOf(
   try {
     document = await readWorkflowDocument(env, organisationId, digest);
   } catch {
-    // A damaged revision or a failed read; the next check reads it again.
     return "recipe_unreadable";
   }
   if (document === null) return "recipe_unreadable";
@@ -182,15 +148,6 @@ async function recipeOvenOf(
 const BAKE_STEP: string = "bake";
 const MICROSECONDS_PER_MINUTE = 60_000_000;
 
-/**
- * The first `bake` step with a declared or attended time: the step that a
- * bake run takes its oven program from (`recipeTimesOf` in `run-ports.ts`).
- */
-/**
- * The first step with this id that has a declared or attended time. The
- * oven check reads the `bake` step; a bake run reads it and `examine-bake`
- * (`recipeTimesOf` in `run-ports.ts`).
- */
 export function timedStepOf(
   document: BakeryWorkflowDocument,
   id: string,
@@ -213,7 +170,6 @@ function bakeStepOf(
   return timedStepOf(document, BAKE_STEP);
 }
 
-/** The oven, the batch and the pieces of the revision's `bake` step. */
 function recipeOvenIn(document: BakeryWorkflowDocument): RecipeOven | OvenGap {
   const bake = bakeStepOf(document);
   if (bake === null || bake.duration <= 0) return "bake_step_missing";
@@ -245,14 +201,9 @@ function recipeOvenIn(document: BakeryWorkflowDocument): RecipeOven | OvenGap {
   };
 }
 
-/** The counter stock level of a product on one day. */
 export type OvenLevel = Readonly<{
   inventoryItemId: string;
   pieces: number;
-  /**
-   * The location of the binding. Without it, a product with bindings at
-   * more than one location is in no load.
-   */
   locationId?: string;
 }>;
 
@@ -268,15 +219,10 @@ export type OvenLoad = Readonly<{
   ovenName: string;
   usedMinutes: number;
   capacityMinutes: number;
-  /** A whole number; above 100 when the levels do not fit. */
   percent: number;
   items: readonly OvenLoadItem[];
 }>;
 
-/**
- * The oven minutes of the levels of a day for each oven, against the minutes
- * of the window. A product with no profile is in no load.
- */
 export function ovenFit(
   input: Readonly<{
     profiles: readonly OvenProfile[];
@@ -320,14 +266,12 @@ export function ovenFit(
   });
 }
 
-/** A change of the level of one product, in pieces. */
 export type OvenLevelChange = Readonly<{
   inventoryItemId: string;
   fromPieces: number;
   toPieces: number;
 }>;
 
-/** A product with leftovers, and the pieces of one of its trays. */
 export type OvenLeftover = Readonly<{
   inventoryItemId: string;
   levelPieces: number;
@@ -344,13 +288,6 @@ export type OvenMove =
     }>
   | Readonly<{ fits: false; before: number; after: number }>;
 
-/**
- * A raise of a level on one oven. If the oven stays at 100% or less, the
- * raise fits as it is. If not, the first product of `leftovers` (in the
- * order given) on the same oven that makes room gives it, by the fewest
- * whole trays, and keeps one tray at least. `before` and `after` are the
- * percents of the oven.
- */
 export function moveOvenTime(
   input: Readonly<{
     load: OvenLoad;
@@ -413,10 +350,6 @@ export function moveOvenTime(
   return { fits: false, before, after };
 }
 
-/**
- * The batches of the pieces, and their oven minutes: the oven bakes
- * `ovenTrays / traysPerBatch` whole batches at the same time.
- */
 function ovenTime(
   profile: OvenProfile,
   pieces: number,

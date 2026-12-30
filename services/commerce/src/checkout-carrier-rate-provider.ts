@@ -1,6 +1,3 @@
-// The carrier rate contract of a shipping quote. A regional shipping
-// plugin supplies the provider (src/plugins/japan-export/); the core keeps
-// each rate durable (checkout-charge-attempt.ts).
 import { createHash } from "node:crypto";
 
 import type {

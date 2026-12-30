@@ -1,10 +1,3 @@
-/**
- * The shared steps of a control mutation route: the idempotency boundary, the
- * app user of the session, the replay of an earlier attempt, the receipt
- * identity and the projection answer. Each step answers its own refusal as a
- * Response. A route keeps the order of the steps where the order decides
- * which error a request gets.
- */
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { isRecord, settledValue } from "@kiji-kinetics/std";
 import {
@@ -45,13 +38,11 @@ export type AdmittedMutation<K extends BoundaryKind> = Readonly<{
 export type AdmittedUserMutation<K extends BoundaryKind> = AdmittedMutation<K> &
   Readonly<{ user: User }>;
 
-/** The answer to a replayed attempt; null carries the request through again. */
 type ReplayResponse<K extends BoundaryKind> = (
   receipt: StoredControlMutationReceipt,
   mutation: AdmittedMutation<K>,
 ) => Response | null | Promise<Response | null>;
 
-/** The idempotency boundary of the request; 422 when it is absent or invalid. */
 export async function parseMutationBoundary<K extends BoundaryKind>(
   request: Request,
   body: Readonly<Record<string, unknown>>,
@@ -79,7 +70,6 @@ function hasBoundaryKind<K extends BoundaryKind>(
   return boundary.kind === kind;
 }
 
-/** The app user of the session; 401 when the user record is gone. */
 export async function resolveMutationUser(
   env: Env,
   userId: UserId,
@@ -88,10 +78,6 @@ export async function resolveMutationUser(
   return user ?? controlError("app_user_missing", 401);
 }
 
-/**
- * The answer of an earlier attempt with the same idempotency key, or null
- * when there is none. A key that names another request is a 409.
- */
 export async function replayControlMutation<K extends BoundaryKind>(
   input: AdmittedMutation<K> &
     Readonly<{ db: QuerySource; replay?: ReplayResponse<K> }>,
@@ -122,13 +108,10 @@ type MutationAdmission<K extends BoundaryKind> = Readonly<{
   boundary: K;
   route: string;
   operation: string;
-  /** The database of the receipt; the Organisation's database by default. */
   db?: QuerySource;
-  /** The answer to a replay; the stored response by default. */
   replay?: ReplayResponse<NoInfer<K>>;
 }>;
 
-/** The boundary, the receipt scope and the replay of a control mutation. */
 export async function admitControlMutation<K extends BoundaryKind>(
   input: MutationAdmission<K>,
 ): Promise<AdmittedMutation<K> | Response> {
@@ -146,11 +129,6 @@ export async function admitControlMutation<K extends BoundaryKind>(
   return (await replayMutation(input, admitted)) ?? admitted;
 }
 
-/**
- * {@link admitControlMutation} with the app user of the session. `user` puts
- * the user read before or after the replay read, which decides the answer to
- * a replay whose user record is gone.
- */
 export async function admitUserMutation<K extends BoundaryKind>(
   input: MutationAdmission<K> &
     Readonly<{ env: Env; user: "before_replay" | "after_replay" }>,
@@ -189,7 +167,6 @@ export async function admitUserMutation<K extends BoundaryKind>(
   return answer ?? { ...admitted, user };
 }
 
-/** The receipt scope of a mutation by the session's user. */
 export function controlMutationScope(
   authorized: AuthorizedOrganisationRequest,
   route: string,
@@ -214,7 +191,6 @@ function replayMutation<K extends BoundaryKind>(
   });
 }
 
-/** The receipt identity of a mutation that this request asks for. */
 export async function controlMutationIdentity(
   request: Request,
   user: Pick<User, "issuer" | "subject">,
@@ -227,10 +203,6 @@ export async function controlMutationIdentity(
   });
 }
 
-/**
- * Records the receipt of a mutation by the session in the Organisation's
- * database. The idempotency key is the cause.
- */
 export async function recordSessionMutationReceipt(
   authorized: AuthorizedOrganisationRequest,
   mutation: AdmittedMutation<BoundaryKind>,
@@ -253,11 +225,6 @@ export async function recordSessionMutationReceipt(
   }).run();
 }
 
-/**
- * The onboarding projection of an Organisation, for the answer of a
- * configuration mutation. The Organisation area builds it, and the Worker
- * registers the builder (`worker-ports.ts`).
- */
 export const onboardingProjection = definePort<
   (
     input: Readonly<{
@@ -269,10 +236,6 @@ export const onboardingProjection = definePort<
   ) => Promise<OnboardingProjectionV1 | null>
 >("onboarding_projection");
 
-/**
- * The Organisation's projection after a mutation. `missing` is the error
- * when the projection is gone, which no mutation allows.
- */
 export async function mutationProjection(
   authorized: AuthorizedOrganisationRequest,
   missing: string,
@@ -287,7 +250,6 @@ export async function mutationProjection(
   return projection;
 }
 
-/** The answer of a configuration mutation: its projection and own fields. */
 export async function projectionResponse(
   authorized: AuthorizedOrganisationRequest,
   missing: string,
@@ -298,7 +260,6 @@ export async function projectionResponse(
   return controlJson({ kind: "success", projection, ...fields }, status);
 }
 
-/** The replay of a configuration mutation: its stored receipt and projection. */
 export function projectionReplay(
   authorized: AuthorizedOrganisationRequest,
 ): (receipt: StoredControlMutationReceipt) => Promise<Response> {

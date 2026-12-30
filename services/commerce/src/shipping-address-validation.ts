@@ -184,7 +184,6 @@ export class ShippingAddressValidationService {
         existing?.expiresAt ??
         timestampAfterSeconds(createdAt, this.#validitySeconds),
     });
-    // A new edition of the postal codes can answer a replay in another way.
     if (JSON.stringify(existing) !== JSON.stringify(attempt))
       writeAddressValidationAttempt(this.#database, attempt);
     return {
@@ -218,8 +217,6 @@ export class ShippingAddressValidationService {
     const digest = addressDigest(input.address);
     switch (input.acceptance.kind) {
       case "accepted_as_entered":
-        // A problem warns the buyer and does not stop the order, unless the
-        // shop chose that: the buyer can keep the address as entered.
         return (attempt.state === "accepted" &&
           attempt.acceptedAddressDigest === digest) ||
           (attempt.state === "correction_required" &&
@@ -247,10 +244,6 @@ export class ShippingAddressValidationService {
   }
 }
 
-/**
- * The check of an address: the spaces, and for Japan the postal code against
- * the list of Japan Post. Without the list it checks the spaces only.
- */
 export function createShippingAddressValidationService(
   database: CommerceDatabase,
   now: () => string,
@@ -278,7 +271,6 @@ async function validateAddress(
   let agrees = addressDigest(address) === addressDigest(input.address);
   let proposedAddress = address;
   if (address.countryCode === "JP" && postalCodes !== undefined) {
-    // The check helps the buyer: when the list does not answer, it is left out.
     const places = await readPostalCode(postalCodes, address.postalCode).catch(
       () => undefined,
     );
@@ -291,8 +283,6 @@ async function validateAddress(
   const providerValidationReference = `local_${sha256(
     JSON.stringify([input.attemptId, addressDigest(proposedAddress)]),
   )}`;
-  // A proposal that equals the entered address says that the check found a
-  // problem and knows no correction.
   return agrees
     ? { state: "accepted", providerValidationReference, address }
     : {

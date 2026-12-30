@@ -12,25 +12,16 @@ import { controlMutation } from "@kiji-kinetics/control/portal/control-client";
 import { captureSurfaceObservation } from "@kiji-kinetics/ui/features/surface-observation";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-// The chat routes, without an import of `./api`, which imports this module.
 function chatPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/chat`;
 }
 
-/**
- * The Jev relevance suggestion of the composer (Plan 87 section 3A). While
- * the chip is off, a pause in the typing asks if the draft is about the page
- * on screen. The answer only suggests: a hint tags the chip, and a question
- * on send offers the page. Only the person's click attaches it.
- */
 type ScreenSuggestion = Readonly<{
   organisationId: string;
   conversationId: string;
   surfaceSessionId: string;
-  /** The trimmed draft that Jev checked. */
   draft: string;
   view: Variant<ScreenRelevanceView, "quiet" | "hint" | "ask">;
-  /** The question showed for this draft; Enter again sends without. */
   asked: boolean;
 }>;
 
@@ -64,14 +55,9 @@ type ScreenCheckTarget = Readonly<{
   conversationId: string | null;
   surfaceSessionId: string | null;
   draft: string;
-  /** The chip is off, and the chat's readers may receive the page. */
   eligible: boolean;
 }>;
 
-/**
- * Runs the check after a pause of 500 ms, one at a time: a new pause cancels
- * the check before it. A send never waits for it.
- */
 export function useScreenRelevanceCheck(target: ScreenCheckTarget): void {
   const draft = target.draft.trim();
   React.useEffect(scheduleCheck.bind(null, { ...target, draft }), [
@@ -128,7 +114,6 @@ async function runCheck(
       "POST",
       {
         draft: target.draft,
-        // Jev reads the section titles only; the facts and rows stay here.
         observation: screenRelevanceObservation(observation),
       },
       undefined,
@@ -136,7 +121,6 @@ async function runCheck(
       signal,
     );
   } catch {
-    // A failed check leaves the attach rule alone.
     return;
   }
   if (signal.aborted) return;
@@ -155,7 +139,6 @@ async function runCheck(
   });
 }
 
-/** The suggestion for this chat, page and draft, or null. */
 export function currentSuggestion(
   conversationId: string | null,
   surfaceSessionId: string | null,
@@ -172,11 +155,6 @@ export function currentSuggestion(
   return current;
 }
 
-/**
- * Called on send with the chip off. When Jev asked for this exact draft and
- * the question has not shown yet, it shows the question and holds the send.
- * The second send of the same draft goes without the page.
- */
 export function holdForScreenQuestion(
   conversationId: string | null,
   surfaceSessionId: string | null,
@@ -189,10 +167,6 @@ export function holdForScreenQuestion(
   return true;
 }
 
-/**
- * A send ends the suggestion. A hint or a question that the person saw
- * records what they did: the page went with the message, or it did not.
- */
 export function settleScreenSuggestion(
   conversationId: string,
   attached: boolean,
@@ -204,7 +178,6 @@ export function settleScreenSuggestion(
   recordChoice(current, attached ? "attached" : "sent_without");
 }
 
-/** "New chat from this page": the draft leaves this chat. */
 export function moveSuggestionToNewChat(): void {
   const current = suggestion;
   if (current === null) return;
@@ -227,7 +200,6 @@ function recordChoice(
   ).catch(ignoreRecordFailure);
 }
 
-// The record tunes the bands; a lost record changes nothing for the person.
 function ignoreRecordFailure(): void {
   return;
 }

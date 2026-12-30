@@ -1,21 +1,14 @@
 import type { OrganisationId, VaultHandle } from "@kiji-kinetics/kernel/ids";
 
-// The Vault handle is an opaque id, so the kernel ids define it.
 export { parseVaultHandle, type VaultHandle } from "@kiji-kinetics/kernel/ids";
 import type { VaultKeyVersion } from "./keyring";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The formats of an opaque profile: the Codex sign-in and its device code
- * (Plan 72), and the "Sign in with ChatGPT" tokens and their open sign-in
- * (Plan 74B).
- */
 export type VaultOpaqueProfileFormat =
   | "codex_auth_json_v1"
   | "codex_device_authorization_v1"
   | "chatgpt_agent_profile_v1"
   | "chatgpt_agent_sign_in_v1"
-  /** A Square connection that Commerce holds; no token (Plan 80 step 4). */
   | "commerce_square_connection_v1";
 
 const VAULT_OPAQUE_PROFILE_FORMATS: Readonly<
@@ -62,7 +55,6 @@ export type VaultSecret =
       readonly clientId: string;
       readonly clientSecret: string;
     }
-  /** A saved website sign-in of a Vault item (Plan 79). */
   | {
       readonly kind: "website_login";
       readonly username: string;

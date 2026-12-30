@@ -12,14 +12,6 @@ import { ensureOrganisationDefaultWorkspace } from "@kiji-kinetics/agent/data/or
 import { resolveActiveCaseActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * System-origin email Case admission. One Gmail thread maps to one stable
- * Case; several admitted messages in a thread become one trigger carrying an
- * ordered list of exact message identifiers. The trigger content holds
- * identifiers only — subjects, senders, and bodies stay in Gmail and reach
- * the agent later through the purpose-bound read tools.
- */
-
 type EmailCaseAdmissionInput = Readonly<{
   scope: OrganisationExecutionScope;
   organisationId: string;
@@ -31,7 +23,6 @@ type EmailCaseAdmissionInput = Readonly<{
   bindingRevision: number;
   policyVersion: number;
   receivedAt: number;
-  /** The Subject header of the thread's first admitted message. */
   subject: string | null;
 }>;
 
@@ -140,7 +131,6 @@ export async function admitEmailThreadCase(
   return { ok: true, value: { kind: triggered.value.kind } };
 }
 
-/** The thread's subject as the Case title: one line, at most 120 characters. */
 function subjectTitle(subject: string | null): Readonly<{ title?: string }> {
   const line = subject?.replace(/\s+/gu, " ").trim() ?? "";
   if (line.length === 0) return {};

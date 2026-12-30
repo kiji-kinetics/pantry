@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-// Fails when the Portal builds a dropdown without the shared Select.
-//
-// Every Portal dropdown is the Base UI Select in foundation/ui/select.tsx
-// (Select.Root, Select.Trigger, Select.Value, Select.Popup, Select.Item, ...).
-// Its stylesheet, ui/select.css, owns the caret. This check refuses, in Portal
-// source:
-//   1. a raw <select>, document.createElement("select"), an <optgroup>, or an
-//      <option> outside a file that renders a <datalist>;
-//   2. an import of @base-ui/react/select outside ui/select.tsx;
-//   3. a <Select.Root> without `items`, because Select.Value then shows the
-//      raw value instead of the label;
-// and, in Portal CSS outside ui/select.css:
-//   4. a rule whose subject is a `select` element (there is none; target
-//      .pantry-select-trigger), or a rule that names .pantry-select-icon.
-//
-//   node scripts/check-portal-select.mjs
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -41,7 +25,7 @@ function read(file) {
   try {
     return readFileSync(join(root, file), "utf8");
   } catch {
-    return null; // listed by git but deleted in the working tree
+    return null;
   }
 }
 
@@ -51,9 +35,6 @@ function lineAt(text, index) {
   return line;
 }
 
-// Blanks comments, and string literals when `strings` is set, but keeps every
-// newline, so that indexes and line numbers stay true. A quoted string ends at
-// its line, so an apostrophe in JSX text blanks at most the rest of one line.
 function blank(text, strings) {
   let out = "";
   let i = 0;
@@ -84,7 +65,6 @@ function blank(text, strings) {
   return out;
 }
 
-// The JSX opening tag that starts at `start`, up to its closing `>`.
 function openingTag(code, start) {
   let depth = 0;
   for (let i = start; i < code.length; i += 1) {
@@ -130,8 +110,6 @@ for (const file of files.filter((f) => SOURCE.test(f) && f !== COMPONENT)) {
   }
 }
 
-// The subject of a selector is its last compound. A select inside :has() or
-// :not() is a condition on another element, not the subject.
 function subjects(selectorList) {
   return splitTop(selectorList, ",").map((selector) => {
     const compounds = splitTop(selector.trim(), /[\s>+~]/);

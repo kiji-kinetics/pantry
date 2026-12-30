@@ -33,13 +33,6 @@ const CAD_BYTES = new Uint8Array([
   0x4d, 0x4d, 0x00, 0x2a, 0x01, 0x02, 0x03, 0x04,
 ]);
 
-/**
- * A file-only message carries no authored text at all. Before Plan 37 the
- * boundary refused it outright for having empty text.
- *
- * It still has to be addressed: an ambient root post is not agent work, so the
- * journey opens a Case with a mention and then replies with nothing but a file.
- */
 it("carries a file-only Slack reply to an addressed receipt", async () => {
   const fixture = await installSlackActorFixture();
   const model = modelSimulator();
@@ -75,8 +68,6 @@ it("carries a file-only Slack reply to an addressed receipt", async () => {
 
   expect(opened.status).toBe(200);
 
-  // The reply can only join a Case that exists, so let the root turn settle
-  // before the file arrives.
   model.releaseRoot.resolve(undefined);
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
 
@@ -124,8 +115,6 @@ it("carries a file-only Slack reply to an addressed receipt", async () => {
     thread_ts: rootTs,
   });
 
-  // The file reached the model as a canonical attachment, described by its
-  // verified identity rather than by Slack's claim about it.
   const prompt = JSON.stringify(model.requests[1]);
   expect(prompt).toContain("quote.pdf");
   expect(prompt).toContain("class=document");
@@ -133,23 +122,16 @@ it("carries a file-only Slack reply to an addressed receipt", async () => {
   const actorState = await inspectSlackActors(fixture.connectorId);
   expect(actorState.connector).toMatchObject({ ok: true });
 
-  // Bytes live in organisation-scoped, content-addressed storage and nowhere else.
   const stored = await env.ARCHIVE.list({ prefix: "attachments/" });
   expect(stored.objects.length).toBeGreaterThan(0);
   for (const object of stored.objects) {
     expect(
       object.key.startsWith("attachments/organisation_e2e_slack_actor/"),
     ).toBe(true);
-    // Staging never outlives the batch.
     expect(object.key).not.toContain("/staging/");
   }
 });
 
-/**
- * Text, a link, and two files of different classes in one message. The journey
- * proves canonical order survives and that every class is admitted, including
- * a format Pantry has no handler for.
- */
 it("carries a mixed text, link, and multi-file Slack message", async () => {
   const fixture = await installSlackActorFixture();
   const model = modelSimulator();
@@ -222,7 +204,6 @@ it("carries a mixed text, link, and multi-file Slack message", async () => {
     .toBeGreaterThan(0);
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
 
-  // Both files were transferred; neither class was refused.
   expect(files.downloads.sort()).toEqual(["F0E2ECAD", "F0E2EIMG"]);
 
   const prompt = JSON.stringify(model.requests[0]);
@@ -237,10 +218,6 @@ it("carries a mixed text, link, and multi-file Slack message", async () => {
   });
 });
 
-/**
- * A batch is atomic for agent admission. One file beyond the per-file limit
- * refuses the whole message, and no partial batch reaches the agent.
- */
 it("refuses an oversized batch without running the agent on partial input", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -282,8 +259,6 @@ it("refuses an oversized batch without running the agent on partial input", asyn
             id: "F0E2EHUGE",
             name: "huge.bin",
             mimetype: "application/octet-stream",
-            // Beyond the per-file policy limit, and refused on the declared size
-            // before any byte is transferred.
             size: 512 * 1024 * 1024,
             timestamp: 1_787_530_000,
           },
@@ -294,8 +269,6 @@ it("refuses an oversized batch without running the agent on partial input", asyn
 
   expect(accepted.status).toBe(200);
 
-  // The person who sent the files reads why the batch was refused, once, in
-  // the thread of the message: the rule and its limit.
   await expect
     .poll(
       function threadNotices() {
@@ -310,17 +283,10 @@ it("refuses an oversized batch without running the agent on partial input", asyn
   const notice = slack.messages.find((message) => message.thread_ts === rootTs);
   expect(notice?.text).toContain("huge.bin");
   expect(notice?.text).toContain("25 MiB");
-  // The good file is never fetched, because the batch was already refused.
   expect(files.downloads).toHaveLength(0);
   expect(model.requests).toHaveLength(0);
 });
 
-/**
- * A link-only message: no text, no files, one URL.
- *
- * The link survives as a typed part rather than as characters, and ingress
- * fetches nothing — reading it is a separate, explicitly governed act.
- */
 it("carries a link-only Slack reply without fetching the link", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -377,14 +343,9 @@ it("carries a link-only Slack reply without fetching the link", async () => {
   expect(JSON.stringify(model.requests[1])).toContain(
     "https://example.com/spec",
   );
-  // Ingress never dereferences a link.
   expect(linkFetched).toBe(false);
 });
 
-/**
- * A document reaches the model as text it can actually read, not as a note
- * saying a file arrived.
- */
 it("delivers extracted document text to the model", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -440,10 +401,8 @@ it("delivers extracted document text to the model", async () => {
     )
     .toBeGreaterThan(0);
 
-  // The document's words reached the model, not merely its filename.
   const prompt = JSON.stringify(model.requests[0]);
   expect(prompt).toContain("Espresso 3.50 per unit");
-  // The model read the file, so no line that names it says otherwise.
   const fileLines = prompt
     .split("\\n")
     .filter((line) => line.includes("terms.docx"));
@@ -453,11 +412,6 @@ it("delivers extracted document text to the model", async () => {
   ).toEqual([]);
 });
 
-/**
- * A PDF above the 1 MiB that the Worker reads is stated as too large. The
- * executor reads only plain text, so the turn spends no executor allocation
- * and no capability call of its budget on it.
- */
 it("states a large PDF as too large without an executor allocation", async () => {
   await installSlackActorFixture();
   await grantAttachmentInspection();
@@ -518,10 +472,6 @@ it("states a large PDF as too large without an executor allocation", async () =>
   expect(await attachmentPreparationClaims()).toBe(0);
 });
 
-/**
- * The member who writes may inspect message files, as the baseline grant of a
- * Slack channel gives: an inspection may then claim an executor allocation.
- */
 async function grantAttachmentInspection(): Promise<void> {
   const now = Date.now();
   await fixtureDatabase().batch([
@@ -564,7 +514,6 @@ async function grantAttachmentInspection(): Promise<void> {
   if (!published.ok) throw new Error(published.error.code);
 }
 
-/** The executor allocations that the Session claimed from its run budget. */
 async function attachmentPreparationClaims(): Promise<number> {
   const session = await fixtureDatabase()
     .prepare(
@@ -584,11 +533,6 @@ async function attachmentPreparationClaims(): Promise<number> {
   );
 }
 
-/**
- * Attachment preparation completes before the model receives the turn. A
- * held download makes the ordering observable without coupling the test to
- * the actor's internal storage implementation.
- */
 it("waits for attachment preparation before starting the model", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -675,10 +619,6 @@ it("waits for attachment preparation before starting the model", async () => {
   );
 });
 
-/**
- * Audio and video are admitted and described by deterministic container facts.
- * Nothing is transcribed and no claim is made about what was said or shown.
- */
 it("describes audio and video by technical facts without interpreting them", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -743,17 +683,10 @@ it("describes audio and video by technical facts without interpreting them", asy
   expect(prompt).toContain("line.mp4");
   expect(prompt).toContain("class=audio");
   expect(prompt).toContain("class=video");
-  // The limitation is stated rather than papered over.
   expect(prompt).toContain("contents not interpreted");
-  // H.264 stills need a decoder this runtime does not have, and the prompt
-  // says which codec rather than going quiet.
   expect(prompt).toContain("decoder_required");
 });
 
-/**
- * A duplicate Slack delivery returns the original receipt. The agent runs once
- * and the file transfers once.
- */
 it("returns the original receipt for a duplicate delivery", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -803,16 +736,11 @@ it("returns the original receipt for a duplicate delivery", async () => {
   model.releaseRoot.resolve(undefined);
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
 
-  // One agent run, one transfer, one visible reply.
   expect(model.requests).toHaveLength(1);
   expect(files.downloads).toEqual(["F0E2EDUP"]);
   expect(slack.visibleMessageCount()).toBe(1);
 });
 
-/**
- * A transient download failure retries the exact batch under Connector
- * ownership. The message is not lost and the agent is not run on partial input.
- */
 it("retries the exact batch after a transient download failure", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -831,8 +759,6 @@ it("retries the exact batch after a transient download failure", async () => {
     model.handler,
     slack.handler,
     files.infoHandler,
-    // The first transfer fails the way a flaky upstream does; the second
-    // succeeds. Nothing about the message changes between them.
     http.get(
       "https://files.slack.com/files-pri/:fileId/download",
       function flakyDownload() {
@@ -882,24 +808,15 @@ it("retries the exact batch after a transient download failure", async () => {
     .toBeGreaterThan(1);
   await expect.poll(slack.visibleMessageCount, { timeout: 20_000 }).toBe(1);
 
-  // The retry produced exactly one agent run and one reply.
   expect(model.requests).toHaveLength(1);
   expect(JSON.stringify(model.requests[0])).toContain("quote.pdf");
 
-  // Staging from the failed attempt did not survive the retry.
   const stored = await env.ARCHIVE.list({ prefix: "attachments/" });
   for (const object of stored.objects) {
     expect(object.key).not.toContain("/staging/");
   }
 });
 
-/**
- * An attachment whose bytes are gone produces an explicit limitation.
- *
- * This is the failure mode worth pinning: the record still names a file, so
- * the tempting behaviour is to describe it as if it had been read. Expiry has
- * to surface as an unavailability the agent can see.
- */
 it("reports an expired attachment instead of describing it as read", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -945,7 +862,6 @@ it("reports an expired attachment instead of describing it as read", async () =>
   model.releaseRoot.resolve(undefined);
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
 
-  // Retention collected the object while the Case still references it.
   const stored = await env.ARCHIVE.list({ prefix: "attachments/" });
   for (const object of stored.objects) {
     await env.ARCHIVE.delete(object.key);
@@ -975,19 +891,12 @@ it("reports an expired attachment instead of describing it as read", async () =>
     )
     .toBeGreaterThan(1);
 
-  // The turn still completes, and the file is named as unavailable rather
-  // than summarized from nothing.
   const prompt = JSON.stringify(model.requests[1]);
   expect(prompt).toContain("terms.pdf");
   expect(prompt).toContain("unavailable");
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(2);
 });
 
-/**
- * A stop command cancels the turn. The batch is already committed, so the
- * bytes stay addressable, but no further agent work runs and no staging key
- * outlives the cancellation.
- */
 it("cancels an in-flight turn without stranding staged bytes", async () => {
   await installSlackActorFixture();
   const model = modelSimulator();
@@ -1030,7 +939,6 @@ it("cancels an in-flight turn without stranding staged bytes", async () => {
     ),
   );
 
-  // Hold the model mid-turn, then ask for a stop while it is still running.
   await model.rootStarted.promise;
 
   const stopped = await exports.default.fetch(
@@ -1052,10 +960,8 @@ it("cancels an in-flight turn without stranding staged bytes", async () => {
     .poll(slack.visibleMessageCount, { timeout: 15_000 })
     .toBeGreaterThan(0);
 
-  // The stop did not start a second agent run.
   expect(model.requests).toHaveLength(1);
 
-  // Committed bytes remain addressable; staging does not survive.
   const stored = await env.ARCHIVE.list({ prefix: "attachments/" });
   expect(stored.objects.length).toBeGreaterThan(0);
   for (const object of stored.objects) {

@@ -10,12 +10,6 @@ import { accessMessages, type AccessMessages } from "./access-messages";
 import { CaseSelect } from "./case-select";
 import "./case-screen-observations.css";
 
-/**
- * Knowledge › Context › On screen (Plan 87 phase 5): the pages that the
- * agent of one Case received from a person's screen, with the time and the
- * records on screen. It shows no value from a page, and only the chats that
- * the reader may see.
- */
 type Props = Readonly<{
   organisationId: string;
   cases: readonly AccessControlOption[];
@@ -76,7 +70,6 @@ export class CaseScreenObservations extends React.Component<Props, State> {
 
   render(): React.ReactNode {
     const state = this.state;
-    // The page around it re-renders on a change of language.
     const messages = accessMessages().onScreen;
     return (
       <section

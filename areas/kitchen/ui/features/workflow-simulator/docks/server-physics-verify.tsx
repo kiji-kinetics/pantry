@@ -99,7 +99,6 @@ function active(job: KitchenSimulationJob | undefined): boolean {
   return job?.state === "queued" || job?.state === "running";
 }
 
-/** The id of a target, as a job names it. */
 function idOf(target: KitchenSimulationJobTarget): string {
   switch (target.kind) {
     case "preset":
@@ -111,7 +110,6 @@ function idOf(target: KitchenSimulationJobTarget): string {
   }
 }
 
-/** What a job says to a person now. */
 function statusText(
   text: (typeof MESSAGES)["en"]["state"],
   job: KitchenSimulationJob,
@@ -126,7 +124,6 @@ function statusText(
         job.usedWallSeconds,
       );
     case "completed":
-      // A reach check names the place that the arm did not reach.
       if (job.failedTask === null)
         return job.target.kind === "layout"
           ? text.reached(job.storedSummaries)
@@ -144,14 +141,6 @@ function statusText(
   }
 }
 
-/**
- * Plan 107 Phase 4: "Verify on server" for one schedule target. It starts a
- * server MuJoCo job, shows the job of this target while it runs, and plays
- * the recording of the finished job. For a saved floor layout it is the
- * reach check of Phase 5. `onVerified` runs one time when a job
- * that this control followed finishes, so that the page reads its result
- * again with the verified steps.
- */
 export function ServerPhysicsVerify(
   props: Readonly<{
     organisationId: string;
@@ -170,7 +159,6 @@ export function ServerPhysicsVerify(
     (signal: AbortSignal) => readSimulationJobs(organisationId, signal),
     [organisationId],
   );
-  // A poll runs only while a job of this page waits or runs.
   const jobs = useLatestRead(read, {
     everyMs: polling ? POLL_MS : undefined,
     pauseWhenHidden: true,

@@ -44,13 +44,10 @@ const MESSAGES = defineMessages({
 
 type LogoMessages = (typeof MESSAGES)["en"];
 
-/** The image types and the size that Pantry keeps as a logo. */
 const LOGO_ACCEPT = "image/png,image/jpeg,image/webp";
 const LOGO_MAX_BYTES = 1024 * 1024;
 
-/** The organisation or one of its workspaces, as the dialog shows it. */
 export type LogoSubjectItem = Readonly<{
-  /** Null for the organisation itself. */
   workspaceId: string | null;
   name: string;
   logo: string | null;
@@ -61,11 +58,6 @@ type RowState =
   | Readonly<{ kind: "busy" }>
   | Readonly<{ kind: "failed"; message: string }>;
 
-/**
- * The logos of one organisation and of each of its workspaces. A subject
- * with no logo shows its colour tile; "Choose image…" uploads a logo and
- * "Remove" brings the colour tile back.
- */
 export function OrganisationLogosDialog(props: {
   readonly organisationId: string;
   readonly organisationName: string;
@@ -221,7 +213,6 @@ function LogoRow(props: {
 
 function logoErrorMessage(messages: LogoMessages, error: unknown): string {
   const status = error instanceof ControlApiError ? error.status : null;
-  // The owner check answers 404, so a role that changed reads as 404.
   if (status === 403 || status === 404) return messages.ownerOnly;
   if (status === 422) return messages.wrongImage;
   return messages.saveFailed;

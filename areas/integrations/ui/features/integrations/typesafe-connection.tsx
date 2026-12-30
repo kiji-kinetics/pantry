@@ -41,7 +41,6 @@ const MESSAGES = defineMessages({
     disconnected: "Disconnected. The features that use TypeSafe are off.",
     works: "Connection works.",
     notUpdated: "The connection could not be updated.",
-    /** The problem that each error code of the platform names. */
     problems: {
       jev_connection_invalid:
         "Enter a valid API key for the selected provider.",
@@ -113,7 +112,6 @@ const MESSAGES = defineMessages({
 
 type TypeSafeMessages = (typeof MESSAGES)["en"];
 
-/** The TypeSafe text for the results of requests, which run outside a render. */
 function typeSafeMessages(): TypeSafeMessages {
   return MESSAGES[portalLanguage()];
 }
@@ -367,7 +365,6 @@ async function runMutation(
   try {
     const csrf = csrfCookie();
     if (csrf === null) throw new Error(messages.signInAgain);
-    // The body carries the API key: the secret transport keeps no copy of it.
     readResponse(
       await controlSecretMutation(path(organisationId), "POST", body).catch(
         refusedBody,
@@ -393,7 +390,6 @@ function csrfCookie(): string | null {
   return null;
 }
 
-/** An answer, or the body of a refusal: its error code names the problem. */
 function readResponse(raw: unknown): unknown {
   if (!isRecord(raw) || raw.ok !== true) {
     const { problems, notVerified } = typeSafeMessages();

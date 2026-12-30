@@ -1,5 +1,3 @@
-// Wire records that the resource, admin and storefront readers share (Plan 78
-// step 2). Each schema follows its hand-written client reader.
 import { Type, type Static } from "typebox";
 import type {
   InPersonPaymentBinding,
@@ -36,13 +34,11 @@ import {
   ReadonlyStrictObject,
 } from "./wire-objects.ts";
 
-/** `parseMoney`: a non-negative amount in an uppercase currency. */
 export const wireMoneySchema = ReadonlyOpenObject({
   amountMinor: NonNegativeInteger,
   currency: currencyCodeTextSchema,
 });
 
-/** `parseQuantity`: a scale up to 6, and 0 for `each`. */
 export const wireQuantitySchema = Type.Refine(
   ReadonlyOpenObject({
     amount: NonNegativeInteger,
@@ -63,7 +59,6 @@ function quantityScaleError(): string {
   return "the scale must be 0 for each";
 }
 
-/** `parseActiveLifecycle`. */
 const wireLocationLifecycleSchema = Type.Union([
   ReadonlyOpenObject({
     state: Type.Literal("active"),
@@ -75,7 +70,6 @@ const wireLocationLifecycleSchema = Type.Union([
   }),
 ]);
 
-/** `parseLocation`. */
 export const wireLocationSchema = ReadonlyOpenObject({
   id: normalizedTextSchema,
   revision: PositiveInteger,
@@ -85,7 +79,6 @@ export const wireLocationSchema = ReadonlyOpenObject({
   occurredAt: utcTimestampSchema,
 });
 
-/** `parseSalesChannel`. */
 export const wireSalesChannelSchema = ReadonlyOpenObject({
   id: normalizedTextSchema,
   revision: PositiveInteger,
@@ -95,7 +88,6 @@ export const wireSalesChannelSchema = ReadonlyOpenObject({
   occurredAt: utcTimestampSchema,
 });
 
-/** `parseOffer`: the compare-at price is positive and in the offer currency. */
 export const wireOfferSchema = Type.Refine(
   ReadonlyOpenObject({
     id: normalizedTextSchema,
@@ -158,7 +150,6 @@ function compareAtCurrencyError(): string {
   return "the compare-at price must use the offer currency";
 }
 
-/** `parseBuyer`. */
 export const wireBuyerSchema = Type.Union([
   ReadonlyOpenObject({
     kind: Type.Literal("identified"),
@@ -167,7 +158,6 @@ export const wireBuyerSchema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("guest") }),
 ]);
 
-/** `parseProtectedBuyerContact`: exact keys and SHA-256 digests. */
 export const wireProtectedBuyerContactSchema =
   Type.Unsafe<ProtectedBuyerContact>(
     Type.Union([
@@ -186,7 +176,6 @@ export const wireProtectedBuyerContactSchema =
     ]),
   );
 
-/** `parsePointOfSaleBuyer`: exact keys in each variant. */
 export const wirePointOfSaleBuyerSchema = Type.Unsafe<PointOfSaleBuyer>(
   Type.Union([
     Type.Object(
@@ -203,7 +192,6 @@ export const wirePointOfSaleBuyerSchema = Type.Unsafe<PointOfSaleBuyer>(
   ]),
 );
 
-/** `parseInventoryReceiptPurchase`. */
 export const wireInventoryReceiptPurchaseSchema = Type.Union([
   ReadonlyStrictObject({
     kind: Type.Literal("unlinked"),
@@ -217,7 +205,6 @@ export const wireInventoryReceiptPurchaseSchema = Type.Union([
   }),
 ]);
 
-/** `parseInventoryTracking`. */
 export const wireInventoryTrackingSchema = Type.Union([
   ReadonlyOpenObject({ kind: Type.Literal("aggregate") }),
   ReadonlyOpenObject({
@@ -226,7 +213,6 @@ export const wireInventoryTrackingSchema = Type.Union([
   }),
 ]);
 
-/** `parseInventoryLotExpiry`. */
 export const wireInventoryLotExpirySchema = Type.Union([
   ReadonlyStrictObject({ kind: Type.Literal("not_tracked") }),
   ReadonlyOpenObject({
@@ -235,7 +221,6 @@ export const wireInventoryLotExpirySchema = Type.Union([
   }),
 ]);
 
-/** `parseOnlinePaymentBinding` from the contracts package. */
 export const wireOnlinePaymentBindingSchema = Type.Unsafe<OnlinePaymentBinding>(
   Type.Refine(
     onlinePaymentBindingSchema,
@@ -244,7 +229,6 @@ export const wireOnlinePaymentBindingSchema = Type.Unsafe<OnlinePaymentBinding>(
   ),
 );
 
-/** `parseInPersonPaymentBinding` from the contracts package. */
 export const wireInPersonPaymentBindingSchema =
   Type.Unsafe<InPersonPaymentBinding>(
     Type.Refine(
@@ -268,7 +252,6 @@ function invalidPaymentBinding(): string {
 
 export { inventoryItemCategorySchema as wireInventoryItemCategorySchema };
 
-// The client types of the records above.
 export type CommerceMoneyV1 = Static<typeof wireMoneySchema>;
 export type CommerceQuantityV1 = Static<typeof wireQuantitySchema>;
 export type CommerceLocationLifecycle = Static<

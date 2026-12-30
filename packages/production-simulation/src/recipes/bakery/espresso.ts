@@ -72,7 +72,6 @@ export function parseEspressoRecipe(raw: unknown): EspressoRecipe {
   };
 }
 
-/** A preheated station and a fixed operator. Yield is an uncalibrated water proxy. */
 export async function compileEspresso(
   input: EspressoRecipe,
   cell: NativeCell,
@@ -179,10 +178,6 @@ type EspressoShiftInput = Readonly<{
   arrivalsSeconds: readonly number[];
 }>;
 
-/**
- * Shared-clock espresso workflow for Plan 61E morning shift composition.
- * Contends for shared workers, scale, coffee grinder, and espresso machine.
- */
 export async function compileEspressoShiftWorkflow(
   input: EspressoShiftInput,
 ): Promise<CompiledScenario> {
@@ -441,7 +436,6 @@ export async function compileEspressoShiftWorkflow(
 
 const ESPRESSO_WORKFLOWS = { exact: ["espresso-orders"] } as const;
 
-/** Declarative MuJoCo appliance task rows for espresso workflows. */
 export const ESPRESSO_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   {
     recipe: "espresso",

@@ -21,7 +21,6 @@ export const commerceQueryFingerprintSchema = Type.Unsafe<
 );
 export const commerceQuerySemanticsVersionSchema = Type.Literal("v1");
 export const commerceOrderingVersionSchema = Type.Literal("v1");
-/** The snapshot of a read: the merchant revision of the commerce engine. */
 export const commerceReadWatermarkSchema = OpenObject({
   kind: Type.Literal("commerce_native"),
   merchantRevision: commerceSnapshotRevisionSchema,
@@ -52,8 +51,6 @@ export function parseCommerceReadWatermark(
   };
 }
 
-// Deserialization validates the fingerprint without rewriting its case.
-// Newly computed fingerprints already use lowercase hexadecimal.
 export function parseCommerceQueryFingerprint(
   value: unknown,
 ): ContractDecodeResult<CommerceQueryFingerprint> {

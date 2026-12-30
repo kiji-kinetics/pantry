@@ -2,7 +2,6 @@ export type CommerceSqlValue = string | number | null;
 
 type CommerceRunResult = Readonly<{ changes: number }>;
 
-/** A row from `SELECT COUNT(*) AS count`. */
 export type CountRow = Readonly<{ count: number }>;
 
 export interface CommerceStatement {
@@ -15,7 +14,6 @@ export interface CommerceStatement {
   run(...bindings: readonly CommerceSqlValue[]): CommerceRunResult;
 }
 
-/** Whether the database holds this merchant. */
 export function merchantExists(
   database: CommerceDatabase,
   merchantId: string,
@@ -30,11 +28,6 @@ export function merchantExists(
 export interface CommerceDatabase {
   exec(query: string): void;
   prepare(query: string): CommerceStatement;
-  /**
-   * Runs `operation` in a transaction. A transaction inside another one is a
-   * savepoint: its throw rolls back only its own writes, and the outer
-   * transaction still decides whether everything commits.
-   */
   transaction<Result>(operation: () => Result): Result;
   close(): void;
 }

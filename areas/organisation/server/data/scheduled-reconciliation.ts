@@ -33,7 +33,6 @@ import {
   reconcileOrganisationOnboarding,
 } from "./onboarding-reconciliation";
 
-/** The parts of one Organisation that a step of the scheduled run reads. */
 export type OrganisationReconciliationInput = Readonly<{
   env: Env;
   organisationId: OrganisationId;
@@ -42,10 +41,6 @@ export type OrganisationReconciliationInput = Readonly<{
   now: number;
 }>;
 
-/**
- * One step of the scheduled run for one Organisation. A step that throws
- * stops the run.
- */
 export type OrganisationReconciliationStep = (
   input: OrganisationReconciliationInput,
 ) => Promise<void>;
@@ -67,12 +62,6 @@ type ArchiveCandidateRow = {
 
 const AUTOMATIC_ARCHIVE_IDLE_MS = 30 * 24 * 60 * 60 * 1_000;
 
-/**
- * The scheduled reconciliation of each Organisation (ORG-01). It archives
- * the Organisations that stayed idle while they were configuring. Then, for
- * each Organisation of each regional database, it publishes the shared rows
- * and runs the steps in their order.
- */
 export async function reconcileOrganisations(
   env: Env,
   now: number,
@@ -83,8 +72,6 @@ export async function reconcileOrganisations(
     const organisationIds =
       await listOnboardingReconciliationOrganisationIds(database);
     for (const organisationId of organisationIds) {
-      // A request that stopped before the global activation left this
-      // Organisation unroutable; its cell's rows are committed.
       await publishStoppedInitialPlacement({
         directory: env.DB,
         db: database,
@@ -96,8 +83,6 @@ export async function reconcileOrganisations(
       );
       if (!execution.ok || execution.value.database !== database) continue;
       const scope = execution.value;
-      // A rename, an archive, a restore and a deletion write the regional row
-      // only. The directory's copy follows within one run.
       await publishOrganisationDirectoryRow({
         directory: env.DB,
         db: scope.database,
@@ -116,7 +101,6 @@ export async function reconcileOrganisations(
   }
 }
 
-/** Publishes the policy of an Organisation while its onboarding is active. */
 export async function publishOnboardingPolicy({
   env,
   organisationId,
@@ -140,7 +124,6 @@ export async function publishOnboardingPolicy({
   }
 }
 
-/** Finishes each provider credential cutover that a request left open. */
 export async function reconcileCredentialCutovers({
   env,
   organisationId,
@@ -161,7 +144,6 @@ export async function reconcileCredentialCutovers({
   }
 }
 
-/** The onboarding reconciliation of one Organisation. */
 export async function reconcileOnboarding({
   env,
   organisationId,
@@ -279,7 +261,6 @@ async function archiveIdleConfiguringOrganisations(
   }
 }
 
-/** Resumes an activation whose lease ended while it ran. */
 export async function resumeStalledActivation({
   env,
   scope,

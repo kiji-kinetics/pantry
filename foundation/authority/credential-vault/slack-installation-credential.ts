@@ -1,17 +1,3 @@
-/**
- * The Slack workspace installation owns its bot token (Refactor 15, refactor
- * 5). One Organisation's Vault holds the token for every Organisation that
- * uses the workspace, and `slack_installation.credential_organisation_id`
- * names it. The owner must be an Organisation that still uses the
- * workspace:
- *
- * - Before a purge erases an owner's Vault, the purge moves the token to
- *   another Organisation with an active connection in the workspace. With no
- *   such Organisation, the installation is revoked and the token is erased
- *   with the Vault.
- * - A connect to a workspace whose owner has no active connection there makes
- *   the connecting Organisation the owner (`slackInstallationOwnerIsLive`).
- */
 import type {
   GlobalDatabase,
   OrganisationDatabase,
@@ -40,10 +26,6 @@ type OwnedInstallationRow = Readonly<{
   botTokenRef: unknown;
 }>;
 
-/**
- * True when the installation's credential owner has an active connection in
- * the installation, so its Vault serves the workspace.
- */
 export async function slackInstallationOwnerIsLive(
   directory: Pick<GlobalDatabase, "prepare">,
   installationId: SlackInstallationId,
@@ -59,13 +41,6 @@ export async function slackInstallationOwnerIsLive(
   return row !== null;
 }
 
-/**
- * Moves the bot token of each installation that `organisationId` owns to an
- * Organisation that still uses the workspace, or revokes the installation
- * when none does. The purge calls it before it erases the Vault, and it is
- * safe to repeat: a moved installation no longer names the Organisation. A
- * token that cannot be read or stored throws, so the purge waits.
- */
 export async function releaseSlackInstallationCredentials(input: {
   readonly env: OrganisationPlacementBindings & CredentialVaultBindings;
   readonly directory: GlobalDatabase;

@@ -12,12 +12,6 @@ import { defineToolFamily, jsonSchema } from "../define-tool";
 import { ProposalArgumentError } from "../errors";
 import { uncheckedEffect } from "../tool-effect";
 
-/**
- * The event watches of a private chat (FND-12): Pantry wakes the chat when
- * something happens, so an agent needs no poll and no schedule. The list of
- * the watches is the read `event_watches.read`.
- */
-
 export type EventWatchRequest = Readonly<{
   event: WatchEventKind;
   recordId: string | null;
@@ -34,7 +28,6 @@ export type EventWatchResult = Readonly<{
   recordId: string | null;
   once: boolean;
   maxPerDay: number;
-  /** The watch ends at this ISO time. */
   until: string;
   detail: string;
 }>;
@@ -45,7 +38,6 @@ export type EventWatchStopResult = Readonly<{
   watchId: string;
 }>;
 
-/** What a turn gives to the watch tools. */
 export type EventWatchToolServices = {
   readonly watchEvent: (
     request: EventWatchRequest,

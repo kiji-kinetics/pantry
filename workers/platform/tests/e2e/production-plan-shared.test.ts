@@ -30,13 +30,6 @@ it(
   sharedProductionPlanJourney,
 );
 
-/**
- * Plan 40D Phase B1. Two operators change different lines of the café's plan
- * at the same time; a viewer sees both changes and cannot edit. Meanwhile a
- * request changes in Commerce. "Accept plan" revises and accepts the other
- * lines, refuses the changed one, and removes the accepted lines from every
- * open page. A repeated accept changes nothing.
- */
 async function sharedProductionPlanJourney({
   task,
 }: TestContext): Promise<void> {
@@ -69,7 +62,6 @@ async function sharedProductionPlanJourney({
   });
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
 
-  // 1. The café has four production requests that wait for acceptance.
   await shop.setUpProduction();
   const created = await shop.createRequests(4);
   const [first, second, third, fourth] = created;
@@ -86,11 +78,9 @@ async function sharedProductionPlanJourney({
   );
   const before = new Map(opened.map(requestEntry));
   const original = requireRequest(before, first).quantity;
-  // Cookies are counted in whole pieces.
   expect(original).toMatchObject({ unit: "each", scale: 0 });
   const whole = original.amount;
 
-  // 2. Two operators and a viewer open the café's plan.
   const socketUrl = `https://localhost/v1/control/organisations/${organisationId}/commerce/inventory/production-plan/${LOCATION}/socket`;
   const ownerRoom = new PlanRoomClient(
     await openSocket(socketUrl, owner.session),
@@ -105,8 +95,6 @@ async function sharedProductionPlanJourney({
   expect(await operatorRoom.sync()).toMatchObject({ access: "edit" });
   expect(await viewerRoom.sync()).toMatchObject({ access: "read" });
 
-  // 3. Each operator changes a different line at the same time; the operator
-  //    also plans the third line.
   const ownerQuantity = String(whole * 3);
   const operatorQuantity = String(whole * 2);
   const thirdQuantity = String(whole * 4);
@@ -129,10 +117,8 @@ async function sharedProductionPlanJourney({
   for (const room of [ownerRoom, operatorRoom, viewerRoom])
     await expect.poll(() => room.lines()).toEqual(planned);
 
-  // 4. Meanwhile the third request changes in Commerce.
   const changedInCommerce = await shop.reviseInCommerce(third, whole * 5);
 
-  // 5. The owner accepts the plan that the page shows.
   const acceptance: readonly AcceptLine[] = opened.map((request) => ({
     requestId: request.id,
     requestRevision: request.revision,
@@ -162,11 +148,8 @@ async function sharedProductionPlanJourney({
     result: "refused",
     reason: "request_changed",
   });
-  // Revise and accept for two lines, accept for one: five merchant writes.
   expect(await shop.merchantRevision()).toBe(revisionBefore + 5);
 
-  // 6. Commerce holds the planned quantities on the accepted requests and
-  //    the other writer's change on the refused one.
   const after = await shop.requestFields([first, second, third, fourth]);
   expect(after.get(first)).toMatchObject({
     status: "accepted",
@@ -185,17 +168,13 @@ async function sharedProductionPlanJourney({
     quantity: { amount: whole * 5 },
   });
 
-  // 7. Every open page loses the accepted lines; the refused line stays for
-  //    the operators to review.
   for (const room of [ownerRoom, operatorRoom, viewerRoom])
     await expect.poll(() => room.lines()).toEqual({ [third]: thirdQuantity });
 
-  // 8. A repeated accept replays its receipt and changes nothing.
   const revisionAfter = await shop.merchantRevision();
   expect(await shop.acceptedPlan(acceptance, acceptKey)).toEqual(accepted);
   expect(await shop.merchantRevision()).toBe(revisionAfter);
 
-  // 9. A viewer cannot change the plan, and cannot accept it.
   const viewerEdit = await viewerRoom.refused(
     "viewer-edit",
     viewerRoom.set(third, "1"),
@@ -205,7 +184,6 @@ async function sharedProductionPlanJourney({
     undefined,
     viewer.session,
   );
-  // A role below operator is refused as if the route did not exist.
   expect(viewerAccept.status).toBe(404);
   expect(await operatorRoom.lines()).toEqual({ [third]: thirdQuantity });
 

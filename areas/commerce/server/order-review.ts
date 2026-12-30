@@ -1,6 +1,3 @@
-// The Orders reads of Plan 98 Slice 3: the items that need a person, and the
-// payments of one order with their method. The Orders page and Sous Chef read
-// the same values, so a person and the agent see one list.
 import type {
   CommerceAdminClient,
   CommerceOrderRecordV1,
@@ -21,7 +18,6 @@ export type OrderReadError = Readonly<{
   code: "commerce_unavailable" | "commerce_order_not_found";
 }>;
 
-/** The open captures with no order and the open disputes, the oldest first. */
 export async function readOrdersNeedingReview(
   client: CommerceAdminClient,
   merchantId: string,
@@ -83,7 +79,6 @@ export async function readOrdersNeedingReview(
   };
 }
 
-/** One order with its payments and fulfilments, or why the read failed. */
 export async function readOrderRecord(
   client: CommerceAdminClient,
   merchantId: string,
@@ -102,7 +97,6 @@ export async function readOrderRecord(
   };
 }
 
-/** The payments of one order, with the method that the buyer paid with. */
 export async function readOrderPayments(
   client: CommerceAdminClient,
   merchantId: string,
@@ -129,7 +123,6 @@ export async function readOrderPayments(
   };
 }
 
-/** The refunds that staff recorded from the provider's dashboard, the oldest first. */
 function providerRefunds(
   record: CommerceOrderRecordV1,
 ): readonly ProviderRefundView[] {

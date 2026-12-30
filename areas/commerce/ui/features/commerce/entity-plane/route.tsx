@@ -388,11 +388,6 @@ async function loadCommerceCollection(
   }
 }
 
-/**
- * A published view is the curated presentation of a list, so it opens first.
- * A list is only the landing place when nothing presents it. The query can
- * name the list to open; an inventory item opens the Replenishment Queue.
- */
 function initialCommerceCollectionSelection(
   metadata: CommercePublishedResourceMetadata,
 ): CommerceCollectionSelection | null {
@@ -740,13 +735,10 @@ function CommerceGraphOverview(
       refresh={props.boardInteraction.refresh}
     />
   );
-  // Add supplier and Recheck stock sit on the tab row. A set-up step or a
-  // notice for a viewer stays above the tabs, where it reads as a message.
   const inTabRow =
     active &&
     props.boardInteraction.canOperate &&
     props.boardInteraction.mutate !== undefined;
-  // The page title already names this section: Purchasing.
   const text = useMessages(ENTITY_PLANE_MESSAGES).route;
   return (
     <section
@@ -848,7 +840,6 @@ function CommerceCollectionPanel(
           }}
         />
       </div>
-      {/* Mounted while hidden, so the tab's mark reads the payouts too. */}
       {props.payouts === undefined ? null : (
         <div hidden={!showPayouts}>{props.payouts(setPayoutStatus)}</div>
       )}
@@ -856,7 +847,6 @@ function CommerceCollectionPanel(
   );
 }
 
-/** A tab of the page by its view, by its list without a view, or Payouts. */
 function supplierTabName(
   id: string | undefined,
 ): PortalPageTab<"suppliers"> | null {
@@ -864,7 +854,7 @@ function supplierTabName(
     case SUPPLIERS_VIEW_ID:
     case SUPPLIER_DIRECTORY_LIST_ID:
       return "suppliers";
-    case REPLENISHMENT_QUEUE_LIST_ID: // Its view has the same id.
+    case REPLENISHMENT_QUEUE_LIST_ID:
       return "replenishment";
     case "payouts":
       return "payouts";
@@ -873,10 +863,6 @@ function supplierTabName(
   }
 }
 
-/**
- * A view tab closes the Payouts tab and selects its view. The view that is
- * already selected stays loaded, so going back from Payouts reads nothing.
- */
 function chooseCommerceCollection(
   setPayoutsShown: React.Dispatch<React.SetStateAction<boolean>>,
   current: CommerceCollectionSelection | null,
@@ -906,11 +892,6 @@ function sameCommerceCollection(
   return false;
 }
 
-/**
- * Lists a published view already presents, so the same records do not appear
- * twice under two names. A list without a view still needs its own tab, since
- * it would otherwise be unreachable.
- */
 function unpresentedCommerceLists(
   metadata: CommercePublishedResourceMetadata,
 ): readonly CommercePublishedResourceMetadata["lists"][number][] {
@@ -922,11 +903,6 @@ function unpresentedCommerceLists(
   return metadata.lists.filter((list) => !presented.has(String(list.listId)));
 }
 
-/**
- * Views are destinations, not settings, so each published view and list is a
- * control the operator can see and reach in one action. Selection is page
- * state rather than a route, so these are buttons with a pressed state.
- */
 function commerceViewTab(
   selection: CommerceCollectionSelection | null,
   setSelection: React.Dispatch<
@@ -1145,10 +1121,6 @@ function renderCollectionRowNumber(
   return index + 1;
 }
 
-/**
- * What each row of this collection is, so the first column is named for its
- * subject ("Supplier", "Shipment") rather than the word "Entity".
- */
 function commerceCollectionSubjectLabel(
   model: CommercePublishedCollectionModel,
 ): string {
@@ -1162,7 +1134,6 @@ function commerceCollectionSubjectLabel(
   return commerceTypeHeading(typeId);
 }
 
-/** The name of a record type as a column heading: "Supplier", "注文". */
 function commerceTypeHeading(typeId: string): string {
   const label = commerceEntityTypeLabel(typeId, false);
   return `${label.slice(0, 1).toLocaleUpperCase()}${label.slice(1)}`;
@@ -1187,7 +1158,6 @@ function commerceEntityId(entity: CommerceEntity): string {
   return entityReferenceKey(entity.reference);
 }
 
-/** The icon of a record type; a type with none shows its first letter. */
 function commerceEntityIcon(typeId: string, size: number): React.ReactNode {
   switch (typeId) {
     case "order":
@@ -1199,7 +1169,6 @@ function commerceEntityIcon(typeId: string, size: number): React.ReactNode {
   }
 }
 
-/** A product's photo when it has one; else the icon of the record type. */
 function EntityPicture(
   props: Readonly<{ entity: CommerceEntity }>,
 ): React.ReactNode {
@@ -1477,7 +1446,6 @@ async function loadMoreCommerceEntityTable(
 ): Promise<void> {
   if (state.result.nextCursor === null || state.loadingMore) return;
   const revision = requestRevision.current.current;
-  // The route keeps the cursor bound to the server result; a changed source watermark is rejected by the graph API.
   const typeId = pageEntityType(state.page);
   const query =
     state.queryText.trim().length === 0
@@ -1519,10 +1487,6 @@ async function loadMoreCommerceEntityTable(
   }
 }
 
-/**
- * Typing edits only local state; the query applies on submit so the table
- * does not reload and flash its skeleton on every keystroke.
- */
 function submitCommerceEntitySearch(
   pendingQuery: string,
   setQueryText: React.Dispatch<React.SetStateAction<string>>,

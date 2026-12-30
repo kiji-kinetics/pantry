@@ -68,10 +68,6 @@ import type {
   TurnToolFlags,
 } from "@kiji-kinetics/agent-tools/catalog/types";
 
-/**
- * The live authority of a turn. The same Actor call decides each capability
- * question of the turn against it and does not read the grants again.
- */
 export async function resolveTurnAuthority(input: {
   readonly scope: OrganisationExecutionScope;
   readonly organisationId: OrganisationId;
@@ -99,7 +95,6 @@ export async function resolveTurnAuthority(input: {
 }
 
 export async function resolveCanonicalEmbeddedHarnessCheckpointBinding(input: {
-  /** The one list of the agent tools. */
   registry: ToolRegistry;
   state: Variant<AgentSessionLifecycle, "sleeping" | "processing">;
   runtime: CanonicalEmbeddedHarnessRuntimeSource;
@@ -336,9 +331,6 @@ export async function materializeEmbeddedHarnessSource(input: {
     if (!history.ok) return history;
     return freshLineageSource(history.value);
   }
-  // A turn that failed after the checkpoint left its history and a failure
-  // note, but no checkpoint: the turn rebuilds its context from the whole
-  // history, so the model sees the failed request.
   if (
     retainedUsage.value.entryCount >
     input.source.checkpoint.historyCursor.lastSequence
@@ -408,20 +400,11 @@ export async function materializeEmbeddedHarnessSource(input: {
   };
 }
 
-/** A turn refused before it reads its fork history never consults that read. */
 export function ignoreUnusedForkHistory(): void {}
 
-/** A turn refused before it admits its side Case never consults that read. */
 export function ignoreUnusedSideCaseOrigin(): void {}
 
-/**
- * The side Case that a Slack thread started (Plan 74). Slack gives its rules.
- */
 export interface SlackThreadSideCase {
-  /**
-   * Stores the agent's proposal of a side Case and posts it in the thread
-   * with its Start button.
-   */
   propose(
     input: SessionToolContext,
     authority: Variant<
@@ -432,12 +415,6 @@ export interface SlackThreadSideCase {
   ): Promise<HarnessSideCaseProposalResult>;
 }
 
-/**
- * The harness instructions of a turn of a side Case: the Case's own, and the
- * side Case instruction of its kind (Plan 74). A Slack thread keeps one
- * Session over its turns, so each turn and the binding that its start pins
- * get the same text, and the instruction digest of the checkpoint holds.
- */
 export function sideCaseHarnessInstructions(
   instructions: string,
   sideCase: SessionSideCase | null,
@@ -447,11 +424,6 @@ export function sideCaseHarnessInstructions(
     : `${instructions}\n\n${sideCase.instruction}`;
 }
 
-/**
- * The origin-selected tools of a turn. The permission request reads the
- * Session's chat binding once; the side Case proposal and the chat keep of a
- * Portal chat step use the same answer.
- */
 export async function turnToolSelection(
   mayRequestPermission: SessionToolWiring["mayRequestPermission"],
   input: Parameters<SessionToolWiring["mayRequestPermission"]>[0],
@@ -470,10 +442,8 @@ export async function turnToolSelection(
   };
 }
 
-/** A fence read that a refused start never consults. */
 export function ignoreUnusedStartFence(): void {}
 
-/** The owner of a goal execution awaits its close and reports its failure. */
 export function ignoreGoalClose(): void {}
 
 export function fenceWithoutReceiptCheck(active: boolean): {

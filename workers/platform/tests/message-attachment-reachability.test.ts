@@ -78,11 +78,9 @@ describe("attachment reachability", function reachabilitySuite() {
         reachable,
       ),
     ).toBe(false);
-    // No metadata is no proof of anything; the pointer stays.
     expect(
       attachmentObjectReachable({ key: pointer }, ORGANISATION, reachable),
     ).toBe(true);
-    // Staging is never reachable by reference.
     expect(
       attachmentObjectReachable(
         { key: `attachments/${ORGANISATION}/staging/abc` },
@@ -194,7 +192,6 @@ describe("attachment reachability", function reachabilitySuite() {
   });
 });
 
-/** A bucket that lists in pages, so the cursor loop is exercised. */
 class ListingBucket {
   private readonly objects: Set<string>;
 

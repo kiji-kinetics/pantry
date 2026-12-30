@@ -1,7 +1,3 @@
-// The handlers of the tools of the online checkout: the payment routes (Plan 98
-// Slice 3) and the design (Plan 170). The read asks what the Checkout page
-// asks of a viewer; a proposal asks for an admin, the role that edits them, and its approval for an owner or an
-// admin with a step-up sign-in.
 import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
@@ -52,7 +48,6 @@ export async function readPaymentRoutesForEmbeddedHarness(
     lease,
     work.prepared,
     value,
-    // The routes change only with a new profile revision.
     Math.max(
       1,
       ...value.storefronts.map(
@@ -64,7 +59,6 @@ export async function readPaymentRoutesForEmbeddedHarness(
   return value;
 }
 
-/** Proposes new routes for one storefront's checkout. */
 export function proposePaymentRoutesForHarness(
   context: SessionToolContext,
   request: CheckoutRoutesChangeRequest,
@@ -79,7 +73,6 @@ export function proposePaymentRoutesForHarness(
   );
 }
 
-/** Proposes a new design for one storefront's checkout page (Plan 170). */
 export function proposeCheckoutDesignForHarness(
   context: SessionToolContext,
   request: CheckoutDesignChangeRequest,
@@ -94,10 +87,6 @@ export function proposeCheckoutDesignForHarness(
   );
 }
 
-/**
- * Reads the live checkout now and freezes the exact change, so that the card
- * shows what the approval signs. Nothing changes here.
- */
 async function proposeCheckoutChange(
   context: SessionToolContext,
   subject: string,

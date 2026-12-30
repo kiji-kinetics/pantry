@@ -1,9 +1,3 @@
-// The English that a page still shows in Japanese (Plan 101). It opens the
-// demo, chooses 日本語, then opens each page of the sidebar and lists each
-// visible text, placeholder and accessible name that has Latin words and no
-// Japanese. Product names and other example data are in the list too: the
-// list is a measure for a person to read, not a pass or a fail. It opens its
-// own tab, so no other journey's storage reaches it.
 async function languageSweep(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -19,7 +13,6 @@ async function languageSweep(page) {
     .locator("visible=true")
     .first()
     .click();
-  // The demo loads the tab again, so that its shop starts in Japanese.
   const japaneseLoad = tab.waitForEvent("load");
   await tab.getByRole("radio", { name: "日本語", exact: true }).check();
   await japaneseLoad;

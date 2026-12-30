@@ -9,10 +9,6 @@ import { jsonSkillRefs, jsonStrings } from "./rows";
 
 const REVISION_HISTORY_LIMIT = 50;
 
-/**
- * Newest-first revision history for one agent definition (plan 30 R6). At
- * most the most recent 50 revisions; a definition always has at least one.
- */
 export async function readAgentDefinitionRevisions(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -44,7 +40,6 @@ export async function readAgentDefinitionRevisions(
   }));
 }
 
-/** Newest-first revision history for one skill (plan 30 R6). */
 export async function readSkillRevisions(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

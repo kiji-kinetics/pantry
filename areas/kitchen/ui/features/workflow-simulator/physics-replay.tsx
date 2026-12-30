@@ -337,9 +337,7 @@ type Props = Readonly<{
   browserNotice: string;
   browserJob: SimulatorState["browserJob"];
   browser: BrowserRunActions;
-  /** The floor's link to the production workspace: its recipe, its results. */
   floor: FloorRecipes;
-  /** The open recipe view, and the Recipes section of the production. */
   recipe: RecipeView | null;
   catalogSection: CatalogSection | null;
   page(action: SimulatorPageAction): void;
@@ -347,11 +345,6 @@ type Props = Readonly<{
 }>;
 type Example = PhysicsRequest["bakeryTaskId"] | "oven-cycle" | "rack-cycle";
 
-// The recording viewer: open an example or file, watch the recorded motion and
-// rehearse it on the production scheduler. Production and rehearsal runs open
-// in the production workspace. The scene, the clock, the scrubber and the
-// recorded readouts follow the live playback time; React renders again only
-// when the recorded phase changes, not on each frame.
 export class PhysicsReplay extends React.Component<Props, State> {
   static contextType = PlaybackTimeContext;
   declare context: React.ContextType<typeof PlaybackTimeContext>;
@@ -412,7 +405,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
 
   componentDidUpdate(previous: Props): void {
     if (this.props.workspace.kind === "production") {
-      // The production page replaces this view: its robot job ends.
       if (previous.workspace.kind !== "production")
         this.props.robotRunner.stop(this);
       this.disposeScene();
@@ -459,10 +451,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
     this.sceneHost.dispose();
   }
 
-  /**
-   * A new import, a closed view or an unmount replaces the import of this
-   * view, and ends its robot job (Refactor 18, step 5A).
-   */
   private replaceImport(): number {
     this.props.robotRunner.stop(this);
     return ++this.importGeneration;
@@ -520,9 +508,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
     );
   }
 
-  /** Moves the robot to the live playback time, with no React render. */
   private drawTime(): void {
-    // The production workspace draws its own scene.
     if (this.props.workspace.kind === "production") return;
     const document = this.props.view.document;
     const frame: PhysicsFrame = {
@@ -577,7 +563,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
     await this.readFile(readExample(task));
   }
 
-  /** A file cannot open while the page's browser run holds it (Refactor 18, 5B). */
   private refusedDuringRun(): boolean {
     if (!runJobActive(this.props.browserJob)) return false;
     this.setState({ notice: simulatorNotices().fileDuringRun });
@@ -714,7 +699,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
     }
   }
 
-  // The recording becomes tray A of a rehearsal with its result accepted.
   private async rehearse(): Promise<void> {
     const document = this.props.view.document;
     if (document.kind !== "ready") return;
@@ -847,7 +831,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
     this.showProduction({ procedure: "rehearsal" });
   }
 
-  /** A production takes the place of the recording viewer. */
   private showProduction(
     production: Variant<SimulatorPageAction, "productionOpened">["production"],
   ): void {
@@ -865,7 +848,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
     this.props.page({ kind: "productionClosed" });
   }
 
-  /** The close control of a production: back to the recording viewer. */
   private leaveProduction(): void {
     changeView("back", this.closeProduction.bind(this));
   }
@@ -1366,7 +1348,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
   ): React.ReactNode {
     const replay = document.recording;
     const end = recordingReplayEnd(document);
-    // The scrubber steps by the timestep of the phase in React state.
     const step = physicsLegAt(replay, recordingSampleTime(document)).recording
       .request.timestep;
     const leg = recordingLegAt.bind(null, document);
@@ -1395,7 +1376,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
     );
   }
 
-  /** The recorded phase; React renders it again only at a phase change. */
   private renderPhase(
     document: Variant<RecordingDocument, "ready">,
     leg: RecordingLeg,
@@ -1532,7 +1512,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
 
 type RecordingLeg = ReturnType<typeof physicsLegAt>;
 
-/** The recorded phase at a playback time. */
 function recordingLegAt(
   document: Variant<RecordingDocument, "ready">,
   time: number,
@@ -1543,7 +1522,6 @@ function recordingLegAt(
   );
 }
 
-/** Two times in one phase: the phase readout keeps its render. */
 function sameLeg(a: RecordingLeg, b: RecordingLeg): boolean {
   return a.recording === b.recording && a.label === b.label;
 }

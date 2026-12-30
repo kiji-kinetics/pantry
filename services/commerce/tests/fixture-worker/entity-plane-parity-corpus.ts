@@ -1,9 +1,3 @@
-// The real-store corpus of Platform's entity-plane parity test: four orders,
-// three shipments and two production batches as system entities, the export
-// coordination preset, a restricted order extension value, two custom
-// entities, two custom relationships and three export list entries. The rows
-// are written directly, as the parity test always did, because no public
-// route creates hand-made relation rows with exact ids and timestamps.
 import { NORMALIZED_CONFORMANCE_ROWS } from "@kiji-kinetics/commerce-query-sqlite/normalized-conformance";
 import { parseRelationshipId } from "@kiji-kinetics/commerce-client";
 import type { CustomEntityTypeRevision } from "@kiji-kinetics/commerce-contracts";

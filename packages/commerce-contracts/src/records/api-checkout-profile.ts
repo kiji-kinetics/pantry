@@ -1,8 +1,3 @@
-// Plan 78 step 2: the checkout profile records that
-// packages/commerce-client reads in src/checkout-profile.ts. Each
-// schema follows its hand-written reader: exact keys, text of at most 255
-// characters, timestamps written as `Date.toISOString` writes them, and the
-// configuration as `parseCheckoutProfileConfiguration` reads it.
 import { Type, type Static } from "typebox";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import type {
@@ -20,7 +15,6 @@ import {
 
 const text = boundedTextSchema(255);
 
-/** `requireTimestamp` of checkout-profile.ts, rewritten as an ISO string. */
 const timestampSchema = Type.Codec(
   Type.Refine(normalizedTextSchema, isTimestamp, timestampError),
 )
@@ -117,7 +111,6 @@ export type CommerceCheckoutProfileActivationV1 = Static<
   typeof commerceCheckoutProfileActivationV1Schema
 >;
 
-/** `requireTimestampOrder`: the later time is not before the earlier one. */
 function inOrder(earlier: string, later: string, value: unknown): boolean {
   const record = value as Readonly<Record<string, string>>;
   return Date.parse(record[later]!) >= Date.parse(record[earlier]!);
@@ -176,17 +169,14 @@ export type CommerceActiveCheckoutProfileV1 = Static<
   typeof commerceActiveCheckoutProfileV1Schema
 >;
 
-/** `parseCheckoutProfiles`. */
 const commerceCheckoutProfilesV1Schema = ImmutableArray(
   wireCheckoutProfileSchema,
 );
 
-/** `parseCheckoutProfileActivations`. */
 const commerceCheckoutProfileActivationsV1Schema = ImmutableArray(
   commerceCheckoutProfileActivationV1Schema,
 );
 
-/** `parseStorefrontIds`: each storefront once, in sorted order. */
 const commerceCheckoutProfileStorefrontIdsV1Schema = Type.Unsafe<
   readonly string[]
 >(Type.Codec(ImmutableArray(text)).Decode(uniqueSortedIds).Encode(sameIds));
@@ -199,7 +189,6 @@ function sameIds(ids: readonly string[]): readonly string[] {
   return ids;
 }
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCommerceCheckoutProfilesV1 = wireRecordParser(
   commerceCheckoutProfilesV1Schema,
 );

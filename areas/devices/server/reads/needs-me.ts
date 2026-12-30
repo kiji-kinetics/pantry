@@ -4,17 +4,13 @@ import { needsMe, type NeedsMePart } from "@kiji-kinetics/operations/needs-me";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readDeviceList } from "../device-list";
 
-/** The parts of the devices in "what needs me" (FND-12). */
 export const devicesNeedsMe: readonly NeedsMePart<Env>[] = [
   {
     id: "device_fault",
     role: "viewer",
     readers: "page_roles",
     run: async ({ env, scope, member, now }) => {
-      // The list of the Devices page, so the count is the count of its
-      // "Needs attention" filter (DEV-01).
       const { devices, unavailableKinds } = await readDeviceList(env, scope, {
-        // The text of a fault is the device's own, so the item has its code.
         mayReadFaultText: false,
         mayReadNetwork: false,
         now,
@@ -22,8 +18,6 @@ export const devicesNeedsMe: readonly NeedsMePart<Env>[] = [
       const items = devices
         .filter(({ needsAttention }) => needsAttention)
         .map((device) => ({ id: device.deviceId, what: whatIsWrong(device) }));
-      // A kind that did not answer can hold more. With no item, the part says
-      // that it could not be read: an empty list would say that all is well.
       if (unavailableKinds.length > 0 && items.length === 0)
         return { kind: "unavailable" };
       return needsMe(

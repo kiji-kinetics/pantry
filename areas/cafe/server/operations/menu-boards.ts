@@ -18,8 +18,6 @@ import {
 } from "@kiji-kinetics/operations/operation";
 import { Type } from "typebox";
 
-/** The menu boards of the café (Plan 40B), as operations (FND-12). */
-
 type Release = Readonly<{
   releaseRevision: number;
   digest: string;
@@ -121,13 +119,11 @@ export const menuBoardPublish = defineOperation({
     role: "operator",
     readRole: "viewer",
   },
-  // Ids and revisions: the text of the board is in the draft already.
   content: {
     scope: "cafe:menu-boards",
     reaches: "organisation",
     readers: "asker",
   },
-  // Guests see it at once, on each screen.
   level: 2,
   repeat: "value",
   undo: { kind: "final" },
@@ -154,8 +150,6 @@ export const menuBoardPublish = defineOperation({
         code: "menu_board_release_conflict",
         detail: { releaseRevision },
       };
-    // Sous Chef looks at its draft before a person gets the card. A person
-    // who publishes from the editor has the board in front of them.
     const { actor } = context;
     const cut =
       actor.kind === "person" && actor.through !== "agent"
@@ -195,7 +189,6 @@ export const menuBoardPublish = defineOperation({
         before: null,
         after: String(board.screens),
       },
-      // With `publishCutText`, the card tells the person what they publish.
       ...(cut === null || cut.texts === 0
         ? []
         : [
@@ -263,11 +256,6 @@ export const menuBoardPublish = defineOperation({
   },
 });
 
-/**
- * The texts that the draft cuts off on its screens; null when the draft or
- * the browser gave no answer, and the publication then goes on without the
- * check.
- */
 async function cutText(
   context: OperationCardContext<Env>,
   boardId: string,
@@ -281,7 +269,6 @@ async function cutText(
     : null;
 }
 
-/** One board command at the Organisation Actor, which owns the boards. */
 export async function boardCommand<C extends MenuBoardCommand>(
   { env, scope }: OperationCardContext<Env>,
   command: C,

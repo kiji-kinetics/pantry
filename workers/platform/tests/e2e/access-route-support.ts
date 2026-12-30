@@ -5,12 +5,10 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { commerceHeaders } from "./commerce-support";
 
-/** The Access routes as the Portal calls them, for an owner's session. */
 export function accessControlPath(organisationId: string): string {
   return `https://localhost/v1/control/organisations/${organisationId}/access-control`;
 }
 
-/** The Portal's capability change: the Access revision and the capability's. */
 export async function enableCapability(
   organisationId: string,
   session: IssuedControlSession,
@@ -43,7 +41,6 @@ export async function enableCapability(
   expect(response.status).toBe(200);
 }
 
-/** The Portal's grant creation, with the grant that the request view names. */
 export async function createGrant(
   organisationId: string,
   session: IssuedControlSession,
@@ -65,10 +62,6 @@ export async function createGrant(
   expect(response.status).toBe(200);
 }
 
-/**
- * The Portal's revoke of the active Product read grant whose subject has
- * this kind, as an owner does it on the Access page.
- */
 export function revokeProductRead(
   organisationId: string,
   session: IssuedControlSession,
@@ -82,10 +75,6 @@ export function revokeProductRead(
   );
 }
 
-/**
- * The Portal's revoke of the active grant of this capability whose subject
- * has this kind, as an owner does it on the Access page.
- */
 export async function revokeGrant(
   organisationId: string,
   session: IssuedControlSession,
@@ -147,10 +136,6 @@ export function mutationHeaders(session: IssuedControlSession): Headers {
   return headers;
 }
 
-/**
- * The decisions that wait for this person, from the one read over every
- * store: the kind and the id of each one.
- */
 export async function pendingDecisionsOf(
   organisationId: string,
   session: IssuedControlSession,

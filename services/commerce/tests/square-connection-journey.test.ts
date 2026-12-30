@@ -1,15 +1,3 @@
-// Plan 80 step 4, Square inside Commerce: an operator's app connects the
-// café's Square account with an authorization code, and Commerce exchanges
-// it with the application's secret; a code that Square refuses connects
-// nothing. The café's payment location takes payments, and a location that
-// cannot take cards is refused. A Terminal is paired with a device code. A
-// barista rings up a tin; the merchant's own alarm reads the Terminal until
-// the card is paid and places the order, with no call from the partner.
-// Near its expiry the token is refreshed once for two reads at the same
-// time. When the app disconnects Square, Commerce revokes the tokens at
-// Square, and the next Terminal sale cannot start. Square is a fake that
-// only answers. Set SQUARE_CONNECTION_ARTIFACT_DIR to keep the evidence; it
-// repeats byte for byte for the same commit.
 import type { CommerceCounterSaleV1 } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
 import { expect, it } from "vitest";
@@ -65,7 +53,6 @@ async function squareConnection(): Promise<void> {
     expect(await counter.listTin("JPY")).toMatchObject({ outcome: "applied" });
     await counter.publishPolicy("JPY");
 
-    // 1. A refused code connects nothing; the café's code connects Square.
     const connect = (code: string) =>
       call(backend, key, "PUT", "square/connection", {
         environment: "production",
@@ -95,7 +82,6 @@ async function squareConnection(): Promise<void> {
       },
     ]);
 
-    // 2. The café's front takes payments; the back office cannot take cards.
     const locations = await call(backend, key, "GET", "square/locations");
     const link = (locationId: string) =>
       call(backend, key, "PUT", "payment-accounts/square", {
@@ -119,7 +105,6 @@ async function squareConnection(): Promise<void> {
       front: 200,
     });
 
-    // 3. A Terminal pairs with a device code.
     const code = await call(
       backend,
       key,
@@ -138,7 +123,6 @@ async function squareConnection(): Promise<void> {
     );
     expect(paired.body).toMatchObject({ status: "PAIRED", deviceId: DEVICE });
 
-    // 4. A sale at the Terminal: the alarm reads it until the card is paid.
     const sale = await ring(backend, counter, "checkout_counter_tin");
     const collected = await counter.collect(sale, terminalBinding());
     expect(collected).toMatchObject({ outcome: "ready" });
@@ -154,8 +138,6 @@ async function squareConnection(): Promise<void> {
       ).checkout.lifecycle.state;
       reads.push(state);
     }
-    // The buyer taps the card on the fourth read; the waiting reads write
-    // one event, not one each.
     expect(reads).toEqual([
       "payment_pending",
       "payment_pending",
@@ -167,7 +149,6 @@ async function squareConnection(): Promise<void> {
     );
     expect(events).toEqual(PAYMENT_EVENTS);
 
-    // 5. Near the expiry, two reads at once share one refresh.
     clock += 29 * DAY + 12 * 60 * 60_000;
     const [first, second] = await Promise.all([
       call(backend, key, "GET", "square/locations"),
@@ -185,7 +166,6 @@ async function squareConnection(): Promise<void> {
       lastToken: "sq-access-2",
     });
 
-    // 6. Disconnect revokes at Square; the next sale cannot start.
     const disconnected = await call(
       backend,
       key,
@@ -195,7 +175,6 @@ async function squareConnection(): Promise<void> {
     );
     const accounts = await call(backend, key, "GET", "payment-accounts");
     const next = await ring(backend, counter, "checkout_counter_after");
-    // A new sale is a new payment attempt.
     const refused = await new SquareCounterDesk(backend.admin, 2).collect(
       next,
       terminalBinding(),
@@ -235,7 +214,6 @@ async function squareConnection(): Promise<void> {
   }
 }
 
-/** Square's API as the café's account answers it. */
 class FakeSquare {
   readonly exchanges: Record<string, unknown>[] = [];
   readonly revocations: Record<string, unknown>[] = [];
@@ -373,7 +351,6 @@ class FakeSquare {
       body.refresh_token === "sq-refresh"
     ) {
       this.refreshes += 1;
-      // Square takes a moment; a second refresh would arrive meanwhile.
       await new Promise((resolve) => setTimeout(resolve, 20));
       return this.#issue(`sq-access-${this.refreshes + 1}`);
     }

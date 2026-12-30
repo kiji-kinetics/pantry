@@ -1,15 +1,3 @@
-// A station step that its controller cannot complete (Refactor 18 review).
-// For the espresso and the pour-over station with a grinder, the journey
-// saves a real cell early in its operation. It then moves the saved
-// operation to the step before the grinder's dose must be done, while the
-// grinder still grinds: at the next step the dose cannot finish. Before the
-// fix the station put back the state and failed the same step on every
-// advance, and the page reported the engine as unresponsive. Now the station
-// ends the operation at that step as failed, and the next advance rests the
-// idle cell. The engine's own reader takes each reply as a failed outcome,
-// and the espresso cell starts a new cycle once its grinder has stopped.
-// With PLAN_70_BROWSER_BUNDLE the journey runs on that browser runtime, as
-// the Portal does.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -31,7 +19,6 @@ const GRINDER = "timemore-bricks-01s";
 
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 
-/** A number as the engine writes an f64 (serde_json), for the payload digest. */
 function f64Text(value) {
   if (value === 0) return "0.0";
   const [mantissa, exponent] = Math.abs(value).toExponential().split("e");
@@ -48,7 +35,6 @@ function f64Text(value) {
   return value < 0 ? `-${text}` : text;
 }
 
-/** The engine's canonical JSON of a checkpoint payload (`checkpoint.rs`). */
 function canonical(value) {
   if (typeof value === "number") return f64Text(value);
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
@@ -72,8 +58,6 @@ const STATIONS = [
     fixture: "persistent-espresso/1",
     definition: { fixture: "espresso", appliance: "linea", grinder: GRINDER },
     task: "espresso-cycle",
-    // The default cup placement takes 5 s of 2 ms steps; the dose ends with
-    // it. The saved operation counts the steps of its phase too.
     doseStep: 2500,
     move: (operation, step) => {
       assert.equal(operation.phase, "place-cup");
@@ -93,10 +77,8 @@ const STATIONS = [
       grinder: GRINDER,
     },
     task: "pour-over-brew",
-    // The default grind takes 6.75 s; the dose ends 0.75 s after it.
     doseStep: 3375 + 375,
     move: () => {},
-    // The station measures where the kettle is: still on its stand.
     disposition: "source",
     restart: false,
   },
@@ -132,14 +114,11 @@ async function stepFault(station) {
     op: "open",
     opening: { kind: "create", definition: defined.definition },
   });
-  // The idle cell rests longer than the moved operation, so that its saved
-  // operation starts no earlier than the cell's first step.
   await rest(station.doseStep);
   const attemptId = `${station.namespace}-fault-attempt`;
   await send({ op: "start", attemptId, task: station.task });
   assert.equal((await send({ op: "advance", steps: STEPS })).stop, "allowance");
 
-  // The save, with its operation moved to the step before the dose ends.
   const exported = await send({ op: "export" });
   const envelope = JSON.parse(exported.content);
   const operation = envelope.payload.operation;
@@ -160,7 +139,6 @@ async function stepFault(station) {
   });
   assert.equal(reopened.operation?.step, station.doseStep - 1);
 
-  // The dose cannot finish at the next step: the operation ends there.
   const failed = await send({ op: "advance", steps: STEPS });
   assert.equal(failed.stop, "terminal");
   assert.deepEqual(failed.outcome, {
@@ -182,8 +160,6 @@ async function stepFault(station) {
     reason: "execution-error",
   });
 
-  // The cell no longer runs the operation: it rests. The grinder still runs
-  // its grind program, so a new cycle starts after the grind ends.
   const after = await send({ op: "advance", steps: STEPS });
   assert.equal(after.stop, "idle");
   if (station.restart) {

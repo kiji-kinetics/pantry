@@ -20,26 +20,10 @@ type AttachmentInspectionToolInput = {
   ) => Promise<
     Result<readonly EmbeddedHarnessUserInput[], { readonly code: string }>
   >;
-  /**
-   * Records what the read observed against the session's cumulative
-   * information-flow binding. Content pulled out of an attachment is message
-   * content, so it has to tighten the same binding the final delivery is
-   * checked against; otherwise a file could be read and then echoed to a
-   * destination its label forbids.
-   */
   readonly recordObservation?: (observed: {
     readonly attachment: StoredMessageAttachment;
   }) => Promise<void>;
 };
-
-/**
- * The two message tools, scoped to the message the current turn is answering.
- *
- * Scope is the point. An attachment id or URL the agent supplies is matched
- * against this turn's own message parts, so neither tool can reach a file or a
- * link from another conversation even if the model invents a plausible
- * identifier.
- */
 
 export function createAttachmentInspectionTool(
   input: AttachmentInspectionToolInput,
@@ -56,8 +40,6 @@ async function inspectAttachment(
   );
 
   if (attachment === undefined) {
-    // Not an error the agent can act on by retrying: the file simply is not
-    // part of this message.
     return {
       outcome: "attachment_not_in_message",
       attachmentId: request.attachmentId,
@@ -97,11 +79,6 @@ function identifyAttachment(candidate: StoredMessageAttachment): string {
   return String(candidate.id);
 }
 
-/**
- * Tool results are text. Native image input is already part of the initial
- * model call, so the inspection result reports image identity and provenance
- * while omitting its data URL.
- */
 function toolVisiblePreparation(
   parts: readonly EmbeddedHarnessUserInput[],
 ): Readonly<Record<string, unknown>> {
@@ -170,11 +147,6 @@ function imageMediaType(dataUrl: string): string {
 export function createMessageLinkTool(input: {
   readonly links: readonly string[];
   readonly egress?: MessageLinkEgress;
-  /**
-   * Records the page text in the Session before the model reads it. Someone
-   * outside the Organisation wrote the page, so a later effect with a
-   * consequence in this Session asks the person who asked (Plan 89).
-   */
   readonly recordObservation: (observed: {
     readonly receipt: MessageLinkReceipt;
   }) => Promise<void>;
@@ -183,8 +155,6 @@ export function createMessageLinkTool(input: {
     readonly url: string;
   }): Promise<Readonly<Record<string, unknown>>> {
     if (!input.links.includes(request.url)) {
-      // Only links the author actually wrote are readable. A URL the model
-      // composed is refused rather than fetched.
       return {
         outcome: "link_not_in_message",
         available: input.links,
@@ -208,7 +178,6 @@ export function createMessageLinkTool(input: {
   };
 }
 
-/** Every link the message carried, in canonical order. */
 export function userMessageLinks(message: UserMessage): readonly string[] {
   const links: string[] = [];
 

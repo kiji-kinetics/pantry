@@ -174,7 +174,6 @@ export function parseEntityPlaneCapabilityMetadataResponse(
 export function parseEntityPlaneGraphQueryPlanRequest(
   input: unknown,
 ): ContractDecodeResult<CommerceGraphQueryPlanRequest> {
-  // The HTTP envelope ignores extra fields before the strict planner boundary.
   const parsed = parseContract(planRequestWire, input, invalidShape);
   if (!parsed.ok) return parsed;
   const request = parsed.value;

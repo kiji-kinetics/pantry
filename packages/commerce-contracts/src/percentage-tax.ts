@@ -1,10 +1,3 @@
-/**
- * The tax in a subtotal under a storefront percentage, and what the buyer
- * pays. An added rate goes on top of the subtotal; an included rate is
- * already in the listed prices, so the buyer pays the subtotal and the tax
- * is the part of it above the net amount. The engine quotes with this rule,
- * and a counter shows the same figures before the engine answers.
- */
 export function storefrontPercentageTax(
   subtotal: number,
   rule: Readonly<{ basisPoints: number; inclusion?: "added" | "included" }>,
@@ -34,20 +27,10 @@ function percentageOfMinorUnits(
     : Number(roundedHalfUp);
 }
 
-/** The reduced consumption tax rate of Japan (food, takeaway drinks). */
 export const REDUCED_RATE_BASIS_POINTS = 800;
 const KNOWN_RATES_BASIS_POINTS = [REDUCED_RATE_BASIS_POINTS, 1_000] as const;
-/** Yen rounding moves a small line's implied rate by up to this much. */
 const RATE_TOLERANCE_BASIS_POINTS = 150;
 
-/**
- * The tax rate of one order line in basis points, from its own tax and price
- * (Plan 110 phase 2). The counter receipt and the day close of the engine
- * both read the rate here, so they give the same rate for the same line. A
- * line with no tax is at 0. A rate near a known rate (or the `configured`
- * rate of the counter) is that rate; any other rate is rounded to a whole
- * percent, and a reader treats it as unknown.
- */
 export function lineTaxRateBasisPoints(
   line: Readonly<{ lineTotalMinor: number; taxMinor: number }>,
   taxIncluded: boolean,

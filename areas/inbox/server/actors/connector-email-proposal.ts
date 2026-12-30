@@ -226,7 +226,6 @@ export async function previewEmailRelationship(
     return { ok: false, error: { code: "email_reply_unavailable" } };
   if (!(await isActorExecutionActive(input.sql, input.scope)))
     return { ok: false, error: { code: "connector_placement_conflict" } };
-  // The response stays transient. Only canonical references enter the correction receipt.
   return {
     ok: true,
     value: {
@@ -356,7 +355,6 @@ export async function correctEmailRelationship(
   });
   if (!(await isActorExecutionActive(input.sql, input.scope)))
     return { ok: false, error: { code: "connector_placement_conflict" } };
-  // Fence the old association durably before a provider write with an uncertain outcome.
   updateEmailDraftState(input.sql, {
     proposalId: operation.proposalId,
     version: operation.version,
@@ -375,7 +373,6 @@ export async function correctEmailRelationship(
       ok: false,
       error: { code: "email_relationship_save_unconfirmed" },
     };
-  // An acknowledged replacement retains its exact references and digests before export.
   input.storage.transactionSync(
     persistRelationshipCorrection.bind(
       null,
@@ -444,16 +441,6 @@ export async function correctEmailRelationship(
   };
 }
 
-/**
- * Draft-as-proposal machinery. The visible Gmail draft is the temporary
- * proposal store: previews fetch and digest the current draft just in time,
- * a body-only edit becomes the next proposal version, a trusted-target edit
- * invalidates the proposal, and delivery captures an immutable snapshot
- * before messages.send so a concurrent draft edit can never change the
- * outgoing message. Ambiguous sends reconcile through the deterministic
- * dispatch Message-ID before any retry.
- */
-
 export type EmailProposalPreview = {
   readonly proposalId: string;
   readonly baseVersion: number;
@@ -468,12 +455,7 @@ export type EmailProposalPreview = {
   readonly snapshotDigest: string;
   readonly expiresAt: number;
   readonly state: EmailDraftOperation["state"];
-  /** The Memory revisions the drafting turn was shown. Identities only. */
   readonly memory: readonly ShownMemoryRevision[];
-  /**
-   * The records the draft cites whose words are still in `body`, with where
-   * those words are. Identities and read evidence only.
-   */
   readonly sources: readonly LocatedReplySource[];
 };
 
@@ -503,11 +485,6 @@ export async function editEmailReplyBody(
     proposalId: string;
     authority: Variant<RequestAuthority, "control">;
     edit: MailReplyEdit;
-    /**
-     * `shared` when the new body came from a shared draft that more than one
-     * person or an agent wrote (Plan 40D). Such a version records no
-     * correction, because its words have no single editor.
-     */
     attribution: "single_editor" | "shared";
     now: number;
     fetcher: typeof fetch;
@@ -659,9 +636,6 @@ export async function editEmailReplyBody(
     now: input.now,
   });
   const flow = readEmailProposalFlow(input.sql, operation.proposalId);
-  // A correction is recorded only when every earlier body is accounted for.
-  // A draft changed in Gmail since its last recorded version, or built on a
-  // version that has no such record, has words nobody here can attribute.
   if (
     flow !== null &&
     input.attribution === "single_editor" &&
@@ -684,7 +658,6 @@ export async function editEmailReplyBody(
       flowBindingJson: JSON.stringify(flow.binding),
       recordedAt: input.now,
     });
-    // The mailbox agent learns from a recorded correction in its own turn.
     recordEmailCorrectionLearning(input.sql, {
       proposalId: operation.proposalId,
       version,
@@ -789,9 +762,6 @@ export async function authorizeEmailReplyReview(
     return { ok: false, error: { code: "email_reply_unavailable" } };
   if (!(await isActorExecutionActive(sql, scope)))
     return { ok: false, error: { code: "connector_placement_conflict" } };
-  // Every source that the drafting turn read covers the reply: a mailbox
-  // turn's commerce evidence, or every source, Memory and Project that a
-  // Portal chat read before it drafted.
   const delivery = await authorizeEmailCommerceDelivery(
     env,
     authority,
@@ -960,14 +930,6 @@ export type EmailDispatchOutcome =
       readonly providerMessageId?: never;
     };
 
-/**
- * The immutable send ladder: recheck the runtime is not fenced, refetch the
- * current draft, reconstruct and compare the frozen target, compare the
- * complete snapshot against the approved digests, capture the exact body in
- * request-scoped memory, send the raw snapshot with the deterministic
- * dispatch Message-ID, then delete the proposal draft as cleanup that can
- * never cause a second delivery.
- */
 export async function dispatchEmailReply(
   input: Readonly<{
     sql: SqlStorage;
@@ -1124,10 +1086,6 @@ export async function dispatchEmailReply(
     body: current.body,
     rfcMessageId,
   });
-  // The marker precedes the send so a crash between the two leaves
-  // send_indeterminate rather than awaiting_approval: the next attempt then
-  // reconciles by the dispatch Message-ID instead of blindly sending again.
-  // A concurrent caller that finished meanwhile is honoured idempotently.
   const sentMessageId = readEmailDraftSentMessageId(
     input.sql,
     operation.proposalId,
@@ -1211,10 +1169,6 @@ export async function dispatchEmailReply(
     fetcher,
   });
   if (!sent.ok) {
-    // A rejection Gmail returned before accepting the message definitely did
-    // not send, so the claim reverts and the operator can retry cleanly. An
-    // unavailable upstream — or a 2xx whose body could not be read — may have
-    // sent, and stays indeterminate for Message-ID reconciliation.
     if (
       sent.error.code === "gmail_unauthorized" ||
       sent.error.code === "gmail_rate_limited" ||
@@ -1291,11 +1245,6 @@ export type EmailProposalResolution =
   | { readonly kind: "cleanup_pending" }
   | { readonly kind: "no_action" };
 
-/**
- * Records a provider-observed result for an indeterminate or cleanup state.
- * Resolution reconciles by the deterministic dispatch Message-ID and retries
- * draft deletion; it never creates or sends a message.
- */
 export async function resolveEmailProposalState(
   input: Readonly<{
     sql: SqlStorage;
@@ -1384,15 +1333,7 @@ export async function resolveEmailProposalState(
     if (!deleted.ok) {
       return { ok: true, value: { kind: "cleanup_pending" } };
     }
-    updateEmailDraftState(input.sql, {
-      proposalId: operation.proposalId,
-      version: operation.version,
-      state: operation.sentMessageId === null ? "deleted" : "sent",
-      now: input.now,
-    });
-    if (!(await isActorExecutionActive(input.sql, input.scope)))
-      return { ok: false, error: { code: "connector_placement_conflict" } };
-    return { ok: true, value: { kind: "deleted" } };
+    return finishDraftCleanup(input, operation);
   }
   return { ok: true, value: { kind: "no_action" } };
 }
@@ -1401,6 +1342,39 @@ export type EmailDisposalOutcome =
   | { readonly kind: "deleted" }
   | { readonly kind: "cleanup_pending" }
   | { readonly kind: "cleanup_unreachable" };
+
+export function rejectEmailProposal(
+  input: Parameters<typeof disposeEmailProposal>[0],
+): ReturnType<typeof disposeEmailProposal> {
+  const operation = latestEmailDraftOperation(input.sql, input.proposalId);
+  return operation !== null &&
+    (operation.state === "send_indeterminate" ||
+      operation.sentMessageId !== null)
+    ? Promise.resolve({
+        ok: false,
+        error: { code: "email_reply_send_started" },
+      })
+    : disposeEmailProposal(input);
+}
+
+async function finishDraftCleanup(
+  input: Readonly<{
+    sql: SqlStorage;
+    scope: OrganisationExecutionScope;
+    now: number;
+  }>,
+  operation: EmailDraftOperation,
+): Promise<Result<{ readonly kind: "deleted" }, EmailProposalError>> {
+  updateEmailDraftState(input.sql, {
+    proposalId: operation.proposalId,
+    version: operation.version,
+    state: operation.sentMessageId === null ? "deleted" : "sent",
+    now: input.now,
+  });
+  if (!(await isActorExecutionActive(input.sql, input.scope)))
+    return { ok: false, error: { code: "connector_placement_conflict" } };
+  return { ok: true, value: { kind: "deleted" } };
+}
 
 export async function disposeEmailProposal(
   input: Readonly<{
@@ -1469,15 +1443,7 @@ export async function disposeEmailProposal(
       value: { kind: permanent ? "cleanup_unreachable" : "cleanup_pending" },
     };
   }
-  updateEmailDraftState(input.sql, {
-    proposalId: operation.proposalId,
-    version: operation.version,
-    state: "deleted",
-    now: input.now,
-  });
-  if (!(await isActorExecutionActive(input.sql, input.scope)))
-    return { ok: false, error: { code: "connector_placement_conflict" } };
-  return { ok: true, value: { kind: "deleted" } };
+  return finishDraftCleanup(input, operation);
 }
 
 type CurrentDraftInspection =
@@ -1495,12 +1461,6 @@ type CurrentDraftInspection =
       readonly reason: "target_changed" | "unsupported_content";
     };
 
-/**
- * The corrected reply one recorded correction produced, as Gmail holds it
- * now. It is returned only while that version is still the draft and its
- * body still has the recorded digest. The text is read for one turn and
- * stored nowhere.
- */
 export async function readCorrectedEmailReply(
   input: Readonly<{
     sql: SqlStorage;
@@ -1794,13 +1754,6 @@ type EmailMaintenanceSummary = {
   readonly unresolved: number;
 };
 
-/**
- * The scheduled half of the proposal lifecycle. Everything here recovers a
- * state whose remedy needs no judgement: an expired proposal's draft is
- * removed from the organisation's Gmail, an ambiguous send is reconciled by its
- * dispatch Message-ID, and a failed draft deletion is retried. Anything that
- * still cannot progress is left for the next pass rather than looped on.
- */
 export async function runEmailProposalMaintenance(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -1933,11 +1886,6 @@ async function cleanUnknownCaseContextCollectionDrafts(
   return { cleaned, unresolved: candidates.length - cleaned };
 }
 
-/**
- * Keeps the operator queue truthful after an unattended transition. Best
- * effort by design: the durable truth lives in the Connector's draft table,
- * and the next preview re-syncs a projection this write could not reach.
- */
 async function projectMaintainedLifecycle(
   input: Readonly<{
     scope: OrganisationExecutionScope;
@@ -1979,8 +1927,6 @@ async function authorizeStoredEmailProposalFlow(
   to: string,
 ): Promise<Result<FlowBinding | null, EmailProposalError>> {
   if (readEmailProposalFlow(input.sql, operation.proposalId) === null) {
-    // A reply that a Portal chat drafted keeps no flow, and still rests on
-    // the Memory that its chat was shown.
     if (surface === "draft") return { ok: true, value: null };
     const runtime = readEmailRuntime(input.sql);
     const organisationId = parseOrganisationId(runtime?.organisationId ?? "");
@@ -2039,10 +1985,6 @@ async function authorizeStoredEmailProposalFlow(
   return standing.ok ? authorized : standing;
 }
 
-/**
- * A reply is previewed and sent later than its turn ran. It may be relied on
- * only while the Memory that turn was shown is still in force.
- */
 async function requireEmailProposalMemoryInForce(
   input: Readonly<{
     sql: SqlStorage;

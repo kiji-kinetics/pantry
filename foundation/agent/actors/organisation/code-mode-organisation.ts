@@ -4,7 +4,6 @@ import type { CodeModeOrganisationActorError } from "./code-mode-types";
 import { readOrganisationMetaRow } from "@kiji-kinetics/tenancy/actors/organisation/organisation-record";
 import type { OrganisationMetaRow } from "@kiji-kinetics/tenancy/actors/organisation/types";
 
-/** Checks the Organisation record for a Code Mode command. */
 export function validateCodeModeOrganisation(
   sql: SqlStorage,
   organisationId: OrganisationId,

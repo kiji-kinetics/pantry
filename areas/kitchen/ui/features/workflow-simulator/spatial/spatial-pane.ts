@@ -10,12 +10,6 @@ type ResizeGesture =
       startWidth: number;
     }>;
 
-/**
- * "pane" shows its own Floor plan / 3D view buttons. "external" leaves the
- * open state to the host shell's navigation and adds a corner overview map.
- * The host decides when the overview shows; the pane reports whether it fits
- * and when its own header hides it.
- */
 export type SpatialPaneOptions =
   | Readonly<{ trigger: "pane" }>
   | Readonly<{
@@ -23,7 +17,6 @@ export type SpatialPaneOptions =
       panelId: string;
       openChange: (open: boolean) => void;
       minimapChange: (visible: boolean) => void;
-      /** Whether the layout leaves room for the corner overview at all. */
       overviewRoomChange: (fits: boolean) => void;
     }>;
 
@@ -33,7 +26,6 @@ const minimapClearance = 300;
 const occluderSelector =
   ".workflow-topbar, .workflow-playback, .workflow-scene-controls, .workflow-dock, .workflow-surface-edit, .workflow-chrome-restore, .physics-header, .physics-controls";
 
-/** Owns view layout only; scene cameras and equipment selection stay with their scenes. */
 export class SpatialPane {
   readonly viewport = document.createElement("div");
   readonly panel = document.createElement("section");
@@ -53,7 +45,6 @@ export class SpatialPane {
   }> | null = null;
   private open = false;
   private compact = false;
-  /** The host's choice; a narrow or crowded corner still hides the overview. */
   private minimapShown = false;
   private overviewFits: boolean | null = null;
   private width: number;
@@ -199,7 +190,6 @@ export class SpatialPane {
     this.width = this.clampWidth(this.width);
     this.root.dataset.compact = String(this.compact);
     this.root.style.setProperty("--spatial-pane-width", `${this.width}px`);
-    // The host's floating scene controls centre in the room beside the plan.
     if (scope instanceof HTMLElement)
       scope.style.setProperty(
         "--spatial-plan-inline",
@@ -211,8 +201,6 @@ export class SpatialPane {
     this.separator.hidden = !this.open || this.compact;
     this.viewport.dataset.visible = String(!this.open || !this.compact);
     this.viewport.inert = this.open && this.compact;
-    // A compact plan has no room for the 340 px inspection card: it would
-    // cover the map, and the equipment under it could not take a drag.
     this.inspection.hidden = planOnly;
     this.threeD.hidden = !this.compact;
     this.views.hidden = this.options.trigger === "external" && !planOnly;
@@ -244,7 +232,6 @@ export class SpatialPane {
     }
   }
 
-  /** The plan drawing lives in the panel when open, else in the overview. */
   adoptDrawing(element: HTMLElement, slot: HTMLElement): void {
     this.drawing = { element, slot };
     this.placeDrawing();
@@ -279,7 +266,6 @@ export class SpatialPane {
     this.layout();
   }
 
-  /** Floating controls in this view that scene labels should avoid. */
   occluders(): DOMRect[] {
     const rects: DOMRect[] = [];
     const elements = [
@@ -316,12 +302,10 @@ export class SpatialPane {
     this.panel.querySelector<HTMLElement>("button")?.focus();
   }
 
-  /** Only a host-opened pane has a floating overview to return to. */
   get minimizable(): boolean {
     return this.options.trigger === "external";
   }
 
-  /** Closes the full floor plan pane and returns it to the floating overview. */
   minimize(): void {
     if (this.options.trigger !== "external") return;
     this.open = false;
@@ -336,7 +320,6 @@ export class SpatialPane {
     }
   }
 
-  /** The host moves focus to its own overview control. */
   private hideMinimap(): void {
     if (this.options.trigger !== "external") return;
     this.minimapShown = false;
@@ -456,7 +439,5 @@ function readWidth(): number {
 function rememberWidth(width: number): void {
   try {
     localStorage.setItem(widthKey, String(Math.round(width)));
-  } catch {
-    /* The pane keeps its width for this session when storage is unavailable. */
-  }
+  } catch {}
 }

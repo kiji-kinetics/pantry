@@ -1,28 +1,3 @@
-// Plan 110 phase 2, slice 5: what the shop day gives the books beyond its
-// sales at the counter.
-//
-// 1. Export sales. The cookie shop ships a box to Singapore with Singapore
-//    GST and duty, and a second storefront of the same shop, with a
-//    domestic route, ships a box inside Japan at 10 %. The export's lines
-//    count at 0 % with `export: true` and no consumption tax, its shipping is
-//    an export charge with no tax, and the order's GST is the charge
-//    `foreign_tax`; the domestic order counts as before, with its shipping
-//    taxed. The sales and charges of each order add up to its total.
-// 2. Disputes and captures with no order, at a café that takes cards
-//    through its own KOMOJU account. On Friday three card orders are paid,
-//    and the third order's buyer disputes the charge; staff close the day.
-//    On Saturday the first two buyers dispute their charges, the café wins
-//    the third dispute, and two buyers pay with ended checkouts: KOMOJU
-//    takes the money and no order holds it. Staff refund the first in
-//    KOMOJU's dashboard the same day. On Sunday the café loses the second
-//    dispute, and staff make the second payment's order by hand. Each day
-//    gives a row for each dispute that opened or ended in it and for each
-//    capture with no order that opened or was resolved in it, with the
-//    provider and the method of the money. A second read gives the same
-//    summary.
-//
-// Set SHOP_DAY_PAYMENTS_ARTIFACT_DIR to keep the run's evidence; each file
-// repeats byte for byte for the same commit.
 import type {
   CommerceAdminClient,
   CommerceShopDayCloseV1,
@@ -91,14 +66,11 @@ async function exportDay(): Promise<void> {
     await required(staff.setShopHours(merchantId, { hours: HOURS }));
     await openDomesticShop(staff);
 
-    // Mei ships a box to Singapore: GST on the box and on the shipping, and
-    // duty, with no Japanese consumption tax.
     const mei = await ParcelBuyer.start(buyer, "mei");
     const abroad = await mei.quote();
     if (abroad.outcome !== "quoted") throw new Error("Mei has no quote");
     const abroadTotals = abroad.checkout.quote.totals;
     expect(await mei.pay(abroad.checkout)).toMatchObject({ state: "placed" });
-    // Ken ships the same box inside Japan, at 10 % on the box and shipping.
     clock += MINUTE;
     const ken = await ParcelBuyer.start(buyer, "ken", DOMESTIC_SHOP);
     const home = await ken.quote(undefined, {
@@ -121,8 +93,6 @@ async function exportDay(): Promise<void> {
     const { summary } = day;
     const box = abroadTotals.subtotal.amountMinor;
     const homeBox = homeTotals.subtotal.amountMinor;
-    // The tax quote gives the whole tax to the lines, the shipping's part
-    // too: 10 % of the box and of the shipping.
     const homeTax = homeTotals.tax.amountMinor;
     expect(homeTax).toBe((homeBox + homeTotals.shipping.amountMinor) / 10);
     expect(summary.orderCount).toBe(2);
@@ -173,7 +143,6 @@ async function exportDay(): Promise<void> {
         tax: jpy(0),
       },
     ]);
-    // The sales and the charges add up to what the buyers paid.
     const sum = (rows: readonly { amount: { amountMinor: number } }[]) =>
       rows.reduce((total, row) => total + row.amount.amountMinor, 0);
     const paid = abroadTotals.total.amountMinor + homeTotals.total.amountMinor;
@@ -181,7 +150,6 @@ async function exportDay(): Promise<void> {
     expect(sum(summary.tenders)).toBe(paid);
     expect(summary.disputes).toEqual([]);
     expect(summary.unplacedCaptures).toEqual([]);
-    // A second read of the same instant gives the same summary.
     expect(await required(staff.readShopDay(merchantId))).toEqual(day);
 
     Object.assign(evidence, {
@@ -199,11 +167,6 @@ async function exportDay(): Promise<void> {
   }
 }
 
-/**
- * A second shipping storefront of the cookie shop that ships inside Japan
- * (the seed ships only to Singapore): its own channel, offer and shipping
- * profile with the domestic route, on the same cookie stock.
- */
 async function disputeAndCaptureDays(): Promise<void> {
   const cafe = await startKomojuCafe(["card"]);
   const { backend } = cafe;
@@ -212,11 +175,9 @@ async function disputeAndCaptureDays(): Promise<void> {
   try {
     await required(staff.setShopHours(merchantId, { hours: HOURS }));
 
-    // Friday 14 August, 19:00 in Tokyo: three card orders.
     const aki = await cardOrder(cafe, "aki");
     const bo = await cardOrder(cafe, "bo");
     const chika = await cardOrder(cafe, "chika");
-    // Chika disputes the charge the same evening.
     cafe.advance(10 * MINUTE);
     await chargeback(cafe, "created", "cb_chika", chika.komojuPayment, "open");
     cafe.advance(MINUTE);
@@ -248,8 +209,6 @@ async function disputeAndCaptureDays(): Promise<void> {
     expect(friday.summary.unplacedCaptures).toEqual([]);
     expect(friday.summary.orderCount).toBe(3);
 
-    // Saturday, 10:00 in Tokyo: Aki and Bo dispute their charges, and the
-    // café wins Chika's dispute.
     cafe.advance(
       Date.parse("2026-08-15T01:00:00.000Z") - Date.parse(cafe.now()),
     );
@@ -258,12 +217,10 @@ async function disputeAndCaptureDays(): Promise<void> {
     await chargeback(cafe, "created", "cb_bo", bo.komojuPayment, "open");
     cafe.advance(MINUTE);
     await chargeback(cafe, "updated", "cb_chika", chika.komojuPayment, "won");
-    // Dai and Emi pay with checkouts that had ended: no order holds the money.
     cafe.advance(MINUTE);
     const dai = await unplacedCapture(cafe, "dai");
     cafe.advance(MINUTE);
     const emi = await unplacedCapture(cafe, "emi");
-    // Staff refund Dai in KOMOJU's dashboard and record it.
     cafe.advance(HOUR);
     await resolveCapture(cafe, dai.paymentAttemptId, "refunded");
     cafe.advance(8 * HOUR);
@@ -293,12 +250,9 @@ async function disputeAndCaptureDays(): Promise<void> {
         capture(emi, "opened"),
       ]),
     );
-    // The captures with no order are no sale of the day.
     expect(saturday.summary.orderCount).toBe(0);
     expect(saturday.summary.tenders).toEqual([]);
 
-    // Sunday, 10:00 in Tokyo: the café loses Bo's dispute, and staff make
-    // Emi's order by hand.
     cafe.advance(
       Date.parse("2026-08-16T01:00:00.000Z") - Date.parse(cafe.now()),
     );
@@ -312,14 +266,11 @@ async function disputeAndCaptureDays(): Promise<void> {
     expect(sunday.summary.unplacedCaptures).toEqual([
       capture(emi, "placed_by_hand"),
     ]);
-    // A second read of the same instant, and a second read of a close,
-    // give the same summary.
     expect(await required(staff.readShopDay(merchantId))).toEqual(sunday);
     expect(
       await required(staff.readShopDayClose(merchantId, saturday.closeId)),
     ).toEqual(saturday);
 
-    // The day reads the disputes of its window through the new indexes.
     const plan = (column: "opened_at" | "resolved_at") =>
       backend.database
         .prepare(
@@ -357,7 +308,6 @@ async function disputeAndCaptureDays(): Promise<void> {
   }
 }
 
-/** A buyer pays a tin by card through KOMOJU, and the order is placed. */
 async function cardOrder(
   cafe: KomojuCafe,
   name: string,
@@ -387,7 +337,6 @@ async function cardOrder(
   };
 }
 
-/** KOMOJU reports a chargeback of a payment through the café's webhook. */
 async function chargeback(
   cafe: KomojuCafe,
   event: "created" | "updated",
@@ -415,10 +364,6 @@ async function chargeback(
   ).toMatchObject({ status: 200, body: { state: "recorded" } });
 }
 
-/**
- * A buyer's first try fails and the checkout ends; the buyer then pays from
- * an old tab, and KOMOJU takes money that no order holds.
- */
 async function unplacedCapture(
   cafe: KomojuCafe,
   name: string,
@@ -450,7 +395,6 @@ async function unplacedCapture(
   };
 }
 
-/** Staff record what they did for a capture with no order. */
 async function resolveCapture(
   cafe: KomojuCafe,
   paymentAttemptId: string,
@@ -469,7 +413,6 @@ async function resolveCapture(
   expect(resolved.status).toBe(200);
 }
 
-/** Staff close the open day with an empty drawer. */
 async function closeDay(
   staff: CommerceAdminClient,
   key: string,
@@ -489,7 +432,6 @@ async function closeDay(
   );
 }
 
-/** The rows in the order of the summary: by an id, then as given. */
 function sortedBy<
   Key extends string,
   Row extends Readonly<Record<Key, string>>,

@@ -80,10 +80,6 @@ type CrmCalculation = "none" | "count" | "unique" | "sum" | "average";
 type CrmCellProps = {
   readonly className?: string;
   readonly style?: React.CSSProperties;
-  /**
-   * The name of the cell on each screen, such as the id of its record and
-   * its column: the presence parts of a sheet find a cell by it (Plan 111).
-   */
   readonly sheetKey?: string;
 };
 
@@ -94,7 +90,6 @@ type ColumnBase<Row> = {
   readonly minWidth?: number;
   readonly align?: "start" | "end";
   readonly headerClassName?: string;
-  /** A short key after the label, for cells that show two things. */
   readonly headerNote?: React.ReactNode;
   readonly cellProps?: (row: Row, index: number) => CrmCellProps | undefined;
   readonly render: (row: Row, index: number) => React.ReactNode;
@@ -113,10 +108,6 @@ type CrmSelection = {
   readonly selectedIds: ReadonlySet<string>;
   readonly onChange: (ids: ReadonlySet<string>) => void;
 };
-/**
- * A fixed row under the records, after the calculations: a total that is not a
- * sum, such as the margin of each column. Sorting does not move it.
- */
 export type CrmSummaryRow = {
   readonly id: string;
   readonly cell: (columnId: string) => React.ReactNode;
@@ -126,7 +117,6 @@ export type CrmRowAction<Row> = {
   readonly id: string;
   readonly label: string;
   readonly tone?: "neutral" | "danger";
-  /** Leaves the action out of this row's menu; a row with none has no menu. */
   readonly available?: (row: Row) => boolean;
   readonly onSelect: (row: Row) => void;
 };
@@ -138,17 +128,14 @@ export type CrmTableProps<Row> = {
   readonly rowId: (row: Row) => string;
   readonly rowLabel: (row: Row) => string;
   readonly isRowActive?: (row: Row) => boolean;
-  /** The row's `data-surface-target`, where an agent's label shows. */
   readonly rowSurfaceTarget?: (row: Row) => string;
   readonly onRowClick?: (row: Row) => void;
-  /** Optional full-width detail panel rendered immediately beneath a row. */
   readonly renderExpandedRow?: (row: Row, index: number) => React.ReactNode;
   readonly selection?: CrmSelection;
   readonly actions?: readonly CrmRowAction<Row>[];
   readonly initialPinned?: readonly string[];
   readonly initialCalculations?: Readonly<Record<string, CrmCalculation>>;
   readonly summaryRows?: readonly CrmSummaryRow[];
-  /** Leaves the calculation row out, for a table whose summary rows total it. */
   readonly hideCalculations?: boolean;
   readonly emptyTitle?: string;
   readonly emptyDescription?: string;
@@ -179,7 +166,6 @@ type State = {
 };
 const selectionColumnWidth = 32;
 
-/** A table of records that a person can sort, pin, resize and total. */
 export function CrmTable<Row>(props: CrmTableProps<Row>): React.ReactNode {
   return <CrmTableView<Row> {...props} messages={useMessages(MESSAGES)} />;
 }
@@ -263,7 +249,6 @@ class CrmTableView<Row> extends React.Component<
       for (const cell of row.cells) {
         for (const animation of cell.getAnimations()) animation.cancel();
         if (reduced || Math.abs(delta) < 0.5) continue;
-        // Move cells, preserving sticky-column stacking above the scrolling cells.
         cell.animate(
           [
             { transform: `translateY(${Math.max(-8, Math.min(8, delta))}px)` },
@@ -278,10 +263,6 @@ class CrmTableView<Row> extends React.Component<
       }
     }
   }
-  // The table's viewport observer runs in every frame while the page around
-  // it resizes, such as when the chat opens beside it. All reads come before
-  // the writes, and only a changed value is written, so a frame does not lay
-  // the page out a second time or restyle the table for nothing.
   private updateScrollLayers(): void {
     const root = this.scroll.current;
     const viewport = root?.parentElement;
@@ -557,7 +538,6 @@ class CrmTableView<Row> extends React.Component<
       column.render(row, index),
     );
   }
-  /** One cell of a row or of a summary row, with its pin and its extras. */
   private bodyCell(
     column: CrmColumn<Row>,
     extra: CrmCellProps | undefined,
@@ -869,7 +849,6 @@ class CrmTableView<Row> extends React.Component<
         )}
         <div
           className={
-            // The empty state already says that no record is in view.
             this.props.rows.length === 0
               ? "crm-table-status crm-sr-only"
               : "crm-table-status"
@@ -890,7 +869,6 @@ function clampWidth(value: number, minWidth = 100): number {
     : 180;
 }
 
-/** A write of the same value still restyles the element; skip it. */
 function writeDataset(element: HTMLElement, key: string, value: string): void {
   if (element.dataset[key] !== value) element.dataset[key] = value;
 }

@@ -1,9 +1,3 @@
-// Plan 76A step 3: a guest buys and gets a confirmation email; the same
-// buyer signs in with an email code, sees the guest order, saves an address
-// and buys again; staff update, export and erase the customer. After erasure
-// no table and no database file byte holds the buyer's personal data, and a
-// new sign-in starts a new customer. Set CUSTOMER_ARTIFACT_DIR to keep the
-// run's evidence; the file repeats byte for byte for the same commit.
 import { existsSync, readFileSync } from "node:fs";
 
 import type {
@@ -48,7 +42,6 @@ async function customerAccountLifecycle(): Promise<void> {
     const staff = new CustomerStaff(admin);
     await staff.createTea();
 
-    // Ana buys as a guest and gets a confirmation email.
     const guest = await Buyer.start(buyer, "ana");
     const guestOrder = await guest.buyLines([
       catalogLine("variant_tea_small_sencha"),
@@ -58,7 +51,6 @@ async function customerAccountLifecycle(): Promise<void> {
     ]);
     expect(emails.sent[0]?.text).toContain(guestOrder);
 
-    // Ana signs in with the code from her email. A wrong code is refused.
     const firstAccess = await signIn(buyer, emails, " Ana@Example.test ", {
       wrongCodeFirst: true,
     });
@@ -68,7 +60,6 @@ async function customerAccountLifecycle(): Promise<void> {
     expect(account.email).toBe(EMAIL);
     expect(account.orders.map((order) => order.orderId)).toEqual([guestOrder]);
 
-    // She saves an address and buys again while signed in.
     const saved = await required(
       buyer.saveCustomerAddress(merchantId, STOREFRONT, firstAccess, {
         schemaVersion: "commerce.save-customer-address.v1",
@@ -97,7 +88,6 @@ async function customerAccountLifecycle(): Promise<void> {
       subject: "Order confirmed",
     });
 
-    // Staff find the customer from the order and complete the record.
     const customerId = await staff.customerOf(accountOrder);
     expect(
       await staff.update(customerId, 3, {
@@ -123,12 +113,10 @@ async function customerAccountLifecycle(): Promise<void> {
       state: "subscribed",
       source: "staff",
     });
-    // A change from an old revision is refused.
     expect(await staff.update(customerId, 3, { note: "late" })).toMatchObject(
       rejectedWith({ code: "stale_resource_revision" }),
     );
 
-    // Staff mark the second order ready; Ana gets that email too.
     await staff.markReady(accountOrder);
     expect(emails.sent.at(-1)).toMatchObject({
       to: EMAIL,
@@ -136,7 +124,6 @@ async function customerAccountLifecycle(): Promise<void> {
     });
     const ordersBefore = await staff.orderTotals([guestOrder, accountOrder]);
 
-    // Ana asks to be forgotten. Staff erase her.
     expect(await staff.erase(customerId, 4)).toMatchObject({
       outcome: "applied",
       receipt: { commandKind: "erase_customer", resource: { revision: 5 } },
@@ -152,7 +139,6 @@ async function customerAccountLifecycle(): Promise<void> {
       tags: [],
       orderIds: [guestOrder, accountOrder],
     });
-    // Her old access token no longer works, for reads or new sessions.
     expect(
       await buyer.readCustomer(merchantId, STOREFRONT, firstAccess),
     ).toMatchObject({ ok: false, error: { kind: "http", status: 401 } });
@@ -162,17 +148,14 @@ async function customerAccountLifecycle(): Promise<void> {
         buyer: { kind: "identified_customer", customerAccessToken: firstAccess },
       }),
     ).toMatchObject({ ok: false, error: { kind: "http", status: 401 } });
-    // No table row and no byte of the database files holds her data.
     for (const secret of [EMAIL, NAME, PHONE, STREET]) {
       expect(tableText(backend.database)).not.toContain(secret);
       expect(fileText(backend.databasePath)).not.toContain(secret);
     }
-    // Orders and their totals do not change.
     expect(await staff.orderTotals([guestOrder, accountOrder])).toEqual(
       ordersBefore,
     );
 
-    // A new sign-in with the same email starts a new, empty customer.
     const secondAccess = await signIn(buyer, emails, EMAIL);
     const fresh = await required(
       buyer.readCustomer(merchantId, STOREFRONT, secondAccess),
@@ -237,7 +220,6 @@ async function signIn(
       code,
     }),
   );
-  // A code works once.
   expect(
     rejectionOf(
       await buyer.verifyCustomerSignIn(

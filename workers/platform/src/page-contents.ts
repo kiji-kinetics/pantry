@@ -118,28 +118,22 @@ import {
 import type { ToolName } from "./agent-tools/registry";
 import { needsMeRead, outsideAppsRead } from "./reads";
 
-/** A read that needs nothing. */
 const whole = () => ({});
 
-/** The bake plan in the time zone of the shop hours. */
 const tomorrow = () => ({ timeZone: null });
 
 const thisWeek = () => ({ week: null });
 
-/** The money that arrived in the last two weeks, and that is on its way. */
 const payoutDays = (_place: PagePlace, now: number) => daysAround(now, 14, 7);
 
-/** A read of the open record: it runs only when a record is open. */
 function ofRecord<Input>(
   input: (record: string) => Input,
 ): (place: PagePlace) => Input | null {
   return ({ record }) => (record === null ? null : input(record));
 }
 
-/** `YYYY-MM`, as the month field of the Books page gives it. */
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/u;
 
-/** The filters of the Knowledge page, as the reads name them. */
 const REVIEW_STATES: Readonly<
   Record<string, "waits_for_review" | "in_use" | "not_in_use">
 > = {
@@ -148,24 +142,13 @@ const REVIEW_STATES: Readonly<
   not_in_use: "not_in_use",
 };
 
-/** The memories that wait, and the tests that wait. */
 const waiting = () => ({ state: "waits_for_review" as const });
 
-/**
- * The filter of the list of permissions by its use. It is no word to search.
- */
 const PERMISSION_USES = ["enabled", "approval_required", "disabled"];
 
-/** The graph of the shop's records, with an id or as a page of one type. */
 const records = (shows: string) =>
   ({ tool: "commerce_entity_context", shows }) as const;
 
-/**
- * What each page of the Portal shows, for an agent (FND-12). `reads` run when
- * the agent reads the page, on the tabs that they name. `tools` read the rest:
- * the agent calls them with its own input. A new page does not compile before
- * it has its entry, and a new read of a page goes to the page that shows it.
- */
 export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
   overview: {
     reads: [
@@ -312,7 +295,6 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
   recipes: {
     reads: [
       shownBy(recipeRead, whole),
-      // The record is a recipe. These two take the id of its workflow.
       shownBy(recipeStepsRead, () => null),
       shownBy(recipeProposalRead, () => null),
     ],
@@ -494,13 +476,10 @@ export const PAGE_CONTENTS: PageContents<Env, ToolName> = {
     reads: [
       shownBy(aiModelsRead, whole),
       shownBy(slackRoutingRead, whole),
-      shownBy(
-        accountResourcesRead,
-        // The record can be an integration that has no account yet.
-        ({ record }) =>
-          record !== null && parseIntegrationAccountId(record).ok
-            ? { accountId: record, search: null }
-            : null,
+      shownBy(accountResourcesRead, ({ record }) =>
+        record !== null && parseIntegrationAccountId(record).ok
+          ? { accountId: record, search: null }
+          : null,
       ),
       shownBy(commerceSystemRead, whole),
       shownBy(supportReferenceRead, () => null),

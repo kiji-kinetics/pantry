@@ -1,7 +1,3 @@
-/* The languages of the shared menu (Plan 103): one row of language
-   controls, and the translation sheet: each text of the menu over its
-   translation, in one framed list. */
-
 .menu-language-bar {
   display: flex;
   flex-wrap: wrap;
@@ -36,8 +32,6 @@
   overflow: hidden;
 }
 
-/* One text: its label and state on top, then the source text beside its
-   translation. */
 .menu-translation-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

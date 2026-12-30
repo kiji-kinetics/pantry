@@ -6,11 +6,6 @@ import {
 import type { Conversation } from "../conversation";
 import { chooseChatEffort, type ChatEffort } from "@kiji-kinetics/control-api";
 
-/**
- * The tier of a turn on the route's model, by the same rule as the Portal
- * composer (`chooseChatEffort`). `stored` is the chat's own tier: a chat
- * that began on a model with a higher tier steps down on this one.
- */
 export function turnChatEffort(
   route: OrganisationModelRoute,
   stored: ChatEffort | null,

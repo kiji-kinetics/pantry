@@ -2,11 +2,6 @@ import type { InboxSubjectReads } from "@kiji-kinetics/authority/access-control/
 import type { InboxAutomationRecords } from "@kiji-kinetics/tenancy/organisation-access/automation-records";
 import { isPositiveInteger } from "@kiji-kinetics/std";
 
-// The reads of the Inbox records that an access decision of the authority
-// module makes (Refactor 17). The Worker registers them
-// (`worker-ports.ts`). Each function is one D1 read and writes nothing. The
-// subject sources are SQL parts of the one subject list read of authority.
-
 type PresentRow = { readonly present: 1 };
 
 export const INBOX_SUBJECT_READS: InboxSubjectReads = {
@@ -189,8 +184,6 @@ export const INBOX_SUBJECT_READS: InboxSubjectReads = {
   },
 };
 
-// The conditions of the access check of tenancy for a mailbox authority and
-// a support authority (Refactor 17): each one is a part of its one D1 read.
 export const INBOX_AUTOMATION_RECORDS: InboxAutomationRecords = {
   agentMailboxIsCurrent: (authority) => ({
     sql: `EXISTS (SELECT 1 FROM agent_mailbox_binding b

@@ -12,8 +12,6 @@ import type {
 import { assertNever } from "@kiji-kinetics/std";
 import type { CommerceCollectionSelectionInput } from "./api";
 
-/** The graph queries of the commerce pages and of the reads of the agent. */
-
 const TABLE_TRAVERSAL: CommerceTraversalLimits = {
   maxDepth: 0,
   resultLimit: 100,
@@ -24,11 +22,6 @@ const DOSSIER_TRAVERSAL: CommerceTraversalLimits = {
   resultLimit: 20,
 };
 
-/**
- * The customer orders that a shop still has to pack, ship or hand over: not
- * fulfilled and not cancelled. One rule for the Today
- * page and for the agent.
- */
 export function openOrdersPageQuery(
   pagination: CommercePagination,
 ): CommerceGraphQuery {
@@ -161,12 +154,10 @@ function commerceAggregationQuery(
   });
 }
 
-/** The count of the shipments that a carrier reports as late or lost. */
 export function delayedShipmentsQuery(): CommerceGraphQuery {
   return commerceAggregationQuery("shipment", delayedShipmentFilter());
 }
 
-/** The same shipments, one page of them. */
 export function delayedShipmentsPageQuery(
   pagination: CommercePagination,
 ): CommerceGraphQuery {

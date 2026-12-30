@@ -29,29 +29,12 @@ import {
   type DemoYearBooks,
 } from "./books-year";
 
-/*
- * The Returns sheet of the demo (Plan 113 phases 4 to 7): the consumption
- * tax return, the corporate tax return, the Tokyo return and the return of
- * depreciable assets of the café company. Each return comes from the functions of the contracts on the sums
- * of the demo's own entries, so its boxes agree with the journal and the
- * Year sheet. The shop typed no fact of the year: it has no interim tax and
- * no bad debt. The business year is in progress, so each return shows the
- * books so far.
- */
-
 const FACTS = BOOKS_YEAR_FACTS_DEFAULT;
 
-/** The facts of a business year of the demo: nobody typed one. */
 export function demoYearFacts(year: string): BooksYearFactsView {
   return { year, facts: FACTS, updatedAt: null };
 }
 
-/**
- * The sales and the purchases of a year at one whole rate, with tax. A sale
- * counts on the credit side and a purchase on the debit side; the other side
- * takes away, so a reversed entry counts nothing. Each bill of the demo is a
- * qualified invoice: a purchase has the whole credit.
- */
 function rateTotals(
   demo: DemoYearBooks,
   business: LedgerBusinessYear,
@@ -88,7 +71,6 @@ function consumptionOf(demo: DemoYearBooks, year: string): BooksReturnView {
   const { books } = demo;
   const { consumption } = FACTS;
   const business = ledgerBusinessYear(books, year);
-  // The two whole rates of the period, from the rule table: 8% and 10%.
   const [reduced, standard] = rulesOn(`${business.firstMonth}-01`)?.rates ?? [];
   const whole = (rate: typeof reduced) =>
     rate === undefined ? undefined : rate.whole / 100;
@@ -109,11 +91,8 @@ function consumptionOf(demo: DemoYearBooks, year: string): BooksReturnView {
     nonTaxableSales: 0,
     interimNational: consumption.interimNational,
     interimLocal: consumption.interimLocal,
-    // The demo keeps the standard method, which reads no business class.
     classes: [],
     dueDate: consumptionReturnDue(business.lastMonth),
-    // Nobody answered the question of the special rule: in its periods the
-    // return shows its tax beside the method of the books.
     form: books.form,
     smallIssuer: consumption.smallIssuer,
     baseSales: consumption.baseSales,
@@ -124,11 +103,6 @@ function lineAmount(lines: readonly LedgerStatementLine[], code: string) {
   return lines.find((each) => each.code === code)?.amount ?? 0;
 }
 
-/**
- * What the corporate tax return of one year starts from: the statements of
- * the demo's books and its assets. The shop posted no tax and no provision
- * yet, and it has no entertainment costs.
- */
 function companyInputs(
   demo: DemoYearBooks,
   business: LedgerBusinessYear,
@@ -168,11 +142,6 @@ function companyInputs(
   };
 }
 
-/**
- * One return of a business year of the demo. The taxes of a year carry into
- * the next one, so the company returns start from the first year of the
- * books.
- */
 export function demoReturn(
   demo: DemoYearBooks,
   year: string,

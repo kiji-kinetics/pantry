@@ -1,5 +1,3 @@
-// The lifecycle of a preparation ticket: the states of PREPARATION_TICKET_MACHINE
-// (commerce-machines.ts). Kept beside commerce-records.ts, which re-exports it.
 import { Type, type Static } from "typebox";
 
 import { OpenObject } from "@kiji-kinetics/contract-schema";
@@ -20,7 +18,6 @@ export const preparationTicketLifecycleSchema = Type.Union([
     completedAt: commerceTimestampSchema,
     movementIds: Type.Array(resourceIdSchema),
   }),
-  // Staff cancelled the order before its preparation ended.
   OpenObject({
     state: Type.Literal("cancelled"),
     cancelledAt: commerceTimestampSchema,

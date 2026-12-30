@@ -14,10 +14,6 @@ import {
 import type { SlackMessageEvent } from "./events";
 import type { AuthorizedSlackCaseIngress } from "./ingress-admission";
 
-/**
- * Build the Case command for an admitted Slack message. Returns null when the
- * conversation is one Pantry accepts no commands from.
- */
 export function buildAdmittedSlackCaseCommand(input: {
   readonly requestId: RequestId;
   readonly receivedAt: number;

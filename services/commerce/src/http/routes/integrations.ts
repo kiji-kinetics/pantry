@@ -83,10 +83,6 @@ export async function feedConsumerRoute(
     : jsonResponse(result.status, { message: result.message });
 }
 
-/**
- * Every write of a webhook subscription, so that each one passes the check of
- * who may write it.
- */
 export async function webhookSubscriptionRoute(
   ctx: HttpRouteContext,
   request: Request,

@@ -140,12 +140,6 @@ it.for([
   operationalJourney,
 );
 
-/**
- * An edit of an operational email that started from an older version is
- * refused (Refactor 15, refactor 8). Two people edit the same draft: the
- * first edit makes version 2, and the second, which started from version 1,
- * gets a conflict, so it does not replace the first one.
- */
 it("refuses an operational email edit that started from an older version", async (test) => {
   const fixture = await installFixture();
   required(
@@ -184,13 +178,6 @@ it("refuses an operational email edit that started from an older version", async
   });
 });
 
-/**
- * The preview of an operational draft shows the recipient, the subject and
- * the body. On a send-only mailbox, an admin reads it, because an admin
- * decides it. A viewer reads it only with a grant of
- * `email.operational.propose` on that mailbox. A viewer with no grant, or
- * with the grant on another mailbox, gets the answer of an unknown draft.
- */
 it("shows an operational draft only to a person who decides it or has a grant for its mailbox", async (test) => {
   const fixture = await installFixture();
   required(
@@ -236,13 +223,10 @@ it("shows an operational draft only to a person who decides it or has a grant fo
     error: "email_operational_not_found",
   };
 
-  // Allowed: the admin decides the draft, so reads it with no grant.
   const adminRead = await preview(admin);
   expect(adminRead).toEqual(shown);
-  // Denied: a viewer with no grant for the mailbox.
   const viewerRead = await preview(viewer);
   expect(viewerRead).toEqual(refused);
-  // Denied: a viewer with the grant on another mailbox.
   const viewerPerson = await personOf(viewer);
   await grantOperationalPropose(
     "grant_other_mailbox",
@@ -251,7 +235,6 @@ it("shows an operational draft only to a person who decides it or has a grant fo
   );
   const otherGrantRead = await preview(viewer);
   expect(otherGrantRead).toEqual(refused);
-  // Allowed: a viewer with the grant on this mailbox.
   await grantOperationalPropose(
     "grant_this_mailbox",
     viewerPerson,
@@ -270,7 +253,6 @@ it("shows an operational draft only to a person who decides it or has a grant fo
   });
 });
 
-/** The Organisation's policy turns on `email.operational.propose`. */
 async function enableOperationalPropose(userId: string): Promise<void> {
   const scope = await requireOrganisationExecutionScope(env, ORGANISATION_ID);
   const now = Date.now();
@@ -502,7 +484,6 @@ async function operationalJourney(
       ok: true,
       value: { status: "retained" },
     });
-    // No source continuation publishes metadata after placement admission closes.
     const frozenProjection = await projection();
     expect(frozenProjection?.lifecycleKind ?? null).toBe(
       boundary === "create" ? null : "awaiting_approval",
@@ -891,7 +872,6 @@ function required<Value>(
   return result.value;
 }
 
-/** A send-only Gmail account that may propose operational mail. */
 async function connectSendOnlyMailbox(
   label: string,
   now: number,

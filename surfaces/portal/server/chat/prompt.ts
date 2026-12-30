@@ -27,9 +27,7 @@ export function conversationPrompt(
   include: Readonly<{ surfaceObservation: boolean }> = {
     surfaceObservation: false,
   },
-  // The language that the person chose for Kiji Pantry (Plan 101, D8).
   answerLanguage: Language = DEFAULT_LANGUAGE,
-  // The agent's own earlier actions in this chat, newest first (FND-09).
   actions: readonly ActivityLine[] = [],
 ): string {
   const currentRequest = currentUserMessage(conversation);
@@ -77,12 +75,6 @@ export function conversationPrompt(
 const KITCHEN_PROMPT =
   "Read saved Kitchen data with bakery_saved_run_read. Browser tools act on the initiating view within this request, with the checks of the operator's own controls: bakery_surface_run_shift runs a shift and bakery_surface_control_playback plays, steps or restarts it. Respect exclusions and reviews; use confirmed targets. A prepare tool only proposes; the operator confirms it. Distinguish simulation from physical evidence.";
 
-/**
- * The Kitchen page is the one page whose browser tools act on the view of the
- * request. Only a chat that started there, or a request from there, gets the
- * words about them. In each other chat they sent a question about stock or
- * a bake to the simulator, which has no answer for it.
- */
 function kitchenLines(
   conversation: Conversation,
   screen: SurfaceObservationV2 | undefined,
@@ -93,10 +85,6 @@ function kitchenLines(
   return fromKitchen ? [KITCHEN_PROMPT] : [];
 }
 
-/**
- * The fetched pages that a turn's prompt carries, oldest first. The turn's
- * command names each one, so that the Session records it before inference.
- */
 export function promptDocuments(
   conversation: Conversation,
 ): readonly ConversationDocument[] {
@@ -120,12 +108,6 @@ export function workspaceCanvasPrompt(
   ].join("\n\n");
 }
 
-/**
- * The record of what the agent did in this chat before this step. Each step
- * runs in a new Session, which keeps no tool call of an earlier step, so the
- * record carries them: the tool, the status and the id, with no record text.
- * A chat with no action gets no section, so its prompt stays as it was.
- */
 function actionRecordPrompt(
   actions: readonly ActivityLine[],
 ): readonly string[] {
@@ -156,15 +138,11 @@ function promptAction(action: ActivityLine): Record<string, string> {
   };
 }
 
-// English adds no line, so the prompt of a person who chose no language
-// stays the prompt it was.
 function answerLanguageLines(language: Language): readonly string[] {
   const line = answerLanguageInstruction(language);
   return line === null ? [] : [line];
 }
 
-// The mark of the page that the person had on the screen when they sent the
-// request: where they are, and no content. The agent reads the content.
 function surfaceObservationPrompt(
   conversation: Conversation,
   surfaceObservation: SurfaceObservationV2 | undefined,

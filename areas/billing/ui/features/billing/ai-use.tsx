@@ -101,10 +101,6 @@ const MESSAGES = defineMessages({
 
 type AiUseMessages = (typeof MESSAGES)["en"];
 
-/**
- * The use of Kiji AI in a month, by work, member and project (BIL-01). The
- * owner and an admin see the shop, another member sees their own use.
- */
 export function AiUse(
   props: Readonly<{ organisationId: string; of: AiUseView["of"] }>,
 ): React.ReactNode {
@@ -207,7 +203,6 @@ function monthRows(
       id: work,
       name: messages.workNames[work],
     })),
-    // The use of one member has one member in it.
     ...(use.of === "you"
       ? []
       : [
@@ -216,7 +211,6 @@ function monthRows(
             name: member.name ?? messages.noMember[member.kind],
           })),
         ]),
-    // With one project, each answer of the list is in it or in no project.
     ...(use.projects.list.filter(({ kind }) => kind !== "none").length < 2
       ? []
       : [

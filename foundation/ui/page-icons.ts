@@ -31,10 +31,6 @@ import {
 import type { WorkspaceDetailPage } from "./route";
 import { assertNever } from "@kiji-kinetics/std";
 
-/**
- * The icon of each page of `route.ts`, wherever the Portal names a page: the
- * sidebar and the page search.
- */
 export function workspaceNavigationIcon(page: WorkspaceDetailPage): LucideIcon {
   switch (page) {
     case "overview":

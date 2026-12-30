@@ -26,12 +26,6 @@ import {
   readTerminalOperations,
 } from "./data/terminal-operations-readback";
 
-/*
- * The card terminals of the shop's counters, as Settings › Terminals shows
- * them: the counters that take cards, and what a new counter needs.
- */
-
-/** The counters, with the Square locations that Commerce has linked. */
 export async function readCounterTerminals(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -53,10 +47,6 @@ export async function readCounterTerminals(
   });
 }
 
-/**
- * The Square locations that Commerce takes card payments for. When Commerce
- * does not answer, no location counts as linked.
- */
 async function readLinkedSquareLocations(
   client: Pick<CommerceAdminClient, "listPaymentAccounts">,
   merchantId: string,
@@ -69,11 +59,6 @@ async function readLinkedSquareLocations(
   return linked;
 }
 
-/**
- * Why the counter of one assignment cannot take a card now, or null. A
- * terminal on the shop gateway needs no Square account, so this asks Commerce
- * only for a Square terminal.
- */
 export async function readCounterCardBlock(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -102,16 +87,11 @@ export type TerminalConfiguration =
   | Readonly<{
       kind: "ready";
       merchantId: string;
-      /**
-       * A development organisation binds Sandbox test devices; a production
-       * one pairs physical Terminals.
-       */
       environment: "development" | "production";
       pantryLocations: readonly PantryLocationChoice[];
       squareAccounts: readonly SquareAccountChoice[];
       testDevices: readonly SandboxTestDevice[];
     }>
-  /** Commerce did not answer. */
   | Readonly<{ kind: "unavailable" }>;
 
 export type SquareAccountChoice = Readonly<{
@@ -161,11 +141,6 @@ export const SQUARE_SANDBOX_TEST_DEVICES: readonly SandboxTestDevice[] = [
   },
 ];
 
-/**
- * What the shop has to take card payments at a counter: the places with a
- * counter policy, and the Square accounts with their locations. It writes
- * nothing and asks Square for nothing.
- */
 export async function readTerminalConfiguration(
   env: Env,
   scope: OrganisationExecutionScope,

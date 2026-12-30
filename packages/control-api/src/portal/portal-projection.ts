@@ -101,10 +101,6 @@ function parseOrganisationWorkspace(raw: unknown): OrganisationWorkspace {
   };
 }
 
-/**
- * A logo digest of the session. A Worker from before logos sends none, which
- * reads as no logo; any other value that is not a SHA-256 is refused.
- */
 function parseLogoDigest(raw: unknown): string | null {
   if (raw === undefined || raw === null) return null;
   if (typeof raw === "string" && /^[0-9a-f]{64}$/u.test(raw)) return raw;

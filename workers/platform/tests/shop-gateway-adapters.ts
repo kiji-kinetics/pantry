@@ -1,25 +1,3 @@
-// The real shop gateway's device adapters for the E2E journeys (Plan 90
-// Phase 5). A journey's simulated socket only carries messages: each task
-// message goes to `shop-gateway answer` (crates/shop-gateway), the same code
-// that a gateway in a shop runs, with its own journal and a simulated
-// printer. The binary decides what prints; the journey only relays.
-//
-// The printer's files stay in output/e2e/shop-gateway/<home>/printer: the
-// StarPRNT bytes and the plain-text rendering of each receipt and drawer task.
-//
-// A relay session lives across requests: the real gateway's `shop-gateway
-// relay`, whose standard input and output carry the Platform's messages, and
-// the device beside it. A cobot session (Plan 24 S3) runs the controller
-// simulator (`cobot-controller`, crates/bakery-native/controller). In a
-// sensor session the relay's own broker (crates/iot-sensors) listens, and this
-// process plays the LoRaWAN gateway's network server and each Wi-Fi sensor
-// (@kiji-kinetics/iot-sensors-simulator): it publishes the uplink events and
-// the ESPHome states that the journey gives it. The journey's socket only
-// carries the relay's messages.
-//
-// A sensor session with `network` runs `shop-gateway run` in place of the
-// relay: the program of a real shop, with its own WebSocket, over a line that
-// the journey can cut (`shop-network.ts`).
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import {
@@ -47,6 +25,7 @@ import {
   type NetworkServer,
 } from "@kiji-kinetics/iot-sensors-simulator";
 
+import { CobotLine } from "./cobot-line";
 import { ShopNetwork } from "./shop-network";
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -54,7 +33,6 @@ const OUTPUT = join(repository, "output/e2e/shop-gateway");
 
 let binary: string | null = null;
 
-/** Builds the gateway once for this Vitest process. */
 function gatewayBinary(): string {
   if (binary !== null) return binary;
   const built = spawnSync("cargo", ["build", "-p", "shop-gateway"], {
@@ -82,10 +60,6 @@ function homeOf(raw: unknown): string {
 
 let controller: string | null = null;
 
-/**
- * The controller simulator: PANTRY_COBOT_CONTROLLER_BINARY, or a release
- * build of the bakery-native crate with MUJOCO_DIR, once for this process.
- */
 function controllerBinary(): string {
   if (controller !== null) return controller;
   const given = process.env.PANTRY_COBOT_CONTROLLER_BINARY;
@@ -120,18 +94,14 @@ function controllerBinary(): string {
 type RelaySession = {
   home: string;
   relay: ChildProcess;
-  /** The relay's messages that no drain has taken yet. */
   messages: unknown[];
-  /** The line of a session that runs `shop-gateway run` in place of a relay. */
   network: ShopNetwork | null;
-  /** The cobot controller simulator of a cobot session. */
   controller: ChildProcess | null;
+  cobotLine: CobotLine | null;
   ports: Record<string, number>;
   ready: unknown;
-  /** The network-server stand-in of a sensor session, and its broker. */
   networkServer: NetworkServer | null;
   broker: SensorBroker | null;
-  /** The ESPHome node stand-ins of a sensor session, by node name. */
   nodes: Map<string, EsphomeNode>;
 };
 
@@ -158,7 +128,6 @@ async function startCobotSession(
   rmSync(home, { recursive: true, force: true });
   const gatewayHome = join(home, "gateway");
   mkdirSync(gatewayHome, { recursive: true });
-  // The system picks the controller's ports; its first line names them.
   const simulator = spawn(
     controllerBinary(),
     [
@@ -189,13 +158,14 @@ async function startCobotSession(
     });
   });
   const ready = JSON.parse(line) as { ports: Record<string, number> };
+  const cobotLine = await CobotLine.open(ready.ports["cobot-1"]!);
   writeFileSync(
     join(gatewayHome, "cobots.json"),
     JSON.stringify({
       controllers: ["cobot-1", "cobot-2", "oven-1"].map((sourceKey) => ({
         sourceKey,
         host: "127.0.0.1",
-        port: ready.ports[sourceKey],
+        port: sourceKey === "cobot-1" ? cobotLine.port : ready.ports[sourceKey],
       })),
     }),
   );
@@ -203,6 +173,7 @@ async function startCobotSession(
   const session: RelaySession = {
     home,
     controller: simulator,
+    cobotLine,
     relay: startRelay(home, messages),
     ports: ready.ports,
     ready,
@@ -216,7 +187,6 @@ async function startCobotSession(
   return session;
 }
 
-/** A free TCP port of this computer for the relay's broker. */
 async function freePort(): Promise<number> {
   const server = createServer();
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -225,12 +195,6 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-/**
- * A sensor session: the journey's `sensors.json` with a broker port on this
- * computer, the relay, and the network-server stand-in, connected with the
- * file's user name and password. It answers when the relay's broker took the
- * connection. An ESPHome node connects on its own request.
- */
 async function startSensorSession(
   home: string,
   sensors: Record<string, unknown>,
@@ -254,6 +218,7 @@ async function startSensorSession(
   const session: RelaySession = {
     home,
     controller: null,
+    cobotLine: null,
     relay: startRelay(home, messages, network),
     ports: { broker: port },
     ready: null,
@@ -274,7 +239,6 @@ function esphomeNode(home: string, raw: unknown): EsphomeNode {
   return node;
 }
 
-/** A long session of the real gateway on the session's gateway folder. */
 function startGateway(home: string, args: readonly string[]): ChildProcess {
   const gateway = spawn(gatewayBinary(), args, {
     env: { ...process.env, PANTRY_GATEWAY_HOME: join(home, "gateway") },
@@ -286,12 +250,6 @@ function startGateway(home: string, args: readonly string[]): ChildProcess {
   return gateway;
 }
 
-/**
- * `shop-gateway run`, which dials `url` as an enrolled gateway. The journey's
- * own socket holds the credential that Pantry gave, so this one is empty of
- * meaning. The heartbeat of one second shortens the time in which the gateway
- * sees that its line is dead.
- */
 function startConnectedGateway(home: string, url: string): ChildProcess {
   writeFileSync(join(home, "gateway/credential"), randomUUID());
   writeFileSync(join(home, "gateway/url"), url);
@@ -300,10 +258,6 @@ function startConnectedGateway(home: string, url: string): ChildProcess {
   return startGateway(home, ["run", "--simulate", simulation]);
 }
 
-/**
- * The gateway of a session: `shop-gateway relay`, or `run` on a line that the
- * journey can cut. Its journal stays after a start.
- */
 function startRelay(
   home: string,
   messages: unknown[],
@@ -326,12 +280,12 @@ async function stopRelaySession(home: string): Promise<void> {
       child.kill("SIGKILL");
       await once(child, "exit");
     }
+  session.cobotLine?.stop();
   session.network?.stop();
   session.networkServer?.close();
   for (const node of session.nodes.values()) node.drop();
 }
 
-/** One line to the controller's control port, and its one-line answer. */
 async function controlLine(port: number, line: unknown): Promise<unknown> {
   const socket = connect(port, "127.0.0.1");
   await once(socket, "connect");
@@ -360,10 +314,6 @@ function shortName(raw: unknown, what: string): string {
   return name;
 }
 
-/**
- * `POST /cobot/...`, `/sensors/...`, `/lorawan/...`, `/esphome/...`,
- * `/network/...` and `/relay/...`: relay sessions.
- */
 async function sessionRequest(
   path: string,
   home: string,
@@ -388,6 +338,16 @@ async function sessionRequest(
       );
       return Response.json({ ok: true, answer });
     }
+    case "/cobot/hello": {
+      const { cobotLine } = relaySession(home);
+      if (cobotLine === null) throw new Error(`No cobot session in ${home}`);
+      if (typeof body.damaged === "boolean")
+        cobotLine.damageHello(body.damaged);
+      return Response.json({
+        ok: true,
+        damagedHellos: cobotLine.damagedHellos,
+      });
+    }
     case "/sensors/start": {
       const sensors = body.sensors;
       if (typeof sensors !== "object" || sensors === null)
@@ -406,7 +366,6 @@ async function sessionRequest(
       const node = shortName(body.node, "An ESPHome node");
       session.nodes.get(node)?.drop();
       session.nodes.delete(node);
-      // A board with another password than the broker's is refused.
       const password =
         typeof body.password === "string"
           ? body.password
@@ -504,29 +463,6 @@ async function sessionRequest(
   }
 }
 
-/**
- * `POST /reset {home}` starts an empty gateway folder. `POST /answer {home,
- * printers, message}` answers one task message and returns the gateway's
- * messages. `POST /printed {home, sourceKey}` returns what the printer wrote.
- * `POST /cobot/start {home, timeScale}` starts a cobot session, and
- * `/cobot/control {home, line}` asks the controller's control port.
- * `POST /sensors/start {home, sensors}` starts a sensor session with that
- * `sensors.json` (its broker port and user are added), `/lorawan/uplink
- * {home, devEui, deviceName, hex, time}` publishes one uplink event,
- * `/esphome/connect {home, node, password}` connects an ESPHome node (with
- * the broker's password when it gives none; `refused` says that the broker
- * did not take it), `/esphome/state
- * {home, node, measure, value}` publishes one state (`value` "nan" for a
- * sensor that cannot read), and `/esphome/drop
- * {home, node}` ends its connection without DISCONNECT. With `network: true`
- * the sensor session runs `shop-gateway run`: `/network/cut {home}` takes its
- * line away, `/network/restore {home}` brings it back, and `/network/state
- * {home}` counts the connections that the gateway opened. For each session,
- * `/relay/send {home, message}` gives the relay one Platform message,
- * `/relay/drain {home, waitMs}` takes the relay's messages, and
- * `/relay/restart`, `/relay/artifact {folder, name, artifact}` and
- * `/relay/stop` end the list.
- */
 export async function shopGatewayAdapters(request: Request): Promise<Response> {
   const body = (await request.json()) as Record<string, unknown>;
   const home = homeOf(body.home);

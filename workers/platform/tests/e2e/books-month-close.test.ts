@@ -1,44 +1,3 @@
-// Plan 110 phase 7, part 1: the month close. A café with Square, its hours
-// and its books closes the month before last. Through product routes: the
-// barista closes two days of that month on the Close the day sheet (the
-// Commerce fixture pins the shop's clock to each evening, because a day
-// closes only on its own day); the first day closes before the books exist,
-// so its delivery posts nothing and the day has no entry; the second posts.
-// Square pays a card charge in that month, the admin adds the rent as a
-// fixed entry, butter has a standing price, so the stock has a value at the
-// month end, and a receipt waits in the journal.
-//
-// The admin posts a loan of ¥2,000 from the owner to 現金 with no place, so
-// 現金 holds more than its drawer and its safe. The first close of the admin
-// is refused: a row waits, 現金 is ¥2,000 outside its sub-accounts, and the
-// count of the safe is ¥300 short. It posts nothing, and the month stays
-// open. The owner paid the packing with that money, so the admin corrects
-// the entry to 消耗品費, sets the row aside and counts ¥100 short. The next close posts the
-// missing day, the payout, the rent, the stock and the difference of the
-// safe, but the ledger engine fails its finish: the close stops, the month is
-// open, not stuck in `closing`, and the answer does not say that nothing
-// changed (`books_close_unconfirmed`). The admin then finds the receipt
-// of ¥100 that the safe paid and posts it; the next close with the same
-// count posts the new difference of the safe under the key of its own
-// attempt, empties 現金過不足 into 雑収入, and closes the month with its
-// proof. A repeat answers the closed month; a later entry of that month is
-// refused; an operator is refused. The owner asks the agent to close the
-// next month with a wrong count: `books_month_close` answers its failed
-// checks and changes nothing.
-//
-// The next month has a bank statement. Its transfer line matches an entry
-// that the admin then corrects (the reversal ends the match). A close
-// reaches its finish, which the journey holds: an Add a receipt of the month
-// then makes a row that waits, so the engine refuses the finish, the close
-// stops, answers the row and says that its entries are in the books. After
-// the admin sets the row aside, a second
-// close holds the month while the admin's second close of the same month is
-// refused (`close_running`); the first closes the month, the transfer line
-// matches the corrected entry, and no entry of the close posts twice. The
-// failed and held calls go to the close function with a ledger binding that
-// fails or holds one call, as the books journeys do. The model answers from
-// a script and only chooses the tool call; Square is a fake that only
-// answers. The artifact is `output/plan-110/month-close.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -117,11 +76,9 @@ it(
     const sandboxApplication = useSquareProduction();
     try {
       const today = booksDate();
-      // The month to close, and the next month, which has ended too.
       const next = previousMonth(today.slice(0, 7));
       const closing = previousMonth(next);
 
-      // 1. A café with Square, its hours and its people.
       const client = await commerceClient(`close-cafe-${crypto.randomUUID()}`);
       const organisationId = await commerceWorkspace(
         client,
@@ -164,10 +121,6 @@ it(
       );
       const shop = { organisationId, owner };
 
-      // 2. The first day of the month to close: the drawer starts with
-      //    ¥10,000, the count is ¥200 short, ¥9,000 stays as the float and
-      //    ¥800 goes to the safe. The books do not exist yet, so its
-      //    delivery posts nothing.
       const dayA = await closeDayAt(shop, operator, merchantId, {
         at: `${closing}-10T11:00:00.000Z`,
         countedCashMinor: 9_800,
@@ -177,8 +130,6 @@ it(
       expect(dayA.businessDate).toBe(`${closing}-10`);
       await drainCommerceFeed(organisationId);
 
-      // 3. The books, from the month to close: the drawer holds the float
-      //    of the first day and the safe ¥50,000.
       const setUp = await books(shop, owner, "POST", "/setup", {
         form: "company",
         businessYearStartMonth: Number(closing.slice(5)),
@@ -208,8 +159,6 @@ it(
       });
       expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-      // 4. The second day: the count is ¥500 over, the float stays ¥9,000
-      //    and ¥500 goes to the safe. The books post it from the feed.
       const dayB = await closeDayAt(shop, operator, merchantId, {
         at: `${closing}-20T11:00:00.000Z`,
         countedCashMinor: 9_500,
@@ -223,9 +172,6 @@ it(
         dayEntry(await entriesOf(shop, owner, closing), dayA),
       ).toBeUndefined();
 
-      // 5. Square pays a card charge less its fee on the 25th; the rent is
-      //    a fixed entry of the 25th; the butter of the shop's stock has a
-      //    standing price of ¥900 for 450 g.
       square.pay({
         id: "po_close_month",
         status: "PAID",
@@ -251,7 +197,6 @@ it(
       expect(rent.status, JSON.stringify(rent.body)).toBe(200);
       await standingPrice(fixture, owner, "inventory_butter", 450, 900);
 
-      // 6. A receipt of the month waits in the journal for a person.
       const added = await addReceipt(
         shop,
         admin,
@@ -261,8 +206,6 @@ it(
       expect(added.status, JSON.stringify(added.body)).toBe(200);
       const receiptRow = draftOf(added.body);
 
-      // 6b. The admin posts a loan of ¥2,000 from the owner to 現金 with no
-      //     place: neither the drawer nor the safe holds it.
       const loan = await books(
         shop,
         admin,
@@ -280,7 +223,6 @@ it(
       );
       expect(loan.status, JSON.stringify(loan.body)).toBe(200);
 
-      // 7. An operator reads no close and closes nothing.
       const byOperator = await books(
         shop,
         operator,
@@ -297,9 +239,6 @@ it(
       );
       expect(closeByOperator.status).not.toBe(200);
 
-      // 8. The checks before the close: the day with no entry posts at the
-      //    close, a row waits, 現金 holds ¥2,000 outside its drawer and
-      //    its safe, and the safe waits for its count.
       const checks = await closeView(shop, admin, closing);
       expect(checks.state).toBe("open");
       expect(stateOf(checks)).toEqual({
@@ -332,9 +271,6 @@ it(
         "stock",
       ]);
 
-      // 9. The first close: a row waits, 現金 is outside its sub-accounts
-      //    and the count is ¥300 short. It is refused, posts nothing, and
-      //    the month stays open.
       const before = (await entriesOf(shop, owner, closing)).map(
         (entry) => entry.entryId,
       );
@@ -354,10 +290,6 @@ it(
       ).toEqual(before);
       expect(await stateOfMonth(shop, owner, closing)).toBe("open");
 
-      // 10. The owner paid the packing with the loan, and no cash came to
-      //     the shop: the admin corrects the entry to 消耗品費, and 現金 is
-      //     its drawer and its safe again. The admin sets the row aside
-      //     and counts again: ¥100 short, which the close posts to 現金過不足.
       const loanFixed = await books(
         shop,
         admin,
@@ -405,8 +337,6 @@ it(
           request: count,
         },
       );
-      // The entries of the close are in the books, so the answer is not
-      // "the books do not answer, and nothing changed".
       expect(failedFinish).toMatchObject({
         ok: false,
         error: { code: "books_close_unconfirmed" },
@@ -429,9 +359,6 @@ it(
         ],
       ]);
 
-      // 11. The admin finds the receipt of ¥100 that the safe paid in the
-      //     month and posts it. The next close, with the same count, posts
-      //     the new difference of the safe and closes the month.
       const found = await books(
         shop,
         admin,
@@ -492,8 +419,6 @@ it(
       };
       for (const [name, entry] of Object.entries(posted))
         expect(entry, name).toBeDefined();
-      // The safe: ¥100 short at the failed close, then ¥100 over after the
-      // receipt, each under the key of its attempt.
       expect(await safePosts()).toEqual([
         [
           [null, "debit", 100],
@@ -504,7 +429,6 @@ it(
           ["safe", "debit", 100],
         ],
       ]);
-      // The days: ¥200 short and ¥500 over.
       expect(posted.overShort?.lines).toMatchObject([
         { accountCode: "cash_over_short", side: "debit", amount: 300 },
         { accountCode: "miscellaneous_income", side: "credit", amount: 300 },
@@ -514,8 +438,6 @@ it(
       expect(row(trial, "miscellaneous_income")?.closing).toBe(300);
       expect(await stateOfMonth(shop, owner, closing)).toBe("closed");
 
-      // 12. A repeat answers the closed month and posts nothing; a later
-      //     entry of the closed month is refused.
       const repeat = await closeMonth(shop, admin, closing, count);
       expect(closed.postingStarted).toBe(true);
       expect(repeat).toEqual({ ...closed, postingStarted: false });
@@ -545,9 +467,6 @@ it(
         body: { error: "period_closed" },
       });
 
-      // 13. The owner asks the agent to close the next month with a count
-      //     that is wrong: the step is refused with the check that fails, and the
-      //     month stays open with no entry of its close.
       const journey = installScriptedModel({
         CLOSENEXT: {
           tool: "books_month_close",
@@ -560,7 +479,6 @@ it(
       expect(agentAnswer).toContain("The month cannot close yet");
       expect(agentAnswer).toContain("Nothing changed.");
       expect(agentAnswer).toContain("現金 (金庫)");
-      // A check that fails gets no card: nobody is asked to close.
       expect(agentAnswer).not.toContain("operation_staged");
       expect(await waitingOperations(fixture, owner)).toEqual([]);
       expect(await stateOfMonth(shop, owner, next)).toBe("open");
@@ -570,9 +488,6 @@ it(
         ),
       ).toEqual([]);
 
-      // 14. The bank of the next month: the admin pays flour by transfer
-      //     and uploads the statement. The transfer line matches the entry;
-      //     the rent line waits for the close.
       const accounts = await books(shop, admin, "POST", "/statement-accounts", {
         kind: "bank",
         name: "みずほ銀行 普通",
@@ -614,8 +529,6 @@ it(
         ["振込 サクラエステート", "at_close"],
       ]);
 
-      // 15. The admin corrects the memo of the flour: the reversal ends the
-      //     match of the transfer line.
       const flourId = String((flour.body as { entryId: string }).entryId);
       const corrected = await books(
         shop,
@@ -641,9 +554,6 @@ it(
         lineStates((await statement(shop, admin, statementPath)).lines)[0],
       ).not.toEqual(["振込 トミザワショウテン", "matched"]);
 
-      // 16. A close of the next month reaches its finish, which the journey
-      //     holds. A receipt of the month added meanwhile is a row that
-      //     waits: the engine refuses the finish, and the close stops.
       const nextCount = { safeCount: 51_200, postSafeDifference: false };
       const first = ledgerHolding("/close/finish");
       const firstClose = closeMonthWith(
@@ -672,9 +582,6 @@ it(
       expect(failed(rowStops.value.close)).toEqual(["nothing_waits"]);
       expect(await stateOfMonth(shop, owner, next)).toBe("open");
 
-      // 17. The admin sets the row aside. Two closes of the month at once:
-      //     the first holds the month, the second is refused, and the first
-      //     closes it.
       const lateRow = draftOf(late.body);
       const setAside = await books(
         shop,
@@ -800,7 +707,6 @@ it(
 
 type Shop = Parameters<typeof books>[0];
 
-/** The source kinds of the entries that a month close posts. */
 const CLOSE_KINDS = new Set([
   "pantry.day_close",
   "payout",
@@ -810,7 +716,6 @@ const CLOSE_KINDS = new Set([
   "period_close",
 ]);
 
-/** Waits until a close reaches its held finish; a close that ends before it fails the journey. */
 async function atFinish(
   reached: Promise<void>,
   close: Promise<unknown>,
@@ -825,10 +730,6 @@ async function atFinish(
   ]);
 }
 
-/**
- * The barista closes the open day on the Close the day sheet while the
- * Commerce fixture holds the shop's clock at `at`.
- */
 async function closeDayAt(
   shop: Shop,
   person: Member,

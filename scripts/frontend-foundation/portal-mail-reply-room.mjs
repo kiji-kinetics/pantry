@@ -1,4 +1,3 @@
-// Local WebSocket adapter for the production Inbox shared-draft client.
 import { MailReplyDoc } from "@kiji-kinetics/mail-reply-crdt";
 import {
   encodeDraftServerMessage,

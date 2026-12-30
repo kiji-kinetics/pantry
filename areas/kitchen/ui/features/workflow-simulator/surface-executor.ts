@@ -1,9 +1,3 @@
-// The agent executor of the Simulator page (Refactor 18, step 10, F18). It
-// takes an agent's surface effect or a local surface command, prepares it,
-// checks the workspace access, and commits it to the page state, to the
-// floor plan, or to a scheduled browser simulation. The route gives it a
-// small host; the route keeps the page, the scene and the playback.
-
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { sha256Hex } from "@kiji-kinetics/std";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
@@ -81,17 +75,13 @@ type SurfaceSimulation = Readonly<{
 type Resolve = (result: BakerySurfaceCommandResultV1) => void;
 type Reject = (reason?: unknown) => void;
 
-/** What the executor needs from the page. */
 export type SurfaceExecutorHost = Readonly<{
   state(): State;
-  /** Gives an update to the page state; `done` runs when the state has it. */
   update(update: (state: State) => State, done?: () => void): void;
-  /** Runs `done` after the pending updates of the page state. */
   settled(done: () => void): void;
   notice(message: string): void;
   mounted(): boolean;
   connection(): SimulatorConnection;
-  /** A recipe view is open: it has no agent surface yet. */
   recipeViewOpen(): boolean;
   playbackTime(): number;
   cameraAvailable(camera: BakeryRecordingCameraView["camera"]): boolean;
@@ -99,9 +89,7 @@ export type SurfaceExecutorHost = Readonly<{
   stopFrame(): void;
   stopBrowserPhysics(): void;
   finishWorkspaceViewAction(action: BakeryWorkspaceViewAction): void;
-  /** Runs a floor-plan change with the schedule recalculation held. */
   holdSpatialRecalc<Value>(run: () => Value): Value;
-  /** Settles when the state has the new run, with a failure text or null. */
   recalculateLiveSpatialSchedule(): Promise<string | null>;
   captureSurface(): Promise<BakerySurfaceAttachmentV1>;
   browserPhysics: EngineJobs;
@@ -136,7 +124,6 @@ export class SurfaceExecutor {
 
   constructor(private readonly host: SurfaceExecutorHost) {}
 
-  /** Keeps an agent's file for its import; a later file replaces it. */
   async attachFile(file: File) {
     if (
       !this.host.mounted() ||
@@ -168,7 +155,6 @@ export class SurfaceExecutor {
     };
   }
 
-  /** The page closed: the attachment and a late read of it end. */
   close(): void {
     this.attached = null;
     this.attachments++;
@@ -288,17 +274,12 @@ export class SurfaceExecutor {
     return new Promise(this.startCommit.bind(this, prepared, origin));
   }
 
-  /** Ends the scheduled simulation that waits, with this result. */
   finishSimulation(result: BakerySurfaceCommandResultV1): void {
     const pending = this.simulation;
     this.simulation = null;
     pending?.resolve(result);
   }
 
-  /**
-   * Worker output can arrive after workspace access or the effect expires.
-   * False ends the simulation that waits.
-   */
   async verifySimulationAccess(): Promise<boolean> {
     const pending = this.simulation;
     if (pending === null) return true;
@@ -352,10 +333,6 @@ export class SurfaceExecutor {
     return null;
   }
 
-  // A floor-plan command answers after the floor plan changed and, for a
-  // change of the routes, after the shift ran again on the engine: the
-  // answer shows the one new epoch that the run moved. The state checks of a
-  // commit still come first.
   private async runFloorPlan(
     prepared: Parameters<typeof runFloorPlanSurfaceCommand>[0],
     origin: BakerySurfaceCommandOrigin,
@@ -365,7 +342,6 @@ export class SurfaceExecutor {
       this.recipeViewRefusal(prepared.command.kind) ??
       staleSurface(this.host.state(), prepared.command);
     if (refused !== null) return refused;
-    // The interior changes no route of the shift.
     if (prepared.kind === "interior_configure")
       return runFloorPlanSurfaceCommand(prepared) ?? this.reported(prepared);
     const rejected = this.host.holdSpatialRecalc(
@@ -521,7 +497,6 @@ export class SurfaceExecutor {
     command: Variant<BakerySurfaceCommandV1, "simulate_workcell">,
     effect: BakerySurfaceEffectV1,
   ): Promise<BakerySurfaceCommandResultV1> {
-    // Browser simulations run steps of a scheduled rehearsal.
     if (command.schemaVersion !== 2)
       return Promise.resolve(
         simulationRejected(
@@ -532,9 +507,6 @@ export class SurfaceExecutor {
     return this.simulateScheduled(command, effect);
   }
 
-  // A scheduled rehearsal runs its awaited step in review mode. The result
-  // waits as a production candidate until accept_candidate or the operator
-  // accepts it.
   private simulateScheduled(
     command: ScheduledCommand,
     effect: BakerySurfaceEffectV1,
@@ -617,8 +589,6 @@ export class SurfaceExecutor {
     this.finishSimulation(simulationRejected("simulation_failed", message));
   }
 
-  // The job stays "reviewing" until the page shows the result; each way out
-  // ends the review or fails the job.
   private async scheduledReviewed(step: ProductionStepResult): Promise<void> {
     const production = this.host.browserProduction;
     const pending = this.simulation;

@@ -1332,7 +1332,6 @@ function resolveInputValue(
 
 function formatCompactMoney(amountMinor: number, currency: string): string {
   const abs = Math.abs(Math.round(amountMinor));
-  // Japanese counts large amounts in 万, as `Intl` does for `ja-JP`.
   if (portalLanguage() === "ja") return formatMoneyMinorCompact(abs, currency);
   const upper = currency.toUpperCase();
   if (upper === "JPY") {

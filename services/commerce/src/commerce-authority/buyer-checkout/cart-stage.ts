@@ -29,9 +29,6 @@ import { requireIdentity } from "../command-guards.ts";
 import type { BuyerCartMutation, BuyerCheckoutProfileClaims } from "./types.ts";
 import { BuyerStorefrontStage } from "./storefront-stage.ts";
 
-/**
- * Stage 2 of a buyer checkout: the cart.
- */
 export abstract class BuyerCartStage extends BuyerStorefrontStage {
   createBuyerCart(
     input: Readonly<{

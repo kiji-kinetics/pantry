@@ -1,29 +1,9 @@
-//! Deterministic video frame sampling.
-//!
-//! Sampling has two halves. Choosing *which* frames to take is arithmetic over
-//! the container's own timing, and is fully deterministic for a given content
-//! digest and policy revision. Getting the pixels for a chosen frame is codec
-//! work, and only some codecs allow it without a decoder.
-//!
-//! This module implements both halves for the codecs that store each frame as a
-//! complete image — Motion JPEG in an ISO base media container — and reports a
-//! typed limitation naming the codec for everything else. H.264, VP9, and AV1
-//! need a real decoder, which is a container-side capability; when one arrives
-//! it plugs in behind this same selection, so the timestamps a video yields do
-//! not change when the decoder does.
-//!
-//! No audio track is read, and no frame is interpreted. The output is images
-//! and the timestamps they came from.
-
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
-/// The sampling policy. Its revision is part of every result, so a change in
-/// selection is visible rather than silent.
 pub const FRAME_SAMPLING_POLICY_REVISION: &str = "plan37.frames.v1";
 pub const MAX_SAMPLED_FRAMES: usize = 12;
 
-/// A digest computed from media bytes. External callers cannot supply raw text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(transparent)]
 pub struct FrameDigest(String);
@@ -38,12 +18,9 @@ impl FrameDigest {
 #[serde(rename_all = "camelCase")]
 pub struct SampledFrame {
     pub timestamp_ms: u64,
-    /// Where the frame sits in the source file, so a caller can slice it out
-    /// without re-walking the sample table.
     pub byte_offset: u64,
     pub byte_length: u64,
     pub sha256: FrameDigest,
-    /// The exact media type of the extracted still.
     pub media_type: String,
 }
 
@@ -56,27 +33,16 @@ pub struct SampledFrame {
 pub enum FrameSamplingOutcome {
     Sampled {
         policy_revision: String,
-        /// The timestamps selection asked for, whether or not each yielded a
-        /// frame. Reported so a caller can see what was attempted.
         selected_timestamps_ms: Vec<u64>,
         frames: Vec<SampledFrame>,
     },
-    /// The frames exist but cannot be read here. The codec is named so the
-    /// limitation is specific rather than a shrug.
     DecoderRequired {
         codec: String,
     },
     NoVideoTrack,
-    /// The container held a video track this parser could not walk.
     ContainerUnreadable,
 }
 
-/// Chooses sample timestamps across a duration.
-///
-/// Frames are spaced evenly across the interior of the clip, avoiding the very
-/// first and last instants where many encoders place black or partial frames.
-/// The result depends only on duration and the frame budget, so the same video
-/// always yields the same timestamps.
 pub fn select_frame_timestamps(duration_ms: u64, max_frames: usize) -> Vec<u64> {
     let budget = max_frames.min(MAX_SAMPLED_FRAMES);
 
@@ -93,8 +59,6 @@ pub fn select_frame_timestamps(duration_ms: u64, max_frames: usize) -> Vec<u64> 
         .collect()
 }
 
-/// A frame set is content-addressed by what it contains, so two samplings of
-/// the same bytes under the same policy are provably identical.
 pub fn frame_set_digest(frames: &[SampledFrame], policy_revision: &str) -> FrameDigest {
     let mut hasher = Sha256::new();
 
@@ -117,10 +81,6 @@ pub fn frame_set_digest(frames: &[SampledFrame], policy_revision: &str) -> Frame
     FrameDigest(hex)
 }
 
-/// Samples frames from a complete ISO base media file.
-///
-/// The whole file is required: frame bytes live throughout it, not in the
-/// header. Callers bound the file size before reaching here.
 pub fn sample_video_frames(file: &[u8], max_frames: usize) -> FrameSamplingOutcome {
     let Some(moov) = find_box(file, b"moov") else {
         return FrameSamplingOutcome::ContainerUnreadable;
@@ -135,8 +95,6 @@ pub fn sample_video_frames(file: &[u8], max_frames: usize) -> FrameSamplingOutco
     };
 
     if !is_still_image_codec(&table.codec) {
-        // Every other codec stores inter-frame deltas; reconstructing a still
-        // from them is decoding, not parsing.
         return FrameSamplingOutcome::DecoderRequired {
             codec: table.codec.clone(),
         };
@@ -177,15 +135,6 @@ pub fn sample_video_frames(file: &[u8], max_frames: usize) -> FrameSamplingOutco
     }
 }
 
-// ---------------------------------------------------------------------------
-// H.264 decode planning
-// ---------------------------------------------------------------------------
-
-/// One keyframe as a self-contained Annex B packet.
-///
-/// The sequence and picture parameter sets are prepended, so a decoder can take
-/// each packet on its own without state from an earlier one. That is what lets
-/// frame selection stay deterministic here while decoding happens elsewhere.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct H264KeyframePacket {
@@ -193,12 +142,6 @@ pub struct H264KeyframePacket {
     pub annex_b: Vec<u8>,
 }
 
-/// What a decoder needs in order to produce the stills selection asked for.
-///
-/// Planning is parsing: it reads the container, picks keyframes, and rewrites
-/// length-prefixed NAL units into the Annex B form decoders consume. No pixel is
-/// touched. The decode itself runs in the executor container, which is the only
-/// place a codec library belongs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "kind",
@@ -212,22 +155,14 @@ pub enum H264DecodePlan {
         packets: Vec<H264KeyframePacket>,
         selected_timestamps_ms: Vec<u64>,
     },
-    /// The track is not H.264, so this planner has nothing to say about it.
     NotH264 {
         codec: String,
     },
-    /// An H.264 track with no `avcC`, so no parameter sets and nothing a
-    /// decoder could initialise from.
     ParameterSetsMissing,
     NoVideoTrack,
     ContainerUnreadable,
 }
 
-/// Plans the decode of up to `max_frames` keyframes spread across the clip.
-///
-/// Each selected timestamp resolves to the nearest preceding sync sample, so a
-/// clip with long GOPs yields the keyframe that actually covers that moment.
-/// Two timestamps that land on the same keyframe produce it once.
 pub fn plan_h264_decode(file: &[u8], max_frames: usize) -> H264DecodePlan {
     let Some(moov) = find_box(file, b"moov") else {
         return H264DecodePlan::ContainerUnreadable;
@@ -300,22 +235,15 @@ pub fn plan_h264_decode(file: &[u8], max_frames: usize) -> H264DecodePlan {
 
 struct AvcParameters {
     nal_length_size: usize,
-    /// SPS and PPS already in Annex B form, ready to prepend to any keyframe.
     annex_b_header: Vec<u8>,
 }
 
-/// Reads the `avcC` box out of the first sample entry.
-///
-/// `stsd` is a full box (4 bytes version/flags, 4 bytes entry count) followed
-/// by sample entries. A visual sample entry carries 8 bytes of box header and
-/// 78 bytes of fixed fields before its own child boxes begin.
 fn read_avcc(stsd: &[u8]) -> Option<AvcParameters> {
     const ENTRY_START: usize = 8;
     const VISUAL_SAMPLE_ENTRY_FIELDS: usize = 8 + 78;
     let children = stsd.get(ENTRY_START + VISUAL_SAMPLE_ENTRY_FIELDS..)?;
     let avcc = find_box(children, b"avcC")?;
 
-    // Configuration version, profile, compatibility, level.
     if *avcc.first()? != 1 {
         return None;
     }
@@ -357,7 +285,6 @@ fn append_parameter_set(avcc: &[u8], cursor: usize, target: &mut Vec<u8>) -> Opt
     Some(cursor + 2 + length)
 }
 
-/// Sync sample numbers from `stss`, converted to zero-based indices.
 fn read_sync_samples(body: &[u8]) -> Option<Vec<usize>> {
     let count = u32::from_be_bytes(body.get(4..8)?.try_into().ok()?) as usize;
     let mut samples = Vec::with_capacity(count.min(65_536));
@@ -372,9 +299,6 @@ fn read_sync_samples(body: &[u8]) -> Option<Vec<usize>> {
     Some(samples)
 }
 
-/// The keyframe covering a sample: the nearest sync sample at or before it, or
-/// the first one after it when the clip opens on a non-keyframe. No `stss`
-/// means every sample is a sync sample.
 fn nearest_sync_sample(sample_index: usize, sync_samples: Option<&[usize]>) -> usize {
     let Some(sync_samples) = sync_samples else {
         return sample_index;
@@ -389,7 +313,6 @@ fn nearest_sync_sample(sample_index: usize, sync_samples: Option<&[usize]>) -> u
         .unwrap_or(sample_index)
 }
 
-/// Rewrites a sample's length-prefixed NAL units as Annex B start codes.
 fn length_prefixed_to_annex_b(sample: &[u8], nal_length_size: usize) -> Option<Vec<u8>> {
     let mut output = Vec::with_capacity(sample.len() + 8);
     let mut cursor = 0usize;
@@ -419,8 +342,6 @@ fn length_prefixed_to_annex_b(sample: &[u8], nal_length_size: usize) -> Option<V
 }
 
 fn is_still_image_codec(codec: &str) -> bool {
-    // Motion JPEG stores every frame as a complete JPEG, so a sample is already
-    // an image and needs no reconstruction.
     matches!(codec, "jpeg" | "mjpa" | "mjpb" | "MJPG")
 }
 
@@ -435,18 +356,12 @@ fn digest_bytes(bytes: &[u8]) -> FrameDigest {
     FrameDigest(hex)
 }
 
-// ---------------------------------------------------------------------------
-// Sample table
-// ---------------------------------------------------------------------------
-
 #[derive(Debug)]
 struct SampleTable {
     codec: String,
     timescale: u64,
-    /// (sample count, duration in timescale units) runs.
     timing: Vec<(u64, u64)>,
     sizes: Vec<u64>,
-    /// (first chunk, samples per chunk) runs.
     chunk_runs: Vec<(u64, u64)>,
     chunk_offsets: Vec<u64>,
 }
@@ -466,7 +381,6 @@ impl SampleTable {
         units.saturating_mul(1_000) / self.timescale
     }
 
-    /// The sample covering a timestamp, walking the time-to-sample runs.
     fn sample_at(&self, timestamp_ms: u64) -> Option<usize> {
         if self.timescale == 0 {
             return None;
@@ -490,7 +404,6 @@ impl SampleTable {
         index.checked_sub(1)
     }
 
-    /// The byte range of a sample, resolved through the chunk map.
     fn sample_range(&self, sample_index: usize) -> Option<(usize, usize)> {
         let size = *self.sizes.get(sample_index)? as usize;
         let mut samples_before = 0usize;
@@ -632,10 +545,6 @@ fn read_offsets(body: &[u8]) -> Option<Vec<u64>> {
     Some(offsets)
 }
 
-// ---------------------------------------------------------------------------
-// Box walking
-// ---------------------------------------------------------------------------
-
 fn find_box<'a>(data: &'a [u8], name: &[u8; 4]) -> Option<&'a [u8]> {
     for (box_name, body) in boxes(data) {
         if &box_name == name {
@@ -713,7 +622,6 @@ mod tests {
 
     #[test]
     fn timestamps_are_evenly_spaced_inside_the_clip() {
-        // Never the first or last instant, where encoders place black frames.
         assert_eq!(
             select_frame_timestamps(12_000, 3),
             vec![3_000, 6_000, 9_000]
@@ -729,7 +637,6 @@ mod tests {
             select_frame_timestamps(60_000, 12),
             select_frame_timestamps(60_000, 12)
         );
-        // The frame budget is a hard ceiling regardless of what a caller asks.
         assert_eq!(
             select_frame_timestamps(60_000, 500).len(),
             MAX_SAMPLED_FRAMES
@@ -751,7 +658,6 @@ mod tests {
             frame_set_digest(&base, FRAME_SAMPLING_POLICY_REVISION),
             frame_set_digest(&base, FRAME_SAMPLING_POLICY_REVISION)
         );
-        // A different policy revision is a different result, by construction.
         assert_ne!(
             frame_set_digest(&base, FRAME_SAMPLING_POLICY_REVISION),
             frame_set_digest(&base, "other")
@@ -798,7 +704,6 @@ mod tests {
         };
 
         assert_eq!(policy_revision, FRAME_SAMPLING_POLICY_REVISION);
-        // Three one-second frames: sampling two lands inside the clip.
         assert_eq!(selected_timestamps_ms, vec![1_000, 2_000]);
         assert_eq!(sampled.len(), 2);
         assert_eq!(sampled[0].media_type, "image/jpeg");
@@ -847,11 +752,6 @@ mod tests {
         bytes
     }
 
-    /// One video track whose samples are laid out in a single chunk.
-    /// Four H.264 keyframes at 64x48, produced by ffmpeg with `-g 1` so every
-    /// sample is a sync sample. Real bytes, because a planner that only ever
-    /// saw hand-built boxes would prove nothing about a container an encoder
-    /// actually wrote.
     const KEYFRAMES_H264: &[u8] =
         include_bytes!("../../workspace-executor/fixtures/keyframes-h264.mp4");
 
@@ -873,8 +773,6 @@ mod tests {
         assert_eq!(packets.len(), 2);
 
         for packet in &packets {
-            // Every packet opens with an Annex B start code and carries its own
-            // SPS (type 7) and PPS (type 8) before the IDR slice (type 5).
             assert_eq!(&packet.annex_b[..4], &[0, 0, 0, 1]);
             let nal_types: Vec<u8> = packet
                 .annex_b
@@ -891,7 +789,6 @@ mod tests {
 
     #[test]
     fn plan_reports_missing_parameter_sets_rather_than_guessing() {
-        // An avc1 track with no avcC: a decoder could not initialise from it.
         let file = mjpeg_fixture(b"avc1", &[b"one".to_vec(), b"two".to_vec()]);
 
         assert_eq!(
@@ -917,7 +814,6 @@ mod tests {
         hdlr[8..12].copy_from_slice(b"vide");
 
         let mut mdhd = vec![0u8; 20];
-        // Timescale 1: one second per sample.
         mdhd[12..16].copy_from_slice(&1u32.to_be_bytes());
 
         let mut stsd = vec![0u8; 8];
@@ -942,8 +838,6 @@ mod tests {
         stsc.extend_from_slice(&(frames.len() as u32).to_be_bytes());
         stsc.extend_from_slice(&1u32.to_be_bytes());
 
-        // The media data box is placed first so its offset is known before the
-        // header is built.
         let media: Vec<u8> = frames.concat();
         let mdat = iso_box(b"mdat", &media);
         let ftyp = iso_box(b"ftyp", b"isom");

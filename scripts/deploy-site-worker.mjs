@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// The upload of a Worker that is not a service of run-worker.mjs: the docs
-// site and the shop. It keeps the release guard of the target and uploads
-// through `uploadProductionWorker`, so the version carries the release stamp.
-// A Worker whose package has no Wrangler names the folder of one that has.
-//
-//   node scripts/deploy-site-worker.mjs <wrangler file> [--wrangler-from <folder>] [--dry-run]
 import { dirname, resolve } from "node:path";
 import {
   readWranglerProfile,

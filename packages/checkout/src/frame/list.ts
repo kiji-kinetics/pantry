@@ -13,7 +13,6 @@ import { isComplete, payerForm, type PayerForm } from "./fields.ts";
 import { mountCard, type CardAnswer, type ProviderPart } from "./providers.ts";
 import { el, formatAmount } from "./view.ts";
 
-/** The list follows the checkout: another tab can pay or end it. */
 const WATCH_MS = 6_000;
 const EXIT_AFTER_MS = 8_000;
 const FORM_ID = "checkout-form";
@@ -60,7 +59,6 @@ function orderSummary(frame: Frame, payment: Payable): HTMLElement {
   );
 }
 
-/** The method list, with what the selected method needs. */
 export function showList(
   frame: Frame,
   payment: Payable,
@@ -74,10 +72,7 @@ export function showList(
     open.locale,
   );
   const seen = contentOf(payment);
-  /** The payment whose fields are on the screen, or that waits. */
   let attempt = payment.state === "paying" ? payment.paymentAttemptId : null;
-  // A voucher or an app payment that waits is still the result for the page,
-  // until the buyer starts another one. So is a card that the provider has.
   const waits = payment.state === "paying" && payment.method !== "card";
   const reportIdle = (): void =>
     frame.report({
@@ -159,11 +154,6 @@ export function showList(
     methods.append(row);
   }
 
-  /**
-   * Puts the screen into the form, so that Enter in the payer fields pays.
-   * KOMOJU's fields take over the submit of a form that holds them, so with
-   * them the form is empty, and the controls name it.
-   */
   function place(inForm: boolean): void {
     const parent = inForm ? form : body;
     if (button.parentElement === parent) return;
@@ -175,18 +165,13 @@ export function showList(
   place(true);
 
   let part: ProviderPart | null = null;
-  /** What the pay button does next: nothing while a method starts. */
   let step: "choose" | "details" | "fields" | "starting" = "choose";
   let details: PayerForm | null = null;
   let selected: CheckoutMethod | null = null;
-  /** A payment is at the provider. */
   let busy = false;
   let exitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Counts the selections and starts. What an old one waited for is over. */
   let turn = 0;
 
-  // An open card payment comes back after a reload. A buyer who came here to
-  // choose again chooses by hand, also the method that waits.
   const only = options.length === 1 ? options[0]?.method : undefined;
   const resumed =
     payment.state === "paying" && !waits ? ("card" as const) : undefined;
@@ -194,7 +179,6 @@ export function showList(
     list.select ?? (list.hold === true ? undefined : (resumed ?? only));
   const first = wanted === undefined ? undefined : optionOf(wanted);
   const screen = shell.show([summary, body], {
-    // After a refusal the buyer goes on at the method that was refused.
     focus:
       (first === undefined ? undefined : radios.get(first.method)) ??
       radios.values().next().value ??
@@ -207,14 +191,12 @@ export function showList(
     return options.find((option) => option.method === method);
   }
 
-  /** While a payment is at the provider, nothing here starts another one. */
   function lock(locked: boolean): void {
     busy = locked;
     for (const control of [...radios.values(), edit]) control.disabled = locked;
     if (locked) button.disabled = true;
     exit.hidden = true;
     if (exitTimer !== null) clearTimeout(exitTimer);
-    // A provider can leave a payment with no answer, such as a closed check.
     exitTimer = locked
       ? setTimeout(() => {
           exit.hidden = false;
@@ -222,7 +204,6 @@ export function showList(
       : null;
   }
 
-  /** The provider gets the payment now. */
   function submitting(): Submitted | null {
     const sent = attempt === null ? null : { paymentAttemptId: attempt };
     frame.submitted.current = sent;
@@ -238,15 +219,12 @@ export function showList(
     shell.say("");
   }
 
-  /** What the buyer sees of a card that the provider refused. */
   async function afterRefusal(message: string | null): Promise<void> {
     const own = turn;
     const text = message ?? texts.errorDeclined;
     if (attempt === null) return void frame.boot();
     const outcome = await controller.ask(attempt).catch(() => null);
     if (!isCurrent(own)) return;
-    // The browser can lose the answer of a charge that was made, and the
-    // provider can be out of reach: the next card waits for its answer.
     if (outcome === null) return frame.confirm(attempt, selected ?? "card");
     frame.submitted.current = null;
     if (outcome.kind === "ended")
@@ -262,15 +240,12 @@ export function showList(
     if (step === "fields") button.disabled = false;
   }
 
-  /** The provider's answer about a card that this screen sent. */
   async function answered(
     answer: CardAnswer,
     own: number,
     sent: Submitted | null,
   ): Promise<void> {
     if (isCurrent(own)) return onAnswer(answer);
-    // The buyer looks at another screen. A card that was not charged there is
-    // no payment that the page could wait for.
     if (sent === null || answer.kind === "submitted") return;
     const outcome = await controller
       .ask(sent.paymentAttemptId)
@@ -309,7 +284,6 @@ export function showList(
       return frame.started(payment, method, started);
     const configuration = started.session.publicConfiguration;
     let ready = false;
-    // KOMOJU's fields are the only fields that the frame holds.
     place(false);
     const mounted = await mountCard(configuration, {
       container: provider,
@@ -333,17 +307,13 @@ export function showList(
     shell.say("");
   }
 
-  /** A start did not work: the details stay, and the buyer can try again. */
   function showStartError(method: CheckoutMethod, failure: unknown): void {
     clearPart();
     const field = failure instanceof EngineError ? failure.field : "";
     error.textContent = field.endsWith("pickupTooSoon")
       ? texts.errorPickup
       : texts.errorStart;
-    // The provider can refuse a detail that has the right form.
     askDetails(method, texts.retry, true);
-    // The start can have made a payment that this list does not know. It is
-    // no payment of another tab.
     const own = turn;
     void controller.read().then(
       (read) => {
@@ -354,7 +324,6 @@ export function showList(
     );
   }
 
-  /** Shows the inputs of the method. `all`: also those that are complete. */
   function askDetails(
     method: CheckoutMethod,
     action: string,
@@ -408,8 +377,6 @@ export function showList(
       if (!isCurrent(own)) return;
       if (failure instanceof EngineError && failure.kind === "gone")
         return frame.fail("unavailable");
-      // Another payment cannot be ended now: it decides the checkout. A method
-      // or a start that was refused is not one.
       if (
         failure instanceof EngineError &&
         /^buyerCheckout\.payment(?!Method\b|Start$|Binding$)/u.test(
@@ -429,11 +396,7 @@ export function showList(
     place(true);
     error.textContent = "";
     inputs.replaceChildren();
-    // In an accordion, the panel opens inside the row of its method.
     if (open.layout === "accordion") rows.get(method)?.append(panel);
-    // Card fields open at once. Every other method starts at the button,
-    // because a start issues a voucher or opens an app payment. A payment that
-    // waits also ends only at the button: the arrow keys move over each row.
     const eager = opensAtSelect(method);
     const complete = (optionOf(method)?.fields ?? []).every((field) =>
       isComplete(field, payer.current),
@@ -478,12 +441,10 @@ export function showList(
       const now = read.state === "paying" ? read.paymentAttemptId : null;
       if (contentOf(read) !== seen)
         frame.route(read, { error: texts.errorChanged, hold: true });
-      // Another tab started a payment, or ended the one on this screen.
       else if (now !== attempt) void frame.boot();
       else return false;
       return true;
     },
-    // A payment that waits, or that is at the provider, can still be paid.
     () => {
       if (!waits && !busy) frame.fail("unavailable");
     },

@@ -5,7 +5,6 @@ import type {
   SelectInferenceCommand,
 } from "./settings.ts";
 
-/** The form field and the empty-field message of each key selection. */
 const API_KEY_FIELDS: Readonly<
   Record<
     ApiKeyInferenceSelectionKind,
@@ -67,7 +66,6 @@ export function parseInferenceSelectionCommand(
   }
 }
 
-/** One inference selection from a form value or a server answer. */
 export function parseInferenceSelection(
   value: unknown,
 ): OrganisationInferenceSelection | null {

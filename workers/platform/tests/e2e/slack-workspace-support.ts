@@ -26,22 +26,15 @@ export const SLACK_SCOPES = [
   "im:history",
 ] as const;
 
-/** One Slack workspace that two Organisations of a journey share. */
 export type SharedSlackWorkspace = Readonly<{
-  /** Names the journey's records: connections, the token handle, the Case. */
   key: string;
   appId: string;
   teamId: string;
   installationId: string;
-  /** The bot token that the installing Organisation's Vault holds. */
   botToken: string;
   dmUser: string;
 }>;
 
-/**
- * Slack's `auth.test`, which records each bot token that a check sends. A
- * readiness read checks the token of each Slack account.
- */
 export function slackAuthTestHandler(teamId: string, checkedTokens: string[]) {
   return http.post("https://slack.com/api/auth.test", ({ request }) => {
     checkedTokens.push(
@@ -51,11 +44,6 @@ export function slackAuthTestHandler(teamId: string, checkedTokens: string[]) {
   });
 }
 
-/**
- * The workspace as two Organisations left it: one installation whose token
- * the first holds, a connection for each, a person's DM choice of the first
- * and a thread pinned to it.
- */
 export async function seedSharedSlackWorkspace(
   workspace: SharedSlackWorkspace,
   installer: PurgeOwner,
@@ -101,11 +89,6 @@ export async function seedSharedSlackWorkspace(
   ]);
 }
 
-/**
- * A Slack workspace that `installer` installed: its Vault holds the bot
- * token, and it and each of `others` has an active connection. Answers the
- * installer's connection.
- */
 export async function seedSlackWorkspace(
   workspace: SharedSlackWorkspace,
   installer: PurgeOwner,
@@ -194,7 +177,6 @@ export async function seedSlackWorkspace(
   return installerConnection;
 }
 
-/** The directory's Slack records that still name the Organisation. */
 export async function slackRecordsNaming(
   organisationId: OrganisationId,
 ): Promise<Readonly<Record<string, unknown>>> {
@@ -214,7 +196,6 @@ export async function slackRecordsNaming(
   return row ?? {};
 }
 
-/** The installation's credential owner and its token handle. */
 export async function slackInstallationCredential(
   installationId: string,
 ): Promise<Readonly<Record<string, unknown>> | null> {
@@ -227,10 +208,6 @@ export async function slackInstallationCredential(
     .first();
 }
 
-/**
- * The bot tokens that one readiness read of the Organisation sends to
- * Slack's `auth.test`.
- */
 export async function slackTokensCheckedByReadiness(
   owner: PurgeOwner,
   checkedTokens: string[],
@@ -244,7 +221,6 @@ export async function slackTokensCheckedByReadiness(
   return [...checkedTokens];
 }
 
-/** The Slack account as the Portal's Integrations page reads it. */
 export async function slackAccount(
   owner: PurgeOwner,
 ): Promise<Record<string, unknown>> {

@@ -1,23 +1,3 @@
-// Plan 98 Slice 3, a change of method, on a fake KOMOJU that only answers and
-// records calls (`fake-komoju.ts`), with Platform stopped.
-//
-// 1. Kenta has a Lawson voucher and chooses to pay by card instead. Commerce
-//    asks KOMOJU to cancel the voucher; the attempt ends as
-//    `payment_method_changed`, and the same checkout is quoted again and keeps
-//    its tins. A repeat asks KOMOJU nothing. Kenta pays by card. The voucher
-//    that ended is not a failed payment.
-// 2. Lena paid her voucher at the store a moment before she asked to change.
-//    KOMOJU refuses the cancel of a paid payment, so Commerce takes the
-//    payment as usual and places the order.
-// 3. Rio asks a day later, when the quote has ended and the alarm has read
-//    the voucher. The checkout ends and the tins go back.
-// 4. KOMOJU does not find Mio's voucher to cancel, so the payment ends and Mio
-//    pays by card. The voucher was alive after all and Mio pays it later: the
-//    money has no order, and staff see an unplaced capture. The buyer of a
-//    second such checkout cannot pay again while staff have the money.
-//
-// Set KOMOJU_METHOD_CHANGE_ARTIFACT_DIR to keep the evidence; it repeats byte
-// for byte.
 import { expect, it } from "vitest";
 
 import {
@@ -55,7 +35,6 @@ it(
     try {
       const stock = await available(cafe);
 
-      // 1. Kenta changes his mind.
       const kenta = await quoteTins(cafe, "kenta", 2, later(cafe, 5 * DAY));
       const voucher = await readySession(
         startPayment(
@@ -85,7 +64,6 @@ it(
       });
       expect(komoju.posts("/payments/pay_fake_1/cancel")).toBe(1);
       expect(komoju.payment("pay_fake_1").status).toBe("cancelled");
-      // The same checkout is quoted again, and nobody else gets the tins.
       expect(await available(cafe)).toBe(stock - 2);
       const open = await required(
         backend.buyer.readCheckoutPayment(
@@ -103,7 +81,6 @@ it(
         { method: "konbini", provider: "komoju_online" },
         { method: "bank_transfer", provider: "komoju_online" },
       ]);
-      // A repeat answers the same and asks KOMOJU nothing.
       const calls = komoju.calls.length;
       expect(
         await required(
@@ -117,7 +94,6 @@ it(
       ).toEqual(cancelled);
       expect(komoju.calls.length).toBe(calls);
 
-      // The quote of the payment that ended cannot start another one.
       expect(
         await startPayment(
           cafe,
@@ -155,7 +131,6 @@ it(
         paidBy: "card",
       };
 
-      // 2. Lena paid at the store before she asked: the order is placed.
       const lena = await quoteTins(cafe, "lena", 1, later(cafe, 5 * DAY));
       const lenaVoucher = await readySession(
         startPayment(
@@ -186,7 +161,6 @@ it(
       ]);
       evidence.alreadyPaid = kept.state;
 
-      // 3. Rio asks a day later: the quote has ended.
       const rio = await quoteTins(cafe, "rio", 1, later(cafe, 5 * DAY));
       const rioVoucher = await readySession(
         startPayment(
@@ -261,7 +235,6 @@ it(
           LAWSON_PAYER,
         ),
       );
-      // KOMOJU answers that it has no such payment.
       komoju.cancelFindsNothing = true;
       expect(
         await required(
@@ -273,7 +246,6 @@ it(
           ),
         ),
       ).toMatchObject({ state: "cancelled" });
-      // Mio pays by card on the same checkout.
       const open = await required(
         backend.buyer.readCheckoutPayment(
           merchantId,
@@ -297,7 +269,6 @@ it(
       );
       expect(await available(cafe)).toBe(stock - 1);
 
-      // Nana's voucher is the same, and she did not pay another way yet.
       const nana = await quoteTins(cafe, "nana", 1, later(cafe, 5 * DAY));
       const nanaVoucher = await readySession(
         startPayment(
@@ -342,7 +313,6 @@ it(
         reason: "payment_received",
       });
 
-      // Mio pays the voucher the next day: the order has its card payment.
       cafe.advance(DAY);
       komoju.capture("pay_fake_1");
       expect(

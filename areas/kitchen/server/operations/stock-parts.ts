@@ -7,16 +7,8 @@ import {
   type Words,
 } from "@kiji-kinetics/operations/operation";
 
-/**
- * What the operations on the stock of the shop share (FND-12): how a caller
- * names an item at its location, the refusals of that name, and the texts of
- * a card. The stock operations (stock.ts) and the requests for production and
- * for a purchase (requests.ts) use them.
- */
-
 export const RECORD_ID = "^[A-Za-z0-9_:.-]{1,128}$";
 export const DECIMAL = "^\\d{1,12}(?:\\.\\d{1,6})?$";
-/** A time with its offset, such as 2027-06-30T23:59:59+09:00. */
 export const TIME =
   "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?(?:Z|[+-]\\d\\d:\\d\\d)$";
 
@@ -25,14 +17,11 @@ export const READ_AGAIN = "Call inventory_read, and use what it shows.";
 type Item =
   CommerceStockSnapshot["commerce"]["resources"]["inventoryItems"][number];
 
-/** How a caller names the stock of one item. */
 export type StockPlaceName = Readonly<{
   inventoryItemId: string;
-  /** Null: the shop keeps the item at one location. */
   locationId: string | null;
 }>;
 
-/** The refusals of an item, its location, a quantity and a time. */
 export const PLACE_REFUSALS = {
   stock_item_not_found: {
     status: 404,
@@ -86,14 +75,12 @@ export const PLACE_REFUSALS = {
   },
 } as const satisfies Readonly<Record<string, OperationRefusal>>;
 
-/** A lot code and a note are text that each member reads on the Stock page. */
 export const STOCK_CONTENT = {
   scope: "kitchen:stock",
   reaches: "organisation",
   readers: "every_member",
 } as const;
 
-/** The value of a field that has none, on a card. */
 export const NONE = { en: "None", ja: "なし" } as const;
 
 export const PURCHASING_INACTIVE = {
@@ -110,7 +97,6 @@ export const PLACE_LABELS = {
   location: { en: "Location", ja: "場所" },
 } as const satisfies Readonly<Record<string, Words>>;
 
-/** The item at its location, from the stock of now. */
 export function placeOf(
   { commerce }: CommerceStockSnapshot,
   place: StockPlaceName,
@@ -134,7 +120,6 @@ export function placeOf(
     : ({ kind: "place", item, position, location } as const);
 }
 
-/** A quantity of the item from its text, in the base unit of the item. */
 export function quantityOf(text: string, item: Item, allowZero: boolean) {
   try {
     return parseInventoryQuantityText(text, item.baseUnit, allowZero);
@@ -143,13 +128,11 @@ export function quantityOf(text: string, item: Item, allowZero: boolean) {
   }
 }
 
-/** The moment of a time text, or null for a text that names no moment. */
 export function timeOf(text: string): string | null {
   const time = Date.parse(text);
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
-/** A name or a code that a person wrote: only the card shows it. */
 export function written(label: Words, text: string): OperationFact {
   return { label, before: null, after: text, written: true };
 }

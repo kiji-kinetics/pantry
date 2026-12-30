@@ -1,39 +1,3 @@
-// Plan 113 phase 7 (proof 6): the paper route of the returns. The returns are
-// those of the worked journeys: the consumption tax of the general and of the
-// simplified method (books-consumption-tax.test.ts) and the two business
-// years of the company (books-company-return.test.ts). They come from the
-// same calculations with the same totals of the books, and give the same
-// worked numbers. For each form with a layout, each box of the return has its
-// place on the blank form, and the digits on the paper, with the zeros that
-// the form prints, read as the amount.
-//
-// The faults of the review of Plan 113 that this journey closes:
-// - A form never shows a part of a value. A value too long for its cells, a
-//   group of digits that no field draws, and a positive amount in a box that
-//   prints the triangle (△) of a negative one are not drawn; the box goes to
-//   the list of the boxes that the person writes by hand.
-// - Each layout pins the SHA-256 of the blank that it was measured on. When
-//   the tax office puts a new print at the same address, the route answers
-//   502 `books_paper_changed` with the form, and keeps nothing.
-// - A layout is for the tax periods of its print, as the page of the tax
-//   office names them: a consumption tax return of a period from 1 October
-//   2026 gets no layout for 第一表 and 第二表.
-// - Each filled form opens: pdf-lib reads it again, and a byte check finds
-//   the cross-reference table at `startxref` and each object at its offset.
-//
-// The route `…/books/paper/<key>` answers the blank PDF of each form from a
-// fake tax office that records each call; a second read of a form comes from
-// the cache, and an operator, an unknown key and an address in the key get
-// nothing. The journey fills each form with the code of the page and writes
-// the PDFs to output/plan-113/paper/.
-//
-// The fake answers the real blank forms when they are in
-// output/plan-113/paper/blank/ (`node scripts/books-paper-preview.mjs
-// --blanks`), and a plain page of the same size when they are not: a plain
-// page is not the measured blank, so the route refuses it, and the journey
-// fills it directly. Then `node scripts/books-paper-preview.mjs --read`
-// checks the text of each filled form with a reader (poppler), and `node
-// scripts/books-paper-preview.mjs` renders the filled forms to PNG.
 import { env, exports } from "cloudflare:workers";
 import { expect, it, vi } from "vitest";
 import { decodeBase64 } from "@kiji-kinetics/std";
@@ -77,14 +41,12 @@ const blankFiles = import.meta.glob<Blank>(
   { import: "default" },
 );
 
-/** The tax periods of the worked returns. */
 const PERIODS = {
   consumption: { firstDay: "2026-04-01", lastDay: "2027-03-31" },
   one: { firstDay: "2026-04-01", lastDay: "2026-06-30" },
   two: { firstDay: "2026-07-01", lastDay: "2027-06-30" },
 } as const satisfies Record<string, BooksPaperPeriod>;
 
-/** The totals of one rate, as the books of the consumption journey give them. */
 function rate(
   totals: Partial<Parameters<typeof consumptionReturn>[0]["reduced"]>,
 ) {
@@ -99,7 +61,6 @@ function rate(
   };
 }
 
-/** The consumption tax returns of the two worked examples of the tax agency. */
 function consumptionReturns() {
   const period = {
     year: "2026-04",
@@ -115,7 +76,6 @@ function consumptionReturns() {
       salesReturns: 4_521_120,
       purchases: 98_628_000,
       purchaseReturns: 6_410_000,
-      // With no qualified invoice: 80% to 30 September 2026, then 70%.
       transitional: [
         { creditPercent: 80, purchases: 19_000_000, returns: 1_560_000 },
         { creditPercent: 70, purchases: 2_000_000, returns: 0 },
@@ -138,8 +98,6 @@ function consumptionReturns() {
     interimLocal: 1_540_000,
     classes: [],
   });
-  // The counter sells goods that the shop bought (the second kind); the
-  // other channel is a café (the fourth kind).
   const simplified = consumptionReturn({
     ...period,
     method: "simplified",
@@ -169,11 +127,6 @@ function consumptionReturns() {
   return { general, simplified };
 }
 
-/**
- * The two business years of the company journey: three months with a loss
- * and the per-capita tax as the provision, then a year with a profit of
- * 10,800,000, a rise of director pay and entertainment above the limit.
- */
 function companyReturns() {
   const none = {
     corporate: 0,
@@ -239,7 +192,6 @@ function totals(view: BooksReturnView) {
   );
 }
 
-/** The form with new values in some of its boxes, each of which it has. */
 function withBoxes(
   form: BooksReturnForm,
   values: Readonly<Record<string, Partial<BooksReturnBox>>>,
@@ -255,7 +207,6 @@ function withBoxes(
   };
 }
 
-/** The text that the fill draws for one box: its marks and its hand list. */
 function boxMarks(
   layout: BooksPaperLayout,
   form: BooksReturnForm,
@@ -279,12 +230,6 @@ function latin1(bytes: Uint8Array): string {
   return text;
 }
 
-/**
- * The cross-reference table of a saved PDF, checked byte by byte, as a
- * reader finds each object: `startxref` gives the offset of the table, each
- * entry in use gives the offset of "<number> <generation> obj", and the
- * table covers /Size objects. The count of objects in use.
- */
 function checkCrossReferences(bytes: Uint8Array, name: string): number {
   const text = latin1(bytes);
   const tail = /startxref\s+(\d+)\s+%%EOF\s*$/u.exec(text);
@@ -323,11 +268,6 @@ function checkCrossReferences(bytes: Uint8Array, name: string): number {
   return inUse;
 }
 
-/**
- * The tax office as the Worker reaches it: it records each call and answers
- * the print of each blank form at its address, the real one when the
- * journey has it. A test can put a new print at an address.
- */
 class FakeTaxOffice {
   readonly calls: string[] = [];
   private readonly prints = new Map<string, Uint8Array>();
@@ -352,7 +292,6 @@ class FakeTaxOffice {
     return this.prints.get(url)!;
   }
 
-  /** The office puts a new print of a form at the same address. */
   replace(url: string, bytes: Uint8Array): void {
     this.prints.set(url, bytes);
   }
@@ -365,11 +304,6 @@ class FakeTaxOffice {
   }
 }
 
-/**
- * A plain PDF with a page for each page of a form whose blank the journey
- * lacks: A4, or the size of the scans of the tax office when a place lies
- * outside A4.
- */
 function standIn(layouts: readonly BooksPaperLayout[]): Uint8Array {
   const places = layouts.flatMap((layout) =>
     Object.values(layout.boxes).flatMap((fields) =>
@@ -428,7 +362,6 @@ it(
   "places every box of each return on the blank form of its tax period, draws no part of a value, refuses a changed blank, and fills each form into a PDF that opens",
   { timeout: 300_000 },
   async (): Promise<void> => {
-    // 1. The returns of the worked journeys, with their worked totals.
     const { general, simplified } = consumptionReturns();
     const { one, two } = companyReturns();
     expect(totals(general)).toEqual({
@@ -459,8 +392,6 @@ it(
       ["local-2026-07", two.local, PERIODS.two],
     ];
 
-    // 2. Each box of a form with a layout has its place, and its digits
-    //    with the printed zeros read as its amount.
     const forms = returns.flatMap(([name, view, period]) =>
       view.forms.map((form) => ({
         name,
@@ -505,14 +436,6 @@ it(
       }
     }
 
-    // 3. A form is for the tax periods of its print. The page of the tax
-    //    office (https://www.nta.go.jp/taxes/tetsuzuki/shinsei/shinkoku/shohi/06.htm,
-    //    read on 14 December 2026) holds the consumption tax forms of a
-    //    period that ends from 1 October 2023: 第一表 and 第二表
-    //    「令和８年９月30日以前に開始した課税期間用」 and a new print for a
-    //    period that starts from 1 October 2026, and one print of each
-    //    schedule. The corporate forms are 「令和８年４月１日以後終了事業年度分」
-    //    (https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/hojin/shinkoku/itiran2026/01.htm).
     const keysFor = (view: BooksReturnView, period: BooksPaperPeriod) =>
       Object.fromEntries(
         view.forms.map((form) => {
@@ -521,7 +444,6 @@ it(
         }),
       );
     const periods = {
-      // The worked period starts before 1 October 2026 and ends after it.
       straddling: keysFor(general, PERIODS.consumption),
       fromOctober2026: keysFor(general, {
         firstDay: "2026-10-01",
@@ -556,28 +478,19 @@ it(
         key === undefined ? [] : [code],
       );
     expect(laidCodes(periods.endedSeptember2023)).toEqual([]);
-    // The 適用額明細書 and the Tokyo form name no period: the pinned hash of
-    // each blank keeps its layout to the measured print.
     expect(laidCodes(periods.corporateEndedMarch2026)).toEqual([
       "corporate_special_measures",
     ]);
     expect(laidCodes(periods.tokyoEndedMarch2026)).toEqual(["local_tokyo_6"]);
 
-    // 4. A value that its cells cannot hold is not drawn. 第六号様式 has 14
-    //    cells in a row; ⑬ prints its last two zeros, so 12 cells take its
-    //    digits; a negative amount takes one more cell for the triangle.
     const tokyo = laid.find(
       (each) =>
         each.name === "local-2026-07" && each.form.code === "local_tokyo_6",
     )!;
     const tokyoLong = withBoxes(tokyo.form, {
-      // 14 digits before the printed 00: two more than the cells.
       "⑬": { amount: 1_234_567_890_123_400 },
-      // 14 digits and the triangle: 15 cells.
       "(63)": { amount: -12_345_678_901_234 },
-      // 14 digits fill the 14 cells exactly.
       "①": { amount: 99_999_999_999_999 },
-      // A seventh group of digits that no cell of the period takes.
       事業年度: { text: "令和8年7月1日～令和9年6月30日（第2期）" },
     });
     const refused = {
@@ -593,10 +506,6 @@ it(
       hand: [],
     });
 
-    // 5. A refund in a box whose triangle (△) the form prints: 27 and 29 of
-    //    別表五(一) (未納法人税等) print it in each column. A positive amount
-    //    there would read as negative, so it goes to the hand list; a
-    //    negative amount draws its digits with no triangle of the fill.
     const fiveOne = laid.find(
       (each) =>
         each.name === "corporate-2026-07" && each.form.code === "corporate_5_1",
@@ -617,8 +526,6 @@ it(
       hand: [],
     });
 
-    // 6. The paper route answers the blank of the tax office that the layout
-    //    measured, and nothing else, through a fake that records each call.
     const fixture = await installMemoryFixture();
     const admin = fixture.reviewer;
     const operator = await joinMember(
@@ -666,7 +573,6 @@ it(
         expect(answered.headers.get("content-type")).toBe("application/pdf");
         const bytes = new Uint8Array(await answered.arrayBuffer());
         expect(bytes).toEqual(office.print(firstUrl));
-        // The second read of the day comes from the cache.
         const again = await paperBlank(
           fixture,
           admin,
@@ -675,11 +581,9 @@ it(
         expect(new Uint8Array(await again.arrayBuffer())).toEqual(bytes);
         expect(office.calls).toHaveLength(1);
       } else {
-        // A plain page is not the measured blank.
         await changedAnswer(answered, "consumption_1");
       }
       const calls = office.calls.length;
-      // An operator, an unknown form and an address in the key get nothing.
       for (const [person, key] of [
         [operator, "consumption_1-standard"],
         [admin, "consumption_9"],
@@ -689,8 +593,6 @@ it(
         expect((await paperBlank(fixture, person, key)).status, key).toBe(404);
       expect(office.calls).toHaveLength(calls);
 
-      // 7. The tax office puts a new print of 別表五(一) at the same address:
-      //    the route refuses it, names the form and keeps nothing.
       const fiveOneUrl = fiveOne.layout.pdfUrl;
       const measuredFiveOne = office.print(fiveOneUrl);
       const newPrint = new Uint8Array([
@@ -708,9 +610,6 @@ it(
         );
       }
       expect(await caches.default.match(fiveOneUrl)).toBeUndefined();
-      // A copy of the new print in the cache, from before the pin: the
-      // Worker drops it and asks the office, which has the measured print
-      // again.
       office.replace(fiveOneUrl, measuredFiveOne);
       await caches.default.put(
         fiveOneUrl,
@@ -727,10 +626,6 @@ it(
         );
       } else await changedAnswer(fromOffice, "corporate_5_1");
 
-      // 8. The page's fill of each form, on the blank that the route gives
-      //    (a plain page goes to the fill directly). Each filled form opens:
-      //    pdf-lib reads it again, and the cross-reference table finds each
-      //    object at its offset. The forms with refused boxes go last.
       const toFill = [
         ...laid,
         { ...tokyo, name: "too-long", form: tokyoLong },
@@ -759,7 +654,6 @@ it(
           file,
         ).toEqual(marks.hand.map((box) => box.box));
         const reopened = await reopenBooksPaper(fill.bytes);
-        // The blanks of the tax agency are encrypted; Tokyo's is not.
         expect(reopened.encrypted, file).toBe(
           latin1(blank).includes("/Encrypt"),
         );
@@ -792,8 +686,6 @@ it(
       );
       expect(handOf["too-long"]).not.toContain("①");
       expect(handOf.refund).toEqual(["27③確定"]);
-      // The Worker asked the tax office at most once for each measured
-      // blank: it keeps each one for a day.
       const newCalls = office.calls
         .slice(fillCalls)
         .filter((url) => blanks.has(url));

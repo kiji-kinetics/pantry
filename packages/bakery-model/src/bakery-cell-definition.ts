@@ -1,14 +1,3 @@
-/**
- * The contract of a cell definition (Refactor 18, step 21; F40). A controller
- * defines a cell from a configuration: the fixture, the cell name and the
- * inputs of that fixture (a robot, an espresso machine, a prepared station).
- * It answers with a stored definition, which pins the cell to its build.
- *
- * One table names each persistent fixture with its configuration, and one
- * schema each names the stations and the configuration. The bakery model's
- * reader, the engine's reader, the replay and the execution worker use them;
- * none keeps its own copy of the rules.
- */
 import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 import { isRecord } from "@kiji-kinetics/std";
@@ -18,7 +7,6 @@ import {
   type Parsed,
 } from "./bakery-workcell-layout.ts";
 
-/** Each persistent fixture, with the configuration that defines it. */
 const CELL_FIXTURES = {
   "persistent-rack/1": { configuration: "rack", station: false },
   "persistent-oven-rack/1": { configuration: "oven-rack", station: false },
@@ -27,7 +15,6 @@ const CELL_FIXTURES = {
     station: false,
   },
   "persistent-pan-staging/1": { configuration: "pan-staging", station: false },
-  // A workcell composed at runtime from curated packs (Plan 107 Phase 5).
   "persistent-composed/1": { configuration: "composed", station: false },
   "persistent-espresso/1": { configuration: "espresso", station: true },
   "persistent-pour-over/1": { configuration: "pour-over", station: true },
@@ -100,7 +87,6 @@ export type GantryTrayCount = Static<typeof TrayCountSchema>;
 
 const GANTRY_FIELDS = {
   mount: Type.Union([Type.Literal("option-a1"), Type.Literal("option-a2")]),
-  // A definition from before the tray count names none: one tray.
   trayCount: Type.Optional(TrayCountSchema),
   payloadMassG: Type.Optional(Type.Integer({ minimum: 200, maximum: 2500 })),
   doorActuation: Type.Optional(
@@ -141,7 +127,6 @@ const POUR_OVER_FIELDS = {
   grinder: Type.Optional(GrinderModelSchema),
   recipe: Type.Optional(PourOverRecipeParamsSchema),
 };
-/** The prepared pour-over station a human set out before the robot starts. */
 const PourOverStationSchema = Type.Object(
   {
     kettleWaterG: Type.Integer({ minimum: 200, maximum: 700 }),
@@ -195,7 +180,6 @@ export function parseGrinderModel(value: unknown): GrinderModel | null {
   return Value.Check(GrinderModelSchema, value) ? value : null;
 }
 
-/** The station of a gantry definition; an older one gets one tray. */
 export function parseGantryStation(value: unknown): GantryStation | null {
   if (!Value.Check(GantryStationSchema, value)) return null;
   return Object.freeze({ ...value, trayCount: value.trayCount ?? 1 });
@@ -235,7 +219,6 @@ const RACK_TRANSLATION_FIELDS = {
   rackYMm: Type.Optional(Type.Integer({ minimum: -600, maximum: 600 })),
 };
 
-/** What a controller defines a cell from: the `define` command's input. */
 const CellConfigurationSchema = Type.Union([
   Type.Object(
     {
@@ -274,7 +257,6 @@ const CellConfigurationSchema = Type.Union([
     {
       fixture: Type.Literal("composed"),
       cell: CellNameSchema,
-      // The layout names the robot and each other part by its pack.
       layout: WorkcellLayoutSchema,
       ...ROBOT_CELL_OPTIONAL_FIELDS,
     },
@@ -295,12 +277,10 @@ const CellConfigurationSchema = Type.Union([
       fixture: Type.Literal("pour-over"),
       cell: CellNameSchema,
       robot: Type.Optional(Type.String()),
-      // The controller checks the range of the water it is given.
       kettleWaterG: Type.Integer(),
       kettleWaterC: Type.Optional(Type.Number({ minimum: 80, maximum: 100 })),
       coffeeG: Type.Optional(Type.Integer({ minimum: 10, maximum: 60 })),
       ...POUR_OVER_FIELDS,
-      // A composed station: the robot base, and the pour schedule of its skill.
       layout: Type.Optional(WorkcellLayoutSchema),
     },
     { additionalProperties: false },
@@ -345,10 +325,6 @@ const CellConfigurationSchema = Type.Union([
 ]);
 export type CellConfiguration = Static<typeof CellConfigurationSchema>;
 
-/**
- * A configuration, or the path of the first field that the schema of its
- * fixture refuses.
- */
 export function parseCellConfiguration(
   value: unknown,
 ): Parsed<CellConfiguration> {
@@ -369,11 +345,6 @@ export function parseCellConfiguration(
   };
 }
 
-/**
- * The configuration that made a stored definition, so that a controller of
- * another build defines the same cell again. A definition from before the
- * second espresso machine names none: a Linea.
- */
 export function storedCellConfiguration(
   definition: unknown,
 ): Parsed<CellConfiguration> {
@@ -401,7 +372,6 @@ export function storedCellConfiguration(
     return parseCellConfiguration({
       fixture: configuration,
       cell,
-      // The layout of a composed workcell names its robot.
       ...(configuration === "composed"
         ? { layout: definition.workcell }
         : { robot: definition.robot }),

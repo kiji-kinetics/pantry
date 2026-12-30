@@ -36,21 +36,14 @@ import { readMemberRecord } from "./member-record-read";
 import { memberReadContext } from "./reads";
 import { untrustedDeviceText } from "./session-support";
 
-/** One card draft, as the store of the cards holds it today. */
 type ActivityCardDraft = Readonly<{
   draftId: string;
   state: "pending" | "confirmed" | "settled" | "cancelled" | "expired";
   createdAt: number;
   decidedAt: number | null;
-  /** The outcome of a settled draft: `accepted`, or the code of its refusal. */
   receiptCode: string | null;
 }>;
 
-/**
- * The stores that hold the state of what an action names. The Worker gives
- * what an area owns: the reader of the card drafts and the events. The action
- * ledger belongs to the foundation, so this file reads it.
- */
 export type ActivityStateSources = Readonly<{
   cardDrafts(
     input: Readonly<{
@@ -60,39 +53,17 @@ export type ActivityStateSources = Readonly<{
       now: number;
     }>,
   ): Promise<readonly ActivityCardDraft[]>;
-  /** What the stores of the areas say happened, for the whole Organisation. */
   events: readonly ActivityEventSource<Env>[];
 }>;
 
-/** The Cases whose card drafts one read joins. */
 const MAX_DRAFT_CASES = 6;
 
-/**
- * The size of the lines in one answer. A script gets at most 24,576 bytes from
- * a tool, and a longer answer to the agent would lose its end.
- */
 const MAX_LINES_BYTES = 20_000;
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
-/**
- * The days that a read of the Organisation looks back when it names no time:
- * the last week, or for the history of one record the time that the engine
- * keeps its events.
- */
 const DEFAULT_DAYS = 7;
 const RECORD_DAYS = 90;
 
-/**
- * The activity for the person who asked (FND-12). The person must be a member
- * now. The scopes `chat` and `mine` give only the lines of the reader of this
- * turn's authority, and enter the turn with the label of the person's own
- * message. The scope `organisation` adds the operations of other people on
- * records that the role of the person may read, and what the stores of the
- * areas say happened: the changes of the shop, the declined payments, the
- * device alarms and the schedule runs. Only that person may read such a list,
- * so a shared conversation does not get it. A line that the person may not read
- * is not counted, and its id answers as a missing id.
- */
 export function readActivityForEmbeddedHarness(
   sources: ActivityStateSources,
   operations: OperationRegistry<Env>,
@@ -127,7 +98,6 @@ export function readActivityForEmbeddedHarness(
           ? (request.until ?? now) -
             (request.subjectId === null ? DEFAULT_DAYS : RECORD_DAYS) * DAY_MS
           : null);
-      // One line more than the limit says that older lines exist.
       const readLimit = request.limit + 1;
       const lines = await listActivity({
         db: scope.database,
@@ -147,7 +117,6 @@ export function readActivityForEmbeddedHarness(
         throw new ToolRequestError(
           "No line with this id is in the activity that the person who asked may read. Nothing was read. Do not guess its state.",
         );
-      // An event is done. It is no line, so an id of a line does not find it.
       const happened =
         since === null || !wide || (request.status ?? "done") !== "done"
           ? { events: [], more: false, notRead: [] }
@@ -188,7 +157,6 @@ export function readActivityForEmbeddedHarness(
   });
 }
 
-/** The newest lines that one answer holds whole. */
 function fittingLines(lines: readonly ActivityView[]): readonly ActivityView[] {
   let bytes = 0;
   const end = lines.findIndex((line) => {
@@ -198,15 +166,8 @@ function fittingLines(lines: readonly ActivityView[]): readonly ActivityView[] {
   return end < 0 ? lines : lines.slice(0, end);
 }
 
-/** The clocks of Pantry and of a store may differ by this time. */
 const CLOCK_SKEW_MS = 5_000;
 
-/**
- * The lines and the events by time, the newest first. A change of the shop that
- * a line already tells is there one time, as the line: the line names its
- * receipt, or it is the operation of the same person on the same record at that
- * time.
- */
 function newestFirst(
   lines: readonly ActivityLine[],
   events: readonly ActivityEvent[],
@@ -219,7 +180,6 @@ function newestFirst(
           event.personId === personId &&
           subject !== null &&
           subject.id !== null &&
-          // An engine id is `commerce:<merchant>:<id>`.
           `:${event.subject.id}`.endsWith(`:${subject.id}`) &&
           event.at >= startedAt - CLOCK_SKEW_MS &&
           event.at <= (settledAt ?? startedAt) + CLOCK_SKEW_MS),
@@ -312,7 +272,6 @@ function currentState(
   }
 }
 
-/** The names of the people of the entries, as the members list has them now. */
 async function personNames(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -328,7 +287,6 @@ async function personNames(
   );
 }
 
-/** The state of each operation that waited for a person. */
 async function decisionStates(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -352,9 +310,12 @@ async function decisionStates(
                 store: "decision" as const,
                 state: decision.state,
                 meaning: DECISION_MEANING[decision.state],
-                code: decision.refusalCode,
+                code:
+                  decision.state === "refused" ? decision.refusalCode : null,
                 updatedAt: new Date(
-                  decision.decidedAt ?? decision.createdAt,
+                  decision.state === "waiting" || decision.state === "expired"
+                    ? decision.createdAt
+                    : decision.decidedAt,
                 ).toISOString(),
               },
             ],
@@ -363,7 +324,6 @@ async function decisionStates(
   );
 }
 
-/** The ledger state of each action that names a ledger nonce. */
 async function ledgerStates(
   env: SessionToolContext["env"],
   organisationId: OrganisationId,
@@ -377,8 +337,6 @@ async function ledgerStates(
     organisationId,
     ACTION_ACTIVITY_LIMIT,
   );
-  // A ledger that does not answer gives no state: the line then says only
-  // that the proposal was staged.
   for (const entry of activity ?? [])
     states.set(entry.action.nonce.value, {
       store: "action_ledger",
@@ -406,7 +364,6 @@ const LEDGER_MEANING: Readonly<Record<ActionLedgerActivity["state"], string>> =
     expired: "Nobody decided in time. Nothing changed.",
   };
 
-/** The state of each action that names a card draft, by the Case of its card. */
 async function draftStates(
   sources: ActivityStateSources,
   db: OrganisationDatabase,

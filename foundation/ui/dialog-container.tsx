@@ -1,10 +1,5 @@
 import React from "react";
 
-// A popup inside a modal <dialog> must render inside it: the dialog sits in
-// the top layer, above anything portalled to the body. The Root of a menu, a
-// popover and a select is a `DialogContainer`, its trigger finds the enclosing
-// dialog, and its popup reads it.
-
 type Container = {
   readonly container: HTMLElement | null;
   readonly setContainer: (container: HTMLElement | null) => void;

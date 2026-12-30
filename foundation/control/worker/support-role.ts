@@ -8,7 +8,6 @@ import {
 } from "./authorization";
 import { controlError } from "./http";
 
-/** A person of Kiji who helps shops. Only a `support_admin` changes one. */
 type ControlSupportRole =
   | { readonly kind: "support_agent"; readonly userId: UserId }
   | { readonly kind: "support_admin"; readonly userId: UserId };
@@ -29,7 +28,6 @@ export async function resolveControlSupportRole(input: {
     : null;
 }
 
-/** The check of an operator route that only a `support_admin` may use. */
 export async function authorizeSupportAdmin(
   request: Request,
   env: Env,

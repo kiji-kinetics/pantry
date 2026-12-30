@@ -22,16 +22,6 @@ import {
 } from "./case-execution-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
-/**
- * One failing alarm step does not stop the Session's other work (Refactor
- * 15, S3).
- *
- * A person asks Pantry a question in Slack, and the Session answers. Its
- * storage then holds Kitchen effects that recovery cannot read, and
- * the alarm's first step, the completion of accepted checkpoints, fails on
- * every pass. The alarm still ends the damaged effects as quarantined, and
- * it comes back for the failed step after its backoff, not at once.
- */
 it(
   "runs the Session's later alarm work when an earlier alarm step fails",
   failingAlarmStepJourney,
@@ -73,7 +63,6 @@ async function failingAlarmStepJourney(test: TestContext): Promise<void> {
   if (registry === null) throw new Error("Session Actor missing");
   const session = env.SESSION.getByName(registry.name);
 
-  // The faults: damaged effect rows, and a first alarm step that fails.
   await runInDurableObject(
     session,
     seedDamagedSurfaceEffects(ORGANISATION_ID, DAMAGED_EFFECTS),
@@ -97,10 +86,7 @@ async function failingAlarmStepJourney(test: TestContext): Promise<void> {
   });
 }
 
-/** The old alarm stops with the step's error; the journey reads what ran. */
-/** The completion of accepted checkpoints fails on every alarm pass. */
 function failCheckpointCompletion(): () => void {
-  // The recovery module of the Session completes accepted checkpoints.
   const prototype = SessionTurnRecovery.prototype as unknown as Record<
     string,
     unknown

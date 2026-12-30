@@ -9,19 +9,12 @@ import {
 } from "@kiji-kinetics/ui/dialog";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
-/**
- * Modal dialog for agent console creation flows, on the shared modal
- * helpers: it moves like every modal. The caller shows it only while it is
- * open, so Escape, the close button and the backdrop play the exit first and
- * then call `close`.
- */
 export function AgentModal(props: {
   readonly title: string;
   readonly description: string | null;
   readonly close: () => void;
   readonly children: React.ReactNode;
   readonly footer: React.ReactNode;
-  /** A flow with its own look adds a class next to `agent-modal`. */
   readonly className?: string;
 }): React.ReactNode {
   const common = useMessages(COMMON_MESSAGES);
@@ -68,7 +61,6 @@ function openAgentModal(
   const element = dialog.current;
   if (element === null) return;
   showDialog(element);
-  // A caller that removes the modal at once gets no exit.
   return closeDialogNow.bind(null, element, undefined);
 }
 

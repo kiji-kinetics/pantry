@@ -24,7 +24,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** Presentation-only articulation. The recorded model is restored on every exit. */
 export class DoorInspection {
   readonly element = document.createElement("details");
   private readonly angle = document.createElement("input");

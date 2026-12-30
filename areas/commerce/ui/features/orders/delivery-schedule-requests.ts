@@ -7,8 +7,6 @@ import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
-/** The delivery schedule's calls to the Platform (Plan 190 phase 1). */
-
 export type DeliveryPolicy = CommerceDeliverySchedulePolicyV1;
 
 export type DeliverySchedule = Readonly<{
@@ -20,7 +18,6 @@ function schedulePath(organisationId: string): string {
   return controlPath(organisationId, "commerce/delivery-schedule");
 }
 
-/** Null: the shop has no storefront that ships. */
 export async function readDeliverySchedule(
   organisationId: string,
   signal: AbortSignal,
@@ -34,7 +31,6 @@ export async function readDeliverySchedule(
   return { revision: schedule.revision, policy: policy.value };
 }
 
-/** Saves the whole form through the operation `delivery_schedule.set` (FND-12). */
 export async function saveDeliverySchedule(
   organisationId: string,
   {
@@ -52,8 +48,6 @@ export async function saveDeliverySchedule(
     {
       state: policy.state,
       preparationDays: policy.preparationDays,
-      // The operation names "never", "each open day" and "no limit" with a
-      // value, because null in its input is a field that does not change.
       cutoff: policy.cutoff ?? "none",
       shipWeekdays: policy.shipWeekdays ?? [],
       daysAhead: policy.daysAhead,

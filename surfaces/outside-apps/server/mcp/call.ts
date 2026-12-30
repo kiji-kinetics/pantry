@@ -14,19 +14,12 @@ import {
   type ConnectionId,
 } from "../store";
 
-/** One call of an outside app: its connection, and the member as of now. */
 export type OutsideAppCall = Readonly<{
   connection: CalledConnection;
   shopName: string;
-  /** The reads run with this member, so a changed role counts at once. */
   reader: ReadContext<Env>;
 }>;
 
-/**
- * Checks a call in one statement: the connection lives, the shop allows
- * outside apps, and the person is a member. Null: one of them ended, so the
- * app must connect again. It throws when nobody can tell.
- */
 export async function openOutsideAppCall(
   env: Env,
   organisationId: OrganisationId,
@@ -47,7 +40,6 @@ export async function openOutsideAppCall(
     shopName: String(row.organisationName),
     reader: {
       env,
-      // One request asks the account one time.
       scope: scope.ofOneRead(),
       member: membership,
       accountAuthority: {

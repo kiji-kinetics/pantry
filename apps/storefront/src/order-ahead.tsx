@@ -1,6 +1,3 @@
-// Order ahead (Plan 104): the pickup time that the buyer chooses in the
-// order drawer, and "my usual": the last order, which the phone remembers.
-// The engine decides which times are open; this file only shows them.
 import React from "react";
 import type {
   CommerceClientError,
@@ -73,12 +70,10 @@ const ORDER_AHEAD_COPY: Readonly<Record<Language, OrderAheadCopy>> = {
 
 type PickupDay = CommercePickupTimesV1["days"][number];
 
-/** The status line of a shop that takes orders only for a later time. */
 export function orderForLaterStatus(language: Language): string {
   return ORDER_AHEAD_COPY[language].orderForLater;
 }
 
-/** A menu serves now, so the shop can make the order at once. */
 export function shopServesNow(
   menus: readonly Readonly<{ serving?: "now" | "later" }>[],
 ): boolean {
@@ -89,7 +84,6 @@ function firstOpenTime(day: PickupDay | undefined): string | undefined {
   return day?.slots.find((slot) => slot.state === "open")?.at;
 }
 
-/** The next free time: the first open slot of the first day that has one. */
 export function nextFreePickupTime(
   times: CommercePickupTimesV1 | undefined,
 ): string | undefined {
@@ -100,11 +94,6 @@ export function nextFreePickupTime(
   return undefined;
 }
 
-/**
- * The choice that the page holds: the time that the buyer chose while the
- * shop still offers it, else "as soon as possible" while the shop serves,
- * else the next free time.
- */
 export function heldPickupChoice(
   times: CommercePickupTimesV1 | undefined,
   choice: string | undefined,
@@ -117,10 +106,6 @@ export function heldPickupChoice(
   return servingNow ? undefined : nextFreePickupTime(times);
 }
 
-/**
- * The choice that a quote holds: its ready time, when that is the start of a
- * slot. A ready time "as soon as possible" is never one.
- */
 export function quotedPickupChoice(
   times: CommercePickupTimesV1,
   readyAt: string,
@@ -173,11 +158,9 @@ function timeLabel(at: string, timeZone: string): string {
   }).format(new Date(at));
 }
 
-/** The day and the time of the pickup, in the order drawer. */
 export function PickupTimeField(
   props: Readonly<{
     times: CommercePickupTimesV1 | undefined;
-    /** The chosen time; undefined: as soon as possible. */
     choice: string | undefined;
     servingNow: boolean;
     language: Language;
@@ -253,7 +236,6 @@ export function PickupTimeField(
   );
 }
 
-/** The text for a pickup time that the engine refused; else undefined. */
 export function pickupTimeError(
   error: CommerceClientError,
   language: Language,
@@ -268,7 +250,6 @@ export function pickupTimeError(
   }
 }
 
-/** The last order of this buyer in this shop, as the phone keeps it. */
 export type StoredUsual = Readonly<{
   items: readonly CafeBasketItem[];
   contact: BuyerContactDraft;
@@ -330,31 +311,21 @@ export function readUsual(shop: StorageShop): StoredUsual | undefined {
   }
 }
 
-/** A browser that refuses storage keeps no usual; the order is not affected. */
 export function saveUsual(shop: StorageShop, usual: StoredUsual): void {
   try {
     window.localStorage.setItem(
       usualStorageKey(shop),
       JSON.stringify({ schemaVersion: USUAL_SCHEMA, ...usual }),
     );
-  } catch {
-    // Nothing to do: the next visit shows no usual.
-  }
+  } catch {}
 }
 
 export function forgetUsual(shop: StorageShop): void {
   try {
     window.localStorage.removeItem(usualStorageKey(shop));
-  } catch {
-    // Nothing to do.
-  }
+  } catch {}
 }
 
-/**
- * The usual as the menu sells it now: one text for each item. Undefined when
- * an item left the menu or is not available, so that one tap never orders
- * less than the usual.
- */
 export function usualLines(
   usual: StoredUsual,
   selection: CafeSelection,
@@ -380,7 +351,6 @@ export function usualLines(
   return lines;
 }
 
-/** One tap orders the last order again. */
 export function UsualBar(
   props: Readonly<{
     lines: readonly string[];

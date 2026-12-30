@@ -7,10 +7,6 @@ import {
   screenshotMenuBoardForEmbeddedHarness,
 } from "./handlers";
 
-/**
- * What Café gives to one turn for the menu tools. Commerce gives the price
- * proposal of the same family.
- */
 export function menuToolServices(turn: ToolTurnContext) {
   const tool = withToolContext(turn);
   return {

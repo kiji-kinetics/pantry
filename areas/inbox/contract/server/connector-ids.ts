@@ -1,12 +1,10 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { parseConnectorId, type ConnectorId } from "@kiji-kinetics/kernel/ids";
 
-/** The Connector id of a Gmail mailbox, by its integration account. */
 export function gmailConnectorIdValue(integrationAccountId: string): string {
   return `connector_gmail_${integrationAccountId}`;
 }
 
-/** The Connector id of a WhatsApp number, by its integration account. */
 export function whatsappConnectorIdValue(integrationAccountId: string): string {
   return `connector_whatsapp_${integrationAccountId}`;
 }

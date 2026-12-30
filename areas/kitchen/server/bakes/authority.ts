@@ -8,21 +8,8 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
-/**
- * The authority of the bake runs at each kitchen location (Plan 24 S5). The
- * plan's rule is "shadow mode first, then approval mode": a location with no
- * row is in shadow mode, so an approved proposal starts a run that only
- * watches the cobots and sends nothing. An admin or the owner sets approval
- * mode on the Bakes page. This module is the one writer of `bake_authority`.
- *
- * The Portal chat agent reads the mode with the board, and it cannot change
- * it: approval mode lifts the restriction that keeps a cobot still, and the
- * agent lifts no restriction (Plan 81, Plan 24 rules).
- */
-
 const DEFAULT_BAKE_AUTHORITY: BakeAuthorityMode = "shadow";
 
-// The refusal of a stale write has its Japanese in `BAKE_TEXTS` (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
 type AuthorityRow = Readonly<{
@@ -58,7 +45,6 @@ function defaultOf(kitchenLocation: string): BakeAuthorityView {
   };
 }
 
-/** The authority of each named location, with the default where none is set. */
 export async function listBakeAuthority(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -93,12 +79,6 @@ export async function readBakeAuthority(
   return row?.mode ?? DEFAULT_BAKE_AUTHORITY;
 }
 
-/**
- * Sets the mode of one location. The caller checks that the person is an
- * admin or the owner. The revision that the person saw must be the current
- * one, so two admins never overwrite each other. The same mode writes
- * nothing. A run keeps the mode that it started with.
- */
 export async function setBakeAuthority(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

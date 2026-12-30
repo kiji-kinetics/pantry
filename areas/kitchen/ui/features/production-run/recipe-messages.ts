@@ -1,7 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 
-/** The run statuses of the engines, in Japanese. */
 const JA_STATUS: Readonly<Record<string, string>> = {
   review: "準備完了",
   ready: "準備完了",
@@ -22,11 +21,6 @@ const JA_STATUS: Readonly<Record<string, string>> = {
   succeeded: "成功",
 };
 
-/*
- * The words of the recipe workspace that several of its files share (Plan
- * 101): the header, the run control, the run bar, the stage list and the
- * station. Each recipe passes its own names and readouts as props.
- */
 export const RECIPE_MESSAGES = defineMessages({
   en: {
     workspace: {
@@ -63,10 +57,6 @@ export const RECIPE_MESSAGES = defineMessages({
       status: "Execution status",
       stages: "Stages of the run",
     },
-    /**
-     * The status of the run bar. English shows the engine's word, which a
-     * journey reads; another language names the words that it knows.
-     */
     status: (word: string): string => word,
     stage: {
       list: "Recipe workflow",

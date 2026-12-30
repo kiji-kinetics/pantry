@@ -1,41 +1,24 @@
 import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import type { TextCellTransport } from "./wasm-transport.ts";
 
-/**
- * Model packs (Refactor 16, step 11). A runtime bundle carries its model
- * files in packs: one for each robot, one for each appliance with meshes,
- * and one core pack for the rest. Its index (`models.json`) names the files
- * of each pack. A host mounts the core pack when the module starts, and
- * another pack when the engine first refuses a command for one of its files
- * (`withModelPacks`), so a job fetches only the models that it uses.
- *
- * The bundle descriptor names each pack and the index by SHA-256, and the
- * host checks those once, before it mounts a pack. The engine does not hash
- * the files again.
- */
-
 export const MODEL_INDEX_FILE = "models.json";
 export const MODEL_INDEX_FORMAT = "bakery-model-index/1";
 const PACK_FORMAT = "bakery-model-pack/1";
 
 export type ModelPackEntry = Readonly<{
   name: string;
-  /** The pack's file in the bundle directory. */
   file: string;
-  /** The files of the pack, below the engine's asset root. */
   paths: readonly string[];
 }>;
 
 export type ModelIndex = Readonly<{
   format: typeof MODEL_INDEX_FORMAT;
-  /** The pack that a host mounts when the module starts. */
   core: string;
   packs: readonly ModelPackEntry[];
 }>;
 
 export type ModelFile = Readonly<{ path: string; bytes: Uint8Array }>;
 
-/** The part of the module's file system that a pack needs. */
 export type PackFileSystem = Readonly<{
   mkdirTree(path: string): void;
   writeFile(path: string, data: Uint8Array): void;
@@ -43,7 +26,6 @@ export type PackFileSystem = Readonly<{
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,79}$/u;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
-// A model file is a relative path with no empty, "." or ".." part.
 const PATH =
   /^(?!.*(?:^|\/)\.{1,2}(?:\/|$))[A-Za-z0-9._ -]+(?:\/[A-Za-z0-9._ -]+)*$/u;
 
@@ -54,7 +36,6 @@ function isStrings(value: unknown, pattern: RegExp): value is string[] {
   );
 }
 
-/** Reads a model index, or null when it is not one. */
 export function parseModelIndex(text: string): ModelIndex | null {
   const raw = parseJsonOrNull(text);
   if (
@@ -77,7 +58,6 @@ export function parseModelIndex(text: string): ModelIndex | null {
     )
       return null;
     for (const path of pack.paths) {
-      // A file belongs to one pack.
       if (seen.has(path)) return null;
       seen.add(path);
     }
@@ -88,15 +68,10 @@ export function parseModelIndex(text: string): ModelIndex | null {
     : null;
 }
 
-/** The pack that holds `path`, or null when no pack holds it. */
 export function packOf(index: ModelIndex, path: string): ModelPackEntry | null {
   return index.packs.find((pack) => pack.paths.includes(path)) ?? null;
 }
 
-/**
- * One pack: a JSON line that names each file and its length, then the
- * bytes of the files in that order.
- */
 export function writePack(files: readonly ModelFile[]): Uint8Array {
   for (const { path } of files)
     if (!PATH.test(path)) throw new Error(`A pack cannot hold ${path}.`);
@@ -123,7 +98,6 @@ export function writePack(files: readonly ModelFile[]): Uint8Array {
   return pack;
 }
 
-/** The files of a pack, or null when the bytes are not one pack. */
 export function readPack(pack: Uint8Array): ModelFile[] | null {
   const end = pack.indexOf(0x0a);
   if (end < 0) return null;
@@ -157,8 +131,6 @@ export function readPack(pack: Uint8Array): ModelFile[] | null {
   return offset === pack.byteLength ? files : null;
 }
 
-// A pack header is ASCII: its paths match PATH, and the rest is the format
-// name and numbers.
 function asciiBytes(text: string): Uint8Array {
   const bytes = new Uint8Array(text.length);
   for (let index = 0; index < text.length; index++) {
@@ -178,7 +150,6 @@ function asciiText(bytes: Uint8Array): string | null {
   return text;
 }
 
-/** Writes the files of a checked pack below the module's root. */
 export function mountPack(fs: PackFileSystem, pack: Uint8Array): void {
   const files = readPack(pack);
   if (files === null) throw new Error("A model pack is not readable.");
@@ -189,21 +160,12 @@ export function mountPack(fs: PackFileSystem, pack: Uint8Array): void {
   }
 }
 
-/** The model file that a refused host command names, if one is missing. */
 function missingFile(reply: string): string | null {
-  // A missing file is a short refusal; other replies are not parsed.
   if (!reply.startsWith('{"kind":"failed"') || reply.length > 4096) return null;
   const raw = parseJsonOrNull(reply);
   return isRecord(raw) && typeof raw.missing === "string" ? raw.missing : null;
 }
 
-/**
- * The host protocol with packs mounted on demand. When the engine refuses
- * a command for a missing model file, `mount` loads the pack that holds it,
- * and the command goes again. A refused command changed nothing. `mount`
- * answers false when no pack holds the file or the pack is already there;
- * the refusal then stays the reply.
- */
 export function withModelPacks(
   transport: TextCellTransport,
   mount: (path: string) => Promise<boolean>,

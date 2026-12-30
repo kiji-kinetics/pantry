@@ -58,8 +58,6 @@ type OwnedRoom = Readonly<{ room: CanvasRoom; backing: WorkflowCanvasBacking }>;
 
 export class WorkflowCanvasRooms {
   readonly #rooms = new Map<string, OwnedRoom>();
-  // A room needs its source read before it exists. Events that arrive while
-  // that read runs wait for the same room, in the order they arrived.
   readonly #opening = new Map<string, Promise<OwnedRoom | null>>();
   readonly #ctx: DurableObjectState;
   readonly #storage: DurableObjectStorage;
@@ -74,7 +72,6 @@ export class WorkflowCanvasRooms {
     );
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   async socketRoom(
     organisationId: OrganisationId,
     documentId: string,
@@ -261,7 +258,6 @@ export class WorkflowCanvasRooms {
   }
 }
 
-/** An open canvas page: a socket of a canvas room, with its canvas and user. */
 export type CanvasPage = Readonly<{
   socket: WebSocket;
   documentId: string;
@@ -280,18 +276,11 @@ const CHAT_CHANGED: string = encodeCanvasServerMessage({
   kind: "chat_changed",
 });
 
-/**
- * Tells canvas pages that their canvas's chat changed. The frame carries no
- * content, so a page reads the chat through its checked route. The frame
- * needs no room, so the Actor does not read the canvas source for it.
- */
 export function signalCanvasChat(pages: readonly CanvasPage[]): void {
   for (const page of pages) {
     try {
       page.socket.send(CHAT_CHANGED);
-    } catch {
-      // The socket closed; its close event ends it.
-    }
+    } catch {}
   }
 }
 
@@ -311,7 +300,6 @@ function canvasMutationOrigin(
   origin: CollaborationMutationOrigin,
 ): CanvasMoveOrigin | null {
   if (origin.kind === "control_session") return { kind: "human" };
-  // No operation moves a canvas: a move has the turn of its agent.
   if (origin.kind === "operation") return null;
   const request = CanvasAgentRequest.parse({
     sessionId: origin.execution.sessionId,

@@ -7,7 +7,6 @@ import type { CommerceActionDetails } from "@kiji-kinetics/commerce-control-api/
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 
-/** The exact money that goes back, and where it comes from on the order. */
 export function OrderRefundDetails(input: {
   readonly details: Variant<CommerceActionDetails, "refund_order">;
 }): React.JSX.Element {
@@ -67,7 +66,6 @@ export function OrderRefundDetails(input: {
   );
 }
 
-/** A payment that placed no order, and what staff did for it. */
 export function CaptureResolutionDetails(input: {
   readonly details: Variant<CommerceActionDetails, "resolve_unplaced_capture">;
 }): React.JSX.Element {

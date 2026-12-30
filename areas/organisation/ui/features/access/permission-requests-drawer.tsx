@@ -1,8 +1,3 @@
-/**
- * Every permission request that waits in this workspace, from the account
- * menu on any page. Review opens the same Allow prompt as the request's own
- * link, so a person never has to find the setting on the Access page.
- */
 import React from "react";
 import { X } from "lucide-react";
 
@@ -47,7 +42,6 @@ export default function PermissionRequestsDrawer(
       <dialog
         ref={dialog}
         className="permission-requests-drawer"
-        // A drawer slides in from its edge instead of the modal fade.
         data-own-motion=""
         aria-labelledby={headingId}
         onClick={(event) => {

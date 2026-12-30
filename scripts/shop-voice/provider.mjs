@@ -1,7 +1,3 @@
-// Starts the Worker of the shop Mac journeys (Plan 82 Phases 1B and 2) and answers
-// every request that it sends out. The simulated services are the Cloudflare DNS
-// API, Workers AI and the model provider. They only record each call and answer
-// it.
 import {
   startFixtureWorker,
   stopOnSignal,
@@ -50,13 +46,11 @@ const LONG_ANSWER =
   "Two trays are in the second oven. The timer is set. I also checked the butter.";
 const aiCalls = [];
 const modelRequests = [];
-/** A turn that lasts long enough for the next spoken command to find it working. */
 const SLOW_TURNS = [
   [/second oven/iu, 14_000],
   [/financiers/iu, 12_000],
   [/croissants/iu, 25_000],
 ];
-/** The first sentence and the next word come long before the rest. A sentence's end shows when the next word comes. */
 const FIRST_SENTENCE = "The flour count is twelve bags. The";
 const REST_OF_ANSWER = " sugar is low. I also checked the butter.";
 const REST_AFTER_MS = 12_000;
@@ -108,7 +102,6 @@ function offeredProposal(body) {
   );
 }
 
-/** A setup change for a spoken approval: the agent stages it, and the card waits. */
 function stageArea(body) {
   const messages = body.messages ?? [];
   const start = messages.findLastIndex((message) => message.role === "user");

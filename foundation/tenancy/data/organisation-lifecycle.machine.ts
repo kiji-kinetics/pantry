@@ -1,22 +1,7 @@
 import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 
-/** How long an archived Organisation waits for its purge. */
 export const ARCHIVE_PURGE_DELAY_MS = 30 * 24 * 60 * 60 * 1_000;
 
-/**
- * The lifecycle of an Organisation (Refactor 15, refactor 5). The state is
- * `organisation_onboarding.lifecycle` in the Organisation's regional
- * database, and `organisation-lifecycle-moves.ts` writes it: each statement
- * names the state that the move leaves (`WHERE lifecycle = ?`) and, except
- * for the readiness refresh, which holds no placement, the placement fence.
- *
- * `archived` has two parts, which `organisation_archive_cleanup.status`
- * holds: `pending_provider_cleanup` until the scheduled cleanup revokes the
- * provider credentials, then `pending_purge` until `purge_after`. The
- * `organisation.status` column copies the end of the lifecycle: `active`
- * while the Organisation is in use, `deleted` while it is archived, and
- * `purged` after the purge.
- */
 export const ORGANISATION_LIFECYCLE_MACHINE = {
   name: "organisation_lifecycle",
   owner: "foundation/tenancy/data/organisation-lifecycle-moves.ts",

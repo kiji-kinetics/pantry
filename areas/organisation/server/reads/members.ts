@@ -19,7 +19,6 @@ const INVITATIONS = 50;
 export const ROLES = ["owner", "admin", "operator", "viewer"] as const;
 export const ROLE = oneOf(ROLES);
 
-/** The people of the shop and the people who are invited. */
 export const membersRead = defineRead({
   id: "members.read",
   title: { en: "Members of the shop", ja: "メンバー" },

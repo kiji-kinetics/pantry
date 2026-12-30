@@ -1,15 +1,11 @@
 import React from "react";
 
-// Measured from the supplied 30fps, 500-frame video. This timeline belongs to
-// the demonstration, never to live agent activity.
 const frameCount = 500;
 const duration = (frameCount / 30) * 1000;
 const sceneStarts = [0, 1.5, 2.6, 3.65, 4.7, 5.75, 6.85, 7.9, 9, 10.05, 11.1];
 const overviewStart = 370 / 30;
 const overviewEnd = 398 / 30;
 const sceneFade = 0.2;
-// First-card bounds measured in every source frame, normalized from 1680px
-// to 420px. These samples retain the video's quick middle and soft landing.
 const zoomSamples = [
   { frame: 370, progress: 0 },
   { frame: 374, progress: 0.04 },
@@ -123,8 +119,6 @@ export class TraceReferenceReplay extends React.Component<
       }
     }
 
-    // Terminal lines fade in at 100ms intervals during the scene entrance
-    // (frames 266–285). Existing output remains in place.
     const lines = gallery.querySelectorAll(".trace-preview-terminal-line");
     for (const [index, line] of lines.entries()) {
       const start = 8.85 + index * 0.1;
@@ -377,8 +371,6 @@ function exampleOpacityFrames(index: number): Keyframe[] {
       frames.push({ opacity: 1, offset: (start + sceneFade) / seconds });
     }
     const end = sceneStarts[index + 1] ?? 12.55;
-    // The video clears the old text before the next scene appears. Overlapping
-    // two half-visible paragraphs produces a distracting double image.
     frames.push({ opacity: 1, offset: (end - 0.1) / seconds });
     frames.push({ opacity: 0, offset: end / seconds });
   }

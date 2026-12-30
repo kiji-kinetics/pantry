@@ -1,7 +1,3 @@
-// Starts the Brain fixture Worker and answers every request it sends out.
-// Gmail and the model provider are simulated here, in this process, so their
-// state is one state whichever Actor asks. The journey reads that state, and
-// delivers mail, through the control address below.
 import {
   json,
   startFixtureWorker,
@@ -31,9 +27,7 @@ const SECOND_REPLY =
   "Tomorrow's order closed at noon, so we cannot change it now.";
 
 const state = {
-  /** Mail the mailbox holds: id -> { threadId, from, body }. */
   inbox: new Map(),
-  /** What the next history read reports. */
   arrivals: [],
   historyId: 1000,
   drafts: new Map(),
@@ -64,7 +58,6 @@ function encode(text) {
   return Buffer.from(text, "utf8").toString("base64url");
 }
 
-/** The headers and the plain-text body of a raw message the Worker built. */
 function decodeRaw(raw) {
   const text = Buffer.from(raw, "base64url").toString("utf8");
   const [head = "", body = ""] = text.split("\r\n\r\n");
@@ -137,7 +130,6 @@ function modelToolCall(name, args, callId) {
   ]);
 }
 
-/** The text of the turn's request: what the model was asked, with its context. */
 function promptOf(body) {
   const user = (body.messages ?? []).find((message) => message.role === "user");
   const content = user?.content;
@@ -154,8 +146,6 @@ async function model(request) {
     (message) => message.role === "tool",
   ).length;
   const prompt = promptOf(body);
-  // An eval turn is asked what a turn for arrived mail is asked. Its message
-  // has an identity in Gmail's form, and no mail of this journey has one.
   const evaluated = EVAL_TURN_MESSAGE.test(prompt);
   state.modelRequests.push({
     turn: learning ? "learning" : evaluated ? "eval" : "reply",
@@ -166,21 +156,18 @@ async function model(request) {
   const id = `brain_${state.modelRequests.length}`;
   if (toolResults === 0) return modelToolCall("read_email_case", {}, id);
   if (toolResults > 1) return modelText("Settled.", id);
-  // With the fact it learned, the agent also writes one message that tests it.
   if (learning)
     return modelToolCall(
       "propose_memory",
       { statement: LEARNED_FACT, check: LEARNED_CHECK },
       id,
     );
-  // In an eval the agent sends a change to tomorrow's order to a person.
   if (evaluated)
     return modelToolCall(
       "email_reply_for_approval",
       { body: EVAL_REPLY, sources: null },
       id,
     );
-  // A turn that was shown the learned fact follows it.
   return modelToolCall(
     "email_reply_for_approval",
     {
@@ -310,7 +297,6 @@ async function gmail(request, url) {
   throw new Error(`Unexpected Gmail request: ${method} ${request.url}`);
 }
 
-/** The journey's own requests: deliver mail, and read what the providers hold. */
 async function control(request, url) {
   if (request.method === "POST" && url.pathname === "/arrive") {
     const body = await request.json();
@@ -324,7 +310,6 @@ async function control(request, url) {
     return json({ ok: true });
   }
   if (request.method === "GET" && url.pathname === "/state") {
-    // The journey reads this state to its end, so the saved count is whole.
     record();
     return json({
       drafts: [...state.drafts].map(([id, held]) => ({

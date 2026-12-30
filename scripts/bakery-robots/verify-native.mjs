@@ -57,9 +57,6 @@ function phaseName(event) {
   return event.label;
 }
 
-// The outcome that each case must give. A failed case places nothing; a
-// completed one settles inside the physical placement thresholds. The Rust
-// runs are then checked against each other: repeat, checkpoint, handoff.
 const FAILURES = {
   blocked: "destination-blocked",
   unreachable: "unreachable",
@@ -260,9 +257,6 @@ function verifyCombined(
   const directory = join(output, `${tag}-${scenario}-${timestep}`);
   mkdirSync(directory);
   console.log(`Verifying ${tag} ${scenario} at ${timestep}s`);
-  // The FR10 cannot hold the tray in every pose of the legacy combined cell
-  // (actuator-limit at step 0); UR5e completes it, while FR10, UR5e and
-  // CRX-10iA/L all complete the Plan 24 spanner-oven-combined cell.
   const request = run(directory, "request", [
     "prepare",
     "--robot",
@@ -374,8 +368,6 @@ function verifyCombined(
     assert.equal(continuous.racking.events.some(isPlacement), false);
     const paused = run(directory, "paused", rackMode, "lift");
     if (expected === "unreachable") {
-      // The arm checks its reach before it moves: the tray stays on the
-      // table, and no lift happens to pause after.
       assert.equal(continuous.racking.outcome.step, 0);
       assert.equal(continuous.racking.outcome.trayDisposition, "source");
       assertSameResult(paused, continuous, "refused rack with a pause");

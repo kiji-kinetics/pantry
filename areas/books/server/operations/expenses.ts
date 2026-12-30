@@ -53,16 +53,9 @@ import {
   type EntryOutcome,
 } from "./parts";
 
-/**
- * The expenses and the bills of the Books page (Plan 110, BKS-01), as
- * operations (FND-12): an expense with no receipt, a supplier's bill with no
- * file, the payment of open bills, and the fee of a provider's payout.
- */
-
 type Step = OperationCardContext<Env>;
 type EntryRun = OperationRun<EntryOutcome, BooksRefusalCode>;
 
-/** The reach of the Kitchen ports: the suppliers and the lots of a bill. */
 function kitchenReach({ env, scope }: Step) {
   return { env, db: scope.database, organisationId: scope.organisationId };
 }
@@ -78,14 +71,11 @@ const noReceiptInput = Type.Object(
     bookDate: BOOK_DATE,
     payee: textLimit(Type.String({ minLength: 1, maxLength: 120 })),
     purpose: memoText(),
-    /** With tax, in yen. */
     amount: AMOUNT,
     accountCode: BOOK_CODE,
     taxCategory: orNull(BOOK_CODE),
     paidBy: oneOf(["drawer", "card", "me"]),
-    /** The card of the shop when it has more than one. */
     cardCode: orNull(BOOK_CODE),
-    /** The bank or card line that the expense pays. */
     statementLineId: orNull(LINE_ID),
   },
   { additionalProperties: false },
@@ -178,7 +168,6 @@ const billInput = Type.Object(
       ),
       { minItems: 1, maxItems: 20 },
     ),
-    /** The lots that the bill pays for, each with its part of the bill in yen. */
     lots: orNull(
       Type.Array(
         Type.Object(
@@ -281,9 +270,7 @@ const PAID_FROM = {
 const payInput = Type.Object(
   {
     bookDate: BOOK_DATE,
-    /** The supplier's sub-account of 買掛金 (`supplier-<id>`). */
     subAccountCode: BOOK_CODE,
-    /** The bills that the payment pays in full. Null: each open bill of the supplier. */
     bills: orNull(
       Type.Array(
         Type.Object(
@@ -297,9 +284,7 @@ const payInput = Type.Object(
       ),
     ),
     paidFrom: oneOf(["drawer", "safe", "bank"]),
-    /** The sub-account of the bank account that pays; null for the shop's one account. */
     bankCode: orNull(BOOK_CODE),
-    /** The transfer fee (振込手数料) in yen; only from a bank account. */
     fee: Type.Integer({ minimum: 0, maximum: BOOKS_TRANSFER_FEE_LIMIT }),
   },
   { additionalProperties: false },
@@ -307,10 +292,6 @@ const payInput = Type.Object(
 
 type PayInput = Static<typeof payInput>;
 
-/**
- * The open bills that a payment pays, at its date. Null: the books gave no
- * answer.
- */
 async function billsToPay(
   context: Step,
   input: PayInput,
@@ -338,7 +319,6 @@ async function billsToPay(
     (input.bills !== null && bills.length !== input.bills.length)
   )
     return refused("books_bill_not_open");
-  // One payment pays at most so many bills: the person names them.
   if (bills.length > BOOKS_BILL_PAY_LIMIT)
     return refused("books_request_invalid", { bills: bills.length });
   return bills;
@@ -406,8 +386,6 @@ export const booksBillPay = defineOperation({
       `${bookDate}の支払を記帳しました。請求書は支払済みです。`,
   },
   run: async (context: OperationContext<Env>, input): Promise<EntryRun> => {
-    // A second run of a payment finds its bills paid: the books answer its
-    // entry by the key, so the list of the bills can be empty then.
     const bills = input.bills ?? (await billsToPay(context, input));
     if (bills === null) return { kind: "unavailable" };
     if ("kind" in bills && bills.code !== "books_bill_not_open") return bills;
@@ -430,9 +408,7 @@ export const booksBillPay = defineOperation({
 const feeInput = Type.Object(
   {
     lineId: LINE_ID,
-    /** The fee of the provider in yen; 0 for none. */
     fee: Type.Integer({ minimum: 0, maximum: 100_000_000 }),
-    /** The version of the row that the page showed. Null: the row of now. */
     version: orNull(Type.Integer({ minimum: 1 })),
   },
   { additionalProperties: false },
@@ -455,9 +431,7 @@ export const providerFeePost = defineOperation({
   subject: ({ lineId }) => ({ type: "statement_line", id: lineId }),
   authority: { capability: CAPABILITY_KEYS.booksEntryPost, ...BOOKS_ROLES },
   content: JOURNAL_FACTS,
-  // The row posts as an entry, which stays in the journal.
   level: 2,
-  // A second run finds the line in the books, and the books refuse it.
   repeat: "value",
   undo: { kind: "final" },
   readBack: "ledger_read",

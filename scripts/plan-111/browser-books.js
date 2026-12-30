@@ -1,21 +1,4 @@
 async (page) => {
-  // The Books page with two people, in real browsers against a local Worker
-  // with its own D1 and its own ledger engine (Plan 111, phase 2).
-  //
-  // Aiko (the owner) has a wide window. Ben (an administrator) has a narrow
-  // window, scrolled down.
-  //
-  // 1. Each page shows both people.
-  // 2. Aiko's pointer over a cell shows on the same cell of Ben's page.
-  // 3. Ben selects a cell: Aiko sees its border and his name tag.
-  // 4. Ben edits an entry: Aiko sees "Other edits this entry" around it.
-  // 5. A day close posts seven entries: Ben's page shows them with no
-  //    reload, after one read of the month.
-  // 6. Aiko edits the same entry and saves first. Ben's save is refused:
-  //    his page says that Aiko changed the entry, and his typed reason stays.
-  // 7. Ben opens the ledger of the bank account: two new entries show in it
-  //    with no reload. Back on the trial balance, an entry of last month
-  //    changes the opening balance of this month with no reload.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -38,7 +21,6 @@ async (page) => {
     }
   }
 
-  /** Signs a person in and opens the journal of this month. */
   async function open(target, user, viewport) {
     const session = await target.request.post(
       `${WORKER}/test/session?user=${user}`,
@@ -110,7 +92,6 @@ async (page) => {
   const benContext = await browser.newContext();
   const ben = await benContext.newPage();
   try {
-    // 1. Both people open the journal of this month.
     await open(aiko, "Owner", { width: 1440, height: 900 });
     const benReads = await open(ben, "Other", { width: 1100, height: 700 });
     await until(
@@ -119,7 +100,6 @@ async (page) => {
       ([a, b]) => a === 2 && b === 2,
     );
 
-    // 2. Aiko's pointer over the memo of the third entry.
     const memoKey = await aiko
       .locator('[data-sheet-key$=":1:memo"]')
       .nth(2)
@@ -159,7 +139,6 @@ async (page) => {
     );
     await capture(ben, "books-pointer-ben");
 
-    // 3. Ben selects the debit of the same entry.
     const debitKey = `entry:${entry}:1:debit`;
     await ben.locator(`[data-sheet-key="${debitKey}"]`).click();
     const cellMark = await until(
@@ -178,7 +157,6 @@ async (page) => {
       { mark, debitOnAiko },
     );
 
-    // 4. Ben edits the entry: Aiko sees the warning around its rows.
     await ben.locator(`[data-sheet-key="${memoKey}"]`).dblclick();
     await ben.locator(".books-reason").waitFor({ state: "visible" });
     const warned = await until(
@@ -199,8 +177,6 @@ async (page) => {
     );
     await capture(aiko, "books-edit-warning-aiko");
 
-    // 5. A day close posts seven entries: one read of the month on Ben's
-    //    page, and the entries show with no reload.
     await ben.waitForTimeout(600);
     const barBefore = await ben
       .locator(".sheet-bar-coord")
@@ -248,7 +224,6 @@ async (page) => {
       },
     );
 
-    // 6. Aiko edits the same entry and saves first.
     await aiko.locator(`[data-sheet-key="${memoKey}"]`).dblclick();
     await aiko.locator(".books-reason").fill("The bill was split");
     await ben.locator(`[data-sheet-key="${memoKey}"]`).scrollIntoViewIfNeeded();
@@ -284,7 +259,6 @@ async (page) => {
     await ben.locator('.books-draft [role="alert"]').scrollIntoViewIfNeeded();
     await capture(ben, "books-stale-save-ben");
 
-    // 7. The open ledger and a later month read again after a change.
     const post = (count, label, date) =>
       fetch(
         `${WORKER}/test/books/entries?organisation=${fixtures.organisationId}&user=${fixtures.users.Owner}&count=${count}&label=${label}${date === undefined ? "" : `&date=${date}`}`,

@@ -5,11 +5,6 @@ import {
   type CheckoutPaymentBinding,
 } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
-/*
- * The text of the Checkout page (Plan 101): the profile, how customers buy,
- * the settings form, the checks, the reviews and the versions.
- * Names, ids, addresses and server errors stay as they are.
- */
 export const CHECKOUT_MESSAGES = defineMessages({
   en: {
     tryAgain: "Try again",
@@ -383,12 +378,10 @@ export const CHECKOUT_MESSAGES = defineMessages({
 
 export type CheckoutText = (typeof CHECKOUT_MESSAGES)["en"];
 
-/** The text of the Checkout page for code outside a component. */
 export function checkoutText(): CheckoutText {
   return CHECKOUT_MESSAGES[portalLanguage()];
 }
 
-/** The words of a payment account, such as "KOMOJU (test)" or "KOMOJU（テスト）". */
 export function paymentBindingName(binding: CheckoutPaymentBinding): string {
   if (portalLanguage() !== "ja" || binding.environment === "production")
     return checkoutPaymentBindingLabel(binding);

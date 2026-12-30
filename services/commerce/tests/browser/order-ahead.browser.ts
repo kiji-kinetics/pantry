@@ -1,7 +1,3 @@
-// Plan 104: order ahead and "my usual", in Chromium and WebKit. On Friday at
-// 19:00 the café is closed. A buyer orders a financier for Saturday 08:30 and
-// pays. She opens the shop again and orders her usual with one tap, for the
-// next free time. Then she removes the usual from the phone.
 import { expect, it } from "vitest";
 
 import { KIJI_PAGE } from "../checkout-desk.ts";
@@ -22,11 +18,9 @@ import {
 } from "./storefront-page.ts";
 import type { Page } from "./playwright.ts";
 
-// Tokyo is nine hours ahead of UTC.
 const SATURDAY_0800 = "2026-08-14T23:00:00.000Z";
 const SATURDAY_0830 = "2026-08-14T23:30:00.000Z";
 
-/** From the payment step to the order page. */
 async function payForOrder(page: Page): Promise<void> {
   await heading(page, "Payment");
   await payByCard(page);
@@ -71,7 +65,6 @@ inEachBrowser("Order ahead on Kiji's storefront", (browser, engine) => {
         }),
       );
 
-      // The shop is closed, and its menu is on the page with a pickup time.
       await openStorefront(shop);
       await page
         .getByRole("button", { name: "Add one Taro financier" })
@@ -90,14 +83,12 @@ inEachBrowser("Order ahead on Kiji's storefront", (browser, engine) => {
       await picture(page, engine, "order-ahead-pickup-time");
       await toPayment(page);
 
-      // She changes it from the payment, and the page still holds her time.
       await page.getByRole("button", { name: "Change: Pick up" }).click();
       expect(await time.inputValue()).toBe(SATURDAY_0830);
       await toPayment(page);
       await payForOrder(page);
       expect(await chosenTimes()).toEqual([SATURDAY_0830]);
 
-      // The next visit: one tap orders the usual for the next free time.
       await page.goto(`${KIJI_PAGE}/store/cafe`);
       const usual = page.getByRole("button", { name: "Order my usual" });
       await usual.waitFor();
@@ -107,8 +98,6 @@ inEachBrowser("Order ahead on Kiji's storefront", (browser, engine) => {
       await payForOrder(page);
       expect(await chosenTimes()).toEqual([SATURDAY_0800, SATURDAY_0830]);
 
-      // The shop's own order page has the same usual, and says that the
-      // shop is closed. She removes the usual from the phone there.
       await page.goto(`${KIJI_PAGE}/shops/${merchantId}`);
       await usual.waitFor();
       await page.getByText("Closed now. Order for later.").waitFor();

@@ -3,12 +3,6 @@ import type { SessionBudgetDimension } from "@kiji-kinetics/contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { noticeCardBlocks } from "./notice-card";
 
-/**
- * The card that a Slack thread gets when a request stops at an AI budget
- * limit. Its fixed text holds no model output. Its button holds the Portal
- * link.
- */
-
 const NOTICE_DELIVERY_PREFIX = "delivery_budget_";
 
 export function budgetNoticeDeliveryId(ingressId: string): string {
@@ -35,7 +29,6 @@ export function budgetCardBlocks(
   );
 }
 
-/** Where an owner or admin raises the AI budget, in a dialog. */
 export function aiBudgetPortalUrl(
   env: Env,
   address: Readonly<{ organisationHandle: string; workspaceHandle: string }>,
@@ -43,13 +36,6 @@ export function aiBudgetPortalUrl(
   return workspacePortalUrl(env, address, "access?aiBudget=raise");
 }
 
-/**
- * A request at its time limit normally stops at its next step and says so in
- * its own answer, and the thread goes on. These notices are for a thread that
- * cannot go on: a request still running long after its time limit, or a
- * thread that used its tokens or tool calls. A raised budget applies to
- * threads that start after the change.
- */
 export function budgetStopNoticeText(
   dimension: SessionBudgetDimension,
 ): string {

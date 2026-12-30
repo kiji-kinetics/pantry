@@ -10,10 +10,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { BUILDER_MESSAGES } from "../checkout-builder/builder-messages";
 import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 
-/**
- * Each field of the checkout's design that changes, before and after, as the
- * approval signs it (Plan 170), in the words of the checkout builder.
- */
 export function CheckoutDesignDetails(input: {
   readonly details: Variant<CommerceActionDetails, "change_checkout_design">;
 }): React.JSX.Element {

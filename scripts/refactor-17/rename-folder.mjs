@@ -1,45 +1,4 @@
 #!/usr/bin/env node
-// Renames a folder whole (Refactor 17, Stage B): each rename of
-// scripts/refactor-17/folder-renames.mjs, the first is `services/platform` to
-// `workers/platform`. docs/runbooks/refactor-17-module-move.md tells how to
-// use it on the day of the rename and on an open branch.
-//
-//   node scripts/refactor-17/rename-folder.mjs                do the renames
-//   node scripts/refactor-17/rename-folder.mjs --check        change nothing; exit 1 when a run would change a file
-//   node scripts/refactor-17/rename-folder.mjs --local-files  list the local files that git ignores in an old folder
-//   node scripts/refactor-17/rename-folder.mjs --move-local   move those files to the new folder
-//
-//   --root <folder>    the checkout to change (default: the checkout of this script)
-//   --no-install       do not run pnpm install after the change
-//   --stage            `git add` each file that the run wrote, by its path
-//   --report <file>    write the counts and each changed relative path as JSON
-//
-// One run does the whole rename, in this order:
-//    1. `git mv` of the folder when the new folder does not exist. Else (an
-//       open branch after its rebase) `git mv` of each file that is still in
-//       the old folder.
-//    2. Each path from the root (`services/platform/...`) in each tracked
-//       text file. Plans, refactor documents, evidence and handovers keep the
-//       old path in their text (FROZEN); only the target of a Markdown link
-//       changes there. scripts/refactor-17/ keeps its text: the move plans
-//       name the old paths on purpose.
-//    3. Each relative path that crosses the edge of the folder: from a file
-//       outside into the folder (`../../services/platform/src/x.ts`), and from
-//       a file of the folder to its old siblings (`../commerce/wrangler.jsonc`
-//       becomes `../../services/commerce/wrangler.jsonc`). A path of a file of
-//       the folder is read from the folder of the file, then from the folder
-//       itself (the working folder of its package scripts and tests).
-//    4. The keys of scripts/doc-links-ratchet.json, as the links of their
-//       documents.
-//    5. The ratchets and scripts/layers.json keep their order; the clone
-//       baseline names each pair in the order of its paths. No count changes.
-//    6. The text edits of the rename: the lists of root folders.
-//    7. Prettier, only for a changed file that was clean before.
-//    8. `pnpm install --prefer-offline`: the lockfile names the new folder.
-//
-// A second run on a renamed tree changes nothing. On an open branch, run it
-// after the rebase: it moves each file that the branch added to the old
-// folder, and it changes each old path that the branch added.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -100,15 +59,10 @@ const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const inAnyFrom = (path) =>
   FOLDER_RENAMES.some(({ from }) => inFolder(path, from));
 
-// ---------------------------------------------------------------------------
-// The tree. Each path below is a path after the rename; a file that still
-// waits for its `git mv` is read from its old path.
-
 const listed = git("ls-files", "-co", "--exclude-standard")
   .split("\n")
   .filter((path) => path !== "" && existsSync(join(root, path)));
 const trackedNow = new Set(git("ls-files").split("\n"));
-/** new path -> old path, for each file that still waits for its move. */
 const waiting = new Map();
 for (const path of listed) {
   if (!inAnyFrom(path)) continue;
@@ -123,7 +77,6 @@ for (const path of listed) {
 const tree = listed.map(renamedPath);
 const diskPath = (path) => waiting.get(path) ?? path;
 
-/** The tree before the renames: its files and its folders. */
 const formerFiles = new Set(tree.map(formerPath));
 const formerFolders = new Set([""]);
 for (const path of formerFiles) {
@@ -132,11 +85,6 @@ for (const path of formerFiles) {
   }
 }
 const topTwo = (path) => path.split("/").slice(0, 2).join("/");
-/**
- * True when a path named a file or a folder before the renames. A path in a
- * folder of the second level that git ignores (`services/shop-gateway/dist`)
- * counts by that folder.
- */
 function existedBefore(path) {
   if (formerFiles.has(path) || formerFolders.has(path)) return true;
   return (
@@ -172,32 +120,21 @@ function put(path, text, kind) {
   kinds.set(path, list);
 }
 
-// ---------------------------------------------------------------------------
-// 2. Paths from the root.
-
 const FROM_ROOT = new RegExp(
   `(?<![\\w.@/-])(${FOLDER_RENAMES.map(({ from }) => escaped(from)).join("|")})(?![\\w-]|\\.\\w)`,
   "g",
 );
 
-// 3. Relative paths that cross the edge of a renamed folder.
-
-/** "file: old -> new", for the report. */
 const relativeChanges = [];
 const keepTail = (whole, trimmed) => whole.slice(trimmed.length);
 function trimmedPath(whole) {
   return whole.replace(/[,;:]+$/, "").replace(/(?<=\w)\.$/, "");
 }
-/** The folder of the package of a renamed file: its working folder. */
 function packageFolderOf(path) {
   const rename = FOLDER_RENAMES.find(({ to }) => inFolder(path, to));
   return rename === undefined ? null : rename.to;
 }
 
-/**
- * The relative path `path` of the file `file` (at its place now) after the
- * renames, or `path` when it does not change.
- */
 function renamedRelative(file, path) {
   const before = formerPath(file);
   const write = (folder, target) => {
@@ -205,12 +142,10 @@ function renamedRelative(file, path) {
     return path.endsWith("/") && !next.endsWith("/") ? `${next}/` : next;
   };
   if (before === file) {
-    // A file that does not move: a path into a renamed folder follows it.
     const target = posix.normalize(posix.join(posix.dirname(file), path));
     if (target.startsWith("../") || !inAnyFrom(target)) return path;
     return write(posix.dirname(file), renamedPath(target));
   }
-  // A file that moves: a path to a file outside its folder keeps its target.
   const bases = [[posix.dirname(file), posix.dirname(before)]];
   const folder = packageFolderOf(file);
   if (folder !== null) bases.push([folder, formerPath(folder)]);
@@ -254,7 +189,6 @@ for (const path of tree) {
   put(path, next, "relative path");
 }
 
-// 4. The keys of the doc-links ratchet: "<document> -> <link target>".
 if (original(DOC_LINKS_RATCHET) !== null) {
   const ratchet = JSON.parse(textOf(DOC_LINKS_RATCHET));
   const next = {};
@@ -269,9 +203,6 @@ if (original(DOC_LINKS_RATCHET) !== null) {
   }
   put(DOC_LINKS_RATCHET, `${JSON.stringify(next, null, 2)}\n`, "path");
 }
-
-// ---------------------------------------------------------------------------
-// 5. The ratchets keep their order. No count changes.
 
 if (pending.has(CLONES_RATCHET)) {
   put(
@@ -291,14 +222,12 @@ for (const path of [...pending.keys()]) {
   put(path, `${JSON.stringify(ordered, null, 2)}\n`, "path");
 }
 
-// 6. The text edits of the renames.
 for (const { edits = [] } of FOLDER_RENAMES) {
   for (const edit of edits) {
     const text = textOf(edit.file);
     if (text === null) {
       faults.push(`${edit.file}: the rename edits it, and it does not exist`);
     } else if (text.includes(edit.replace)) {
-      // Done by an earlier run.
     } else if (text.includes(edit.find)) {
       put(edit.file, text.split(edit.find).join(edit.replace), "config");
     } else {
@@ -309,9 +238,6 @@ for (const { edits = [] } of FOLDER_RENAMES) {
   }
 }
 stopOnFaults();
-
-// ---------------------------------------------------------------------------
-// 7. Prettier, for a file that was clean before this run.
 
 let formatted = 0;
 const leftUnformatted = [];
@@ -327,13 +253,6 @@ for (const [path, text] of [...pending]) {
   formatted += 1;
   put(path, result.text, "format");
 }
-
-// ---------------------------------------------------------------------------
-// The local files that git ignores in an old folder. A checkout that pulls
-// the rename keeps them there: `--move-local` moves them. `.dev.vars*` holds
-// the local secrets and `.wrangler/` the local D1 and Durable Object state,
-// so they move. pnpm install and the prepare step of the 1Password Worker
-// write `node_modules/` and `.generated/` again in the new folder.
 
 function localFiles() {
   const found = [];
@@ -374,7 +293,6 @@ if (flag("--local-files") || flag("--move-local")) {
   process.exit(0);
 }
 
-/** Moves a local file or folder; a folder joins a folder that exists. */
 function moveLocal(from, to) {
   if (!existsSync(join(root, to))) {
     mkdirSync(join(root, posix.dirname(to)), { recursive: true });
@@ -393,9 +311,6 @@ function moveLocal(from, to) {
     moveLocal(`${from}/${name}`, `${to}/${name}`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// The report, and the change.
 
 function groupOf(path) {
   if (waiting.has(path))
@@ -480,8 +395,6 @@ if (checkOnly) {
   process.exit(0);
 }
 
-// 1. The moves. A folder whose new place does not exist moves whole, with
-// the local files in it; else each file moves by itself.
 for (const { from, to } of FOLDER_RENAMES) {
   const files = [...waiting].filter(([, old]) => inFolder(old, from));
   if (files.length === 0) continue;
@@ -504,7 +417,6 @@ for (const [path, text] of pending) {
   writeFileSync(join(root, path), text);
 }
 
-// 8. The lockfile names each workspace folder.
 function run(command, parameters) {
   console.log(`> ${command} ${parameters.join(" ")}`);
   const result = spawnSync(command, parameters, {

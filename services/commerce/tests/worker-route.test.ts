@@ -50,8 +50,6 @@ describe("Commerce outer Worker route guard", () => {
     ).toBe(true);
   });
 
-  // The guard follows the route table: these public routes were refused
-  // while the Worker kept its own list of buyer paths.
   it("forwards every buyer route of the route table", async () => {
     const fixture = routeFixture();
     const requests = [
@@ -74,8 +72,6 @@ describe("Commerce outer Worker route guard", () => {
     expect(fixture.forwarded).toHaveLength(4);
   });
 
-  // The merchant object decides each admin credential (Plan 76 phase 2);
-  // the gateway refuses only what no credential could open.
   it("refuses arbitrary public paths and admin paths with no bearer token", async () => {
     const fixture = routeFixture();
 

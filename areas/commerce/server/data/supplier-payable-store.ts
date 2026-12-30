@@ -1,14 +1,6 @@
+import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-
-/**
- * Persistence for what a supplier is owed and where they are paid.
- *
- * Two invariants live in the schema rather than here, because they are the ones
- * that cost real money if a caller forgets them: committed money can never
- * exceed what is owed, and the person who wrote a supplier's bank details can
- * never be the one who activates them.
- */
 
 export type SupplierPayableRow = Readonly<{
   payableId: string;
@@ -24,13 +16,6 @@ export type SupplierPayableRow = Readonly<{
   payableJson: string;
 }>;
 
-/**
- * Write a payable at an exact revision.
- *
- * The revision is a compare-and-set: two concurrent payouts allocating against
- * the same payable cannot both win, which is what stops a supplier being
- * committed twice for one invoice.
- */
 export async function writeSupplierPayable(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -111,48 +96,66 @@ export async function readSupplierPayable(
   return row ?? undefined;
 }
 
-export type SupplierDestinationRow = Readonly<{
+type SupplierDestinationStatus =
+  | Readonly<{
+      state: "draft" | "verified";
+      proposedBy: string;
+      activatedBy: null;
+    }>
+  | Readonly<{ state: "active"; proposedBy: string; activatedBy: string }>
+  | Readonly<{ state: "retired"; proposedBy: string; activatedBy: string }>;
+
+type SupplierDestinationFacts = Readonly<{
   revisionId: string;
   destinationId: string;
   supplierId: string;
   rail: string;
   maskedSummary: string;
   configurationRef: string;
-  state: string;
-  proposedBy: string | null;
-  activatedBy: string | null;
   revision: number;
   destinationJson: string;
 }>;
 
-/**
- * Record a destination revision.
- *
- * Revisions are immutable once written, so this only ever inserts. Editing bank
- * details is a new revision by construction, which is what lets an approved
- * payout hold a revision id and be certain the account cannot change under it.
- */
-export async function writeSupplierDestinationRevision(
+export type SupplierDestinationRow = SupplierDestinationFacts &
+  SupplierDestinationStatus;
+
+export type SupplierDestinationIn<
+  State extends SupplierDestinationRow["state"],
+> = SupplierDestinationFacts &
+  VariantBy<SupplierDestinationStatus, "state", State>;
+
+type RawSupplierDestination = SupplierDestinationFacts &
+  Readonly<{
+    state: string;
+    proposedBy: string | null;
+    activatedBy: string | null;
+  }>;
+
+export async function proposeSupplierDestinationRevision(
   input: Readonly<{
     db: OrganisationDatabase;
     organisationId: OrganisationId;
-    destination: SupplierDestinationRow;
+    destination: SupplierDestinationFacts & Readonly<{ proposedBy: string }>;
     now: number;
   }>,
 ): Promise<boolean> {
   const { destination } = input;
-  const inserted = await input.db
+  const written = await input.db
     .prepare(
       `INSERT INTO supplier_destination_revision (
        organisation_id, revision_id, destination_id, supplier_id, rail,
        masked_summary, configuration_ref, state, proposed_by, activated_by,
        revision, destination_json, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?, NULL, ?, ?, ?)
      ON CONFLICT (organisation_id, revision_id) DO UPDATE SET
-       state = excluded.state,
-       activated_by = excluded.activated_by,
-       destination_json = excluded.destination_json,
-       updated_at = excluded.updated_at`,
+       updated_at = excluded.updated_at
+     WHERE supplier_destination_revision.state = 'draft'
+       AND supplier_destination_revision.proposed_by = excluded.proposed_by
+       AND supplier_destination_revision.destination_id = excluded.destination_id
+       AND supplier_destination_revision.supplier_id = excluded.supplier_id
+       AND supplier_destination_revision.rail = excluded.rail
+       AND supplier_destination_revision.masked_summary = excluded.masked_summary
+       AND supplier_destination_revision.configuration_ref = excluded.configuration_ref`,
     )
     .bind(
       input.organisationId,
@@ -162,38 +165,85 @@ export async function writeSupplierDestinationRevision(
       destination.rail,
       destination.maskedSummary,
       destination.configurationRef,
-      destination.state,
       destination.proposedBy,
-      destination.activatedBy,
       destination.revision,
       destination.destinationJson,
       input.now,
     )
     .run();
-  return (inserted.meta?.changes ?? 0) > 0;
+  return written.meta.changes === 1;
 }
 
-/** The account a supplier is currently paid to, if one is active. */
+export async function activateSupplierDestinationRevision(
+  input: Readonly<{
+    db: OrganisationDatabase;
+    organisationId: OrganisationId;
+    destination: SupplierDestinationIn<"draft" | "verified">;
+    activatedBy: string;
+    now: number;
+  }>,
+): Promise<boolean> {
+  const { db, organisationId, destination, activatedBy, now } = input;
+  const [, activated] = await db.batch([
+    db
+      .prepare(
+        `UPDATE supplier_destination_revision SET state = 'retired', updated_at = ?
+         WHERE organisation_id = ? AND destination_id = ? AND state = 'active'
+           AND EXISTS (SELECT 1 FROM supplier_destination_revision next
+             WHERE next.organisation_id = supplier_destination_revision.organisation_id
+               AND next.destination_id = supplier_destination_revision.destination_id
+               AND next.supplier_id = supplier_destination_revision.supplier_id
+               AND next.revision_id = ? AND next.state IN ('draft', 'verified')
+               AND next.proposed_by <> ?)
+           AND NOT EXISTS (SELECT 1 FROM supplier_payout payout
+             WHERE payout.organisation_id = supplier_destination_revision.organisation_id
+               AND payout.destination_revision_id = supplier_destination_revision.revision_id
+               AND payout.state_kind = 'approval_pending')`,
+      )
+      .bind(
+        now,
+        organisationId,
+        destination.destinationId,
+        destination.revisionId,
+        activatedBy,
+      ),
+    db
+      .prepare(
+        `UPDATE supplier_destination_revision
+         SET state = 'active', activated_by = ?, updated_at = ?
+         WHERE organisation_id = ? AND revision_id = ?
+           AND state IN ('draft', 'verified') AND proposed_by <> ?
+           AND NOT EXISTS (SELECT 1 FROM supplier_destination_revision other
+             WHERE other.organisation_id = supplier_destination_revision.organisation_id
+               AND other.destination_id = supplier_destination_revision.destination_id
+               AND other.state = 'active')`,
+      )
+      .bind(
+        activatedBy,
+        now,
+        organisationId,
+        destination.revisionId,
+        activatedBy,
+      ),
+  ]);
+  return activated?.meta.changes === 1;
+}
+
 export async function readActiveSupplierDestination(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   destinationId: string,
-): Promise<SupplierDestinationRow | undefined> {
+): Promise<SupplierDestinationIn<"active"> | undefined> {
   const row = await db
     .prepare(
       `${DESTINATION_SELECT} WHERE organisation_id = ? AND destination_id = ? AND state = 'active'`,
     )
     .bind(organisationId, destinationId)
-    .first<SupplierDestinationRow>();
-  return row ?? undefined;
+    .first<RawSupplierDestination>();
+  const destination = row === null ? undefined : destinationOf(row);
+  return destination?.state === "active" ? destination : undefined;
 }
 
-/**
- * One exact revision, active or not.
- *
- * A payout reads the revision it was approved against, never whatever is active
- * now — otherwise retiring an account would re-point an approved payout.
- */
 export async function readSupplierDestinationRevision(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -204,8 +254,24 @@ export async function readSupplierDestinationRevision(
       `${DESTINATION_SELECT} WHERE organisation_id = ? AND revision_id = ?`,
     )
     .bind(organisationId, revisionId)
-    .first<SupplierDestinationRow>();
-  return row ?? undefined;
+    .first<RawSupplierDestination>();
+  return row === null ? undefined : destinationOf(row);
+}
+
+function destinationOf(row: RawSupplierDestination): SupplierDestinationRow {
+  const { state, proposedBy, activatedBy, ...facts } = row;
+  if (proposedBy === null) throw new Error("supplier_destination_corrupt");
+  switch (state) {
+    case "draft":
+    case "verified":
+      if (activatedBy !== null) break;
+      return { ...facts, state, proposedBy, activatedBy };
+    case "active":
+    case "retired":
+      if (activatedBy === null) break;
+      return { ...facts, state, proposedBy, activatedBy };
+  }
+  throw new Error("supplier_destination_corrupt");
 }
 
 const DESTINATION_SELECT = `

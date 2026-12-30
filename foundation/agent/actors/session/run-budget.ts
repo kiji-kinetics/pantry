@@ -153,7 +153,6 @@ export function failCanonicalRunBudget(
   error: CanonicalEmbeddedHarnessRunError,
   now: number,
 ): Result<SessionBudgetAccount, SessionBudgetError> {
-  // The run has ended, so recording its usage no longer checks its time.
   const goalUsage = readGoalTurnUsage(storage.sql, lease);
   if (goalUsage.kind !== "untracked") {
     const accepted = acceptCanonicalRunModelUsage(
@@ -335,8 +334,6 @@ function readHarnessHistoryWarningTraceContext(
     : null;
 }
 
-// Read committed history after runtime shutdown, when every append of the
-// turn is in it. Operators read the warning in Workers Logs.
 export function traceHarnessHistoryBudgetWarning(input: {
   readonly sql: SqlStorage;
   readonly sessionId: string;
@@ -379,7 +376,6 @@ export function combinedHarnessUsage(
   };
 }
 
-/** The later context measure, or none when neither part has one. */
 function latestContextOf(
   later: EmbeddedHarnessModelUsage,
   earlier: EmbeddedHarnessModelUsage,

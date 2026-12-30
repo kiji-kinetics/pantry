@@ -26,13 +26,11 @@ export type PurgeOwner = Readonly<{
   organisationId: OrganisationId;
 }>;
 
-/** An Organisation and the owner who archives and deletes it. */
 export type PurgeSubject = Readonly<{
   organisationId: OrganisationId;
   userId: UserId;
 }>;
 
-/** An owner and the Organisation that onboarding creates for it. */
 export async function purgeOwner(
   subject: string,
   name: string,
@@ -42,10 +40,6 @@ export async function purgeOwner(
   return { client, organisationId };
 }
 
-/**
- * The owner archives the Organisation, the scheduled cleanup revokes its
- * credentials, the owner deletes it, and the scheduled run purges it.
- */
 export async function purgeOrganisation(
   owner: PurgeOwner | PurgeSubject,
 ): Promise<void> {
@@ -53,21 +47,12 @@ export async function purgeOrganisation(
   await purgeArchivedOrganisation(owner);
 }
 
-/**
- * The scheduled cleanup revokes the archived Organisation's credentials, the
- * owner deletes it, and the scheduled run purges it.
- */
 export async function purgeArchivedOrganisation(
   owner: PurgeOwner | PurgeSubject,
 ): Promise<void> {
   expect(await deleteAndRunPurge(owner)).toBe("purged");
 }
 
-/**
- * The owner deletes the archived Organisation and the scheduled run goes
- * through the purge. Returns the state of the cleanup: `purged`, or
- * `pending_purge` when something holds the purge, such as set-up books.
- */
 export async function deleteAndRunPurge(
   owner: PurgeOwner | PurgeSubject,
 ): Promise<unknown> {
@@ -79,7 +64,6 @@ export async function deleteAndRunPurge(
   return cleanupStatus(subject.organisationId);
 }
 
-/** The owner archives the Organisation. */
 export async function archiveAsOwner(
   owner: PurgeOwner | PurgeSubject,
 ): Promise<void> {
@@ -108,7 +92,6 @@ function purgeSubject(owner: PurgeOwner | PurgeSubject): PurgeSubject {
     : owner;
 }
 
-/** The owner deletes the archived Organisation. */
 async function deleteAsOwner(subject: PurgeSubject): Promise<void> {
   const removed = await deleteArchivedOrganisation({
     directory: env.DB,
@@ -123,10 +106,6 @@ async function deleteAsOwner(subject: PurgeSubject): Promise<void> {
   if (!removed.ok) throw new Error(removed.error.code);
 }
 
-/**
- * Each table that the purge catalogue marks erase and that still holds a row
- * of the Organisation, with its row count.
- */
 export async function erasedTableResidue(
   organisationId: OrganisationId,
 ): Promise<Readonly<Record<string, number>>> {
@@ -161,7 +140,6 @@ export function requiredVaultHandle(raw: string): VaultHandle {
   return handle.value;
 }
 
-/** Input: the ChatGPT sign-in that the Organisation's owner finished. */
 export async function signInToChatGpt(owner: PurgeOwner): Promise<void> {
   const now = Date.now();
   const scope = await requireOrganisationExecutionScope(
@@ -193,7 +171,6 @@ export async function signInToChatGpt(owner: PurgeOwner): Promise<void> {
     .run();
 }
 
-/** The owner's Portal session cookies, for a read. */
 export function readHeaders(owner: PurgeOwner): Record<string, string> {
   const { token, csrfToken } = owner.client.session;
   return {
@@ -201,7 +178,6 @@ export function readHeaders(owner: PurgeOwner): Record<string, string> {
   };
 }
 
-/** The configuration version of the Organisation's onboarding. */
 export async function configurationVersion(
   organisationId: OrganisationId,
 ): Promise<number> {

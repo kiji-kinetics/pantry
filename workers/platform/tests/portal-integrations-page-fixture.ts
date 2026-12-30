@@ -1,4 +1,3 @@
-// The portal owns its browser-only React runtime; the platform test harness renders it through the app-local package.
 // @ts-expect-error React runtime declarations are scoped to apps/portal.
 import React from "../../../apps/portal/node_modules/react";
 // @ts-expect-error React DOM runtime declarations are scoped to apps/portal.
@@ -12,7 +11,6 @@ import {
 
 const noOp = async (): Promise<void> => {};
 
-/** Every page action resolves at once; a render test never calls one. */
 export const PORTAL_ACTIONS = new Proxy({}, { get: () => noOp });
 
 export const INTEGRATIONS_PAGE_PROPS = {
@@ -56,7 +54,6 @@ export const INTEGRATIONS_PAGE_PROPS = {
   feedback: null,
 };
 
-/** Renders the Integrations page with the base props and the given changes. */
 export function renderIntegrationsPage(
   overrides: Record<string, unknown>,
 ): string {
@@ -68,7 +65,6 @@ export function renderIntegrationsPage(
   );
 }
 
-/** Renders a portal element inside the Integrations route. */
 export function renderPortalMarkup(element: React.ReactNode): string {
   return renderStaticMarkup(
     React.createElement(

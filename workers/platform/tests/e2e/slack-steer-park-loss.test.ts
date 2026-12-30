@@ -22,21 +22,6 @@ import {
   userMessageContaining,
 } from "./slack-journey-support";
 
-/**
- * A reply that steered a turn is read one time, though the Connector's
- * process ended between the steer and its record (Refactor 15, refactor 9).
- *
- * A person asks for a supplier check, and replies in the thread while the
- * turn's first model request runs. The Connector offers the reply to the
- * running turn. The Session admits the reply, and the Connector's call ends
- * at once after the Session's answer, as a process loss there would end it
- * (a fault key in the Connector's storage). The turn's next model request
- * holds the reply. The thread gets one answer that follows the reply, the
- * reply settles as part of that turn, and the model reads the reply one
- * time. The old Connector wrote its record of the steer only after the
- * Session answered, so the reply stayed in the queue and ran as a turn of
- * its own: the model read it two times and the thread got a second answer.
- */
 it(
   "reads a steered reply once when the Connector's call ends between the steer and its record",
   steerParkLossJourney,
@@ -50,7 +35,6 @@ const REPLY_TEXT = "Only the flour supplier, please.";
 const ANSWER = "The flour supplier delivers on Friday.";
 const SECOND_ANSWER = "Noted: only the flour supplier.";
 
-/** The first model request waits while it is `held`. */
 type Journey = {
   readonly requests: Record<string, unknown>[];
   model: "waiting" | "held" | "released";
@@ -80,7 +64,6 @@ async function steerParkLossJourney(test: TestContext): Promise<void> {
   const connector = await actorOf("connector", fixture.connectorId);
   const session = await actorOf("session", null);
 
-  // The Connector's call ends right after the Session takes the reply.
   await runInDurableObject(connector, loseNextSteerAnswer);
   await sendSlack(REPLY_EVENT, REPLY_TS, REPLY_TEXT);
   await expect
@@ -92,7 +75,6 @@ async function steerParkLossJourney(test: TestContext): Promise<void> {
     .poll(() => runInDurableObject(connector, faultUsed), { timeout: 15_000 })
     .toBe(true);
 
-  // The turn reads the reply after the tool, and the queue goes on.
   journey.model = "released";
   await expect
     .poll(() => runInDurableObject(connector, readReceipts), {
@@ -101,10 +83,8 @@ async function steerParkLossJourney(test: TestContext): Promise<void> {
     })
     .toEqual({ [ROOT_EVENT]: "completed", [REPLY_EVENT]: "completed" });
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(1);
-  // A turn of the reply's own would ask the model again within this time.
   await scheduler.wait(3_000);
 
-  // The model read the reply one time, in the steered turn.
   expect(journey.requests).toHaveLength(2);
   const second = messageList(journey.requests[1]);
   expect(

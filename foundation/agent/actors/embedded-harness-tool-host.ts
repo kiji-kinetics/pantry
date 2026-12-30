@@ -60,25 +60,11 @@ export async function createCatalogHarnessToolHost(input: {
   readonly expectedCatalogDigest: string;
   readonly capabilityKeys: readonly string[];
   readonly bakerySurfaceCommands: readonly string[];
-  /** The tools that the turn offers by its origin. */
   readonly turnTools: TurnToolFlags;
-  /** The one list of the agent tools. The Worker gives it to the Session. */
   readonly registry: ToolRegistry;
-  /**
-   * The services of each tool family for this turn, by family name. The
-   * Worker's wiring and the Session's own families give the whole set, and
-   * their types name each service, so a tool that the model sees has a
-   * handler.
-   */
   readonly services: ToolServiceSet;
-  /** Runs the exit checks of an effect tool, with this turn's authority. */
   readonly settleEffect: EffectSettle;
-  /** Writes the action record of each call that is not a read (FND-09). */
   readonly recordAction: AgentActionRecorder;
-  /**
-   * Records a permission request of a Slack thread turn. The host passes only
-   * capabilities that this turn lacks.
-   */
   readonly requestPermission: HarnessPermissionRequestTool;
   readonly claimCapability: HarnessCapabilityClaim;
   readonly authorizeSources: HarnessSourceAuthorization;
@@ -125,10 +111,6 @@ export async function createCatalogHarnessToolHost(input: {
   return authority;
 }
 
-/**
- * A turn asks only for what it lacks. The tool lists only those capabilities,
- * so another name means a call that the catalogue did not offer.
- */
 function requestOnlyMissingCapabilities(
   request: HarnessPermissionRequestTool,
   missing: readonly RequestableCapability[],
@@ -142,11 +124,6 @@ function requestOnlyMissingCapabilities(
   return request(input);
 }
 
-/**
- * One sandbox object for each execution, named by the stable execution
- * identity. Every attempt of an execution reaches the same object, and the
- * scripts of other executions do not share its thread.
- */
 function codeModeSandbox(env: Env): HarnessCodeModeSandbox | null {
   const namespace = env.CODE_MODE_SANDBOX;
   return namespace === undefined
@@ -166,10 +143,6 @@ function codeModeSandboxRemote(
   };
 }
 
-/**
- * A tool host whose calls wait for the argument frames already sent, so that
- * a late frame never shows after its call.
- */
 export function withSettledToolArguments(
   host: HarnessToolHost,
   observer: HarnessToolArgumentObserver,

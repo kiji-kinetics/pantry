@@ -1,7 +1,6 @@
 import type { CommerceSensitivity } from "@kiji-kinetics/commerce-contracts";
 import { exhaustiveList } from "@kiji-kinetics/std";
 
-/** Every commerce sensitivity, from least to most restricted. */
 export const COMMERCE_SENSITIVITIES = exhaustiveList<CommerceSensitivity>()([
   "public",
   "internal",

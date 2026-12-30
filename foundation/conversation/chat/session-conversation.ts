@@ -20,11 +20,6 @@ import {
   type SideCaseProposal,
 } from "./side-cases";
 
-/**
- * The conversation part of a Session turn: the inherited history of a fork
- * or of a cold chat (Plan 112), the side Case, and the flow checks of the
- * conversation. Slack gives the parser of the side Cases of its threads.
- */
 export function sessionConversation(
   slackThread: SessionSideCaseSource,
 ): SessionConversation {
@@ -36,9 +31,6 @@ export function sessionConversation(
         inherited.history,
         authority,
         { kind: "current" },
-        // The earlier turns of a cold chat are the chat itself, which the
-        // person read while it was warm (Plan 112). A fork reads another
-        // chat and needs the Case context read.
         inherited.source === "earlier_turns" ? "earlier_turns" : "grant",
       ),
     admitForkInformationFlow: admitChatForkInformationFlow,
@@ -49,12 +41,6 @@ export function sessionConversation(
   };
 }
 
-/**
- * The side Case that started from this Case's proposal, in a Portal chat or
- * a Slack thread (Plan 74). Each turn of the side Case admits it before
- * inference, so each turn makes this one read for both kinds. Slack gives
- * the parser of its own proposals.
- */
 async function readSideCase(
   placement: OrganisationExecutionScope,
   caseId: string,
@@ -77,7 +63,6 @@ async function readSideCase(
   }
 }
 
-/** A side Case of a Portal chat. Only the person who asked may use it. */
 function portalChatSideCase(proposal: SideCaseProposal): SessionSideCase {
   return {
     instruction: SIDE_CASE_HARNESS_INSTRUCTION,

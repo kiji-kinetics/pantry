@@ -30,35 +30,13 @@ import {
 import { useShopTodaySales, waitForDay } from "./shop-today-read";
 import { TODAY_MESSAGES } from "./today-messages";
 
-/**
- * The sales of the Today page, from the sales timeline: what the shop sold
- * for each half hour. A sale is an order that is not cancelled, at the time
- * the buyer placed it. The day is the shop's: it starts at midnight in the
- * zone of the shop hours, as the day close counts it, and each time and
- * weekday is on that clock.
- *
- * `TodaySales` is the "Sales today" card: the sales of the day as they add
- * up, against the same weekday last week, and where the day ends at the pace
- * of now.
- *
- * `TodayBusyHours` is the "Busy hours" card: how many orders each hour of
- * each weekday has, on average over the four weeks before today.
- *
- * `TodaySalesRead` reads the timeline for both: today again each five minutes
- * while the page is on screen, and the four weeks before one time, when the
- * read of today has settled the shop's day. A closed page reads nothing.
- */
-
 const REFRESH_MS = 5 * 60_000;
-/** The weeks before today that the busy hours count. */
 const WEEKS = 4;
 
 type Read = ReturnType<typeof useLatestRead<SalesTimeline>>["read"];
 
 type SalesRead = Readonly<{
-  /** The shop's day of the page. */
   clock: ShopClock;
-  /** True when `clock` is the shop's, or no answer can name it. */
   settled: boolean;
   today: Read;
   before: Read;
@@ -73,7 +51,6 @@ function useSalesRead(): SalesRead {
   return read;
 }
 
-/** Reads the sales timeline for the sales blocks of Today below it. */
 export function TodaySalesRead(
   props: Readonly<{ organisationId: string; children: React.ReactNode }>,
 ): React.ReactNode {
@@ -108,17 +85,11 @@ export function TodaySalesRead(
   );
 }
 
-/**
- * The shop's day for a block of Today that reads its own records (the product
- * mix, the payouts): the clock of `TodaySalesRead` once it knows the shop's
- * zone, null before.
- */
 export function useTodayShopClock(): ShopClock | null {
   const read = useSalesRead();
   return read.settled ? read.clock : null;
 }
 
-/** The zone option of `Intl` for a clock: none for the browser's. */
 function zoneOf(clock: ShopClock): { timeZone?: string } {
   return clock.timeZone === null ? {} : { timeZone: clock.timeZone };
 }
@@ -138,10 +109,6 @@ function signedPercent(share: number): string {
 
 const HOUR_MS = 60 * 60_000;
 
-/**
- * The time axis of a day with no sale: from 7:00 to 21:00 on the shop's
- * clock, with a tick each two hours from 8:00.
- */
 function quietDay(clock: ShopClock): Readonly<{
   start: number;
   end: number;
@@ -154,20 +121,16 @@ function quietDay(clock: ShopClock): Readonly<{
   return { start, end, ticks };
 }
 
-/** The sales of the day for the card and for the tile, from one read. */
 type DayRead =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed" }>
   | Readonly<{
       kind: "ready";
-      /** Null for a day with no sale today or last week. */
       day: SalesDay | null;
       clock: ShopClock;
-      /** The weekday of the day: "Tuesday" and "Tue". */
       weekday: string;
       weekdayShort: string;
       truncated: boolean;
-      /** When the answer came, once it is old; else null. */
       oldSince: number | null;
     }>;
 
@@ -194,10 +157,6 @@ function useSalesDay(): DayRead {
   };
 }
 
-/**
- * The Sales tile of the strip: the sales of the day so far as one figure,
- * above the line of the day against the same weekday last week.
- */
 export function TodaySalesTile(
   props: Readonly<{ salesHref: string }>,
 ): React.ReactNode {
@@ -232,12 +191,9 @@ export function TodaySalesTile(
     <GlanceTile
       title={text.title}
       to={props.salesHref}
-      // A long amount takes its short form, so that it stays in the tile.
       value={
         full.length > 8 ? formatMoneyMinorCompact(pace.total, currency) : full
       }
-      // The tile has room for one fact: the pace against last week, else
-      // the orders. The card below says both.
       note={
         pace.against === null
           ? text.orders(day.orders)
@@ -269,8 +225,6 @@ export function TodaySales(): React.ReactNode {
   if (read.kind === "failed")
     return <ChartCard title={text.title} line={text.failed} wide />;
   const { day, clock, weekday } = read;
-  // A day with no sale keeps the shape of the chart: the hours of a day and
-  // a flat line up to now.
   if (day === null) {
     const quiet = quietDay(clock);
     const now = Math.min(Date.now(), quiet.end);
@@ -359,11 +313,9 @@ export function TodaySales(): React.ReactNode {
   );
 }
 
-/** Monday is the first row. */
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
 function weekdayName(weekday: number, width: "short" | "long"): string {
-  // The fifth of January 2025 is a Sunday.
   return new Intl.DateTimeFormat(portalLocale(), { weekday: width }).format(
     new Date(2025, 0, 5 + weekday),
   );
@@ -383,7 +335,6 @@ export function TodayBusyHours(): React.ReactNode {
     return <ChartCard title={text.title} line={messages.loading} />;
   if (before.kind === "failed")
     return <ChartCard title={text.title} line={messages.sales.failed} />;
-  // The orders of each weekday and hour of the shop, added over the weeks.
   const orders = new Map<number, number>();
   let firstHour = 24;
   let lastHour = -1;
@@ -397,7 +348,6 @@ export function TodayBusyHours(): React.ReactNode {
     firstHour = Math.min(firstHour, hour);
     lastHour = Math.max(lastHour, hour);
   }
-  // With no order in the weeks, the grid keeps its shape: the hours of a day.
   const quiet = lastHour < 0;
   if (quiet) {
     firstHour = 8;

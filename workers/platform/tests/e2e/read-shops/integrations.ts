@@ -31,7 +31,6 @@ const HOUR = 3_600_000;
 
 const base = `/v1/control/organisations/${ORGANISATION_ID}`;
 
-/** More channels than one page of the account shows, and a low effort. */
 export async function openSlackWorkspace(
   slack: Awaited<ReturnType<typeof installSlackActorFixture>>,
   owner: Member,
@@ -73,7 +72,6 @@ export async function openSlackWorkspace(
   expect(effort.status).toBe(200);
 }
 
-/** The owner connected ChatGPT. Another sign-in was started and forgotten. */
 export async function connectChatGpt() {
   const chatgpt = new FakeChatGpt();
   chatgpt.install();
@@ -95,7 +93,6 @@ export async function connectChatGpt() {
   return { signIn };
 }
 
-/** The owner saves a login, the admin changes its password, one is gone. */
 export async function fillVault({
   organisationId,
   author: owner,

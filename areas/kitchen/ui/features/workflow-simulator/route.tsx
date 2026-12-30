@@ -167,10 +167,6 @@ type Props = {
 type ViewProps = Props &
   Readonly<{ language: Language; first: Variant<FirstShift, "ready"> }>;
 
-/**
- * The Simulator is a tree of classes that read the Portal's language as they
- * render. A new language renders the tree again; its scene labels follow.
- */
 export default function WorkflowSimulatorRoute(props: Props): React.ReactNode {
   const language = useLanguage();
   const first = useFirstShift(
@@ -190,7 +186,6 @@ function commitPlaybackAction(
   return result.kind === "applied" ? result.state : null;
 }
 
-// The rehearsal opens only while the same recording is still open.
 function rehearsedRecording(
   recording: PhysicsReplay,
   prepared: PreparedWorkcell,
@@ -202,8 +197,6 @@ function rehearsedRecording(
     : state;
 }
 
-/** Asks the browser to confirm a reload or a close while a run holds the page. */
-/** The actions that put another run in the place of the production run. */
 function replacesProductionRun(action: BakeryWorkspaceAction): boolean {
   return (
     action.kind === "productionPrepared" ||
@@ -219,7 +212,6 @@ function replacesProductionRun(action: BakeryWorkspaceAction): boolean {
   );
 }
 
-/** The run data of the open production; a new object is another run. */
 function productionData(state: State): ProductionData | null {
   return state.workspace.kind === "production"
     ? state.workspace.production.data
@@ -242,7 +234,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   state: State;
   private readonly host = React.createRef<HTMLDivElement>();
   private readonly shell = React.createRef<WorkflowSimulatorShell>();
-  /** The Inspector's place for the floor plan's selection and fit details. */
   private readonly layoutDetails = React.createRef<HTMLDivElement>();
   private readonly form = React.createRef<HTMLFormElement>();
   private readonly sceneController = new SceneController();
@@ -407,7 +398,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       previousState.workspace.surfaceEpoch !== this.state.workspace.surfaceEpoch
     )
       notifySurfaceListeners();
-    // A recipe view has no agent surface: the surface leaves with it.
     if (recipeViewOpen(previousState) !== recipeViewOpen(this.state))
       this.registerSurface();
   }
@@ -455,10 +445,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     document.removeEventListener("visibilitychange", this.visibility);
     document.removeEventListener("keydown", this.shortcut);
   }
-  /**
-   * Runs the shift again on the open floor plan. Settles when the state has
-   * the new run, with the engine's failure text or null.
-   */
   private recalculateLiveSpatialSchedule(): Promise<string | null> {
     if (!this.mounted || this.deferSpatialRecalc) return Promise.resolve(null);
     const activePlan = floorPlanWorkspace.getActivePlan();
@@ -484,10 +470,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       )
       .then(() => failure);
   }
-  /**
-   * Asks the engine for floor runs. The jobs of the page run one after the
-   * other; `start` reads the state that the job before it left.
-   */
   private floorJob<Value>(
     start: () => Promise<Result<Value, FloorRunError>>,
     receive: (value: Value) => void | Promise<void>,
@@ -502,7 +484,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       }),
     );
   }
-  /** Gives an update to the state; settles when the state has it. */
   private applied(update: (state: State) => State): Promise<void> {
     return new Promise((resolve) => {
       this.setState(update, resolve);
@@ -514,7 +495,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       scaled === null ? undefined : this.applied(scaled),
     );
   }
-  /** The shift at the capacity of the customer rush; null if it has it. */
   private async rushScaledShift(): Promise<
     Result<((state: State) => State) | null, FloorRunError>
   > {
@@ -606,7 +586,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private surfaceSessionId(): string {
     return this.state.workspace.surfaceSessionId;
   }
-  /** The page parts that the agent executor reads and changes. */
   private executorHost(): SurfaceExecutorHost {
     return {
       state: () => this.state,
@@ -700,7 +679,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
         return assertNever(change, "Unexpected simulation state");
     }
   }
-  /** The overview's own hide button vanishes with it; focus its toggle. */
   private minimapHidden(): void {
     this.persistViewPreferences();
     const active = document.activeElement;
@@ -784,7 +762,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     trigger?.focus();
   }
   private dockKeyDown(event: React.KeyboardEvent): void {
-    // Escape in a drawer of the panel closes the drawer, not the panel.
     if (
       event.key === "Escape" &&
       !event.defaultPrevented &&
@@ -1025,10 +1002,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       },
     );
   }
-  /**
-   * Shows a new shift and records the step. The undo entry keeps the inputs
-   * of the runs, not the runs: an undo or a redo asks the engine again.
-   */
   private async showShift(
     label: string,
     action: Variant<
@@ -1201,10 +1174,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       applySimulatorExperimentAction.bind(null, { kind: "surfaceEditUndone" }),
     );
   }
-  /**
-   * Leaving loses the assumptions that did not run, and stops a run in the
-   * browser with the steps that it has not committed.
-   */
   private leaveLoses(): boolean {
     return (
       this.state.scenario.assumptionDraft.size > 0 ||
@@ -1268,10 +1237,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private visibility(): void {
     if (document.hidden) this.playback.pause();
   }
-  /**
-   * The run whose events step the coarse playback time. A recording has no
-   * run events, so its clock reaches React state at play and pause only.
-   */
   private playingRun(): Run | null {
     const workspace = this.state.workspace;
     if (workspace.kind === "production") {
@@ -1280,7 +1245,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     }
     return this.state.replay.kind === "workflow" ? activeRun(this.state) : null;
   }
-  /** The bakery scene follows the live time of the shift replay. */
   private followTime(): void {
     if (this.state.replay.kind === "workflow")
       this.sceneController.update(this.sceneFrame());
@@ -1311,7 +1275,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private closeRecording(): void {
     this.page({ kind: "recordingClosed" });
   }
-  /** Opens or closes a view of the page: one action each (F16). */
   private page(action: SimulatorPageAction): void {
     this.stopFrame();
     if (action.kind !== "recipeReleased") {
@@ -1321,14 +1284,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.setState(applySimulatorPageAction.bind(null, action));
   }
   private workspace(action: BakeryWorkspaceAction): void {
-    // Refactor 18, step 6: the reducer ends an activity and applies its
-    // result in one update, only while the token is the session's activity.
-    // An activity can start after an await, so `this.state` may not show it
-    // yet; only the reducer sees every queued update.
     if (action.kind === "productionActivitySettled" && action.then !== null) {
       const then = action.then;
       if (then.kind === "acceptRecording") {
-        // The acceptance checks its candidate and its epoch itself.
         this.setState(
           applyBakeryWorkspaceAction.bind(null, { ...action, then: null }),
         );
@@ -1346,12 +1304,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.workspaceEffects(action);
     this.applyWorkspace(action, action);
   }
-  /**
-   * Applies a workspace action; `result` is the action that changes the
-   * session. The reducer decides: it refuses a preview or a replacement
-   * during a browser run, and the result of an activity with an old token.
-   * So the browser run stops only after the reducer replaced the production.
-   */
   private applyWorkspace(
     action: BakeryWorkspaceAction,
     result: BakeryWorkspaceAction,
@@ -1372,7 +1324,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       },
     );
   }
-  /** What the page does before the reducer for a workspace action. */
   private workspaceEffects(action: BakeryWorkspaceAction): void {
     if (
       action.kind === "openRehearsal" ||
@@ -1476,9 +1427,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     );
   }
 
-  // Opening, applying or failing a production run replaces the one a browser
-  // run was executing. Its late results are rejected by the commit check.
-  // `applyWorkspace` calls this after the reducer made the replacement.
   private productionRunReplaced(): void {
     const running = this.browserProduction.running;
     if (running) {
@@ -1518,7 +1466,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       },
     );
   }
-  /** True while this run may change the production run: not after Stop. */
   private runCommits(runId: number, operationId: string | null): boolean {
     const job = this.browserProduction.job;
     return (
@@ -1610,7 +1557,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private browserRunFinished(message: string): void {
     if (this.mounted) this.setState({ workcellNotice: message });
   }
-  // The page shows the job of its runner; nothing else writes `browserJob`.
   private runJobChanged(job: RunJob): void {
     if (this.mounted) this.setState({ browserJob: job });
   }
@@ -1619,8 +1565,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       simulationRejected("simulation_failed", message),
     );
   }
-  // Stops the page's browser production run. The job of another view, such
-  // as the robot comparison, belongs to that view (Refactor 18, step 5A).
   private stopBrowserPhysics(): void {
     const wasRunning = this.browserProduction.running;
     this.browserProduction.stop();
@@ -1712,10 +1656,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       applyPersonalScenePreferences.bind(null, scene.labels, scene.minimap),
     );
   }
-  /** H hides the interface, L cycles label detail, and Cmd/Ctrl+Z / Cmd/Ctrl+Shift+Z / Cmd/Ctrl+Y undo and redo simulator edits. */
   private shortcut(event: KeyboardEvent): void {
-    // The Simulator stays mounted while another Portal page shows; its keys
-    // must not undo or change a page that the person does not see.
     if (this.host.current?.checkVisibility() !== true) return;
     if (
       !event.defaultPrevented &&

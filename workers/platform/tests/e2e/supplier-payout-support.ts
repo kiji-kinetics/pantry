@@ -6,7 +6,6 @@ export const SUPPLIER_ID = "supplier_flour_mill";
 export const PAYOUT_ID = "supplier_payout_flour";
 export const AMOUNT_MINOR = 186000;
 
-/** A flour payout whose outcome Pantry does not know, so it is outstanding. */
 export async function seedOutstandingPayout(
   organisationId: OrganisationId,
   merchantId: string,

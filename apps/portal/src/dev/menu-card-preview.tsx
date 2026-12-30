@@ -6,9 +6,6 @@ import { MenuPriceChangeDetails } from "@kiji-kinetics/area-commerce/ui/features
 import { ScaledBoard } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
 import "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view.css";
 
-// The owner's approval card for a menu publication, with sample facts, so a
-// browser journey can see it without a step-up sign-in. The server's record
-// for this card runs in tests/e2e/pi-cafe-menu-publication.test.ts.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Menu card preview is development-only.");
@@ -64,9 +61,6 @@ createRoot(root).render(
         }}
       />
     </section>
-    {/* Plan 40B phase 4: a deal's card, and the board that shows the deal
-        after the approval. tests/e2e/pi-menu-board-price.test.ts runs the
-        server's record and the screen's facts. */}
     <section
       className="portal-band commerce-action-status"
       data-preview="menu-price"

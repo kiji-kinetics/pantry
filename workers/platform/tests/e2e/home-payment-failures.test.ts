@@ -1,8 +1,3 @@
-// Plan 98 Slice 3, item 6: the Home page counts the payments that failed
-// today. A declined Kiji Checkout payment places no order and makes no
-// payment record, so the count must come from the declined attempts that the
-// Payments page reads. Staff see the count; a viewer, who may not read
-// payments, sees no payment row and no "could not be checked" row.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
@@ -65,10 +60,8 @@ it(
     );
     await publishCafeMenu(merchantId);
 
-    // Before any sale, Home shows no failed payment.
     expect(await paymentFailures(organisationId, owner.session)).toBe(0);
 
-    // A buyer's card is declined, and another buyer pays.
     const declined = await declineCafeOrder(merchantId);
     await placeCafeOrder(merchantId, ["item_cookie"]);
     await runScheduledCommerceOutboxReconciliation(env, Date.now());
@@ -97,8 +90,6 @@ it(
       count: 1,
     });
     expect(staffCounts).toContainEqual({ name: "payment_failures", count: 1 });
-    // A viewer may not read payments: no payment row, and the shipment count
-    // still reads.
     expect(viewerCounts).toEqual([{ name: "delayed_shipments", count: 0 }]);
   },
 );
@@ -114,7 +105,6 @@ async function paymentFailures(
   return counts.find((count) => count.name === "payment_failures")?.count;
 }
 
-/** The Portal's own fetch: a relative path, with the person's cookie. */
 function portalFetch(session: IssuedControlSession): CommerceGraphFetch {
   return async (input, init) => {
     const headers = new Headers(init?.headers);

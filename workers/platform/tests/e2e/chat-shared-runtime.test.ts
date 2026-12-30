@@ -119,8 +119,6 @@ type Provider = {
 };
 
 async function sharedRuntimeJourney(context: TestContext): Promise<void> {
-  // The Slack fixture makes the one account attach of the Organisation; it
-  // admits the four people of this journey before they get their roles.
   const people = [
     await person("Owner"),
     await person("Editor"),
@@ -181,7 +179,6 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     ),
     0,
   );
-  // Retained canonical roots keep their original Actor address after an ID cutover.
   await fixtureDatabase().prepare(
     "UPDATE portal_conversation SET state_json = json_set(state_json, '$.actorIdentity', ?) WHERE organisation_id = ? AND conversation_id = ?",
   )
@@ -481,7 +478,6 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       reply: `Accepted shared response ${provider.calls}.`,
     },
   });
-  // A member who may not open the chat gets the answer of a missing Case.
   const firstSharedNode = sharedExecution.full.nodes[0];
   if (firstSharedNode === undefined) throw new Error("Empty execution");
   const hiddenExecution = await verifyExecutionHidden(
@@ -490,8 +486,6 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     sharedCase.case_id,
     firstSharedNode.nodeId,
   );
-  // The owner's private chat is the owner's alone, also for a member of the
-  // shared Project.
   const privateCase = await fixtureDatabase().prepare(
     "SELECT case_id FROM portal_conversation WHERE organisation_id = ? AND conversation_id = ?",
   )
@@ -517,7 +511,6 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     privateCase.case_id,
     privateNode.nodeId,
   );
-  // Each person's list holds the chats that person can open.
   const listed = {
     owner: await listExecutionCases(ORGANISATION_ID, owner.session),
     editor: await listExecutionCases(ORGANISATION_ID, editor.session),
@@ -543,8 +536,6 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
   });
   if (!actor.ok) throw new Error(actor.error.code);
   await evictDurableObject(actor.value);
-  // The projection is rebuilt from the records: after the Session's
-  // instance and then the Case's instance are replaced, it is the same.
   expect(
     await readCaseExecution(
       ORGANISATION_ID,
@@ -863,7 +854,6 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
     operationId: crypto.randomUUID(),
     expectedRevision: finalRoot.revision,
   };
-  // Fail D1 publication after the fork's Actor and R2 history have been erased.
   await fixtureDatabase().prepare(
     `CREATE TRIGGER interrupt_fork_deletion BEFORE DELETE ON portal_conversation
     WHEN OLD.conversation_id = '${forkId}'
@@ -916,8 +906,6 @@ async function sharedRuntimeJourney(context: TestContext): Promise<void> {
       forkId,
     ),
   ).toBeNull();
-  // The erased fork Session is retired before the interrupted publication,
-  // so no route wakes it again (Plan 112).
   expect(await sessionLifecycle(forkSessionId.value)).toBe("retired");
   await fixtureDatabase().exec("DROP TRIGGER interrupt_fork_deletion");
   const rootCleanupRelocation = await cleanupRelocationRace(
@@ -1451,7 +1439,6 @@ async function startErasureBeforeRestoreBatch<T>(
 
 async function connectArchivePeer(owner: Member) {
   const now = Date.now();
-  // The peer onboards in the Portal, then installs Slack.
   const { organisationId: peerOrganisationId } =
     await onboardFixtureOrganisation("Archive peer");
   await createOrganisationInstall(organisationDatabase(peerOrganisationId), env.DB, {
@@ -1721,7 +1708,6 @@ async function cleanupRelocationRace(
   objectKeys: readonly string[],
   outcome: CleanupR2Pause["outcome"],
 ) {
-  // Test helpers require a stub owned by the runner's I/O context.
   actor = env.SESSION.get(actor.id);
   const scope = await requireOrganisationExecutionScope(env, ORGANISATION_ID);
   const control: CleanupR2Pause = {

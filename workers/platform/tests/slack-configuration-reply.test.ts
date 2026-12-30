@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { describe, expect, it } from "vitest";
@@ -46,7 +45,6 @@ describe("Slack configuration replies", () => {
         kind: "not_a_configuration_reply",
       });
     }
-    // Nothing was applied by any of them.
     expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
   });
 
@@ -69,8 +67,6 @@ describe("Slack configuration replies", () => {
     const words = await acceptWords(db);
     expect((await resolve(db, words)).kind).toBe("applied");
 
-    // An operator whose answer was lost repeats it. Telling them the change
-    // was already made beats silence, and must not apply it a second time.
     const again = await resolve(db, words);
     expect(again.kind).toBe("applied");
     if (again.kind !== "applied") return;
@@ -82,8 +78,6 @@ describe("Slack configuration replies", () => {
     const db = createDatabase();
     await stageDraft(db);
     const words = await acceptWords(db);
-    // An interruption between claiming the draft and applying it leaves the
-    // operator having confirmed a change that never happened.
     await db
       .prepare(
         `UPDATE operator_configuration_draft SET state = 'confirmed', decided_at = ?
@@ -146,7 +140,6 @@ describe("Slack configuration replies", () => {
     const outcome = await resolve(db, "Cancel");
     expect(outcome.kind).toBe("cancelled");
     expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
-    // With nothing pending, later messages go back to the agent.
     expect(await resolve(db, "Create area ABC123")).toEqual({
       kind: "not_a_configuration_reply",
     });
@@ -158,8 +151,6 @@ describe("Slack configuration replies", () => {
     expect(await resolve(db, "Publish instructions")).toEqual({
       kind: "not_a_configuration_reply",
     });
-    // The right action with some other preview's code is a confirmation of
-    // something else, not chat, and must not silently apply this one.
     expect((await resolve(db, "Create area ABC123")).kind).toBe("refused");
     expect((await readAgentOperations(db, ORGANISATION)).areas).toEqual([]);
   });
@@ -172,7 +163,6 @@ describe("Slack configuration replies", () => {
   });
 });
 
-/** The words a preview tells the operator to reply with. */
 async function acceptWords(db: SingleDatabase): Promise<string> {
   const draft = await readPendingOperatorDraft({
     db,

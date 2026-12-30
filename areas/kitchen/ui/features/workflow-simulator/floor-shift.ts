@@ -1,6 +1,3 @@
-// The floor shift of the Simulator as a job. The page keeps the inputs of a
-// shift and asks the engine for its runs; the reducer receives the runs. An
-// undo entry keeps `FloorInputs`, not a run.
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
   sampleSettings,
@@ -36,7 +33,6 @@ export { floorRunErrorText, type FloorRunError };
 export type FloorShiftResult<Shift extends SimulatorShift = SimulatorShift> =
   Result<Shift, FloorRunError>;
 
-/** The normal run and the outage run of one set of inputs. */
 export async function sampleShift(
   settings: Settings,
   layout: ScheduleSpatialLayout | null,
@@ -63,10 +59,6 @@ export async function procedureShift(
   return ok({ kind: "procedure", normal: normal.value, outage: outage.value });
 }
 
-/**
- * The first state of the Simulator with the sample shift, as the engine runs
- * it. A harness that needs a state with no page calls this.
- */
 export async function sampleSimulatorState(
   dock: SimulatorDock,
   preferences?: SimulatorViewPreferences,
@@ -77,14 +69,12 @@ export async function sampleSimulatorState(
   return initialSimulatorState(dock, shift.value, preferences, layout);
 }
 
-/** The settings that a shift ran with. */
 export function shiftSettings(shift: SimulatorShift): Settings {
   return shift.kind === "sample"
     ? shift.normal.settings
     : shift.normal.source.settings;
 }
 
-/** Run a shift again on `layout`, with new settings when they are given. */
 export function rerunShift(
   shift: SimulatorShift,
   layout: ScheduleSpatialLayout | null,
@@ -99,7 +89,6 @@ export function rerunShift(
   );
 }
 
-/** The inputs of a shift: its two runs, and its procedure if it has one. */
 export type ShiftInputs = Readonly<{
   procedure: CompiledProcedure | null;
   normal: FinancierRunInput;
@@ -120,7 +109,6 @@ export function shiftInputs(shift: SimulatorShift): ShiftInputs {
       };
 }
 
-/** Runs kept shift inputs again, for a redo. */
 export async function rerunShiftInputs(
   inputs: ShiftInputs,
 ): Promise<FloorShiftResult> {
@@ -142,10 +130,6 @@ export async function rerunShiftInputs(
   );
 }
 
-/**
- * The inputs of the runs that the page shows: the shift, the pinned
- * comparison run, the variant and the floor layout. An undo entry keeps this.
- */
 export type FloorInputs = Readonly<{
   shift: ShiftInputs;
   baseline: FinancierRunInput;
@@ -162,7 +146,6 @@ export function floorInputs(run: RunSourceState): FloorInputs {
   };
 }
 
-/** Runs kept inputs again, for an undo. */
 export async function runFloorInputs(
   inputs: FloorInputs,
 ): Promise<Result<RunSourceState, FloorRunError>> {
@@ -180,7 +163,6 @@ export async function runFloorInputs(
   });
 }
 
-/** One run of `settings`, for a preview that changes no state. */
 export async function previewRun(
   settings: Settings,
   variant: ScheduleVariant,
@@ -190,16 +172,10 @@ export async function previewRun(
   return run.ok ? run : err(floorRunErrorText(run.error));
 }
 
-/**
- * Runs the floor jobs of a page one after the other. A walk change, a rush
- * change, Run and an undo can each ask for a shift. Each job reads the state
- * that the job before it left, so no answer replaces a newer one.
- */
 export class FloorJobs {
   private last: Promise<void> = Promise.resolve();
   private open = true;
 
-  /** Ends every job; a result that arrives later is dropped. */
   close(): void {
     this.open = false;
   }
@@ -208,10 +184,6 @@ export class FloorJobs {
     this.open = true;
   }
 
-  /**
-   * `start` reads the inputs and asks the engine. `receive` gives the result
-   * to the state and settles when the state has it.
-   */
   run<Value>(
     start: () => Promise<Result<Value, FloorRunError>>,
     receive: (value: Value) => void | Promise<void>,
@@ -219,7 +191,6 @@ export class FloorJobs {
   ): Promise<void> {
     this.last = this.last.then(async () => {
       if (!this.open) return;
-      // A job that throws must not stop the jobs after it.
       try {
         const result = await start();
         if (!this.open) return;

@@ -1,21 +1,11 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The sentences of a device's activity that the server words: one sentence
- * for each event of a gateway or a device. The server sends the English
- * sentence (`DEVICE_TEXTS.text`), and the device drawer shows the sentence of
- * its person's language (`DEVICE_TEXTS.in`). A name, a reason, a task label
- * and the device's own words are data and stay as they are.
- */
 export const DEVICE_TEXTS = defineServerTexts({
-  // Who made a change: a value of the sentences below. A Latin name takes a
-  // space before the Japanese that follows it.
   "a person": "担当者",
   "an agent": "エージェント",
   "the gateway": "ゲートウェイ",
   "Kiji Pantry": "Kiji Pantry ",
 
-  // Enrollment and access.
   "Enrollment started by {who}.": "{who}が登録を開始しました。",
   "The gateway enrolled with its one-time code.":
     "ゲートウェイが1回限りのコードで登録しました。",
@@ -34,7 +24,6 @@ export const DEVICE_TEXTS = defineServerTexts({
   "The gateway reported the limits of its own file.":
     "ゲートウェイが自身のファイルのしきい値を報告しました。",
 
-  // Work.
   "Pause requested by {who}. New work stopped.":
     "{who}が一時停止を依頼しました。新しい作業は停止しています。",
   "Resumed by {who}.": "{who}が再開しました。",
@@ -43,14 +32,12 @@ export const DEVICE_TEXTS = defineServerTexts({
   "The gateway refused the request.": "ゲートウェイが依頼を拒否しました。",
   "Task reserved: {label}.": "タスクを予約しました：{label}。",
 
-  // Camera snapshots.
   "A fault at this station asked for a snapshot.":
     "この持ち場の故障により、スナップショットを依頼しました。",
   "Snapshot requested by {who}.": "{who}がスナップショットを依頼しました。",
   "The camera sent a snapshot. It is deleted after seven days.":
     "カメラがスナップショットを送りました。7日後に削除されます。",
 
-  // Connection and health.
   "The gateway connected.": "ゲートウェイが接続しました。",
   "The gateway went quiet.": "ゲートウェイの応答がなくなりました。",
   "The gateway went offline.": "ゲートウェイがオフラインになりました。",

@@ -183,7 +183,6 @@ function rulesText(): RulesText {
   return RULES_TEXT[portalLanguage()];
 }
 
-/** The words of one kind of rule in the editor. */
 function ruleCopy(
   kind: MailRule["kind"],
 ): Readonly<{ title: string; question: string; remove: string }> {
@@ -275,14 +274,11 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
     this.props.onChange(processing);
   };
   private load = async (notice = ""): Promise<void> => {
-    // Navigation reads wait for the command, which reconciles the latest page.
     if (this.commandRequest !== null) return;
     this.readRequest?.abort();
     if (this.poll !== null) window.clearTimeout(this.poll);
     const request = new AbortController();
     this.readRequest = request;
-    // A read of a view the page already shows stays silent: the poll while
-    // mail waits for classification runs every few seconds.
     if (mailProcessingView(this.state.processing) === null)
       this.changeProcessing({ kind: "loading" });
     try {
@@ -401,7 +397,6 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
     } finally {
       if (this.commandRequest === request) this.commandRequest = null;
     }
-    // A failed response can still follow a committed command. Read; never resend.
     if (!request.signal.aborted) await this.load(reconciliationNotice);
   };
   private reviewedRules = (): readonly MailRule[] | null => {

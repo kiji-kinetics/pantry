@@ -10,13 +10,6 @@ import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/sc
 import { type HumanResource } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { stationName } from "./shift-words";
 
-/*
- * The names of the floor plan's appliances, the kitchen zones and the staff
- * roles in the Portal's language (Plan 101). The model names them in English,
- * and the English stays its own: these functions give the model's name on an
- * English page and the Japanese name below on a Japanese page. A station of
- * the shift takes its name from `stationName` of `shift-words.ts`.
- */
 type Role = HumanResource["role"];
 
 const JAPANESE = {
@@ -74,7 +67,6 @@ function isStationId(id: ApplianceId): id is StationId & ApplianceId {
   return STATION_IDS.has(id);
 }
 
-/** The name of an appliance of the floor plan, such as "Cooling rack". */
 export function applianceName(
   id: ApplianceId,
   planId: BakeryFloorPlanId,
@@ -95,12 +87,10 @@ export function applianceName(
     : applianceFootprint(planId, id).label;
 }
 
-/** The name of the kitchen zone of a station. */
 export function stationZoneName(id: StationId): string {
   return portalLanguage() === "ja" ? JAPANESE.zone[id] : stationZoneLabel(id);
 }
 
-/** The full title of a worker's staff role. */
 export function staffRoleTitle(
   resource: Pick<HumanResource, "role" | "roleTitle">,
 ): string {
@@ -109,7 +99,6 @@ export function staffRoleTitle(
     : resource.roleTitle;
 }
 
-/** The short name of a worker's staff role, as on a chip. */
 export function staffRoleShort(
   resource: Pick<HumanResource, "role" | "shortRole">,
 ): string {

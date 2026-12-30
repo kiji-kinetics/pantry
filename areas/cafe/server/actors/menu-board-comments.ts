@@ -5,22 +5,11 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { MenuBoardCommentError } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 
-/**
- * Comments pinned to a board's elements (Plan 40B phase 5, slice 6). A
- * thread starts on one element; replies follow it. The Actor stamps the
- * author and the time, so a person cannot write a comment in another
- * person's name. Comments live beside the board, not in its shared
- * document: a release never carries them, and no screen shows them.
- */
-
-/** A board holds at most this many comments, replies included. */
 const MENU_BOARD_COMMENT_LIMIT = 300;
-/** A comment holds at most this many characters. */
 const MENU_BOARD_COMMENT_TEXT_LIMIT = 1000;
 
 export type MenuBoardCommentAuthor = Readonly<{
   kind: "person" | "agent";
-  /** The person, or the person for whom the agent works. */
   userId: UserId;
   name: string;
 }>;
@@ -58,7 +47,6 @@ export function createMenuBoardCommentSchema(sql: SqlStorage): void {
   );
 }
 
-/** A comment text, normalized, or null when it is empty or too long. */
 function menuBoardCommentText(text: string): string | null {
   const normalized = normalizePlainText(text).trim();
   return normalized.length === 0 ||
@@ -67,11 +55,6 @@ function menuBoardCommentText(text: string): string | null {
     : normalized;
 }
 
-/**
- * The board's threads, oldest first, each with its replies. `viewer` marks
- * the comments that the reader wrote, so the Portal offers to delete them.
- * `onBoard` names the elements that the draft still has.
- */
 export function listMenuBoardComments(
   sql: SqlStorage,
   boardId: string,
@@ -96,7 +79,6 @@ export function listMenuBoardComments(
         kind: row.author_kind === "agent" ? ("agent" as const) : ("person" as const),
         name: row.author_name,
       },
-      // An agent writes for a person: that person may delete its comment.
       mine: viewer !== null && row.author_user === viewer,
       createdAt: row.created_at,
     };
@@ -121,17 +103,11 @@ export function listMenuBoardComments(
   return [...threads.values()];
 }
 
-/**
- * Adds a thread on an element, or a reply to a thread. A comment ID that
- * exists already answers that comment's thread, so a repeated request adds
- * one comment.
- */
 export function addMenuBoardComment(
   sql: SqlStorage,
   input: Readonly<{
     boardId: string;
     commentId: string;
-    /** Null for a new thread on `elementId`. */
     threadId: string | null;
     elementId: string | null;
     body: string;
@@ -191,7 +167,6 @@ export function addMenuBoardComment(
     input.author.name,
     input.now,
   );
-  // A reply opens a resolved thread again, as in Figma.
   if (input.threadId !== null)
     sql.exec(
       "UPDATE menu_board_comment SET resolved_at = NULL, resolved_by_name = NULL WHERE board_id = ? AND comment_id = ?",
@@ -201,7 +176,6 @@ export function addMenuBoardComment(
   return { ok: true, value: { threadId, replayed: false } };
 }
 
-/** Resolves a thread, or opens it again. Any editor of the board may. */
 export function resolveMenuBoardComment(
   sql: SqlStorage,
   input: Readonly<{
@@ -221,7 +195,6 @@ export function resolveMenuBoardComment(
     .toArray()[0];
   if (root === undefined)
     return { ok: false, error: { code: "menu_board_comment_missing" } };
-  // A thread that is already in that state keeps its first resolution.
   if ((root.resolved_at !== null) === input.resolved)
     return { ok: true, value: null };
   sql.exec(
@@ -234,10 +207,6 @@ export function resolveMenuBoardComment(
   return { ok: true, value: null };
 }
 
-/**
- * Deletes a person's own comment, or the comment that an agent wrote for
- * that person. A deleted first comment takes its whole thread with it.
- */
 export function deleteMenuBoardComment(
   sql: SqlStorage,
   input: Readonly<{ boardId: string; commentId: string; userId: UserId }>,

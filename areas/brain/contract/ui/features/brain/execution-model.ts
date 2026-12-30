@@ -16,11 +16,6 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { TIMELINE_MESSAGES } from "./timeline-messages";
 
-/*
- * The words of the execution of a Case, for the Activity view and the chat's
- * trace (Plan 101). Each function takes the language of the reader; a caller
- * that passes none gets English.
- */
 export const EXECUTION_MESSAGES = defineMessages({
   en: {
     kind: {
@@ -309,7 +304,6 @@ export const EXECUTION_MESSAGES = defineMessages({
   },
 });
 
-/** A whole projection, as the page holds it after it read every page. */
 export type CaseExecution = Readonly<{
   caseId: string;
   nodes: readonly CaseExecutionNode[];
@@ -324,16 +318,10 @@ export function kindLabel(
   return EXECUTION_MESSAGES[language].kind[kind];
 }
 
-/**
- * Whether the name of a node already says its kind ("Turn", "Attempt 2",
- * "Research assignment", "Tool operation (withheld)"), so that the kind is not
- * written again beside it. Only an open tool operation is named by its tool.
- */
 export function titleNamesKind(node: CaseExecutionNode): boolean {
   return node.access === "withheld" || node.kind !== "tool_operation";
 }
 
-/** The short name of one node. A withheld node has no name of its own. */
 export function nodeTitle(node: CaseExecutionNode, language: Language): string {
   const messages = EXECUTION_MESSAGES[language];
   if (node.access === "withheld")
@@ -362,11 +350,6 @@ export function nodeTitle(node: CaseExecutionNode, language: Language): string {
   }
 }
 
-/**
- * How one node stands, in the page's status vocabulary. An approval wait is
- * shown as waiting for a person, never as work in progress. An unknown
- * provider result is shown as unknown, never as a failure.
- */
 export function nodeStatus(
   node: CaseExecutionNode,
   language: Language,
@@ -495,7 +478,6 @@ export function nodeStatus(
   }
 }
 
-/** The recorded reference an edge stands for, as a sentence part. */
 export function basisLabel(
   basis: CaseExecutionEdgeBasis,
   language: Language,
@@ -510,10 +492,6 @@ export function limitationSentence(
   return EXECUTION_MESSAGES[language].limitation[limitation];
 }
 
-/**
- * What became of Memory for one turn, as one line. A read that did not
- * complete and a turn with no record are never worded as "none".
- */
 export function memorySentence(
   memory: CaseExecutionTurnMemory,
   language: Language,
@@ -590,7 +568,6 @@ export function caseLabel(
   );
 }
 
-/** The facts of an open node, as label and value pairs for its detail. */
 export function nodeFacts(
   node: OpenCaseExecutionNode,
   language: Language,
@@ -690,19 +667,10 @@ export function nodeFacts(
 
 export type PlacedNode = Readonly<{
   node: CaseExecutionNode;
-  /** The column: one more than the deepest node it has an edge from. */
   layer: number;
-  /** The row inside its column. */
   row: number;
 }>;
 
-/**
- * Places every node for the graph. A node's column is one more than the
- * deepest node a recorded edge comes from, so an edge always points to the
- * right. Nodes with no recorded link to each other can share a column: that
- * is how independent branches show side by side. The order inside a column
- * is the order the projection returned. Time places nothing.
- */
 export function placeExecution(
   execution: CaseExecution,
 ): readonly PlacedNode[] {
@@ -717,7 +685,6 @@ export function placeExecution(
   const layer = (nodeId: string): number => {
     const known = layerOf.get(nodeId);
     if (known !== undefined) return known;
-    // The records hold no cycle. A repeated visit would be one, so it stops.
     if (visiting.has(nodeId)) return 0;
     visiting.add(nodeId);
     let deepest = -1;
@@ -727,8 +694,6 @@ export function placeExecution(
     layerOf.set(nodeId, deepest + 1);
     return deepest + 1;
   };
-  // Inside a column a node sits near the nodes its edges come from, so the
-  // links cross less. Nodes with no such order keep the projection's order.
   const columns = new Map<number, CaseExecutionNode[]>();
   for (const node of execution.nodes) {
     const column = layer(node.nodeId);
@@ -761,7 +726,6 @@ export function placeExecution(
   return placed;
 }
 
-/** The nodes an edge leads into `nodeId` from, with each edge's basis. */
 export function linksInto(
   execution: CaseExecution,
   nodeId: string,

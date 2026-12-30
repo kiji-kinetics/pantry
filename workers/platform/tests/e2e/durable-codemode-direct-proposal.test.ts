@@ -18,16 +18,7 @@ import {
 } from "./pi-sdk-effect-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 
-// Plan 50A, Phase E. A script may repeat an interrupted proposal. A direct
-// call of the model keeps the rule that it had: an operator resolves it. Pi
-// holds one replay rule for each tool, so the recovery guard keeps this rule.
-// The listing fixture seeds its provider one time, so this journey has its
-// own file.
-
 it("keeps a turn stopped, when a direct proposal of the model was in flight at the loss", async (test) => {
-  // The model reads the listing with a script, then proposes with a direct
-  // call. The Case holds the proposal, and the call waits for the ledger of
-  // the Organisation when the process is lost.
   const ledgerCalls: string[] = [];
   const journey = await startScriptTurn(test, {
     eventId: "EvDurableCodemodeDirectProposal",
@@ -54,8 +45,6 @@ it("keeps a turn stopped, when a direct proposal of the model was in flight at t
     .poll(countCalls.bind(null, ledgerCalls), { timeout: 30_000 })
     .toBe(1);
 
-  // A script may repeat this call. A direct call keeps its rule: the
-  // recovery stays blocked for an operator, and nothing runs again.
   const session = await loseSession(journey);
   const held = await runInDurableObject(session, readLifecycle);
   expect(held).toMatchObject({
@@ -84,10 +73,6 @@ it("keeps a turn stopped, when a direct proposal of the model was in flight at t
   });
 }, 60_000);
 
-/**
- * The listing Organisation, whose ledger keeps each proposal that reaches it
- * open for good and does not record it.
- */
 async function installListingWithOpenLedgerCalls(
   test: TestContext,
   calls: string[],

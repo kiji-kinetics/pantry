@@ -93,12 +93,6 @@ export function validateCanonicalHarnessCheckpointRestore(input: {
     : { ok: false, error: { code: "actor_reducer_response_invalid" } };
 }
 
-/**
- * The value of the reducer's answer to one request. The reducer reads JSON
- * values, as a stored or sent request holds them, so it gets a JSON copy: a
- * field with no value is absent. A fault in the reducer answers as an invalid
- * response, never as a state.
- */
 function reducerValue(
   request: object,
   reducer: (input: unknown) => unknown,

@@ -11,17 +11,9 @@ import { boardFaults } from "./board-faults";
 import { fitLists } from "./board-fit";
 import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
 
-/** How long the page waits for the images of the board. */
 const IMAGE_LIMIT_MS = 8_000;
-/** How long the page then waits for the fonts of the board. */
 const FONT_LIMIT_MS = 5_000;
 
-/**
- * Draws a board's draft as a screen shows it, for the screenshot that Sous
- * Chef looks at. The renderer is the one of the editor and the TV. When the
- * board stands, the page adds its report: the browser waits for that element
- * and then takes the screenshot.
- */
 export async function showBoardScreenshot(
   page: Document,
   root: Element,
@@ -52,11 +44,6 @@ export async function showBoardScreenshot(
   addReport(page, { faults: boardFaults(page) });
 }
 
-/**
- * Waits for the fonts of the board, and measures its lists in them. A list
- * with another look can show one more text, which can load one more part of
- * a font.
- */
 async function showInFonts(page: Document): Promise<void> {
   do {
     await page.fonts.ready;
@@ -69,8 +56,6 @@ function addReport(page: Document, report: MenuBoardScreenshotReport): void {
   const element = page.createElement("script");
   element.type = "application/json";
   element.id = MENU_BOARD_SCREENSHOT_REPORT;
-  // The Worker reads the report from the page's HTML, so no text of the menu
-  // may end the element.
   element.textContent = JSON.stringify(report).replaceAll("<", "\\u003c");
   page.body.append(element);
 }

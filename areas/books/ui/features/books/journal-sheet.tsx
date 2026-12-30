@@ -52,24 +52,13 @@ import {
   SheetInputCell,
 } from "./line-cells";
 
-/*
- * The Journal sheet of the Books workbook (仕訳帳): each line of each entry of
- * the month is a row, the newest entry on top. A new entry, an entry in edit
- * and the rows that wait for a person (such as a receipt that a person added)
- * are rows of the same grid with fields in their cells. The bar above the
- * grid shows the selected cell and the actions of its entry; the band above
- * the bar shows a document.
- */
-
 type Status = ReturnType<typeof ledgerEntryStatus>;
 
-/** A row that waits: its draft as the engine keeps it, and the person's edit. */
 export type WaitingRow = Readonly<{ draft: LedgerDraft; current: EntryDraft }>;
 
 type JournalRow =
   | Readonly<{
       kind: "draft";
-      /** The typed entry of the row: a new entry, an edit or a row that waits. */
       entry: EntryDraft;
       waiting: LedgerDraft | null;
       line: DraftLine;
@@ -86,7 +75,6 @@ type JournalRow =
       status: Status;
     }>;
 
-/** A reversal that the person writes the reason of, under its entry. */
 export type ReverseDraft = Readonly<{ entryId: string; reason: string }>;
 
 type JournalProps = Readonly<{
@@ -96,11 +84,8 @@ type JournalProps = Readonly<{
   draft: EntryDraft | null;
   waiting: readonly WaitingRow[];
   reversing: ReverseDraft | null;
-  /** The band above the sheet: a document or Add a receipt. */
   band: React.ReactNode;
-  /** A post, a save, a reversal or a decision on a waiting row runs. */
   busy: boolean;
-  /** The refusal of the last change, in words, and the row that it is about. */
   error: Readonly<{ at: string; text: string }> | null;
   notice: string | null;
   changeDraft: (next: EntryDraft, group?: string) => void;
@@ -111,13 +96,11 @@ type JournalProps = Readonly<{
   changeReverse: (next: ReverseDraft) => void;
   cancelReverse: () => void;
   confirmReverse: () => void;
-  /** Confirms a waiting row, with the person's check of its supplier. */
   confirmWaiting: (row: WaitingRow, supplierChecked: boolean) => void;
   dismissWaiting: (row: WaitingRow) => void;
   showDocument: (documentId: string, draftId: string | null) => void;
 }>;
 
-/** The key of the error of a typed entry: the draft id of a waiting row. */
 export function changeTarget(entry: EntryDraft): string {
   return entry.waiting?.draftId ?? "entry";
 }
@@ -128,11 +111,6 @@ function journalRowId(row: JournalRow): string {
     : `${row.entry.entryId}:${row.line.lineNo}`;
 }
 
-/**
- * The name of a journal row on each screen (Plan 111): its entry or its row
- * that waits, and its line. An entry in edit keeps the name of its posted
- * lines. A new entry has no id that a second page knows.
- */
 function journalRowKey(row: JournalRow): string {
   if (row.kind === "line")
     return `entry:${row.entry.entryId}:${row.line.lineNo}`;
@@ -143,7 +121,6 @@ function journalRowKey(row: JournalRow): string {
   return `new:${row.line.key}`;
 }
 
-/** The cell key of a journal cell, for the other people. */
 function sheetKeyOf(row: JournalRow, column: string): string | undefined {
   const key = journalRowKey(row);
   return key.startsWith("new:") ? undefined : `${key}:${column}`;
@@ -175,8 +152,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   const [showAll, setShowAll] = React.useState(false);
   const [query, setQuery] = React.useState("");
   useSurfacePlace({ page: "books", search: { words: query, write: setQuery } });
-  // The selected cell by the name of its row: a read of the month can put
-  // new rows above it, as when another person posts (Plan 111).
   const [selected, setSelected] = React.useState<{
     rowId: string;
     column: string;
@@ -227,7 +202,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       !shown.some((entry) => entry.entryId === draft.entryId))
   )
     rows.push(...draftRows(draft));
-  // What waits for a person is on top of the entries, while no search runs.
   if (needle === "")
     for (const row of props.waiting)
       rows.push(...draftRows(row.current, row.draft));
@@ -319,7 +293,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       index,
       id,
       label,
-      // Words that are longer than their cell end in an ellipsis.
       typeof content === "string" && content !== "" ? (
         <span className="books-cell-text">{content}</span>
       ) : (
@@ -505,7 +478,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
         { width: 112, align: "end" },
       ),
     ),
-    // The last column removes a typed line; it shows while typed rows show.
     ...(rows.every((row) => row.kind !== "draft")
       ? []
       : [
@@ -545,7 +517,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       if (waiting !== undefined)
         return (
           <WaitingBar
-            // The check of the supplier belongs to one row.
             key={waiting.draft.draftId}
             view={view}
             row={waiting}
@@ -625,7 +596,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        {/* One filter: an icon that stays pressed while it is on. */}
         <button
           type="button"
           className="icon-button books-filter"
@@ -679,8 +649,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           hideCalculations
           emptyTitle={needle === "" ? text.empty : text.noMatch}
         />
-        {/* The bar of the selected cell, with the actions of its entry. It
-            shows under the grid, so no row moves when a cell is selected. */}
         {chosen === undefined ? null : (
           <SheetBar
             label={messages.workbook.bar}
@@ -756,12 +724,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   );
 }
 
-/**
- * Why a row waits, in the person's language: the mail sender that is not
- * linked to the supplier of a bill, then each check of a receipt that Sous
- * Chef read (with the T-number of the row), of a closed day or of a payout,
- * else the reason that its maker wrote.
- */
 function waitingReason(
   text: BooksText["journal"],
   draft: Readonly<{ reason: string; registrationNumber: string | null }>,
@@ -804,7 +766,6 @@ function reasonSentences(
   return sentences.join(text.sentenceGap);
 }
 
-/** What the bar shows for the selected cell of the journal. */
 function barOf(
   text: BooksText["journal"],
   view: SetUpBooks,
@@ -866,7 +827,6 @@ function barOf(
   };
 }
 
-/** "Add a line" and the totals of typed lines, at the start of their bar. */
 function LineTotals(
   props: Readonly<{
     view: SetUpBooks;
@@ -964,11 +924,6 @@ function DraftBar(
   );
 }
 
-/**
- * The bar under a row that waits: what to check first, then the checks at
- * the start of one line and the two decisions at its end. The document opens
- * from the clip of the row's memo.
- */
 function WaitingBar(
   props: Readonly<{
     view: SetUpBooks;
@@ -983,9 +938,7 @@ function WaitingBar(
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).journal;
   const { row, busy } = props;
-  // A bill from a mail sender with no link posts after the person's check.
   const check = useSupplierCheck(row.draft);
-  // A supplier's bill takes the T-number of the Supplier Directory.
   const bill = booksBillSubAccount(row.draft.lines) !== null;
   return (
     <div className="books-draft books-waiting-bar">
@@ -1027,11 +980,6 @@ function WaitingBar(
   );
 }
 
-/**
- * The T-number of the seller of a purchase, from its paper: a person types
- * it, corrects a misread one or clears it. A value that is not `T` and 13
- * digits keeps the post or the confirm off and says so.
- */
 function RegistrationField(
   props: Readonly<{
     draft: EntryDraft;
@@ -1080,7 +1028,6 @@ function ReverseBar(
     <div className="books-draft">
       <div className="books-draft-bar">
         <input
-          // The reason is the one field of a reversal.
           autoFocus
           className="books-field books-reason"
           aria-label={text.reverseReason}

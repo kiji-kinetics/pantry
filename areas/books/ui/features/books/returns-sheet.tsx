@@ -69,29 +69,15 @@ import {
 import { sheetColumn } from "./sheet-columns";
 import { RuleSource } from "./year-sheet";
 
-/*
- * The Returns sheet of the Books workbook (Plan 113 phases 4 to 9): the tax
- * returns of the business year of the month, in the order that a shop fills
- * them: the consumption tax, the corporate tax, the Tokyo return; for a sole
- * proprietor, the consumption tax and the income tax. A return
- * is its totals, its due date and each form as a grid of its boxes, as the
- * tax office prints them; a box shows the amounts that it comes from and the
- * source of its rule. Print gives one form as a plain sheet. Under the
- * return are the facts of the year that the books do not hold, and the post
- * of the tax entries of the year end. The demo saves and posts nothing.
- */
-
 const FACTS = "facts";
 const ENTRIES = "entries";
 
-/** The largest amount that a fact of a year takes. */
 const FACT_LIMIT = 1_000_000_000_000;
 
 type ReturnsChange =
   | Readonly<{ kind: "facts"; part: BooksYearFactsPart }>
   | Readonly<{ kind: "entries" }>;
 
-/** The facts that a person types as amounts or classes, by their section. */
 type ConsumptionFact = Exclude<
   keyof BooksYearFacts["consumption"],
   | "simplifiedClassBySubAccount"
@@ -100,7 +86,6 @@ type ConsumptionFact = Exclude<
   | "smallIssuer"
 >;
 type PurchaseUseFacts = BooksYearFacts["consumption"]["purchaseUseByAccount"];
-/** The facts of the base period and of the special rule of a small invoice issuer. */
 type SmallIssuerFacts = Pick<
   BooksYearFacts["consumption"],
   "baseSales" | "smallIssuer"
@@ -112,14 +97,12 @@ const SMALL_ISSUER_ANSWERS = [
 ] as const satisfies readonly SmallIssuerFacts["smallIssuer"][];
 type CorporateFact = keyof BooksYearFacts["corporate"];
 
-/** One field of a facts form: an amount in yen, or a business class. */
 type FactField<Key extends string> = Readonly<{
   key: Key;
   label: string;
   businessClass?: true;
 }>;
 
-/** The facts of the Tokyo return: its interim taxes and the staff count. */
 const LOCAL_FACTS = [
   "interimInhabitant",
   "interimPerCapita",
@@ -134,7 +117,6 @@ const ROUTES = [
   "paper",
 ] as const satisfies readonly SoleFilingRoute[];
 
-/** The forms of both lists, for the English name and the link of a form. */
 const TAX_FORMS = [...JP_COMPANY_TAX_FORMS, ...JP_SOLE_PROPRIETOR_TAX_FORMS];
 
 const CORPORATE_FACTS = [
@@ -151,11 +133,8 @@ export function ReturnsSheet(
     organisationId: string;
     view: SetUpBooks;
     month: string;
-    /** Whether the controls that write show (not in the demo). */
     live: boolean;
-    /** Counts the changes of the books, from the room and from this page. */
     changes: number;
-    /** The books changed: the workbook reads them again. */
     onChanged: () => void;
   }>,
 ): React.ReactNode {
@@ -180,7 +159,6 @@ export function ReturnsSheet(
     ),
     { reloadOn: props.changes },
   );
-  /** The words of a change that the books accepted, at its control. */
   const [notice, setNotice] = React.useState<Readonly<{
     at: typeof FACTS | typeof ENTRIES;
     text: string;
@@ -197,12 +175,10 @@ export function ReturnsSheet(
   );
   React.useEffect(() => setNotice(null), [year, name]);
 
-  /** Saves one part of the facts; true when the return shows them. */
   const saveFacts = async (part: BooksYearFactsPart): Promise<boolean> => {
     setNotice(null);
     const outcome = await write.run(FACTS, { kind: "facts", part });
     if (outcome.kind !== "done") return false;
-    // A return is a calculation on the facts: both read again.
     await Promise.all([factsRead.reload(), returnRead.reload()]);
     setNotice({ at: FACTS, text: outcome.value });
     return true;
@@ -221,23 +197,17 @@ export function ReturnsSheet(
     monthWords(business.lastMonth),
   );
   const periodStart = `${business.firstMonth}-01`;
-  // The rates and the limits of the consumption tax, from the rule table.
   const rules = consumptionRulesOn(periodStart);
   const shown = returnRead.read.kind === "ready" ? returnRead.read.value : null;
   const facts = factsRead.read.kind === "ready" ? factsRead.read.value : null;
   const factsState = write.state(FACTS);
   const entriesState = write.state(ENTRIES);
-  // The tax entries have the date of the last day of the year: a closed
-  // month takes no entry.
   const lastMonthClosed =
     view.periods.find((each) => each.month === business.lastMonth)?.state ===
     "closed";
   const company = view.books.form === "company";
 
   const factsForm = (): React.ReactNode => {
-    // The facts change a return that Pantry calculates, and no other one: a
-    // consumption tax return out of scope can still use the special rule.
-    // The return of depreciable assets takes no fact.
     const calculated =
       shown?.state === "ready" ||
       (name === "consumption" && shown?.ways !== undefined);
@@ -297,7 +267,6 @@ export function ReturnsSheet(
           label: words.badDebtRecoveries(standardRate),
         },
       ];
-      // Only the simplified method reads the business class of the sales.
       if (view.books.taxMethod === "simplified")
         fields.push(
           {
@@ -330,7 +299,6 @@ export function ReturnsSheet(
             stored={facts.facts.consumption}
             save={(consumption) => saveFacts({ consumption })}
           />
-          {/* The form shows when an account has purchases to give a use. */}
           {shown === null ||
           shown.purchaseUses === undefined ||
           shown.purchaseUses.length === 0 ? null : (
@@ -363,7 +331,6 @@ export function ReturnsSheet(
     );
   };
 
-  // What the person types or posts for the year comes before the forms.
   const inputs = (
     <>
       {factsForm()}
@@ -470,37 +437,25 @@ export function ReturnsSheet(
 
 type StopReason = keyof (typeof BOOKS_MESSAGES)["en"]["returns"]["outOfScope"];
 
-/**
- * One return: the sentence of a return with no forms, else its totals and
- * its due date, then the inputs of the year (the facts and the year-end
- * entries), then its forms, one at a time with a switch. The form that a
- * person prints is a plain sheet beside them, which only the print shows.
- */
 function ReturnBody(
   props: Readonly<{
     organisationId: string;
-    /** Whether the filled PDF shows (not in the demo). */
     live: boolean;
     view: SetUpBooks;
     name: BooksReturnName;
     shown: BooksReturnView;
     yearLabel: string;
-    /** The first day of the tax period: the date of the rule rows. */
     ruleDate: string;
-    /** The tax period: a form of the tax office is for some periods only. */
     period: BooksPaperPeriod;
-    /** The facts and the year-end entries, after the totals. */
     inputs: React.ReactNode;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).returns;
   const { view, shown } = props;
-  /** The form that shows, by its place in the return. */
   const [formAt, setFormAt] = React.useState(0);
   const [printing, setPrinting] = React.useState<Readonly<{
     form: BooksReturnForm;
   }> | null>(null);
-  // The filled PDF of one form: the blank of the tax office with the boxes.
   const [paper, setPaper] = React.useState<PaperState | null>(null);
   React.useEffect(() => setPaper(null), [shown]);
   const fillPaper = (index: number, form: BooksReturnForm) => {
@@ -527,7 +482,6 @@ function ReturnBody(
       }
     })();
   };
-  // The print sheet is on the page while the browser prints, and no longer.
   React.useEffect(() => {
     if (printing === null) return undefined;
     const done = () => setPrinting(null);
@@ -560,7 +514,6 @@ function ReturnBody(
       </>
     );
   }
-  // A return of another year can have fewer forms: the last one shows.
   const at = Math.min(formAt, shown.forms.length - 1);
   const form = shown.forms[at];
   return (
@@ -651,11 +604,6 @@ function ReturnBody(
   );
 }
 
-/**
- * The layout of the filled PDF of a form. A return by the special rule of a
- * small invoice issuer has none yet: no layout holds 付表6 or the mark of
- * the rule on 第一表 (G34, G40), so the person prints the plain sheet.
- */
 function paperLayoutOf(
   shown: BooksReturnView,
   form: BooksReturnForm,
@@ -666,14 +614,12 @@ function paperLayoutOf(
     : booksPaperLayoutOf(shown, form, period);
 }
 
-/** The number and the name of a form, as the tax office prints them. */
 function formTitle(form: BooksReturnForm): string {
   return form.numberJa === form.nameJa
     ? form.nameJa
     : `${form.numberJa} ${form.nameJa}`;
 }
 
-/** What a box holds: its amount, or its value that is not yen. */
 function boxValue(view: SetUpBooks, box: BooksReturnBox): React.ReactNode {
   return box.amount === null ? (
     <span lang="ja">{box.text ?? ""}</span>
@@ -684,25 +630,18 @@ function boxValue(view: SetUpBooks, box: BooksReturnBox): React.ReactNode {
 
 type BoxRow = Readonly<{ id: string; box: BooksReturnBox }>;
 
-/** The filled PDF of one form of a return, by its place in the return. */
 type PaperState = Readonly<
   | { index: number; kind: "running" }
   | { index: number; kind: "done"; hand: readonly BooksReturnBox[] }
   | { index: number; kind: "failed"; error: unknown }
 >;
 
-/**
- * One form as a read-only grid: each box in the order of the form, also a
- * box of zero, because the person copies the whole form. The formula cell
- * has the amounts that the box comes from and the sources of its rule.
- */
 function FormGrid(
   props: Readonly<{
     view: SetUpBooks;
     form: BooksReturnForm;
     ruleDate: string;
     print: () => void;
-    /** The filled PDF of the form, when a layout has its places. */
     paper: Readonly<{
       fill: () => void;
       state: PaperState | null;
@@ -717,7 +656,6 @@ function FormGrid(
   const title = formTitle(form);
   const listed = TAX_FORMS.find((each) => each.code === form.code);
   const names = text.columns;
-  // A box by its form and its place: no amount and no name.
   const keyOf = (row: BoxRow) => `return:${form.code}:${row.id}`;
   const columns = [
     sheetColumn<BoxRow>(
@@ -830,31 +768,19 @@ function FormGrid(
   );
 }
 
-/**
- * The facts of one section as flat fields with one Save. A field shows the
- * stored fact until the person types in it; Save is ready when each field
- * holds a value that fits and one of them differs from the stored facts.
- */
 function FactsForm<Key extends string>(
   props: Readonly<{
     title: string;
-    /**
-     * A yes or no question before the amounts: they show after a yes, or
-     * when one of them is stored. A no saves each amount as zero.
-     */
     question?: string;
     fields: readonly FactField<Key>[];
     stored: Readonly<Record<Key, number>>;
-    /** The six business classes of the simplified method. */
     classes: readonly Readonly<{ value: string; label: string }>[];
     live: boolean;
     busy: boolean;
     saving: boolean;
     error: string | null;
     notice: string | null;
-    /** The person changed a field: the words of the last save go. */
     edited: () => void;
-    /** Saves the fields; true when the stored facts are the typed ones. */
     save: (values: Readonly<Partial<Record<Key, number>>>) => Promise<boolean>;
   }>,
 ): React.ReactNode {
@@ -864,7 +790,6 @@ function FactsForm<Key extends string>(
   const disabled = props.busy || !props.live;
   const amounts = props.fields.filter((field) => field.businessClass !== true);
   const stores = amounts.some((field) => stored[field.key] !== 0);
-  /** The answer to the question, until the stored facts give it. */
   const [answer, setAnswer] = React.useState<boolean | null>(null);
   const asks = props.question !== undefined;
   const yes = answer ?? stores;
@@ -892,7 +817,6 @@ function FactsForm<Key extends string>(
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready || !changed || disabled) return;
-        // Only the facts of this form: each other stored fact stays.
         const values: Partial<Record<Key, number>> = {};
         for (const field of fields)
           values[field.key] = amountOf(field) ?? stored[field.key];
@@ -919,7 +843,6 @@ function FactsForm<Key extends string>(
               props.edited();
               setAnswer(next === "yes");
               if (next === "yes") return;
-              // A no: no typed amount stays, and each stored amount is zero.
               setTyped((current) => {
                 const kept = { ...current };
                 for (const field of amounts) delete kept[field.key];
@@ -980,10 +903,6 @@ function FactsForm<Key extends string>(
   );
 }
 
-/**
- * The ways of calculation that the law opens to the shop for a return, each
- * with its total and whether the return uses it.
- */
 function WaysList(
   props: Readonly<{ view: SetUpBooks; ways: readonly BooksReturnWay[] }>,
 ): React.ReactNode {
@@ -1013,7 +932,6 @@ function WaysList(
   );
 }
 
-/** An amount that may be empty: empty is "not known", other text must be whole yen. */
 function optionalYen(
   text: string,
 ): Readonly<{ ok: true; value: number | null } | { ok: false }> {
@@ -1024,15 +942,9 @@ function optionalYen(
     : { ok: true, value: amount };
 }
 
-/**
- * The taxable sales of the base period, which 第一表 prints, and in a period
- * of the special rule of a small invoice issuer the question of its
- * condition. An empty amount means that the person does not know it.
- */
 function SmallIssuerForm(
   props: Readonly<{
     view: SetUpBooks;
-    /** The special rule of the period, or none outside its periods. */
     rule: SmallIssuerRule | undefined;
     stored: SmallIssuerFacts;
     live: boolean;
@@ -1132,7 +1044,6 @@ function SmallIssuerForm(
   );
 }
 
-/** The ratio of the taxable sales (課税売上割合) as 付表2-3 prints it. */
 function salesRatio(view: BooksReturnView): string {
   return (
     view.forms
@@ -1141,13 +1052,6 @@ function salesRatio(view: BooksReturnView): string {
   );
 }
 
-/**
- * The use of the purchases of each account, in a year whose input tax
- * counts only in part: one dropdown for each account with purchases, with
- * the use that the return gives it. Save keeps a use only where it differs
- * from the use that Pantry gives the account, and the uses of the accounts
- * that are not in the list.
- */
 function PurchaseUsesForm(
   props: Readonly<{
     view: SetUpBooks;
@@ -1242,11 +1146,6 @@ function PurchaseUsesForm(
   );
 }
 
-/**
- * The way that the income return of a sole proprietor goes in, with the
- * blue deduction of each way from the rule table. The best way is the
- * default: e-Tax.
- */
 function RouteForm(
   props: Readonly<{
     view: SetUpBooks;
@@ -1316,7 +1215,6 @@ function RouteForm(
   );
 }
 
-/** The Save button of a facts form, with the words of the last save. */
 function SaveActions(
   props: Readonly<{
     live: boolean;
@@ -1350,11 +1248,6 @@ function SaveActions(
   );
 }
 
-/**
- * The e-Tax files of the year (Plan 113 phase 7): each file with its rows and
- * the columns that the person types, a download of each and of all, and the
- * sheets that the books cannot fill.
- */
 function EtaxFiles(
   props: Readonly<{ organisationId: string; year: string; changes: number }>,
 ): React.ReactNode {

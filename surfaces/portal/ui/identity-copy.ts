@@ -2,10 +2,6 @@ import { SLACK_BOT_NAME } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/**
- * The text of the page that links a Slack account to a Pantry person (Plan
- * 101). The page has no account scope, so it shows the device's last language.
- */
 const IDENTITY_MESSAGES = defineMessages({
   en: {
     linkExpired: (bot: string) =>
@@ -85,7 +81,6 @@ const IDENTITY_MESSAGES = defineMessages({
 
 type IdentityMessages = (typeof IDENTITY_MESSAGES)["en"];
 
-/** The link page's text in the device's language. */
 export function identityMessages(): IdentityMessages {
   return IDENTITY_MESSAGES[portalLanguage()];
 }

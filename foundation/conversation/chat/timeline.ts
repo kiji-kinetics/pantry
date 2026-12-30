@@ -34,22 +34,15 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/** The provider-neutral content that can be accepted into a conversation. */
 export type ChatInputPart =
   | { readonly kind: "project_context"; readonly snapshot: ProjectSnapshot }
   | { readonly kind: "browser"; readonly context: PageBrowserContext }
   | { readonly kind: "text"; readonly text: string }
-  /** The command was spoken; the text part holds its transcript (Plan 82). */
   | {
       readonly kind: "voice";
       readonly transcriptionPath: ChatTranscriptionPath;
-      /** A message from before Plan 82C names no engine. */
       readonly transcriptionEngine?: VoiceEngineId;
     }
-  /**
-   * The page on the sender's screen when the message was sent (Plan 87). A
-   * message keeps one; the Kitchen view is its `state` (phase 2).
-   */
   | {
       readonly kind: "surface_observation";
       readonly observation: SurfaceObservationV2;
@@ -73,14 +66,12 @@ function isAttachmentPart(part: ChatInputPart): part is ChatAttachmentPart {
   return part.kind === "attachment";
 }
 
-/** The screen observation of a message, as a field to spread into it. */
 export function surfaceObservationField(
   surfaceObservation: SurfaceObservationV2 | undefined,
 ): Readonly<{ surfaceObservation?: SurfaceObservationV2 }> {
   return surfaceObservation === undefined ? {} : { surfaceObservation };
 }
 
-/** The screen observation of the parts of a message, as a field to spread into it. */
 export function surfaceObservationFromParts(
   parts: readonly ChatInputPart[],
 ): Readonly<{ surfaceObservation?: SurfaceObservationV2 }> {
@@ -274,7 +265,6 @@ export function parseChatTimelineEvent(
       },
     };
   }
-  // A connector card of a chat from before Refactor 19 reads as its text.
   if (raw.kind === "connector" && typeof raw.text === "string")
     return {
       ok: true,

@@ -6,10 +6,6 @@ type CompletedTaskTimes = Readonly<{
   completedAtUs: number;
 }>;
 
-/**
- * Completed appliance tasks by start, then end, then task id. The id breaks a
- * tie in code-point order, so every host lists the tasks the same way.
- */
 export function compareCompletedTasks(
   a: CompletedTaskTimes,
   b: CompletedTaskTimes,

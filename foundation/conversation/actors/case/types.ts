@@ -79,7 +79,6 @@ export type CaseOutput = ProducedCaseOutput & {
   readonly flowBinding: SerializedFlowBinding;
 };
 
-/** An output that waited for a person and never left (Plan 27C). */
 type CaseOutputDropped<Output> = Readonly<{
   readonly kind: "dropped";
   readonly output: Output;
@@ -87,17 +86,8 @@ type CaseOutputDropped<Output> = Readonly<{
   readonly droppedAt: number;
 }>;
 
-/**
- * Why a person's decision dropped a held output. A pending output that
- * nothing delivered within a day is dropped as `undelivered` by the Case
- * alarm (Refactor 15, refactor 2).
- */
 export type CaseOutputDropReason = "denied" | "expired";
 
-/**
- * An output that the exit check stopped while a person decides (Plan 27C,
- * Refactor 15). Only that decision moves it: no resume path sends it.
- */
 type CaseOutputHeld<Output> = Readonly<{
   readonly kind: "held";
   readonly output: Output;
@@ -105,7 +95,6 @@ type CaseOutputHeld<Output> = Readonly<{
   readonly heldAt: number;
 }>;
 
-/** An output whose delivery the provider refused for good. */
 type CaseOutputRejected<Output> = Readonly<{
   readonly kind: "rejected";
   readonly output: Output;
@@ -221,16 +210,13 @@ export type AbandonAssignmentRequest = {
   readonly assignmentId: string;
   readonly sessionId: string;
   readonly expectedCaseRevision: number;
-  /** The state that the caller read; another state is not moved. */
   readonly expectedState: "assigned" | "running";
   readonly expectedStartId: string | null;
-  /** The Session's answer that it runs no turn, and when it was read. */
   readonly proof: {
     readonly kind: "session_quiescent";
     readonly sessionId: string;
     readonly inspectedAt: number;
   };
-  /** How old the assignment must be, from its start or its making. */
   readonly minimumAgeMs: number;
   readonly abandonedAt: number;
 };
@@ -255,12 +241,7 @@ export type AcceptCommerceProposalRequest = {
   readonly proposal: CaseCommerceProposal;
   readonly acceptedAt: number;
   readonly flowBinding: FlowBinding;
-  /** The tool call that made the proposal, when the caller names one. */
   readonly toolCallId?: string;
-  /**
-   * The agent turn that made the proposal. An assignment keeps its first
-   * start across the turns of a thread, so a later turn names itself.
-   */
   readonly turnId?: string;
 };
 
@@ -274,7 +255,6 @@ export type CommerceEntityPlaneCaseProposal = {
   readonly origin: CaseCommerceProposalOrigin;
 };
 
-/** The command of an entity plane proposal, as a Case entry holds it. */
 export type CaseEntityPlaneCommand = Variant<
   CaseContent,
   "entity_plane_proposal"
@@ -335,7 +315,6 @@ export type CaseCommerceApprovalRecord =
       readonly decision: MerchantActionDecision;
     }
   | {
-      /** The action expired in the ledger before a person decided it. */
       readonly kind: "lapsed";
       readonly request: WaitForCommerceApprovalRequest;
       readonly lapsedAt: number;
@@ -354,11 +333,6 @@ export type CaseCommerceProposalOrigin =
       readonly threadId: string;
     };
 
-/**
- * A commerce proposal, as the Case stores it. The Case reads its envelope.
- * Commerce checks its body through `CaseCommercePart`, and
- * `commerce/case-proposals.ts` names the precise types of the body.
- */
 export type CaseCommerceProposal = {
   readonly proposalId: string;
   readonly caseId: string;
@@ -367,7 +341,6 @@ export type CaseCommerceProposal = {
   readonly origin: CaseCommerceProposalOrigin;
 } & CaseCommerceProposalBody;
 
-/** The action, the authority and the source record of a commerce proposal. */
 export type CaseCommerceProposalBody = Readonly<{
   action: Readonly<{ kind: string }>;
   authority: Readonly<{ kind: string }>;
@@ -430,14 +403,9 @@ export type RestoredCaseSnapshot = Omit<CaseSnapshot, "outputs"> & {
 
 export type CaseTriggerRecord = CaseTrigger & {
   readonly attachments: readonly StoredMessageAttachment[];
-  /**
-   * What the trigger is about, in a few words from its own source: an email's
-   * subject. It is stored with the trigger and shown under the trigger's label.
-   */
   readonly title?: string;
 };
 
-/** The longest stored trigger title. */
 export const MAX_TRIGGER_TITLE = 200;
 
 export type CaseSnapshot = {

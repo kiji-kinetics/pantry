@@ -1,6 +1,3 @@
-// The base types of the Organisation actor: its record and its state errors.
-// The types of each module that the actor hosts are in a file of that module:
-// commerce-types.ts, policy-types.ts, activation-types.ts and code-mode-types.ts.
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationPlanId } from "../../plans";
 
@@ -36,16 +33,10 @@ export type OrganisationStateError =
     }
   | { code: "policy_version_conflict"; version: number };
 
-/** The Organisation Actor is no longer at the placement of the command. */
 export type OrganisationPlacementConflict = {
   readonly code: "organisation_placement_conflict";
 };
 
-/**
- * What each command of the Organisation Actor can fail with before or after
- * its own work: the check of the Organisation record and the placement
- * admission. A caller's RPC interface joins these with its own errors.
- */
 export type OrganisationCommandFailure =
   OrganisationStateError | OrganisationPlacementConflict;
 

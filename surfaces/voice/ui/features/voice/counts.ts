@@ -1,9 +1,3 @@
-/**
- * What happened on this device each day. It holds numbers only, and it stays
- * in this browser. Real voices in a real room say what the synthetic measures
- * cannot (Plan 82), and Plan 82C Phase 3 compares the engines with a week of
- * these counts.
- */
 import {
   isChatTranscriptionPath,
   isVoiceEngineId,
@@ -18,10 +12,8 @@ import { readStored, writeStored } from "./setting";
 const COUNTS_KEY = "pantry.voice.counts";
 const COUNT_DAYS = 14;
 
-/** What one engine on one host heard: the texts that the Portal kept, and the texts that it dropped. */
 type VoiceHeardCount = Readonly<{ commands: number; noise: number }>;
 
-/** The key of `heardBy`: the host and the engine, as `shop_mac:qwen3-asr-1.7b`. */
 type HeardKey = `${ChatTranscriptionPath}:${VoiceEngineId}`;
 
 type VoiceCounts = Readonly<{
@@ -67,7 +59,6 @@ export function addVoiceCount(name: CountName): void {
   changeToday((current) => ({ ...current, [name]: current[name] + 1 }));
 }
 
-/** One transcript of a host and an engine, which the Portal kept as a command or dropped as noise. */
 export function addVoiceHeard(heard: VoiceHeard, kept: boolean): void {
   const key: HeardKey = `${heard.path}:${heard.engine}`;
   changeToday((current) => {
@@ -90,7 +81,6 @@ export function voiceCountsToday(): VoiceCounts {
 
 type VoiceHeardTotal = VoiceHeard & VoiceHeardCount;
 
-/** Each host and engine that heard a transcript on this device in the last `days` days, today included. */
 export function voiceHeardLastDays(days: number): VoiceHeardTotal[] {
   const counts = readCounts();
   const totals = new Map<HeardKey, VoiceHeardTotal>();
@@ -103,7 +93,6 @@ export function voiceHeardLastDays(days: number): VoiceHeardTotal[] {
       HeardKey,
       VoiceHeardCount,
     ][]) {
-      // A count from an engine that this Portal does not know stays out.
       const [path, engine] = key.split(":");
       if (!isChatTranscriptionPath(path) || !isVoiceEngineId(engine)) continue;
       const total = totals.get(key) ?? { path, engine, commands: 0, noise: 0 };

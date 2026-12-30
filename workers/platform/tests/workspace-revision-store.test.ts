@@ -153,7 +153,6 @@ describe("workspace revision store", () => {
       ),
     ).resolves.toEqual({ ok: true, value: first.value.receipt });
 
-    // A second genesis cannot replace the head that the first one set.
     const stale = await prepareProposal(fixture, "workspace-stale", "c", 30);
     await expect(
       commitWorkspaceRevision(fixture.bucket.binding(), stale),

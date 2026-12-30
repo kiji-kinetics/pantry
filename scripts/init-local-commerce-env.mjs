@@ -85,8 +85,6 @@ console.log("Local Platform and Commerce secrets are ready.");
 function ensureLocalSecretsStore() {
   const listed = runSecretsStoreCommand(["secret", "list", secretsStoreId]);
   const existing = `${listed.stdout}\n${listed.stderr}`;
-  // Wrangler reports a store with no secret as a failed list. That is the
-  // state of a new local persistence directory.
   if (
     listed.status !== 0 &&
     !existing.includes("List request returned no secrets")

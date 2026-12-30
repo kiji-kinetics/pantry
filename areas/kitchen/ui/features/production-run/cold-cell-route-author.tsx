@@ -148,7 +148,6 @@ function physicalCell(cell: PersistentRackCell): PhysicalCellDefinition {
 type Props = Readonly<{ prepared(source: OvenRunSource): void }>;
 type State = Readonly<{ selected: string; preparing: boolean; notice: string }>;
 
-/** Six existing engine inputs. The form adds no scheduling decisions. */
 export class ColdCellRouteAuthor extends React.Component<Props, State> {
   state: State = {
     selected: "balanced-baseline",
@@ -187,7 +186,6 @@ export class ColdCellRouteAuthor extends React.Component<Props, State> {
         selected.comparison,
       );
       if (this.mounted) {
-        // The form can stay open behind the recipe view: it is ready again.
         this.setState({ notice: "" });
         this.props.prepared({
           kind: "logistics",

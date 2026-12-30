@@ -1,9 +1,7 @@
 import type { PaymentStep, WaitingPayment } from "@kiji-kinetics/control-api";
 
-/** A local month is at most 31 days and one hour. */
 const MAX_WINDOW_MS = 32 * 24 * 60 * 60 * 1000;
 
-/** Whether a window of epoch milliseconds is one that the payments read takes. */
 export function isPaymentWindow(from: number, to: number): boolean {
   return (
     Number.isSafeInteger(from) &&
@@ -14,31 +12,22 @@ export function isPaymentWindow(from: number, to: number): boolean {
   );
 }
 
-/**
- * How a run of tries ended. A run starts with one payment. A later try follows
- * a decline, so a run that ends paid after a decline is recovered.
- */
 type PaymentRunOutcome =
   "paid_first_try" | "recovered_after_decline" | "not_recovered";
 
 type PaymentsSummary = Readonly<{
-  /** Each run counts once, however many tries it holds. */
   runs: number;
   runsByOutcome: Readonly<Record<PaymentRunOutcome, number>>;
-  /** What the paid steps took, one total for each currency. */
   paid: readonly Readonly<{ currency: string; amountMinor: number }>[];
 }>;
 
 export type PaymentsToolRead = Readonly<{
-  /** True when the window held more runs than this read lists. */
   truncated: boolean;
   summary: PaymentsSummary;
   steps: readonly PaymentStep[];
-  /** The vouchers and bank transfers that wait for the buyer now. */
   waiting: readonly WaitingPayment[];
 }>;
 
-/** The payments of a window as the Payments page shows them, with the counts. */
 export function presentPayments(
   day: Readonly<{
     truncated: boolean;

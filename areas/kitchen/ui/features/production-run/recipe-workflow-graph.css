@@ -1,5 +1,3 @@
-/* The canvas fills the workspace. The workspace bars, the stages, the notices
-   and the tools float over it, at the offsets that the graph measures. */
 .recipe-workflow:has(.recipe-graph[data-graph="ready"]),
 .recipe-graph[data-graph="ready"] {
   position: relative;
@@ -7,7 +5,6 @@
   height: 100%;
   margin: 0;
 }
-/* The canvas shows the work, so its headings are for assistive technology only. */
 .recipe-graph[data-graph="ready"] > h3,
 .recipe-workflow:has(.recipe-graph[data-graph="ready"])
   > .recipe-workflow-heading {
@@ -27,8 +24,6 @@
   font-size: 0.8125rem;
   line-height: 1.4;
 }
-/* The stages are one floating track below the header: a segment for each
-   stage, in the order of the run. */
 .recipe-workflow:has(.recipe-graph[data-graph="ready"]) > ol {
   position: absolute;
   inset: var(--chrome-top, 12px) 12px auto;
@@ -44,7 +39,6 @@
   display: flex;
   overflow: visible;
 }
-/* An open panel never covers a stage. */
 .recipe-workflow:has(.recipe-graph-canvas[data-panel="true"]) > ol {
   inset-inline-end: 364px;
 }
@@ -97,7 +91,6 @@
   color: var(--pantry-accent-text);
   box-shadow: none;
 }
-/* The dark accent surface is heavy over a full segment, so it mixes with paper. */
 [data-portal-theme="dark"]
   .recipe-workflow:has(.recipe-graph[data-graph="ready"])
   > ol
@@ -115,7 +108,6 @@
   > button:not(:where(.pantry-select-trigger)) {
   box-shadow: none;
 }
-/* "Not started" is the resting state, so only assistive technology reads it. */
 .recipe-workflow:has(.recipe-graph[data-graph="ready"])
   > ol
   > li[data-state="not-started"]
@@ -127,7 +119,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* A filled segment needs no divider beside it. */
 .recipe-workflow:has(.recipe-graph[data-graph="ready"])
   > ol
   > li:is([data-state="current"], [data-state="failed"])::before,
@@ -137,7 +128,6 @@
   + li::before {
   display: none;
 }
-/* A long stage name takes two lines at most, so the canvas keeps its height. */
 .recipe-workflow:has(.recipe-graph[data-graph="ready"])
   > ol
   > li
@@ -151,7 +141,6 @@
   -webkit-line-clamp: 2;
   font-weight: 500;
 }
-/* A segment has no room for the mark: its colour and its state say the same. */
 .recipe-workflow:has(.recipe-graph[data-graph="ready"]) .recipe-workflow-mark {
   display: none;
 }
@@ -169,7 +158,6 @@
   color: var(--ink-2);
   text-wrap: pretty;
 }
-/* The canvas is the whole surface, a step lower than the bars, with dots behind the steps. */
 .recipe-graph-canvas {
   --canvas-ground: color-mix(in oklch, var(--ground), var(--surface) 55%);
   position: absolute;
@@ -189,8 +177,6 @@
   background-size: 20px 20px;
   background-position: 10px 10px;
 }
-/* The padding keeps the first and the last row clear of the floating bars.
-   A small graph sits in the middle of the free space; a large one scrolls from its edge. */
 .recipe-graph-scroll {
   position: absolute;
   inset: 0;
@@ -203,7 +189,6 @@
     );
   overflow: auto;
   overscroll-behavior: contain;
-  /* A step that runs past the board fades out, so the cut reads as "more". */
   mask-image:
     linear-gradient(
       to right,
@@ -237,7 +222,6 @@
   cursor: grabbing;
   user-select: none;
 }
-/* Left aligned, so the canvas does not shift under a drag when it grows. */
 .recipe-graph-content {
   position: relative;
 }
@@ -247,7 +231,6 @@
   overflow: visible;
   pointer-events: none;
 }
-/* One hue for each kind of step. A port and its wire take the same hue. */
 .recipe-graph [data-kind] {
   --port-fill: oklch(0.9 0.05 var(--port-hue));
   --port-ink: oklch(0.42 0.14 var(--port-hue));
@@ -280,7 +263,6 @@
 .recipe-graph [data-kind="reject"] {
   --port-hue: 25;
 }
-/* A wire is a thin line: the ports at its ends carry the colour. */
 .recipe-graph-content path {
   fill: none;
   stroke: var(--port-wire);
@@ -288,7 +270,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* A step: the kind tile, the name, and a line for the kind and the state. */
 .recipe-graph-node {
   position: absolute;
   display: grid;
@@ -308,7 +289,6 @@
   box-shadow: var(--shadow-card);
   transition: box-shadow var(--pantry-motion-fast) ease-out;
 }
-/* The lift has no specificity, so every state ring still wins over it. */
 @media (hover: hover) {
   .recipe-graph-node:where(:hover:not(:disabled)) {
     box-shadow: var(--float-shadow);
@@ -360,7 +340,6 @@
 .recipe-graph-node[data-role="reject"] .recipe-graph-meta {
   color: var(--danger-text);
 }
-/* The line holds the time of the step; only the state word takes the state colour. */
 .recipe-graph-meta b {
   font-weight: inherit;
 }
@@ -385,7 +364,6 @@
 .recipe-graph-node[data-state="failed"] .recipe-graph-line {
   color: inherit;
 }
-/* The corner mark repeats the state for a quick look; the line holds the word. */
 .recipe-graph-mark {
   position: absolute;
   inset-block-start: 8px;
@@ -440,7 +418,6 @@
 .recipe-graph-node:has(.recipe-graph-mark) > strong {
   padding-inline-end: 12px;
 }
-/* The controls float above the canvas. Only the groups take the pointer. */
 .recipe-graph-chrome,
 .recipe-graph-notices {
   position: absolute;
@@ -450,8 +427,6 @@
 .recipe-graph-chrome {
   inset: 0;
 }
-/* The draft bar is fixed at the top of the pane: the status of the draft at
-   the start, and the review choice, Run and Apply at the end. */
 .recipe-graph-chrome-top {
   position: absolute;
   inset: 0 0 auto;
@@ -475,9 +450,6 @@
 .recipe-graph-chrome-top > .recipe-graph-float:last-child {
   margin-inline-start: auto;
 }
-/* The tools stand in the middle of the bottom edge: the pointer, the add
-   buttons, undo and the zoom in one bar, and the request to the agent under
-   it, at the same width. */
 .recipe-graph-chrome-row {
   position: absolute;
   inset: auto 12px var(--chrome-bottom, 12px);
@@ -523,7 +495,6 @@
   border-radius: var(--pantry-radius-control);
   box-shadow: none;
 }
-/* An icon before a label sits closer to the edge, so the pair looks centred. */
 .recipe-graph-float :is(.recipe-graph-add, .recipe-graph-run-draft) {
   padding-inline: 8px 12px;
 }
@@ -535,7 +506,6 @@
     scale: 0.96;
   }
 }
-/* An add tool shows the hue of the step that it adds. */
 .recipe-graph-add > svg {
   color: var(--port-ink);
 }
@@ -565,7 +535,6 @@
   padding-inline-start: 8px;
   color: var(--ink-2);
 }
-/* A toolbar select is the quiet Select: text, a close caret, no box. */
 .recipe-graph-float button.pantry-select-trigger {
   min-height: 36px;
   height: 36px;
@@ -655,8 +624,6 @@
 .recipe-graph-removed {
   color: var(--ink-2);
 }
-/* The draft status: a dot, the revision and what happens to the edits, and the
-   people on the draft. */
 .recipe-graph-chrome-top > .recipe-graph-status {
   gap: 10px;
   margin: 0;
@@ -684,7 +651,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* The draft status dot: green when every edit is saved, amber while it connects. */
 .recipe-graph-live {
   flex: none;
   display: inline-block;
@@ -743,7 +709,6 @@
   gap: 8px;
   margin-block-start: 8px;
 }
-/* A review keeps the graph in place, and the steps that it changes stand out. */
 .recipe-graph-node-frame[data-review="unchanged"] {
   opacity: 0.6;
 }
@@ -752,8 +717,6 @@
     inset 0 0 0 1.5px var(--pantry-focus),
     var(--shadow-card);
 }
-/* The result of a run is a sheet above the tools: the numbers at the start,
-   the task timeline beside them. The steps move up to stay clear of it. */
 .recipe-graph-comparison {
   position: absolute;
   inset: auto 12px
@@ -816,7 +779,6 @@
   color: var(--ink-2);
   text-wrap: pretty;
 }
-/* The task timeline: one lane for each task, its bar in the hue of its step. */
 .recipe-graph-comparison > section > header {
   display: flex;
   align-items: baseline;
@@ -900,8 +862,6 @@
 .recipe-graph-node-frame {
   position: absolute;
 }
-/* A port stands 6px off the card, as a small tinted circle that names what
-   flows through it. */
 .recipe-graph-port {
   position: absolute;
   inset-block-start: calc(50% - 9px);
@@ -924,8 +884,6 @@
 .recipe-graph-port[data-side="out"] {
   inset-inline-end: -24px;
 }
-/* The label above a step: its kind on the start side, and on the end side who or
-   what does it. */
 .recipe-graph-label {
   position: absolute;
   inset: -20px 2px auto;
@@ -962,7 +920,6 @@
   height: 100%;
   touch-action: none;
 }
-/* The outline marks a selected step, so its surface stays the same. */
 .recipe-graph-canvas .recipe-graph-node[aria-pressed="true"] {
   color: inherit;
   background: var(--paper);
@@ -1014,8 +971,6 @@
     opacity: 1;
   }
 }
-/* The panel is a card at the top end of the pane, as tall as its fields. It
-   ends above the tools. */
 .recipe-graph-drawer {
   position: absolute;
   inset: var(--chrome-top, 12px) 12px auto auto;
@@ -1040,7 +995,6 @@
 .recipe-graph-drawer > p {
   margin: 0;
 }
-/* A value that the person cannot set: its name, then the value. */
 .recipe-graph-fact > span {
   display: block;
   margin-block-end: 2px;
@@ -1048,14 +1002,12 @@
   font-weight: 500;
   color: var(--ink-2);
 }
-/* Two short fields share a row. */
 .recipe-graph-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: 12px;
 }
-/* The header and the actions stay in view while the fields scroll. */
 .recipe-graph-drawer > header {
   position: sticky;
   inset-block-start: 0;
@@ -1120,7 +1072,6 @@
   background: var(--pantry-accent-surface);
   border-radius: 6px;
 }
-/* A field name reads as a small label above its field. */
 .recipe-graph-drawer > label,
 .recipe-graph-pair > label,
 .recipe-graph-drawer fieldset > legend {
@@ -1191,7 +1142,6 @@
 .recipe-graph-drawer > .recipe-proposal-actions {
   justify-content: flex-start;
 }
-/* Remove is a quiet text button, so that it does not look like the main action. */
 .recipe-graph-drawer .recipe-graph-danger:where(button) {
   margin-inline-start: auto;
   color: var(--danger-text);
@@ -1250,8 +1200,6 @@
 .recipe-graph-content {
   transform-origin: 0 0;
 }
-/* In a split pane, keep the stage track on one compact row and place the step
-   drawer below the stages so an open step never crushes the stage bar. */
 @container workflow-pane (max-width: 900px) {
   .recipe-workflow:has(.recipe-graph[data-graph="ready"]) > ol > li {
     flex: 1 1 116px;
@@ -1293,7 +1241,6 @@
     max-width: 100%;
   }
 }
-/* A phone shows the same steps as a list. Each opens the same drawer. */
 @media (max-width: 1100px) {
   .recipe-graph-comparison {
     grid-template-columns: minmax(0, 1fr);
@@ -1304,7 +1251,6 @@
     margin-block-start: 12px;
   }
 }
-/* A phone shows the steps as a list in the page flow. Each opens the same panel. */
 @media (max-width: 640px) {
   .recipe-workflow:has(.recipe-graph[data-graph="ready"]),
   .recipe-graph[data-graph="ready"] {
@@ -1319,7 +1265,6 @@
     display: block;
     mask-image: none;
   }
-  /* A phone stacks the stages, so each divider runs across. */
   .recipe-workflow:has(.recipe-graph[data-graph="ready"]) > ol {
     position: static;
     flex-direction: column;

@@ -1,9 +1,5 @@
 import { registerBoardChat } from "@kiji-kinetics/area-cafe-contract/ui/features/menu-boards/board-chat";
 
-/**
- * Gives the Café board's prompt edit the Portal chat. The chat code loads
- * when the board first reads or sends, as the chat page loads it.
- */
 export function registerPortalBoardChat(): void {
   registerBoardChat({
     read: async (organisationId, conversationId) =>

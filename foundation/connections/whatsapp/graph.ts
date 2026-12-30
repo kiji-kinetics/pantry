@@ -15,15 +15,6 @@ import {
 } from "./identifiers";
 import { isNonEmptyString, isRecord } from "@kiji-kinetics/std";
 
-/**
- * The only place Pantry talks to Meta. Every call takes an explicit `fetcher`
- * so the deterministic sandbox can substitute a fake Graph API at exactly
- * this boundary without any sandbox branch inside domain code. Runtime tokens
- * stay in authorization headers and never enter logs, traces, or errors.
- *
- * The pinned version is deployment configuration, not a per-call option, so
- * a provider upgrade is one deliberate edit with one set of fixtures.
- */
 export const WHATSAPP_GRAPH_API_VERSION = "v23.0";
 const GRAPH_ORIGIN = "https://graph.facebook.com";
 const SEND_TIMEOUT_MS = 20_000;
@@ -31,15 +22,9 @@ const DISCOVERY_TIMEOUT_MS = 15_000;
 
 export type WhatsAppGraphError = {
   readonly code: string;
-  /** Meta's numeric error code when one was returned. Never its message text. */
   readonly providerCode: string | null;
 };
 
-/**
- * The three outcomes a single send attempt can have. `indeterminate` means
- * Pantry cannot prove whether Meta accepted the message, so the Case is fenced
- * and never retried automatically.
- */
 export type WhatsAppSendOutcome =
   | { readonly kind: "accepted"; readonly whatsappMessageId: WhatsAppMessageId }
   | { readonly kind: "rejected"; readonly error: WhatsAppGraphError }
@@ -68,10 +53,6 @@ export type WhatsAppSignupExchange = {
       };
 };
 
-/**
- * Exchanges the Embedded Signup authorization code for the customer business
- * token and validates the exact assets and lifetime form granted to it.
- */
 export async function exchangeWhatsAppSignupCode(
   input: Readonly<{
     appId: string;
@@ -116,11 +97,6 @@ export async function exchangeWhatsAppSignupCode(
   });
 }
 
-/**
- * Reads which WABA the owner actually granted. `granular_scopes` is the only
- * evidence of the grant; a token that names no WABA is not a usable
- * connection and must not create one.
- */
 async function inspectWhatsAppGrantedAssets(
   input: Readonly<{
     appId: string;
@@ -368,11 +344,6 @@ export async function readWhatsAppSubscribedApps(
   return { ok: true, value: ids };
 }
 
-/**
- * The single send attempt. There is no retry here and no template path: v1
- * sends one free-form text inside the customer-service window. An outcome
- * that does not carry a WhatsApp message id is never treated as delivered.
- */
 export async function sendWhatsAppText(
   input: Readonly<{
     phoneNumberId: WhatsAppPhoneNumberId;
@@ -533,7 +504,6 @@ function createRequestAbortSignals(
   callerSignal: AbortSignal | undefined,
   timeoutMs: number,
 ): RequestAbortSignals {
-  // The deadline ends with the request, so it keeps no Actor awake.
   const deadline = new RequestDeadline(timeoutMs, callerSignal);
   return { signal: deadline.signal, deadline, callerSignal };
 }
@@ -542,7 +512,6 @@ function requestTimedOut(
   request: RequestAbortSignals,
   cause: unknown,
 ): boolean {
-  // Fetch implementations may normalize a timeout rejection to AbortError.
   if (request.deadline.expired) return true;
   if (request.callerSignal?.aborted === true) return false;
   return isTimeoutError(cause);

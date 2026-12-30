@@ -1,16 +1,3 @@
-// Plan 98 Slice 2, the after-sale part, on a fake KOMOJU that only answers
-// and records calls (`fake-komoju.ts`), with Platform stopped.
-//
-// 4. A buyer pays with PayPay: Commerce sends the buyer to KOMOJU's page, the
-//    buyer approves in the app, and the order is placed. Staff refund part of
-//    it through KOMOJU. A second refund's answer is lost: the alarm finds the
-//    refund by its attempt and KOMOJU makes one refund only.
-// 5. Staff refund a konbini order. KOMOJU refunds konbini only by hand in its
-//    dashboard, so Commerce refuses the refund as `refund_at_provider_only`
-//    and calls nothing.
-//
-// Set KOMOJU_AFTER_SALE_ARTIFACT_DIR to keep the evidence; it repeats byte
-// for byte.
 import { expect, it } from "vitest";
 
 import { clientInput } from "./command-input.ts";
@@ -54,7 +41,6 @@ it(
         expiresAt: checkout.quote.expiresAt,
       });
 
-      // Gen approves in the PayPay app and comes back to the shop.
       cafe.advance(MINUTE);
       komoju.capture("pay_fake_1");
       const placed = await reconcile(cafe, buyer, checkout, "gen_paypay");
@@ -62,7 +48,6 @@ it(
       expect(await available(cafe)).toBe(stock - 2);
       evidence.paypay = { session: started.session.kind, order: placed.state };
 
-      // Staff refund ¥500 through KOMOJU.
       cafe.advance(MINUTE);
       const first = await required(
         backend.admin.refundOrder(
@@ -79,8 +64,6 @@ it(
         },
       ]);
 
-      // A second refund is made at KOMOJU, but its answer is lost. The
-      // alarm reads the payment and finds the refund by its attempt.
       komoju.loseNextAnswerOf = "/payments/pay_fake_1/refund";
       const second = await required(
         backend.admin.refundOrder(
@@ -154,9 +137,6 @@ it(
           clientInput(await refundCommand(cafe, "hana_refund", 500)),
         ),
       );
-      // Staff see the refund as failed on the order; the refund attempt
-      // keeps the reason. (The Portal record of a refund made by hand in
-      // KOMOJU's dashboard is a later slice.)
       expect(refused.outcome).toBe("applied");
       expect(await refunds(cafe)).toEqual([["failed", 500]]);
       const attempt = backend.database
@@ -193,7 +173,6 @@ it(
   },
 );
 
-/** The status and amount of each refund adjustment of the only order. */
 async function refunds(
   cafe: KomojuCafe,
 ): Promise<readonly (readonly [string, number])[]> {

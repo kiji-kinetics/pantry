@@ -16,28 +16,13 @@ import {
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { roleReaches } from "./gate";
 
-/**
- * The event watches (FND-12): a private chat asks Pantry to wake it when
- * something happens, and the agent of that chat then gets one turn. The
- * module that knows the event tells it with `wakeWatches`, so nothing polls:
- * an Organisation where nothing happens reads nothing and writes nothing.
- */
-
 type WatchEvent = Readonly<{
-  /** The lowest role that sees the record of the event on its page. */
   role: ControlRole;
-  /** The record that a watch may name, or null: a watch is for each one. */
   record: "device" | "physics_job" | "decision" | null;
-  /** What happened, as a part of a sentence. */
   happened: string;
   readWith: string;
 }>;
 
-/**
- * The events that a chat can watch. Each one has a module that tells it: the
- * device alarms, the event feed of the shop, the robot checks and the answers
- * to the operations that wait.
- */
 export const WATCH_EVENTS = {
   "device_alarm.opened": {
     role: "operator",
@@ -77,35 +62,26 @@ export const WATCH_EVENT_KINDS = Object.keys(
 ) as readonly WatchEventKind[];
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
-/** A watch ends by itself: after this many days, and never after the maximum. */
 export const WATCH_DAYS = 7;
 export const MAX_WATCH_DAYS = 30;
-/** The wakes of one watch in one day (UTC). */
 export const WATCH_WAKES_A_DAY = 3;
 export const MAX_WATCH_WAKES_A_DAY = 10;
-/** The wakes of all watches of one Organisation in one day (UTC). */
 const ORGANISATION_WAKES_A_DAY = 40;
-/** The watches that run at one time. */
 export const MAX_PERSON_WATCHES = 10;
 const MAX_ORGANISATION_WATCHES = 100;
-/** The events that a watch remembers, so that one event wakes it one time. */
 const REMEMBERED_EVENTS = 20;
-/** The records that the text of one wake names. */
 const NAMED_RECORDS = 3;
 const MAX_NAMED_ID = 100;
 
 type EventWatch = Readonly<{
   watchId: string;
   event: WatchEventKind;
-  /** Only this record, or null for each one. */
   subjectId: string | null;
   personId: PersonId;
   caseId: string;
-  /** The turn that asked, whose chat or thread gets the wake. */
   sessionId: string;
   turnId: string;
   connectorId: string | null;
-  /** True: the first wake ends the watch. */
   once: boolean;
   maxPerDay: number;
   createdAt: number;
@@ -115,25 +91,18 @@ type EventWatch = Readonly<{
   rememberedEvents: readonly string[];
 }>;
 
-/** What happened, as the module that knows it tells it. */
 export type WatchedEvent = Readonly<{
   kind: WatchEventKind;
-  /** The same for each time that the module tells the event. */
   eventId: string;
   subjectId: string;
   at: number;
-  /** A record with its own readers: who of them may know. */
   mayKnow?: (member: OrganisationMember) => boolean;
-  /** The Case that learns the event in another way. */
   toldCaseId?: string | null;
 }>;
 
-/** One turn that a watch starts in the place where the person asked for it. */
 export type EventWake = Readonly<{
-  /** 32 hexadecimal digits, the same for the same watch and events. */
   wakeId: string;
   kind: WatchEventKind;
-  /** Fixed platform text with ids. It holds no text of a record. */
   text: string;
   watchId: string;
   sessionId: string;
@@ -141,7 +110,6 @@ export type EventWake = Readonly<{
   connectorId: string | null;
 }>;
 
-/** The Worker starts the turn: `none` when the place takes no turn now. */
 export type EventWakeStarter = (
   env: Env,
   scope: OrganisationExecutionScope,
@@ -150,7 +118,6 @@ export type EventWakeStarter = (
 export const eventWakeStarter =
   definePort<EventWakeStarter>("event_wake_starter");
 
-/** One chat has one watch for one event and record, so a repeat renews it. */
 export async function eventWatchId(
   key: Readonly<{
     organisationId: OrganisationId;
@@ -166,7 +133,6 @@ export async function eventWatchId(
   return `wch_${digest.slice(0, 32)}`;
 }
 
-/** The name of the Slack command that a watch keeps: 32 hexadecimal digits. */
 export function eventWatchCommandId(watchId: string): string {
   return watchId.replace(/^wch_/u, "");
 }
@@ -178,11 +144,6 @@ const COLUMNS = `watch_id AS watchId, event_kind AS event, subject_id AS subject
   wake_day AS wakeDay, wakes, last_wake_at AS lastWakeAt,
   remembered_events AS rememberedEvents`;
 
-/**
- * Starts a watch, or renews the watch that the chat already has for the event.
- * A renewal keeps the wakes of today. False when the person or the
- * Organisation has the most watches already: nothing changed.
- */
 export async function startEventWatch(
   scope: OrganisationExecutionScope,
   watch: Pick<
@@ -241,7 +202,6 @@ export async function startEventWatch(
   return written?.meta.changes === 1;
 }
 
-/** Ends a watch of this person. False when none with this id runs. */
 export async function stopEventWatch(
   scope: OrganisationExecutionScope,
   watch: Readonly<{ watchId: string; personId: PersonId; now: number }>,
@@ -259,7 +219,6 @@ export async function stopEventWatch(
   return written?.meta.changes === 1;
 }
 
-/** The watches of one person that run now, the newest first. */
 export async function listEventWatches(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -278,14 +237,6 @@ export async function listEventWatches(
   return watchesOf(rows.results, now);
 }
 
-/**
- * Tells the watches what happened. The change is certain already, so a wake
- * that fails is written to the log and stops nothing.
- *
- * With no watch for the event this is one indexed read. A watch gets one turn
- * for all events of one call, and one event wakes it one time. After the last
- * wake of the day, more events start no turn and write no row.
- */
 export async function wakeWatches(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -314,7 +265,6 @@ export async function wakeWatches(
       const member = members.find(
         ({ personId }) => personId === watch.personId,
       );
-      // The person left, or lost the role of the page: the watch says nothing.
       if (member === undefined) continue;
       const known = newEvents(watch, events).filter(
         ({ kind, mayKnow }) =>
@@ -356,10 +306,6 @@ async function runningWatches(
   return watchesOf(rows.results, now);
 }
 
-/**
- * If a watch waits for this event now. A module asks first when it needs
- * another read to know what happened.
- */
 export async function eventWatchRuns(
   scope: OrganisationExecutionScope,
   kind: WatchEventKind,
@@ -368,7 +314,6 @@ export async function eventWatchRuns(
   return (await runningWatches(scope, [kind], now)).length > 0;
 }
 
-/** The events that are for this watch and that did not wake it before. */
 function newEvents(
   watch: EventWatch,
   events: readonly WatchedEvent[],
@@ -404,7 +349,6 @@ async function wake(
     turnId: watch.turnId,
     connectorId: watch.connectorId,
   });
-  // A place that takes no turn now keeps its watch for the next event.
   if (started === "started" && watch.once)
     await stopEventWatch(scope, {
       watchId: watch.watchId,
@@ -413,11 +357,6 @@ async function wake(
     });
 }
 
-/**
- * Takes one wake of today for these events. Null when the day has none left,
- * for the watch or for the Organisation, or when another event took the watch
- * at the same moment: the statement compares the events that the watch knew.
- */
 async function claimWake(
   scope: OrganisationExecutionScope,
   watch: EventWatch,
@@ -451,11 +390,6 @@ async function claimWake(
   return claimed?.wakes ?? null;
 }
 
-/**
- * The input of the turn that a watch starts. The turn can run in a new
- * Session, so the text says what the person asked for. It holds the event and
- * ids, and the agent reads the record itself, under its own label.
- */
 function wakeText(
   watch: EventWatch,
   events: readonly WatchedEvent[],
@@ -480,7 +414,6 @@ function wakeText(
   ].join(" ");
 }
 
-/** The statement that deletes the watches of one Case, for the erase of a chat. */
 export function deleteCaseEventWatchesStatement(
   db: OrganisationDatabase,
   organisationId: string,
@@ -493,11 +426,6 @@ export function deleteCaseEventWatchesStatement(
     .bind(organisationId, caseId);
 }
 
-/**
- * Deletes the watches that ended more than a day ago; until then their wakes
- * count for the limit of the Organisation. The daily pass calls it. With no
- * watch, it reads nothing and writes nothing.
- */
 export async function deleteOldEventWatches(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -521,7 +449,6 @@ function utcDay(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
 }
 
-/** A row of an event that this version does not know is no watch. */
 function watchesOf(
   rows: readonly Record<string, unknown>[],
   now: number,
@@ -535,7 +462,6 @@ function watchesOf(
         watchId: String(row.watchId),
         event,
         subjectId: row.subjectId === null ? null : String(row.subjectId),
-        // The writer took the identifier from the member who asked.
         personId: String(row.personId) as PersonId,
         caseId: String(row.caseId),
         sessionId: String(row.sessionId),

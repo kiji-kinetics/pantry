@@ -22,8 +22,6 @@ const SUPPORTED_SECRETS = new Set([
   "ORGANISATION_ADMIN_TOKEN",
 ]);
 
-// The Slack ingress Worker holds one secret: a copy of the signing secret of
-// the platform Worker. The copy is never generated.
 const SLACK_INGRESS_SECRETS = new Set(["SLACK_SIGNING_SECRET"]);
 
 const WORKERS = new Map([

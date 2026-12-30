@@ -5,17 +5,8 @@ import {
   type SurfaceObservationV2,
 } from "./surface-observation.ts";
 
-/**
- * The Jev relevance suggestion of the composer (Plan 87 section 3A). While the
- * person types with the page chip off, the Portal asks if the draft is about
- * the page on screen. Jev only suggests: the person's click attaches a page.
- */
-
-/** The shortest draft that the composer checks. */
 export const SCREEN_RELEVANCE_MIN_DRAFT = 12;
-/** The longest draft that goes to Jev. The composer allows 8,000 characters. */
 export const SCREEN_RELEVANCE_MAX_DRAFT = 4_000;
-/** The pause after the last key press before the composer checks. */
 export const SCREEN_RELEVANCE_PAUSE_MS = 500;
 
 const screenRelevanceRequestSchema = Type.Object({
@@ -25,10 +16,6 @@ const screenRelevanceRequestSchema = Type.Object({
       maxLength: SCREEN_RELEVANCE_MAX_DRAFT,
     }),
   ),
-  /**
-   * The default observation of the page on screen. Jev gets only its title,
-   * its area, its open record and its section titles.
-   */
   observation: surfaceObservationSchema,
 });
 
@@ -38,7 +25,6 @@ export type ScreenRelevanceRequest = Static<
 
 export type ScreenRelevanceBand = "quiet" | "hint" | "ask";
 
-/** Why the check sent nothing to Jev. The chip shows it. */
 type ScreenRelevanceRefusal =
   "page_not_shared" | "canvas" | "chat_read_only" | "chat_history_unavailable";
 
@@ -46,13 +32,11 @@ export type ScreenRelevanceView =
   | Readonly<{
       kind: ScreenRelevanceBand;
       offerNewChat: boolean;
-      /** The record of a hint or a question; null for quiet. */
       checkId: string | null;
     }>
   | Readonly<{ kind: "refused"; reason: ScreenRelevanceRefusal }>
   | Readonly<{ kind: "unavailable" }>;
 
-/** What the person did with a hint or a question. */
 export type ScreenRelevanceChoice =
   "attached" | "sent_without" | "new_chat" | "no_action";
 
@@ -84,10 +68,6 @@ export function parseScreenRelevanceRequest(
   return decoded.ok ? decoded.value : null;
 }
 
-/**
- * The observation that the composer sends for the check: the page's sections
- * keep their titles and lose their facts and rows.
- */
 export function screenRelevanceObservation(
   observation: SurfaceObservationV2,
 ): SurfaceObservationV2 {

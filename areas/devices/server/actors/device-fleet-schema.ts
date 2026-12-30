@@ -9,15 +9,6 @@ import {
   type SchemaMigrationPlan,
 } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 
-/**
- * The DeviceFleetActor's tables (Plan 85). Version 1 is the shape that the
- * Actor created before it had a plan, so an Actor with those tables applies
- * the baseline as no change. Version 2 adds `device_command` (Refactor 15,
- * refactor 6), version 3 `terminal_collection` and version 4 `printer_job`
- * (Plan 90). Version 5 adds `cobot_dispatch` and `cobot_run_watch` (Plan 24).
- * Version 6 adds `device_sample.position`: the place of a measure in its
- * device's samples of one message, so the gateway's order survives (Plan 150).
- */
 const DEVICE_FLEET_SCHEMA_V1: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS device_fleet_scope (
      singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
@@ -108,7 +99,6 @@ const DEVICE_FLEET_SCHEMA_PLAN: SchemaMigrationPlan = {
       },
     },
     {
-      // Plan 90 Phase 5: receipt printer and cash drawer tasks.
       version: 4,
       apply: (sql) => {
         for (const statement of printerJobSchemaStatements())
@@ -131,7 +121,6 @@ const DEVICE_FLEET_SCHEMA_PLAN: SchemaMigrationPlan = {
       },
     },
     {
-      // Plan 24 S4: the cobot dispatch ledger and the runs that watch devices.
       version: 5,
       apply: (sql) => {
         for (const statement of cobotDispatchSchemaStatements())
@@ -162,8 +151,6 @@ const DEVICE_FLEET_SCHEMA_PLAN: SchemaMigrationPlan = {
       },
     },
     {
-      // Plan 150: a gateway sends the measures of a device in the order of
-      // their importance. Older rows keep 0, so their names decide.
       version: 6,
       apply: (sql) => {
         sql.exec(

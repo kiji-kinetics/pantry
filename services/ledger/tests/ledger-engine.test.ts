@@ -1,7 +1,3 @@
-// The journey of the ledger engine alone (Plan 110, proof 1): a shop outside
-// Japan with the `plain` pack, its own chart and Australian dollars, and no
-// Pantry code. It runs the built Worker and talks HTTP through the client.
-// The artifact is output/plan-110/ledger-engine.json.
 import {
   LedgerClient,
   ledgerAppInstallationToken,
@@ -31,7 +27,6 @@ const RULE_BOOKS = "books_engine_office_rule";
 const OPEN_BOOKS = "books_engine_open_items";
 const FIXED_BOOKS = "books_engine_fixed_entries";
 const CLOSE_BOOKS = "books_engine_month_close";
-/** The key of the close attempts of the month close journey. */
 const CLOSE_KEY = "close-attempt-1";
 const STATEMENT_BOOKS = "books_engine_statements";
 
@@ -91,15 +86,11 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   });
   const app = client(token);
 
-  // The app token of one set of books opens no other.
   const foreign = await app.readBooks(OTHER_BOOKS);
   expect(foreign.ok ? "opened" : foreign.code).toBe("unauthorized");
-  // Only the operator erases books.
   const erase = await app.erase(BOOKS);
   expect(erase.ok ? "erased" : erase.code).toBe("forbidden");
 
-  // A setup whose opening entry does not balance keeps nothing: the chart,
-  // the books row and the opening go back together, and a second try works.
   const failedSetUp = await app.setUp(BOOKS, {
     form: "sole_proprietor",
     businessYearStartMonth: 7,
@@ -175,7 +166,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   };
   const setUp = await app.setUp(BOOKS, setUpRequest);
   expect(setUp.ok && setUp.value.state).toBe("set_up");
-  // A repeat of the setup answers the books; a different setup is refused.
   const setUpAgain = await app.setUp(BOOKS, setUpRequest);
   expect(setUpAgain).toEqual(setUp);
   const otherSetUp = await app.setUp(BOOKS, {
@@ -188,7 +178,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const state =
     setUp.ok && setUp.value.state === "set_up" ? setUp.value : undefined;
   expect(state?.taxCategories.map((each) => each.code)).toEqual(["none"]);
-  // The books keep the version of the pack that they started with.
   expect(state?.books.packVersion).toBe(1);
 
   const saleRequest = {
@@ -200,8 +189,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   };
   const sale = await app.post(BOOKS, saleRequest);
   expect(sale.ok).toBe(true);
-  // A repeat of the same request, after a lost answer, answers the first
-  // entry and posts nothing.
   const saleAgain = await app.post(BOOKS, saleRequest);
   expect(saleAgain.ok && saleAgain.value.entryId).toBe(
     sale.ok ? sale.value.entryId : "",
@@ -230,7 +217,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   });
   expect(again.ok ? "posted" : again.code).toBe("source_conflict");
 
-  // A posted row never changes, also for a statement on the SQLite.
   const update = await testSql(
     BOOKS,
     "UPDATE ledger_line SET amount = 1 WHERE line_no = 1",
@@ -241,9 +227,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   expect(update.error).toContain("ledger_row_immutable");
   expect(remove.error).toContain("ledger_row_immutable");
 
-  // An account under a posted line keeps its code, its kind and its side,
-  // and it stays, so each line reads as it was posted. A rename works, and
-  // an account with no line can still change.
   const kindChange = await testSql(
     BOOKS,
     "UPDATE ledger_account SET kind = 'expense', normal_side = 'debit' WHERE code = 'sales'",
@@ -284,7 +267,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   );
   expect(spareChange.ok).toBe(true);
 
-  // The correction: a reversal, then a replacement for the same source.
   const reverseRequest = {
     requestKey: "form-reverse-sale-1",
     actor: OWNER,
@@ -295,8 +277,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     "credit",
     "debit",
   ]);
-  // A repeat with the same key answers the reversal; a request with another
-  // key finds the entry reversed.
   const reverseAgain = await app.reverse(
     BOOKS,
     saleEntry!.entryId,
@@ -338,9 +318,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     "entry_already_replaced",
   );
 
-  // Only a live entry can be reversed, and only a reversed one replaced. A
-  // reversal is neither. A replacement is a live entry, so it is corrected
-  // in the same way.
   const reversalId = reversal.ok ? reversal.value.entryId : "";
   const reverseReversal = await app.reverse(BOOKS, reversalId, {
     requestKey: "form-reverse-reversal",
@@ -399,7 +376,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     "live",
   ]);
 
-  // One document proves two entries.
   const rent = await app.post(BOOKS, {
     bookDate: "2026-07-05",
     source: { kind: "manual", id: "rent-july" },
@@ -463,7 +439,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     lease,
   );
 
-  // A closed month takes no entry.
   const closed = await app.closePeriod(BOOKS, "2026-07", { actor: OWNER });
   expect(
     closed.ok &&
@@ -477,8 +452,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     lines: [line("rent", "debit", 100), line("cash", "credit", 100)],
   });
   expect(late.ok ? "posted" : late.code).toBe("period_closed");
-  // A closed month does not open again: a repeat of the close answers the
-  // months. A month closes only after its end.
   const closeAgain = await app.closePeriod(BOOKS, "2026-07", { actor: OWNER });
   expect(closeAgain).toEqual(closed);
   const thisMonth = new Date().toISOString().slice(0, 7);
@@ -492,7 +465,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     july.ok ? july.value.creditTotal : -1,
   );
   const julyRows = july.ok ? july.value.rows : [];
-  // Each entry and its reversal give zero; the last replacement stays.
   expect(julyRows.find((row) => row.accountCode === "sales")).toEqual({
     accountCode: "sales",
     opening: 0,
@@ -517,9 +489,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     closing: 410_000,
   });
 
-  // The next business year starts in July 2027. The sales and the rent
-  // start again at zero, and the loss of the first year (sales 12,000 less
-  // rent 40,000) opens in the owner's capital, so the balances still agree.
   await app.post(BOOKS, {
     bookDate: "2027-07-02",
     source: { kind: "corner.sale_day", id: "2027-07-02" },
@@ -540,7 +509,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const capitalLedger = await app.accountLedger(BOOKS, "capital", "2027-07");
   expect(capitalLedger.ok && capitalLedger.value.opening).toBe(472_000);
 
-  // A month of more than one page: the list says where the next page starts.
   const busyDays = Array.from({ length: 505 }, (_, index) => index);
   for (let start = 0; start < busyDays.length; start += 50)
     await Promise.all(
@@ -572,10 +540,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   );
   expect(listed.size).toBe(505);
 
-  // A migration step adds a column to the posted lines and fills it: it
-  // lifts the triggers of the table inside its own transaction, and the
-  // triggers refuse a change again after it. A second call on current books
-  // applies no step. A step that fails leaves the books as they were.
   const before = await testSql(BOOKS, "SELECT version FROM ledger_schema");
   const from = (before.rows?.[0] as { version: number }).version;
   const migrated = await testMigrate(BOOKS, "note");
@@ -609,7 +573,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
     "UPDATE ledger_entry SET memo = 'changed'",
   );
   expect(entryChange.error).toContain("ledger_row_immutable");
-  // The engine posts and reads the migrated books as before.
   const afterMigration = await app.post(BOOKS, {
     bookDate: "2027-09-01",
     source: { kind: "corner.sale_day", id: "2027-09-01" },
@@ -621,9 +584,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   const september = await app.trialBalance(BOOKS, "2027-09");
   expect(september.ok && september.value.debitTotal).toBe(700);
 
-  // The export gives the whole books in pages of entries in `seq` order:
-  // the reversal, the replacement and the linked document are in it. Two
-  // exports agree, and one more entry changes the digest.
   const firstExport = await exportAll(app, BOOKS);
   const head = firstExport[0]?.head;
   const exported = firstExport.flatMap((page) => page.entries);
@@ -665,9 +625,6 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   expect(thirdEnd?.entryCount).toBe((end?.entryCount ?? 0) + 1);
   expect(thirdEnd?.digest).not.toBe(end?.digest);
 
-  // The end of the books: the operator erases the object and its files. The
-  // books keep a tombstone: a repeat of the erase answers the first result,
-  // and the id is never used again.
   const erased = await operator.erase(BOOKS);
   expect(erased).toEqual({
     ok: true,
@@ -758,7 +715,6 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
     amount,
     taxCategory: "outside_scope",
   });
-  // 07:00 on 1 December 2025 in Tokyo, which is still 30 November in UTC.
   await worker.setClock(JP_BOOKS, "2025-11-30T22:00:00.000Z");
   const setUp = await app.setUp(JP_BOOKS, {
     form: "sole_proprietor",
@@ -778,14 +734,12 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
   });
   expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
 
-  // The month of today in Tokyo is in the list from its first day.
   const periods = await app.listPeriods(JP_BOOKS);
   const months = periods.ok
     ? periods.value.periods.map((each) => each.month)
     : [];
   expect(months).toEqual(["2025-12", "2025-11"]);
 
-  // November: the drawer is ¥500 short, and flour is bought with a receipt.
   const short = await app.post(JP_BOOKS, {
     bookDate: "2025-11-25",
     source: { kind: "manual", id: "short-1125" },
@@ -813,8 +767,6 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
   });
   if (!flour.ok) throw new Error(flour.code);
 
-  // At 07:00 on 1 December in Tokyo November has ended, so it closes. The
-  // close moves the shortage of 現金過不足 to 雑損失 on 30 November.
   const closed = await app.closePeriod(JP_BOOKS, "2025-11", { actor: OWNER });
   expect(closed.ok ? "closed" : closed.code).toBe("closed");
   const november = await app.trialBalance(JP_BOOKS, "2025-11");
@@ -836,8 +788,6 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
     ["cash_over_short", "credit", 500],
   ]);
 
-  // A correction of the flour entry into the closed month is refused and
-  // changes nothing: the entry stays live, with its receipt.
   const correction = {
     reason: "金額の誤り",
     memo: "小麦粉",
@@ -852,9 +802,6 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
   expect(intoClosed.ok ? "corrected" : intoClosed.code).toBe("period_closed");
   const still = await app.readEntry(JP_BOOKS, flour.value.entryId);
   expect(still.ok && ledgerEntryStatus(still.value)).toBe("live");
-  // In December the correction reverses the entry on today's date in Tokyo
-  // and posts the replacement with the receipt, in one step. A repeat
-  // answers the same replacement.
   const fix = {
     ...correction,
     requestKey: "form:flour-fix-december",
@@ -874,7 +821,6 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
   );
   expect(reversal.ok && reversal.value.bookDate).toBe("2025-12-01");
 
-  // December: the owner puts in ¥30,000 and takes out ¥10,000.
   for (const [id, lines] of [
     [
       "owner-in-1205",
@@ -894,8 +840,6 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
     });
     expect(posted.ok).toBe(true);
   }
-  // January 2026 opens a new business year: 事業主借 and 事業主貸 open at
-  // zero, and 元入金 opens with them and the loss of 2025 (¥500 + ¥3,520).
   const january = await app.trialBalance(JP_BOOKS, "2026-01");
   if (!january.ok) throw new Error(january.code);
   const januaryRow = (code: string) =>
@@ -912,8 +856,6 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
       ?.closing,
   ).toBe(30_000);
 
-  // The export: the entries, then the receipt on its own page. A change
-  // between two pages refuses the next page, and the head is in the digest.
   const first = await app.exportBooks(JP_BOOKS);
   if (!first.ok) throw new Error(first.code);
   expect(first.value.documents).toEqual([]);
@@ -985,7 +927,6 @@ test("a receipt photo has about 7 business days, and the office rule gives the b
       externalReference: "shop-rule",
     }),
   );
-  // 09:00 on Wednesday 1 April 2026 in Tokyo.
   await worker.setClock(RULE_BOOKS, "2026-04-01T00:00:00.000Z");
   const setUp = await app.setUp(RULE_BOOKS, {
     form: "sole_proprietor",
@@ -1012,9 +953,6 @@ test("a receipt photo has about 7 business days, and the office rule gives the b
   };
   expect(await ruleOf()).toBeNull();
 
-  // A photo of a receipt and the expense that it proves; the photo arrives
-  // at the time of the clock. The photo has no pixels to count, so only the
-  // input period decides its mark.
   let posted = 0;
   const expenseWithPhoto = async (bookDate: string) => {
     posted += 1;
@@ -1043,16 +981,11 @@ test("a receipt photo has about 7 business days, and the office rule gives the b
     return [document.value.mark, ...document.value.copyReasons].join(" ");
   };
 
-  // With no office rule, a photo has about 7 business days. The receipt of
-  // Friday 20 March had them until Tuesday 31 March, so on 1 April its photo
-  // is a copy; the receipt of Wednesday 25 March has them until 3 April.
   const lateWithoutRule = await expenseWithPhoto("2026-03-20");
   const onTime = await expenseWithPhoto("2026-03-25");
   expect(await markOf(lateWithoutRule)).toBe("copy late");
   expect(await markOf(onTime)).toBe("original");
 
-  // The shop adopts its office rule on 1 April: the rule is a document of
-  // the books, and its first day is 1 April on the clock of the books.
   const adopted = await app.addDocument(RULE_BOOKS, {
     kind: "office_rule",
     fileName: "office-rule-2026-04-01.txt",
@@ -1066,24 +999,16 @@ test("a receipt photo has about 7 business days, and the office rule gives the b
     fromDate: "2026-04-01",
     documentId: adopted.value.documentId,
   });
-  // The rule does not reach back: the receipt of 20 March stays a copy.
   expect(await markOf(lateWithoutRule)).toBe("copy late");
 
-  // Friday 29 May: the receipt of 2 April has the business cycle (to 2 June)
-  // and then 7 business days (to 11 June), so its photo is the original.
-  // Without the rule its days ended on 13 April.
   await worker.setClock(RULE_BOOKS, "2026-05-29T00:00:00.000Z");
   const inCycle = await expenseWithPhoto("2026-04-02");
   expect(await markOf(inCycle)).toBe("original");
 
-  // Monday 15 June: the receipt of 1 April, the first day of the rule, had
-  // its days until 10 June, so its photo is a copy.
   await worker.setClock(RULE_BOOKS, "2026-06-15T00:00:00.000Z");
   const afterCycle = await expenseWithPhoto("2026-04-01");
   expect(await markOf(afterCycle)).toBe("copy late");
 
-  // A second version of the rule, such as new names, is the rule now; its
-  // first day stays 1 April.
   const revised = await app.addDocument(RULE_BOOKS, {
     kind: "office_rule",
     fileName: "office-rule-2026-06-15.txt",
@@ -1154,8 +1079,6 @@ test("an erase refuses each request in its middle and leaves no file", async () 
   });
   expect(receipt.ok).toBe(true);
 
-  // The erase lists the files slowly. A post and a document that arrive in
-  // its middle are refused, and no file stays after it.
   const erasing = operator.erase(ERASE_BOOKS);
   await new Promise((resolve) => setTimeout(resolve, 100));
   const [late, lateDocument] = await Promise.all([
@@ -1188,7 +1111,6 @@ test("an erase refuses each request in its middle and leaves no file", async () 
     },
   });
   expect(await worker.files(`books/${ERASE_BOOKS}/`)).toEqual([]);
-  // A repeat answers the count of the first erase, not the files it found.
   const eraseAgain = await operator.erase(ERASE_BOOKS);
   expect(eraseAgain).toEqual(erased);
   const afterwards = await app.post(ERASE_BOOKS, {
@@ -1225,7 +1147,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
       externalReference: "shop-open-items",
     }),
   );
-  // 10:00 on 20 January 2027 in Tokyo.
   await worker.setClock(OPEN_BOOKS, "2027-01-20T01:00:00.000Z");
   const setUp = await app.setUp(OPEN_BOOKS, {
     form: "company",
@@ -1320,7 +1241,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
   const millC = await bill("mill-c", "supplier-mill", 10_800);
   const dairy = await bill("dairy-a", "supplier-dairy", 32_400);
 
-  // A part payment of the dairy's bill leaves the rest open.
   const partPay = await payment("pay-dairy", "supplier-dairy", 20_000);
   const part = await app.linkClearing(OPEN_BOOKS, {
     requestKey: "link-dairy-part",
@@ -1339,7 +1259,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
   expect(await open("supplier-dairy")).toEqual([
     { entryId: dairy, side: "credit", openAmount: 12_400 },
   ]);
-  // A repeat of the call adds nothing; a different call under its key is refused.
   const repeat = await app.linkClearing(OPEN_BOOKS, {
     requestKey: "link-dairy-part",
     actor: OWNER,
@@ -1367,7 +1286,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
     "clearing_key_conflict",
   );
 
-  // One payment of the mill's three bills: three links in one call.
   const millPay = await payment("pay-mill", "supplier-mill", 86_400);
   const three = await app.linkClearing(OPEN_BOOKS, {
     requestKey: "link-mill-three",
@@ -1381,8 +1299,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
   expect(three.ok ? three.value.links.length : three.code).toBe(3);
   expect(await open("supplier-mill")).toEqual([]);
 
-  // Refusals: an over-link, two lines of different suppliers, one side, a
-  // line that does not exist.
   const extraPay = await payment("pay-mill-extra", "supplier-mill", 5_000);
   const overLink = await app.linkClearing(OPEN_BOOKS, {
     requestKey: "link-over",
@@ -1438,9 +1354,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
     "clearing_line_not_found",
   ]);
 
-  // The reversal of the mill's payment opens its three bills again; the
-  // reversed payment can no longer be linked. Before its date the
-  // payment had no link yet.
   const reversed = await app.reverse(OPEN_BOOKS, millPay, {
     requestKey: "reverse-pay-mill",
     actor: OWNER,
@@ -1466,7 +1379,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
   expect(toReversed.ok ? "linked" : toReversed.code).toBe(
     "clearing_entry_not_live",
   );
-  // The extra payment now clears part of a bill that the reversal opened.
   const relink = await app.linkClearing(OPEN_BOOKS, {
     requestKey: "link-extra",
     actor: OWNER,
@@ -1493,7 +1405,6 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
     { entryId: dairy, side: "credit", openAmount: 32_400 },
   ]);
 
-  // Document versions: a new scan replaces a bill's file one time.
   const file = (text: string, replacesDocumentId?: string) =>
     app.addDocument(OPEN_BOOKS, {
       kind: "bill",
@@ -1516,11 +1427,8 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
   expect(third.ok ? "added" : third.code).toBe("document_already_replaced");
   const unknown = await file("a scan of nothing", "doc_missing");
   expect(unknown.ok ? "added" : unknown.code).toBe("document_not_found");
-  // The refused versions left no file in R2.
   expect(await worker.files(`books/${OPEN_BOOKS}/`)).toHaveLength(2);
 
-  // The export carries the links and the version, and a replay of its pages
-  // with the rule of the spec gives its digest.
   const pages = await exportAll(app, OPEN_BOOKS);
   const end = pages.at(-1)?.end;
   const entries = pages.flatMap((page) => page.entries);
@@ -1569,7 +1477,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
       externalReference: "shop-fixed-entries",
     }),
   );
-  // 10:00 on 10 April 2027 in Tokyo: January to March have ended.
   await worker.setClock(FIXED_BOOKS, "2027-04-10T01:00:00.000Z");
   const setUp = await app.setUp(FIXED_BOOKS, {
     form: "company",
@@ -1694,7 +1601,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
   if (!loan.ok) throw new Error(loan.code);
   expect(loan.value.endMonth).toBe("2027-03");
 
-  // January closes with no post, so its fixed entries are refused.
   const january = await app.closePeriod(FIXED_BOOKS, "2027-01", {
     actor: OWNER,
   });
@@ -1739,7 +1645,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
     ["rent", "debit", 220_000, "purchase_10", 20_000, "qualified"],
     ["ordinary_deposits", "credit", 220_000, "outside_scope", 0, null],
   ]);
-  // The last day of February takes the 31st.
   expect(entryOf(subscription.value.fixedEntryId)?.bookDate).toBe("2027-02-28");
   const loanEntry = entryOf(loan.value.fixedEntryId)!;
   expect(loanEntry.bookDate).toBe("2027-02-27");
@@ -1751,7 +1656,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
     ["ordinary_deposits", "credit", 104_750],
   ]);
 
-  // A second post of the month answers the same entries and writes nothing.
   const before = await revision();
   const repeat = await app.postFixedEntries(FIXED_BOOKS, "2027-02", {
     actor: OWNER,
@@ -1763,7 +1667,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
   );
   expect(await revision()).toBe(before);
 
-  // March: the subscription ended in February; the loan pays its last row.
   const march = await app.postFixedEntries(FIXED_BOOKS, "2027-03", {
     actor: OWNER,
   });
@@ -1784,8 +1687,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
   expect(closing("interest_expense")).toBe(9_250);
   expect(closing("rent")).toBe(440_000);
 
-  // The end never removes a posted month: March has the rent, so the end
-  // from March is refused, and the end from April stands.
   const endMarch = await app.endFixedEntry(
     FIXED_BOOKS,
     rent.value.fixedEntryId,
@@ -1819,7 +1720,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
   );
   expect(endLater.ok ? "ended" : endLater.code).toBe("fixed_entry_ended");
 
-  // The terms and the schedule never change, and nothing deletes them.
   const triggers = await Promise.all(
     [
       `UPDATE ledger_fixed_entry SET amount = 1 WHERE fixed_entry_id = '${subscription.value.fixedEntryId}'`,
@@ -1840,8 +1740,6 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
     ["Loan of the bank", "active"],
   ]);
 
-  // The export carries the fixed entries in its head, and a replay of its
-  // pages gives the same digest twice.
   const pages = await exportAll(app, FIXED_BOOKS);
   const end = pages.at(-1)?.end;
   expect(pages[0]!.head?.fixedEntries).toEqual(listed.value.fixedEntries);
@@ -1894,7 +1792,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
       externalReference: "shop-month-close",
     }),
   );
-  // 10:00 on 5 March 2027 in Tokyo: January and February have ended.
   await worker.setClock(CLOSE_BOOKS, "2027-03-05T01:00:00.000Z");
   const cash = (
     sub: "drawer" | "safe",
@@ -1924,7 +1821,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
     actor: OWNER,
   });
   expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
-  // January: the drawer is ¥200 short at a day close.
   const short = await app.post(CLOSE_BOOKS, {
     bookDate: "2027-01-20",
     source: { kind: "pantry.day_close", id: "close-0120" },
@@ -1938,8 +1834,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   expect(short.ok).toBe(true);
   const closeKinds = ["pantry.day_close", "month_close", "fixed_entry"];
 
-  // February cannot begin its close before January closes; the month of
-  // today cannot begin at all.
   const february = await app.beginClose(CLOSE_BOOKS, "2027-02", {
     sourceKinds: closeKinds,
     closeId: CLOSE_KEY,
@@ -1955,7 +1849,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   });
   expect(march.ok ? march.value.state : march.code).toBe("period_not_ended");
 
-  // January begins its close: a repeat answers the closing month.
   const revision = async () =>
     (await testSql(CLOSE_BOOKS, "SELECT revision FROM ledger_life")).rows;
   const began = await app.beginClose(CLOSE_BOOKS, "2027-01", {
@@ -1980,8 +1873,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   );
   expect(await revision()).toEqual(beforeRepeat);
 
-  // A closing month takes only the entries of its close: a manual entry is
-  // refused, an entry of a day close posts.
   const manual = await app.post(CLOSE_BOOKS, {
     bookDate: "2027-01-28",
     source: { kind: "manual", id: "late-0128" },
@@ -1999,8 +1890,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   });
   expect(day.ok ? "posted" : day.code).toBe("posted");
 
-  // A proof whose safe count differs from the books is refused: nothing is
-  // posted (現金過不足 keeps its ¥200), and the month stays closing.
   const entriesOfJanuary = async () => {
     const listed = await app.listEntries(CLOSE_BOOKS, { month: "2027-01" });
     if (!listed.ok) throw new Error(listed.code);
@@ -2040,8 +1929,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
     "closing",
   );
 
-  // The app stops the close: the month opens again and takes each entry.
-  // A second stop answers the open month.
   const stopped = await app.stopClose(CLOSE_BOOKS, "2027-01", {
     closeId: CLOSE_KEY,
     actor: OWNER,
@@ -2073,8 +1960,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   });
   expect(opened.ok ? "posted" : opened.code).toBe("posted");
 
-  // The second close: the proof holds, so the month closes, 現金過不足
-  // moves to 雑損失 on 31 January, and the month keeps the proof.
   await app.beginClose(CLOSE_BOOKS, "2027-01", {
     sourceKinds: closeKinds,
     closeId: CLOSE_KEY,
@@ -2110,7 +1995,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
     closeSourceKinds: [],
     proof: closedProof,
   });
-  // The read of the month gives the balance of each sub-account at its end.
   const read = await app.readPeriod(CLOSE_BOOKS, "2027-01");
   expect(
     read.ok
@@ -2127,8 +2011,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   expect(closing("cash_over_short")).toBe(0);
   expect(closing("miscellaneous_loss")).toBe(200);
 
-  // Repeats: a finish, a begin and a stop of the closed month answer it or
-  // refuse, and write nothing; a later entry of January is refused.
   const afterClose = await revision();
   const finishedAgain = await app.finishClose(CLOSE_BOOKS, "2027-01", {
     proof: closedProof,
@@ -2163,8 +2045,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   });
   expect(late.ok ? "posted" : late.code).toBe("period_closed");
 
-  // The export carries the proof of January, and a replay of its pages
-  // gives the same digest.
   const pages = await exportAll(app, CLOSE_BOOKS);
   const end = pages.at(-1)?.end;
   expect(pages[0]!.head?.periods).toEqual([finished.value]);
@@ -2172,10 +2052,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   expect(replayed).toBe(end?.digest);
   expect((await exportAll(app, CLOSE_BOOKS)).at(-1)?.end).toEqual(end);
 
-  // February: an attempt begins its close, and its Worker stops before its
-  // next call. While the attempt is live, a manual entry of February is
-  // refused. Three minutes later the same entry stops the abandoned close
-  // and posts; the attempt's finish then answers a month that is open.
   const abandoned = await app.beginClose(CLOSE_BOOKS, "2027-02", {
     sourceKinds: closeKinds,
     closeId: "close-attempt-abandoned",
@@ -2195,7 +2071,6 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
     });
   const whileLive = await flour();
   expect(whileLive.ok ? "posted" : whileLive.code).toBe("period_closing");
-  // The attempt began at 01:00:00; 01:03:01 is past its three minutes.
   await worker.setClock(CLOSE_BOOKS, "2027-03-05T01:03:01.000Z");
   const afterStale = await flour();
   if (!afterStale.ok) throw new Error(afterStale.code);
@@ -2251,7 +2126,6 @@ test("statement lines are kept once over overlapping files, a file that does not
       externalReference: "shop-statements",
     }),
   );
-  // 10:00 on 5 March 2027 in Tokyo: January and February have ended.
   await worker.setClock(STATEMENT_BOOKS, "2027-03-05T01:00:00.000Z");
   const bank = (side: "debit" | "credit", amount: number): LedgerLineInput => ({
     accountCode: "ordinary_deposits",
@@ -2293,8 +2167,6 @@ test("statement lines are kept once over overlapping files, a file that does not
     });
     expect(added.ok).toBe(true);
   }
-  // A card needs its closing day; a sub-account that does not exist has no
-  // statements.
   const noDay = await app.setStatementAccount(STATEMENT_BOOKS, {
     accountCode: "other_payables",
     subAccountCode: "smbc",
@@ -2328,8 +2200,6 @@ test("statement lines are kept once over overlapping files, a file that does not
     15,
   );
 
-  // Entries of February: a payment of two bills and its transfer fee, as
-  // two entries that one bank line proves; rent; a card purchase.
   const post = async (
     id: string,
     bookDate: string,
@@ -2402,8 +2272,6 @@ test("statement lines are kept once over overlapping files, a file that does not
   if (!firstFile.ok) throw new Error(firstFile.code);
   expect([firstFile.value.added, firstFile.value.known]).toEqual([2, 0]);
 
-  // A second file over the same dates adds only its new lines, and the
-  // same file again adds none and writes nothing.
   const secondLines = [
     ...firstLines,
     bankLine("2027-02-25", "振込 キヨスミビル", -110_000, 376_780),
@@ -2435,8 +2303,6 @@ test("statement lines are kept once over overlapping files, a file that does not
   ).toEqual([0, 4]);
   expect(await revision()).toEqual(before);
 
-  // A file whose first new line does not continue from the kept balance is
-  // refused and adds nothing; so is a file whose lines do not add up.
   const gap = await app.addStatementLines(STATEMENT_BOOKS, {
     accountCode: "ordinary_deposits",
     subAccountCode: "mizuho",
@@ -2463,7 +2329,6 @@ test("statement lines are kept once over overlapping files, a file that does not
     "SELECT COUNT(*) AS lines FROM ledger_statement_line",
   );
   expect(stored.rows).toEqual([{ lines: 4 }]);
-  // The unique index is the second guard: an insert of a kept line fails.
   const duplicate = await testSql(
     STATEMENT_BOOKS,
     "INSERT INTO ledger_statement_line (line_id, seq, account_code, sub_account_code, line_date, amount, text, balance, place, document_id, actor_kind, actor_id, added_at) SELECT 'stl_copy', 99, account_code, sub_account_code, line_date, amount, text, balance, place, document_id, actor_kind, actor_id, added_at FROM ledger_statement_line WHERE seq = 1",
@@ -2475,8 +2340,6 @@ test("statement lines are kept once over overlapping files, a file that does not
   );
   expect(change.error).toContain("ledger_row_immutable");
 
-  // One line matches two entries: the payment and its fee. A match past the
-  // line's amount is refused; a repeat of the key adds nothing.
   const transfer = secondFile.value.lines[1]!;
   const rentLine = secondFile.value.lines[2]!;
   const matched = await app.linkStatementMatch(STATEMENT_BOOKS, {
@@ -2520,8 +2383,6 @@ test("statement lines are kept once over overlapping files, a file that does not
   });
   expect(rentMatch.ok).toBe(true);
 
-  // The statement of February: its files, its balances and each match. A
-  // reversal of the fee opens the line again.
   const february = await app.listStatementLines(STATEMENT_BOOKS, {
     accountCode: "ordinary_deposits",
     subAccountCode: "mizuho",
@@ -2553,8 +2414,6 @@ test("statement lines are kept once over overlapping files, a file that does not
     ["2027-02-26", 0],
   ]);
 
-  // A card: the balance of its cycle is the sum of its lines from the day
-  // after the last closing day; a new cycle starts from 0.
   const cardFile = await documentOf("smbc.csv", "card");
   const cardLines = await app.addStatementLines(STATEMENT_BOOKS, {
     accountCode: "other_payables",
@@ -2598,8 +2457,6 @@ test("statement lines are kept once over overlapping files, a file that does not
     "statement_account_has_lines",
   );
 
-  // A close proof may date a figure inside its month, such as a card on its
-  // closing day; a figure that differs on that day stops the finish.
   await app.closePeriod(STATEMENT_BOOKS, "2027-01", { actor: OWNER });
   const begun = await app.beginClose(STATEMENT_BOOKS, "2027-02", {
     sourceKinds: ["month_close"],
@@ -2638,8 +2495,6 @@ test("statement lines are kept once over overlapping files, a file that does not
   });
   expect(finished.ok ? finished.value.state : finished.code).toBe("closed");
 
-  // The export carries the accounts, the files, each line with its matches
-  // (the reversed one too), and a replay of its pages gives its digest.
   const pages = await exportAll(app, STATEMENT_BOOKS);
   const end = pages.at(-1)?.end;
   expect(pages[0]!.head?.statementAccounts.map((each) => each.kind)).toEqual([
@@ -2690,11 +2545,6 @@ test("statement lines are kept once over overlapping files, a file that does not
   });
 }, 60_000);
 
-/**
- * The digest of an export from its pages alone, by the rule of the spec: a
- * chain from the schema and the head over each entry, then each document,
- * then each statement line.
- */
 async function replayDigest(pages: readonly LedgerExportPage[]) {
   let chain = await sha256Hex(
     `ledger.export.v8\n${canonicalJson(pages[0]!.head)}`,
@@ -2708,7 +2558,6 @@ async function replayDigest(pages: readonly LedgerExportPage[]) {
   return chain;
 }
 
-/** Each page of the export of a set of books. */
 async function exportAll(app: LedgerClient, booksId: string) {
   const pages: LedgerExportPage[] = [];
   let cursor: string | undefined;

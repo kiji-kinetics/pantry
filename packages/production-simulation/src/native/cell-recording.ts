@@ -47,8 +47,6 @@ function requireSample(
     isRecord(raw) && raw.step === step,
     "A recording is missing an exact boundary sample",
   );
-  // The station contract (station-replies.ts) checked each station sample
-  // when its reply arrived.
   if (isStationFixture(fixture)) return;
   requireVector(raw.joints, 6);
   requireVector(raw.tray, 7);
@@ -56,7 +54,6 @@ function requireSample(
   requireVector(raw.jaw, 7);
 }
 
-/** Validate dense evidence before accepting the current native runtime's reply. */
 export function requireDenseOperationRecording(
   raw: Record<string, unknown>,
   fixture: NativeCell["fixture"],
@@ -107,7 +104,6 @@ function recordingKind(fixture: NativeCell["fixture"]): string {
   return stationSpec(fixture)?.recordingKind ?? "cell-physics-recording";
 }
 
-/** Parse a native reply once, before its observations enter the engine. */
 export function readCellRecording(
   raw: unknown,
   cell: NativeCell,

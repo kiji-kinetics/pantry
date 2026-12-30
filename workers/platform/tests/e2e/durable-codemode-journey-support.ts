@@ -34,29 +34,13 @@ import {
 } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 
-// The journeys of Plan 50A that run a Code Mode script through the Slack
-// Actor path share these steps. The Session, Organisation, and governor
-// Actors, the Pi harness, and the sandbox Worker are the real ones. The
-// model replies are controlled.
-
-/** A name that only the result of an `integration_list` read holds. */
 export const READ_DATA = "Supplier Drive";
-/** What the Connector posts for a turn that ended without an answer. */
 export const TURN_FAILED_NOTICE =
   "Sous Chef couldn’t complete this request. Please try again.";
 
-/**
- * What the Organisation Actor does with one call of a controlled method:
- * `never` keeps the call open for good and does not run it, `lost` runs it
- * and keeps its answer for good, `held` keeps it until the journey releases
- * it, `oversized` runs a completion whose read answered more than the output
- * budget of the script holds, `dropped` runs it and its answer fails on the
- * way back, and `pass` lets it through.
- */
 export type Passage =
   "never" | "lost" | "pass" | "held" | "oversized" | "dropped";
 
-/** One reply of the model, in the order of its requests. */
 export type ModelReply =
   | { readonly tool: string; readonly args: Record<string, unknown> }
   | { readonly text: string };
@@ -66,21 +50,12 @@ type ControlledMethod = "completeCodeModeCapability" | "settleCodeModeBudget";
 type MethodControl = {
   readonly passages: Passage[];
   readonly released: Promise<void>;
-  /** What each call that reached the Organisation Actor names. */
   readonly calls: string[];
-  /** The method of the Organisation Actor, as the journey found it. */
   original: ((this: OrganisationDO, input: never) => unknown) | null;
 };
 
 export type ScriptTurn = Awaited<ReturnType<typeof startScriptTurn>>;
 
-/**
- * Sends one Slack message whose turn runs a script, and returns when the turn
- * waits at the first passage that is not `pass`, or at once when the journey
- * names none. `completions` control each completion of a capability call, and
- * `settlements` control each settlement of the execution, at the Organisation
- * Actor. Calls after a list pass.
- */
 export async function startScriptTurn(
   test: TestContext,
   options: {
@@ -88,9 +63,7 @@ export async function startScriptTurn(
     readonly replies: readonly ModelReply[];
     readonly completions?: readonly Passage[];
     readonly settlements?: readonly Passage[];
-    /** The Organisation of the journey. The default grants one read. */
     readonly install?: () => Promise<unknown>;
-    /** What the operator asks. The model replies do not depend on it. */
     readonly text?: string;
   },
 ) {
@@ -125,7 +98,6 @@ export async function startScriptTurn(
   );
   await waitForStop(completion, options.completions);
   await waitForStop(settlement, options.settlements);
-  // The Connector creates the Session Actor when it starts the turn.
   await expect
     .poll(activeObjectNameOrNull.bind(null, "session"), { timeout: 20_000 })
     .not.toBeNull();
@@ -137,20 +109,13 @@ export async function startScriptTurn(
     sessionName,
     slack,
     requests,
-    /** The call ID of each completion that reached the Organisation Actor. */
     completed: completion.calls,
-    /** The execution ID of each settlement that reached it. */
     settling: settlement.calls,
     completion,
     releaseHeld: held.resolve,
   };
 }
 
-/**
- * Controls each completion of a capability call at the Organisation Actor,
- * for a journey that starts its turn itself. `calls` holds the call ID of
- * each completion that reached the Actor.
- */
 export async function controlCapabilityCompletions(
   test: TestContext,
   organisation: DurableObjectStub<OrganisationDO>,
@@ -195,7 +160,6 @@ export function countCalls(calls: readonly string[]): number {
   return calls.length;
 }
 
-/** Sends one signed Slack event of the journey's thread to the Worker. */
 export async function sendThreadMessage(
   eventType: "app_mention" | "message",
   eventId: string,
@@ -210,7 +174,6 @@ export async function sendThreadMessage(
   expect(response.status).toBe(200);
 }
 
-/** What the ledgers and the Session hold for the one execution of a turn. */
 export async function readAdmitted(
   journey: Pick<ScriptTurn, "organisation" | "governor" | "session">,
 ) {
@@ -221,12 +184,6 @@ export async function readAdmitted(
   };
 }
 
-/**
- * The Connector lost its call when the Session Actor was lost, and it keeps
- * the Case work under its lease. The resumed turn completes in the Session.
- * The Connector reads that turn again when its lease ends, and delivers it.
- * The journey ends the lease in place of a wait of two minutes.
- */
 export async function deliverAfterConnectorLease(
   journey: Pick<ScriptTurn, "slack">,
   session: DurableObjectStub<SessionDO>,
@@ -234,8 +191,6 @@ export async function deliverAfterConnectorLease(
   await expect
     .poll(readLifecycleKind.bind(null, session), { timeout: 20_000 })
     .toBe("sleeping");
-  // A proposal's approval notice posts on its own; the turn's answer waits
-  // for the connector.
   const notices = journey.slack.messages.filter(isApprovalCard).length;
   expect(journey.slack.messages).toHaveLength(notices);
   const connector = await connectorActor();
@@ -264,7 +219,6 @@ export function endCaseWorkLease(
   );
 }
 
-/** Makes the next attempt of the Case work due now, in place of a wait. */
 export function makeCaseWorkDue(
   _actor: unknown,
   state: DurableObjectState,
@@ -279,7 +233,6 @@ export async function readCaseWorkOutcome(connector: DurableObjectStub) {
   return runInDurableObject(connector, inspectCaseWorkOutcome);
 }
 
-/** The receipt of the Case work, or its state while no receipt exists. */
 function inspectCaseWorkOutcome(_actor: unknown, state: DurableObjectState) {
   const receipt = state.storage.sql
     .exec<{ outcome: string; reason: string | null }>(
@@ -297,7 +250,6 @@ function inspectCaseWorkOutcome(_actor: unknown, state: DurableObjectState) {
     : { outcome: pending.state_kind, reason: pending.retry_reason };
 }
 
-/** An Organisation whose operator may propose a catalog listing. */
 export async function installListingAuthority(): Promise<void> {
   const fixture = await installSlackActorFixture();
   await installEffectAuthority(fixture.selectedIntegrationAccountId, "listing");
@@ -315,14 +267,12 @@ export async function revokeDiscoveryGrant(): Promise<void> {
   if (!revoked.ok) throw new Error(revoked.error.code);
 }
 
-/** Ends the Session Actor instance, and returns a stub of the next one. */
 export async function loseSession(
   journey: Pick<ScriptTurn, "session" | "sessionName">,
 ): Promise<DurableObjectStub<SessionDO>> {
   await runInDurableObject(journey.session, loseProcess).catch(
     ignoreLostProcess,
   );
-  // The lost instance broke its stub. A new stub reaches the next instance.
   return env.SESSION.getByName(journey.sessionName);
 }
 
@@ -348,7 +298,6 @@ async function replyInOrder(
     : openRouterText(reply.text, id);
 }
 
-/** The discovery of `integration_list`, as the first reply of a turn. */
 export const DISCOVER_INTEGRATION_LIST: ModelReply = {
   tool: "tool_search",
   args: { query: "integration_list", limit: 1 },
@@ -378,10 +327,6 @@ export function messageText(message: Record<string, string>): string {
   return message.text ?? "";
 }
 
-/**
- * Puts the journey between the Session and the Organisation Actor for each
- * call of one method, until the test ends.
- */
 function controlMethod(
   test: TestContext,
   method: ControlledMethod,
@@ -439,7 +384,6 @@ function restoreMethod(
   });
 }
 
-/** A completion that the journey makes itself, outside its own control. */
 export function completeUncontrolled(
   journey: Pick<ScriptTurn, "completion">,
   input: Parameters<OrganisationDO["completeCodeModeCapability"]>[0],
@@ -455,20 +399,11 @@ export function completeUncontrolled(
 
 function neverSettles(): void {}
 
-/** What a journey sees and controls of the sandbox Worker. */
 export type SandboxControl = {
-  /** The execution and the source of each VM that an Actor started. */
   readonly started: { readonly execution: string; readonly code: string }[];
-  /** Ends each call to the sandbox Worker, as a lost connection does. */
   readonly loseTransport: () => void;
 };
 
-/**
- * Puts the journey between the Actors and the sandbox Worker until the test
- * ends, or removes the binding of the sandbox Worker. Every Actor instance
- * of the test Worker holds the same bindings, so the journey reaches them
- * through the Organisation Actor before the Session Actor exists.
- */
 export function controlSandbox(
   test: TestContext,
   binding: "watched" | "missing",
@@ -550,10 +485,6 @@ export async function controlAdmission(
   if (!controlled.ok) throw new Error(controlled.error.code);
 }
 
-/**
- * The calls of a script whose results Pi holds. A script that runs again
- * receives each of them from Pi, and the Tool Host does not run them again.
- */
 export function countRecordedScriptCalls(
   _actor: unknown,
   state: DurableObjectState,
@@ -566,7 +497,6 @@ export function countRecordedScriptCalls(
     .toArray().length;
 }
 
-/** The commerce actions that the Organisation holds, in proposal order. */
 export function readProposedActions(
   _actor: unknown,
   state: DurableObjectState,
@@ -589,10 +519,6 @@ function readSessionExecution(_actor: unknown, state: DurableObjectState) {
   return { record, stateKind: row.state_kind };
 }
 
-/**
- * The record of the Session's one execution: its outbox state, and what the
- * state holds.
- */
 export function readExecutionRecord(
   _actor: unknown,
   state: DurableObjectState,
@@ -607,7 +533,6 @@ export function readExecutionRecord(
   return { state: row.state_kind, projection };
 }
 
-/** The executions of the Session, running or settled. */
 export function countExecutions(
   _actor: unknown,
   state: DurableObjectState,
@@ -631,11 +556,6 @@ export async function readSessionSettlement(
   return runInDurableObject(session, readSettlementOrNull);
 }
 
-/**
- * What the Session accepted as history and as delivery of its turns. This is
- * the text that a later turn, a fork, or a reader of the conversation can
- * receive.
- */
 export function readAcceptedText(
   _actor: unknown,
   state: DurableObjectState,
@@ -648,10 +568,6 @@ export function readAcceptedText(
   return text.join("\n");
 }
 
-/**
- * The tool calls that the Session delivered to the readers of its turns, in
- * delivery order.
- */
 export function readDeliveredToolCalls(
   _actor: unknown,
   state: DurableObjectState,
@@ -726,7 +642,6 @@ export function readLifecycle(_actor: unknown, state: DurableObjectState) {
   return session.value.lifecycle;
 }
 
-/** The lifecycle, the execution record, and the recovery of a running turn. */
 export function readSessionState(_actor: unknown, state: DurableObjectState) {
   const session = readImportedCanonicalSession(
     state.storage.sql,

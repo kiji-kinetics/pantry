@@ -75,7 +75,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** Settings › Connected apps: the AI apps outside Pantry that read this shop. */
 export function ConnectedAppsSection(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {

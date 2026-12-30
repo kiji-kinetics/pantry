@@ -765,8 +765,6 @@ async function respondToSdkModel(
   switch (requests.length) {
     case 1:
       await delay(CODE_MODE_PILOT_BUDGET.maxDurationMs + 1_000);
-      // This catalog is small, so the first request offers it whole. The
-      // search that follows finds a tool that is enabled and changes nothing.
       expect(offeredToolNames(body)).toEqual(
         expect.arrayContaining(["codemode", "integration_list", "tool_search"]),
       );

@@ -1,15 +1,9 @@
-// Which site a buyer request comes from (Plan 98). A browser names the site in
-// `Origin`, and the payment frame names the page that embeds it. Both must be
-// Kiji's own pages; every other site is refused. Refactor 19 step 8 removed
-// the outside sites that a storefront could list. A request with neither,
-// such as one of a server, has no site.
 import { CHECKOUT_PARENT_HEADER } from "@kiji-kinetics/checkout/frame-origin";
 
 import { matchRoute, isBuyerRoute, type BuyerRoute } from "../http-routes.ts";
 import type { HttpRouteContext } from "./context.ts";
 import { jsonResponse } from "./responses.ts";
 
-/** The site of a request that is not the engine's own address, or none. */
 function otherSite(request: Request): string | undefined {
   const origin = request.headers.get("origin");
   if (origin === null) return undefined;
@@ -18,19 +12,16 @@ function otherSite(request: Request): string | undefined {
       ? undefined
       : origin;
   } catch {
-    // `null`: a sandboxed frame or a local file. It is no site.
     return origin;
   }
 }
 
-/** Answers the request of an allowed site, and refuses every other site. */
 export async function fromAllowedSite(
   ctx: HttpRouteContext,
   request: Request,
   route: BuyerRoute,
   respond: () => Promise<Response>,
 ): Promise<Response> {
-  // A product image needs no session, and any page may show it.
   if (route.kind === "read_storefront_media") return respond();
   const site = otherSite(request);
   const parent = request.headers.get(CHECKOUT_PARENT_HEADER) ?? undefined;
@@ -51,7 +42,6 @@ export async function fromAllowedSite(
   return site === undefined ? response : readableBy(site, response);
 }
 
-/** The browser asks before it sends a buyer request from another site. */
 export function buyerPreflight(
   ctx: HttpRouteContext,
   request: Request,

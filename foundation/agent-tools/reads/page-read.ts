@@ -10,12 +10,10 @@ import { Type, type Static } from "typebox";
 import { pageAndTab } from "../page-tab";
 import { defineReadToolIn } from "./reads";
 
-/** The first request of each turn holds this tool (`isInitialHostToolName`). */
 export const PAGE_READ_TOOL_NAME = "page_read";
 
 const PAGES = Object.keys(PORTAL_PAGE_LABELS) as PortalPage[];
 
-/** The place on a page, as a model gives it. */
 export const pagePlaceFields = {
   record: orNull(textLimit(Type.String({ minLength: 1, maxLength: 200 }))),
   tab: orNull(textLimit(Type.String({ minLength: 1, maxLength: 60 }))),
@@ -27,15 +25,9 @@ const pageReadInput = Type.Object(
   { additionalProperties: false },
 );
 
-/** The place where the agent looks, on the page that opens for its name. */
 export type PageReadRequest = Omit<Static<typeof pageReadInput>, "page"> &
   Readonly<{ page: PortalHomePage }>;
 
-/**
- * Reads what a page of the Portal shows, on the server and with the rights of
- * the person. It needs no open browser, so it works from each page, in Slack
- * and by voice, and the screen of the person does not move.
- */
 export const pageRead = defineReadToolIn({
   name: PAGE_READ_TOOL_NAME,
   description:

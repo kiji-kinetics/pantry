@@ -23,7 +23,6 @@ import { fixtureProviderActionAuthority } from "./fixtures/plan25-turn";
 
 const PROVIDER_SLACK_ACCOUNT = "integration_provider_slack";
 
-/** The authenticated Slack origin is independent from the provider action target. */
 export function realProviderActionAuthority(
   input: Readonly<{
     organisationId: OrganisationId;
@@ -68,7 +67,6 @@ export function realProviderActionAuthority(
   return { requestAuthority, authorityPartition };
 }
 
-/** Native admission stays real. Provider network responses remain owned by each scenario. */
 export async function realProviderExecutionFixture(
   input: Readonly<{
     organisationId: OrganisationId;

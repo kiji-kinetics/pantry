@@ -1,14 +1,3 @@
-// A gift order in the Portal (Plan 190 phase 2), on the demo at /demo. Staff
-// see the gift on the Order queue ticket, in the Orders list and on the order
-// page. The packing slip of the gift order prints with no price and no total,
-// on A4, and "Print card" prints the buyer's message alone on a card of
-// 100 mm × 148 mm. The packing slip of an order that is no gift prints its
-// prices and its total. In 日本語 the slip is the 納品書 with the same facts.
-//
-// The browser prints to a PDF, so the files are the paper that staff get:
-// output/plan-190/gift-packing-slip.pdf, gift-card.pdf, packing-slip.pdf and
-// gift-packing-slip-ja.pdf. `texts` holds what each paper says. It opens its
-// own tab, so no other journey's storage or clock reaches it.
 async function packingSlipJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -17,7 +6,6 @@ async function packingSlipJourney(page) {
   const shop = `${origin}/portal/demo-patisserie/shop`;
   const context = await page.context().browser().newContext();
   const tab = await context.newPage();
-  // The journey has no printer: each call of the print dialog is counted.
   await tab.addInitScript(() => {
     globalThis.printCalls = 0;
     window.print = () => {
@@ -32,11 +20,9 @@ async function packingSlipJourney(page) {
     else problems.push(message);
   };
   const printCalls = () => tab.evaluate(() => globalThis.printCalls);
-  /** What the printer gets: the text of the page under the print styles. */
   const paper = async (name) => {
     await tab.emulateMedia({ media: "print" });
     const text = await tab.evaluate(() => document.body.innerText.trim());
-    // The PDF ends the print, as a closed print dialog does.
     await tab.pdf({
       path: `${artifacts}/${name}.pdf`,
       preferCSSPageSize: true,
@@ -56,7 +42,6 @@ async function packingSlipJourney(page) {
   await tab.goto(`${origin}/demo`);
   await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
 
-  // Today: the Pack row says that some of the orders are gifts.
   const pack = await tab
     .getByText(/orders to pack/u)
     .first()
@@ -67,8 +52,6 @@ async function packingSlipJourney(page) {
     `The Pack row of Today names no gift: ${pack}`,
   );
 
-  // The Order queue: the ticket of the gift has the gift line, where the
-  // noshi goes and the card of the buyer.
   await tab.goto(`${shop}/order-queue`);
   const ticket = tab
     .locator(".order-ticket")
@@ -85,7 +68,6 @@ async function packingSlipJourney(page) {
   );
   await ticket.screenshot({ path: `${artifacts}/gift-ticket.png` });
 
-  // Orders: one Gift column, and no column for each part of a gift.
   await tab.goto(`${shop}/orders`);
   const row = tab
     .getByRole("row")
@@ -104,7 +86,6 @@ async function packingSlipJourney(page) {
     (await row.innerText()).includes("御礼 · Tanaka"),
     "The Gift column of the gift order does not say 御礼 · Tanaka.",
   );
-  // An order that is no gift, for the slip with prices.
   const plainName = await tab
     .getByRole("row")
     .filter({ hasText: /Order [A-Z]-\d+/u })
@@ -114,7 +95,6 @@ async function packingSlipJourney(page) {
     .first()
     .innerText();
 
-  // The order page: the Gift section, and the button to the packing slip.
   await row.getByRole("link").first().click();
   const section = tab.locator(".commerce-order-gift");
   await section.waitFor({ timeout: 15_000 });
@@ -136,7 +116,6 @@ async function packingSlipJourney(page) {
     fullPage: true,
   });
 
-  // The packing slip of the gift: no price and no total on the paper.
   await openSlip("Packing slip");
   expect(
     tab.url().endsWith("/packing-slip") &&
@@ -172,14 +151,11 @@ async function packingSlipJourney(page) {
     !giftSlip.includes("Back to the order") && !giftSlip.includes("Print"),
     "The printed slip shows a button of the page.",
   );
-  // The slip has the number that the buyer has, one time, and no identifier
-  // of the system.
   expect(
     giftSlip.split(code).length === 2 && !/order_/u.test(giftSlip),
     `The packing slip does not show the buyer's number alone: ${giftSlip}`,
   );
 
-  // The card: the message of the buyer alone, on a card.
   await tab.getByRole("button", { name: "Print card", exact: true }).click();
   await tab.waitForTimeout(200);
   expect(
@@ -193,7 +169,6 @@ async function packingSlipJourney(page) {
     `The card does not hold the message alone: ${card}`,
   );
 
-  // The slip of an order that is no gift has its prices and its total.
   await tab.goto(`${shop}/orders`);
   await tab.getByRole("link", { name: plainName, exact: true }).first().click();
   await openSlip("Packing slip");
@@ -210,7 +185,6 @@ async function packingSlipJourney(page) {
     `The packing slip of an order that is no gift lacks its prices: ${plainSlip}`,
   );
 
-  // 日本語: the same slip is the 納品書.
   await tab
     .locator(".identity-menu > summary")
     .locator("visible=true")

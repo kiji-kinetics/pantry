@@ -15,24 +15,8 @@ import {
   type YjsEncodingLimits,
 } from "./yjs-encoding.ts";
 
-/**
- * The skeleton of one shared document (Refactor 17, step A2.6). A document
- * package gives its schema name, its limits, its roots and its shape check.
- * It gets the checked encodings, the base of its document class and its sync
- * protocol. The package keeps its content: the reads and the operations.
- *
- * The bytes do not depend on this file: an encoding holds the Yjs bytes as
- * they arrived, and a document writes what Yjs encodes.
- */
-
 type EncodingCode = YjsEncodingFailure["code"];
 
-/**
- * The result of a document call. Each package names it with its own codes,
- * for example `MenuDraftCrdtResult<T>`. The two branches are plain object
- * types, so that a generic function over a package's result type infers `T`
- * from the success branch only.
- */
 export type SharedDocResult<T, Code extends string> =
   | { readonly ok: true; readonly value: T; readonly error?: never }
   | {
@@ -41,7 +25,6 @@ export type SharedDocResult<T, Code extends string> =
       readonly value?: never;
     };
 
-/** The failure of a document: an encoding failure or one of its own codes. */
 export type SharedDocError<Own extends string> = Readonly<{
   code: EncodingCode | Own;
 }>;
@@ -56,15 +39,9 @@ export function sharedDocFailure<Code extends string>(
   return { ok: false, error: { code } };
 }
 
-/**
- * A state, an update or a state vector that passed the checks of one schema.
- * Private bytes prevent callers from mutating a parsed value after validation.
- * Only this file makes one, so a value of this type is a checked value.
- */
 class Encoding<K extends YjsEncodingKind, Schema extends string> {
   readonly #encoding: ParsedYjsEncoding<K>;
   readonly kind: K;
-  /** In the type only: an encoding of one schema is not one of another. */
   declare readonly schema?: Schema;
 
   constructor(encoding: ParsedYjsEncoding<K>) {
@@ -83,19 +60,12 @@ export type SharedDocEncoding<
 > = Encoding<K, Schema>;
 
 type SharedEncodingSpec<Schema extends string, Own extends string> = Readonly<{
-  /** The schema name. It marks the type of each encoding of the document. */
   schema: Schema;
   limits: YjsEncodingLimits;
-  /** Each code of the document's own failures. */
   failures: readonly Own[];
-  /**
-   * The check of the structs of a state or an update, after the Yjs check.
-   * A code refuses the bytes.
-   */
   validateEncoded?: (bytes: Uint8Array) => NoInfer<Own> | null;
 }>;
 
-/** What a package gives for its sync protocol; the document gives the rest. */
 type SharedSyncProtocolSpec<
   Selection,
   Schema extends string,
@@ -113,14 +83,9 @@ type SharedSyncProtocolSpec<
   "parseStateVector" | "parseUpdate" | "documentFailureCodes"
 > &
   Readonly<{
-    /** Failures that the room of this document adds to the failure frame. */
     roomFailureCodes?: readonly Room[];
   }>;
 
-/**
- * The checked encodings of one schema and its sync protocol, for a package
- * with its own document class.
- */
 export function defineSharedEncoding<
   const Schema extends string,
   const Own extends string,
@@ -159,10 +124,6 @@ export function defineSharedEncoding<
     return parse("state_vector", bytes);
   }
 
-  /**
-   * The sync protocol of the document's room. The failure frame takes each
-   * code of the document, so a new document failure cannot be dropped from it.
-   */
   function syncProtocol<
     Selection,
     Metadata extends Readonly<Record<string, unknown>> = SyncDocumentRevision,
@@ -190,7 +151,6 @@ export function defineSharedEncoding<
   return {
     schema: spec.schema,
     limits: spec.limits,
-    /** `encoding.parse(kind, bytes)`, for a package that exports one parser. */
     encoding: { parse },
     parseState,
     parseUpdate,
@@ -199,10 +159,8 @@ export function defineSharedEncoding<
   };
 }
 
-/** The origin of the replayed edit that an undo takes back. */
 const UNDONE_EDIT = Symbol("undone edit");
 
-/** The type of each root of a document, by its name. */
 type SharedDocRoots = Readonly<Record<string, "map" | "text">>;
 
 type SharedDocSpec<
@@ -210,26 +168,14 @@ type SharedDocSpec<
   Own extends string,
 > = SharedEncodingSpec<Schema, Own> &
   Readonly<{
-    /**
-     * The roots. Every document defines them before an update arrives, so
-     * that Yjs reads their entries with the right type.
-     */
     roots: SharedDocRoots;
-    /** The failure of a document that holds another root. */
     shapeFailure: NoInfer<Own>;
-    /** The check of the content, after the check of the roots. */
     validate: (
       doc: Y.Doc,
     ) => SharedDocResult<null, EncodingCode | NoInfer<Own>>;
-    /** The failure of `mutate` when the operation made no Yjs update. */
     unchangedFailure?: NoInfer<Own>;
   }>;
 
-/**
- * The checked encodings, the sync protocol and the base class of one shared
- * document. Every edit and every received update is applied to a copy first,
- * and the copy must pass the checks before it replaces the document.
- */
 export function defineSharedDoc<
   const Schema extends string,
   const Own extends string,
@@ -253,19 +199,6 @@ export function defineSharedDoc<
     return doc;
   }
 
-  /**
-   * The update that takes one earlier edit back in the document of today, or
-   * null when nothing of the edit is left to take back.
-   *
-   * A replay document gets the state before the edit and then the edit, which
-   * a Yjs undo manager records. The replay then gets the state of today, and
-   * the manager undoes the edit there. So the update removes what the edit
-   * added and puts back what it changed or removed, with the parts below it.
-   * A value that someone changed after the edit keeps that later value.
-   *
-   * The replay collects no garbage: the state before the edit holds the
-   * content that the edit removed, and the undo reads it.
-   */
   function undoUpdate(
     before: State,
     edit: Update,
@@ -300,7 +233,6 @@ export function defineSharedDoc<
   function copyDocument(source: Y.Doc): Y.Doc {
     const candidate = emptyDocument();
     Y.applyUpdate(candidate, Y.encodeStateAsUpdate(source));
-    // Keep this replica's identity while staging an edit; reject by discarding the clone.
     candidate.clientID = source.clientID;
     return candidate;
   }
@@ -316,7 +248,6 @@ export function defineSharedDoc<
     return spec.validate(doc);
   }
 
-  /** The Yjs document of a stored state, for the `restore` of a package. */
   function restore(state: State): Result<Y.Doc> {
     const doc = emptyDocument();
     try {
@@ -340,7 +271,6 @@ export function defineSharedDoc<
       this.#doc = doc;
     }
 
-    /** The Yjs document, for the reads of the package. */
     protected get doc(): Y.Doc {
       return this.#doc;
     }
@@ -380,12 +310,6 @@ export function defineSharedDoc<
       return sharedDocSuccess(null);
     }
 
-    /**
-     * Takes one earlier edit of this document back: `before` is the state
-     * before the edit and `edit` its update. The result is the update of the
-     * undo, or null when nothing of the edit is left to take back. A document
-     * that would break its shape check stays as it is.
-     */
     undo(before: State, edit: Update): Result<Update | null> {
       let inverse: Uint8Array | null;
       try {
@@ -404,11 +328,6 @@ export function defineSharedDoc<
       this.#doc.destroy();
     }
 
-    /**
-     * Runs an operation on a copy and gives the Yjs updates that it made,
-     * merged into one. An operation that makes no update fails with the
-     * `unchangedFailure` of the document.
-     */
     protected mutate(operation: (doc: Y.Doc) => Result<null>): Result<Update> {
       const { candidate, updates, changed } = this.#run(operation);
       if (!changed.ok) {
@@ -429,10 +348,6 @@ export function defineSharedDoc<
       return this.#accept(candidate, updates);
     }
 
-    /**
-     * As `mutate`, for an operation that says if it changed the document.
-     * The result is null when it changed nothing.
-     */
     protected mutateIfChanged(
       operation: (doc: Y.Doc) => Result<boolean>,
     ): Result<Update | null> {
@@ -453,10 +368,6 @@ export function defineSharedDoc<
       return this.#accept(candidate, updates);
     }
 
-    /**
-     * Runs a change on a copy and gives the difference between the copy and
-     * the document as one update.
-     */
     protected stage(change: (candidate: Y.Doc) => void): Result<Update> {
       const candidate = copyDocument(this.#doc);
       let update: Update;
@@ -516,7 +427,6 @@ export function defineSharedDoc<
   return { ...encoding, emptyDocument, restore, Doc };
 }
 
-/** The size check at the end of a document's shape check. */
 export function checkDocumentSize(
   doc: Y.Doc,
   limits: YjsEncodingLimits,

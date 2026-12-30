@@ -21,14 +21,6 @@ import {
   threadAnswers,
 } from "./slack-journey-support";
 
-/**
- * Slack answers run on the reasoning effort that an owner or admin picks in
- * Portal. With no choice, a Slack answer on Claude uses the source's own
- * level, high. An operator cannot change the level. After an admin picks
- * "Fast", the next answer in a thread that is already open reaches Anthropic
- * at low effort. After the admin returns to "Standard", a new thread is at
- * high again.
- */
 it(
   "answers Slack at the reasoning effort that an admin picks in Portal, also in an open thread",
   slackReasoningEffortJourney,
@@ -48,7 +40,6 @@ async function slackReasoningEffortJourney(test: TestContext): Promise<void> {
   anthropic.install();
   const slack = slackSimulator();
   network.use(slack.handler);
-  // The chat fixture starts on the Pantry-funded OpenRouter route.
   await connectAnthropicApiKey(ANTHROPIC_KEY);
 
   expect(await readEffort(session)).toEqual({ status: 200, effort: null });
@@ -62,8 +53,6 @@ async function slackReasoningEffortJourney(test: TestContext): Promise<void> {
     .toEqual([ANSWER]);
   expect(anthropic.requests.map(anthropicTurnEffort)).toEqual(["high"]);
 
-  // An operator may read the level but not change it. Like every control
-  // route, the refusal does not say that the route exists.
   await setRole("operator");
   const refused = await writeEffort(session, "low");
   expect(refused.status).toBe(404);
@@ -74,7 +63,6 @@ async function slackReasoningEffortJourney(test: TestContext): Promise<void> {
   expect(chosen).toMatchObject({ status: 200, body: { effort: "low" } });
   expect(await readEffort(session)).toEqual({ status: 200, effort: "low" });
 
-  // The thread is open. Its next answer takes the new level.
   expect(
     await sendSlack("Ev_EFFORT_FAST", FIRST_THREAD_REPLY, FIRST_THREAD),
   ).toBe("case_accepted");
@@ -147,7 +135,6 @@ function effortUrl(): string {
   return `https://localhost/v1/control/organisations/${ORGANISATION_ID}/inference/slack-reasoning-effort`;
 }
 
-/** The role of the person behind both the control session and Slack. */
 async function setRole(role: "admin" | "operator"): Promise<void> {
   await fixtureDatabase()
     .prepare(

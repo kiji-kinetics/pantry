@@ -34,7 +34,6 @@ import { formatCostQuantity, formatCostRate } from "./api";
 import type { CostsEngineInput } from "./costs-engine-input";
 import type { PresetId, ProjectedCostsSheet } from "./costs-sheet-draft";
 
-/** The values that the Costs & margins page computes for one render. */
 type CostsPageSnapshot = Readonly<{
   state: Readonly<{
     tab: CostsSheetTab;
@@ -49,26 +48,16 @@ type CostsPageSnapshot = Readonly<{
   }>;
   projected: ProjectedCostsSheet;
   calculation: BakeryCostCalculation;
-  /** The input of `calculation`: the price test runs the model again. */
   engine: CostsEngineInput;
   selectedProduct: CalculatedProductMargin | null;
-  /** True when the sheet holds edits that are not saved. */
   unsaved: boolean;
-  /** The product rows after the category filter and the search. */
   products: readonly CalculatedProductMargin[];
-  /** Plan vs actuals calculation and filtered rows when available. */
   actuals?: BakeryPlanVsActualsCalculation;
   actualsRows?: readonly ProductPlanVsActualRow[];
-  /** 12-week rolling P&L and cash runway calculation when available. */
   forecast?: Bakery12WeekForecastCalculation;
-  /** The supply rows after the search, with the edits of the sheet. */
   supplies: readonly SupplyCostItem[];
 }>;
 
-/**
- * The Costs & margins page as the chat sees it. The page sets the snapshot
- * on each render; the chat reads it when the agent asks for the screen.
- */
 export class CostsPageViewSource implements SurfaceViewSource {
   snapshot: CostsPageSnapshot | null = null;
   private unregisterView: (() => void) | null = null;
@@ -132,7 +121,6 @@ const PRESET_TITLES: Readonly<Record<PresetId, string>> = {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
-/** What each tab holds, in the words of a question about it. */
 const TAB_CONTENTS: Readonly<Record<CostsSheetTab, string>> = {
   supplies:
     "supplier pack prices, volume tiers, stock coverage, spend a day, SKU reach, price rise impact and lot costs",
@@ -147,13 +135,7 @@ const TAB_CONTENTS: Readonly<Record<CostsSheetTab, string>> = {
     "12-week rolling seasonality demand, bulk-tier unlocks, step shift labor, supplier terms, monthly rent, cash trough and equipment capex payback",
 };
 
-/**
- * Every tab of the page, also the ones that are not open. The relevance check
- * of Plan 87 section 3A reads only section titles, so the title names the
- * tabs: a question about supplier packs matches the page from any tab.
- */
 const TABS_SECTION: PortalPageViewSection = {
-  // The contract takes a title of 120 characters.
   title:
     "Tabs: supplier pack prices, recipe costs, margins, Mon–Sun plan, price test, plan vs actuals, 12-week P&L and cash",
   facts: COSTS_SHEET_TABS.map((tab) => ({
@@ -185,10 +167,6 @@ function costsPageView(
   };
 }
 
-/**
- * Plan 108 phase 3: the options of the products in view, as the product
- * drawer shows them. No section when no product in view has options.
- */
 function optionsSection(
   snapshot: CostsPageSnapshot,
 ): readonly PortalPageViewSection[] {
@@ -629,12 +607,6 @@ function marginsTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
   };
 }
 
-/**
- * The Recipes stage with one recipe open: the cost of each line of the
- * selected product. A recipe line names its draft cell, so the chat can
- * change the quantity with costs_sheet_edit; Save changes saves a new revision
- * of the recipe.
- */
 function recipeLinesTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
   const product = snapshot.selectedProduct;
   if (product === null)
@@ -729,10 +701,6 @@ function recipeLinesTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
   };
 }
 
-/**
- * The Recipes stage with all recipes: for each product, where its price goes
- * and its costliest line.
- */
 function allRecipesTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
   const rows = snapshot.products.map(function recipeRow(product) {
     const money = (minor: number): string =>
@@ -789,7 +757,6 @@ function sharePct(part: number, whole: number): number {
   return whole === 0 ? 0 : (part / whole) * 100;
 }
 
-/** The price of a recipe line per kg, per L or each. */
 function rateOfLine(
   rate: number | null,
   baseUnit: CostUnit,
@@ -798,7 +765,6 @@ function rateOfLine(
   return rate === null ? "no price" : formatCostRate(rate, baseUnit, currency);
 }
 
-/** The price test (Plan 109): the best price of each product in view. */
 function pricingTable(snapshot: CostsPageSnapshot): PortalPageViewSection {
   const rows = snapshot.products.flatMap(function priceTestRow(product) {
     const sensitivity =

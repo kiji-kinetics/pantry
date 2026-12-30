@@ -48,7 +48,6 @@ type LexiconBoundaryError = Readonly<{
   reason: string;
 }>;
 
-/** The parser decides; a refusal throws with the label and the refusal code. */
 function decideContract(
   label: string,
   parse: (input: unknown) => ContractDecodeResult<unknown>,
@@ -59,7 +58,6 @@ function decideContract(
     throw new Error(`${label} rejected by Lexicon: ${parsed.error.code}`);
 }
 
-/** The parser's result as a Lexicon outcome. */
 function decideResult<T>(parsed: ContractDecodeResult<T>): LexiconResult<T> {
   if (parsed.ok) return { kind: "ok", value: parsed.value };
   return {

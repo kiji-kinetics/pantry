@@ -17,14 +17,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./images-panel.css";
 
-/**
- * The Images panel of the board editor (Plan 40B, the image element). It
- * lists the shop's media library, the same images that the Products page
- * shows on products, and staff upload a new one here. A person drags an
- * image onto a free canvas, or presses its +, and the board shows it in a
- * rect; the inspector names it and sets how it fills the rect.
- */
-
 const MESSAGES = defineMessages({
   en: {
     onBoard: (boards: readonly string[]) =>
@@ -71,24 +63,20 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** What an image drag carries. */
 export const IMAGE_DRAG_TYPE = "application/x-pantry-board-image";
 
 export type ShopImage = Readonly<{ mediaId: string; altText: string; url: string | null }>;
 
 type ShopImages = Readonly<{
-  /** Where the shop serves its media, ending in "/"; null with no shop. */
   mediaBase: string | null;
   images: readonly ShopImage[];
   state: "loading" | "ready" | "failed";
   reload: () => Promise<void>;
 }>;
 
-/** The shop's images, read once and again after an upload. */
 export function useShopImages(organisationId: string): ShopImages {
   const [read, setRead] = React.useState<Omit<ShopImages, "reload">>({ mediaBase: null, images: [], state: "loading" });
   const reload = React.useCallback(async () => {
-    // A fresh read, so that an upload shows at once.
     const answer = await controlAnswer(controlRead(controlPath(organisationId, "commerce/media"), new AbortController().signal));
     setRead(answer.ok ? parseShopImages(answer.body) : { mediaBase: null, images: [], state: "failed" });
   }, [organisationId]);
@@ -118,8 +106,6 @@ export function ImagesPanel(props: Readonly<{
   const messages = useMessages(MESSAGES);
   const shared = useMessages(MENU_BOARD_MESSAGES);
   const [upload, setUpload] = React.useState<"idle" | "uploading" | "failed" | "refused">("idle");
-  // Image removal: the image that waits for its second click, and the
-  // answer of the last delete.
   const [confirming, setConfirming] = React.useState<string | null>(null);
   const [removal, setRemoval] = React.useState<Readonly<{ busy: boolean; message: string | null }>>({ busy: false, message: null });
   const remove = async (image: ShopImage): Promise<void> => {
@@ -232,7 +218,6 @@ export function ImagesPanel(props: Readonly<{
   </section>;
 }
 
-/** Reads an image drag. */
 export function parseShopImage(raw: string): ShopImage | null {
   try {
     const value: unknown = JSON.parse(raw);
@@ -243,7 +228,6 @@ export function parseShopImage(raw: string): ShopImage | null {
   }
 }
 
-/** An image element on a free canvas, where a person put it. */
 export function imageElement(
   board: Readonly<{ layout: MenuBoardLayout; elements: readonly MenuBoardElement[]; unplaced: readonly MenuBoardElement[] }>,
   image: ShopImage,

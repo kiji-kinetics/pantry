@@ -34,11 +34,6 @@ type Raise = Readonly<{
   value: number;
 }>;
 
-/**
- * Opened from a Slack notice when a request stopped at an AI budget limit.
- * The owner or admin raises the limits in place; the new limits apply to
- * Slack threads and chats that start after the change.
- */
 export function AiBudgetRaisePrompt(props: Props): React.ReactNode {
   const language = useLanguage();
   const messages = ACCESS_MESSAGES[language].raise;
@@ -161,7 +156,6 @@ function decisionFor(
   };
 }
 
-/** Each limit below its maximum, doubled up to that maximum. */
 function raisesFor(
   messages: AccessMessages["raise"],
   language: Language,
@@ -216,7 +210,6 @@ function raisedLimits(
   return raised;
 }
 
-/** English keeps its British grouping; Japanese takes its own. */
 function formatCount(language: Language, value: number): string {
   return value.toLocaleString(
     language === "en" ? "en-GB" : intlLocale(language),

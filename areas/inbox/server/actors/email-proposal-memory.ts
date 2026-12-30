@@ -4,12 +4,6 @@ import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/
 import { type ShownMemoryRevision } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * The Memory revisions the model of a reply turn was shown, kept with the
- * reply it drafted. They are identities only. A reply is previewed and sent
- * later than it was drafted, and it may be relied on only while each of
- * those revisions is still in force.
- */
 export function createEmailProposalMemorySchema(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS email_proposal_memory (
     proposal_id TEXT NOT NULL,
@@ -19,7 +13,6 @@ export function createEmailProposalMemorySchema(sql: SqlStorage): void {
   )`);
 }
 
-/** Keeps what the turn was shown. A repeat of the same turn keeps the first. */
 export function recordEmailProposalMemory(
   sql: SqlStorage,
   proposalId: string,
@@ -49,7 +42,6 @@ export function readEmailProposalMemory(
     .map((row) => ({ memoryId: row.memory_id, revision: row.revision }));
 }
 
-/** Removes the record of a proposal whose turn is to run afresh. */
 export function clearEmailProposalMemory(
   sql: SqlStorage,
   proposalId: string,
@@ -60,12 +52,6 @@ export function clearEmailProposalMemory(
   );
 }
 
-/**
- * Whether a reply may still be relied on, as far as the Memory its turn was
- * shown goes. A revision that was revoked or replaced, that no longer holds
- * today, or whose evidence no longer stands has changed, and the reply needs
- * a fresh turn. A lookup that failed is not a finding either way.
- */
 export async function emailProposalMemoryStanding(
   input: Readonly<{
     env: Env;

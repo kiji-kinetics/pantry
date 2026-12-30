@@ -89,21 +89,12 @@ import {
   parseWhatsAppTakeoverRequest,
 } from "./whatsapp-parsers";
 
-/** How long a Case waits before a turn that produced no outcome is retried. */
 const WHATSAPP_TURN_RETRY_MS = 60_000;
 const WHATSAPP_TURNS_PER_ALARM = 3;
 
-/**
- * WhatsApp runtime, turns, proposals and human replies for the Connector.
- */
 export class ConnectorWhatsApp {
   constructor(private readonly host: ConnectorModuleHost) {}
 
-  /**
-   * Durable admission for one parsed WhatsApp webhook event. The Worker only
-   * acknowledges Meta after this returns, so a failure here becomes a Meta
-   * retry rather than a lost customer message.
-   */
   async acceptWhatsAppEvent(
     raw: unknown,
   ): Promise<ConnectorResult<WhatsAppAdmissionResult>> {
@@ -503,7 +494,6 @@ export class ConnectorWhatsApp {
     return closed;
   }
 
-  /** WhatsApp as a channel of the Connector: its tables and its alarm part. */
   whatsAppChannel(): ChannelAdapter {
     return {
       name: "whatsapp",
@@ -524,20 +514,11 @@ export class ConnectorWhatsApp {
     };
   }
 
-  /**
-   * Runs the WhatsApp Cases whose burst debounce has gone quiet, the oldest
-   * first. A Case over the limit stays due and wakes the next alarm. Expired
-   * proposals are swept first so an approval queue never shows a body that
-   * can no longer be sent inside the service window.
-   */
   private async runDueWhatsAppTurns(
     scope: OrganisationExecutionScope,
   ): Promise<void> {
     try {
       const now = Date.now();
-      // Time-driven cleanup first: a Case whose service window has passed can
-      // no longer be replied to, so its envelope and drafts go before any new
-      // turn is claimed.
       const swept = this.host.ctx.storage.transactionSync(
         sweepWhatsAppDeadlines.bind(null, this.host.ctx.storage.sql, now),
       );
@@ -547,15 +528,12 @@ export class ConnectorWhatsApp {
           reason: "turn_lease_expired",
         });
       }
-      // A pause for the daily budget ends with its UTC day.
       this.host.ctx.storage.transactionSync(
         endWhatsAppBudgetPause.bind(null, this.host.ctx.storage.sql, now),
       );
       const expired = this.host.ctx.storage.transactionSync(
         expireWhatsAppProposals.bind(null, this.host.ctx.storage.sql, now),
       );
-      // An attempt that stopped with an earlier instance of this Actor ends
-      // as `send_indeterminate` and fences the account before any new turn.
       const fenced = this.host.ctx.storage.transactionSync(
         fenceAbandonedWhatsAppSends.bind(null, this.host.ctx.storage.sql, now),
       );
@@ -584,13 +562,8 @@ export class ConnectorWhatsApp {
           completeWhatsAppProcessing.bind(null, this.host.ctx.storage.sql),
         );
       }
-      // Notices are durable and remain retryable. Deliver them only after
-      // customer work so a slow Slack destination cannot block a due Case.
       await this.notifyWhatsAppOperator(scope, pendingNoticeKeys, Date.now());
     } catch (error) {
-      // A throw leaves the claimed Case with no debounce. Re-arm it inside the
-      // same recovery as the processing release, or the admitted message would
-      // wait for a customer to send another one.
       const claimed = readWhatsAppRuntime(
         this.host.ctx.storage.sql,
       )?.processing;
@@ -610,11 +583,6 @@ export class ConnectorWhatsApp {
     }
   }
 
-  /**
-   * Delivers already-recorded operator notices. Notices are durable before
-   * delivery, so a failed post stays queued and is retried by the sweep at the
-   * top of the alarm rather than lost.
-   */
   private async notifyWhatsAppOperator(
     scope: OrganisationExecutionScope,
     noticeKeys: readonly string[],
@@ -717,13 +685,10 @@ export class ConnectorWhatsApp {
       return [turn.value.pendingNoticeKey];
     }
     if (turn.value.kind === "skipped") {
-      // `service_window_closing` is terminal — the reply could not be sent in
-      // time and retrying cannot change that. Everything else is transient.
       return turn.value.reason === "service_window_closing"
         ? []
         : this.rearmWhatsAppCase(runtime, caseId, turn.value.reason);
     }
-    // Plan 83: a held reply waits for a person. The Inbox shows it.
     if (turn.value.kind === "proposed" && !turn.value.hold) {
       return this.sendAutomaticWhatsAppProposal(
         scope,
@@ -800,10 +765,6 @@ export class ConnectorWhatsApp {
     );
   }
 
-  /**
-   * Puts a Case back on the clock after a turn that produced no outcome, and
-   * escalates to an operator once the bounded retries are spent.
-   */
   private rearmWhatsAppCase(
     runtime: WhatsAppRuntimeSnapshot,
     caseId: string,
@@ -839,7 +800,6 @@ function isPresentNoticeKey(value: string | null): value is string {
   return value !== null;
 }
 
-/** The RPC methods of this module. The Actor class has one method for each. */
 export type ConnectorWhatsAppRpc = Pick<
   ConnectorWhatsApp,
   | "acceptWhatsAppEvent"

@@ -57,7 +57,6 @@ export type ActionMutationExecution = CapturedActionPlacement &
         execution?: never;
       }>
     | Readonly<{
-        /** An owner or admin who approves from a Slack card. */
         kind: "slack_approver";
         userId: UserId;
         integrationAccountId: string;
@@ -74,18 +73,7 @@ export type SlackLinkedMember = Readonly<{
   role: "owner" | "admin" | "operator" | "viewer";
 }>;
 
-/**
- * The verified links between a Slack user and a Pantry user that the
- * conversation module reads (Refactor 17). Each member is one D1 read. The
- * Slack surface owns the links, and the Worker registers its reads
- * (`worker-ports.ts`).
- */
 export type SlackIdentityLinks = Readonly<{
-  /**
-   * The member behind a Slack user, right now: a verified link to their
-   * Pantry user in the Slack workspace of an active Slack account, and an
-   * active membership. Null when there is none.
-   */
   resolveLinkedMember(
     db: OrganisationDatabase,
     input: Readonly<{
@@ -95,7 +83,6 @@ export type SlackIdentityLinks = Readonly<{
       slackUserId: string;
     }>,
   ): Promise<SlackLinkedMember | null>;
-  /** The Slack user ids that a Pantry user has a link to. */
   linkedSlackUserIds(
     db: OrganisationDatabase,
     organisationId: OrganisationId,
@@ -107,12 +94,6 @@ export const slackIdentityLinks = definePort<SlackIdentityLinks>(
   "slack_identity_links",
 );
 
-/**
- * The member behind a Slack user, right now: a verified link to their Pantry
- * user in the Slack workspace of an active Slack account, and an active
- * membership. Null when there is none. Each caller checks the role that its
- * action needs. The Slack surface reads the link.
- */
 export function resolveSlackLinkedMember(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -125,11 +106,6 @@ export function resolveSlackLinkedMember(
   return slackIdentityLinks.use().resolveLinkedMember(db, input);
 }
 
-/**
- * Whether a Slack user is, right now, an owner or admin of the Organisation
- * through a verified link to their Pantry user. Null when not; otherwise the
- * person and role.
- */
 export async function resolveSlackApprover(
   db: OrganisationDatabase,
   input: Parameters<typeof resolveSlackLinkedMember>[1],

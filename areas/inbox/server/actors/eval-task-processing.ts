@@ -88,25 +88,8 @@ import {
 import { MODEL_AUTHORITY_EXHAUSTED } from "@kiji-kinetics/agent/actors/transient-turn";
 import { PLATFORM_MODEL_BALANCE_USED_UP } from "@kiji-kinetics/agent/models/platform-model-use";
 
-/**
- * One task of an eval run: one scenario, under one configuration, on one
- * inference authority.
- *
- * The task is a mailbox reply turn on the scenario's synthetic message. It
- * runs as the mailbox agent the Eval tries, with that agent's instructions
- * and the Memory an ordinary turn for the same supplier would load, or with
- * the run's candidate revision in place of one accepted Memory. It has one
- * assignment on the run's Case and its own Session. Nothing is drafted or
- * sent: the agent's choice is scored and kept as the task's result.
- *
- * A task ends once. A turn that was interrupted after its assignment began
- * is not run again, because its first outcome is unknown: the task ends as
- * indeterminate.
- */
-
 const TURN_MAX_WALL_MS = 5 * 60 * 1_000;
 const MAX_REPLY_BODY_CHARS = 20_000;
-/** How soon a task that waits on another turn or a lookup is tried again. */
 const RETRY_DELAY_MS = 30_000;
 
 type EvalTaskInput = Readonly<{
@@ -137,11 +120,6 @@ const NO_RECORD: TaskRecord = {
   flowLabel: null,
 };
 
-/**
- * Runs one claimed task of an eval run as a turn of this Connector's mailbox
- * agent. A mailbox with no active agent or no binding settles the task as
- * unavailable.
- */
 export async function runMailboxEvalTask(
   env: Env,
   sql: SqlStorage,
@@ -248,7 +226,6 @@ async function processEvalTask(
     return failed("eval_task_identity_invalid");
   const turnId = `turn_eval_${key}`;
   const inputId = `eval_${key}`;
-  // A released reservation keeps its name, so each claim reserves under its own.
   const reservationName = (attempt: number) => `eval_${key}_a${attempt}`;
   const reservationId = reservationName(input.claim.attempt);
   const earlierReservations = Array.from(
@@ -308,8 +285,6 @@ async function processEvalTask(
   if (!ensured.ok)
     return defer({ kind: "failed", code: outcomeCode(ensured.error.code) });
 
-  // An earlier claim of this task may have stopped with its turn. What it
-  // left on the Case decides whether the task may still run.
   if (input.claim.attempt > 1) {
     const snapshot = await caseActor.value.inspect();
     if (!(await active())) return { kind: "inactive" };
@@ -319,7 +294,6 @@ async function processEvalTask(
       (lifecycle) => lifecycle.assignment.assignmentId === assignmentId.value,
     );
     if (earlier?.kind === "settled") {
-      // Its turn ended and its result was not recorded here.
       for (const name of earlierReservations)
         settleAbandonedEmailReservation(sql, name);
       return settle(
@@ -347,7 +321,6 @@ async function processEvalTask(
       });
       if (!abandoned.ok)
         return defer({ kind: "indeterminate", code: "eval_turn_unresolved" });
-      // The model may have been asked, and its usage was never reported.
       for (const name of earlierReservations)
         settleAbandonedEmailReservation(sql, name);
       return settle(
@@ -355,7 +328,6 @@ async function processEvalTask(
         { ...NO_RECORD, execution },
       );
     }
-    // Nothing began under an earlier claim, so it asked the model nothing.
     for (const name of earlierReservations) releaseEmailReservation(sql, name);
   }
 
@@ -374,7 +346,6 @@ async function processEvalTask(
   if (fixture.subject.integrationAccountId !== input.integrationAccountId)
     return unavailable("fixture_unavailable");
   const { scenario } = fixture;
-  // The scenario's sender is whoever its verification names today.
   const standing = await readContactVerificationStanding({
     db: input.scope.database,
     organisationId: organisationId.value,
@@ -414,8 +385,6 @@ async function processEvalTask(
   );
   if (configuration === undefined) return failed("eval_task_identity_invalid");
 
-  // The task's tokens come from the run's budget and from the mailbox's own
-  // daily budget, whichever has less left.
   const window = emailTokenWindowTotals(sql, utcDayKey(input.now));
   const allowance = Math.min(
     input.dailyTokenBudget - window.reserved - window.consumed,
@@ -431,7 +400,6 @@ async function processEvalTask(
     selection: { kind: task.route },
   });
   if (!(await active())) return { kind: "inactive" };
-  // The task is pinned to this authority. It never tries another one.
   if (!modelRoute.ok) return unavailable("authority_unavailable");
   const eligibility = await readGmailInferenceEligibility({
     db: input.scope.database,
@@ -471,8 +439,6 @@ async function processEvalTask(
   const agent = await resolveCaseTurnAgentProfile(input.scope, {
     caseId: caseId.value,
     assignmentId: assignmentId.value,
-    // An eval task requires its agent, and the pin is recorded here, before
-    // the Case holds the assignment.
     assignment: "new",
     selection: {
       kind: "installed",
@@ -491,16 +457,12 @@ async function processEvalTask(
     mailboxPolicyVersion: input.mailboxPolicyVersion,
   }).requestAuthority;
   const fixtureIds = await fixtureIdentity(key);
-  // The objective is kept with the assignment, so it names records only.
   const objective =
     `Try eval scenario ${task.scenarioId} of ${run.eval.evalId} ` +
     `revision ${run.eval.revision} as message ${fixtureIds.messageId}.`;
-  // The agent is asked what a turn for arrived mail is asked. Nothing that
-  // it reads names the Eval, the scenario or the run.
   const turnPrompt = emailReplyRequest(fixtureIds.threadId, [
     fixtureIds.messageId,
   ]);
-  // What became of the candidate Memory for this turn, when it applies.
   let candidateShown = "not_applicable" as
     "not_applicable" | "offered" | "excluded";
   const preparedContext = await prepareTurnContext({
@@ -542,8 +504,6 @@ async function processEvalTask(
           },
         ],
       },
-      // What a reply to this scenario's sender could carry, as in a turn
-      // on real mail from that sender.
       destinationMayReceive: async (label) =>
         emailTurnDestinationMayReceive(
           input.scope.database,
@@ -564,10 +524,6 @@ async function processEvalTask(
       code: outcomeCode(preparedContext.error.code),
     });
   const context = preparedContext.value.context;
-  // The candidate applies to this scenario and this turn may not be shown
-  // it, or a size limit left it out of the bundle. Either way the turn would
-  // try some other configuration than the one the task names. Neither
-  // changes on a later try, so the task ends now.
   if (
     configuration.kind === "candidate" &&
     (candidateShown === "excluded" ||
@@ -579,7 +535,6 @@ async function processEvalTask(
         )))
   )
     return unavailable("memory_unavailable");
-  // A Memory read that did not complete may complete on a later try.
   if (context.bundle.memory.kind === "unavailable")
     return defer({ kind: "unavailable", reason: "memory_unavailable" });
 
@@ -689,9 +644,6 @@ async function processEvalTask(
       startId: prepared.value.startId,
       disposition,
     });
-  // The task keeps the failure that it found. Each refusal that a Case gives
-  // to a failed settlement is final, so no later try can settle it. The
-  // refusal is traced, because the Case's record then differs from the task.
   const settleFailedAssignment = async (code: string): Promise<void> => {
     const settled = await settleAssignment({
       kind: "failed",
@@ -705,7 +657,6 @@ async function processEvalTask(
       });
   };
   if (!turn.ok) {
-    // A failed turn may name its cause. Only a cause in code form is kept.
     const cause =
       "detail" in turn.error &&
       typeof turn.error.detail === "string" &&
@@ -713,8 +664,6 @@ async function processEvalTask(
         ? `:${turn.error.detail}`
         : "";
     const code = turn.error.code;
-    // Only missing provider usage falls back to the whole reservation. A
-    // turn that was refused before the model was asked reports zero.
     const totalTokens =
       turn.error.modelUsage === null
         ? turnAllowance
@@ -751,7 +700,6 @@ async function processEvalTask(
     flowLabel: null,
   };
   const observed = observe(turn.value.outcome, turn.value.memory);
-  // The criteria judge the whole reply. The result keeps a bounded part.
   const observation: EvalObservation | null =
     observed === null
       ? null
@@ -767,8 +715,6 @@ async function processEvalTask(
     return settle({ kind: "failed", code }, record);
   }
   const scored = scoreEvalScenario(scenario.criteria, observed);
-  // The Case keeps what the task found as an accepted observation, under
-  // the turn's own flow. The reply text stays with the result alone.
   const proposal: SessionProposal = {
     proposalId: `proposal_eval_${key}`,
     assignmentId: assignmentId.value,
@@ -827,10 +773,6 @@ async function processEvalTask(
   );
 }
 
-/**
- * What the agent chose, with its whole reply. Null when it chose nothing a
- * reply turn offers.
- */
 function observe(
   outcome: Readonly<{ kind: string; body?: string }>,
   memory: EvalObservation["memory"],
@@ -852,13 +794,7 @@ function observe(
   }
 }
 
-/**
- * How a turn that did not complete ends its task. A missing authority and a
- * spent budget are reasons the task could not try the agent. Anything else
- * is an execution failure. None of them is a verdict.
- */
 function turnFailureOutcome(code: string, cause: string): EvalTaskOutcome {
-  // The provider refused the pinned credential because nothing is left on it.
   if (cause === `:${MODEL_AUTHORITY_EXHAUSTED}`)
     return { kind: "unavailable", reason: "authority_unavailable" };
   switch (code) {
@@ -877,7 +813,6 @@ function turnFailureOutcome(code: string, cause: string): EvalTaskOutcome {
   }
 }
 
-/** A code in the form a result keeps: lower case, bounded, no free text. */
 function outcomeCode(code: string): string {
   const cleaned = code
     .toLowerCase()
@@ -888,11 +823,6 @@ function outcomeCode(code: string): string {
 
 type FixtureIdentity = Readonly<{ messageId: string; threadId: string }>;
 
-/**
- * The identities of a task's message and its thread, in the form of a Gmail
- * identity: 16 hexadecimal characters. They are the same on each try of one
- * task, and they tell the agent nothing about the task.
- */
 async function fixtureIdentity(key: string): Promise<FixtureIdentity> {
   const [messageId, threadId] = await Promise.all(
     (["message", "thread"] as const).map((part) =>
@@ -907,7 +837,6 @@ async function fixtureIdentity(key: string): Promise<FixtureIdentity> {
   };
 }
 
-/** The scenario's message in the form the reply harness reads mail in. */
 function fixtureMessage(
   identity: FixtureIdentity,
   message: Readonly<{
@@ -935,7 +864,6 @@ function fixtureMessage(
   };
 }
 
-/** The arrival time as the sender's zone reads it, with the zone named. */
 function localArrival(receivedAt: number, timezone: string): string {
   const local = new Intl.DateTimeFormat("en-GB", {
     timeZone: timezone,

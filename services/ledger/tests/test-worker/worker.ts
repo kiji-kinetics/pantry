@@ -1,10 +1,3 @@
-// The test Worker of the ledger engine: the production Worker, and three
-// routes on a set of books with the operator token. A journey uses `sql` only
-// to prove that a trigger refuses a change, `migrate` to run two test
-// migration steps after the released ones, and `clock` to fix the time of the
-// books, such as 07:00 in Tokyo on the first day of a month. Its R2 list waits a
-// little, as a slow network does, so that a journey can send a request in
-// the middle of an erase. No deployment builds this file.
 import {
   LedgerBooksDO as ProductionBooksDO,
   json,
@@ -25,7 +18,6 @@ const TEST_ROUTE =
 
 const NEXT = (LEDGER_MIGRATIONS.at(-1)?.version ?? LEDGER_BASELINE_VERSION) + 1;
 
-/** A step that adds a column to the posted lines and fills it. */
 const NOTE_STEP: LedgerMigration = {
   version: NEXT,
   name: "test_line_note",
@@ -40,7 +32,6 @@ const NOTE_STEP: LedgerMigration = {
   },
 };
 
-/** A step that fails after it changed posted entries. */
 const BROKEN_STEP: LedgerMigration = {
   version: NEXT + 1,
   name: "test_broken",
@@ -51,12 +42,10 @@ const BROKEN_STEP: LedgerMigration = {
   },
 };
 
-/** How long the test R2 list waits. */
 const SLOW_LIST_MS = 300;
 
 /** @public workerd reads the class of the books object. */
 export class LedgerBooksDO extends ProductionBooksDO {
-  /** The fixed time of the books, or null for the time of the machine. */
   #fixedNow: string | null = null;
 
   protected override now(): string {

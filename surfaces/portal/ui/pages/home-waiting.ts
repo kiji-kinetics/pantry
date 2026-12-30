@@ -6,14 +6,6 @@ import type {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
 
-/*
- * The work that waits on another page and that no block of Today reads: one
- * row for each kind, with its number and the page that takes the answer. The
- * rows come from "what needs me" (`needs_me.read`, FND-12), the read that
- * Sous Chef answers from, so the page and the agent name the same work.
- */
-
-/** The kinds of this file, in the order of their rows. */
 const DESK_KINDS = [
   "held_step",
   "permission_request",
@@ -29,7 +21,6 @@ type RowKind = (typeof DESK_KINDS | typeof PROBLEM_KINDS)[number];
 
 export const WAITING_MESSAGES = defineMessages({
   en: {
-    /** The name of these rows in "… could not be read". */
     name: "The work on other pages",
     answer: "Answer",
     check: "Check",
@@ -42,11 +33,9 @@ export const WAITING_MESSAGES = defineMessages({
       books_draft: "Entries of the books to check",
       device_fault: "Devices that need attention",
     } satisfies Record<RowKind, string>,
-    /** The rows of a person whose role may only read them. */
     yourRequests: "Your permission requests",
     ownerDecides: "An owner or an admin decides them.",
     anotherPerson: "Another person must do this. Your role can only read it.",
-    /** The number of a store that holds more than the read looked at. */
     atLeast: (count: number) => `${count}+`,
     notChecked: (kinds: readonly string[]) =>
       `Could not be checked: ${kinds.join(", ")}`,
@@ -93,16 +82,11 @@ export const WAITING_MESSAGES = defineMessages({
 
 type WaitingMessages = (typeof WAITING_MESSAGES)["en"];
 
-/** The state of the read, as `useLatestRead` gives it. */
 type WaitingRead =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "failed" }>
   | Readonly<{ kind: "ready"; value: NeedsMeView }>;
 
-/**
- * One row, as a `WorkList` takes it (`WorkListRow`). This file names the type
- * itself, so that a journey can load it with no code of the page.
- */
 type WaitingRow = Readonly<{
   id: string;
   title: string;
@@ -121,18 +105,10 @@ type WaitingLinks = Readonly<{
 
 type WaitingWords = Readonly<{
   messages: WaitingMessages;
-  /** The kind of a row that waits for a yes: "Approve". */
   approve: string;
-  /** The action of each row: "Open". */
   open: string;
 }>;
 
-/**
- * The rows of Today from "what needs me": `desk` is what the person decides,
- * answers and checks, and `problems` is what went wrong. A failed read is one
- * row of `desk`, and a kind whose store did not answer is one row of
- * `problems`: neither looks like a day with no work.
- */
 export function waitingRows(
   links: WaitingLinks,
   words: WaitingWords,

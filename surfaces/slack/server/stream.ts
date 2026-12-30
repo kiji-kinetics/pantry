@@ -3,13 +3,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { isAmbiguousSlackOutcome, slackRetryAt } from "./messages";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
-/**
- * Slack's streaming methods for an answer in a thread: start a message, append
- * text to it, and stop it. An appended text cannot be taken back, and Slack
- * does not deduplicate an append, so a caller records each append before it
- * sends it. Each call carries at most `SLACK_STREAM_TEXT_LIMIT` characters.
- */
-
 export const SLACK_STREAM_TEXT_LIMIT = 12_000;
 
 type SlackStreamTarget = Readonly<{
@@ -30,16 +23,12 @@ export type SlackStreamError =
       readonly operation?: never;
     }
   | {
-      // Slack may have applied the call: the request failed in transit or
-      // Slack answered with an internal error.
       readonly code: "ambiguous";
       readonly detail: string;
       readonly retryAt: null;
       readonly operation: SlackStreamMethod;
     }
   | {
-      // The message is no longer streaming: the person stopped it, or Slack
-      // ended it. Nothing more can be appended.
       readonly code: "ended";
       readonly detail: string;
       readonly retryAt: null;
@@ -72,7 +61,6 @@ export async function startSlackStream(input: {
   );
   if (!response.ok) return response;
   const slackTs = response.value.ts;
-  // A start that names no message may still have made one.
   return typeof slackTs === "string" && slackTs.length > 0
     ? { ok: true, value: { slackTs } }
     : ambiguous("chat.startStream", "chat.startStream answered without ts");
@@ -102,7 +90,6 @@ export async function stopSlackStream(input: {
   readonly token: string;
   readonly channelId: ChannelId;
   readonly slackTs: string;
-  /** Text appended as the stream stops, for a closing notice. */
   readonly markdownText: string | null;
   readonly now: number;
 }): Promise<Result<null, SlackStreamError>> {
@@ -152,7 +139,6 @@ async function callSlackStreamMethod(
   }
   if (response.status >= 500)
     return ambiguous(method, `slack_http_${response.status}`);
-  // An answer that cannot be read may follow a call that Slack applied.
   let body: unknown;
   try {
     body = await response.json();

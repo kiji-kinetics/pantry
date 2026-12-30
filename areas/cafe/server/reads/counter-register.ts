@@ -40,10 +40,8 @@ const PRINTER = orNull(
     connected: Type.Boolean(),
   }),
 );
-/** The number that a Japanese invoice needs on each receipt. */
 const REGISTRATION_NUMBER = orNull(CODE_WORD);
 
-/** The state of one counter and its open orders, as the Register shows them. */
 export const counterRegisterRead = defineRead({
   id: "counter_register.read",
   title: { en: "The Register of a counter", ja: "カウンターのレジ" },
@@ -87,7 +85,6 @@ export const counterRegisterRead = defineRead({
       Type.Object({
         name: writtenText("member", 160),
         items: Type.Integer(),
-        /** Sold out, or not for sale at this counter. */
         notAvailable: Type.Integer(),
       }),
     ),
@@ -113,7 +110,6 @@ export const counterRegisterRead = defineRead({
     if (!loaded.ok) return refused(loaded.failure);
     const { policy, terminal, menu, openOrders, pantryLocationId } =
       loaded.value;
-    // A place that a caller names and that has no counter is not a counter.
     if (locationId !== null && policy === null) return { kind: "missing" };
     const [settings, printer] =
       policy === null
@@ -183,7 +179,6 @@ export const counterRegisterRead = defineRead({
   },
 });
 
-/** The receipt of one counter sale, with its print and drawer tasks. */
 export const saleReceiptRead = defineRead({
   id: "sale_receipt.read",
   title: { en: "Receipt of a counter sale", ja: "店頭販売のレシート" },
@@ -300,7 +295,6 @@ export const saleReceiptRead = defineRead({
   },
 });
 
-/** The merchant of the member, as each counter function takes it. */
 async function counterDeps(
   context: ReadContext<Env>,
 ): Promise<CounterRegisterDeps | null> {

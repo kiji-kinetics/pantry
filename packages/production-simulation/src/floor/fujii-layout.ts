@@ -1,5 +1,3 @@
-// The drawing is 230 pixels per metre. Remove hand-drawn jitter with one
-// straight datum on each side and align the end cuts to the actual walls.
 export type Point = [number, number];
 type Sections = [Point[], Point[], Point[]];
 export function along(a: Point, b: Point, t: number): Point {
@@ -17,7 +15,6 @@ export const coffeeWall = {
 } as const;
 const wallDX = coffeeWall.x1 - coffeeWall.x0;
 const wallDZ = coffeeWall.z1 - coffeeWall.z0;
-// Project each long edge of the bar onto the finished face of the wall.
 const run = Math.atan2(-wallDX, wallDZ);
 function onCoffeeWall([x, z]: Point): Point {
   const nx = Math.cos(run);
@@ -28,8 +25,6 @@ function onCoffeeWall([x, z]: Point): Point {
     coffeeWall.thickness / 2;
   return [x + nx * length, z + nz * length];
 }
-// Align the tile face with the entrance lining. Both walls carry
-// the same 11 mm finish beyond the inside plane of the recess.
 const guestX = -1.05 + 0.08;
 const staffX = guestX - 0.07;
 const entry: Point = [guestX, 2.47 - 0.08];
@@ -38,8 +33,6 @@ const shoulder: Point = [staffX + 0.39, 0.822];
 const base: Point = [staffX, shoulder[1]];
 const corner: Point = [-0.42, 0.175];
 const knee: Point = [0.405, -0.13];
-// The back edges meet on the angle bisector so the glass top stays
-// 600 mm deep through the transition from checkout to drinks.
 const depth = 0.6;
 const checkoutRun = Math.atan2(knee[1] - corner[1], knee[0] - corner[0]);
 const peak = barPoint(-depth * Math.tan((run - checkoutRun) / 2), depth);
@@ -67,8 +60,6 @@ export const counterPose = {
   z: -0.38,
   rotY: Math.PI,
 } as const;
-// Circular fillets with tangency at both ends. Only the two changes of
-// direction between display, register and drinks station get a radius.
 const radius = 0.18;
 function fillet(a: Point, b: Point, c: Point): Point[] {
   const incoming = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -105,16 +96,12 @@ function sections(a: Point, b: Point, c: Point, d: Point): Sections {
 export const fronts = sections(shoulder, corner, knee, end);
 export const backs = sections(base, back, peak, backEnd);
 
-// Distances along the drinks counter are measured from the checkout corner.
 function barPoint(distance: number, depth: number): Point {
   return [
     knee[0] + distance * Math.cos(run) + depth * Math.sin(run),
     knee[1] + distance * Math.sin(run) - depth * Math.cos(run),
   ];
 }
-// The counter tile projects 11 mm beyond the glass. Start the bench
-// there and follow the window toward the entrance.
-// Intersect the bench centre line with the inside of the 160 mm front wall.
 const benchStart = barPoint(1.227, -0.011);
 const frontWallAngle = Math.atan2(0.27, 0.84);
 const distanceToWall =

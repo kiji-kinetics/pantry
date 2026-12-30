@@ -1,20 +1,12 @@
-/* The Portal button. Each rule names the class and an attribute. A page rule
-   for every raw button of a container, such as `.home-recovery button`, has
-   less specificity, so it does not change a declaration of this file. A page
-   that sets the size, the width or the font of a button in its own container
-   targets `button.pantry-button` there. */
-
 .pantry-button[data-variant] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* An icon stands clear of its label. */
   gap: 6px;
   min-height: 40px;
   padding: 0 16px;
   border: 0;
   border-radius: var(--pantry-radius-pill);
-  /* The weight stays open: a place such as an error panel sets its own. */
   font-family: inherit;
   font-size: 14px;
   text-decoration: none;
@@ -25,15 +17,12 @@
     color var(--pantry-motion-fast) ease;
 }
 
-/* The main action is larger, and it takes the text size of its place. */
 .pantry-button[data-size="lg"] {
   min-height: 44px;
   padding: 0 22px;
   font-size: inherit;
 }
 
-/* A disabled button is one whose write runs, so the pointer shows a wait. One
-   that keeps the focus (`focusableWhenDisabled`) has only the attribute. */
 .pantry-button[data-variant]:disabled,
 .pantry-button[data-variant][data-disabled] {
   cursor: wait;
@@ -71,7 +60,6 @@
   background: var(--danger-bg);
 }
 
-/* An action in a line of text or beside a main action: no box. */
 .pantry-button[data-variant="link"] {
   justify-content: flex-start;
   padding: 0;

@@ -21,15 +21,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * What a Slack thread shows of a turn that uses tools.
- *
- * The agent writes a short note before each tool call, as a model does: "Now
- * propose directly", "Retrying once". The person reads none of them, whether
- * the answer is one short post or a long stream. A model's long text before a
- * tool call is its reply so far, and it stays, because an appended text cannot
- * be taken back.
- */
 it(
   "leaves the agent's short notes before tool calls out of a short answer",
   { timeout: 120_000 },
@@ -71,7 +62,6 @@ it(
 const FIRST_NOTE = "Now propose directly.";
 const SECOND_NOTE = "Retrying once, as the error message said.";
 
-/** Runs one turn with two tool calls, and returns the thread's messages. */
 async function runTurn(
   eventId: string,
   answer: string,
@@ -110,7 +100,6 @@ async function runTurn(
   return slack.messages.map((message) => message.text ?? "");
 }
 
-/** One model response: text, and then a tool call. */
 function toolCallAfterText(text: string, callId: string): Response {
   const toolCall = openRouterToolCall(
     "tool_search",

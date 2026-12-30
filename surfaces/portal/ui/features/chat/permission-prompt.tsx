@@ -1,11 +1,3 @@
-/**
- * Opens the permission request of a paused run. A run that paused on a chat
- * action's disabled capability gets this prompt: Allow turns each capability
- * on through the Access route, with the same authority and audit as the
- * Access page, and then resumes the run. A run whose agent asked for
- * permission gets the agent request prompt, which also adds the grants. A
- * member who cannot allow sees who must instead.
- */
 import React from "react";
 import type {
   ChatPermissionDecision,
@@ -107,7 +99,6 @@ export function ChatPermissionPrompt(props: Props): React.ReactNode {
   );
 }
 
-/** The request that the run's agent made, allowed in place. */
 function ChatAgentPermissionPrompt(props: Props): React.ReactNode {
   const { organisationId, conversationId, permission, onDecided } = props;
   const language = useLanguage();
@@ -312,7 +303,6 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
   );
 }
 
-/** The server words the name of each item (`CAPABILITY_TEXTS`). */
 function itemLabel(
   item: ChatPermissionRequest["items"][number],
   language: Language,
@@ -320,10 +310,6 @@ function itemLabel(
   return CAPABILITY_TEXTS.in(language, item.label);
 }
 
-/**
- * What the agent tried to do. The server words it in English from the names
- * of the items; another language joins the names of its own language.
- */
 function actionText(
   permission: ChatPermissionRequest,
   language: Language,
@@ -339,9 +325,7 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-function ignoreSelection(): void {
-  // Every item is required, so the selection cannot change.
-}
+function ignoreSelection(): void {}
 
 function WaitingBanner(
   props: Readonly<{ action: string; onReview: (open: boolean) => void }>,

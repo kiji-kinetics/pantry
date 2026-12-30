@@ -187,7 +187,6 @@ const MESSAGES = defineMessages({
 
 type OrganisationsMessages = (typeof MESSAGES)["en"];
 
-/** The messages for code outside a component, such as a failed read. */
 function currentMessages(): OrganisationsMessages {
   return MESSAGES[portalLanguage()];
 }
@@ -198,10 +197,6 @@ export type WorkspaceRouteTarget = {
   readonly workspaceHandle: string;
 };
 
-/**
- * The Portal frame around a page of the account before an Organisation
- * opens: the header with the person and the sign-out. The shell gives it.
- */
 export type AccountFrame = React.ComponentType<
   Readonly<{
     identity: Readonly<{
@@ -219,30 +214,21 @@ type OrganisationsRouteProps = {
   readonly membershipAvailability: ControlMembershipAvailability;
   readonly retryMemberships: () => void;
   readonly logout: () => Promise<void>;
-  /**
-   * Reads the rows of the page. A refresh, after a change on the page such as
-   * a new logo, reads the memberships again: the logos come with them.
-   */
   readonly loadOrganisations: (
     load: OrganisationsLoad,
   ) => Promise<readonly OrganisationListItem[]>;
   readonly userId: string;
-  /** Reads the session again and reports if it lists the new organisation. */
   readonly onSetupComplete: (
     organisationId: string,
   ) => Promise<AccountSetupListing>;
   readonly organisationActions: OrganisationActions;
   readonly openWorkspace: (target: WorkspaceRouteTarget) => void;
   readonly supportTools: WorkspaceSupportTools | null;
-  /** The demo shop, after the person's own organisations. Null shows no demo. */
   readonly demo: ExampleShop | null;
-  /** The line of facts under an active organisation; null shows none. */
   readonly glance: OrganisationGlance | null;
-  /** The last page that the person opened, or null. */
   readonly resume: ResumeLink | null;
 };
 
-/** Shows the facts of one organisation: if it is open, its sales, what waits. */
 type OrganisationGlance = (
   organisation: OrganisationListItem,
 ) => React.ReactNode;
@@ -306,10 +292,6 @@ export function OrganisationsRoute(
   );
 }
 
-/**
- * The page owns the setup dialog, not the list: the list shows a skeleton
- * while it reads again, and the dialog must stay open through that read.
- */
 function openAccountSetup(setup: React.RefObject<AccountSetup | null>): void {
   setup.current?.open();
 }
@@ -492,7 +474,6 @@ export function OrganisationListLoading(): React.ReactNode {
 }
 
 function OrganisationPage(props: {
-  /** The page's action, under the greeting. */
   readonly action?: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.ReactNode {
@@ -518,8 +499,6 @@ export function OrganisationListPage(props: {
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const account = ACCOUNT_MESSAGES[useLanguage()];
-  // The greeting holds it when the person has an organisation, and the
-  // empty list holds it when they have none.
   const createButton = (
     <button
       type="button"
@@ -558,11 +537,6 @@ export function OrganisationListPage(props: {
   );
 }
 
-/**
- * Opening the modal moves focus to its close button. A dialog that asks for
- * one value starts in its field, with any current value selected. This effect
- * runs after the modal's own, which opens it.
- */
 function useDialogFieldFocus(): React.RefObject<HTMLInputElement | null> {
   const field = React.useRef<HTMLInputElement>(null);
   React.useEffect(focusDialogField.bind(null, field), []);
@@ -601,8 +575,6 @@ function renderOrganisationList(
   );
 }
 
-/** Archived organisations sink below the ones still in use; the order the
- * control plane returned is otherwise kept. */
 function compareArchivedLast(
   left: OrganisationListItem,
   right: OrganisationListItem,
@@ -882,7 +854,6 @@ function DeleteOrganisationDialog(props: {
   const language = useLanguage();
   const messages = MESSAGES[language];
   const busy = props.request.kind === "busy";
-  // The books of the shop hold the delete until the owner answers (Plan 110).
   const [booksReady, setBooksReady] = React.useState(
     props.actions.booksArchive === undefined,
   );
@@ -935,10 +906,6 @@ function DeleteOrganisationDialog(props: {
   );
 }
 
-/**
- * The owner's menu of an organisation row. The menu closes on a choice, on a
- * click outside it and on Escape, and gives the focus back to its button.
- */
 function organisationMenuSections(
   messages: OrganisationsMessages,
   item: OrganisationListItem,
@@ -1150,7 +1117,6 @@ function renderOrganisationWorkspace(
   );
 }
 
-/** The state of an organisation that is not active, or null. */
 function organisationLifecycleNote(
   messages: OrganisationsMessages,
   lifecycle: OrganisationOnboardingLifecycle["kind"],

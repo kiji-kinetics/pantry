@@ -14,11 +14,6 @@ import type {
 import type { EmailDraftRooms } from "./email-draft";
 import type { MailReplyDraftRooms } from "./mail-reply-draft";
 
-/**
- * The shared documents of the Inbox in the Organisation actor: the reply
- * draft of a mail proposal and the email draft. Each route is the path match,
- * the admission check and the room.
- */
 export function inboxCollaborationRooms(
   rooms: Readonly<{
     emailDrafts: EmailDraftRooms;

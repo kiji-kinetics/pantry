@@ -1,12 +1,3 @@
-// Order ahead (Plan 104) on the production Worker and Commerce. An owner
-// turns order ahead on from the Menu items sheet, and the buyer API then
-// takes two orders for one slot of tomorrow and refuses the third. Staff can
-// pause order ahead and cannot change the settings; a viewer reads nothing.
-// The Portal chat agent reads tomorrow's orders with the product totals,
-// pauses order ahead after one prompt, and changes one setting on a card
-// that the owner allows. The page and the agent run the same two operations
-// (FND-12). Only the model answers from a script.
-// The artifact is `output/plan-104/order-ahead.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -50,24 +41,20 @@ const BUYER_EMAIL = "buyer-private@example.test";
 const TIME_ZONE = "Asia/Tokyo";
 const ORIGIN = "https://localhost";
 const DAY = 86_400_000;
-/** Japan is nine hours ahead of UTC, with no clock change. */
 const JAPAN_OFFSET = 9 * 3_600_000;
 
-/** The date in Japan, `days` days from now, as `YYYY-MM-DD`. */
 function japanDate(days: number): string {
   return new Date(Date.now() + JAPAN_OFFSET + days * DAY)
     .toISOString()
     .slice(0, 10);
 }
 
-/** A time of tomorrow on the shop's clock, `10:30`, as a UTC instant. */
 function tomorrowAt(clock: string): string {
   return new Date(
     Date.parse(`${japanDate(1)}T${clock}:00.000Z`) - JAPAN_OFFSET,
   ).toISOString();
 }
 
-/** Each input field of `order_ahead_set`; null keeps the setting. */
 function change(fields: Record<string, unknown>): Record<string, unknown> {
   return {
     state: null,
@@ -120,7 +107,6 @@ async function orderAheadJourney(): Promise<void> {
     createdAt: new Date().toISOString(),
   });
   if (!demo.ok) throw new Error(JSON.stringify(demo.error));
-  // The café serves each day, so the journey gives the same result at any hour.
   await publishCafeMenu(MERCHANT_ID, {
     kind: "schedule",
     timeZone: TIME_ZONE,
@@ -143,11 +129,6 @@ async function orderAheadJourney(): Promise<void> {
   const settingsUrl = `${ORIGIN}${paths.organisation}/commerce/order-ahead`;
   const readSettings = (person: Member) =>
     send(settingsUrl, person.session, "GET");
-  /**
-   * A save of the Menu items sheet: the settings, or the pause of today. The
-   * answer of a change that the shop took is the settings after it, as the
-   * sheet reads them.
-   */
   const save = async (
     person: Member,
     body: Record<string, unknown>,
@@ -157,7 +138,6 @@ async function orderAheadJourney(): Promise<void> {
       pause === undefined
         ? await operate(fixture, person, "order_ahead.set", {
             ...change(settings),
-            // No limit and no cut-off have a value in the operation.
             ...(slotCapacity === undefined
               ? {}
               : { slotCapacity: slotCapacity ?? 0 }),
@@ -168,7 +148,6 @@ async function orderAheadJourney(): Promise<void> {
           });
     return changed.status === 200 ? readSettings(person) : changed;
   };
-  /** One buyer's order for a time of tomorrow: `paid`, or the refused field. */
   const order = async (
     key: string,
     clock: string,
@@ -195,7 +174,6 @@ async function orderAheadJourney(): Promise<void> {
     }
   };
 
-  // 1. A shop that never set order ahead: off, on the clock of its hours.
   const unset = await readSettings(owner);
   expect(unset.status, JSON.stringify(unset.body)).toBe(200);
   expect(unset.body).toMatchObject({
@@ -206,7 +184,6 @@ async function orderAheadJourney(): Promise<void> {
   });
   expect((await orderPage()).state).toBe("off");
 
-  // 2. A viewer reads nothing. Staff cannot turn order ahead on.
   const viewerRead = await readSettings(viewer);
   expect(viewerRead.body).toMatchObject({
     error: "organisation_role_insufficient",
@@ -225,8 +202,6 @@ async function orderAheadJourney(): Promise<void> {
   });
   expect((await orderPage()).state).toBe("off");
 
-  // 3. The owner saves. A second save from the page that still shows the old
-  //    settings is refused, and so is a day count that the shop cannot offer.
   const saved = await save(owner, twoInASlot);
   expect(saved.status, JSON.stringify(saved.body)).toBe(200);
   expect(saved.body).toMatchObject({
@@ -241,11 +216,9 @@ async function orderAheadJourney(): Promise<void> {
   expect(invalidSave.body).toMatchObject({ error: "operation_input_invalid" });
   const emptySave = await save(owner, { expectedRevision: 1 });
   expect(emptySave.body).toMatchObject({ error: "order_ahead_invalid" });
-  // The same settings again write nothing: the revision stays.
   const sameSave = await save(owner, { ...twoInASlot, expectedRevision: 1 });
   expect(sameSave.body).toMatchObject({ revision: 1 });
 
-  // 4. The order page offers tomorrow, and one slot takes two orders.
   const offered = await orderPage();
   expect(offered).toMatchObject({
     state: "open",
@@ -269,9 +242,6 @@ async function orderAheadJourney(): Promise<void> {
     "third buyer, 10:30": "paid",
   });
 
-  // 5. The agent reads the orders of tomorrow as the kitchen needs them: the
-  //    count, the total of each product and the count of each time. It names
-  //    no buyer. The owner first allows the commerce context and the orders.
   await chatThrough(fixture, owner, "GETREADY");
   await chatThrough(fixture, owner, "READAHEAD", "Read customer orders");
   const read = journey.outputs.READAHEAD?.replaceAll("\\", "") ?? "";
@@ -281,16 +251,12 @@ async function orderAheadJourney(): Promise<void> {
   );
   expect(read).toContain('"slotCapacity":2');
 
-  // 6. The agent has no change. It asks once, the owner allows it, and the
-  //    agent pauses order ahead for today. The page and a buyer see the pause.
   await chatThrough(
     fixture,
     owner,
     "PAUSEAHEAD",
     "Change the order-ahead settings",
   );
-  // Nobody decides a pause: the other state takes it back, and the answer
-  // names that undo.
   expect(toolValue(journey.outputs.PAUSEAHEAD ?? "")).toMatchObject({
     kind: "operation_done",
     outcome: { paused: true, changed: true },
@@ -299,7 +265,6 @@ async function orderAheadJourney(): Promise<void> {
   expect(await waitingOperations(fixture, owner)).toEqual([]);
   const paused = await readSettings(staff);
   expect(paused.body).toMatchObject({ paused: true, policy: { state: "on" } });
-  // The shop's clock gives the end of the pause.
   if (!isRecord(paused.body) || !isRecord(paused.body.policy))
     throw new Error("No settings");
   expect(paused.body.policy.pausedUntil).not.toBeNull();
@@ -312,12 +277,10 @@ async function orderAheadJourney(): Promise<void> {
     order: "checkout.pickupAt",
   });
 
-  // 7. Staff end the pause on the page, and a buyer orders for tomorrow again.
   const resumed = await save(staff, { pause: "none" });
   expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
   expect(resumed.body).toMatchObject({ paused: false });
   expect(await order("resumed", "11:00", ["item_taro"])).toBe("paid");
-  // The owner's pause from the page, and staff's second "take orders again".
   const ownerPause = await save(owner, { pause: "today" });
   expect(ownerPause.body).toMatchObject({ paused: true });
   const again = await save(staff, { pause: "none" });
@@ -327,11 +290,6 @@ async function orderAheadJourney(): Promise<void> {
     revision: isRecord(again.body) ? again.body.revision : null,
   });
 
-  // 8. The agent changes one setting and keeps the others. A day count that
-  //    the shop cannot offer is refused with the field's name, and nothing
-  //    changes.
-  //    A change of the settings waits on one card, with the value before
-  //    and after. The slot keeps two orders until the owner allows it.
   const fiveChat = await chatDirect(fixture, owner, "FIVEINASLOT");
   expect(toolValue(journey.outputs.FIVEINASLOT ?? "")).toMatchObject({
     kind: "operation_staged",
@@ -367,7 +325,6 @@ async function orderAheadJourney(): Promise<void> {
   });
   expect(await order("third-now-fits", "10:00", ["item_taro"])).toBe("paid");
 
-  // Each change of the agent has one line of the activity.
   const receipts = await activityCounts(fixture, "agent");
   expect(receipts).toEqual(
     expect.arrayContaining([
@@ -375,7 +332,6 @@ async function orderAheadJourney(): Promise<void> {
       { operation: "order_ahead.set", status: "done", n: 1 },
     ]),
   );
-  // The undo of the change gives the slot its two orders back.
   const replaced =
     isRecord(allowed.body) && isRecord(allowed.body.outcome)
       ? allowed.body.outcome.replaced
@@ -389,8 +345,6 @@ async function orderAheadJourney(): Promise<void> {
     body: { policy: { state: "on", daysAhead: 2, slotCapacity: 2 } },
   });
 
-  // 9. A Portal chat is for an owner or an admin: a viewer's message does not
-  //    reach the agent, and the viewer's save is refused.
   const spentBeforeViewer = journey.modelRequests;
   const viewerChat = await post(viewer, paths.chat, {
     kind: "message",
@@ -438,7 +392,6 @@ async function orderAheadJourney(): Promise<void> {
   expect(artifact.status).toBe(200);
 }
 
-/** The pickup times that the order page offers a new buyer. */
 async function orderPage() {
   const buyer = new CommerceStorefrontClient({
     baseUrl: "http://commerce.test",

@@ -55,10 +55,6 @@ import {
 } from "@kiji-kinetics/surface-outside-apps/server/store";
 import { PURGE_CATALOGUE } from "./purge-catalogue";
 
-/**
- * A rewrite for each table of another module that the catalogue marks
- * pseudonymize, and for no other table.
- */
 type PurgeRewrites = Readonly<
   Record<
     Exclude<
@@ -69,12 +65,6 @@ type PurgeRewrites = Readonly<
   >
 >;
 
-/**
- * The Worker gives the lifecycle batches of tenancy the statements of the
- * tables that other modules own. Each part comes from the owner of its
- * tables. Each part names its function when it runs, so a test that mocks
- * an owner module still loads the parts.
- */
 export const ORGANISATION_LIFECYCLE_PARTS: OrganisationLifecycleParts = {
   creation: {
     baseProjectId: (organisationId) => baseProjectId(organisationId),

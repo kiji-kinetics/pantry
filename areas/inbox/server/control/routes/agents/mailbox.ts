@@ -42,17 +42,10 @@ import { withdrawGmailModelConsentsWhenNoMailboxIsOn } from "../../../mail-inbox
 import { consentToGmailModel } from "../../../mail-inbox/gmail-model-consent";
 import { parseMailboxModelConsentRequest } from "@kiji-kinetics/control-api";
 
-/**
- * The actions of a mailbox route. The route matcher of the Worker reads them.
- * Turn off, resume, check now and reconnect are operations (FND-12,
- * `operations/channel-agents.ts`).
- */
 const AGENT_MAILBOX_ROUTE_ACTIONS = [
   "bind",
   "policy",
   "revoke",
-  // An owner or admin accepts the data terms of the workspace's model for
-  // new mail. Turn on sends it first when the setup asks for it.
   "model-consent",
 ] as const;
 
@@ -109,9 +102,6 @@ export async function handleAgentMailbox(
   if (!accountId.ok) return controlError("agent_mailbox_not_connected", 404);
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("agent_mailbox_request_invalid", 422);
-  // Revocation destroys credentials and drafts, so it carries the same
-  // configuration-version precondition as every other destructive account
-  // mutation. The reversible mailbox actions stay unversioned.
   const admitted = await admitUserMutation({
     request,
     env,
@@ -289,8 +279,6 @@ export async function handleAgentMailbox(
     );
     if (!connector.ok)
       return controlError("agent_mailbox_connector_unavailable", 502);
-    // Fence and clean up while the credential still works. Reversing this order
-    // would leave every outstanding draft undeletable in the organisation's mailbox.
     const revoked = await connector.value.stub.revokeEmailMailbox({
       identity: connector.value.identity,
       kind: "erase",
@@ -386,8 +374,6 @@ export async function handleAgentMailbox(
     });
     return controlJson(revocationBody);
   }
-  // Revocation returned above with its own receipt, so every remaining action
-  // carries the unversioned boundary this recorder accepts.
   if (boundary.kind !== "unversioned") {
     return controlError("mutation_boundary_invalid", 422);
   }

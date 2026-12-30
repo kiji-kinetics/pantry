@@ -117,17 +117,6 @@ import {
 } from "./time.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The production engine: one owner of logical time, task lifecycle, resource
- * allocation, material accounting, carrier custody and accepted events. It
- * advances from the state it is given and never recompiles accepted history.
- *
- * Logical time passes only through intervals physics has evidenced. A run
- * with a cell stops with the one thing it needs from the physics host, and
- * continues when that evidence is accepted. Multiple cells meet at each
- * factory tick before any event at that tick can change their inputs.
- */
-
 type UnsupportedFeature = "carrier_starts_in_cell";
 
 export type EngineError =
@@ -139,7 +128,6 @@ export type EngineError =
   | Readonly<{ code: "cell_not_opened"; cell: CellId }>
   | Readonly<{ code: "unknown_cell"; cell: CellId }>;
 
-/** A cell's world as its adapter created it, before the run starts. */
 export type OpenedCell = Readonly<{ cell: CellId; checkpoint: CheckpointRef }>;
 
 type OpenSource = Variant<RunState["arrivals"][number], "open">;
@@ -182,7 +170,6 @@ export function startRun(
           held: ZERO_DURATION,
         },
       },
-      // No hold is taken yet: an idle cell advances with the factory clock.
       phase: { kind: "idle", prepared: [] },
     });
   }
@@ -317,16 +304,9 @@ function initialLot(
   };
 }
 
-/**
- * Processes every timestamp up to and including `until`, then returns. It
- * stops earlier when the run completes, blocks, reaches a limit or needs
- * evidence from physics. Calling it again continues from the returned state:
- * slicing never changes the result.
- */
 export function advanceRun(run: RunState, until: LogicalTime): RunState {
   if (run.status.kind !== "ready" && run.status.kind !== "advancing")
     return run;
-  // One draft serves every timestamp; `state` is the last whole timestamp.
   let state = run;
   const draft = thaw(state);
   for (;;) {
@@ -336,7 +316,6 @@ export function advanceRun(run: RunState, until: LogicalTime): RunState {
       processTimestamp(draft, next);
     } catch (error) {
       if (!(error instanceof BoundaryRequired)) throw error;
-      // The timestamp is abandoned whole: nothing of it was applied.
       const waiting = thaw(state);
       waiting.status = {
         kind: "awaiting-execution",
@@ -348,13 +327,6 @@ export function advanceRun(run: RunState, until: LogicalTime): RunState {
   }
 }
 
-/**
- * The cell that must keep pace with the factory clock, if one must. A cell
- * in a settled hold keeps its state without stepping. A failed cell keeps
- * integrating under its stopped servo targets until recovery resolves it.
- * Of the cells at the earliest boundary, a cell with an operation goes
- * first: its advance lets a resting cell take a longer step after it.
- */
 function evolvingCell(draft: Draft): CellState | null {
   let lagging: CellState | null = null;
   for (const cell of draft.cells.values()) {
@@ -372,27 +344,13 @@ function evolvingCell(draft: Draft): CellState | null {
   return lagging;
 }
 
-/**
- * Whether the cell can report an event that no record holds yet: a pickup,
- * a removal or the end of an operation. Only a cell with an operation that
- * is dispatched or running can. A resting cell reports only that its hold
- * qualifies, and a hold entry commands no cell.
- */
 const eventSource = cellOperates;
 
-/** Whether the cell's next physics is a rest under its held servo targets. */
 function rests(cell: CellState): boolean {
   const kind = cell.phase.kind;
   return kind === "idle" || kind === "held" || kind === "faulted";
 }
 
-/**
- * The latest time a resting cell may reach before the other cells report
- * what they did: one tick after the boundary of each other cell that runs
- * an operation, or null when no other cell can report an unknown event.
- * An unknown event lies at least one tick after its cell's boundary, and
- * every command it causes to a resting cell takes effect at its own time.
- */
 function earliestUnknownEvent(
   draft: Draft,
   resting: CellState,
@@ -428,10 +386,6 @@ function definitionOf(draft: Draft, task: WorkflowTask): TaskDefinition {
   );
 }
 
-/**
- * Whether a completion fits the attempt's task. A recovery measures nothing;
- * a workflow attempt measures exactly its task's measured outputs.
- */
 export function completionFits(
   draft: Draft,
   task: TaskId,
@@ -475,11 +429,6 @@ function dispatchOf(
   };
 }
 
-/**
- * The next timestamp to process, or null once the draft's status says why
- * the run stops here: it finished, reached a limit or `until`, or needs
- * physics before logical time may pass.
- */
 function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
   for (const task of draft.tasks.values()) {
     if (
@@ -505,18 +454,14 @@ function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
     return null;
   }
   const next = nextTimestamp(draft);
-  // The time through which the cell's state is evidenced.
   const coverage = cell === null ? null : cell.committed.boundary;
   if (next !== null && (coverage === null || next <= coverage)) {
-    // Checked between timestamps, so one timestamp is never half applied.
     if (draft.events.length >= cap) {
       stopAtLimit(draft, "events");
       return null;
     }
     const boundary = until < draft.horizon ? until : draft.horizon;
     if (next > boundary) {
-      // Every evolving cell covers this boundary, or all cells have qualified
-      // holds. Commit the requested time even when the next task releases later.
       if (draft.time < boundary) return boundary;
       if (draft.time >= draft.horizon) stopAtLimit(draft, "horizon");
       else draft.status = { kind: "advancing" };
@@ -532,7 +477,6 @@ function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
     finish(draft);
     return null;
   }
-  // Every timestamp through the cell's boundary is processed.
   if (coverage > draft.time) draft.time = coverage;
   if (coverage >= draft.horizon) {
     stopAtLimit(draft, "horizon");
@@ -546,12 +490,6 @@ function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
     draft.status = { kind: "advancing" };
     return null;
   }
-  // Each cell has its own world, and cells meet only at events: a command
-  // to a cell takes effect at its event's time, where the cell must have
-  // real state. A cell with an operation receives no command until it
-  // ends, so it computes to the grid. A resting cell computes no further
-  // than the first event that another cell may still report, and it stops
-  // where its hold qualifies, as it would one step at a time.
   const shared = draft.cells.size > 1;
   let target = shared
     ? sharedLookaheadHorizon(coverage, next)
@@ -592,7 +530,6 @@ function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
 function nextTimestamp(draft: Draft): LogicalTime | null {
   let next: LogicalTime | null =
     draft.status.kind === "ready" ? ZERO_TIME : null;
-  // The end of a hold's qualification keeps no run going by itself.
   let pending = next !== null;
   for (const event of draft.scheduled) {
     if (event.kind !== "hold-expiry") pending = true;
@@ -645,7 +582,6 @@ function unfinished(draft: Draft): TaskId[] {
   return tasks;
 }
 
-// No event remains that could release waiting work: it is blocked, not late.
 function finish(draft: Draft): void {
   const [first, ...rest] = unfinished(draft);
   draft.status =
@@ -663,10 +599,6 @@ function stopAtLimit(draft: Draft, limit: "horizon" | "events"): void {
   };
 }
 
-/**
- * One timestamp: settle what is known to end now, apply control and arrivals,
- * then allocate and dispatch until nothing more can start.
- */
 function processTimestamp(draft: Draft, time: LogicalTime): void {
   const previousWaiting = taskWaits(draft.tasks.values());
   draft.time = time;
@@ -691,7 +623,6 @@ function processTimestamp(draft: Draft, time: LogicalTime): void {
     emit(draft, time, { kind: "waiting-changed", waiting });
 }
 
-/** Removes and returns the first scheduled event of `phase` due at `time`. */
 function take(
   draft: Draft,
   time: LogicalTime,
@@ -753,7 +684,6 @@ function settle(draft: Draft, time: LogicalTime, due: ScheduledEvent): void {
       return;
     }
     case "native-event":
-      // A controller's pickup takes every carrier its operation moves.
       if (due.event.kind === "pickup")
         for (const carrierStep of nativeMoves(definition))
           pickUp(draft, time, task, definition, carrierStep);
@@ -766,11 +696,6 @@ function settle(draft: Draft, time: LogicalTime, due: ScheduledEvent): void {
   }
 }
 
-/**
- * The accepted end of a native attempt. Completion places its carriers and
- * frees the cell; failure holds the task's resources and the cell until an
- * explicit recovery, and never invents a placement.
- */
 function settleTerminal(
   draft: Draft,
   time: LogicalTime,
@@ -821,7 +746,6 @@ function settleTerminal(
   });
 }
 
-// Commands first, then availability with ends before starts, then arrivals.
 function control(draft: Draft, time: LogicalTime): void {
   for (;;) {
     const scheduled = take(draft, time, "control");
@@ -856,7 +780,6 @@ function applyControl(
     case "command":
       applyCommand(draft, time, scheduled.command);
       return;
-    // The hold's qualification ends here: the cell advances again.
     case "hold-expiry":
       wake(draft, scheduled.cell, time);
       return;
@@ -950,7 +873,6 @@ function applyCommand(
   });
 }
 
-/** The open source whose next arrival is due now and first in arrival order. */
 function dueSource(draft: Draft, time: LogicalTime): OpenSource | null {
   let first: OpenSource | null = null;
   for (const source of draft.arrivals.values()) {
@@ -1034,11 +956,6 @@ function byDispatchOrder(
   );
 }
 
-/**
- * Starts work in dispatch order until nothing more can start. Every start
- * changes what is free, so the order is evaluated again after each one. A
- * changeover starts only when no waiting task can use its resource as it is.
- */
 function dispatch(draft: Draft, time: LogicalTime): void {
   for (;;) {
     const waiting = waitingInOrder(draft);
@@ -1094,7 +1011,6 @@ function startReadyBatch(
 }
 
 function must<Value>(result: Result<Value, QuantityError>): Value {
-  // Admission checked every unit, so a mismatch here is an engine fault.
   if (!result.ok) throw new Error(`Quantity fault: ${result.error.code}`);
   return result.value;
 }
@@ -1106,7 +1022,6 @@ function unclaimed(lot: LotState): MaterialQuantity {
   return free;
 }
 
-/** Released lots of a product that pool claims may draw on, oldest first. */
 function poolLots(draft: Draft, product: ProductId): LotState[] {
   const lots: LotState[] = [];
   for (const lot of draft.lots.values())
@@ -1174,7 +1089,6 @@ function isHeld(allocation: ResourceState["allocations"][number]): boolean {
   return allocation.kind === "held";
 }
 
-/** Material in a storage position plus what executing work will add to it. */
 function committedTo(draft: Draft, storage: StorageId): number {
   let amount = 0;
   for (const lot of draft.lots.values())
@@ -1205,7 +1119,6 @@ function ownLot(
   throw new Error(`Instance ${instance.id} has not produced lot ${key}`);
 }
 
-/** Everything that stops a waiting task from starting now. Empty means go. */
 function blockersOf(
   draft: Draft,
   task: WorkflowTask,
@@ -1234,8 +1147,6 @@ function readinessBlockers(
     if (!taskFinished(draft.tasks.get(prerequisite)))
       blockers.push({ kind: "prerequisite", task: prerequisite });
   }
-  // An unreleased task claims nothing and cannot trigger a changeover.
-  // Material a later task consumes cannot be claimed before it exists.
   if (blockers.length > 0) return blockers;
   if (skipDecision(draft, instance, definition) !== null) return [];
   if (
@@ -1326,10 +1237,6 @@ function claimLot(
   });
 }
 
-/**
- * Binds a native operation to the exact state its cell is in. Its duration
- * is unknown until the controller evidences it.
- */
 function dispatchNative(
   draft: Draft,
   time: LogicalTime,
@@ -1340,7 +1247,6 @@ function dispatchNative(
   const cell = held(draft.cells, operation.cell, "cell");
   if (cell.phase.kind !== "idle" || cell.committed.boundary !== time)
     throw new Error(`Cell ${cell.id} cannot take ${task.id} now`);
-  // A task starts once. A recovery takes the attempt after the failed one.
   const attempt = firstAttemptId(task.id);
   stepCell(draft, cell, {
     kind: "dispatched",
@@ -1357,11 +1263,6 @@ function dispatchNative(
   return attempt;
 }
 
-/**
- * Allocates a task's resources, material and carrier positions together and
- * starts it. A declared duration fixes its completion now; a native
- * operation completes when its controller evidences it.
- */
 function startTask(draft: Draft, time: LogicalTime, task: WorkflowTask): void {
   const instance = held(draft.instances, task.subject.instance, "instance");
   const definition = taskDefinition(draft, instance, task.subject.key);
@@ -1398,7 +1299,6 @@ function startTask(draft: Draft, time: LogicalTime, task: WorkflowTask): void {
     let needed = input.quantity;
     for (const candidate of poolLots(draft, input.product)) {
       if (needed.amount === 0) break;
-      // Read again: an earlier input of this task may have claimed from it.
       const lot = held(draft.lots, candidate.id, "lot");
       const free = unclaimed(lot);
       if (free.amount === 0) continue;
@@ -1465,8 +1365,6 @@ function startTask(draft: Draft, time: LogicalTime, task: WorkflowTask): void {
   bindCarriers(draft, time, workAt, task, definition);
   admitBatchLoad(draft, time, task);
   if (completesAt === null) return;
-  // A zero-duration task commits inside this timestamp's dispatch closure.
-  // One that moves a carrier settles its boundaries in order instead.
   if (completesAt === time && definition.carriers.length === 0) {
     completeTask(draft, time, task, time, null, []);
     return;
@@ -1486,11 +1384,6 @@ function startTask(draft: Draft, time: LogicalTime, task: WorkflowTask): void {
   });
 }
 
-/**
- * The accepted boundary of a task: its inputs are consumed, its outputs and
- * releases recorded and its resources freed, together and once. A measured
- * output takes the quantity its controller measured.
- */
 function completeTask(
   draft: Draft,
   time: LogicalTime,
@@ -1573,7 +1466,6 @@ function completeTask(
       quantity: output.quantity,
       task: task.id,
     });
-    // Intermediate stock is counted once, here, and stays claimable.
     if (output.report !== null)
       emit(draft, time, {
         kind: "quantity-reported",
@@ -1609,7 +1501,6 @@ function taskFinished(task: TaskState | undefined): boolean {
   return task?.kind === "completed" || task?.kind === "skipped";
 }
 
-/** An operator's recorded decision, or what the decision's rule gives. */
 function decisionOutcome(
   draft: Draft,
   instance: WorkflowInstanceState,
@@ -1629,7 +1520,6 @@ function decisionOutcome(
   return outcome;
 }
 
-/** The decision that skips a task, or null when the task runs. */
 function skipDecision(
   draft: Draft,
   instance: WorkflowInstanceState,
@@ -1644,7 +1534,6 @@ function skipDecision(
         : null;
   if (guard === null) return null;
   const gate = taskId(instance.id, guard.inspection);
-  // A decision inside a skipped branch was not taken. Its branches skip with it.
   const state = draft.tasks.get(gate);
   if (state?.kind === "skipped")
     return { task: state.inspection, outcome: state.outcome };
@@ -1676,12 +1565,10 @@ function completeInstance(
     kind: "completed",
     completedAt: time,
   });
-  // An order counts once, when all its work is done, whatever its task count.
   if (instance.demand === "order")
     emit(draft, time, { kind: "order-completed", instance: instance.id });
 }
 
-/** A measured output as the declared output its measurement makes it. */
 function measuredOutput(
   output: Exclude<
     import("./scenario.ts").MaterialOutput,
@@ -1713,11 +1600,6 @@ function measuredOutput(
   };
 }
 
-/**
- * Whether a completion's measurements fit its task: one for each measured
- * output, within its bound and unit, and together equal to the consumed
- * inputs. A task without measured outputs takes no measurements.
- */
 export function measurementsFit(
   definition: TaskDefinition,
   measurements: readonly Measurement[],
@@ -1772,7 +1654,6 @@ function resolvedOutput(
   };
 }
 
-/** The first declared changeover on a shortest path to `required`. */
 function firstChangeover(
   definition: ResourceDefinition,
   current: ConfigurationId,
@@ -1791,11 +1672,6 @@ function firstChangeover(
   return first.get(required) ?? null;
 }
 
-/**
- * Starts one changeover as a task of its own. It needs an idle resource and a
- * waiting task whose only blockers are configurations, so a changeover never
- * pre-empts work the resource could do as it is.
- */
 function startChangeover(
   draft: Draft,
   time: LogicalTime,
@@ -1843,7 +1719,6 @@ function runChangeover(
   const sequence = resource.changeovers + 1;
   const id = changeoverTaskId(resource.id, sequence);
   draft.resources.set(resource.id, { ...resource, changeovers: sequence });
-  // The changeover holds its whole resource, whatever its capacity.
   allocate(draft, time, id, [
     { resource: resource.id, units: definition.capacity, configuration: null },
     ...changeover.claims,

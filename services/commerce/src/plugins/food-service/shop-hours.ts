@@ -1,9 +1,3 @@
-// The opening hours of the shop (Plan 102). Pantry keeps the hours and sends
-// them here, so that the QR order page shows them and a buyer's pickup
-// checkout outside them is refused. One merchant is one shop: one row, with
-// its own revision. A special day before the shop's today changes nothing
-// that a buyer can still do, so the row keeps the special days from that
-// date on.
 import type {
   CommerceShopHoursChangeV1,
   CommerceShopHoursV1,
@@ -43,7 +37,6 @@ function readRow(
     .get<ShopHoursRow>(merchantId);
   if (row === undefined) return undefined;
   const hours = parseShopHours(JSON.parse(row.hoursJson));
-  // Only this module writes the row, after the same check.
   if (hours === null) throw new Error("The stored shop hours are not valid");
   return {
     revision: row.revision,
@@ -52,7 +45,6 @@ function readRow(
   };
 }
 
-/** The hours that hold now, or undefined when the shop never set any. */
 export function shopHoursOf(
   database: CommerceDatabase,
   merchantId: string,
@@ -76,11 +68,6 @@ export function readShopHours(
   };
 }
 
-/**
- * Replaces the hours. The same hours again, from the shop's today on, write
- * nothing and answer `unchanged`; Pantry is the owner of the hours, so the
- * last set wins.
- */
 export function setShopHours(
   database: CommerceDatabase,
   merchantId: string,

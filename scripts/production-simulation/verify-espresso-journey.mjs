@@ -5,7 +5,6 @@ import {
   runAppliance,
   runtimeModule,
 } from "./build-execution-bundle.mjs";
-// Real Rust/MuJoCo execution through the production scheduler, including process loss.
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -389,7 +388,6 @@ function completedTask(task) {
   return task.kind === "completed";
 }
 async function nativeWorld(saved) {
-  // This journey defines exactly one espresso station.
   const digest = saved.document.state.cells[0].committed.checkpoint.digest;
   for (const artifact of saved.artifacts) {
     if (artifact.digest === digest)
@@ -398,7 +396,6 @@ async function nativeWorld(saved) {
   throw new Error("Saved native checkpoint is missing");
 }
 
-// Capture a real browser-controller rehearsal for the shared archive route journey.
 if (runtimeDirectory !== null && mode === "espresso") {
   const { freshApplianceRequest, parseApplianceResult } =
     await import("../../packages/bakery-model/src/bakery-appliance-protocol.ts");

@@ -6,11 +6,6 @@ import {
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { authorizeOrganisationSocket } from "@kiji-kinetics/control/worker/admission/organisation-socket";
 
-/**
- * Plan 40D: the socket of one Inbox reply's shared draft. The room checks the
- * mailbox and the reply review for each participant; saving, reloading and
- * sending are reply actions (`email-replies/:id/draft-save` and others).
- */
 export type MailReplyDraftRoute = Readonly<{
   kind: "mailReplyDraft";
   organisationId: OrganisationId;

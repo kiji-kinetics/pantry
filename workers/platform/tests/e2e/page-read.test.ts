@@ -1,9 +1,3 @@
-// The agent reads each page of the Portal (FND-12). The message names the page
-// on the screen of the person, with no content. The agent has `page_read` from
-// its first request, calls it with the place that the message gave, and gets
-// what the page shows, from the server. It finds each other tool that the page
-// names with one search. Staff ask the same in Slack, with no open page: they
-// get what their role may see, and the answer names the role for the rest.
 import { env } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
@@ -52,7 +46,6 @@ type Place = Readonly<{
 }>;
 
 const PAGES = Object.keys(PORTAL_PAGE_LABELS) as PortalPage[];
-/** Each page as it opens, and the tabs that show something else. */
 const PLACES: readonly Place[] = [
   ...PAGES.map((page) => ({ page, tab: null, filter: null })),
   { page: "agents", tab: "schedules", filter: null },
@@ -61,13 +54,10 @@ const PLACES: readonly Place[] = [
   { page: "suppliers", tab: "payouts", filter: null },
   { page: "access", tab: "capabilities", filter: "payout" },
 ];
-/** The words of a page in the model's hands, for a tab it does not have. */
 const NO_SUCH_TAB: Place = { page: "orders", tab: "archive", filter: null };
 const CHATS = 4;
-/** The most that one page may put into a turn. */
 const PAGE_BYTES = 64 * 1024;
 
-/** What this shop does not have: a permission, and books. */
 const CLOSED: Readonly<Record<string, readonly string[]>> = {
   "suppliers/payouts": [
     "does not hold the permission commerce.supplier_payout.read",
@@ -75,7 +65,6 @@ const CLOSED: Readonly<Record<string, readonly string[]>> = {
   "books/close": ["The shop has no books yet"],
 };
 
-/** The pages with a tool whose permission only an administrator gives. */
 const GIVEN_ON_ACCESS: ReadonlySet<PortalPage> = new Set([
   "inbox",
   "workflow-simulator",
@@ -83,12 +72,9 @@ const GIVEN_ON_ACCESS: ReadonlySet<PortalPage> = new Set([
 
 type Look = {
   offeredFirst: readonly string[];
-  /** What the agent may ask a person for, in this turn. */
   permissions: string;
-  /** The input that the model made from the words of the request. */
   input: unknown;
   view: unknown;
-  /** The words of the tool when it read nothing. */
   refusal: string;
   bytes: number;
   found: readonly string[];
@@ -181,17 +167,14 @@ it(
         looks,
         place,
       );
-      // The agent has the read of a page before any search, on each page.
       expect(offeredFirst, name).toContain("page_read");
       expect(input, name).toMatchObject(place);
-      // An old address answers as the page that opens for it.
       const { page, tab } = portalPageHome(place.page);
       expect(view, name).toMatchObject({
         page,
         title: PORTAL_PAGE_LABELS[page],
         tab: place.tab ?? tab,
       });
-      // The owner may see each page. A part with no content says why.
       const reads = rowsOf(view, "answers");
       expect(
         reads.flatMap((read) =>
@@ -203,8 +186,6 @@ it(
       ).toEqual(
         (CLOSED[name] ?? []).map((words) => expect.stringContaining(words)),
       );
-      // What the page did not answer itself has a tool. The agent finds it by
-      // its name. Else it knows the permission, and asks for it, or names it.
       const tools = rowsOf(view, "tools");
       expect(reads.length + tools.length, name).toBeGreaterThan(0);
       expect(
@@ -223,18 +204,15 @@ it(
       ).toEqual([]);
       expect(bytes, name).toBeLessThan(PAGE_BYTES);
     }
-    // A search on the Access page gives the permissions that it finds.
     expect(
       JSON.stringify(
         lookAt(looks, { page: "access", tab: "capabilities", filter: null })
           .view,
       ),
     ).toContain("commerce.supplier_payout.read");
-    // A tab that the page does not have: the agent hears which tabs it has.
     expect(lookAt(looks, NO_SUCH_TAB).refusal).toContain(
       "orders has no tab archive. Its tabs: list, timeline, review.",
     );
-    // The open chat is the record of the Chat page.
     expect(JSON.stringify(lookAt(looks, pageOf("chat")).view)).toContain(
       question(pageOf("chat")),
     );
@@ -271,7 +249,6 @@ it(
       expect(outcome.offeredFirst).toContain("page_read");
       return outcome.text;
     };
-    // Staff see the alarms of the devices, and the chats need an administrator.
     expect(await read("devices", "1787500200.000001")).not.toContain("notRead");
     const chats = await read("chat", "1787500300.000001");
     expect(chats).toContain("needs the admin role or higher");
@@ -284,7 +261,6 @@ function lookAt(looks: ReadonlyMap<string, Look>, place: Place): Look {
   return look;
 }
 
-/** The model: it reads the page, finds the tools that it names, answers. */
 async function answerFrom(
   looks: Map<string, Look>,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -340,7 +316,6 @@ async function answerFrom(
   }
 }
 
-/** The words of `request_permission`: it names each missing capability. */
 function permissionsToAsk(body: Record<string, unknown>): string {
   const tool = rowsOf(body, "tools").find((offered) =>
     JSON.stringify(offered).includes('"request_permission"'),
@@ -348,7 +323,6 @@ function permissionsToAsk(body: Record<string, unknown>): string {
   return JSON.stringify(tool) ?? "";
 }
 
-/** The input of `page_read` that the request states for the open page. */
 function placeOf(body: Record<string, unknown>): Record<string, unknown> {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const latest: unknown = messages.findLast(

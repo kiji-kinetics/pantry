@@ -106,8 +106,6 @@ export async function handleCosts(
     }
     return finishInventoryOperation(request, env, mutation.value, saved.value);
   }
-  // One pack price, one lot cost, the plan and each step of the Google Sheet
-  // are operations (FND-12).
   return controlError("cost_sheet_invalid", 422);
 }
 
@@ -189,7 +187,6 @@ function invalidBody(code: string, error: unknown, fallback: string): Response {
   );
 }
 
-/** A refused save; a sheet refusal names the records that saved before it. */
 function refusalResponse(
   refusal: CostsSaveRefusal & Partial<Readonly<{ saved: CostsSheetSaved }>>,
 ): Response {

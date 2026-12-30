@@ -1,13 +1,3 @@
-// The record of the agent's own actions joins the action ledger (FND-09). In
-// one Portal chat the agent proposes the refund of a burnt cookie, and the
-// card waits for the owner. The owner asks in another chat what the agent
-// proposed: the record of the Organisation names the proposal of the first
-// chat by its ledger id, with the state "waits". The owner then rejects the
-// card. Both chats now read the state "rejected", and the first chat, in a
-// new Session, has the proposal in its prompt.
-//
-// The model answers from a script and only chooses the tool calls. Product
-// code writes the record and reads the ledger.
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -80,7 +70,6 @@ it(
       model.reply(answer),
     ];
 
-    // 1. The agent proposes the refund. The card waits for the owner.
     let proposal = "";
     await turn(
       CONVERSATION_ID,
@@ -102,9 +91,6 @@ it(
     if (nonce === undefined) throw new Error("The proposal names no nonce");
     expect(await ledgerActionState(nonce)).toBe("proposed");
 
-    // 2. The owner asks in another chat. Its prompt has no record of its
-    //    own, and the record of the Organisation names the proposal of the
-    //    first chat, which waits.
     const otherChat = newConversationId();
     const otherPrompt = await turn(
       otherChat,
@@ -128,11 +114,7 @@ it(
       }),
     ]);
 
-    // 3. The owner rejects the card. The other chat reads the proposal by
-    //    its id: it is rejected.
     await reject(session, nonce);
-    // The first chat learns the rejection in a follow-up turn of its own. The
-    // other chat gets no turn, so it reads the record.
     await expect.poll(() => followUps.length, { timeout: 45_000 }).toBe(1);
     expect(await settledChatWork(session, CONVERSATION_ID)).toMatchObject({
       kind: "ready",
@@ -157,9 +139,6 @@ it(
       }),
     ]);
 
-    // 4. The first chat no longer waits. Its next message runs in a new
-    //    Session, whose prompt names the proposal, and its own record gives
-    //    the same state.
     const firstChatPrompt = await turn(
       CONVERSATION_ID,
       "What became of the refund?",
@@ -197,7 +176,6 @@ it(
   },
 );
 
-/** The owner declines the card, as the Reject button of the card does. */
 async function reject(
   session: IssuedControlSession,
   nonce: string,
@@ -212,7 +190,6 @@ async function reject(
   expect(await ledgerActionState(nonce)).toBe("rejected");
 }
 
-/** The shop itself has events too, such as the menu that the setup published. */
 function ofAnAgent({ by }: ActionView): boolean {
   return by === "agent";
 }

@@ -1,12 +1,3 @@
-// Plan 40B phase 5, slice 8: auto-layout stacks on the free canvas. The
-// owner places two texts. Sous Chef reads the board, a stack of an element
-// that is not on the board is refused in words that it can act on, and it
-// stacks the two texts. The owner makes the first text taller, and the stack
-// moves the second one down with no edit of its own. Sous Chef puts the
-// second text first. The TV plays the stack as the editor places it, and a
-// stack that the owner removes leaves its texts with no place, so the board
-// cannot be published. `pi-menu-board-together` proves that people and Sous
-// Chef converge and that a viewer's change is refused.
 import { expect, it, type TestContext } from "vitest";
 import {
   MENU_BOARD_SCREEN_SIZES,
@@ -90,7 +81,6 @@ it(
           }),
         );
 
-      // Turn 1: Sous Chef stacks the two texts.
       await sendListingMessage(
         "app_mention",
         "EvStacksMake",
@@ -113,8 +103,6 @@ it(
         "16",
         "stretch",
       ]);
-      // Each text fills the stack's width inside its padding, one after
-      // the other with the gap.
       expect(first.get(FIRST)).toEqual({
         x: rectOf(made).x + 16,
         y: rectOf(made).y + 16,
@@ -123,7 +111,6 @@ it(
       });
       expect(first.get(SECOND)?.y).toBe(rectOf(made).y + 16 + 80 + 24);
 
-      // The owner makes the first text taller; the stack moves the second one.
       const soup = ownerPeer.read().elements.find((element) => element.id === FIRST);
       if (soup?.placement.frameId !== "stack") throw new Error("The soup is not stacked");
       const secondBefore = rects(ownerPeer.read()).get(SECOND);
@@ -138,10 +125,8 @@ it(
         .poll(() => rects(ownerPeer.read()).get(SECOND)?.y, { timeout: 10_000 })
         .toBe((rects(ownerPeer.read()).get(FIRST)?.y ?? 0) + 140 + 24);
       const second = ownerPeer.read().elements.find((element) => element.id === SECOND);
-      // The second text changed no value of its own.
       expect(second?.placement).toMatchObject({ frameId: "stack", stackId: made.id });
 
-      // Turn 2: Sous Chef puts the bread first.
       await sendListingMessage(
         "message",
         "EvStacksOrder",
@@ -157,7 +142,6 @@ it(
         .toEqual([SECOND, FIRST]);
       const merged = ownerPeer.read();
 
-      // The TV plays the stack as the editor places it.
       const token = await pairScreen(journey.owner, script.boardId);
       const release = await publishBoard(journey.owner, script.boardId, null);
       const shown = await feed(token);
@@ -168,8 +152,6 @@ it(
         rects(merged).get(FIRST),
         rects(merged).get(SECOND),
       ]);
-      // On a portrait TV the stack follows its constraints and still holds
-      // its texts one after the other.
       const portrait = menuBoardCanvasRects(
         shown.release?.elements ?? [],
         SIZE,
@@ -179,7 +161,6 @@ it(
       const soupOnPortrait = portrait.get(FIRST);
       expect(bread !== undefined && soupOnPortrait !== undefined && soupOnPortrait.y > bread.y).toBe(true);
 
-      // A stack that the owner removes leaves its texts with no place.
       await ownerPeer.submit("owner-remove-stack", ownerPeer.doc.removeElement(made.id));
       await expect
         .poll(() => ownerPeer.read().unplaced.map((element) => element.id).sort(), { timeout: 10_000 })
@@ -247,7 +228,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 3: {
       const read: unknown = JSON.parse(last);
       const board = isRecord(read) && Array.isArray(read.boards) ? read.boards[0] : null;
-      // The read gives where each element shows.
       expect(isRecord(board) && isRecord(board.canvasRects) ? board.canvasRects[FIRST] : null).toEqual({
         x: 120,
         y: 240,
@@ -268,8 +248,6 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "st_stack",
       );
     case 5:
-      // The answer names the new stack. The room holds it: the owner's
-      // editor shows it below.
       expect(JSON.parse(last)).toMatchObject({
         kind: "operation_done",
         outcome: { changed: true },

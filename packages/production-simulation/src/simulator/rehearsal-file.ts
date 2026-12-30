@@ -7,8 +7,6 @@ import {
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { MAX_RUN_FILE_BYTES } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 
-// Saved rehearsal runs, including earlier single and multi-tray formats, open
-// in Multi-tray rehearsal, which converts earlier formats.
 export const SAVED_RUN_MESSAGE =
   "This is a saved rehearsal run. Open it from Multi-tray rehearsal → Files, which also converts earlier formats.";
 
@@ -64,7 +62,6 @@ export function parseRehearsalFile(text: string): RehearsalFile {
         kind: "rejected",
         message: "Choose a completed loading handoff from bakery-native load.",
       };
-    // Only the recording is projected here. MuJoCo validates the native state when resuming the original file.
     const result = parsePhysicsReplay(JSON.stringify(raw.recording));
     if (result.kind === "rejected") return result;
     if (

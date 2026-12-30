@@ -1,7 +1,3 @@
-// Checks every machine that a `*.machine.ts` file defines (Refactor 15, S1):
-// the table rules of `machineProblems`, an exit on every state that is not
-// terminal, an owner module that exists, and an alarm reconciler with the
-// name that each `due` exit gives.
 import { readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -59,9 +55,6 @@ for (const path of machineFiles) {
   }
 }
 
-// Commerce's commerce machines keep their own table rules
-// (`pnpm --filter @kiji-kinetics/commerce-contracts commerce-data:check`); a due exit
-// there must still name a pass that the alarm runs.
 for (const machine of Object.values(COMMERCE_MACHINES))
   for (const [state, definition] of Object.entries(machine.states))
     if (

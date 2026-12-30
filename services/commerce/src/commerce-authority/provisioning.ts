@@ -64,7 +64,6 @@ export type ProvisioningAuthorityOptions = Readonly<{
   createModifierGroupRevision: ProvisioningMutation;
   createRecipeRevision: ProvisioningMutation;
   configureStockPolicy: ProvisioningMutation;
-  /** Seeds the café demo; without it the café profile is refused. */
   foodService: FoodServiceExtension | undefined;
 }>;
 

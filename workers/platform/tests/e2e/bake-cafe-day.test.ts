@@ -1,16 +1,3 @@
-// Plan 24, exit gate of the simulation phase: one declared café day
-// (scripts/plan-24/cafe-day.json) runs two times in approval mode. The E2E
-// suite empties every store before each test, so each day starts with a new
-// Organisation from the Slack fixture (whose ids are fixed), a new gateway
-// with its own credential, new devices, proposals, Cases and dispatch
-// identities. Each fall of the counter stock below
-// its level opens one proposal; a person approves it in the Portal or on its
-// Slack card; two cobots load and unload the oven through the real gateway
-// relay and the controller simulator; a person checks the pieces and the
-// counter stock rises through Commerce. At the end the Portal read and the
-// Slack record hold every proposal, approval, dispatch, receipt and check,
-// and the two days give the same outcomes. Slack is a fake that only records
-// and answers; every outcome comes from product code.
 import { http, HttpResponse } from "msw";
 import { expect, it } from "vitest";
 import type { BakeRunRead } from "@kiji-kinetics/kitchen-control-api";
@@ -56,10 +43,8 @@ const DAY = {
   events: cafeDay.events as readonly DayEvent[],
 };
 
-/** The outcome of each day, to compare the two days. */
 const days: Record<string, unknown>[] = [];
 
-/** The record without what each fresh day names differently. */
 function outcomeOf(value: unknown): unknown {
   return JSON.parse(
     JSON.stringify(value)
@@ -100,11 +85,8 @@ async function cafeDayJourney(label: string): Promise<void> {
     productOf(await readBoard(ORGANISATION_ID, owner)).counterPieces,
   ];
   const runs: BakeRunRead["run"][] = [];
-  /** The moves that the controller started for each bake's tasks. */
   const moves: number[] = [];
 
-  // Each checkpoint of the day: the fall opened one proposal, a person
-  // approves it, the run bakes with both cobots, a person checks the pieces.
   for (const [index, bake] of BAKES.entries()) {
     await kitchen.shop.runUntil(bake.checkpoint);
     const board = await readBoard(ORGANISATION_ID, owner);
@@ -126,7 +108,6 @@ async function cafeDayJourney(label: string): Promise<void> {
         proposal,
         null,
       );
-      // Pantry answers Slack at once and decides after the answer.
       await expect
         .poll(
           async () =>
@@ -177,8 +158,6 @@ async function cafeDayJourney(label: string): Promise<void> {
     );
     runs.push((await readRun(ORGANISATION_ID, owner, proposal.proposalId)).run);
     moves.push((await controllerState(kitchen.home)).submitted.length);
-    // A person releases the pieces and returns the mould group to the cold
-    // rack: the simulator's world is its first layout again.
     expect(
       await controllerControl(kitchen.home, { op: "reset" }),
     ).toMatchObject({ ok: true });
@@ -186,8 +165,6 @@ async function cafeDayJourney(label: string): Promise<void> {
   await kitchen.shop.runUntil("close");
   stock.push(productOf(await readBoard(ORGANISATION_ID, owner)).counterPieces);
 
-  // The Portal holds the full record: each proposal with its approval, and
-  // each run with its dispatches, receipts and check.
   const board = await readBoard(ORGANISATION_ID, owner);
   expect(board.proposals.map((item) => item.state)).toEqual(
     BAKES.map(() => "ended"),
@@ -211,9 +188,6 @@ async function cafeDayJourney(label: string): Promise<void> {
       expect(task.observed.observedSeconds).not.toBeNull();
   }
 
-  // The Slack record holds the same: each proposal's card with its approval
-  // and its check, and each run's card in that card's thread with its
-  // dispatches and receipts.
   const record = cards().map((card) => {
     const thread = slack.messages.filter(
       (message) => message.thread_ts === card.ts,

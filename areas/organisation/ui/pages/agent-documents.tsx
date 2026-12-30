@@ -66,12 +66,6 @@ type DiffLine = {
 
 const DIFF_LINE_CAP = 400;
 
-/**
- * Line diff for markdown documents: common prefix and suffix are trimmed,
- * the middle is aligned with a longest-common-subsequence pass. Documents
- * whose changed middle exceeds the cap fall back to a plain replace block so
- * the view stays responsive.
- */
 export function diffLines(before: string, after: string): readonly DiffLine[] {
   const beforeLines = before.split("\n");
   const afterLines = after.split("\n");
@@ -192,20 +186,12 @@ function renderDiffLine(line: DiffLine, index: number): React.ReactNode {
   );
 }
 
-/**
- * Markdown document editor with a kept draft, automatic concurrency, and
- * diff-based conflict resolution (plan 30 phase 2). The draft survives
- * snapshot refreshes; hidden fields (including expectedRevision) re-render
- * from the latest snapshot, so after a conflict the operator publishes their
- * draft on top of the newest revision without retyping anything.
- */
 export function DocumentEditor(props: {
   readonly formKey: string;
   readonly operation: AgentOperationKind;
   readonly hidden: readonly { readonly name: string; readonly value: string }[];
   readonly fieldName: "instructions" | "markdownBody";
   readonly label: string;
-  /** The heading above the editor already says the label. */
   readonly labelHidden?: boolean;
   readonly submitLabel: string;
   readonly currentBody: string;
@@ -218,10 +204,7 @@ export function DocumentEditor(props: {
     readonly target: AgentRevisionTarget;
     readonly load: AgentRevisionLoader;
   } | null;
-  /** The id of the form. With it, the caller renders the submit button,
-   * for example in a drawer footer, and the editor renders none. */
   readonly formId?: string;
-  /** Called after a publish succeeds. */
   readonly onPublished?: () => void;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);

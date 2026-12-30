@@ -2,16 +2,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { isRecord } from "@kiji-kinetics/std";
 
-/**
- * Pantry's own Stripe account (Plan 95 step 6, decision 3): its configuration,
- * one request to it, and the meter event of paid Jev use, which the Jev
- * features send. One Kiji Stripe account bills the Pantry Organisations. It is
- * not the Stripe account of a shop: those belong to Commerce. The customers,
- * the Checkout and the Customer Portal are in `server/payments/` of the area.
- *
- * Pantry keeps no card data. Stripe Checkout and the Stripe Customer Portal
- * show each card form.
- */
 export type StripeBillingBindings = Readonly<{
   PANTRY_DEPLOYMENT_PROFILE?: string;
   PANTRY_STRIPE_BILLING_SECRET_KEY?: string;
@@ -23,28 +13,14 @@ export type StripeBillingBindings = Readonly<{
 type StripeBillingConfig = Readonly<{
   secretKey: string;
   webhookSecret: string;
-  /**
-   * The metered price of Jev, on the meter of `STRIPE_JEV_METER_EVENT_NAME`.
-   * Null: paid Jev use is closed.
-   */
   jevPriceId: string | null;
-  /** The first moment of the sale of plans and credits. Null: it is closed. */
   salesFrom: number | null;
 }>;
 
-/** The version of the Stripe API that this code reads and writes. */
 export const STRIPE_API_VERSION = "2026-12-16.endive";
 
-/** The event name of the Stripe meter for Jev input tokens above the free use. */
 const STRIPE_JEV_METER_EVENT_NAME = "pantry_jev_input_tokens";
 
-/**
- * The billing configuration of this deployment, or null when billing is
- * closed. Billing is closed without the two secrets. In production it is also
- * closed with a test-mode key, so that no Organisation gets something for a
- * test card. Each product opens alone: Jev with its price, and the plans and
- * credits with their first day.
- */
 export function stripeBillingConfig(
   env: StripeBillingBindings,
 ): StripeBillingConfig | null {
@@ -75,7 +51,6 @@ export function stripeBillingConfig(
   };
 }
 
-/** The configuration for paid Jev use, or null while that is closed. */
 export function jevStripeConfig(
   env: StripeBillingBindings,
 ): StripeBillingConfig | null {
@@ -84,9 +59,7 @@ export function jevStripeConfig(
 }
 
 export type StripeBillingError =
-  /** Stripe did not answer, or answered 429 or 5xx. A retry can pass. */
   | Readonly<{ code: "stripe_billing_unavailable" }>
-  /** Stripe refused the request. The same request fails again. */
   | Readonly<{ code: "stripe_billing_refused"; status: number }>
   | Readonly<{ code: "stripe_billing_answer_invalid" }>;
 
@@ -95,15 +68,12 @@ export type StripeBillingCall = Readonly<{
   fetcher?: typeof fetch;
 }>;
 
-/** One request to the Stripe API. A POST has a form body. */
 export async function stripeBillingRequest(
   call: StripeBillingCall,
   request: Readonly<{
     path: string;
-    /** Without a form the request reads, or deletes with `method`. */
     form?: Readonly<Record<string, string>>;
     method?: "DELETE";
-    /** Stripe returns the first answer again for the same key. */
     idempotencyKey?: string;
   }>,
 ): Promise<Result<Record<string, unknown>, StripeBillingError>> {
@@ -147,17 +117,12 @@ export async function stripeBillingRequest(
     : { ok: false, error: { code: "stripe_billing_answer_invalid" } };
 }
 
-/**
- * One meter event: `value` input tokens of one customer. Stripe keeps one
- * event for each `identifier`, so a repeated send charges nothing more.
- */
 export async function sendStripeJevMeterEvent(
   call: StripeBillingCall,
   input: Readonly<{
     customerId: string;
     value: number;
     identifier: string;
-    /** When the use happened, in seconds. */
     timestamp: number;
   }>,
 ): Promise<Result<null, StripeBillingError>> {

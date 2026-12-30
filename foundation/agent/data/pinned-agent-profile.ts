@@ -9,10 +9,6 @@ import {
 } from "./agent-operations/case-assignment-pins";
 import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
-/**
- * One skill body an agent runs this turn, read at the exact revision its
- * definition revision pinned.
- */
 type PinnedAgentSkill = Readonly<{
   skillId: string;
   revision: number;
@@ -20,14 +16,6 @@ type PinnedAgentSkill = Readonly<{
   markdownBody: string;
 }>;
 
-/**
- * Everything an installed agent contributes to one turn: the operator-published
- * instructions, the skill bodies the pinned definition revision attaches, and
- * the capabilities the installation was granted.
- *
- * Resolved before the turn starts so the session runs the configuration the
- * operator published, not whatever the console happens to hold at settlement.
- */
 export type PinnedAgentProfile = Readonly<{
   installationId: string;
   agentDefinitionId: string;
@@ -53,25 +41,11 @@ type PinnedAgentProfileResult =
   | Readonly<{ ok: true; value: PinnedAgentProfile }>
   | Readonly<{ ok: false; error: PinnedAgentProfileError }>;
 
-/**
- * Reads the configuration one active installation runs, at the definition
- * revision the installation pins. A skill revision the definition names but
- * that no longer resolves fails the read rather than silently running a
- * partial instruction set.
- */
 export async function resolvePinnedAgentProfile(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   installationId: string,
   skillRefs: readonly AgentSkillRef[],
-  /**
-   * The definition revision to run.
-   *
-   * A Case that recorded a pin passes the revision from that pin, so
-   * activating an update does not rewrite the instructions of a conversation
-   * already under way. Null adopts whatever the installation currently points
-   * at, which is what a new assignment wants.
-   */
   definitionRevision: number | null,
 ): Promise<PinnedAgentProfileResult> {
   const row = await db
@@ -197,7 +171,6 @@ async function readPinnedSkills(
       markdownBody: row.markdownBody,
     });
   }
-  // Preserve the definition revision's order so the composed prompt is stable.
   const skills: PinnedAgentSkill[] = [];
   for (const ref of skillRefs) {
     const skill = byId.get(ref.skillId);
@@ -209,12 +182,6 @@ async function readPinnedSkills(
   return { ok: true, value: skills };
 }
 
-/**
- * Composes the system prompt one turn runs: the platform's own harness rules
- * first, then the operator-published agent instructions, then each attached
- * skill. Platform rules lead so organisation-authored text extends them and never
- * appears to replace them.
- */
 export function composeAgentInstructions(
   harnessInstructions: string,
   profile: PinnedAgentProfile | null,
@@ -285,46 +252,14 @@ export function parseAgentProfileSelection(
   return { kind: "named", displayName };
 }
 
-/**
- * What the agent profile of a Case turn is resolved from, and the rule that
- * decides which configuration an interactive Case runs under.
- *
- * An assignment keeps the configuration it started with, so later turns are
- * not silently re-pointed at a different agent or a different revision
- * mid-conversation, and replay restores what was recorded. That configuration
- * is one of two things:
- *
- * - A pin: installation, definition revision, and skills. A new assignment
- *   adopts the explicitly addressed installation or the organisation's sole
- *   active installation, and records that choice.
- * - Platform instructions alone. Without an explicit address, zero or
- *   multiple installations leave a new assignment on them, and nothing is
- *   recorded. The Case's own record of the assignment is the decision.
- *
- * So an assignment that exists and holds no pin stays on platform
- * instructions: an installation that becomes active later does not change
- * it. An explicit address in such a conversation names a configuration the
- * conversation does not run, and the turn is refused with
- * `pinned_agent_selection_changed`. The agent is used from a new conversation.
- */
 type CaseTurnAgentProfileInput = Readonly<{
   caseId: string;
   assignmentId: string;
-  /**
-   * Whether the Case holds this assignment already. The Case owns that fact,
-   * so the caller reads it there. A caller that pins its agent before the
-   * Case holds the assignment passes `new`: its assignment with no pin
-   * cannot have started.
-   */
   assignment: "new" | "existing";
   selection: AgentProfileSelection;
   now: number;
 }>;
 
-/**
- * What a Case turn's agent profile resolves to, read without changing
- * anything. A first selection is not pinned yet: `pin` holds what to record.
- */
 type CaseTurnAgentProfileRead =
   | {
       readonly kind: "settled";
@@ -347,7 +282,6 @@ export async function resolveCaseTurnAgentProfile(
   );
 }
 
-/** Record a first selection so later turns of the Case keep its revision. */
 export async function pinCaseTurnAgentProfile(
   scope: OrganisationExecutionScope,
   read: CaseTurnAgentProfileRead,
@@ -356,10 +290,6 @@ export async function pinCaseTurnAgentProfile(
   return read.resolution;
 }
 
-/**
- * Read the agent profile for a Case turn. It changes nothing, so a caller may
- * run it beside other reads and pin the result once the turn is certain.
- */
 export async function readCaseTurnAgentProfile(
   scope: OrganisationExecutionScope,
   input: CaseTurnAgentProfileInput,
@@ -381,8 +311,6 @@ export async function readCaseTurnAgentProfile(
         error: { code: "pinned_agent_selection_changed" },
       });
     }
-    // The recorded revision, not the installation's current one: activating an
-    // update must not rewrite a conversation already under way.
     const pinned = await resolvePinnedAgentProfile(
       db,
       organisationId,
@@ -397,7 +325,6 @@ export async function readCaseTurnAgentProfile(
     );
   }
   if (input.assignment === "existing") {
-    // The assignment started on platform instructions and keeps them.
     return settledProfile(
       input.selection.kind === "automatic"
         ? { kind: "unselected" }

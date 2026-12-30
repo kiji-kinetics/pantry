@@ -25,7 +25,6 @@ const AMOUNT = Type.Object({
 });
 const TOTALS = Type.Array(AMOUNT, { maxItems: 10 });
 
-/** The money that Square sends to the bank, as the Payouts page lists it. */
 export const bankPayoutsRead = defineRead({
   id: "bank_payouts.read",
   title: { en: "Payouts to the shop's bank", ja: "銀行への入金" },
@@ -63,7 +62,6 @@ export const bankPayoutsRead = defineRead({
       Type.Object({
         payoutId: RECORD_ID,
         provider: oneOf(["square"]),
-        /** Below zero when the provider takes money back. */
         amount: AMOUNT,
         status: oneOf(["on_its_way", "arrived", "failed", "cancelled"]),
         arrivalDate: ISO_DAY,

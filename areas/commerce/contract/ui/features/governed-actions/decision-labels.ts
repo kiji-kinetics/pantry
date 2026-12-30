@@ -4,12 +4,6 @@ import type {
 } from "@kiji-kinetics/ui/index";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
-/**
- * The labels of a governed action decision, one look in every place: the
- * chat card and the status band (Refactor 17, step A2.1). This file is a public file of the commerce area, so another area can
- * import it. A contract reads no Portal state, so the caller gives the
- * language (Plan 101).
- */
 const MESSAGES = defineMessages({
   en: {
     allow: { approve: "Approve and apply", apply: "Apply change" },
@@ -27,19 +21,12 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The allow labels of a governed action: before and after its approval. */
 export function governedActionAllow(
   language: Language,
 ): (typeof MESSAGES)["en"]["allow"] {
   return MESSAGES[language].allow;
 }
 
-/**
- * The refusal of a governed action: "Reject", then "Reject change" or "Keep
- * proposal". The second question waits for the person, and it closes when the
- * refusal ends. `className` is the class of the page for the first and the
- * keep button.
- */
 export function governedActionRefusal(input: {
   readonly onSelect: () => void | Promise<void>;
   readonly className?: string;

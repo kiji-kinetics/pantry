@@ -1,6 +1,4 @@
 import { readRecipeRevision } from "./food-service-store.ts";
-// The menus of a café (Plan 76 phase 5): a buyer's menu line with its
-// modifiers, recipe and preparation, and the menus a buyer sees.
 import type {
   CommerceMutationErrorV1,
   CommerceBuyerMenuEntryV1,
@@ -43,7 +41,6 @@ import {
 import { shopHoursOf } from "./shop-hours.ts";
 import { readInventoryPositionForItemLocation } from "../../inventory-persistence.ts";
 
-/** One menu line of a checkout, planned against the menu and its recipe. */
 function selectMenuLine(
   input: Parameters<FoodServiceMenus["select"]>[0],
 ): ReturnType<FoodServiceMenus["select"]> {
@@ -57,7 +54,6 @@ function selectMenuLine(
     locationId,
     now,
   } = input;
-  // An order for a chosen time is served then, not now.
   const servedAt = input.servedAt ?? now;
   if (selection.kind !== "menu") return selectionRejected("checkout.menu");
   const menu = foodService.menus.find(
@@ -77,8 +73,6 @@ function selectMenuLine(
       candidate.lifecycle === "active",
   );
   if (entry === undefined) return checkoutPlanRejected("checkout.menuEntry");
-  // A menu entry cites its offer by id. The quote pins the offer revision it
-  // priced, so a later price change keeps the entry on sale.
   const offer = resources.offers.find(
     (candidate) =>
       candidate.id === entry.offerId &&
@@ -465,11 +459,8 @@ function buyerMenus(
     )
       continue;
     const serving = menuServesAt(menu, now);
-    // A shop that takes orders ahead keeps the menu of its serving hours.
     if (!serving && !(keepLater && menu.validity.kind === "schedule"))
       continue;
-    // A menu that serves later shows the marks of its next serving time: a
-    // "sold out today" mark ends at midnight.
     const nextStart =
       serving || menu.validity.kind !== "schedule"
         ? undefined
@@ -593,8 +584,6 @@ function buyerMenus(
           : { translations: section.translations }),
       })),
       entries,
-      // Plan 103: every language in one catalog, so one cached catalog
-      // serves each buyer; the order page chooses the language.
       ...(menu.sourceLanguage === undefined
         ? {}
         : {
@@ -607,10 +596,6 @@ function buyerMenus(
   return visible;
 }
 
-/**
- * True when a menu that serves now at the location offers the variant and
- * can sell it (Plan 106): a customer who asks for it then has no reason to ask.
- */
 export function variantOnSaleAt(
   input: Readonly<{
     database: CommerceDatabase;

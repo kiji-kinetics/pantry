@@ -1,9 +1,3 @@
-// What an agent reads of the connections and the Vault of a shop (FND-12).
-// The shop has Slack with many channels, a ChatGPT account and a sign-in that
-// a person left open, and a supplier login whose password an administrator
-// changed. A member asks the agent, half of the time in Japanese. Each answer
-// is the answer of the page, without the values that stay on the page, and
-// the reads leave each table as it was.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { readOrganisationCodexConnection } from "@kiji-kinetics/agent/models/codex-connection";
@@ -44,7 +38,6 @@ it(
     const agent = new ReadAgent();
     agent.listen();
 
-    // 1. The model account. The open sign-in is too old, so it does not count.
     const models = await agent.ask(fixture, admin, {
       question: "Is our ChatGPT account still connected?",
       tool: "ai_models_read",
@@ -57,7 +50,6 @@ it(
       claude: { state: "disconnected" },
     });
 
-    // 2. Slack: the channel of the shop, as the page routes it.
     const routing = await agent.ask(fixture, admin, {
       question: "エージェントはどのSlackチャンネルで答えますか？",
       tool: "slack_routing_read",
@@ -87,7 +79,6 @@ it(
       more: false,
     });
 
-    // 3. The channels that the app sees. The answer says that more exist.
     const seen = await agent.ask(fixture, admin, {
       question: "アプリから見えるSlackチャンネルの一覧を見せてください。",
       tool: "account_resources_read",
@@ -114,7 +105,6 @@ it(
       more: false,
     });
 
-    // 4. The Vault: the name, the kind and the state, and who changed it.
     const vault = await agent.ask(fixture, admin, {
       question: "小麦粉の仕入先のサイトのログインは保存してありますか？",
       tool: "vault_items_read",
@@ -164,11 +154,8 @@ it(
       person: "E2E Slack Owner",
     });
 
-    // 5. No read made a page cursor, and none closed the old sign-in.
     expect(await tableState()).toEqual(before);
 
-    // 6. The page closes the old sign-in, and a person starts a new one. The
-    //    agent says that a sign-in is open, and not how to finish it.
     await readOrganisationCodexConnection({
       env,
       organisationId: ORGANISATION_ID,
@@ -203,7 +190,6 @@ it(
     ])
       expect(answers).not.toContain(secret);
 
-    // 7. An unknown id is missing, and a person outside the shop reads nothing.
     const missing = await Promise.all([
       readOnPage(viewer, "vault_events.read", { itemId: "vault_item_unknown" }),
       readOnPage(viewer, "account_resources.read", {
@@ -247,7 +233,6 @@ it(
   },
 );
 
-/** Each text of an open sign-in that lets a person finish it. */
 function signInValues(attempt: object): readonly string[] {
   const values = Object.entries(attempt)
     .filter(([name]) => /code|url|uri/iu.test(name))
@@ -257,7 +242,6 @@ function signInValues(attempt: object): readonly string[] {
   return values;
 }
 
-/** What the pages of these reads can write: page cursors and old sign-ins. */
 async function tableState() {
   const [cursors, signIns] = await Promise.all([
     fixtureDatabase()

@@ -177,8 +177,6 @@ export type PreparedBakerySurfaceCommand =
       command: Variant<BakerySurfaceCommandV1, "edit_rehearsal">;
       edit: PreparedRehearsalEdit;
     }>
-  // Financier authoring, each bound to the draft material it was prepared
-  // from.
   | Readonly<{
       kind: "production_draft";
       command: Variant<BakerySurfaceCommandV1, "edit_production">;
@@ -197,19 +195,15 @@ export type PreparedBakerySurfaceCommand =
       material: string;
       preview: ProductionReady;
     }>
-  // The recipe catalog's financier run, opened from the shift.
   | Readonly<{
       kind: "production_start";
       command: Variant<BakerySurfaceCommandV1, "start_production">;
     }>
-  // A Details chip, a 3D click or a Compare shifts option.
   | Readonly<{
       kind: "shift_view";
       command: Variant<BakerySurfaceCommandV1, "select_item" | "compare_shift">;
       selection: Selection | null;
     }>
-  // Rotate 90° on one appliance of the open floor plan. The route turns it,
-  // and the schedule follows the placement.
   | Readonly<{
       kind: "equipment_rotation";
       command: Variant<BakerySurfaceCommandV1, "rotate_equipment">;
@@ -243,8 +237,6 @@ export type PreparedBakerySurfaceCommand =
       command: Variant<BakerySurfaceCommandV1, "reset_floor_plan">;
       floorPlan: string;
     }>
-  // A shift run, computed as Apply changes computes it, from the draft
-  // material it was prepared against.
   | Readonly<{
       kind: "shift_run";
       command: Variant<BakerySurfaceCommandV1, "run_shift">;
@@ -338,7 +330,6 @@ export type ScheduledSession = ProductionSession &
 
 export type ProductionDraftView = Omit<BakerySurfaceProductionDraft, "digest">;
 
-/** The floor-plan commands; `floor-plan-commands.ts` runs them. */
 export type FloorPlanSurfaceCommand = Extract<
   PreparedBakerySurfaceCommand,
   Readonly<{
@@ -353,10 +344,6 @@ export type FloorPlanSurfaceCommand = Extract<
   }>
 >;
 
-/**
- * A prepared command that the page state commits: not a read, and not a
- * floor-plan command, which answers only after the floor plan changed.
- */
 export type CommittedBakerySurfaceCommand = Exclude<
   PreparedBakerySurfaceCommand,
   | FloorPlanSurfaceCommand

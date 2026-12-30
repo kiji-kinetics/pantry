@@ -59,11 +59,6 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { CAFE_MESSAGES } from "../cafe-messages";
 
-/*
- * The text of the Menu items sheet (Plan 101): the menu draft, its
- * publication, the shop address and the serving hours. The menu's title,
- * section names and item names are the shop's content.
- */
 const MESSAGES = defineMessages({
   en: {
     sheets: { items: "Menu items", screens: "Screens", "google-maps": "Google Maps", checkout: "Checkout" },
@@ -78,7 +73,6 @@ const MESSAGES = defineMessages({
     sectionsAndItems: (sections: number, items: number) =>
       `${sections} sections · ${items} items`,
     addSection: "Add section",
-    /** The title of a new section, which the person then renames. */
     newSection: (count: number) => `Section ${count}`,
     noSections: "No sections yet.",
     publish: "Publish",
@@ -266,7 +260,6 @@ const MESSAGES = defineMessages({
 
 type Messages = (typeof MESSAGES)["en"];
 
-/** The messages for code outside a component: the failures and the render helpers. */
 function studioMessages(): Messages {
   return MESSAGES[portalLanguage()];
 }
@@ -277,7 +270,6 @@ type MenuReviewState =
   | Readonly<{ kind: "ready"; review: MenuDraftReview }>
   | Readonly<{ kind: "failed"; message: string }>;
 
-/** The products the café sells, for the item picker, and the live menu. */
 type CafeMenuOptions =
   | Readonly<{ kind: "loading" }>
   | Readonly<{
@@ -286,9 +278,7 @@ type CafeMenuOptions =
       published: Readonly<{ revision: number; entries: number }> | null;
       hours: MenuHours | null;
       shopUrl: string | null;
-      /** The shop name and its order page address; null without a domain. */
       shopName: ShopNameAddress | null;
-      /** Plan 108 phase 3: the stock items that an option's stock change names. */
       stockItems: readonly MenuStockItem[];
     }>
   | Readonly<{ kind: "failed" }>;
@@ -308,21 +298,18 @@ type ShopNameSaveState =
 export type CafeMenuProduct = Readonly<{
   productId: string;
   title: string;
-  /** The product's first photo in the shop, or null (Plan 40B). */
   image: Readonly<{ url: string; altText: string }> | null;
 }>;
 
 type MenuPublishState =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "publishing" }>
-  /** An operator asked: an owner or an admin decides the publication. */
   | Readonly<{ kind: "asked" }>
   | Readonly<{
       kind: "published";
       revision: number;
       entries: number;
       sourceTextCounts: Readonly<Partial<Record<MenuLanguage, number>>>;
-      /** Plan 108: each changed or new option price of the publication. */
       priceChanges: readonly OptionPriceChange[];
     }>
   | Readonly<{ kind: "failed"; message: string }>;
@@ -338,16 +325,6 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
   documentRevision: null,
 };
 
-/**
- * The sheets that open over the Menu Designer canvas (Plan 40B): the menu draft's
- * items, with the shop's publication and serving hours, and the screens.
- * The address names the open sheet as `?tab=items` or `?tab=screens`, as
- * the Menus tabs of before did, and the gallery of every board as
- * `?tab=all-menus`. `?tab=google-maps` is the shop's Google profile beside
- * what Pantry has (Plan 105). `?tab=checkout` is the checkout builder of
- * Commerce, which the Portal gives to this page (Plan 170). `?menu=<board id>` names the board that the
- * editor shows; with no board, the page shows the home with every design.
- */
 type MenuSheet = "items" | "screens" | "google-maps" | "checkout";
 
 const MENU_SHEETS: readonly MenuSheet[] = ["items", "screens", "google-maps", "checkout"];
@@ -355,7 +332,6 @@ const MENU_SHEETS: readonly MenuSheet[] = ["items", "screens", "google-maps", "c
 export function MenuDraftRoute(
   props: Readonly<{
     organisationId: string;
-    /** The checkout builder for the shop's page; absent: no such sheet. */
     checkoutBuilder?: (shopUrl: string | null) => React.ReactNode;
   }>,
 ): React.ReactNode {
@@ -363,16 +339,12 @@ export function MenuDraftRoute(
   const location = useLocation();
   const navigate = useNavigate();
   const messages = useMessages(MESSAGES);
-  // With the chat open, the address of the page beside it names the sheet,
-  // so the canvas and an open sheet stay while the chat opens and closes.
   const page = pageAddress(location);
   const search = new URLSearchParams(page.search);
   const requested = search.get("tab");
   const boardId = search.get("menu");
   const sheets = MENU_SHEETS.filter((id) => id !== "checkout" || props.checkoutBuilder !== undefined);
   const sheet: MenuSheet | null = sheets.find((id) => id === requested) ?? null;
-  // A move keeps the other part of the address: a sheet keeps the open
-  // board, and a board closes the sheet or the gallery over it.
   const go = (change: (next: URLSearchParams) => void): void => {
     const next = new URLSearchParams(page.search);
     change(next);
@@ -395,7 +367,6 @@ export function MenuDraftRoute(
       show: (tab) => open(tab === "boards" ? null : tab),
     },
   });
-  // The canvas is the Menu Designer page; these open the sheets over it.
   const links = <nav className="menu-tabs menu-tabs-segmented menu-board-menu-links" aria-label={messages.menuViews}>
     {sheets.map((id) => <button
       key={id}
@@ -407,8 +378,6 @@ export function MenuDraftRoute(
     </button>)}
   </nav>;
   const label = sheet === null ? "" : messages.sheets[sheet];
-  // The Portal's side drawer, from the inline end over the canvas: Escape,
-  // the close button and a click beside it go back to the canvas.
   const sheetView = sheet === null ? null : <SideDrawer
     open
     title={label}
@@ -451,7 +420,6 @@ export function MenuDraftRoute(
   );
 }
 
-/** The checkout builder with the address of the shop's order page. */
 function CheckoutBuilderSheet(
   props: Readonly<{
     organisationId: string;
@@ -563,13 +531,9 @@ function MenuPublishPanel(props: Readonly<{
   options: CafeMenuOptions;
   state: MenuPublishState;
   canPublish: boolean;
-  /** Undefined keeps the menu's hours: this page could not read them. */
   onPublish: (hours: MenuHours | null | undefined) => void;
 }>): React.ReactNode {
   const savedHours = props.options.kind === "ready" ? props.options.hours : null;
-  // An edit stays until this panel publishes it. A new read of the options
-  // (a shop-name save, a publish) replaces only hours that the person did
-  // not change, or the hours that this panel sent once the shop has them.
   const savedKey = JSON.stringify(savedHours);
   const [edit, setEdit] = React.useState<Readonly<{ hours: MenuHours | null }> | null>(null);
   const sentFrom = React.useRef<string | null>(null);
@@ -627,11 +591,6 @@ function MenuPublishPanel(props: Readonly<{
   </div>;
 }
 
-/**
- * The address of the shop's QR order page. Customers open it from the QR
- * code on the shop's screens and table cards; an earlier address keeps
- * opening the shop.
- */
 function ShopNamePanel(props: Readonly<{
   organisationId: string;
   address: ShopNameAddress;
@@ -716,7 +675,6 @@ function shopNameFailure(error: unknown): string {
   );
 }
 
-/** The words of a refusal code that the catalogue knows, else null. */
 function wordsForCode(
   words: Readonly<Record<string, string>>,
   code: unknown,
@@ -742,7 +700,6 @@ function loadCafeMenuOptions(
   };
 }
 
-/** All day, or repeating hours on the shop's clock. Each slot ends the day it starts. */
 function MenuHoursEditor(props: Readonly<{
   hours: MenuHours | null;
   setHours: (hours: MenuHours | null) => void;
@@ -823,10 +780,6 @@ function productPhoto(value: unknown): CafeMenuProduct["image"] {
   return value.url.startsWith("https://") || value.url.startsWith("http://") ? { url: value.url, altText: value.altText } : null;
 }
 
-/**
- * Publishes the saved draft revision that matches the menu on the screen,
- * so the shop shows what the person saw.
- */
 async function publishCafeMenu(
   organisationId: string,
   shown: MenuDraftSnapshot,
@@ -871,14 +824,12 @@ async function readSavedMenu(
 function publicationFailure(status: number, raw: unknown): string {
   const messages = studioMessages();
   const error = isRecord(raw) ? raw.error : undefined;
-  // The refusal of the operation names the items or the options in its detail.
   const detail = isRecord(raw) && isRecord(raw.detail) ? raw.detail : {};
   if (status === 403) return messages.notPublished;
   if (error === "menu_items_not_sellable") {
     const items = Array.isArray(detail.items) ? detail.items.filter(isMenuText) : [];
     return messages.notSellable(items);
   }
-  // Plan 108 phase 3: the options whose stock change Commerce would refuse.
   if (error === "menu_option_stock_invalid") {
     const options = Array.isArray(detail.options) ? detail.options.filter(isMenuText) : [];
     return messages.optionStockInvalid(options);
@@ -892,7 +843,6 @@ function isMenuText(value: unknown): value is string {
   return typeof value === "string";
 }
 
-/** The option prices of a publication, with the names that the draft of the page has. */
 function namedPriceChanges(
   changes: readonly PublishedOptionPrice[],
   draft: MenuDraftSnapshot,
@@ -1102,7 +1052,6 @@ function renderMenuSelectItem(item: { value: string; label: string }): React.Rea
   return <Select.Item key={item.value} value={item.value}>{item.label}</Select.Item>;
 }
 
-/** An item names a product that the café sells, so the menu can publish. */
 function addMenuProduct(
   client: React.RefObject<MenuDraftClient | null>,
   products: readonly CafeMenuProduct[],
@@ -1221,7 +1170,6 @@ function requestFrozenReview(path: string): Promise<unknown> {
   return controlWrite(path, "POST", {});
 }
 
-/** A read that Pantry refused with a JSON body reads as nothing; any other failure stays one. */
 function refusedAsNull(error: unknown): null {
   if (controlRefusal(error) !== null) return null;
   throw error;
@@ -1229,7 +1177,6 @@ function refusedAsNull(error: unknown): null {
 
 function noCleanup(): void {}
 
-/** The language that the sheet shows; null shows the menu in its source language. */
 function translationShown(
   draft: MenuDraftSnapshot,
   showing: MenuLanguage | null,

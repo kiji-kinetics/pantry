@@ -7,7 +7,6 @@ const FLOOR_SURFACE_NAMES = new Set([
   "fujii-corner-road-line",
 ]);
 
-/** Enables shadow casting and receiving on all opaque meshes under `root`. */
 export function enableShadowMeshes(root: THREE.Object3D): void {
   root.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
@@ -27,7 +26,6 @@ export function enableShadowMeshes(root: THREE.Object3D): void {
   });
 }
 
-/** Retain the GLB's brushed grain and packed roughness/metal maps. */
 export function prepareStationVisual(root: THREE.Object3D): void {
   enableShadowMeshes(root);
   const finishes = new Map<

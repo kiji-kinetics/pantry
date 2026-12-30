@@ -1,12 +1,3 @@
-// Plan 98 Slice 3, items 4, 5 and 8: Orders in Pantry for KOMOJU payments.
-// A buyer pays a konbini voucher, and the order's page shows the method. A
-// voucher that KOMOJU could not cancel and that the buyer paid later has no
-// order: it waits under Orders › Needs review. An operator sees it but cannot
-// resolve it; an owner sends a resolution, which changes nothing before an
-// approval with a step-up sign-in. Staff record a refund that they made in
-// KOMOJU's dashboard: the order becomes partly refunded, the same KOMOJU
-// refund again changes nothing, and the rest refunds it fully. KOMOJU is a
-// fake that only records and answers; Commerce's fixture Worker is real.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -35,7 +26,6 @@ it(
     const shop = await openKomojuShop();
     const evidence: Record<string, unknown> = {};
 
-    // 1. A buyer pays a konbini voucher, and the order's page shows it.
     const paid = await payKonbini(shop.komoju, "aiko");
     const payments = await orderPayments(shop.owner, paid.orderId);
     expect(payments.payments).toEqual([
@@ -47,8 +37,6 @@ it(
     ]);
     evidence.method = payments.payments[0]?.method;
 
-    // 2. Another voucher that KOMOJU could not cancel is paid later: it has
-    //    no order and waits for review.
     const late = await latePaidVoucher(shop.komoju, "ben");
     const review = await needsReview(shop.operator);
     expect(review.status).toBe(200);
@@ -68,7 +56,6 @@ it(
       note: "Refunded in KOMOJU's dashboard",
     };
 
-    // 3. The operator sees it but cannot resolve it; a viewer cannot read it.
     const byOperator = await postControl(
       shop.operator,
       "",
@@ -80,7 +67,6 @@ it(
     });
     expect((await needsReview(shop.viewer)).status).toBe(404);
 
-    // 4. The owner sends the resolution: nothing changes before the approval.
     const proposed = await postControl(
       shop.owner,
       "",
@@ -100,7 +86,6 @@ it(
       lifecycle: { state: "capture_unplaced" },
     });
 
-    // 5. The owner approves with a fresh sign-in, and the capture is resolved.
     await approveAsOwner(shop.owner, nonce, "review-resolve");
     const executed = await postControl(
       shop.owner,
@@ -123,7 +108,6 @@ it(
       ),
     ).toBe(false);
 
-    // 6. A second resolution of the read that is now stale is refused.
     const stale = await postControl(
       shop.owner,
       "",
@@ -153,7 +137,6 @@ it(
     const total = (await paymentOf(paid.orderId)).amount.amountMinor;
     const part = Math.floor(total / 2);
 
-    // 1. A part: the order is partly refunded, and KOMOJU gets no call.
     const komojuCalls = shop.komoju.calls.length;
     await recordAndApprove(
       shop.owner,
@@ -167,7 +150,6 @@ it(
       refundedAmount: { amountMinor: part },
     });
 
-    // 2. The same KOMOJU refund again changes nothing.
     await recordAndApprove(
       shop.owner,
       paid.orderId,
@@ -180,7 +162,6 @@ it(
       refundedAmount: { amountMinor: part },
     });
 
-    // 3. The rest: the order is fully refunded.
     await recordAndApprove(
       shop.owner,
       paid.orderId,
@@ -199,7 +180,6 @@ it(
       "ref_komoju_2",
     ]);
 
-    // 4. A card order does not take a KOMOJU refund record.
     const cardOrder = await placeCafeOrder(MERCHANT, ["item_cookie"]);
     const card = await orderPayments(shop.owner, cardOrder);
     expect(card.payments[0]?.takesProviderRefundRecord).toBe(false);

@@ -10,13 +10,14 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { isRecord } from "@kiji-kinetics/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   readBillingAccount,
   readBillingAccountOfStripeCustomer,
   updateBillingAccountFromStripeEvent,
   type BillingAccount,
+  type BillingPayment,
 } from "../account/billing-account";
 import { jevBilling } from "../jev-billing-port";
 import {
@@ -31,24 +32,11 @@ import {
   OrganisationExecutionScope,
 } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * One event of the billing webhook of Pantry's own Stripe account (BIL-01).
- * An event of a plan or of credits goes to `purchase-event.ts`. The rest is
- * about the subscription of paid Jev use. For Jev, Pantry compares the event with the billing account and writes
- * only on a change, so a repeated event writes nothing. `past_due` and
- * `canceled` stop new paid use; free use continues.
- *
- * Jev keeps a copy of the payment state for its admission of paid use
- * (`jev-billing-port.ts`). Jev gets the change first and the row last, so an
- * event that failed between the two writes runs again in full at Stripe's
- * retry.
- */
 export type BillingEventError = Readonly<{
   code:
     | "billing_closed"
     | StripeSignatureError["code"]
     | "billing_event_invalid"
-    /** A store did not take the change. Stripe sends the event again. */
     | "billing_unavailable";
 }>;
 
@@ -61,22 +49,19 @@ export type BillingEventOutcome =
   | Readonly<{
       kind: "changed";
       organisationId: OrganisationId;
-      /** What changed: the payment state of Jev, a plan, or credits. */
       change: BillingPaymentState | PurchaseEvent["kind"];
     }>;
 
-/** What one event says about Jev, before the compare with the account. */
 type BillingEvent = Readonly<{ created: number; customerId: string }> &
   (
     | Readonly<{ kind: "checkout_completed"; subscriptionId: string }>
     | Readonly<{
         kind: "subscription";
         subscriptionId: string;
-        paymentState: BillingPaymentState;
+        paymentState: Exclude<BillingPaymentState, "none">;
       }>
     | Readonly<{
         kind: "invoice_paid" | "invoice_payment_failed";
-        /** Null: the invoice names no subscription. */
         subscriptionId: string | null;
       }>
   );
@@ -125,7 +110,6 @@ export async function applyStripeBillingEvent(
   if (event.created < account.lastStripeEventCreated)
     return ignored("event_older");
 
-  // Jev admits paid use from its own copy of the payment state.
   const syncJev = (
     of: BillingAccount,
     paymentState: BillingPaymentState,
@@ -140,14 +124,11 @@ export async function applyStripeBillingEvent(
     await syncJev(account, next.paymentState);
     const stored = await updateBillingAccountFromStripeEvent(scope.database, {
       organisationId: account.organisationId,
-      stripeSubscriptionId: next.stripeSubscriptionId,
-      paymentState: next.paymentState,
+      payment: next,
       eventCreated: event.created,
       now: input.now,
     });
     if (!stored) {
-      // A newer event took the row between the read and the write. Jev
-      // gets the state of the row again, and this event counts as older.
       const current = await readBillingAccount(
         scope.database,
         account.organisationId,
@@ -168,7 +149,6 @@ export async function applyStripeBillingEvent(
   };
 }
 
-/** Gives the shop the plan or the credits that it paid. */
 async function applyPurchase(
   input: Readonly<{
     env: Env;
@@ -208,12 +188,6 @@ async function applyPurchase(
   }
 }
 
-/**
- * The billing account of a Stripe customer. The event names no Organisation
- * that Pantry trusts, so each regional database is asked for the customer,
- * and the account counts only in the database of its Organisation's
- * placement.
- */
 async function locateBillingAccount(
   env: Env,
   customerId: string,
@@ -243,45 +217,37 @@ async function locateBillingAccount(
   }
 }
 
-/** The subscription and the payment state of the account after one event. */
 function accountAfterEvent(
   account: BillingAccount,
   event: BillingEvent,
-): Pick<BillingAccount, "paymentState" | "stripeSubscriptionId"> {
-  const unchanged = {
-    paymentState: account.paymentState,
-    stripeSubscriptionId: account.stripeSubscriptionId,
-  };
+): BillingPayment {
   switch (event.kind) {
     case "checkout_completed":
-      // A completed Checkout starts the subscription, also after a cancel.
       return {
         paymentState: "active",
         stripeSubscriptionId: event.subscriptionId,
       };
     case "subscription":
-      // An event of an earlier subscription says nothing about this one.
       return account.stripeSubscriptionId !== null &&
         account.stripeSubscriptionId !== event.subscriptionId
-        ? unchanged
+        ? account
         : {
             paymentState: event.paymentState,
             stripeSubscriptionId: event.subscriptionId,
           };
     case "invoice_payment_failed":
       return account.paymentState === "active" && ofAccount(account, event)
-        ? { ...unchanged, paymentState: "past_due" }
-        : unchanged;
+        ? { ...account, paymentState: "past_due" }
+        : account;
     case "invoice_paid":
-      // A paid invoice repairs a failed payment. It does not start a
-      // subscription and does not bring back a canceled one.
       return account.paymentState === "past_due" && ofAccount(account, event)
-        ? { ...unchanged, paymentState: "active" }
-        : unchanged;
+        ? { ...account, paymentState: "active" }
+        : account;
+    default:
+      return assertNever(event);
   }
 }
 
-/** An invoice of another subscription says nothing about this one. */
 function ofAccount(
   account: BillingAccount,
   event: Readonly<{ subscriptionId: string | null }>,
@@ -294,7 +260,6 @@ function ofAccount(
 
 type StripeEvent = Readonly<{
   type: string;
-  /** In seconds, as Stripe gives it. */
   created: number;
   object: Readonly<Record<string, unknown>>;
 }>;
@@ -328,7 +293,6 @@ function parseJevEvent({
   const base = { created };
   switch (type) {
     case "checkout.session.completed":
-      // Another Checkout of the account (a one-time payment) is not billing.
       if (object.mode !== "subscription") return "unsupported";
       return stripeId(customerId, "cus_") &&
         stripeId(object.subscription, "sub_")

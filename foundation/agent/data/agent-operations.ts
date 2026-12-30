@@ -294,11 +294,6 @@ export type CaseAssignmentPin = {
   readonly pinnedAt: number;
 };
 
-/**
- * Resolution of one enabled cue binding at admission: the exact installation,
- * definition, skill, policy, grant, and budget values a new assignment
- * pins.
- */
 export type CueAutomationResolution = {
   readonly binding: CueBinding;
   readonly agentDefinitionId: string;
@@ -309,11 +304,6 @@ export type CueAutomationResolution = {
   readonly maxSessionBudgetTokens: number | null;
 };
 
-/**
- * Resolution of one enabled schedule binding at dispatch: the exact
- * installation, definition, skill, policy, grant, and budget values a new
- * assignment pins — the same pin shape the cue path uses.
- */
 export type ScheduleAutomationResolution = {
   readonly binding: ScheduleBinding;
   readonly agentDefinitionId: string;
@@ -358,11 +348,6 @@ export type AgentOperationsSnapshot = {
   }[];
 };
 
-/**
- * The agent operation commands that the Portal sends
- * (`@kiji-kinetics/control-api`), with the responsibility scope as Platform reads it:
- * plain ids and any graph query, where the Portal type carries branded ids.
- */
 export type AgentOperationInput =
   | Exclude<
       ApiAgentOperationCommand,
@@ -455,13 +440,6 @@ export async function applyAgentOperation(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   command: AgentOperationCommand,
-  /**
-   * Statements that must commit with this operation or not at all.
-   *
-   * A caller that needs to know whether the operation ran passes its record
-   * of that here rather than writing it afterwards, because "afterwards" is
-   * exactly where an interrupted turn loses it.
-   */
   trailing: readonly D1PreparedStatement[] = [],
 ): Promise<Result<AgentOperationsSnapshot, AgentOperationsError>> {
   try {
@@ -527,8 +505,6 @@ export async function applyAgentOperation(
         );
         break;
       case "dispatch_manual_run":
-        // Manual runs start agent work, not a configuration write; the
-        // control route dispatches them through the direct-case path.
         throw new AgentOperationFailure({
           code: "agent_operation_invalid",
           field: "kind",
@@ -554,7 +530,6 @@ export async function applyAgentOperation(
   }
 }
 
-/** The name of the agent of each installation, for a list of its runs. */
 export async function listInstalledAgentNames(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

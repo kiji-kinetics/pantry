@@ -3,20 +3,13 @@ import { type CrmColumn, readonlySheetCell } from "@kiji-kinetics/ui/index";
 
 import { money, type SetUpBooks } from "./books-format";
 
-/*
- * The columns of the read-only grids of the Books workbook: a cell that the
- * arrow keys reach and that nobody types in.
- */
-
 type ColumnLayout<Row> = Readonly<{
   width?: number;
   minWidth?: number;
   align?: "end";
-  /** The key of a row: a cell keeps its key when the rows move. */
   keyOf?: (row: Row) => string;
 }>;
 
-/** A column whose cells show `content` of their row. */
 export function sheetColumn<Row>(
   id: string,
   label: string,
@@ -42,10 +35,6 @@ export function sheetColumn<Row>(
   };
 }
 
-/**
- * A column of amounts. An empty cell has no amount; a zero shows only in a
- * balance column.
- */
 export function amountColumn<Row>(
   view: SetUpBooks,
   id: string,

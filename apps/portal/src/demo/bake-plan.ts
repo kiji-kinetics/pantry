@@ -20,24 +20,11 @@ import {
 } from "./generate/bake-days";
 import { bakedByRobot, DECK_OVEN, trayOf, type DemoShop } from "./shop";
 
-/*
- * The bake plan of the demo shop (Plan 106 phase 2), for tomorrow. Its days
- * come from `generate/bake-days.ts`, as the Sell-outs view's do: the pear
- * pastry sells out and must be decided by 16:00 today, the black sesame
- * financier has lots that expire, the hotcake financier is at its limit of
- * six moulds, the matcha financier keeps 5 days, the apple pastry and the
- * houjicha financier show what an accepted step earned, and the financiers
- * fill the deck oven. Accept and Keep change the plan of this tab.
- */
-
-/** 16:00 the day before: the pastry dough is laminated in the evening. */
 const DECIDE_BY: Readonly<Record<string, number>> = {
   pastry_pear: -8 * 60,
 };
-/** The six hotcake moulds. */
 const LIMITS: Readonly<Record<string, number>> = { hotcake_financier: 6 };
 
-/** What the rule suggests for the products of the examples. */
 const SUGGESTS: Readonly<Record<string, "raise" | "lower" | "price">> = {
   pastry_pear: "raise",
   financier_matcha: "raise",
@@ -45,13 +32,11 @@ const SUGGESTS: Readonly<Record<string, "raise" | "lower" | "price">> = {
   hotcake_financier: "price",
 };
 
-/** The three hours before the shop opens, with two trays at a time. */
 const OVEN_WINDOW = { from: "06:00", to: "09:00" } as const;
 const OVEN_MINUTES = 3 * 60 * 2;
 const BATCH_PIECES = 12;
 const BATCH_MINUTES = 13.2;
 
-/** A product with a recipe workflow whose oven time Pantry cannot read. */
 const NO_OVEN_TIME: Readonly<Record<string, string>> = {
   hotcake_financier: "recipe_not_applied",
 };
@@ -60,7 +45,6 @@ const PAST_WEEKS = 4;
 
 type Context = Readonly<{
   shop: DemoShop;
-  /** 00:00 of the sale day of the plan: tomorrow. */
   tomorrow: number;
   date: string;
   weekday: number;
@@ -76,7 +60,6 @@ function contextOf(shop: DemoShop): Context {
   };
 }
 
-/** The local date of a day; noon keeps it right on a day of 23 hours. */
 function dateOf(dayStart: number): string {
   return localDay(dayStart + 12 * HOUR);
 }
@@ -88,12 +71,10 @@ function clockOf(at: number): string {
   ).padStart(2, "0")}`;
 }
 
-/** Financiers keep 5 days in their sealed bags; the rest is sold the same day. */
 function keepsDays(item: DemoItem): number {
   return item.slug.startsWith("financier_") ? 5 : 1;
 }
 
-/** The level fields of Plan 106 on the Bakes board of the demo. */
 export function planLevelFields(
   shop: DemoShop,
   item: DemoItem,
@@ -127,7 +108,6 @@ export function planLevelFields(
   };
 }
 
-/** The same weekday `weeks` weeks before tomorrow. */
 function pastDay(context: Context, item: DemoItem, weeks: number) {
   return bakeDay(context.shop, item, context.tomorrow - weeks * 7 * DAY);
 }
@@ -141,7 +121,6 @@ function pastDayView(
     date: dateOf(day.dayStart),
     soldPieces: day.sold,
     soldOutAt,
-    // A 1-day product that sells out in its last hour is on target.
     onTarget:
       keepsDays(item) === 1 && soldOutAt !== null && soldOutAt >= "17:00",
     lostPieces: day.lost,
@@ -153,7 +132,6 @@ function pastDayView(
 
 type PastDay = BakePlanRow["pastDays"][number];
 
-/** The last same weekdays as one short state, the newest first. */
 function stateOf(days: readonly PastDay[], tray: number): BakePlanRow["state"] {
   if (days.length < 3) return { kind: "needs_days", days: days.length };
   const soldOut = days.filter((day) => day.soldOutAt !== null && !day.onTarget);
@@ -173,7 +151,6 @@ function stateOf(days: readonly PastDay[], tray: number): BakePlanRow["state"] {
       };
 }
 
-/** The days that the rule reads: the last 4, since the last accepted step. */
 function countedDays(context: Context, item: DemoItem): PastDay[] {
   const step = ACCEPTED_STEPS.find((candidate) => candidate.slug === item.slug);
   const weeks = Math.min(PAST_WEEKS, step?.weeksAgo ?? PAST_WEEKS);
@@ -197,7 +174,6 @@ function deadlineOf(context: Context, item: DemoItem): BakePlanRow["decideBy"] {
   };
 }
 
-/** The oven minutes of the financiers at their levels of tomorrow (D10). */
 function ovenItems(
   context: Context,
   levelOf: (item: DemoItem) => number,
@@ -221,7 +197,6 @@ function ovenPercent(items: BakePlan["ovens"][number]["items"]): number {
   return Math.round((minutes / OVEN_MINUTES) * 100);
 }
 
-/** The level of tomorrow, after a suggestion that a person accepted. */
 function levelOfTomorrow(context: Context, item: DemoItem): number {
   const accepted =
     context.shop.planDecisions.get(item.inventoryItemId) === "accepted"
@@ -241,7 +216,6 @@ function soldOutReason(days: readonly PastDay[]): BakePlanReason {
   };
 }
 
-/** The suggestion of the examples, before a person accepts or keeps it. */
 function suggestionOf(
   context: Context,
   item: DemoItem,
@@ -338,7 +312,6 @@ function suggestionOf(
   };
 }
 
-/** D7: what an accepted step earned on each later same weekday. */
 function paidOffOf(context: Context, item: DemoItem): BakePlanPaidOff[] {
   const step = ACCEPTED_STEPS.find((candidate) => candidate.slug === item.slug);
   if (step === undefined) return [];
@@ -408,7 +381,6 @@ function rowOf(context: Context, item: DemoItem): BakePlanRow {
   };
 }
 
-/** The lost profit and the waste of the 28 days before today. */
 function lastFourWeeks(shop: DemoShop): BakePlan["lastFourWeeks"] {
   let lostProfitMinor = 0;
   let wasteMinor = 0;
@@ -464,7 +436,6 @@ function planOf(shop: DemoShop): BakePlan {
   };
 }
 
-/** Accept or Keep a suggestion of the demo's plan. */
 function decide(
   shop: DemoShop,
   body: unknown,
@@ -486,7 +457,6 @@ export const bakePlanArea: DemoArea = (request) => {
   const { path, shop, body } = request;
   if (path === "/bakes/plan" && isRead(request))
     return { status: 200, body: planOf(shop) };
-  // The two operations of a suggestion (FND-12), as the page sends them.
   if (path === "/operations/bake_plan.accept")
     return decide(shop, body, "accepted");
   if (path === "/operations/bake_plan.dismiss")

@@ -1,11 +1,3 @@
-// Plan 24 S5: shadow mode. A kitchen starts in shadow mode, so an approved
-// bake starts a run that only watches. The controller simulator runs the bake
-// from its own script on both cobots and the oven, as a person at the teach
-// pendant would, behind the real gateway relay. The run matches each observed
-// move to its planned task with the difference of the times; a move outside
-// the plan stays unmatched. Pantry sends the gateway no task, pause or stop,
-// and the counter stock does not change. The simulator and the relay decide
-// every move and every time; the asserted outcomes come from product code.
 import { expect, it } from "vitest";
 import {
   parseDeviceActivity,
@@ -71,8 +63,6 @@ it(
       bakeSeconds: BAKE_SECONDS,
     });
 
-    // 1. The kitchen is in shadow mode until an admin changes it. An
-    //    operator and a viewer cannot change it.
     const board = await readBoard(organisationId, owner.session);
     expect(board.authority).toEqual([
       {
@@ -95,15 +85,12 @@ it(
       "approval",
       null,
     );
-    // The account authority refuses a member without the admin role.
     expect(byOperator.status).toBeGreaterThanOrEqual(403);
     expect(byViewer.status).toBeGreaterThanOrEqual(403);
     expect(
       (await readBoard(organisationId, owner.session)).authority[0]?.mode,
     ).toBe("shadow");
 
-    // 2. The counter falls below its level; an operator approves the
-    //    proposal. The approval starts a shadow run, which sends nothing.
     const proposal = await firstProposal(kitchen);
     const stockBefore = productOf(
       await readBoard(organisationId, owner.session),
@@ -130,7 +117,6 @@ it(
       ["bake", "oven-1", "planned"],
       ["unload-1", "cobot-2", "planned"],
     ]);
-    // A shadow run cannot pause the cobots: Pantry sends them nothing.
     const pause = await runAction(
       organisationId,
       staff.session,
@@ -140,9 +126,6 @@ it(
     expect(pause.status).toBe(409);
     expect(pause.body).toMatchObject({ error: "bake_run_shadow" });
 
-    // 3. A person at the teach pendant runs the bake from the controller's
-    //    script: cobot-2 first makes a move that the plan does not have,
-    //    then cobot-1 loads group 1, the oven bakes and cobot-2 unloads.
     const scripts = [
       {
         device: "cobot-2",
@@ -195,9 +178,6 @@ it(
       180_000,
     );
 
-    // 4. Each observed move matches its planned task, on the planned cobot,
-    //    with the difference of the times. The move outside the plan has no
-    //    match.
     const shadow = done.run.shadow;
     if (shadow === null) throw new Error("The run has no shadow record");
     expect(shadow.unobserved).toEqual([]);
@@ -236,14 +216,12 @@ it(
         endSeconds - match.planned.endSeconds,
         2,
       );
-      // The canvas and the timeline show the same observed times.
       const task = done.run.view?.tasks.find((item) => item.key === key);
       expect(task).toMatchObject({
         state: "completed",
         observed: { startSeconds, endSeconds },
       });
     }
-    // The script ran later than the plan, so each start differs from it.
     expect(
       byMove.get("pendant-load-1")?.difference.startSeconds,
     ).toBeGreaterThan(0);
@@ -258,9 +236,6 @@ it(
       },
     ]);
 
-    // 5. Zero commands: the Platform sent the gateway no task, pause, resume,
-    //    stop or inquiry, and the controller started no move that a Platform
-    //    task asked for.
     const toGateway = kitchen.sentToGateway.map((message) => message.type);
     for (const kind of [
       "cobot_task",
@@ -280,8 +255,6 @@ it(
     }
     expect(controller.tasks.filter((task) => task.scripted)).toHaveLength(4);
 
-    // 6. Zero stock changes: the counter stock stayed, the proposal ended
-    //    with the shadow run, and a check of the pieces is refused.
     expect(
       productOf(await readBoard(organisationId, owner.session)).counterPieces,
     ).toBe(stockBefore);
@@ -299,7 +272,6 @@ it(
     expect(
       productOf(await readBoard(organisationId, owner.session)).counterPieces,
     ).toBe(stockBefore);
-    // The Devices page reserved no device for the run.
     const devices = await readDeviceList(organisationId, owner.session);
     const activity = parseDeviceActivity(
       (

@@ -1,8 +1,3 @@
-// Plan 78 step 2: the cancellation and refund records that
-// packages/commerce-client reads in src/after-sale.ts. Each schema
-// follows its hand-written reader: exact keys, text of at most 255
-// characters unless a reader names another bound, and a refund allocation in
-// one currency whose parts add up to the refund.
 import { Type, type Static } from "typebox";
 import { boundedTextSchema } from "./fields.ts";
 import {
@@ -24,7 +19,6 @@ import {
 
 const text = boundedTextSchema(255);
 
-/** `requireTimestamp` of after-sale.ts: text that `Date.parse` reads. */
 const timestampSchema = Type.Refine(text, isTimestamp, timestampError);
 
 function isTimestamp(value: string): boolean {
@@ -44,9 +38,7 @@ function money(amountMinor: typeof NonNegativeInteger) {
   );
 }
 
-/** `parseMoney(…, false)`: an amount above zero. */
 const positiveMoneySchema = money(PositiveInteger);
-/** `parseMoney(…, true)`: zero or more. */
 const moneySchema = money(NonNegativeInteger);
 
 const lineAllocationSchema = ReadonlyStrictObject({
@@ -62,7 +54,6 @@ type AllocationFields = Readonly<{
   shippingAllocation: Money;
 }>;
 
-/** The currency and total of an allocation that is valid, or undefined. */
 function allocationTotal(
   allocation: AllocationFields,
 ): Readonly<{ currency: string; totalMinor: number }> | undefined {
@@ -112,7 +103,6 @@ const wireRefundAllocationSchema = Type.Unsafe<RefundAllocation>(
   ),
 );
 
-/** A command whose allocation adds up to its amount, in its currency. */
 function allocationMatchesAmount(value: unknown): boolean {
   const command = value as Readonly<{
     amount: Money;
@@ -144,11 +134,6 @@ const cancelCommerceOrderV1Schema = ReadonlyStrictObject({
   fulfillmentRevision: PositiveInteger,
   refundAttemptId: text,
   reason: boundedTextSchema(512),
-  /**
-   * How the money goes back, when it is not the payment's own way: cash from
-   * the drawer for a capture that the provider cannot refund, or nothing for
-   * an order that is refunded in full.
-   */
   refund: Type.Optional(
     Type.Union([Type.Literal("manual_cash"), Type.Literal("none")]),
   ),
@@ -201,11 +186,6 @@ const recordCounterManualCashRefundV1Schema = Type.Refine(
   allocationMismatch,
 );
 
-/**
- * A refund that staff made on the provider's own dashboard (Plan 98): KOMOJU
- * refunds a konbini, bank transfer or Pay-easy payment only by hand. Commerce
- * records it as a succeeded refund and calls no provider.
- */
 const recordCommerceProviderRefundV1Schema = Type.Refine(
   ReadonlyStrictObject({
     schemaVersion: Type.Literal("commerce.record-provider-refund.v1"),
@@ -222,7 +202,6 @@ const recordCommerceProviderRefundV1Schema = Type.Refine(
     amount: positiveMoneySchema,
     allocation: wireRefundAllocationSchema,
     reason: boundedTextSchema(512),
-    /** The provider's id of the refund, as its dashboard shows it. */
     providerRefundReference: textLimit(
       Type.String({
         minLength: 1,
@@ -243,7 +222,6 @@ const tenderSchema = ReadonlyStrictObject({
   amount: positiveMoneySchema,
 });
 
-/** Named tenders: each payment once, in the amount's currency, adding up. */
 function tendersMatchAmount(value: unknown): boolean {
   const command = value as Readonly<{
     amount: Money;
@@ -375,7 +353,6 @@ export const wireRefundAttemptSchema = Type.Unsafe<RefundAttempt>(
   }),
 );
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parseCancelCommerceOrderV1 = wireRecordParser(
   cancelCommerceOrderV1Schema,
 );

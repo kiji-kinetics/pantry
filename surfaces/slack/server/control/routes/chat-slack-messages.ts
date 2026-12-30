@@ -1,10 +1,3 @@
-/**
- * Slack message drafts in a Portal chat. The agent prepares a draft with the
- * `slack_message_propose` tool; a person reads it in the conversation and
- * sends, edits or discards it here. Each route reads the draft through the
- * conversation that holds its Case, so a person who cannot open the chat
- * cannot see or act on its drafts.
- */
 import { signalChat } from "@kiji-kinetics/conversation/chat/signals";
 import { isConversationId } from "@kiji-kinetics/control-api";
 import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
@@ -44,11 +37,6 @@ import {
 
 export type SlackMessageAction = "send" | "discard" | "edit";
 
-/**
- * GET returns the draft with the channels it may go to. POST `send` posts the
- * exact version and text that the person saw; `edit` replaces the text or the
- * channel; `discard` closes the draft without posting.
- */
 export async function handlePortalChatSlackMessage(
   request: Request,
   env: Env,
@@ -81,7 +69,6 @@ export async function handlePortalChatSlackMessage(
     organisationId: scope.organisationId,
     proposalId: proposalIdRaw,
   });
-  // A draft of another Case answers as a missing one.
   if (stored === null || stored.caseId !== caseId)
     return controlError("slack_message_not_found", 404);
   const now = Date.now();
@@ -114,7 +101,6 @@ export async function handlePortalChatSlackMessage(
     options,
     now,
   );
-  // The draft card shows on every page that has this conversation open.
   if (response.ok)
     signalChat(placement, {
       kind: "conversation",
@@ -222,7 +208,6 @@ async function sendDraft(
     typeof body.channelId !== "string"
   )
     return controlError("slack_message_request_invalid", 422);
-  // Sending what was already sent answers with the sent draft.
   if (
     proposal.lifecycleKind === "sent" &&
     proposal.version === body.version &&
@@ -253,19 +238,12 @@ async function sendDraft(
     now: Date.now(),
   });
   if (!settled.ok) return draftConflict(settled.error.code);
-  // A failed post is a state of the draft: it says why and can be sent again.
   return controlJson({
     ok: true,
     draft: slackDraftView(settled.value, options),
   });
 }
 
-/**
- * Posts through the workspace's Connector. The delivery key is the draft and
- * its version, so a repeated Send of the same version posts at most once.
- * Slack refusing the post, as for a channel the bot is not in, closes that
- * key; the draft's next Send then uses a new version.
- */
 async function deliverDraft(
   env: Env,
   placement: OrganisationExecutionScope,

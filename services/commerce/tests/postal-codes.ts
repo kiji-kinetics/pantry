@@ -1,5 +1,3 @@
-// The postal codes of Japan from the repository, as the Worker reads them from
-// its assets.
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 

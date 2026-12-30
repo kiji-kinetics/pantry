@@ -20,13 +20,6 @@ import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace
 import { SignIn } from "@kiji-kinetics/surface-portal/ui/portal-shell";
 import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 
-/*
- * Workspace settings and the sign-in page with example data.
- *   ?page=settings   ?scenario=owner (default) | admin | viewer | archived
- *   ?page=sign-in
- * The preview answers the reads of each page; a change answers at once and
- * keeps nothing.
- */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Settings preview is development-only.");
@@ -36,7 +29,6 @@ const page = params.get("page") ?? "settings";
 const scenario = params.get("scenario");
 if (params.get("theme") === "dark")
   document.documentElement.dataset.portalTheme = "dark";
-// controlMutation reads the session's CSRF cookie before it sends.
 document.cookie = "pantry_csrf=preview; path=/";
 
 const DAY = 86_400_000;
@@ -141,7 +133,6 @@ window.fetch = async function previewFetch(input): Promise<Response> {
   const url = input instanceof Request ? input.url : String(input);
   if (url.endsWith("/reads/outside_apps.read"))
     return json({ ok: true, view: CONNECTED_APPS });
-  // The areas section reads the published commerce resources for its drawer.
   return json({
     ok: true,
     metadata: {

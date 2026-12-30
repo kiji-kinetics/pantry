@@ -3,7 +3,6 @@ import type { ShiftReport } from "./shift-report.ts";
 import { sixHourShiftRecipeInput } from "./shift-preset.ts";
 import type { ShiftTrace } from "./shift-trace.ts";
 
-/** Compile-only checks for evidence states and preset identity. */
 export function checkShiftEvidenceTypes(): void {
   // @ts-expect-error Missing evidence cannot also contain a measured value.
   const missing: Measurement = {

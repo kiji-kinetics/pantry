@@ -76,8 +76,6 @@ import type {
 
 export const MAX_CONTEXT_BYTES = 16 * 1024;
 export const MAX_SUMMARIES = 16;
-// A production draft stores at most 60 manual tasks; each links to tasks of
-// at most six batches.
 const MAX_MANUAL_TASKS = 60;
 const MAX_TASK_LINKS = 160;
 export const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
@@ -193,7 +191,6 @@ export function parseManualTask(
   };
 }
 
-// Production tasks a tray or manual task waits for, each named once.
 export function taskLinks(raw: unknown): string[] | null {
   return Array.isArray(raw) &&
     raw.length <= MAX_TASK_LINKS &&
@@ -482,7 +479,6 @@ export function baker(value: unknown): value is number {
   return smallCount(value);
 }
 
-// Trays, batches, bakers and operations each number from 1 to 16.
 export function smallCount(value: unknown): value is number {
   return (
     Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 16

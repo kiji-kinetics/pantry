@@ -4,21 +4,11 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-/**
- * One counter sale as the Café reads it: the Register's wire form of the
- * sale without its after-sale state, which `CounterSaleView` adds.
- * `collectable` is false whenever the payment's outcome is unknown or
- * already settled: an unresolved payment is recovered, never re-collected.
- * `recoverable` names the attempt an operator recovers, and is present
- * exactly when there is something to reconcile. `quote` is the quote as rung
- * up, for the receipt and for the amount to present.
- */
 export type CounterSaleReadback = Readonly<{
   schemaVersion: "pantry.counter-sale.v1";
 }> &
   Omit<CounterSale, "afterSale">;
 
-// The Commerce types of a counter sale, read through the commerce contract.
 type CommerceAdminClient = MerchantControlContext["client"];
 type CommerceClientError = Extract<
   Awaited<ReturnType<CommerceAdminClient["readCounterSale"]>>,
@@ -71,11 +61,6 @@ export type CounterRegisterFailure =
   | Readonly<{
       kind: "commerce";
       error: CommerceClientError;
-      /**
-       * True: a command went to Commerce and got no certain answer, so nobody
-       * knows if it changed the sale. Absent: a read failed, or Commerce
-       * refused the command, so the sale is as it was.
-       */
       sent?: true;
     }>
   | Readonly<{

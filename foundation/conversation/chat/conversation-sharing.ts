@@ -123,8 +123,6 @@ export async function shareConversation(
         code: "chat_share_conflict",
       }
     );
-  // Sharing into another Project moves the chat there. The admission below is
-  // fenced on the revision this state was read at.
   if (
     source.placement.projectId !== command.projectId &&
     holdsAdmittedWork(
@@ -191,7 +189,6 @@ export async function shareConversation(
         ...disclosureStateFenceBindings(disclosure.proof.state, scope),
         ...fence,
       ),
-    // The Case moves first: a chat may only become shared inside a shared Project.
     db
       .prepare(
         `UPDATE case_project SET project_id = ?, revision = revision + 1, updated_at = ?

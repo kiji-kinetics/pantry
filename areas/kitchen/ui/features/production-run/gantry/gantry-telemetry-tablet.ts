@@ -2,14 +2,8 @@ import * as THREE from "three";
 import type { GantrySample } from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
 
 const HISTORY_LEN = 72;
-const MIN_REDRAW_MS = 80; // ~12.5 Hz cap so GPU texture uploads stay lightweight
+const MIN_REDRAW_MS = 80;
 
-/**
- * Diegetic wall-mounted Kiji Gantry telemetry tablet placed on the tiled
- * backsplash between the prep table and the Maruzen MBCO-4ME oven.
- * Renders real-time scrolling contact/tilt waveforms and phase diagnostics
- * onto an emissive glass-fronted CanvasTexture.
- */
 export class GantryTelemetryTablet {
   readonly group: THREE.Group;
   private readonly canvas: HTMLCanvasElement;
@@ -82,7 +76,6 @@ export class GantryTelemetryTablet {
     screen.position.set(0, 0, depth * 0.5 + 0.0008);
     this.group.add(screen);
 
-    // Subtle glass reflection sheen over the display
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
       roughness: 0.06,
@@ -101,8 +94,6 @@ export class GantryTelemetryTablet {
     glass.userData.excludeFromAo = true;
     this.group.add(glass);
 
-    // Mount on rear tiled wall (Y-up Three.js coords: x=-0.06, y=1.34, z=-0.995)
-    // Clear of prep table (-0.88), oven (+0.58), and robot reach envelope.
     this.group.position.set(-0.08, 1.38, -0.99);
     this.group.rotation.y = 0.08;
     this.drawIdle();
@@ -181,7 +172,6 @@ export class GantryTelemetryTablet {
     ctx.fillStyle = "#0e1217";
     ctx.fillRect(0, 0, W, H);
 
-    // Header bar
     ctx.fillStyle = "#161d26";
     ctx.fillRect(0, 0, W, 46);
     ctx.fillStyle = "#e8eef5";
@@ -192,7 +182,6 @@ export class GantryTelemetryTablet {
     ctx.font = "12px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(this.mountLabel, 136, 28);
 
-    // Status pill
     const statusColor =
       sample.outcome?.kind === "failed"
         ? "#ef4444"
@@ -218,13 +207,11 @@ export class GantryTelemetryTablet {
     ctx.font = "700 12px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText(statusText, W - 96, 28);
 
-    // Phase subtitle
     ctx.fillStyle = "#9fb0c2";
     ctx.font = "13px ui-monospace, SFMono-Regular, Menlo, monospace";
     const phaseText = sample.control.phase.slice(0, 44);
     ctx.fillText(phaseText, 16, 70);
 
-    // Scrolling oscilloscope chart box
     const gx = 16;
     const gy = 84;
     const gw = W - 32;
@@ -254,7 +241,6 @@ export class GantryTelemetryTablet {
     this.plotSeries(ctx, this.tiltHistory, gx, gy, gw, gh, 8, "#2dd4bf");
     this.plotSeries(ctx, this.forceHistory, gx, gy, gw, gh, 45, "#fb7185");
 
-    // Legend row
     ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillStyle = "#f59e0b";
     ctx.fillText(`RAIL ${totalTouch.toFixed(1)}N`, 20, 250);
@@ -267,7 +253,6 @@ export class GantryTelemetryTablet {
         : `VEL ${sample.traySpeedMS.toFixed(2)}m/s`;
     ctx.fillText(forceLabel, 300, 250);
 
-    // Bottom KPI cards
     const doorDeg = (sample.doorRad * 180) / Math.PI;
     const kpis: readonly [string, string][] = [
       ["RAIL X", `${sample.railX.toFixed(3)} m`],

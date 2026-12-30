@@ -16,11 +16,6 @@ export type DeliveryStatusRow = Readonly<{
 
 export type DeliveryOutboxTable = "observation_outbox";
 
-/**
- * A delivery already settled — delivered or rejected — replays its recorded
- * outcome regardless of what the retry asked for, so an acknowledge and a
- * rejection cannot race each other into disagreement.
- */
 export function deliverySettlement(
   command: AcknowledgeCommerceDeliveryV1,
   row: DeliveryStatusRow,

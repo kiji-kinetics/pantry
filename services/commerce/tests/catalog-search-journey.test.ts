@@ -1,7 +1,3 @@
-// Plan 76 phase 7: storefront search. Staff describe the tea in Japanese; a
-// buyer finds it in English and Japanese, in any width and case, and with
-// katakana for hiragana. Every term must match, a limit bounds the answer,
-// and a search without a valid session is refused.
 import { expect, it } from "vitest";
 
 import {
@@ -52,7 +48,6 @@ it("finds listings by every term, in any width, case or kana", async () => {
 
     expect(await search("sencha")).toEqual(["Large sencha", "Small sencha"]);
     expect(await search("LARGE  ＳＥＮＣＨＡ")).toEqual(["Large sencha"]);
-    // Only the described tea has せんちゃ in hiragana.
     expect(await search("センチャ")).toEqual([
       "Large hojicha",
       "Large sencha",

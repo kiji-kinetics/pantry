@@ -1,11 +1,6 @@
 import { isRecord } from "@kiji-kinetics/std";
 import { PENDING_APPROVAL_MAX_AGE_MS } from "@kiji-kinetics/control/portal/approval-sign-in-popup";
 
-/**
- * An approval that waits for the person's step-up sign-in. `appliedBy` is the
- * one that applies the change after it: the status band of the page, or the
- * chat card that began the sign-in.
- */
 export type PendingCommerceApproval = {
   readonly appliedBy: "page" | "chat_card";
   readonly organisationId: string;

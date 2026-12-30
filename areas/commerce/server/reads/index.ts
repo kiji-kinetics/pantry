@@ -9,7 +9,6 @@ import { productPhotosRead } from "./product-photos";
 import { stockDeliveriesRead } from "./stock-deliveries";
 import { supplierPayoutRead, supplierPayoutsRead } from "./supplier-payouts";
 
-/** The reads of Commerce (FND-12), in the order of the tool list. */
 export const COMMERCE_READS = [
   supplierPayoutsRead,
   supplierPayoutRead,

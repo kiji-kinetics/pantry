@@ -56,12 +56,6 @@ type DraftOutcome<T> = Result<T, Readonly<{ code: DraftProtocolFailureCode }>>;
 
 const REVISION_CHANGED = encodeDraftServerMessage({ kind: "revision_changed" });
 
-/**
- * Plan 84: the shared draft of each recipe's workflow. A draft starts from the
- * applied revision, so a first apply must exist. Only the compile before a run or
- * an apply judges a draft's content. A draft has no authority over a run, stock or
- * a machine.
- */
 export class WorkflowDraftRooms {
   readonly #rooms = new Map<string, DraftRoom>();
   readonly #ctx: DurableObjectState;
@@ -73,7 +67,6 @@ export class WorkflowDraftRooms {
     ctx.storage.transactionSync(createDraftSchema.bind(null, ctx.storage.sql));
   }
 
-  /** The room of a socket that the Actor accepted, after a wake. */
   socketRoom(
     organisationId: OrganisationId,
     key: string,
@@ -127,7 +120,6 @@ export class WorkflowDraftRooms {
     );
   }
 
-  /** The draft now, for a check of an agent's proposal. Null when nobody opened it. */
   snapshot(workflowId: string): DraftSnapshot | null {
     const row = readStored(this.#ctx.storage.sql, workflowId);
     if (row === null) return null;
@@ -140,10 +132,6 @@ export class WorkflowDraftRooms {
     return snapshot;
   }
 
-  /**
-   * An approved proposal enters the draft as one update, and open pages receive it.
-   * A draft that nobody opened starts from the new revision anyway.
-   */
   mergeProposal(
     scope: OrganisationExecutionScope,
     organisationId: OrganisationId,
@@ -173,15 +161,12 @@ export class WorkflowDraftRooms {
     );
   }
 
-  /** Tells open pages that a revision changed. They read it through the route. */
   revisionApplied(workflowId: string): void {
     for (const socket of openRoomSockets(this.#ctx, "workflow_draft")) {
       if (socket.key !== workflowId) continue;
       try {
         socket.socket.send(REVISION_CHANGED);
-      } catch {
-        // The socket closed; its close event ends it.
-      }
+      } catch {}
     }
   }
 

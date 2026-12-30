@@ -24,7 +24,6 @@ export type WorkspaceRouteSelection = {
   readonly organisationId: string;
   readonly page: WorkspaceDetailPage;
   readonly resourceId: string | null;
-  /** A second page of the record, such as the packing slip of an order. */
   readonly resourceView: ResourceView | null;
   readonly accessSubview: AccessSubview;
 };
@@ -112,7 +111,6 @@ export function isCommercePage(
   return page === "products" || page === "orders" || page === "suppliers";
 }
 
-/** Where an old Brain address opens: the page that holds its view. */
 export function brainLegacyPath(
   knowledgePath: string,
   search: string,
@@ -126,7 +124,6 @@ export function brainLegacyPath(
   return `${knowledgePath.slice(0, slash + 1)}${section}${brainAddressSearch(address, search)}`;
 }
 
-/** The Knowledge page with one Memory open in its Knowledge view. */
 export function brainMemoryPath(brainPath: string, memoryId: string): string {
   return `${brainPath}${brainAddressSearch(brainAddress("knowledge", { memoryId }), "")}`;
 }

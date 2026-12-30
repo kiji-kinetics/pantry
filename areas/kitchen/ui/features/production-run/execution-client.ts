@@ -14,29 +14,14 @@ import { MAX_ENCODED_ARTIFACT_BYTES } from "@kiji-kinetics/production-simulation
 import { MODEL_INDEX_FILE } from "@kiji-kinetics/production-simulation/native/model-packs";
 import { isBootedReply, type ExecutionRequest } from "./execution-protocol";
 
-/**
- * The Portal's side of a production execution. The Portal runs one engine:
- * the execution bundle that it pins (Refactor 16, step 8). This module
- * checks the files of that bundle, starts its worker and exchanges
- * host-protocol messages with it. A save or a recipe of another build needs
- * no file of that build: the engine runs its inputs again.
- */
-
 const ROOT = `${import.meta.env.BASE_URL}bakery-physics`;
 
-/**
- * The longest wait for an engine worker. A job (engine-jobs.ts) and the open
- * of a run session (run-session.ts) that pass it end their worker, so a
- * worker that does not answer does not stay until the tab closes.
- */
 export const ENGINE_LIMIT_MS = 125_000;
 
 export type ExecutionWorker = Readonly<{
   manifest: ExecutionManifest;
   artifacts: RunArtifactStore;
-  /** Sends one protocol request and resolves with the worker's reply. */
   request(request: ExecutionRequest): Promise<unknown>;
-  /** Ends the worker at once. Every world it holds is lost. */
   terminate(): void;
 }>;
 
@@ -51,19 +36,12 @@ type Opened =
   | Readonly<{ ok: true; value: ExecutionWorker }>
   | Readonly<{ ok: false; error: ExecutionWorkerProblem }>;
 
-/**
- * Fetches and hashes one file of the bundle. The runtime's bytes are kept,
- * so the worker checks them again and does not fetch them a second time.
- */
 async function measure(
   kept: Map<string, ArrayBuffer>,
   manifest: ExecutionManifest,
   file: Readonly<{ file: string; sha256: string; byteLength: number }>,
   part: "engine" | "runtime",
 ): Promise<Readonly<{ sha256: string; byteLength: number }> | null> {
-  // A runtime of model packs (Refactor 16, step 11): its worker fetches and
-  // checks the Wasm, the index and each pack once, when a job needs it. The
-  // page does not fetch them, so a job loads only the models that it uses.
   if (
     part === "runtime" &&
     manifest.runtime.files.some((named) => named.file === MODEL_INDEX_FILE)
@@ -91,11 +69,6 @@ type WorkerLifetime =
   | Readonly<{ kind: "active"; error?: never }>
   | Readonly<{ kind: "closed"; error: Error }>;
 
-/**
- * One request at a time to the worker. The host has its own queue; this one
- * also orders the jobs, and keeps the artifact transfer of a host request
- * next to it.
- */
 class WorkerConnection implements ExecutionWorker {
   readonly manifest: ExecutionManifest;
   readonly artifacts: RunArtifactStore;
@@ -180,10 +153,6 @@ class WorkerConnection implements ExecutionWorker {
     return reply;
   }
 
-  /**
-   * Stores each artifact that the host offers. The host answers in each state
-   * of its session (Refactor 18, step 3), so the client keeps no copy of it.
-   */
   private async drainArtifacts(): Promise<void> {
     let acknowledged: string | null = null;
     for (;;) {
@@ -200,7 +169,6 @@ class WorkerConnection implements ExecutionWorker {
   private async execute(
     request: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
-    // Before the boot no host answers.
     if (request.kind === "boot") return this.exchange(request);
     await this.drainArtifacts();
     const reply = await this.exchange(request);
@@ -230,11 +198,6 @@ function readArtifactTransfer(raw: unknown) {
   return { digest: digest.value, file };
 }
 
-/**
- * Starts the worker of the execution bundle that this Portal pins, after a
- * check of each of its files. An abort ends the worker that the start made,
- * for example one that does not answer its boot.
- */
 export async function openExecutionWorker(
   signal?: AbortSignal,
   organisationId?: string,

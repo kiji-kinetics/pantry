@@ -87,10 +87,6 @@ export type CreateModifierGroupRevisionCommand = CommandBase &
   Readonly<{
     schemaVersion: "commerce.create-modifier-group-revision.v1";
     modifierGroupRevision: ModifierGroupRevisionInput;
-    /**
-     * Plan 108: the latest revision that a new revision replaces; absent for
-     * a new group. A menu shows the revision that it pins.
-     */
     expectedRevision?: number;
   }>;
 export type CreateRecipeRevisionCommand = CommandBase &
@@ -114,7 +110,6 @@ export type PublishMenuCommand = CommandBase &
   Readonly<{
     schemaVersion: "commerce.publish-menu.v1";
     menu: MenuInput;
-    /** The revision a replacement replaces; absent for a first publication. */
     expectedMenuRevision?: number;
   }>;
 
@@ -124,7 +119,6 @@ export type ModifierGroupRevisionInput = Readonly<{
   minimumSelections: number;
   maximumSelections: number;
   options: readonly ModifierOptionInput[];
-  /** Plan 103: the group's name in other languages. */
   translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type ModifierOptionInput = Readonly<{
@@ -132,7 +126,6 @@ export type ModifierOptionInput = Readonly<{
   name: string;
   priceDelta: Readonly<{ amountMinor: number; currency: string }>;
   requirementAdjustments: readonly InventoryRequirementAdjustment[];
-  /** Plan 103: the option's name in other languages. */
   translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type RecipeRevisionInput = Readonly<{
@@ -140,12 +133,7 @@ export type RecipeRevisionInput = Readonly<{
   name: string;
   inputs: readonly InventoryRequirement[];
   output: RecipeOutput;
-  /** Without it, the new revision keeps the steps of the revision before it. */
   method?: readonly RecipeStep[];
-  /**
-   * Without it, the new revision keeps the set of flavours of the revision
-   * before it; null takes the recipe out of its set.
-   */
   flavour?: RecipeFlavour | null;
 }>;
 export type StockPolicyInput = Readonly<{
@@ -162,7 +150,6 @@ export type MenuInput = Readonly<{
   validity: MenuValidity;
   sections: readonly MenuSectionInput[];
   entries: readonly MenuEntryInput[];
-  /** Plan 103: the language of the names, and the translation languages. */
   sourceLanguage?: MenuLanguage;
   languages?: readonly MenuLanguage[];
   translations?: readonly CommerceMenuNameTranslationV1[];
@@ -184,7 +171,6 @@ export type MenuEntryInput = Readonly<{
     modifierGroupId: string;
     revision: number;
   }>[];
-  /** Plan 103: the item's name and description on this menu. */
   name?: string;
   description?: string;
   translations?: readonly CommerceMenuEntryTranslationV1[];

@@ -19,11 +19,6 @@ import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/
 import { validateNativeRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * Whether one person may read the customer text of one WhatsApp number in the
- * Portal (Plan 83, D2). It is the same check as for a mailbox: the capability
- * is on, the person holds a grant on this number, and the text may reach them.
- */
 export async function authorizeWhatsAppSupportRead(
   scope: OrganisationExecutionScope,
   authority: Variant<RequestAuthority, "control">,
@@ -95,7 +90,6 @@ export async function authorizeWhatsAppSupportRead(
   );
 }
 
-/** The grant that lets one person read one number, for the prompt. */
 export async function whatsappSupportReadPermission(
   scope: OrganisationExecutionScope,
   personId: string,

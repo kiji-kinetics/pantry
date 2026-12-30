@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-// Prints the bundle size of each Worker (Refactor 17, step A0.4).
-//
-// Each Worker is built with `wrangler deploy --dry-run` into a temporary
-// folder. Nothing is uploaded, and no sign-in is needed. The size is the sum
-// of the modules that an upload sends: no source map and no README.
-//
-// The Workers need these generated files first:
-//   pnpm --filter @kiji-kinetics/async-control build
-//   pnpm --filter @kiji-kinetics/platform contracts:media
-//   pnpm --filter @kiji-kinetics/platform vault-onepassword:prepare
-//
-//   node scripts/worker-bundle-sizes.mjs            every Worker
-//   node scripts/worker-bundle-sizes.mjs platform   one Worker
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

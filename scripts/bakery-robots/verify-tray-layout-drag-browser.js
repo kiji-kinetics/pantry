@@ -1,6 +1,3 @@
-// Plan 42F F1c: drag a rehearsal tray's rack in its layout preview, review and
-// apply the placement, then simulate it in browser MuJoCo. Run with the
-// Playwright CLI.
 const dragEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan42f-tray-layout-drag";
 
@@ -10,7 +7,6 @@ function dragNotice(page, text) {
     .filter({ hasText: text })
     .waitFor({ timeout: 30000 });
 }
-// The room outline states its assumed width in metres.
 async function millimetresPerPixel(plan) {
   const room = plan.locator(".spatial-room-boundary");
   const label = await room.getAttribute("aria-label");
@@ -50,7 +46,6 @@ function near(value, expected, tolerance) {
 }
 
 async function verifyTrayLayoutDragBrowser(page) {
-  // The acceptance runner opens the preview itself and sets no base.
   const base =
     globalThis.bakeryBase ?? (await page.evaluate("location.origin"));
   await page.goto(`${base}/workflow-preview.html`);
@@ -100,7 +95,6 @@ async function verifyTrayLayoutDragBrowser(page) {
     throw new Error("Only the rack may be draggable.");
   const scale = await millimetresPerPixel(plan);
 
-  // Dragging the rack writes the same numeric draft in model millimetres.
   await dragRack(page, rack, 200, 0, scale);
   const [draggedX, draggedY] = await offsets(editor);
   if (!near(draggedX, 200, 20) || !near(draggedY, 0, 5))
@@ -120,7 +114,6 @@ async function verifyTrayLayoutDragBrowser(page) {
   if ((await offsets(editor)).join() !== "0,0")
     throw new Error("Discard must restore the applied position.");
 
-  // A drag toward the table is checked live in the same preview.
   await dragRack(page, rack, 200, -560, scale);
   await editor
     .locator(":scope > p[role=status]")
@@ -139,7 +132,6 @@ async function verifyTrayLayoutDragBrowser(page) {
     .getByRole("button", { name: "Discard rack placement", exact: true })
     .click();
 
-  // Review and apply a dragged placement, then simulate it in the browser.
   await dragRack(page, rack, 200, 0, scale);
   const [reviewedX] = await offsets(editor);
   await editor
@@ -170,7 +162,6 @@ async function verifyTrayLayoutDragBrowser(page) {
   ]);
   await saved.saveAs(`${dragEvidence}/applied.json`);
 
-  // The applied placement reopens with no draft and no ghost.
   await editInputs(page);
   await editor
     .getByText("Rack placement experiment · Tray A", { exact: true })

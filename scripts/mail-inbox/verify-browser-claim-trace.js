@@ -1,13 +1,3 @@
-// Run with portal-mail-reply-room.mjs installed, after mount-browser-fixture.js
-// (build the run with scripts/mail-inbox/build-claim-trace-run.sh).
-// Peita's draft cites an order twice and a Memory once, and it promises a
-// free card that no record supports. The draft marks that sentence and the
-// summary asks the reviewer to check it. The trace joins each claim to its
-// record with one line, and pointing at either end lights the other. Ken's
-// draft has no source at all. Mika's shared draft gains a claim while the
-// person edits it, and the trace selects its words in the editor. A narrow
-// pane stacks the trace. Screenshots go to output/playwright/
-// mail-claim-trace-*.png; the result is the run's record.
 async function verifyClaimTrace(page) {
   const NO_RECORD =
     "Your records do not confirm the detail in this reply. Check it before you send.";
@@ -81,7 +71,6 @@ async function verifyClaimTrace(page) {
     window.mailInboxRender({ key: "claim-trace" });
   });
 
-  // Peita: three cited claims and one that no record supports.
   await needs.getByRole("button", { name: /Peita Lin/ }).click();
   await summary.waitFor();
   const peitaSummary = await summary.locator("p").innerText();
@@ -131,8 +120,6 @@ async function verifyClaimTrace(page) {
     ])
   )
     throw new Error(`The trace lists other claims: ${JSON.stringify(claimed)}`);
-  // The Memory that the agent was shown and did not cite is not a record of
-  // any claim.
   const recordTitles = await records
     .getByRole("listitem")
     .locator("strong")
@@ -142,8 +129,6 @@ async function verifyClaimTrace(page) {
     JSON.stringify(["Order #1042", "Fact", "No record confirms this"])
   )
     throw new Error(`The trace shows other records: ${recordTitles}`);
-  // Each line runs from the right edge of its claim to the left edge of its
-  // record.
   const joined = await trace.evaluate(function joins(element) {
     const frame = element.getBoundingClientRect();
     const claimRects = [...element.querySelectorAll("[data-trace-claim]")].map(
@@ -202,7 +187,6 @@ async function verifyClaimTrace(page) {
     path: "output/playwright/mail-claim-trace-open.png",
   });
 
-  // Pointing at a claim lights its record and the record's words.
   await claims.getByRole("listitem").nth(2).hover();
   await page.waitForTimeout(200);
   const fromClaim = await lit();
@@ -219,7 +203,6 @@ async function verifyClaimTrace(page) {
   await page.screenshot({
     path: "output/playwright/mail-claim-trace-pointed.png",
   });
-  // Pointing at a record lights each of its claims.
   await records.getByRole("listitem").nth(0).hover();
   await page.waitForTimeout(200);
   const fromRecord = await lit();
@@ -233,7 +216,6 @@ async function verifyClaimTrace(page) {
   )
     throw new Error(`Pointing at a record lit: ${JSON.stringify(fromRecord)}`);
   await page.mouse.move(2, 2);
-  // Keyboard focus on the claim with no source lights its card and its words.
   await claims.getByRole("listitem").nth(3).focus();
   const focused = await lit();
   if (
@@ -265,7 +247,6 @@ async function verifyClaimTrace(page) {
     document.documentElement.style.colorScheme = "light";
   });
 
-  // A narrow pane stacks the records under the claims, with no lines.
   const size = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 900 });
   await page.waitForTimeout(300);
@@ -289,20 +270,16 @@ async function verifyClaimTrace(page) {
   });
   await page.setViewportSize(size);
 
-  // Ken: a draft with no source at all.
   await needs.getByRole("button", { name: /Ken/ }).click();
   await draft.getByText(/120 croissants/).waitFor();
   const kenSummary = await summary.locator("p").innerText();
   if (kenSummary !== NO_RECORD)
     throw new Error(`Ken's summary reads: ${kenSummary}`);
 
-  // Mika: a request states no claim, so no summary shows.
   await needs.getByRole("button", { name: /Mika/ }).click();
   await draft.getByText(/Please confirm Friday arrival/).waitFor();
   if ((await summary.count()) !== 0)
     throw new Error("A request was counted as a claim");
-  // While Mika's shared draft is edited, a new claim shows at once, and the
-  // trace selects its words in the editor.
   await bar.getByRole("button", { name: "Edit", exact: true }).click();
   const editor = draft.getByRole("textbox", {
     name: "Reply message",

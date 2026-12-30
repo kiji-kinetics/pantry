@@ -33,31 +33,11 @@ import { SHOP_TIME_ZONE, saveShopWeek } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
-/**
- * What a shop hears of its sensors after the internet was away (Plan 150).
- *
- * The first journey runs the program of a real shop: `shop-gateway run` with
- * its own WebSocket, on a line that the journey cuts as a broken line does.
- * Three ESPHome nodes of `@kiji-kinetics/iot-sensors-simulator` send to its
- * broker. In the outage a fridge passes its limit and cools down, a freezer
- * passes its limit and stays warm, and a board loses its Wi-Fi for a moment.
- * The gateway must see by itself that the line is dead, keep on with the
- * limits, and tell Pantry the truth after the reconnect.
- *
- * The second journey is an outage of three hours. A simulated gateway tells
- * its story with ages, and tells it again on a new connection, as a gateway
- * does that never learned that the first one arrived.
- *
- * The artifacts are output/outage/device-sensor-outage.json and
- * device-sensor-long-outage.json.
- */
-
 const HOME = "sensor-outage";
 const FRIDGE = "kiji-fridge";
 const FREEZER = "kiji-freezer";
 const BENCH = "kiji-bench";
 const MINUTE = 60_000;
-/** Each limit holds for 0.1 minutes: 6 seconds of readings. */
 const LIMIT_MS = 6_000;
 
 const SENSORS = {
@@ -78,7 +58,6 @@ const SENSORS = {
   ],
 };
 
-/** "22:05 on 25 Dec", as a clock in the shop shows it. */
 function shopTime(at: number): string {
   const part = (options: Intl.DateTimeFormatOptions): string =>
     new Intl.DateTimeFormat("en-GB", {
@@ -88,7 +67,6 @@ function shopTime(at: number): string {
   return `${part({ hour: "2-digit", minute: "2-digit" })} on ${part({ day: "numeric", month: "short" })}`;
 }
 
-/** The shop is open at each hour, so its alerts wait for no opening. */
 function openAllDay({
   owner,
   organisationId,
@@ -111,7 +89,6 @@ describe("Sensors of a shop with no internet", () => {
       const slack = await sensorSlack(organisationId, owner);
       await openAllDay(shop);
 
-      // 1. Three boards send, and the owner confirms them. All is well.
       const first = await startSensorGateway(
         organisationId,
         owner,
@@ -141,9 +118,6 @@ describe("Sensors of a shop with no internet", () => {
           .poll(async () => (await device(name)).health, { timeout: 10_000 })
           .toBe("ok");
 
-      // 2. The line breaks. Nobody closes the gateway's socket. The boards
-      //    still reach the broker of the shop: the fridge and the freezer warm
-      //    past their limits, and the bench loses its Wi-Fi for a moment.
       await shopGatewayAdapter("network/cut", HOME);
       await first.pump.stop();
       const cutAt = Date.now();
@@ -161,11 +135,9 @@ describe("Sensors of a shop with no internet", () => {
       const coldAt = Date.now();
       await sleep(1_000);
 
-      // Pantry heard nothing of it, so the shop's channel is quiet.
       expect(slack.calls()).toEqual([]);
       expect((await device("Fridge")).health).toBe("ok");
 
-      // 3. The internet returns. The gateway dials by itself.
       await shopGatewayAdapter("network/restore", HOME);
       await expect
         .poll(
@@ -176,9 +148,6 @@ describe("Sensors of a shop with no internet", () => {
         .toBe(2);
       const back = await joinSensorGateway(first.credential, HOME);
 
-      // 4. The freezer still is a problem, and its card says so. The fridge
-      //    gets one card, for a problem that is over. The bench was away for
-      //    seconds: no card.
       await expect
         .poll(async () => (await device("Freezer")).health)
         .toBe("fault");
@@ -198,8 +167,6 @@ describe("Sensors of a shop with no internet", () => {
         `Fridge reported a fault: a reading above its limit. It lasted from ${shopTime(startedAt)} to ${shopTime(endedAt)}. Kiji Pantry could not tell you at that time. Check it in the shop.`,
       ]);
 
-      // 5. The page tells when it was: the fault starts and ends inside the
-      //    outage, and the warm reading has its own minute.
       expect(startedAt).toBeGreaterThan(cutAt + LIMIT_MS - 1_000);
       expect(startedAt).toBeLessThan(warmAt + 1_500);
       expect(endedAt).toBeGreaterThan(startedAt);
@@ -214,8 +181,6 @@ describe("Sensors of a shop with no internet", () => {
         })),
       ).toContainEqual({ value: -5, at: minuteOf(warmAt) });
 
-      // 6. The connection works on: the freezer cools down, and its card
-      //    changes. The story of the outage does not come again.
       await reads(FREEZER, "freezer", -19);
       await expect
         .poll(() => slack.cards())
@@ -278,8 +243,6 @@ describe("Sensors of a shop with no internet", () => {
         ...(minutesAgo === 0 ? {} : { agoMs: minutesAgo * MINUTE }),
       });
 
-      // 1. Four sensors work. Then the gateway is away, and the shop gets the
-      //    card of its gateway.
       const before = await connectGateway(credential);
       await helloAndWait(before, devices);
       const confirmed = await confirmSensors(
@@ -325,7 +288,6 @@ describe("Sensors of a shop with no internet", () => {
         .toEqual([
           "Kitchen gateway is offline. Its devices take no new work. Check its power and network.",
         ]);
-      // The shop had these devices for a day, and lost them three hours ago.
       await db.batch([
         db
           .prepare(
@@ -343,16 +305,12 @@ describe("Sensors of a shop with no internet", () => {
           .bind(lostAt, 24 * 60 * MINUTE, organisationId),
       ]);
 
-      // 2. The gateway returns and tells its story.
       const story: readonly DeviceHealthReport[] = [
-        // Too warm for 80 minutes, and cold again.
         report("Fridge", "fault", "ABOVE_LIMIT", 120),
         report("Fridge", "ok", null, 40),
-        // Away for two minutes: no card. Too warm since half an hour.
         report("Freezer", "warning", "OFFLINE", 170),
         report("Freezer", "ok", null, 168),
         report("Freezer", "fault", "ABOVE_LIMIT", 30),
-        // Silent for an hour.
         report("Cellar", "warning", "SILENT", 100),
         report("Cellar", "ok", null, 40),
       ];
@@ -372,7 +330,6 @@ describe("Sensors of a shop with no internet", () => {
       const tell = async () => {
         const gateway = await connectGateway(credential);
         await helloAndWait(gateway, devices);
-        // Pantry says that it takes ages: without it a gateway sends none.
         expect(
           gateway.received.find((message) => message.type === "welcome"),
         ).toMatchObject({ lateReports: true });
@@ -394,8 +351,6 @@ describe("Sensors of a shop with no internet", () => {
         .poll(() => [...slack.cards()].sort(), { timeout: 10_000 })
         .toEqual([...cards].sort());
 
-      // 3. The page has each reading in its own minute, and the fridge's day
-      //    shows the fault inside the outage.
       const fridge = await activity("Fridge");
       expect(
         fridge.samples.map(({ value }) => value).sort((a, b) => a - b),
@@ -428,8 +383,6 @@ describe("Sensors of a shop with no internet", () => {
       expect((fault.to - fault.from) / MINUTE).toBeCloseTo(80, 0);
       expect(spansOf("Freezer").at(-1)?.state).toBe("fault");
 
-      // 4. The gateway did not learn that its story arrived, so it tells it
-      //    again on a new connection. Nothing changes: no card, no event.
       const calls = slack.calls();
       const events = await Promise.all(names.map(activity));
       await told.gateway.close();

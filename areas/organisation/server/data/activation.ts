@@ -94,7 +94,6 @@ export type ActivationContext = {
   readonly cueSelection: CueActivationSelection;
   readonly completedSteps: ReadonlySet<ActivationStep>;
   readonly mutation: ActivationMutation;
-  /** The placement that the Organisation Actor admitted the activation under. */
   readonly fence: LifecycleFence;
 };
 
@@ -133,7 +132,6 @@ type ActivationStaleDetail =
   | "assessment_environment_mismatch"
   | "organisation_lifecycle_incompatible";
 
-/** An activation failure. A person can always start the activation again. */
 export type ActivationFailureReceipt = {
   readonly reasonCode: string;
   readonly correlationId: string;
@@ -732,8 +730,6 @@ function activationStaleDetail(
   ) {
     return "readiness_assessment_missing";
   }
-  // Only the newest assessment of the Organisation counts, and only when it
-  // names no blocker. The Portal offers no activation for a blocked one.
   if (row.readinessVersion !== row.newestReadinessVersion) {
     return "readiness_assessment_superseded";
   }

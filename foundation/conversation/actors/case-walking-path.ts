@@ -91,14 +91,12 @@ import {
 
 type CaseWalkingConnector = CaseConnectorRpc;
 export type OngoingCaseWalkingConnector = CaseWalkingConnector & {
-  /** Streams a Case turn; the release check lets its answer reach the thread. */
   streamCaseTurn(
     raw: unknown,
     release: ConnectorCaseStreamRelease,
   ): Promise<
     Result<ConnectorCaseTurnStreamResult, ConnectorCaseTurnStreamError>
   >;
-  /** The Connector's warm Case and Session slots (Plan 55F). */
   readonly warmActorSlots: ConnectorWarmActorSlots;
 };
 export type CaseWalkingCase = Pick<
@@ -177,17 +175,7 @@ export type CaseWalkingPathInput = {
   readonly context: ContextAssemblyResult;
   readonly projectContext: ProjectSnapshot | null;
   readonly thinkingLevel?: EmbeddedHarnessThinkingLevel;
-  /**
-   * The language that the author of the message chose for Kiji Pantry (Plan
-   * 101, D8). The turn's text then carries one line for it. Absent for a
-   * turn without a Pantry person.
-   */
   readonly answerLanguage?: Language;
-  /**
-   * The installed agent this turn runs, or null when no installation owns the
-   * Case. Its published instructions and pinned skills compose the system
-   * prompt; the platform harness rules apply either way.
-   */
   readonly pinnedAgent: PinnedAgentProfile | null;
 };
 
@@ -198,7 +186,6 @@ type OngoingCaseTurnResult =
       readonly caseId: string;
       readonly retryAt: number;
     }
-  /** The exit check stopped the answer, and it waits for a person. */
   | { readonly kind: "delivery_held"; readonly caseId: string }
   | {
       readonly kind: "completed";
@@ -230,24 +217,15 @@ export type OngoingCaseTurnInput = Omit<
   readonly caseActor: OngoingCaseWalkingCase;
   readonly session: OngoingCaseWalkingSession;
   readonly sessionRoute: SessionActorRoute;
-  /**
-   * Which attempt of the accepted work this is, from 1. Only a later attempt
-   * can find its turn in the Session, so only a later attempt looks for it.
-   */
   readonly attempt: number;
   readonly output:
     | { readonly kind: "terminal" }
     | {
         readonly kind: "slack_stream";
-        /** The Slack user that the answer replies to. */
         readonly recipientUserId: string;
       };
 };
 
-/**
- * The Session of a participant of a two-session trigger. It also answers for
- * a turn that it ran before this delivery.
- */
 export type TwoSessionCaseSession = CaseWalkingSession &
   Pick<SessionActor, "inspectTurnStream" | "readCompletedTurn">;
 
@@ -258,29 +236,17 @@ type CaseParticipantInput = {
   readonly assignmentId: string;
   readonly role: AgentRole;
   readonly objective: string;
-  /** Names this participant's input when two participants share a role. */
   readonly inputKey?: string;
 };
 
-/**
- * A third assignment of a two-session Case. It starts after both
- * participants ended, and its context holds what both proposed. Its proposal
- * so follows from the two assignments.
- */
 type CombinedCaseParticipantInput = {
   readonly participant: CaseParticipantInput;
-  /**
-   * Assembled after the trigger is accepted, so that each participant's turn
-   * is bound to the trigger's label. A proposal with no label is not admitted
-   * to a later context.
-   */
   readonly prepareParticipantContexts: () => Promise<
     Result<
       readonly [ContextAssemblyResult, ContextAssemblyResult],
       { readonly code: string }
     >
   >;
-  /** Assembled after both proposals are accepted, so that it holds them. */
   readonly prepareContext: () => Promise<
     Result<ContextAssemblyResult, { readonly code: string }>
   >;
@@ -301,10 +267,6 @@ export type DirectCasePathInput = {
     { readonly kind: "connector" }
   >;
   readonly content: CaseContent;
-  /**
-   * What the trigger is about, in a few words from its own source. The Case
-   * stores it with the trigger and shows it under the trigger's label.
-   */
   readonly title?: string;
   readonly assignmentId: string;
   readonly purpose: string;
@@ -352,10 +314,6 @@ type DirectTwoSessionCasePathInput = {
     { readonly kind: "connector" }
   >;
   readonly content: CaseContent;
-  /**
-   * What the trigger is about, in a few words from its own source. The Case
-   * stores it with the trigger and shows it under the trigger's label.
-   */
   readonly title?: string;
   readonly purpose: string;
   readonly principal: EventPrincipal;
@@ -378,7 +336,6 @@ export type DirectTwoSessionCasePathResult =
         DirectCaseParticipant,
         DirectCaseParticipant,
       ];
-      /** Null when the command asked for no combined assignment. */
       readonly combined: DirectCaseParticipant | null;
       readonly finalCaseRevision: number;
     };
@@ -468,14 +425,7 @@ type AssignedCaseSessionInput = {
   readonly thinkingLevel?: EmbeddedHarnessThinkingLevel;
   readonly browserContext: PageBrowserContext;
   readonly surfaceContext: TurnPageState;
-  /**
-   * Derived from the admitted content by `caseContentAttachments`, never
-   * supplied alongside it. Keeping the derivation at the construction sites
-   * means no caller can hand the session a set of files the message does not
-   * contain.
-   */
   readonly attachments: readonly StoredMessageAttachment[];
-  /** Links carried by the admitted message, scoped for the link tool. */
   readonly links: readonly string[];
   readonly delivery:
     | { readonly kind: "none" }
@@ -504,11 +454,6 @@ export async function restoreFlowBinding(
 export type TransientEmailAssignmentInput = {
   readonly env: Env;
   readonly scope: OrganisationExecutionScope;
-  /**
-   * Whether the actor that prepares the assignment may still run: its own
-   * placement and execution barrier, such as a connector's, or the
-   * Organisation's placement.
-   */
   readonly isActive: () => Promise<boolean>;
   readonly evidenceDependency: import("@kiji-kinetics/contracts").CaseEvidenceDependency;
   readonly pinnedAgent: PinnedAgentProfile | null;
@@ -540,12 +485,6 @@ type TransientEmailAssignmentError =
       readonly code: "connector_placement_conflict";
     };
 
-/**
- * Prepares one transient email assignment: bounded budget, Case assignment,
- * session initialization under the pinned route, and the begun start record.
- * The caller runs the transient turn and settles the assignment with the
- * exact disposition; email content never appears in any of these records.
- */
 export async function prepareTransientEmailAssignment(
   input: TransientEmailAssignmentInput,
 ): Promise<
@@ -664,7 +603,6 @@ export async function prepareTransientEmailAssignment(
     kind: "missing",
   };
   if (existing !== undefined) {
-    // Reuse the accepted initialization; replay would change its request metadata.
     const previous =
       await input.session.inspectCaseSessionInitialization(initialization);
     if (!(await input.isActive())) return deferredTransientAssignment();
@@ -694,7 +632,6 @@ export async function prepareTransientEmailAssignment(
     if (!(await input.isActive())) return deferredTransientAssignment();
     return failure(begun.error.code);
   }
-  // The caller needs an issued start to settle its exact assignment during freeze.
   return {
     ok: true,
     value: { assignment: emailAssignment, startId, budget: budget.value },
@@ -816,15 +753,6 @@ function completedDirectCase(
   };
 }
 
-/**
- * A delivery of a trigger whose earlier delivery stopped after its
- * assignment and before its turn began (Refactor 15, refactor 9). When this
- * trigger's own assignment is the only active one and never began, this
- * delivery begins it and runs its turn. A begin by a live delivery comes
- * first, and this one then fails on the begin. Null for an assignment that
- * began: the command's recovery reads the Session's turn
- * (`processDirectCaseCommand`), and a turn that still runs keeps it.
- */
 async function resumeStoppedDirectAssignment(
   input: DirectCasePathInput,
   snapshot: CaseSnapshot,
@@ -862,8 +790,6 @@ export async function runDirectTwoSessionCasePath(
       if (!current.ok) return failure(current.error.code);
       snapshot = current.value;
     }
-    // An earlier delivery of this trigger ended after both participants and
-    // before the combined assignment began. This delivery runs it.
     if (
       input.combined !== undefined &&
       combinedAssignmentOwed(snapshot, input, input.combined)
@@ -947,16 +873,6 @@ export async function runDirectTwoSessionCasePath(
   };
 }
 
-/**
- * A delivery of a two-session trigger whose earlier delivery stopped while a
- * turn ran (Plan 42J). The Session's own recovery finishes such a turn under
- * a new attempt, and nothing else gives its answer to the Case. This delivery
- * reads each completed turn of its own running assignments and finishes the
- * assignment with it: the proposal, the delivery and the settlement. False:
- * an assignment stays active, because its turn still runs or failed, it
- * never began, or it belongs to another trigger. The Case's alarm ends an
- * assignment that nothing moves.
- */
 async function finishStoppedTwoSessionTurns(
   input: DirectTwoSessionCasePathInput,
   snapshot: CaseSnapshot,
@@ -1023,7 +939,6 @@ async function finishStoppedTwoSessionTurns(
   return { ok: true, value: finished };
 }
 
-/** Names a participant's one input of a two-session trigger. */
 function participantInputId(
   input: Pick<DirectTwoSessionCasePathInput, "triggerId">,
   participant: Pick<CaseParticipantInput, "inputKey" | "role">,
@@ -1031,10 +946,6 @@ function participantInputId(
   return `${input.triggerId}_${participant.inputKey ?? participant.role}`;
 }
 
-/**
- * Whether both participants completed and the combined assignment never
- * began. A participant that failed leaves nothing to combine.
- */
 function combinedAssignmentOwed(
   snapshot: CaseSnapshot,
   input: DirectTwoSessionCasePathInput,
@@ -1057,10 +968,6 @@ function combinedAssignmentOwed(
   return true;
 }
 
-/**
- * Runs the combined assignment. It is built from the Case as it stands after
- * both participants ended, so its context names what each of them proposed.
- */
 async function runCombinedCaseSession(
   input: DirectTwoSessionCasePathInput,
   combined: CombinedCaseParticipantInput,
@@ -1262,9 +1169,6 @@ export async function runOngoingCaseTurn(
     ],
     requestedEffects: [],
   };
-  // The answer is complete, so the delivery reads its live authority now. The
-  // read shares the wait of the Case's acceptance. The sink decision still
-  // follows both, and the post still follows the Connector's fence.
   const deliveryStartedAt = Date.now();
   const deliveryAuthority = currentDeliveryAuthority(input);
   void deliveryAuthority.then(
@@ -1374,14 +1278,6 @@ export async function admitOngoingCaseTurn(
   };
 }
 
-/**
- * Start the turn in the Session with one call and stream its output.
- *
- * The Session takes its own next runtime generation, prepares the turn's
- * flow binding and decides the stream sink from that binding and its live
- * authority, all before it commits the start. The Connector decides the
- * sink again for the final output, after the turn.
- */
 async function runOngoingSessionTurn(
   input: OngoingCaseTurnInput,
   assignment: CaseAssignment,
@@ -1543,12 +1439,6 @@ async function runOngoingSessionTurn(
     : failure(binding.error.code);
 }
 
-/**
- * Look for the turn of a later attempt in the Session. An earlier attempt
- * can have started it. A turn that the Session holds is streamed again and
- * not started a second time. The Connector decides the stream sink here
- * itself, from the turn's flow binding and the live delivery authority.
- */
 async function recoverOngoingSessionTurn(input: OngoingCaseTurnInput): Promise<
   Result<
     | { readonly kind: "missing" }
@@ -1566,7 +1456,6 @@ async function recoverOngoingSessionTurn(input: OngoingCaseTurnInput): Promise<
   const streamInput = ongoingCaseStreamInput(input);
   if (!streamInput.ok) return streamInput;
   const turnId = slackCaseTurnId(input.ingress.ingressId);
-  // The Connector's stream is prepared only when the Session holds the turn.
   const inspectionStartedAt = Date.now();
   const inspected = await input.session.inspectTurnStream({
     organisationId: input.organisationId,
@@ -1601,8 +1490,6 @@ async function recoverOngoingSessionTurn(input: OngoingCaseTurnInput): Promise<
     "recovery_authorization",
     authorizationStartedAt,
   );
-  // An answer that waits for a person still finishes its turn. The stream
-  // releases nothing, and the delivery holds the answer.
   if (!allowed.ok && !sinkRefusalAsksPerson(allowed.error.code)) return allowed;
   const recovered = await input.connector.streamCaseTurn(
     streamInput.value,
@@ -1619,16 +1506,8 @@ async function recoverOngoingSessionTurn(input: OngoingCaseTurnInput): Promise<
   };
 }
 
-/**
- * A step beside the authority read failed. That failure is reported, and the
- * authority read is not used.
- */
 function ignoreUnusedDeliveryAuthority(): void {}
 
-/**
- * The waits of an answer between the Session's completion and the Slack
- * post. Each record gives the time since the first of them started.
- */
 function traceCaseAnswerDelivery(
   input: Pick<
     OngoingCaseTurnInput,
@@ -1732,23 +1611,12 @@ function ongoingCaseStreamInput(
   };
 }
 
-/**
- * The check that lets each part of a streamed answer reach the thread: the
- * turn's current binding against the thread, with live delivery authority.
- * A denial is final. A failed authority read only delays the part; the final
- * delivery decides again.
- */
 function caseStreamRelease(
   input: OngoingCaseTurnInput,
 ): ConnectorCaseStreamRelease {
   return releaseCaseStream.bind(null, input);
 }
 
-/**
- * The release check of a streamed part. Every refusal of the conversation
- * sink denies, as a changed authority partition does; an authority that
- * cannot be read now leaves the part unreleased.
- */
 async function releaseCaseStream(
   input: OngoingCaseTurnInput,
   serialized: SerializedFlowBinding,
@@ -1770,10 +1638,6 @@ async function releaseCaseStream(
   return decision.ok ? "allow" : "deny";
 }
 
-/**
- * The failure of a turn. A turn that a limit stopped settles its assignment
- * first, because no retry can end it. The next message can start a new turn.
- */
 async function failOngoingTurn(
   input: OngoingCaseTurnInput,
   assignment: CaseAssignment,
@@ -1838,17 +1702,13 @@ async function settleOngoingSessionFailure(
     : failure(`case_assignment_settle:${settled.error.code}`);
 }
 
-function ignoreCompletedPromiseFailure(): void {
-  // The stream terminal outcome owns this turn after an early return.
-}
+function ignoreCompletedPromiseFailure(): void {}
 
 async function resumePendingCaseDelivery(
   input: CaseWalkingPathInput,
 ): Promise<Result<OngoingCaseTurnResult, CaseWalkingPathError>> {
   const snapshot = await input.caseActor.inspect();
   if (!snapshot.ok) return failure(snapshot.error.code);
-  // Earlier answers of the Case can wait for a person, so this turn resumes
-  // only its own output.
   const proposalId = `proposal_${input.ingress.ingressId}`;
   const pending = pendingCaseOutputs(snapshot.value).filter(
     (lifecycle) =>
@@ -1872,10 +1732,6 @@ async function resumePendingCaseDelivery(
     : { ok: true, value: delivered.value };
 }
 
-/**
- * Whether the admitted Case holds this assignment already. A turn's agent
- * profile reads it from the same snapshot that the turn itself runs on.
- */
 export function admittedCaseHoldsAssignment(
   admitted: AdmittedCaseTurn,
   assignmentId: string,
@@ -1996,10 +1852,6 @@ function hasActiveCaseAssignment(snapshot: CaseSnapshot): boolean {
   return false;
 }
 
-/**
- * Hold an output that the level rule stopped, and ask a person (Plan 27C). A
- * refusal that a person cannot answer stays the failure that it was.
- */
 async function holdRefusedOutput(
   input: Pick<CaseWalkingPathInput, "env" | "turnAuthority"> &
     Readonly<{
@@ -2043,10 +1895,6 @@ export async function deliverAndSettleCaseOutput(
     >;
   },
   output: CaseOutput,
-  /**
-   * The live authority read of this delivery, when the caller started it
-   * beside the acceptance of this output. Null reads it here.
-   */
   startedAuthority: ReturnType<typeof currentDeliveryAuthority> | null = null,
 ): Promise<
   Result<
@@ -2286,8 +2134,6 @@ async function resumeDirectCaseDelivery(
       return failure(`connector_delivery_retry:${delivered.value.retryAt}`);
     }
     if (delivered.value.kind === "rejected") {
-      // The provider refused it for good: the output ends, so the next
-      // trigger does not fail on it again.
       await input.caseActor.rejectOutput({
         outputId: output.output.outputId,
         reason: delivered.value.reason,
@@ -2689,7 +2535,6 @@ function boundedSessionBudget(
   };
 }
 
-/** A new Session on the current route of the policy, which must have an adapter. */
 function initializedSession(
   input: AssignedCaseSessionInput,
   assignment: CaseAssignment,
@@ -2762,10 +2607,6 @@ function failure(code: string): Result<never, CaseWalkingPathError> {
   return { ok: false, error: { kind: "operational", code } };
 }
 
-/**
- * A message in a thread whose Session already ran out of its budget. It gets
- * the same budget notice as the request that ran out, not a retry.
- */
 function earlierBudgetStop(
   assignment: CaseAssignment,
   disposition: Readonly<{
@@ -2818,8 +2659,6 @@ function sessionTurnFailure(
         budget,
       },
     };
-  // The Session refused the stream sink before the turn began. The refusal
-  // keeps the code that the Connector gives for the same decision.
   if (error.code === "canonical_text_turn_sink_refused")
     return failure(error.refusal);
   return error.code === "embedded_harness_history_failed"

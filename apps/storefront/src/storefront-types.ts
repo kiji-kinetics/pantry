@@ -81,11 +81,8 @@ export type CafeInterfaceCopy = Readonly<{
   introduction: string;
   pickupOpen: string;
   pickupDetail: string;
-  /** The shop's hours today (Plan 102): `{opens}` and `{closes}`. */
   openToday: string;
-  /** The shop is closed now and opens `{day}` at `{time}`. */
   closedUntil: string;
-  /** The shop is closed now, with no opening in the next 60 days. */
   closedNow: string;
   openingToday: string;
   openingTomorrow: string;
@@ -152,7 +149,6 @@ export type CafeInterfaceCopy = Readonly<{
   todayAt: string;
   footerPickup: string;
   footerTrust: string;
-  /** The order page's footer: a listing holds no allergens. */
   footerPrices: string;
   viewOrder: string;
   emailLabel: string;
@@ -162,15 +158,12 @@ export type CafeInterfaceCopy = Readonly<{
 }>;
 
 export type CafeProductConfiguration = Readonly<{
-  /** The basket key: a demo product's id, or a shop's own menu entry id. */
   menuEntryId: string;
   category: "drink" | "bake";
   flavor: CafeFlavorId | "patisserie" | "menu";
   imageUrl: string | undefined;
   imageAlt: string;
-  /** A shop's own item states no preparation. */
   preparation: "made_to_order" | "baked_today" | "unstated";
-  /** A shop's own item: the copy of its published listing. */
   copy?: CafeProductCopy;
 }>;
 
@@ -180,23 +173,12 @@ export type CafeProductCopy = Readonly<{
   allergens: string;
 }>;
 
-/**
- * A café storefront. The Nuki Café demo is the showcase, with its own name
- * and menu art. A QR order page (`menu.<domain>/<shop name>/`, or
- * `/shops/<merchantId>`) shows the shop's published menu under the name
- * that its checkout profile presents.
- */
 export type CafeConfiguration = Readonly<{
   kind: "cafe";
   merchantId: string;
   storefrontId: string;
   name: string;
   showcase: boolean;
-  /**
-   * The Nuki Café demo has its own menu art; the pâtisserie site at
-   * shop.kiji.sh has its own menu and look; any other shop shows its
-   * published menu as it is.
-   */
   presentation: "nuki" | "patisserie" | "menu";
 }>;
 
@@ -249,12 +231,7 @@ export type StoredCheckoutRecovery = Readonly<{
 export type QuotedCheckout =
   CommerceBuyerQuotedCheckoutV1 | CommerceBuyerQuotedShippingCheckoutV1;
 
-/** How the payment step takes the payment. */
 export type PaymentCollection =
-  /**
-   * `squareCard`: the page offers the card, which Square takes. `closed`: the
-   * checkout cannot be paid any more, and the frame says why.
-   */
   | Readonly<{ kind: "frame"; squareCard: boolean; closed?: true }>
   | Readonly<{ kind: "square"; configuration: SquareConfiguration }>;
 
@@ -282,13 +259,11 @@ export type BuyerContextRecovery =
       quote: CommerceBuyerQuotedShippingCheckoutV1;
       collection: PaymentCollection;
     }>
-  /** Square's card fields were open, and no card was sent. */
   | Readonly<{
       kind: "recovered_square_card";
       context: BuyerContext;
       quote: QuotedCheckout;
     }>
-  /** The order was placed while the page was closed. */
   | Readonly<{ kind: "recovered_order"; checkoutId: string; token: string }>
   | Readonly<{
       kind: "recovered_declined";
@@ -321,14 +296,8 @@ export type BuyerContactDraft = Readonly<{
   phone: string;
 }>;
 
-/**
- * A gift as the buyer writes it (Plan 190 phase 2): the text as typed, which
- * the engine's rule (`normalizeOrderGift`) checks before a step.
- */
 export type GiftDraft = Readonly<{
-  /** The text of the card; empty: no card. */
   message: string;
-  /** Null: no noshi. An empty name: none below the bow. */
   noshi: Readonly<{ omotegaki: NoshiOmotegaki; name: string }> | null;
 }>;
 
@@ -336,9 +305,7 @@ export type CafeBasket = Readonly<{
   kind: "cafe";
   buyerContact: BuyerContactDraft;
   items: readonly CafeBasketItem[];
-  /** The discount code that the buyer applied. */
   discountCode?: string | undefined;
-  /** The gift that the buyer asks for; undefined: the order is no gift. */
   gift?: GiftDraft | undefined;
 }>;
 
@@ -358,11 +325,8 @@ export type ShippingBasket = Readonly<{
   items: readonly ShippingBasketItem[];
   shippingServiceCode: string | undefined;
   address: ShippingAddressDraft;
-  /** The delivery date that the buyer chose; undefined: as soon as possible. */
   delivery?: DeliveryChoice | undefined;
-  /** The discount code that the buyer applied. */
   discountCode?: string | undefined;
-  /** The gift that the buyer asks for; undefined: the order is no gift. */
   gift?: GiftDraft | undefined;
 }>;
 

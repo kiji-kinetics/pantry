@@ -1,11 +1,5 @@
 import "./agent-surface-label.css";
 
-/**
- * The agent's label on the element that its command acted on (Plan 87
- * phase 4). A page marks its elements with `data-surface-target`; the label
- * follows the element for 5 seconds, as a room holds an agent's label after
- * an edit (`AGENT_ACTIVITY_HOLD_MS`).
- */
 const AGENT_LABEL_HOLD_MS = 5_000;
 
 type ShownLabel = {

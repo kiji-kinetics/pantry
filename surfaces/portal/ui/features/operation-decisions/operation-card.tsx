@@ -1,8 +1,3 @@
-/**
- * The card of an operation that waits for a person (FND-12). It shows each
- * value before and after the change, and it answers for exactly those values.
- * The chat shows it where the agent asked, and Today shows the ones that wait.
- */
 import {
   factTexts,
   HIGHEST_SPOKEN_LEVEL,
@@ -80,7 +75,6 @@ export function OperationCard(
   props: Readonly<{
     organisationId: string;
     card: OperationDecisionView;
-    /** Reads the cards again after an answer. */
     onAnswered: () => Promise<void>;
   }>,
 ): React.ReactNode {
@@ -94,7 +88,6 @@ export function OperationCard(
   const waiting = card.state === "waiting";
   const answers = waiting && card.mayDecide && card.level < 4;
 
-  /** Returns the end for a spoken phrase: the person may not see the card. */
   async function answer(
     decision: "allow" | "refuse",
     spoken: boolean,
@@ -123,7 +116,6 @@ export function OperationCard(
     setProblem(failure);
     await props.onAnswered().catch(() => undefined);
     setBusy(false);
-    // A phrase is English, and so is the sentence after it.
     return failure ?? (words === null ? null : { said: words.en });
   }
 

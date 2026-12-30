@@ -2,7 +2,6 @@ import React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** The words of the Simulator's edit history (Plan 101). */
 export const HISTORY_WORDS = defineMessages({
   en: {
     initialLayout: "Initial shift layout",
@@ -62,10 +61,6 @@ export const HISTORY_WORDS = defineMessages({
   },
 });
 
-/**
- * An entry of a module store (the floor plan, the vitrine demand). The store
- * lives as long as the page module, so its entry may hold functions.
- */
 export type SimulatorHistoryEntry = Readonly<{
   label: string;
   coalesceKey?: string;
@@ -74,7 +69,6 @@ export type SimulatorHistoryEntry = Readonly<{
   redo: () => void;
 }>;
 
-/** An entry of a page: data that the attached page applies. */
 export type PageHistoryEntry<Page> = Readonly<{
   label: string;
   coalesceKey?: string;
@@ -127,7 +121,6 @@ type StoredHistoryItem<Page> = {
   step: HistoryStep<Page>;
 };
 
-/** Owns bounded undo/redo history, coalescing, timeline snapshots and layout reset coordination. */
 export class SimulatorHistoryStore<Page = never> {
   private readonly hooks: SimulatorHistoryStoreHooks;
   private undoStack: StoredHistoryItem<Page>[] = [];
@@ -248,16 +241,11 @@ export class SimulatorHistoryStore<Page = never> {
     this.push(entry, { kind: "store", undo: entry.undo, redo: entry.redo });
   };
 
-  /** Records a page entry, while a page is attached. */
   readonly recordPage = (entry: PageHistoryEntry<Page>): void => {
     if (this.page === null) return;
     this.push(entry, { kind: "page", undo: entry.undo, redo: entry.redo });
   };
 
-  /**
-   * Attaches the page that applies page entries. The returned function
-   * detaches it, and the page's entries leave the history.
-   */
   readonly attachPage = (apply: (action: Page) => void): (() => void) => {
     this.page = apply;
     return this.detachPage.bind(this, apply);
@@ -435,10 +423,6 @@ export class SimulatorHistoryStore<Page = never> {
     this.refresh();
   };
 
-  /**
-   * Drops each entry and shows no feedback. The data that the entries
-   * change is gone: the page shows another Organisation.
-   */
   readonly forget = (): void => {
     if (
       this.undoStack.length === 0 &&
@@ -484,7 +468,6 @@ function isStoreItem<Page>(item: StoredHistoryItem<Page>): boolean {
   return item.step.kind === "store";
 }
 
-/** The older entry's undo with the newer entry's redo. */
 function withRedo<Page>(
   older: HistoryStep<Page>,
   newer: HistoryStep<Page>,

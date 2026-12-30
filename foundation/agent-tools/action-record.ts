@@ -8,32 +8,17 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { AnyRegisteredTool } from "./define-tool";
 import { ToolRequestError } from "./errors";
 
-/**
- * The record of the agent's own actions (FND-09). Each tool call that is not
- * a read gets one line: the tool, a status and the id that a later read
- * needs. A line holds no argument, no result text and no name of a record,
- * because each of those is content of the turn.
- */
-
-/** One call that is not a read, as the executor names it to the recorder. */
 type AgentActionCall = Readonly<{
   callId: string;
   tool: string;
   effect: ActivityEffect;
-  /** The Code Mode execution of a call that a script made. */
   executionId: string | null;
 }>;
 
-/**
- * Records that a call starts, before its handler runs. It returns the
- * function that records the outcome. The host of a turn gives it; a host
- * with no record gives none.
- */
 export type AgentActionRecorder = (
   call: AgentActionCall,
 ) => Promise<(outcome: ActivityOutcome) => Promise<void>>;
 
-/** One call of a turn or of a script, in the words of the record. */
 export type ToolCallSummary = Readonly<{
   tool: string;
   status: ActivityStatus;
@@ -42,11 +27,6 @@ export type ToolCallSummary = Readonly<{
 
 const MAX_REFERENCE_ID = 600;
 
-/**
- * The fields of a tool value that name what a later read needs, in the order
- * of their use: the ledger nonce of a commerce proposal comes before its
- * Case proposal id, because the ledger holds the state.
- */
 const REFERENCE_FIELDS: readonly (readonly [
   string,
   ActivityReference["kind"],
@@ -59,13 +39,11 @@ const REFERENCE_FIELDS: readonly (readonly [
   ["receiptId", "receipt"],
 ];
 
-/** A value whose kind says that the tool did not do what it was asked. */
 const NOT_DONE_KIND = /_not_[a-z_]+$/u;
 
 export function actionEffect(
   tool: Pick<AnyRegisteredTool, "effect"> | undefined,
 ): ActivityEffect | null {
-  // The gate of an operation writes its own line (FND-12).
   return tool === undefined ||
     tool.effect === "read" ||
     tool.effect === "operation"
@@ -73,7 +51,6 @@ export function actionEffect(
     : tool.effect;
 }
 
-/** The outcome of a call whose handler returned `value`. */
 export function actionOutcomeOfValue(
   tool: Pick<
     AnyRegisteredTool,
@@ -105,7 +82,6 @@ export function actionOutcomeOfValue(
   }
 }
 
-/** The value of an operation's tool names its end and its decision. */
 function operationToolOutcome(value: unknown): ActivityOutcome {
   const kind = isRecord(value) ? value.kind : null;
   if (kind === "operation_staged" && isRecord(value))
@@ -115,16 +91,10 @@ function operationToolOutcome(value: unknown): ActivityOutcome {
     };
   return {
     status: kind === "operation_done" ? "done" : "unknown",
-    // `activity_read` finds the line by this id.
     reference: isRecord(value) ? reference("receipt", value.activityId) : null,
   };
 }
 
-/**
- * The outcome of a call that threw. A refusal in words for the agent changed
- * nothing, and so did a call that failed before its change step. Any other
- * error says nothing about the change.
- */
 export function actionOutcomeOfError(
   error: unknown,
   changeStep: boolean,
@@ -143,9 +113,7 @@ function actionReference(
   if (tool.effect === "receipt" || tool.effect === "surface") {
     try {
       return reference("receipt", tool.readReceipt(value));
-    } catch {
-      // The value names no receipt; a field below can still name a record.
-    }
+    } catch {}
   }
   if (!isRecord(value)) return null;
   for (const [field, kind] of REFERENCE_FIELDS) {

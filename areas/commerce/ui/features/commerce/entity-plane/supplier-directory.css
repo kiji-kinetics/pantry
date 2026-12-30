@@ -1,5 +1,3 @@
-/* A supplier's open requests on its record page: one framed list, a row for
-   each request with its lane as a tag. */
 .supplier-request-rows {
   margin: 0;
   padding: 0;
@@ -33,8 +31,6 @@
   font-size: 13px;
 }
 
-/* A supplier's T-number for an admin: the number and Edit on one line, or the
-   field with Save and Cancel, then the hint and a refusal under them. */
 .supplier-invoice-registration {
   display: inline-flex;
   flex-wrap: wrap;

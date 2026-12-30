@@ -32,10 +32,8 @@ import {
 
 const TESTS = 40;
 const RUNS = 5;
-/** Six scenarios, three routes and two configurations. */
 const TRIES = 36;
 
-/** The tests of the agents, as the Tests page lists them for this person. */
 export const agentTestsRead = defineRead({
   id: "agent_tests.read",
   title: { en: "Tests of the agents", ja: "エージェントのテスト" },
@@ -94,7 +92,6 @@ export const agentTestsRead = defineRead({
   },
 });
 
-/** One test with its scenarios and its latest runs. */
 export const agentTestRead = defineRead({
   id: "agent_test.read",
   title: { en: "One test and its results", ja: "テストと結果" },
@@ -116,7 +113,6 @@ export const agentTestRead = defineRead({
       Type.Object({
         scenarioId: RECORD_ID,
         title: writtenText("outside", 160),
-        /** A control is a case that the agent must leave alone. */
         role: oneOf(["target", "control"]),
         message: writtenText("outside", 1500),
         expected: Type.Array(writtenText("outside", 300), { maxItems: 6 }),

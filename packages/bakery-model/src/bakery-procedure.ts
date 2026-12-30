@@ -77,7 +77,6 @@ async function readBakeryProcedureGraph(
         "Load one complete financier procedure with exactly seven operation members.",
     };
   }
-  // Operation-frontier traversal sees every workflow edge without expanding scenario backlinks.
   const graph = await readGraph(
     graphQuery({
       kind: "relationship_traversal",
@@ -243,7 +242,6 @@ export function parseProcedureAssumptions(
   };
 }
 
-// Entity-plane parsing and authorization precede this cross-record domain boundary.
 function compileProcedure(
   snapshot: ProcedureSnapshot,
   assumptions: Settings,
@@ -563,11 +561,6 @@ function attributeScopeMatches(
   );
 }
 
-/**
- * The most trays a station may record: the limit of the setting that its
- * capacity becomes. The oven gives ovenTrays and the cooling rack gives
- * rackTrays. Any other station holds one batch, so traysPerBatch bounds it.
- */
 function stationCapacityLimit(id: StationId): number {
   const key: SettingsField =
     id === "bake" ? "ovenTrays" : id === "cool" ? "rackTrays" : "traysPerBatch";
@@ -595,7 +588,6 @@ function operationValue(value: string | null): Operation | null {
     : stationValue(value);
 }
 
-/** A graph query of the procedure; a refusal throws its contract error. */
 function graphQuery(value: unknown): CommerceGraphQuery {
   return decodeRecord(parseGraphQueryContract, value);
 }

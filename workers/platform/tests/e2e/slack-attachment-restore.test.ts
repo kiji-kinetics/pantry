@@ -18,17 +18,6 @@ const PDF_BYTES = new TextEncoder().encode(
   "%PDF-1.7\n1 0 obj\n<< /Length 40 >>\nstream\nBT (Quote for 200 units) Tj ET\nendstream\nendobj\n%%EOF\n",
 );
 
-// Eviction leaves activation state that a following fixture install conflicts
-// with, so this journey owns its file rather than sharing one.
-
-/**
- * Restore must reproduce the exact canonical message.
- *
- * The three actors are evicted after the attachment is admitted, so the
- * follow-up turn runs against rehydrated state. The attachment's identity,
- * digest, and class have to survive that round trip; a message that came back
- * as prose about a file would pass a weaker assertion.
- */
 it("preserves the exact canonical message across actor eviction", async () => {
   const fixture = await installSlackActorFixture();
   const model = modelSimulator();
@@ -82,19 +71,16 @@ it("preserves the exact canonical message across actor eviction", async () => {
     })
     .sort();
 
-  // Evict every actor in the chain, so nothing answers from memory.
   await evictAllSlackActors(fixture.connectorId);
 
   const after = await inspectSlackActors(fixture.connectorId);
 
-  // The session came back as itself, not as a fresh lineage.
   expect(after.sessionId).toBe(before.sessionId);
   expect(after.connector).toMatchObject({
     ok: true,
     value: { ingressCount: 1, deliveryCount: 1 },
   });
 
-  // The bytes are still exactly where the canonical message says they are.
   const storedAfter = await env.ARCHIVE.list({ prefix: "attachments/" });
   expect(
     storedAfter.objects
@@ -104,7 +90,6 @@ it("preserves the exact canonical message across actor eviction", async () => {
       .sort(),
   ).toEqual(keysBefore);
 
-  // A follow-up turn runs against rehydrated history and still sees the file.
   await exports.default.fetch(
     await signedSlackRequest(
       slackEnvelope({
@@ -129,12 +114,9 @@ it("preserves the exact canonical message across actor eviction", async () => {
   const restoredPrompt = JSON.stringify(model.requests[1]);
   expect(restoredPrompt).toContain("quote.pdf");
   expect(restoredPrompt).toContain("class=document");
-  // The follow-up answer reaches the thread. The turn then ends inside the
-  // test, and not while the test environment closes.
   await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(2);
 });
 
-/** Evicts the connector, case, and session so the next read must rehydrate. */
 async function evictAllSlackActors(connectorId: string): Promise<void> {
   const rows = await fixtureDatabase()
     .prepare(
@@ -171,9 +153,6 @@ async function evictAllSlackActors(connectorId: string): Promise<void> {
 
     try {
       await evictDurableObject(namespace.getByName(row.physicalObjectName));
-    } catch {
-      // Already idle. That is the state this is trying to reach, so an object
-      // that got there on its own is not a failure.
-    }
+    } catch {}
   }
 }

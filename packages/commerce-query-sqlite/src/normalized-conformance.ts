@@ -1,21 +1,12 @@
-// A conformance corpus for stores that execute Lexicon commerce query plans
-// over the normalized relations: Commerce's merchant relations and Pantry's
-// commerce projection both run every case and must return the expected ids.
-// The two suites share this module so the corpus cannot drift (Plan 76
-// phase 1 split the former single parity test along the runtime boundary).
-
 type NormalizedConformanceRow = Readonly<{
   entityType: "order" | "shipment" | "production_batch";
   entityId: string;
   displayName: string;
-  /** Milliseconds since the epoch. */
   updatedAt: number;
 }>;
 
-/** Four orders, three shipments and two production batches. */
 export const NORMALIZED_CONFORMANCE_ROWS: readonly NormalizedConformanceRow[] = [
   { entityType: "order", entityId: "order_tie_a", displayName: "Café", updatedAt: 100 },
-  // The same name in the decomposed form (e + U+0301) ties after folding.
   { entityType: "order", entityId: "order_tie_b", displayName: "Cafe\u0301", updatedAt: 100 },
   { entityType: "order", entityId: "order_export", displayName: "Straße", updatedAt: 90 },
   { entityType: "order", entityId: "order_missing_attribute", displayName: "STRASSE", updatedAt: 80 },
@@ -36,17 +27,14 @@ export const NORMALIZED_CONFORMANCE_ROWS: readonly NormalizedConformanceRow[] = 
   },
 ];
 
-/** order_shipment relationships, source order to target shipment. */
 export const NORMALIZED_CONFORMANCE_EDGES: readonly (readonly [string, string])[] = [
   ["order_export", "shipment_export"],
   ["order_tie_b", "shipment_two"],
   ["order_tie_a", "shipment_three"],
 ];
 
-/** Orders whose `lifecycle` attribute is "open"; order_missing_attribute has none. */
 export const NORMALIZED_CONFORMANCE_LIFECYCLE_IDS: readonly string[] = ["order_tie_a", "order_tie_b", "order_export"];
 
-/** The order page in the default order: newest first, then UTF-8 id order. */
 const NORMALIZED_CONFORMANCE_ORDER_PAGE_IDS: readonly string[] = [
   "order_tie_a",
   "order_tie_b",
@@ -56,14 +44,9 @@ const NORMALIZED_CONFORMANCE_ORDER_PAGE_IDS: readonly string[] = [
 
 type NormalizedConformanceCase = Readonly<{
   name: string;
-  /** A raw CommerceGraphQuery; each suite parses it with its own contracts. */
   query: Readonly<Record<string, unknown>>;
   sortableAttributeIds: readonly string[];
   filterableAttributeIds: readonly string[];
-  /**
-   * The expected order ids, or the expected count. A bounded case compares
-   * the first `ids.length` rows; a store may fetch one more row to look ahead.
-   */
   expected:
     | Readonly<{ kind: "ids"; ids: readonly string[]; bounded?: true }>
     | Readonly<{ kind: "count"; value: number }>;
@@ -200,7 +183,6 @@ export const NORMALIZED_CONFORMANCE_CASES: readonly NormalizedConformanceCase[] 
   },
 ];
 
-/** The planner input for one case; each suite calls its own Lexicon planner. */
 export function normalizedConformancePlanInput(
   query: unknown,
   scope: Readonly<{ organisationId: string; merchantId: string }>,

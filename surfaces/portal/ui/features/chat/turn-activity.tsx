@@ -75,7 +75,6 @@ function turnText(): (typeof TURN_MESSAGES)["en"] {
   return TURN_MESSAGES[portalLanguage()];
 }
 
-/** A duration in the Portal's language, such as "6s" or "1m 4s". */
 export function formatWorkDuration(seconds: number): string {
   const text = turnText();
   if (seconds < 60) return text.seconds(seconds);
@@ -88,34 +87,23 @@ type ReceiptEvent = Variant<ChatTimelineView, "receipt">;
 
 type TurnItem =
   | Readonly<{ kind: "note"; eventId: string; progress: boolean; text: string }>
-  /** A source that the turn read, such as "Read Commerce context." */
   | Readonly<{ kind: "read"; eventId: string; text: string }>
   | Readonly<{ kind: "tools"; destination: string; events: ToolEvent[] }>
   | Readonly<{ kind: "approval"; event: ApprovalEvent }>
   | Readonly<{ kind: "receipt"; event: ReceiptEvent }>;
 
-/** The work of one turn: the items that its one line above the answer holds. */
 export type TurnActivity = Readonly<{
   requestId: string;
-  /** The line takes the place of the turn's first folded event. */
   firstEventId: string;
   items: readonly TurnItem[];
-  /** The time that the turn worked; a wait for a retry does not count. */
   workedMs: number;
 }>;
 
 export type ChatTurns = Readonly<{
   turns: ReadonlyMap<string, TurnActivity>;
-  /** The events that the lines hold; the timeline does not show them again. */
   folded: ReadonlySet<string>;
 }>;
 
-/**
- * Folds the work of each turn into one line: progress notes, the sources that
- * it read, tool steps, decided approvals and recorded receipts. A source
- * that the turn read several times shows one time. An approval that still waits and a
- * receipt with a failed or unknown outcome stay in the timeline, in view.
- */
 export function collectChatTurns(
   events: readonly ChatTimelineView[],
 ): ChatTurns {
@@ -170,7 +158,6 @@ export function collectChatTurns(
   return { turns, folded };
 }
 
-/** The work time of one turn: the stretches before a retry, and the open one. */
 type WorkStretch = {
   before: number;
   start: number;
@@ -178,11 +165,6 @@ type WorkStretch = {
   over: boolean;
 };
 
-/**
- * Adds an event to the work time of its turn. A run that failed or that a
- * person stopped ends a stretch; the first event after a retry starts the
- * next one, so the wait between them does not count.
- */
 function countWork(
   stretches: Map<string, WorkStretch>,
   event: ChatTimelineView,
@@ -218,11 +200,6 @@ function sameRead(item: TurnItem, other: TurnItem): boolean {
   );
 }
 
-/**
- * The item that an event adds to its turn's line; null for an event that the
- * line replaces with a later one; undefined for an event that stays in the
- * timeline.
- */
 function turnItem(
   event: ChatTimelineView,
   settledTools: ReadonlySet<string>,
@@ -269,7 +246,6 @@ function toolKey(event: ToolEvent): string {
   return JSON.stringify([event.requestId, event.tool.toolCallId]);
 }
 
-/** Where the line's "Run details" link reads the chat's Case. */
 export type RunDetails = Readonly<{
   organisationId: string;
   conversationId: ConversationId;
@@ -292,7 +268,6 @@ export function ChatTurnActivity(props: {
       item.kind === "tools" ? count + toolCalls(item).length : count,
     0,
   );
-  // A turn takes at least a second; a faster one still reads "1s".
   const seconds = Math.max(1, Math.round(turn.workedMs / 1000));
   return (
     <Trace className="chat-turn-activity">
@@ -414,19 +389,12 @@ function renderItem(
   }
 }
 
-/** The latest event of each tool call of an item, in the order of the calls. */
 function toolCalls(item: Variant<TurnItem, "tools">): ToolEvent[] {
   const calls = new Map<string, ToolEvent>();
   for (const event of item.events) calls.set(event.tool.toolCallId, event);
   return [...calls.values()];
 }
 
-/**
- * One step for each tool call. The server words the action, the object, the
- * destination and the summary in English; `CHAT_TOOL_TEXTS` gives the words of
- * the person's language, and leaves a name or an id as it is. A summary can
- * also be a note of the chat, such as the result of a documentation read.
- */
 function toolSteps(
   item: Variant<TurnItem, "tools">,
   work: ChatWork,
@@ -472,14 +440,8 @@ function toolStepState(
   }
 }
 
-/** The Case of each chat that a link has read; a chat keeps its Case. */
 const chatCases = new Map<ConversationId, string>();
 
-/**
- * Opens the chat's Case in Agents › Activity, where its run record shows each
- * tool input and output. It reads the Case when the line opens; a person who
- * may not read the chat's work sees no link.
- */
 class ChatRunDetailsLink extends React.Component<
   RunDetails,
   { readonly caseId: string | null }
@@ -503,9 +465,7 @@ class ChatRunDetailsLink extends React.Component<
       );
       chatCases.set(this.props.conversationId, caseId);
       if (this.mounted) this.setState({ caseId });
-    } catch {
-      // No link: the person may not read this chat's work, or it has none.
-    }
+    } catch {}
   }
   render(): React.ReactNode {
     if (this.state.caseId === null) return null;

@@ -9,7 +9,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 
 export type { CommerceMerchantBinding };
 
-/** The merchant of the Organisation in Commerce, in the environment that it runs in. */
 export async function readMerchantBinding(
   db: OrganisationDatabase,
   organisationId: OrganisationId,

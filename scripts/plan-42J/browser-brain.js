@@ -1,15 +1,4 @@
 async (page) => {
-  // The Memory loop in a browser, against a local Worker with its own D1.
-  //
-  // A supplier writes. The agent drafts a reply. The owner corrects it through
-  // the reply review route. The agent proposes a memory from that correction.
-  // The owner reviews it on the Brain page and accepts it. The supplier writes
-  // again and the next reply uses the accepted revision. A second
-  // administrator, who holds no grant on that mailbox, sees the same records:
-  // Plan 27C makes agent mailboxes, Memory, Cases and Projects internal, so
-  // every member of the Organisation reads them.
-  //
-  // Setup: POST /test/setup. Gmail and the model provider are simulated.
   const WORKER = "http://127.0.0.1:8842";
   const PORTAL = "http://127.0.0.1:3142";
   const LEARNED_FACT =
@@ -20,10 +9,6 @@ async (page) => {
   const PROPOSED_FACT =
     "Next-day orders close at 2 pm. Changes after 2 pm are refused.";
 
-  // The Portal Select (foundation/ui/select.tsx) is a button with role
-  // combobox that opens a listbox popup. Choose by { value }, { label } or
-  // { index }. { values } sets the items of a multiple Select, then Escape
-  // closes its popup.
   async function chooseOption(page, trigger, choice) {
     await trigger.click();
     const popup = page.locator(".pantry-select-popup[data-open]");
@@ -53,8 +38,6 @@ async (page) => {
     await popup.waitFor({ state: "hidden" });
   }
 
-  // The items of a Portal Select, read from its open popup, which Escape then
-  // closes.
   async function selectItems(page, trigger) {
     await trigger.click();
     const popup = page.locator(".pantry-select-popup[data-open]");
@@ -130,7 +113,6 @@ async (page) => {
       const response = await target.request.get(this.url(path));
       return { status: response.status(), body: await response.json() };
     }
-    // Every page of one Case's execution, joined as the Portal joins them.
     async execution(target, caseId) {
       const nodes = [];
       const edges = [];
@@ -210,15 +192,11 @@ async (page) => {
         .waitFor();
       return target;
     }
-    // A view of the Knowledge page. Each tab is a link, so its address opens
-    // it. Activity is a page of its own (Agents), with no tab.
     tab(target, name) {
       return target
         .getByRole("navigation", { name: "Knowledge views" })
         .getByRole("link", { name, exact: true });
     }
-    // The row of one memory. An eval can carry the same words in its title,
-    // so the row is found by its kind too.
     row(target, statement) {
       return target
         .locator('a[id^="brain-row-memory-"]')
@@ -230,9 +208,6 @@ async (page) => {
     evalDetails(target) {
       return target.getByRole("region", { name: "Eval details" });
     }
-    // Opens the first eval of the Evals view. The view lists the evals as
-    // rows, and a row opens its record in place of the list.
-    // The row is opened from the keyboard, as a person with no pointer does.
     async openEval(target) {
       await this.tab(target, "Tests").click();
       const row = target
@@ -244,7 +219,6 @@ async (page) => {
       await this.evalDetails(target).getByRole("heading").first().waitFor();
       return this.evalDetails(target);
     }
-    // The kinds of the Knowledge rail, each with its count.
     async rail(target) {
       return target
         .getByRole("navigation", { name: "Kinds of knowledge" })
@@ -253,7 +227,6 @@ async (page) => {
           links.map((link) => link.getAttribute("aria-label")),
         );
     }
-    // Opens one memory beside the Knowledge list.
     async openMemory(target, statement) {
       await this.tab(target, "Knowledge").click();
       await this.row(target, statement).first().click();
@@ -262,8 +235,6 @@ async (page) => {
         .waitFor();
       return this.details(target);
     }
-    // The Agents entry of the Portal navigation, as a screen reader names it.
-    // It holds Knowledge, and it carries the count of what waits there.
     async brainEntry(target) {
       return (
         await target
@@ -284,7 +255,6 @@ async (page) => {
     async run() {
       await this.signIn("Owner", this.owner);
 
-      // 1. The supplier writes, and the agent drafts a reply for review.
       await this.arrive("brain-first", 1000, 30001, {
         id: "order_change_one",
         threadId: "order_thread_one",
@@ -308,7 +278,6 @@ async (page) => {
         { prompt: firstPrompt },
       );
 
-      // 2. The owner corrects the draft through the reply review route.
       const review = await this.owner.request.get(
         this.url(`/email-replies/${first.proposalId}`),
       );
@@ -333,8 +302,6 @@ async (page) => {
         editResult,
       );
 
-      // 3. The agent proposes a memory from the correction. The owner finds
-      // it on the Brain page, waiting for review.
       const proposed = await this.until(
         () => this.memories(this.owner),
         (listed) => listed.status === 200 && listed.body.memories.length === 1,
@@ -352,8 +319,6 @@ async (page) => {
           candidateRevision.evidence[0].version === 2,
         candidateRevision,
       );
-      // The same learning turn proposes an eval. The page is opened when
-      // both wait, so the count of the navigation is the count of both.
       await this.until(
         () => this.read(this.owner, "/evals"),
         (evals) => evals.status === 200 && evals.body.evals.length === 1,
@@ -364,7 +329,6 @@ async (page) => {
         .getByText(LEARNED_FACT, { exact: true })
         .first()
         .waitFor();
-      // The heading of the waiting list is the status sentence.
       const waiting = this.owner.locator(
         'section[aria-labelledby="brain-status-line"]',
       );
@@ -376,13 +340,11 @@ async (page) => {
         rows: await this.row(waiting, LEARNED_FACT).count(),
         evals: await waiting.locator('a[id^="brain-row-evals-"]').count(),
       };
-      // The Overview lists both that wait: the memory and its eval.
       this.check(
         "the Brain page lists the candidate as waiting for review",
         shown.statements >= 1 && shown.rows === 1 && shown.evals === 1,
         shown,
       );
-      // The agent proposed an eval with the memory, so two items wait.
       const ownerSummary = await this.summary(this.owner);
       await this.owner
         .getByRole("link", { name: "Knowledge, 2 to review", exact: true })
@@ -403,9 +365,6 @@ async (page) => {
         ownerStatus,
       );
 
-      // 4. A second administrator holds no grant on that mailbox. Plan 27C
-      // makes an agent mailbox and Memory internal, so this administrator
-      // reads the same candidate, count and Overview as the owner.
       const other = await this.peer("Other");
       const shared = await this.memories(other);
       this.check(
@@ -433,8 +392,6 @@ async (page) => {
         otherStatus,
       );
       await this.capture(other, "other-administrator-shared");
-      // The Knowledge view lists four kinds. Both administrators read the
-      // memory, the eval and the same agents, which the Agents page owns.
       await this.tab(this.owner, "Knowledge").click();
       await this.row(this.owner, LEARNED_FACT).first().waitFor();
       await this.tab(other, "Knowledge").click();
@@ -453,9 +410,6 @@ async (page) => {
       await this.capture(other, "other-admin-knowledge");
       await this.tab(this.owner, "Overview").click();
 
-      // 5. The owner opens it from the Overview and accepts it. The row
-      // opens the memory beside the Knowledge list, and the address names
-      // it, so the same link opens the same memory.
       await this.row(waiting, LEARNED_FACT).first().click();
       const memoryDetails = this.details(this.owner);
       await memoryDetails
@@ -512,8 +466,6 @@ async (page) => {
         otherAccepted,
       );
 
-      // 6. The supplier writes again. The reply to that message uses the
-      // accepted revision.
       await this.arrive("brain-second", 1002, 120000, {
         id: "order_change_two",
         threadId: "order_thread_two",
@@ -542,7 +494,6 @@ async (page) => {
         .find((request) => request.prompt.includes("order_thread_two")).prompt;
       this.check(
         "the model was shown the accepted statement with its request",
-        // Each line cites its memory, so a reply can name what it used.
         freshPrompt.startsWith(
           "Accepted organizational memory (reviewed facts and preferences):\n" +
             `- [memory:${candidate.memoryId}] ${LEARNED_FACT}`,
@@ -562,12 +513,9 @@ async (page) => {
         { proposal: second, draft },
       );
 
-      // 7. With the memory, the agent proposed an eval: one message that
-      // tests the fact. The owner finds it on the Evals view and accepts it.
       await this.openBrain(this.owner);
       const proposedEvals = await this.read(this.owner, "/evals");
       const proposedEval = proposedEvals.body.evals[0];
-      // Its row in the Knowledge list opens the Evals view at that eval.
       await this.tab(this.owner, "Knowledge").click();
       await this.owner
         .getByRole("list", { name: "Evals", exact: true })
@@ -611,7 +559,6 @@ async (page) => {
         )
         .waitFor();
 
-      // 8. The owner proposes a replacement for the memory in use.
       await (
         await this.openMemory(this.owner, LEARNED_FACT)
       )
@@ -625,11 +572,6 @@ async (page) => {
         .getByText("Replacement to review", { exact: true })
         .waitFor();
 
-      // 9. The owner runs the eval with the memory in use and with the
-      // proposed memory, on two models. Each scenario runs once under each
-      // on Pantry's model. The organisation has no OpenAI key, so that model
-      // runs nothing.
-      // The Evals view lists the eval as a row. The row opens the record.
       const evalRecord = await this.openEval(this.owner);
       await chooseOption(
         this.owner,
@@ -683,8 +625,6 @@ async (page) => {
           exact: true,
         })
         .waitFor();
-      // One table compares the two configurations: a row for each scenario,
-      // a column for each configuration under its model.
       const table = this.owner.getByRole("table", {
         name: "The same request, with and without the proposed memory",
         exact: true,
@@ -703,8 +643,6 @@ async (page) => {
           ),
         ),
       }));
-      // A cell opens the run result beside the table: what the agent did,
-      // each expected result, and a link to the execution.
       const passed = `Passed · ${scenario.criteria.length} of ${scenario.criteria.length}`;
       const firstCell = table.locator("tbody td").first();
       await firstCell
@@ -753,8 +691,6 @@ async (page) => {
           drawerLinks === 1,
         { did, drawerLinks },
       );
-      // The Portal's frame scrolls inside itself, so a capture holds what
-      // is in view. The table is brought into view first.
       await table.scrollIntoViewIfNeeded();
       await this.capture(this.owner, "owner-eval-compared");
       const afterRun = await this.memories(this.owner);
@@ -779,7 +715,6 @@ async (page) => {
         },
       );
 
-      // 10. The owner accepts the proposed memory from the result.
       await this.owner
         .getByRole("button", {
           name: "Accept the proposed memory",
@@ -801,13 +736,10 @@ async (page) => {
           replacedMemory.revisions[1].statement === PROPOSED_FACT,
         replacedMemory.revisions,
       );
-      // The run names its Case, and the Activity view opens it. The canvas
-      // draws each record that the read returns to this person.
       const runCard = evalRecord.locator(".brain-run").first();
       await runCard
         .getByRole("link", { name: "Open its execution", exact: true })
         .click();
-      // An open Case has a control to read it again.
       await this.owner
         .getByRole("button", { name: "Read again", exact: true })
         .waitFor();
@@ -836,9 +768,6 @@ async (page) => {
         },
       );
 
-      // Activity is a page of its own; Back returns to the eval on the
-      // Knowledge page. The memory changed while the owner was on the Evals
-      // view. Its row says so until the owner opens the record.
       await this.owner.goBack();
       await this.tab(this.owner, "Knowledge").click();
       const changed = this.row(this.owner, PROPOSED_FACT).first();
@@ -855,8 +784,6 @@ async (page) => {
       const marksAfter = await changed
         .getByText("New", { exact: true })
         .count();
-      // The state filter is part of the address: one in use is not listed
-      // under "Needs review".
       await this.owner
         .getByRole("group", { name: "Show", exact: true })
         .getByRole("link", { name: "Needs review", exact: true })
@@ -875,10 +802,6 @@ async (page) => {
         { marksBefore, marksAfter, filtered },
       );
 
-      // The Learning view counts the loop from the same records: one
-      // correction, two versions of the memory, one eval run, three
-      // decisions, and what is in use. The second administrator reads the
-      // same records, so their flow and their log are the same.
       const flowCards = async (target) => {
         await this.tab(target, "Learning").click();
         const flow = target.getByRole("group", {
@@ -901,7 +824,6 @@ async (page) => {
       };
       const learned = await flowCards(this.owner);
       await this.capture(this.owner, "owner-learning");
-      // The second administrator's page last loaded in step 4; it opens again.
       await this.openBrain(other);
       const otherLearned = await flowCards(other);
       await this.capture(other, "other-admin-learning");
@@ -917,7 +839,6 @@ async (page) => {
           JSON.stringify(otherLearned) === JSON.stringify(learned),
         { learned, otherLearned },
       );
-      // A line of the log opens its record.
       await this.owner.locator(".brain-log-row").first().click();
       const fromLog = new URL(this.owner.url()).searchParams;
       this.check(
@@ -926,10 +847,6 @@ async (page) => {
         Object.fromEntries(fromLog),
       );
 
-      // The owner edits the scenarios of the eval. The form offers the
-      // verified contacts of the mailbox as the sender. A wrong time zone is
-      // refused in words. The saved scenarios are a new version to review:
-      // the reviewed version stays the one that runs. The owner declines it.
       const evalForEdit = await this.openEval(this.owner);
       await evalForEdit
         .getByRole("button", { name: "Edit scenarios", exact: true })
@@ -939,8 +856,6 @@ async (page) => {
         exact: true,
       });
       await form.waitFor();
-      // The form takes the keyboard when it opens. Read it before the sender
-      // popup takes and returns the keyboard.
       const formFocus = await this.owner.evaluate(
         () => document.activeElement?.getAttribute("aria-label") ?? null,
       );
@@ -1037,8 +952,6 @@ async (page) => {
       await this.owner
         .getByText("Declined. Nothing changed for runs.", { exact: true })
         .waitFor();
-      // The record closes from the keyboard, and the keyboard returns to the
-      // row that opened it.
       await evalForEdit
         .getByRole("link", { name: "Close this eval", exact: true })
         .focus();
@@ -1059,7 +972,6 @@ async (page) => {
         afterClose,
       );
 
-      // 11. The other administrator reads the same eval and its runs.
       await this.openBrain(other);
       await this.tab(other, "Tests").click();
       await other
@@ -1082,10 +994,6 @@ async (page) => {
         { ownerRuns, otherRuns },
       );
 
-      // 12. The owner opens the execution of the Case the memory came from,
-      // from the memory itself. The view shows what Pantry recorded for the
-      // corrected reply. The owner may review that mailbox, so the records
-      // are in the open.
       await this.openBrain(this.owner);
       const replaced = await this.openMemory(this.owner, PROPOSED_FACT);
       await replaced
@@ -1128,11 +1036,6 @@ async (page) => {
         ),
         page.edges,
       );
-      // The canvas places the records of that same projection. The layout
-      // code takes the projection alone, so it is checked here with the one
-      // that the Worker returned: each record has one place, each recorded
-      // link leads to the right, no two records share a place, and each
-      // assignment has its own lane.
       const placed = await this.owner.evaluate(
         async (execution) => {
           const { sourceUrl } = await import("/source-url.js");
@@ -1187,8 +1090,6 @@ async (page) => {
         { ...placed, drawn, assignments },
       );
 
-      // 13. The list layout works from the keyboard. The owner selects the
-      // first request and reads the request that the Case recorded.
       await this.owner
         .getByRole("button", { name: "List", exact: true })
         .click();
@@ -1200,7 +1101,6 @@ async (page) => {
         .first();
       await firstRequest.focus();
       await this.owner.keyboard.press("Enter");
-      // The record opens in a side drawer, named by the record.
       const details = this.owner.getByRole("dialog", {
         name: "Request from a connected channel",
       });
@@ -1221,8 +1121,6 @@ async (page) => {
             .count()) === 1,
         null,
       );
-      // The address names the view, the Case and the record, so the same
-      // link opens all three again.
       const selected = new URL(this.owner.url()).searchParams;
       await this.owner.reload();
       await details
@@ -1238,7 +1136,6 @@ async (page) => {
           (selected.get("record") ?? "").length > 0,
         Object.fromEntries(selected),
       );
-      // Escape closes the record's drawer, and the layout switch is in reach.
       await this.owner.keyboard.press("Escape");
       await details.waitFor({ state: "hidden" });
       await this.owner
@@ -1253,10 +1150,6 @@ async (page) => {
         listedCases,
       );
 
-      // 14. The other administrator is not a member of the Case's Project.
-      // A Project groups work and hides none of it (Plan 27C), so their list
-      // holds the Case and they read the same execution. A Case that does
-      // not exist still answers as a missing one.
       await other.goto(
         `${PORTAL}/brain-preview.html?organisation=${this.fixtures.organisationId}&view=activity`,
       );
@@ -1288,9 +1181,6 @@ async (page) => {
         { otherCases, otherCase, missingCase },
       );
 
-      // The Context view leads to the pages that own the inspection of Case
-      // context. It reads nothing: no request goes to a control route when
-      // it opens.
       await this.openBrain(this.owner);
       const contextReads = [];
       const noteRead = (request) => {
@@ -1331,12 +1221,8 @@ async (page) => {
         { contextPages, contextReads },
       );
 
-      // Each view at phone width, in the dark theme, on the records of this
-      // run. No content is cut off at the side, the page has no sideways
-      // scroll, and each control has a name.
       const phone = await this.owner.context().newPage();
       await phone.setViewportSize({ width: 375, height: 812 });
-      // The Portal follows the theme of the system.
       await phone.emulateMedia({ colorScheme: "dark" });
       const phoneViews = [];
       for (const [name, query, ready] of [
@@ -1393,18 +1279,12 @@ async (page) => {
             return (element.textContent ?? "").trim();
           };
           const page = document.querySelector(".brain-page");
-          // A Portal Select keeps its form value in a hidden input that no
-          // one reaches (aria-hidden and out of the tab order). Its trigger
-          // button is the control.
           const controls = [
             ...page.querySelectorAll(
               'a[href], button, input:not([aria-hidden="true"][tabindex="-1"]), select, textarea, summary, [tabindex="0"]',
             ),
           ].filter(visible);
           const width = document.documentElement.clientWidth;
-          // The colour behind the page: the first surface above it that
-          // is not transparent. A canvas gives the colour as red, green and
-          // blue, in whatever form the style sheet wrote it.
           const paint = document.createElement("canvas").getContext("2d");
           let surface = page;
           let shade = [255, 255, 255];
@@ -1461,9 +1341,6 @@ async (page) => {
         phoneViews,
       );
 
-      // 15. The fixture holds one mail Case. The sample Cases of the preview
-      // page show the other shapes on the same canvas: work side by side,
-      // withheld records and a long Case. They use no Worker.
       const sample = await this.owner.context().newPage();
       const sampleGraph = sample.getByRole("group", {
         name: /^Execution graph/u,
@@ -1582,10 +1459,6 @@ async (page) => {
         { whileReading, folded, unfolded, zoomBefore, zoomAfter },
       );
 
-      // The sample eval has four scenarios and a run on two models. One
-      // table holds them: a row for each scenario and a column for each
-      // configuration under its model. The model that ran nothing states
-      // its reason one time, above the table, and its cells hold no note.
       await sample.goto(
         `${PORTAL}/brain-preview.html?view=evals&eval=eval_preview_cutoff`,
       );
@@ -1613,7 +1486,6 @@ async (page) => {
       this.check(
         "one table holds four scenarios on two models, and a model that ran nothing states its reason one time",
         JSON.stringify(several.rows) ===
-          // Each chip states its verdict and how many attempts passed.
           JSON.stringify([
             ["Passed · 2 of 2", "Passed · 2 of 2", ...noRun],
             ["Failed · 0 of 1", "Passed · 1 of 1", ...noRun],
@@ -1626,10 +1498,6 @@ async (page) => {
         several,
       );
 
-      // Teach a fact. The Knowledge view says how a person teaches the
-      // agent, and it leads to the chat. A memory that was taught in a chat
-      // names its scope and what it is based on. A person who cannot decide
-      // a memory is not offered the entry.
       await sample.goto(`${PORTAL}/brain-preview.html?view=knowledge`);
       const teachToggle = sample.getByRole("button", {
         name: "Teach a fact",
@@ -1716,7 +1584,6 @@ async (page) => {
   try {
     return await journey.run();
   } catch (error) {
-    // The owner's page at the failure shows what the step waited for.
     const failureCapture = await journey
       .capture(journey.owner, "failure-owner")
       .then(

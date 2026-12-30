@@ -40,13 +40,6 @@ it(
   cafeMenuPublicationJourney,
 );
 
-/**
- * The owner builds the café menu in the Portal's shared draft and publishes
- * it. A buyer then sees that menu in the café shop. An item that names no
- * product the café sells, and a draft revision that another editor moved
- * on, are refused before Commerce. A second publish replaces the menu, so
- * the buyer sees one menu with the new items.
- */
 async function cafeMenuPublicationJourney({
   task,
 }: TestContext): Promise<void> {
@@ -78,7 +71,6 @@ async function cafeMenuPublicationJourney({
     }),
   );
   const [first, second, third] = await sellableCafeProducts(admin, merchantId);
-  // The Menu Designer page offers the products that the café sells.
   const options = await menuOptions(organisationId, owner.session);
   expect(options.published).toBeNull();
   expect(options.products).toEqual(
@@ -92,7 +84,6 @@ async function cafeMenuPublicationJourney({
     ),
   );
 
-  // 1. The owner adds two café products and one item that names no product.
   const socket = await openSocket(
     `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/collaboration/menu-draft/socket`,
     owner.session,
@@ -125,7 +116,6 @@ async function cafeMenuPublicationJourney({
       }),
     );
 
-    // 2. A stale draft revision and an item the café cannot sell are refused.
     const revision = await draftRevision(organisationId, owner.session);
     const stale = await publish(organisationId, owner.session, revision - 1);
     expect(stale.status).toBe(409);
@@ -141,7 +131,6 @@ async function cafeMenuPublicationJourney({
     });
     expect(await buyerMenus(merchantId)).toEqual([]);
 
-    // 3. Without the placeholder, the menu publishes and a buyer sees it.
     await submitMenuDraft(
       socket,
       "remove-placeholder",
@@ -165,7 +154,6 @@ async function cafeMenuPublicationJourney({
       (await menuOptions(organisationId, owner.session)).published,
     ).toEqual({ revision: 1, entries: 2 });
 
-    // 4. The owner swaps the second item for a third and publishes again.
     await submitMenuDraft(socket, "remove-second", draft.deleteItem("item_1"));
     await submitMenuDraft(
       socket,
@@ -210,7 +198,6 @@ type SellableProduct = Readonly<{
   offerId: string;
 }>;
 
-/** Three demo products that the café sells with a consumption plan. */
 async function sellableCafeProducts(
   admin: CommerceAdminClient,
   merchantId: string,
@@ -251,7 +238,6 @@ async function sellableCafeProducts(
   return [first, second, third];
 }
 
-/** The menus that a buyer of the café shop sees, by revision and offers. */
 async function buyerMenus(merchantId: string): Promise<unknown[]> {
   const buyer = new CommerceStorefrontClient({
     baseUrl: "http://commerce.test",
@@ -312,7 +298,6 @@ async function publish(
   return { status: response.status, body: await response.json() };
 }
 
-/** The saved draft revision that the Portal shows the owner. */
 async function draftRevision(
   organisationId: string,
   session: IssuedControlSession,

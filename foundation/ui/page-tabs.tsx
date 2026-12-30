@@ -7,20 +7,12 @@ export type PageTab = {
   readonly label: string;
   readonly href: string;
   readonly current: boolean;
-  /** What waits on the page: the number beside the label, and its words. */
   readonly attention?: { readonly count: number; readonly label: string };
 };
 
-/**
- * The pages of one sidebar entry, as a strip of links under the page title.
- * Each tab is a link to a page with its own address, so a new tab or window
- * opens it too. The strip wraps on a wide page and scrolls on a narrow one.
- */
 export function PageTabs(props: {
-  /** What the pages belong to, for a screen reader: "Orders pages". */
   readonly label: string;
   readonly tabs: readonly PageTab[];
-  /** Opens a page in place. A click for a new tab goes to the browser. */
   readonly open: (href: string) => void;
 }): React.ReactNode {
   const strip = React.useRef<HTMLElement>(null);
@@ -73,11 +65,6 @@ function openPageTab(
   open(href);
 }
 
-/**
- * On a narrow page the strip scrolls, and the current tab stays in view:
- * before the first paint, and again when the strip or the tab changes size,
- * as when a font loads or the screen turns.
- */
 function keepCurrentTabInView(
   strip: React.RefObject<HTMLElement | null>,
 ): (() => void) | undefined {

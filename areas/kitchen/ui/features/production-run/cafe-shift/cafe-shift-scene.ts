@@ -79,7 +79,6 @@ const INTERPOLATION_MS = 55;
 const PLAYBACK: StationPlayback<CafeShiftSample> = {
   durationMs: INTERPOLATION_MS,
   interpolate: null,
-  // One sample, a step back or a gap of more than 4 s shows the last sample at once.
   jumps: (shown, samples) => {
     const last = samples.at(-1)!;
     return (
@@ -187,7 +186,6 @@ export class CafeShiftScene extends StationScene<
   private loadedGrinder: CafeShiftGrinder | null = null;
   private loadedGrinderVisual: THREE.Object3D | null = null;
   private loadingGrinder: CafeShiftGrinder | null = null;
-  /** The espresso machine and the grinder of the first load. */
   private firstVisuals: Readonly<{
     appliance: CafeShiftAppliance;
     grinder: CafeShiftGrinder;
@@ -245,7 +243,6 @@ export class CafeShiftScene extends StationScene<
   }
 
   private buildCombinedCafeEnvironment(): void {
-    // Shared atelier floor & grid
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(6.8, 5.4),
       new THREE.MeshStandardMaterial({
@@ -263,7 +260,6 @@ export class CafeShiftScene extends StationScene<
     grid.position.y = -0.779;
     this.stationGroup.add(grid);
 
-    // Anti-fatigue kitchen mats for Baker (#1) and Barista (#2)
     const matMaterial = new THREE.MeshStandardMaterial({
       color: 0x2b3036,
       roughness: 0.85,
@@ -279,7 +275,6 @@ export class CafeShiftScene extends StationScene<
       this.stationGroup.add(floorMat);
     }
 
-    // Left Patisserie Bench (x = -0.58)
     const patisserieBench = new THREE.Mesh(
       new THREE.BoxGeometry(1.18, 0.04, 0.82),
       new THREE.MeshStandardMaterial({
@@ -293,7 +288,6 @@ export class CafeShiftScene extends StationScene<
     patisserieBench.receiveShadow = true;
     this.stationGroup.add(patisserieBench);
 
-    // Beurre noisette saucepan on induction zone (x = -0.92, z = 0.02)
     const panGroup = new THREE.Group();
     panGroup.position.set(-0.92, 0.085, 0.02);
     const panWallMat = new THREE.MeshStandardMaterial({
@@ -326,7 +320,6 @@ export class CafeShiftScene extends StationScene<
     enableShadows(panGroup);
     this.stationGroup.add(panGroup);
 
-    // Matsunaga 8P 8-cavity mould on portioning bench (x = -0.62, z = 0.18)
     const mouldGroup = new THREE.Group();
     mouldGroup.position.set(-0.62, 0.004, 0.18);
     const mouldPlate = new THREE.Mesh(
@@ -361,7 +354,6 @@ export class CafeShiftScene extends StationScene<
     enableShadows(mouldGroup);
     this.stationGroup.add(mouldGroup);
 
-    // Wire cooling grid (x = -0.38, z = 0.16)
     const gridGroup = new THREE.Group();
     gridGroup.position.set(-0.38, 0.012, 0.16);
     const gridFrame = new THREE.Mesh(
@@ -398,7 +390,6 @@ export class CafeShiftScene extends StationScene<
     enableShadows(gridGroup);
     this.stationGroup.add(gridGroup);
 
-    // Rejected Load Disposal Tray (x = -0.92, z = 0.28)
     this.rejectedFinanciersGroup.position.set(-0.92, 0.008, 0.28);
     const rejectTray = new THREE.Mesh(
       new THREE.BoxGeometry(0.17, 0.008, 0.21),
@@ -428,7 +419,6 @@ export class CafeShiftScene extends StationScene<
     enableShadows(this.rejectedFinanciersGroup);
     this.stationGroup.add(this.rejectedFinanciersGroup);
 
-    // Ohaus scale LCD readout plane & crumb sample piece (x = -0.14, z = 0.24)
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 96;
@@ -450,7 +440,6 @@ export class CafeShiftScene extends StationScene<
     this.crumbSamplePiece.visible = false;
     this.stationGroup.add(this.crumbSamplePiece);
 
-    // Gold-Ribbon Patisserie Ballotin Gift Box (x = 0.08, z = 0.20)
     const boxGroup = new THREE.Group();
     boxGroup.position.set(0.08, 0.004, 0.2);
     const boxBase = new THREE.Mesh(
@@ -518,12 +507,10 @@ export class CafeShiftScene extends StationScene<
     enableShadows(boxGroup);
     this.stationGroup.add(boxGroup);
 
-    // Oven interior warm glow light (at Maruzen MBCO-4ME position)
     this.ovenGlowLight = new THREE.PointLight(0xff8c24, 0, 0.85);
     this.ovenGlowLight.position.set(-0.22, 0.42, -0.35);
     this.stationGroup.add(this.ovenGlowLight);
 
-    // Right Espresso Service Bar Counter (x = 0.68)
     const espressoCounter = new THREE.Mesh(
       new THREE.BoxGeometry(1.04, 0.04, 0.84),
       new THREE.MeshStandardMaterial({
@@ -548,12 +535,10 @@ export class CafeShiftScene extends StationScene<
     brassTrim.position.set(0.68, -0.02, 0.484);
     this.stationGroup.add(brassTrim);
 
-    // Espresso machine host at (x = 0.68, y = 0, z = 0.02) and single-dose grinder at (x = 0.28, y = 0, z = 0.04)
     this.espressoHost.position.set(0.68, 0, 0.02);
     this.grinderHost.position.set(0.28, 0, 0.04);
     this.stationGroup.add(this.espressoHost, this.grinderHost);
 
-    // Active brewing cup + dual espresso spout streams
     this.activeBrewCupGroup.position.set(0.56, 0.21, 0.22);
     const cupMat = new THREE.MeshPhysicalMaterial({
       color: 0xf6f3ec,
@@ -595,7 +580,6 @@ export class CafeShiftScene extends StationScene<
     this.spoutStreamRight.position.set(0.568, 0.255, 0.22);
     this.stationGroup.add(this.spoutStreamLeft, this.spoutStreamRight);
 
-    // 4 Brass Service Coasters + 4 Served Espresso Demitasse Cups on front bar
     const coasterMat = new THREE.MeshStandardMaterial({
       color: 0xd4af37,
       roughness: 0.24,
@@ -634,7 +618,6 @@ export class CafeShiftScene extends StationScene<
       this.servedCups.push(servedCup);
     }
 
-    // Knock-box & spent espresso pucks at (x = 0.32, z = 0.34)
     const knockBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 0.075, 0.13),
       new THREE.MeshStandardMaterial({
@@ -739,7 +722,6 @@ export class CafeShiftScene extends StationScene<
       starPrinterScene,
       starDrawerScene,
     } = parts;
-    // Position the patisserie GLBs
     steelTableScene.position.set(-0.78, -0.78, 0.06);
     steelTableScene.scale.setScalar(0.75);
     enableShadows(steelTableScene);
@@ -785,7 +767,6 @@ export class CafeShiftScene extends StationScene<
     starPrinterScene.scale.setScalar(0.85);
     enableShadows(starPrinterScene);
 
-    // Undercounter Hoshizaki IM-25P ice maker tucked beneath the right side of the espresso service counter
     im25pScene.position.set(0.92, -0.78, 0.08);
     im25pScene.scale.setScalar(0.98);
     enableShadows(im25pScene);
@@ -922,7 +903,6 @@ export class CafeShiftScene extends StationScene<
       void this.ensureGrinderVisual(sample.grinder);
     }
 
-    // 1. Patisserie Baker (#1) articulated human posture
     const bakerYaw = sample.bakerJoints[0] * 0.42;
     this.bakerWorker.root.position.set(
       BAKER_BASE_ZUP[0] - sample.bakerJoints[0] * 0.22,
@@ -937,7 +917,6 @@ export class CafeShiftScene extends StationScene<
       phase: sample.timeSeconds * 3.2 + sample.bakerJoints[1],
     });
 
-    // 2. Espresso Barista (#2) articulated human posture
     this.baristaWorker.root.visible = sample.staffing === "two-workers";
     const baristaYaw = sample.baristaJoints[0] * 0.42;
     this.baristaWorker.root.position.set(
@@ -953,7 +932,6 @@ export class CafeShiftScene extends StationScene<
       phase: sample.timeSeconds * 3.6 + 1.2 + sample.baristaJoints[1],
     });
 
-    // 3. Patisserie Line visual state
     const brownRatio = Math.min(
       1,
       Math.max(0, (sample.butterTempC - 30) / 122),
@@ -1022,7 +1000,6 @@ export class CafeShiftScene extends StationScene<
       this.scaleDisplayTex.needsUpdate = true;
     }
 
-    // 4. Espresso Bar visual state
     const isDispensing = sample.shotState === "dispensing";
     this.spoutStreamLeft.visible = isDispensing;
     this.spoutStreamRight.visible = isDispensing;
@@ -1040,7 +1017,6 @@ export class CafeShiftScene extends StationScene<
       this.spentPuckMeshes[i]!.visible = i < sample.spentPucks;
     }
 
-    // 5. Hoshizaki IM-35P undercounter ice maker articulated state
     const xAxis = new THREE.Vector3(1, 0, 0);
     if (this.imDoorNode !== null) {
       this.imDoorNode.object.quaternion

@@ -1,6 +1,3 @@
-// Plan 98: buyers pay on Kiji's own storefront, in Chromium and WebKit. The
-// payment step is the payment frame in the page. A shop whose cards Square
-// takes keeps Square's fields on the page, because the frame holds only KOMOJU.
 import { expect, it } from "vitest";
 
 import {
@@ -40,7 +37,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       const card = frame.getByLabel("Card number");
       await card.waitFor();
       await picture(page, engine, "storefront-payment");
-      // The frame has the colour of the shop's own buttons.
       const own = await frameWindow(page);
       const colours = [
         await page.evaluate(() => {
@@ -64,7 +60,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       ];
       expect(colours[1]).toBe(colours[0]);
 
-      // She edits her order first: the open card ends at KOMOJU.
       await page.getByRole("button", { name: "Edit order" }).click();
       await page
         .getByRole("button", { name: "Add one Taro financier" })
@@ -88,7 +83,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       expect(charged?.amount).toBe(
         (await sales(cafe)).payments[0]?.amount.amountMinor,
       );
-      // The link of the order opens it again.
       await page.reload();
       await heading(page, ORDER);
       expectClean(shop);
@@ -108,7 +102,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await frame.getByRole("button", { name: /^Pay/u }).click();
       const open = frame.getByRole("link", { name: "Open PayPay" });
       await open.waitFor();
-      // While a payment waits, an edit says that it ends the payment.
       expect(
         await page.getByRole("button", { name: "Edit order" }).count(),
       ).toBe(0);
@@ -121,8 +114,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await open.waitFor();
       expect(cafe.komoju.posts("/payments")).toBe(1);
 
-      // She pays in the app while the page is closed, and the notification of
-      // KOMOJU places the order. The page opens it.
       await page.goto("https://komoju.test/app");
       cafe.komoju.capture("pay_fake_1");
       expect(await notifyKomoju(cafe, "pay_fake_1")).toBe(200);
@@ -130,7 +121,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await heading(page, ORDER);
       expect(await orderCount(cafe)).toBe(1);
 
-      // In Japanese, with a card that the bank checks and a late notification.
       shop.settings.notify = false;
       await page.goto("about:blank");
       await page.goto(`${KIJI_PAGE}/store/cafe`);
@@ -159,7 +149,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await openStorefront(shop);
       await checkOut(page, "emi@example.test");
       const frame = frameOf(page);
-      // The frame offers what it can take, and loads nothing of Square.
       await frame.getByLabel("PayPay").waitFor();
       expect(await frame.getByLabel("Card", { exact: true }).count()).toBe(0);
       await picture(page, engine, "storefront-square");
@@ -171,7 +160,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
         exact: true,
       });
       expect(await byCard.count()).toBe(0);
-      // She takes her card in place of the app: the app's payment ends first.
       await page
         .getByRole("button", { name: "Cancel this payment and pay by card" })
         .click();
@@ -182,7 +170,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       const button = page.getByRole("button", { name: /^Pay ¥/u });
       await button.click();
       await page.getByText("The card number is not complete.").waitFor();
-      // After a reload, Square's fields are there, and nothing was charged.
       await page.reload();
       await enter(card, CARD.declined);
       await button.click();
@@ -191,15 +178,12 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await page.getByRole("button", { name: "Start a new order" }).click();
       await toPayment(page);
       await byCard.click();
-      // The answer about her card does not come, so she goes on at its fields.
       shop.settings.lost = /\/reconcile$/u;
       await enter(card, CARD.good);
       await button.click();
       await payButton(page).waitFor();
       await payButton(page).click();
       await card.waitFor();
-      // After a reload it is the same payment. It ends when she edits the
-      // order, so she can look at the other methods.
       await page.reload();
       await card.waitFor();
       shop.settings.lost = null;
@@ -207,8 +191,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await checkOutAgain(page);
       await frame.getByLabel("PayPay").waitFor();
       await byCard.click();
-      // Her bank is slow, so she edits the order. The bank's late answer pays
-      // nothing: neither the order that she left nor the new one.
       await enter(card, CARD.challenge);
       await page.getByRole("button", { name: "Pay ¥550" }).click();
       await page.getByRole("button", { name: "Edit order" }).click();
@@ -229,7 +211,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await heading(page, ORDER);
       expect(cafe.square.payments.size).toBe(1);
       expect(await orderCount(cafe)).toBe(1);
-      // Only Square's script ran on the page, and only for its card.
       expect(
         shop.scripts.map(({ address, by }) => [
           new URL(address).host,
@@ -261,7 +242,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await payButton(page).click();
       const frame = frameOf(page);
       await frame.getByLabel("Card", { exact: true }).waitFor();
-      // The quote ends while the buyer looks at the list. The basket stays.
       cafe.advance(20 * 60_000);
       await screen(frame, "This order expired").catch(() => undefined);
       await until(
@@ -285,7 +265,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
     const shop = await openShop(browser());
     const { cafe, page } = shop;
     try {
-      // The app's payment ended, and the app took the money after all.
       await openStorefront(shop);
       await checkOut(page, "kai@example.test");
       const frame = frameOf(page);
@@ -306,7 +285,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       ).toBe(0);
       expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("cancelled");
 
-      // The buyer's session ends while the list is open: the shop opens again.
       await page.evaluate(() => sessionStorage.clear());
       await page.reload();
       await checkOut(page, "rin@example.test");
@@ -317,7 +295,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
         .first()
         .waitFor({ timeout: 20_000 });
       expect(await page.locator("iframe").count()).toBe(0);
-      // The order that Rin made is still in the basket.
       await checkOutAgain(page);
       expect(shop.strays).toEqual([]);
     } finally {

@@ -44,10 +44,8 @@ import type {
   DeliverCommerceOutcomeInput,
 } from "@kiji-kinetics/area-commerce-contract/server/action-approvals";
 
-/** The finished outcome of a commerce action: the body that the caller records. */
 type CommerceActionDone = Readonly<{ body: Record<string, unknown> }>;
 
-/** Why a commerce action stopped before it finished, or that it is still pending. */
 export type CommerceActionFailure =
   | Readonly<{ kind: "case_unavailable" }>
   | Readonly<{ kind: "proposal_unavailable" }>
@@ -58,13 +56,6 @@ export type CommerceActionFailure =
   | Readonly<{ kind: "provider"; error: CommerceProviderExecutionError }>
   | Readonly<{ kind: "ledger"; error: Readonly<{ code: string }> }>;
 
-/**
- * Run an approved commerce action against its provider, or reconcile one whose
- * outcome is unknown, and record the outcome in the ledger. Every branch but a
- * supplier payout is here, so the Portal's execute route and an approval in
- * Slack run the same code. A Response is a refusal or a pending outcome; the
- * body is the finished outcome, which the caller records and answers.
- */
 export async function executeCommerceAction(
   input: Readonly<{
     env: Env;
@@ -129,8 +120,6 @@ export async function executeCommerceAction(
     const storedReceipt = parseStoredCommerceProviderReceipt(
       input.action.providerResult,
     );
-    // A later call on a decided change settles a delivery that could not
-    // finish, such as a Slack notice that Slack refused.
     const report: CommerceActionReport =
       storedReceipt !== null
         ? await completeCommerceActionFollowUp({
@@ -155,7 +144,6 @@ export async function executeCommerceAction(
     };
     return { ok: true, value: { body: responseBody } };
   }
-  // The engine is the authority on each record that an action changes.
   if (!isEngineAction(preflightPath.value)) {
     return {
       ok: false,
@@ -318,7 +306,6 @@ export async function executeCommerceAction(
   return { ok: true, value: { body: responseBody } };
 }
 
-/** What reporting a decided action came to: its follow-up and its Slack notice. */
 type CommerceActionReport = Readonly<{
   followUp: CommerceActionFollowUp;
   slackNotice: CommerceActionSlackNotice;
@@ -337,8 +324,6 @@ async function completeCommerceActionFollowUp(
     now: number;
   }>,
 ): Promise<CommerceActionReport> {
-  // The provider result is already durable. Reporting cannot change that
-  // outcome, and a refresh that could not start does not stop the notice.
   try {
     const refreshed = await scheduleCommerceProjectionRefresh(input);
     const result = await acceptAndDeliverCommerceOutcome({
@@ -362,7 +347,6 @@ async function completeCommerceActionFollowUp(
   }
 }
 
-/** Tells the Case that an approved change failed, so its card says so. */
 async function reportCommerceExecutionFailure(
   input: Readonly<{
     env: Env;
@@ -370,7 +354,6 @@ async function reportCommerceExecutionFailure(
     now: number;
   }>,
 ): Promise<CommerceActionReport> {
-  // The failure is already durable. Reporting cannot change that outcome.
   let report: CommerceActionReport;
   try {
     const result = await acceptAndDeliverCommerceOutcome({
@@ -395,10 +378,8 @@ async function reportCommerceExecutionFailure(
   return report;
 }
 
-/** The prefix of the follow-up code of a notice that Slack refused. */
 const NOTICE_REFUSED = "slack_notice_refused:";
 
-/** What the Portal shows of the Slack part of an outcome. */
 function commerceSlackNotice(
   result: CommerceCaseOutcomeResult,
 ): CommerceActionSlackNotice {
@@ -427,7 +408,6 @@ function commerceSlackNotice(
   }
 }
 
-/** A Portal proposal's notice, as the outcome of its Case. */
 function portalNoticeOutcome(
   notice: PortalActionNoticeResult,
   caseRevision: number,
@@ -527,7 +507,6 @@ export async function acceptAndDeliverCommerceOutcome(
   });
   if (!caseActor.ok)
     return { ok: false, error: { code: caseActor.error.code } };
-  // The outcome's text is the card of the approval notice with its new state.
   const notice = await caseActor.value.readCommerceApprovalNotice({
     caseId: input.entry.caseId,
     actionNonce: input.entry.action.nonce.value,
@@ -551,8 +530,6 @@ export async function acceptAndDeliverCommerceOutcome(
     acceptedAt: input.now,
   });
   if (accepted.ok !== true) return accepted;
-  // A person's proposal in the Portal has no thread. Its outcome is a notice
-  // in the operations channel (COM-05); a decline tells no one.
   if (isPortalProposalCase(input.entry.caseId))
     return input.kind === "merchant_rejection"
       ? {
@@ -584,8 +561,6 @@ export async function acceptAndDeliverCommerceOutcome(
       },
     };
   }
-  // A held outcome waits for a person; only that decision sends it. A dropped
-  // or rejected one never goes out (Refactor 15).
   if (output.kind === "held")
     return {
       ok: true,

@@ -82,7 +82,6 @@ import {
 } from "./voice-messages";
 import "./styles.css";
 
-/** The enable request words its refusal in English, so its label stays English. */
 const VOICE_CAPABILITY: RequestedCapability = {
   capabilityId: "voice.transcription",
   capabilityVersion: 1,
@@ -102,17 +101,10 @@ function useVoiceStatus(session: VoiceSession): VoiceStatus {
   return React.useSyncExternalStore(session.subscribe, session.status);
 }
 
-/** The language of the commands that this device takes. */
 function useVoiceLanguage(session: VoiceSession): Language {
   return React.useSyncExternalStore(session.subscribe, session.voiceLanguage);
 }
 
-/**
- * Why the shop Mac takes no command in the device's language, or null when
- * nothing stops it. The Mac's last check on this device decides. With no check,
- * as on a device that is off or that chose the cloud, the manager's list
- * decides, and a member with no list learns it at the first check.
- */
 function useMacLanguageLimit(
   session: VoiceSession,
   macs: readonly VoiceMacView[] | null,
@@ -124,7 +116,6 @@ function useMacLanguageLimit(
   );
   if (checked !== undefined) return checked;
   const mac = macs === null ? null : answeringMac(macs);
-  // A Mac that has not reported its version yet is not known to be old.
   return mac === null || mac.serviceVersion === null
     ? null
     : voiceMacLanguageLimit(
@@ -142,7 +133,6 @@ function statusText(
       return null;
     case "starting":
       return messages.starting;
-    // The microphone button carries the hint, so the composer stays one line.
     case "listening":
       return null;
     case "capturing":
@@ -151,13 +141,11 @@ function statusText(
       return messages.transcribing;
     case "needs_tap":
       return null;
-    // A stopped state is the crossed microphone: its label gives the reason.
     case "blocked":
       return null;
   }
 }
 
-/** Why voice control does not listen, as the label of the microphone button. */
 function blockedReason(
   status: Variant<VoiceStatus, "blocked">,
   messages: VoiceMessages,
@@ -174,13 +162,11 @@ function blockedReason(
   }
 }
 
-/** The name of the talk key in the Portal's language, or null without a keyboard. */
 function talkKeyName(messages: VoiceMessages): string | null {
   const key = voiceTalkKey();
   return key === null ? null : messages.talkKey[key];
 }
 
-/** How to give a command, as the label of the microphone button. */
 function toggleLabel(status: VoiceStatus, messages: VoiceMessages): string {
   if (status.kind === "blocked") return blockedReason(status, messages);
   if (status.kind !== "listening") return messages.voiceControl;
@@ -196,7 +182,6 @@ function usesCloud(status: VoiceStatus): boolean {
   );
 }
 
-/** The page header's mark: the microphone is open. */
 export function VoiceHeaderMark(
   props: Readonly<{ session: VoiceSession }>,
 ): React.ReactNode {
@@ -213,7 +198,6 @@ export function VoiceHeaderMark(
   ) : null;
 }
 
-/** The microphone mark on a spoken message in the timeline. */
 export function VoiceMessageMark(
   props: Readonly<{
     spoken: Readonly<{
@@ -224,7 +208,6 @@ export function VoiceMessageMark(
 ): React.ReactNode {
   const { path, engine } = props.spoken;
   const messages = useMessages(VOICE_MESSAGES);
-  // A message from before Plan 82C names no engine.
   const label = messages.spokenCommand(
     path === "shop_mac",
     engine === null ? null : VOICE_ENGINES[engine].label,
@@ -241,7 +224,6 @@ export function VoiceMessageMark(
   );
 }
 
-/** The chat panel's control: the microphone button, its state and the voice dialog. */
 export function VoiceControl(props: Props): React.ReactNode {
   const { session } = props;
   const status = useVoiceStatus(session);
@@ -249,7 +231,6 @@ export function VoiceControl(props: Props): React.ReactNode {
   const messages = useMessages(VOICE_MESSAGES);
   const [open, setOpen] = React.useState(false);
   const [askAccess, setAskAccess] = React.useState(false);
-  // Only a person's own start asks. A reload or a chat that opens shows the state.
   const refusedAfterAsk =
     status.kind === "blocked" &&
     status.reason === "voice_disabled" &&
@@ -315,7 +296,6 @@ export function VoiceControl(props: Props): React.ReactNode {
           <Mic aria-hidden="true" size={17} />
         )}
       </button>
-      {/* The composer is a form, and its rules and submit reach all inside it. */}
       {createPortal(
         <div onSubmit={stopSubmit}>
           <VoiceDialog
@@ -339,7 +319,6 @@ type DialogStatus = Readonly<{
   text: string;
 }>;
 
-/** What the dialog says about this device. The composer's line says what to do now. */
 function dialogStatus(
   status: VoiceStatus,
   messages: VoiceMessages,
@@ -370,7 +349,6 @@ function dialogStatus(
   }
 }
 
-/** The voice dialog: the state on this device, the microphone, the host and the switch. */
 export function VoiceDialog(
   props: Pick<Props, "session" | "organisationId"> &
     Readonly<{ open: boolean; status: VoiceStatus; close: () => void }>,
@@ -390,14 +368,12 @@ export function VoiceDialog(
   const [host, setHost] = React.useState(() => session.hostChoice);
   const language = useVoiceLanguage(session);
   const macLimit = useMacLanguageLimit(session, shopMacs.macs);
-  // A Mac that does not take the command language gets no command, so the cloud's path is the only one.
   const commandHost = macLimit === null ? host : "workers_ai";
   const on = status.kind !== "off" && voiceControlIsOn(organisationId);
   const talkKey = talkKeyName(messages);
   const close = props.close;
 
   React.useEffect(() => {
-    // The dialog fades out with the view it shows, then opens on the main one.
     syncDialog(dialog, open, () => setView("main"));
     if (!open) return;
     void navigator.mediaDevices
@@ -408,7 +384,6 @@ export function VoiceDialog(
         ),
       );
   }, [open, status.kind]);
-  // The button that opened this view is gone, so focus moves with the view.
   React.useEffect(() => {
     if (!open) return;
     dialog.current?.scrollTo({ top: 0 });
@@ -603,7 +578,6 @@ function VoiceDialogStatus(
   );
 }
 
-/** Many phrases almost heard mean that the device misses this person's wake phrase. */
 function VoiceDayNote(): React.ReactNode {
   const messages = useMessages(VOICE_MESSAGES);
   const counts = voiceCountsToday();
@@ -617,7 +591,6 @@ function VoiceDayNote(): React.ReactNode {
 
 const WEEK_DAYS = 7;
 
-/** What each engine heard on this device, so that a manager can compare engines (Plan 82C Phase 3). */
 function VoiceWeekNote(): React.ReactNode {
   const messages = useMessages(VOICE_MESSAGES);
   const heard = voiceHeardLastDays(WEEK_DAYS);
@@ -647,7 +620,6 @@ function hostItems(messages: VoiceMessages): readonly Readonly<{
   ];
 }
 
-/** The Mac that a grant names: the one that answers, else the first that is not revoked. */
 function answeringMac(macs: readonly VoiceMacView[]): VoiceMacView | null {
   const active = macs.filter((mac) => mac.state === "enrolled");
   return (
@@ -655,13 +627,11 @@ function answeringMac(macs: readonly VoiceMacView[]): VoiceMacView | null {
   );
 }
 
-/** Each language in its own script, so that a person finds their own. */
 const LANGUAGE_ITEMS = LANGUAGES.map((language) => ({
   value: language,
   label: LANGUAGE_NAMES[language],
 }));
 
-/** A choice for this device: a label, a full-width dropdown and a note, as the microphone has. */
 function VoiceChoiceField<Value extends string>(
   props: Readonly<{
     label: string;
@@ -694,13 +664,6 @@ function VoiceChoiceField<Value extends string>(
   );
 }
 
-/**
- * Where this device sends a command (VOX-01). The shop Mac runs the engine that a
- * manager chose for it, and the cloud runs Whisper on Workers AI. The choice is
- * for this device only, as the microphone is. When the shop Mac does not take
- * the device's command language, the device has no choice: the field shows the
- * cloud and says why.
- */
 function VoiceHostChoice(
   props: Readonly<{
     host: ChatTranscriptionPath;
@@ -745,7 +708,6 @@ function VoiceHostChoice(
   );
 }
 
-/** The disclosures that a person reads before voice control turns on. */
 function VoiceTerms(
   props: Readonly<{ host: ChatTranscriptionPath }>,
 ): React.ReactNode {
@@ -778,13 +740,11 @@ function macsPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/voice/macs`;
 }
 
-/** A Mac request's answer. A lost connection stays a failure. */
 async function macRequest(
   path: string,
   method: "GET" | "POST",
   payload?: unknown,
 ): Promise<Readonly<{ ok: boolean; status: number; body: unknown }>> {
-  // Without a session Pantry refuses a change.
   if (method === "POST" && readCookie("pantry_csrf") === null)
     return { ok: false, status: 403, body: null };
   try {
@@ -799,15 +759,12 @@ async function macRequest(
   }
 }
 
-/** `--code=` keeps a code that starts with "-" a value, not an option, for the Mac's parser. */
 function installCommand(start: VoiceMacEnrollmentStart): string {
   const origin = window.location.origin;
   return `curl -fsSL ${origin}/shop-voice/install.sh | sh -s -- --origin ${origin} --organisation ${start.organisationId} --mac ${start.macId} --code=${start.code} --accept-letsencrypt-terms`;
 }
 
-/** A new Mac starts with the default engine (Plan 82C D2). */
 const INSTALLED_ENGINE = VOICE_ENGINES[DEFAULT_MAC_VOICE_ENGINE];
-/** Kokoro and its voice (`SPEECH_FILES` in `services/shop-voice/shop_voice/model_files.py`). */
 const ANSWER_VOICE_BYTES = 92_886_853;
 
 function installDownload(messages: VoiceMessages): string {
@@ -834,7 +791,6 @@ function macStatus(mac: VoiceMacView): MacStatus {
     return { tone: "wait", text: messages.downloads(engine) };
   if (mac.modelState === "none" || mac.modelState === null)
     return { tone: "wait", text: messages.waitingFor(engine) };
-  // The Mac keeps its engine until it has the files of the chosen one.
   if (macChangesEngine(mac))
     return {
       tone: "ready",
@@ -850,7 +806,6 @@ function macChangesEngine(mac: VoiceMacView): boolean {
   return mac.engine !== null && mac.engine !== mac.engineChoice;
 }
 
-/** The Mac is on its way, so its row changes soon. A heartbeat comes each minute. */
 function macIsSettled(mac: VoiceMacView): boolean {
   const { tone } = macStatus(mac);
   return tone === "problem" || (tone === "ready" && !macChangesEngine(mac));
@@ -864,9 +819,7 @@ const MAC_POLL_SOON_MS = 5_000;
 const MAC_POLL_SETTLED_MS = 30_000;
 
 type ShopMacs = Readonly<{
-  /** Null while the list has not loaded, and for a member who does not manage. */
   macs: readonly VoiceMacView[] | null;
-  /** The command that the manager has now. It goes when the Mac uses its code. */
   install: VoiceMacEnrollmentStart | null;
   error: string | null;
   add: () => Promise<void>;
@@ -874,10 +827,6 @@ type ShopMacs = Readonly<{
   chooseEngine: (macId: string, engine: VoiceEngineId) => Promise<void>;
 }>;
 
-/**
- * The manager's list of Macs, read again while the dialog is open. The state
- * lives with the dialog, so that a closed dialog does not lose the one-time code.
- */
 function useShopMacs(organisationId: string, open: boolean): ShopMacs {
   const [listed, setListed] = React.useState<readonly VoiceMacView[] | null>(
     null,
@@ -892,7 +841,6 @@ function useShopMacs(organisationId: string, open: boolean): ShopMacs {
   const load = React.useCallback(async () => {
     const request = ++latest.current;
     const response = await macRequest(macsPath(organisationId), "GET");
-    // A member who does not manage the workspace gets a refusal: show nothing.
     if (!response.ok) return null;
     const macs = parseVoiceMacList(response.body)?.macs ?? [];
     if (request === latest.current) setListed(macs);
@@ -975,7 +923,6 @@ function useShopMacs(organisationId: string, open: boolean): ShopMacs {
   return { macs: listed, install, error, add, revoke, chooseEngine };
 }
 
-/** The dialog's row for a manager. The list and the install are on their own view. */
 function ShopMacLink(
   props: Readonly<{
     macs: readonly VoiceMacView[];
@@ -1017,7 +964,6 @@ function ShopMacLink(
   );
 }
 
-/** A manager adds and revokes the shop's Mac here. Other members do not see it. */
 function ShopMacView(
   props: Readonly<{
     titleId: string;
@@ -1161,11 +1107,6 @@ function ShopMacRow(
   );
 }
 
-/**
- * A manager chooses the Mac's speech engine (Plan 82C D2). The Mac downloads a
- * new engine's files, keeps the old engine until then, and keeps the old files
- * for 14 days, so a change back needs no download.
- */
 function MacEngineChoice(
   props: Readonly<{
     mac: VoiceMacView;
@@ -1217,7 +1158,6 @@ function MacEngineChoice(
   );
 }
 
-/** Each flag and its value stay on one line when the command wraps. */
 function commandParts(command: string): readonly string[] {
   return command.split(/ (?=--[a-z])/u);
 }
@@ -1275,7 +1215,6 @@ function InstallSteps(
   );
 }
 
-/** The Organisation's off switch is on: ask for it in place, not on the Access page. */
 function VoiceAccessPrompt(
   props: Props & Readonly<{ close: () => void }>,
 ): React.ReactNode {

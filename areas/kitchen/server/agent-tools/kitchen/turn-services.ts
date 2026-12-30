@@ -48,10 +48,6 @@ type RecipeWorkflowProposalRequest = Parameters<
   KitchenToolServices["proposeRecipeWorkflow"]
 >[0];
 
-/**
- * Runs the view commands of each page (Plan 87): Costs & margins, the Pastry
- * Bench and Café › Register.
- */
 export function pageViewCommandExecutor(turn: ToolTurnContext) {
   return executePageViewForHarness.bind(null, {
     db: turn.execution.scope.database,
@@ -75,7 +71,6 @@ export function pageViewCommandExecutor(turn: ToolTurnContext) {
   });
 }
 
-/** What Kitchen gives to one turn: the services of the Kitchen tools. */
 export function kitchenToolServices(
   turn: ToolTurnContext,
   stageConfigurationDraft: StageConfigurationDraft,
@@ -139,11 +134,6 @@ export function kitchenToolServices(
   };
 }
 
-/**
- * Plan 84: stores a proposed change to a recipe, for the person who asked to approve.
- * The result must pass the engine's admission. The words come from this chat, which
- * is private, so nobody else reads the proposal until that person approves it.
- */
 async function proposeRecipeWorkflowForEmbeddedHarness(
   turn: ToolTurnContext,
   stageConfigurationDraft: StageConfigurationDraft,
@@ -184,7 +174,6 @@ async function proposeRecipeWorkflowForEmbeddedHarness(
         "The words of this chat are private, so only the person who asked sees this proposal. They approve it on the card in this chat or on the recipe's Workflow page, which runs the comparison.",
     },
   );
-  // An open page reads the proposal. A lost signal waits for the next read.
   await signalBakeryWorkflowApplied(
     turn.env,
     scope.organisationId,

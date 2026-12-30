@@ -37,15 +37,6 @@ import {
 } from "./device-fleet-support";
 import { shopGatewayAdapter } from "./gateway-relay-support";
 
-/**
- * Plan 90 Phase 5: the receipt printer and the cash drawer of a café counter.
- * The socket of this journey only carries messages. Each print or drawer
- * task goes to the real gateway program (`shop-gateway answer`, through
- * `tests/shop-gateway-adapters.ts`), whose journal and simulated printer
- * decide what prints. The printer's plain-text rendering stays in
- * output/e2e/shop-gateway/receipt-printer/printer/printer-1.txt.
- */
-
 const HOME = "receipt-printer";
 const REGISTRATION = "T1234567890123";
 const RECEIPT_END = "- - - - cut - - - -";
@@ -62,15 +53,11 @@ async function receiptPrinterJourney(): Promise<void> {
     await setupRegisterShop("reg-print");
   await shopGatewayAdapter("reset", HOME);
 
-  // 1. A gateway at this counter reports a receipt printer with a drawer, and
-  //    the owner confirms it on the Devices page.
   const { relay, credential } = await openCounterPrinter(
     { organisationId, locationId, owner: owner.session },
     HOME,
   );
 
-  // 2. The owner sets the Qualified Invoice registration number; an operator
-  //    may not change it.
   const operatorSettings = await send(
     `${base}/commerce/counter-receipt-settings`,
     staff.session,
@@ -86,7 +73,6 @@ async function receiptPrinterJourney(): Promise<void> {
   );
   expect(ownerSettings.status, JSON.stringify(ownerSettings.body)).toBe(200);
 
-  // 3. A cash sale with ¥2,000 completes and opens the drawer one time.
   const checkoutId = newCheckoutId();
   const opened = await openSale(staff.session, organisationId, {
     pantryLocationId: locationId,
@@ -118,7 +104,6 @@ async function receiptPrinterJourney(): Promise<void> {
     task: "cash_drawer_kick",
     state: "done",
   });
-  // The same press a second time answers the same sale and opens nothing.
   const cashAgain = await counterStep(
     staff.session,
     organisationId,
@@ -127,7 +112,6 @@ async function receiptPrinterJourney(): Promise<void> {
     `cash_${checkoutId}`,
   );
   expect(saleOf(cashAgain.body).orderId).toBe(sale.orderId);
-  // Another press of the same sale, as from a second till, opens nothing too.
   const cashOtherPress = await takeCash(
     staff.session,
     organisationId,
@@ -137,7 +121,6 @@ async function receiptPrinterJourney(): Promise<void> {
   expect(saleOf(cashOtherPress.body).orderId).toBe(sale.orderId);
   expect(count(await printed(), DRAWER_OPENED)).toBe(1);
 
-  // 4. A viewer may not read the printer or print.
   const viewerRead = await send(
     `${base}/commerce/counter-sales/${checkoutId}/receipt`,
     viewer.session,
@@ -151,7 +134,6 @@ async function receiptPrinterJourney(): Promise<void> {
   expect(viewerPrint.status).toBe(404);
   expect(count(await printed(), RECEIPT_END)).toBe(0);
 
-  // 5. The operator prints the receipt: one receipt, with the sale's figures.
   const first = await print(organisationId, checkoutId, staff.session);
   expect(first.status, JSON.stringify(first.body)).toBe(200);
   expect(jobOf(first.body)).toMatchObject({ state: "done", replayed: false });
@@ -173,9 +155,6 @@ async function receiptPrinterJourney(): Promise<void> {
   expect(receipt).toMatch(new RegExp(`お預かり +${yen(2_000)}`, "u"));
   expect(receipt).toMatch(new RegExp(`お釣り +${yen(2_000 - total)}`, "u"));
 
-  // 6. The socket drops after the printer printed and before the answer
-  //    came back. The task stays open, and the gateway's next hello settles
-  //    it from the gateway's journal with no second print.
   relay.dropAfterNextPrint = true;
   const dropped = await print(
     organisationId,
@@ -200,8 +179,6 @@ async function receiptPrinterJourney(): Promise<void> {
     );
   expect(count(await printed(), RECEIPT_END)).toBe(2);
 
-  // 7. A printer with no paper prints nothing. The Register says why, the
-  //    Devices page shows the fault, and the sale stays complete.
   reconnected.status = "paper_out";
   const empty = await print(
     organisationId,
@@ -238,7 +215,6 @@ async function receiptPrinterJourney(): Promise<void> {
   });
   expect(count(await printed(), RECEIPT_END)).toBe(2);
 
-  // 8. The paper is back. A print works again and the Devices page clears.
   reconnected.status = "ready";
   const refilled = await print(
     organisationId,
@@ -278,7 +254,6 @@ async function printed(): Promise<string> {
   return String(answer.text);
 }
 
-/** Print receipt on the Register: the operation `counter_receipt.print`. */
 function print(
   organisationId: string,
   checkoutId: string,
@@ -307,7 +282,6 @@ async function saleReceipt(
   return receipt;
 }
 
-/** The outcome of a counter step: the facts that the Register reads. */
 function outcomeOf(body: unknown): Readonly<Record<string, unknown>> {
   if (!isRecord(body) || !isRecord(body.outcome))
     throw new Error(JSON.stringify(body));
@@ -335,7 +309,6 @@ function yen(minor: number): string {
   return `¥${minor.toLocaleString("en-US")}`;
 }
 
-/** The text rendering shows a double-size letter with a space after it. */
 function spaced(text: string): string {
   return [...text]
     .map((letter) => `${letter} `)

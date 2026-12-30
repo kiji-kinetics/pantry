@@ -1,28 +1,3 @@
-// Plan 110 phase 3, slice 3: the month-end stock. A café whose books begin
-// with the business year last month has the demo stock of August, priced
-// three ways: flour has invoiced lots, sugar, butter and ginger have only
-// a standing pack price, the ginger cookie takes the cost of its recipe from
-// those prices, and salt has no cost. The stock moves on both sides of the
-// month end. Before it: a delivery note of the 10th through the operation
-// `stock.receive`, which takes the time of the paper, and a discard of cookies
-// on the 20th, which the fixture writes (`stock.adjust` stamps the time of its
-// commit, so no operation makes a past discard). After it, through the
-// operations today: a delivery, a discard and a sale that staff hand
-// over at the order queue. The admin posts the
-// stock of the last month: the quantities are the stock of the month end
-// (today's movements go back out), the flour takes its newest invoiced lot
-// before the month end and not today's, the entries balance, the opening
-// stock of the setup goes to 期首棚卸高 one time, a second post writes
-// nothing, the month of today is refused, and the pack of the month has
-// `stock-value.csv` with the same rows. The chat agent reads the same list.
-//
-// A second café keeps books that start in the middle of a business year,
-// two months ago. The admin posts the stock of last month first, by
-// mistake: the earlier month is refused, because the later month took out
-// its balance. The admin reverses both entries of last month; the first
-// month of the books then posts, and its opening stock goes to 期首棚卸高.
-// Last month posts again: each step replaces its reversed entry, and the
-// stock that it takes out is the closing stock of the first month.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -103,8 +78,6 @@ it(
       return scaledQuantityAmount(position.balance.onHand);
     };
 
-    // The last month on the clock of the books has ended; it is the first
-    // month of the business year and of the books.
     const today = booksDate();
     const thisMonth = today.slice(0, 7);
     const ended = previousMonth(thisMonth);
@@ -123,8 +96,6 @@ it(
     });
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
-    // 1. The prices: standing pack prices for the cookie's inputs, which
-    //    give its recipe cost; salt has none.
     for (const [itemId, packQuantity, packPriceMinor] of [
       [FLOUR, 1_000, 300],
       [BUTTER, 450, 900],
@@ -133,10 +104,6 @@ it(
     ] as const)
       await standingPrice(fixture, owner, itemId, packQuantity, packPriceMinor);
 
-    // 2. The stock of the ended month: a delivery of flour on the 10th
-    //    through `stock.receive`, with the time of its paper, and a
-    //    discard of three cookies on the 20th, which the fixture writes as a
-    //    past stock change.
     const tenth = `${ended}-10T03:00:00.000Z`;
     const twentieth = `${ended}-20T03:00:00.000Z`;
     const kitchen = inventory(organisationId, owner, shop.merchantId);
@@ -164,17 +131,12 @@ it(
     );
     expect(pastDiscard.status, await pastDiscard.clone().text()).toBe(200);
 
-    // 3. Today: a delivery of flour, a discard of flour and a sale of two
-    //    cookies that staff hand over at the queue.
     const now = new Date().toISOString();
     const todayLot = await kitchen.receive(FLOUR, "flour-today", 1_000, now);
     await kitchen.discard(FLOUR, "flour-today", 50);
     await sellCookies(organisationId, owner, shop.merchantId, 2);
     await reconcileFeed();
 
-    // 4. The invoices of three flour lots: August at 0.28 yen a gram, the
-    //    10th at 0.32 and today at 0.40. The last purchase before the month
-    //    end is the 10th.
     for (const [lotId, quantity, total] of [
       [`lot_${FLOUR}`, 1_000, 280],
       [tenthLot, 2_000, 640],
@@ -182,7 +144,6 @@ it(
     ] as const)
       await lotInvoice(fixture, owner, lotId, quantity, total);
 
-    // 5. Only an admin posts the stock, and only of a month that has ended.
     const byOperator = await books(
       fixture,
       operator,
@@ -203,7 +164,6 @@ it(
       body: { error: "stock_month_not_ended" },
     });
 
-    // 6. The admin posts the stock of the ended month.
     const first = await books(
       fixture,
       owner,
@@ -214,8 +174,6 @@ it(
     expect(first.status, JSON.stringify(first.body)).toBe(200);
     const posted = await stockView(fixture, owner, first.body);
 
-    // The quantities at the month end: today's movements went back out, and
-    // the movements of the month stay in.
     const flourAtEnd = demoStock(FLOUR) + 2_000;
     const cookiesAtEnd = demoStock(COOKIE);
     const cookieCost = (900 * 0.3 + 480 * 2 + 360 * 0.25 + 90 * 1.2) / 24;
@@ -297,8 +255,6 @@ it(
     expect(Number(list.at(-1)?.[5])).toBe(ingredients + finished);
     expect(posted.closingValue).toBe(ingredients + finished);
 
-    // The entries: the opening stock of the setup to 期首棚卸高, and the
-    // closing stock from 期末棚卸高. Each balances and keeps the list.
     const bySource = (step: string) => {
       const entry = posted.entries.find(
         (each) => each.source.id === `${ended}/${step}`,
@@ -333,8 +289,6 @@ it(
       ingredients + finished,
     );
 
-    // 7. A second post writes nothing: the same entries and the same list,
-    //    also after the stock moved again; the opening posts one time.
     await kitchen.discard(FLOUR, "flour-today", 10);
     const second = await books(
       fixture,
@@ -353,7 +307,6 @@ it(
       `${ended}/opening`,
     ]);
 
-    // 8. The pack of the month has the kept list as `stock-value.csv`.
     const download = await packOf(organisationId, owner.session, ended);
     expect(download.status, await download.clone().text()).toBe(200);
     const files = readZip(new Uint8Array(await download.arrayBuffer()));
@@ -371,7 +324,6 @@ it(
       names.get(COOKIE),
     ]);
 
-    // 9. The chat agent reads the same list.
     const chat = installScriptedModel({
       STOCKREAD: {
         tool: "ledger_read",
@@ -443,8 +395,6 @@ it(
     const thisMonth = today.slice(0, 7);
     const ended = previousMonth(thisMonth);
     const first = previousMonth(ended);
-    // The business year starts this month, so the first month of the books
-    // is in the middle of the year before.
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: Number(thisMonth.slice(5)),
@@ -467,7 +417,6 @@ it(
     const postStock = (value: string) =>
       books(fixture, owner, "POST", `/months/${value}/stock`, {});
 
-    // 1. Last month first, by mistake: the first month is then refused.
     const mistake = await postStock(ended);
     expect(mistake.status, JSON.stringify(mistake.body)).toBe(200);
     const wrong = await stockView(fixture, owner, mistake.body);
@@ -481,8 +430,6 @@ it(
       body: { error: "stock_later_month_posted" },
     });
 
-    // 2. The admin reverses both entries of last month. The first month of
-    //    the books posts: its opening stock goes to 期首棚卸高.
     for (const entry of wrong.entries) {
       const reversed = await books(
         fixture,
@@ -517,8 +464,6 @@ it(
       firstStock.closingValue,
     );
 
-    // 3. Last month posts again: each step replaces its reversed entry, and
-    //    the stock that it takes out is the closing stock of the first month.
     const again = await postStock(ended);
     expect(again.status, JSON.stringify(again.body)).toBe(200);
     const endedStock = await stockView(fixture, owner, again.body);
@@ -564,10 +509,6 @@ it(
   },
 );
 
-/**
- * The stock of a month as the books keep it after the post: the list, the
- * closing value and the stock entries, which the journal of the month shows.
- */
 async function stockView(
   fixture: Parameters<typeof month>[0],
   person: Parameters<typeof month>[1],
@@ -606,7 +547,6 @@ function lines(entry: LedgerEntry) {
   return entry.lines.map((line) => [line.accountCode, line.side, line.amount]);
 }
 
-/** The text of a document of the books, as the Documents sheet opens it. */
 async function documentText(
   fixture: Parameters<typeof books>[0],
   person: Member,
@@ -647,7 +587,6 @@ async function lotInvoice(
   expect(saved.status, await saved.clone().text()).toBe(200);
 }
 
-/** The stock operations of the Inventory page: a delivery and a discard. */
 function inventory(organisationId: string, person: Member, merchantId: string) {
   const admin = new CommerceAdminClient({
     baseUrl: "http://commerce.test",
@@ -673,14 +612,12 @@ function inventory(organisationId: string, person: Member, merchantId: string) {
     expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     expect(changed.body).toMatchObject({ ok: true, outcome: {} });
   };
-  /** The lot that a delivery made: the code on its paper names it. */
   const lotOf = async (itemId: string, code: string) => {
     const lot = (await context(itemId)).lots.find((each) => each.code === code);
     if (lot === undefined) throw new Error(`No lot ${code}`);
     return lot;
   };
   return {
-    /** A delivery with the time of its paper. The answer is the id of its lot. */
     async receive(
       itemId: string,
       code: string,
@@ -703,7 +640,6 @@ function inventory(organisationId: string, person: Member, merchantId: string) {
       });
       return lots ? (await lotOf(itemId, code)).id : "";
     },
-    /** A discard now: the operation stamps the time of its commit. */
     async discard(itemId: string, code: string, amount: number) {
       await change("stock.adjust", {
         inventoryItemId: itemId,
@@ -719,10 +655,6 @@ function inventory(organisationId: string, person: Member, merchantId: string) {
   };
 }
 
-/**
- * A guest's paid pickup order of cookies, which staff mark ready and hand
- * over at the order queue: the hand-over takes the cookies out of the stock.
- */
 async function sellCookies(
   organisationId: string,
   staff: Member,

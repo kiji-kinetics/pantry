@@ -553,8 +553,6 @@ async function recoversActorDelivery(
   }
 
   await runInDurableObject(stubs.connector, makeConnectorRecoveryDue);
-  // Miniflare may dispatch the past-due alarm as the storage callback exits.
-  // This call then finds no alarm, and the poll below checks the outcome.
   await runDurableObjectAlarm(stubs.connector);
   await expect
     .poll(readRecoveryMilestone.bind(null, stubs), { timeout: 15_000 })

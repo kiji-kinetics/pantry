@@ -1,98 +1,19 @@
-import type { CobotObserved, CobotTask } from "@kiji-kinetics/control-api";
-import type {
-  BakeAuthorityMode,
-  BakeRunHold,
-  BakeRunSettlement,
-} from "@kiji-kinetics/kitchen-control-api";
-import type {
-  BakeRunInput,
-  PhysicalRun,
-} from "@kiji-kinetics/production-simulation/physical";
+import type { CobotTask } from "@kiji-kinetics/control-api";
 import {
   assertRequiredColumns,
   runSchemaMigrations,
   type SchemaMigrationPlan,
 } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
-import type { BakeDecidedVia, BakeDeciderRole } from "./records";
+import {
+  parseStoredRun,
+  type BakeRunApproval,
+  type StoredBakeRun,
+} from "./run-lifecycle";
 
-/**
- * The storage of one bake run's Durable Object (Plan 24 S4): one row with the
- * engine state, and one action record for each dispatch. Every value is the
- * plain JSON of the physical execution adapter, so the run reads back exactly
- * what it wrote.
- */
+type DispatchProgress =
+  | Readonly<{ state: "written" | "refused" | "unsent"; sentAt: null }>
+  | Readonly<{ state: "sent"; sentAt: number }>;
 
-export type BakeRunDevice = Readonly<{
-  deviceId: string;
-  gatewayId: string;
-  locationId: string;
-  sourceKey: string;
-  name: string;
-  role: "cobot" | "oven";
-}>;
-
-/** Who approved the run: one approval covers the run (D1). */
-export type BakeRunApproval = Readonly<{
-  by: string;
-  role: BakeDeciderRole;
-  via: BakeDecidedVia;
-  at: number;
-}>;
-
-type ActiveRunState = "running" | "paused" | "held" | "completed" | "stopped";
-
-export type StoredBakeRun = Readonly<{
-  organisationId: string;
-  runId: string;
-  proposalId: string;
-  productName: string;
-  /** A shadow run (S5) watches its devices and sends them nothing. */
-  mode: BakeAuthorityMode;
-  state: ActiveRunState;
-  input: BakeRunInput;
-  devices: readonly BakeRunDevice[];
-  approval: BakeRunApproval;
-  physical: PhysicalRun;
-  hold: BakeRunHold | null;
-  /** The devices that this run paused, which its resume resumes. */
-  pausedDevices: readonly string[];
-  /**
-   * When the run last started to wait for evidence: its start, a dispatch, a
-   * resume or a settle. The watch counts silence from here or from the last
-   * new line of the device, whichever is later.
-   */
-  lastEvidenceAt: number;
-  /**
-   * S6: the last sequence of each device that the run took in, and when it
-   * rose. A repeated or stale line does not move it, so a frozen device
-   * holds the run even while the gateway still sends its last clock.
-   */
-  progress: Readonly<
-    Record<string, Readonly<{ sequence: number; at: number }>>
-  >;
-  /** A shadow run's observed moves, in the order of their arrival. */
-  observed: readonly CobotObserved[];
-  /**
-   * S6: an unload that does not start this long after the bake ends shows
-   * the over-bake risk. The recipe's step between the bake and the unload
-   * gives it.
-   */
-  unloadGraceSeconds: number;
-  /** The over-bake risk that the run found, once, and when it told Slack. */
-  overBake: Readonly<{
-    step: string;
-    lateSeconds: number;
-    detectedAt: number;
-  }> | null;
-  /** Each hold that a person settled, oldest first. */
-  settlements: readonly BakeRunSettlement[];
-  startedAt: number;
-  endedAt: number | null;
-}>;
-
-export type BakeRunActionState = "written" | "refused" | "sent" | "unsent";
-
-/** The record of one dispatch, written before the task is sent. */
 export type BakeRunAction = Readonly<{
   requestId: string;
   step: string;
@@ -100,12 +21,10 @@ export type BakeRunAction = Readonly<{
   sourceKey: string;
   task: CobotTask;
   approval: BakeRunApproval;
-  state: BakeRunActionState;
   writtenAt: number;
-  sentAt: number | null;
-}>;
+}> &
+  DispatchProgress;
 
-/** S6: the revision of the run's Slack card, one up for each update. */
 const CARD_TABLE = `CREATE TABLE IF NOT EXISTS bake_run_card (
   singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
   revision INTEGER NOT NULL
@@ -156,7 +75,6 @@ const SCHEMA: SchemaMigrationPlan = {
       ]);
     },
   },
-  // No bake run has been released, so the baseline holds every table.
   steps: [],
 };
 
@@ -168,7 +86,6 @@ export function runBakeRunSchemaMigrations(
   );
 }
 
-/** The next revision of the run's Slack card. */
 export function nextBakeRunCardRevision(sql: SqlStorage): number {
   const row = sql
     .exec<{ revision: number }>(
@@ -186,7 +103,7 @@ export function loadBakeRun(sql: SqlStorage): StoredBakeRun | null {
       "SELECT run_json FROM bake_run_state WHERE singleton = 1",
     )
     .toArray()[0];
-  return row === undefined ? null : (JSON.parse(row.run_json) as StoredBakeRun);
+  return row === undefined ? null : parseStoredRun(row.run_json);
 }
 
 export function saveBakeRun(
@@ -211,7 +128,7 @@ type ActionRow = Readonly<{
   source_key: string;
   task_json: string;
   approval_json: string;
-  state: BakeRunActionState;
+  state: DispatchProgress["state"];
   written_at: number;
   sent_at: number | null;
 }>;
@@ -224,10 +141,15 @@ function actionOf(row: ActionRow): BakeRunAction {
     sourceKey: row.source_key,
     task: JSON.parse(row.task_json) as CobotTask,
     approval: JSON.parse(row.approval_json) as BakeRunApproval,
-    state: row.state,
     writtenAt: row.written_at,
-    sentAt: row.sent_at,
+    ...progressOf(row),
   };
+}
+
+function progressOf({ state, sent_at }: ActionRow): DispatchProgress {
+  if (state !== "sent") return { state, sentAt: null };
+  if (sent_at === null) throw new Error("A sent bake task has no send time");
+  return { state, sentAt: sent_at };
 }
 
 export function listBakeRunActions(sql: SqlStorage): readonly BakeRunAction[] {
@@ -239,7 +161,6 @@ export function listBakeRunActions(sql: SqlStorage): readonly BakeRunAction[] {
     .map(actionOf);
 }
 
-/** Writes the action record before the send. A known identity keeps its row. */
 export function writeBakeRunAction(
   sql: SqlStorage,
   action: Omit<BakeRunAction, "state" | "sentAt">,
@@ -262,7 +183,7 @@ export function writeBakeRunAction(
 export function setBakeRunActionState(
   sql: SqlStorage,
   requestId: string,
-  state: BakeRunActionState,
+  state: Exclude<DispatchProgress["state"], "written">,
   now: number,
 ): void {
   sql.exec(

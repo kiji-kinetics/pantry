@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Fails when a pack of the ledger engine loses a code that a release
-// published (src/packs/published.json), or changes its group or its rate
-// (Plan 110). A pack only adds a tax category or an invoice state, so each
-// posted line reads as it was posted, and a new code raises the version of
-// its pack. With --write, the file records the codes of each pack.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

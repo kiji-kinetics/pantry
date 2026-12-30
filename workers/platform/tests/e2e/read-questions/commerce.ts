@@ -1,4 +1,3 @@
-/** Questions of a baker for each read of Commerce, not the words of the read. */
 export const COMMERCE_QUESTIONS = {
   "supplier_payouts.read": {
     en: [

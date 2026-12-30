@@ -22,24 +22,9 @@ import type {
   SettledEvalTask,
 } from "@kiji-kinetics/area-brain-contract/server/evals/eval-task";
 
-/**
- * The eval runs of one mailbox agent while they are in progress.
- *
- * A run tries one accepted Eval revision. It is one Case, and each task of
- * it is one assignment on that Case, run in its own Session. The Connector
- * holds only the order of the work and what each task ended with. Tasks of
- * one run go one at a time, because a Case runs one transient assignment at
- * a time. A settled run is published to the OrganisationActor and its task
- * records are dropped here.
- */
-
-/** How long a claimed task is held: one turn's wall time and a margin. */
 const EVAL_TASK_LEASE_MS = 6 * 60_000;
-/** The most tokens one task's turn may use. */
 export const EVAL_TASK_TOKEN_ALLOWANCE = 40_000;
-/** The most tokens every task of one run may use together. */
 export const EVAL_RUN_TOKEN_BUDGET = 400_000;
-/** A task claimed this often without an end settles as indeterminate. */
 export const EVAL_TASK_MAX_CLAIMS = 6;
 
 const MAX_OPEN_EVAL_RUNS = 4;
@@ -108,11 +93,6 @@ export function createConnectorEvalSchema(sql: SqlStorage): void {
   )`);
 }
 
-/**
- * The run that an earlier send of this command made. Null when this mailbox
- * holds no run for the command. An identity that carried another request is
- * a conflict.
- */
 export function findEvalRunCommand(
   sql: SqlStorage,
   input: Readonly<{ commandId: string; requestDigest: string }>,
@@ -130,11 +110,6 @@ export function findEvalRunCommand(
     : { kind: "command_conflict" };
 }
 
-/**
- * Admits one run and lays out its tasks: each scenario on each route under
- * each configuration. The same command sent again answers with the run it
- * made, and its identity carries no other request.
- */
 export function admitEvalRun(
   sql: SqlStorage,
   input: Readonly<{
@@ -214,11 +189,6 @@ function readEvalRun(sql: SqlStorage, runId: string): ConnectorEvalRun | null {
   return row === undefined ? null : restoreRun(row);
 }
 
-/**
- * When eval work is next due: the first unsettled task of a run in progress,
- * or at once for a run whose tasks have all settled and that is not yet
- * published.
- */
 export function nextEvalWorkAt(sql: SqlStorage): number | null {
   const unpublished =
     sql
@@ -243,12 +213,6 @@ export function nextEvalWorkAt(sql: SqlStorage): number | null {
   return task === null ? unpublished : Math.min(unpublished, task);
 }
 
-/**
- * Claims the next due task: the first unsettled task of the oldest run that
- * has one due. The claim counts itself and holds the task for one lease. An
- * instance that stops with the turn leaves the task in place, and it is due
- * again when the lease ends.
- */
 export function claimDueEvalTask(
   sql: SqlStorage,
   now: number,
@@ -283,7 +247,6 @@ export function claimDueEvalTask(
   return { run, task, attempt: row.attempts + 1 };
 }
 
-/** Makes a claimed task due again at `availableAt`. It stays claimed. */
 export function deferEvalTask(
   sql: SqlStorage,
   input: Readonly<{ runId: string; taskId: string; availableAt: number }>,
@@ -297,7 +260,6 @@ export function deferEvalTask(
   );
 }
 
-/** Records what one task ended with. A settled task keeps its first end. */
 export function settleEvalTask(
   sql: SqlStorage,
   input: Readonly<{ runId: string; taskId: string }> & SettledEvalTask,
@@ -312,7 +274,6 @@ export function settleEvalTask(
   );
 }
 
-/** The tokens the settled tasks of one run have used. */
 export function evalRunTokensUsed(sql: SqlStorage, runId: string): number {
   return (
     sql
@@ -325,16 +286,10 @@ export function evalRunTokensUsed(sql: SqlStorage, runId: string): number {
   );
 }
 
-/**
- * Cancels a run in progress. Every task not yet claimed ends as cancelled. A
- * task whose turn is under way runs to its own end.
- */
 export function cancelEvalRun(
   sql: SqlStorage,
   input: Readonly<{ evalId: string; runId: string; now: number }>,
 ): ConnectorEvalRun | null {
-  // The run is found by its Eval as well as its identity, so a person who
-  // may cancel one Eval's runs changes no run of another Eval.
   const run = sql
     .exec<{ published_at: number | null; pending: number }>(
       `SELECT published_at,
@@ -346,8 +301,6 @@ export function cancelEvalRun(
     )
     .toArray()[0];
   if (run === undefined) return null;
-  // A run with no task left to start has nothing to cancel. It ends with
-  // the results it has.
   if (run.published_at === null && run.pending > 0) {
     sql.exec(
       "UPDATE connector_eval_run SET cancelled_at = COALESCE(cancelled_at, ?) WHERE run_id = ?",
@@ -370,7 +323,6 @@ export function cancelEvalRun(
   return readEvalRun(sql, input.runId);
 }
 
-/** The runs of one Eval still in progress here, oldest first. */
 export function readEvalRunProgress(
   sql: SqlStorage,
   evalId: string,
@@ -398,12 +350,6 @@ export function readEvalRunProgress(
   });
 }
 
-/**
- * A run whose tasks have all settled and that is due for publication, with
- * the label of each task's turn. Null when there is none. The run takes its
- * settlement time the first time it is read here, so every later attempt to
- * publish it carries the same result.
- */
 export function readSettledEvalRun(
   sql: SqlStorage,
   now: number,
@@ -459,7 +405,6 @@ export function readSettledEvalRun(
   };
 }
 
-/** Puts off the next attempt to publish a settled run. */
 export function deferEvalRunPublication(
   sql: SqlStorage,
   input: Readonly<{ runId: string; publishAfter: number }>,
@@ -471,7 +416,6 @@ export function deferEvalRunPublication(
   );
 }
 
-/** Marks a run published and drops its task records. */
 export function markEvalRunPublished(
   sql: SqlStorage,
   input: Readonly<{ runId: string; now: number }>,

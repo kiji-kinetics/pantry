@@ -1,11 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of the Recipes stage of Costs & margins (Plan 109): one recipe
- * with the cost of each line, the levers of its margin, and all recipes as an
- * ingredient by product grid. Product and item names are data. Money comes
- * from the formatters of `@kiji-kinetics/ui/formatting`.
- */
 export const COSTS_RECIPES_MESSAGES = defineMessages({
   en: {
     recipe: "Recipe",
@@ -57,7 +51,6 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       market_indicator: "Japan market estimate",
       unpriced: "No price yet",
     },
-    /** The source in one word, before the price in its cell. */
     sourceShort: {
       standing_pack: "pack",
       bulk_tier: "bulk",

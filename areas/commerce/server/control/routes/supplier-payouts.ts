@@ -28,26 +28,15 @@ import {
 } from "../../data/supplier-payout-store";
 import {
   readSupplierDestinationRevision,
-  writeSupplierDestinationRevision,
+  proposeSupplierDestinationRevision,
 } from "../../data/supplier-payable-store";
+import { changeSupplierDestination } from "../../payouts/supplier-destination-change";
 import { proposeSupplierPayout } from "../../payouts/supplier-payout-service";
 import { applySupplierPayableCommandWithLexicon } from "../../commerce-wasm";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import { mayReadSupplierPayouts } from "../../payouts/supplier-payout-access";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * The operator surface for money leaving the merchant.
- *
- * Reads and proposals are here; sending is not. A payout is submitted by the
- * runtime once a certified provider exists, and exposing a "send now" button
- * before then would offer an operator an action Pantry cannot honour.
- *
- * Destination activation is the sharpest edge on this surface. Whoever wrote a
- * supplier's bank details must not be the one who puts them into force, and
- * that is enforced by the schema, by the payout service at approval, and again
- * here — a separation that holds at only one of its gates is not one.
- */
 export type SupplierPayoutControlRoute =
   | Readonly<{
       kind: "supplierPayoutAudit";
@@ -67,7 +56,6 @@ export type SupplierPayoutControlRoute =
       revisionIdRaw: string;
     }>;
 
-/** A local month is at most 31 days and one hour. */
 const MAX_TIMELINE_WINDOW_MS = 32 * 24 * 60 * 60 * 1000;
 
 type StartedMutation = Readonly<{
@@ -216,8 +204,6 @@ async function handleSupplierPayouts(
     });
   }
   const supplierId = url.searchParams.get("supplierId");
-  // With no supplier named, the default view is the work queue: everything
-  // whose outcome Pantry does not yet know.
   const payouts =
     supplierId === null
       ? await listUnresolvedSupplierPayouts(
@@ -317,13 +303,6 @@ async function handleSupplierPayoutAudit(
   return response;
 }
 
-/**
- * Propose a payout.
- *
- * Nothing is sent and nothing is approved: the result is a payout awaiting an
- * approver, with the payable's money already held so two proposals cannot both
- * spend the same remaining balance.
- */
 async function handlePayoutProposal(
   request: Request,
   env: Env,
@@ -346,8 +325,6 @@ async function handlePayoutProposal(
     organisationId: started.authorized.organisationId,
     payableId: proposal.payableId,
     destinationId: proposal.destinationId,
-    // Both identities derive from the operator's key, so a retried proposal is
-    // the same payout rather than a second one against the same payable.
     payoutId: `supplier_payout_${started.boundary.idempotencyKey}`,
     proposalId: `proposal_${started.boundary.idempotencyKey}`,
     idempotencyKey: started.boundary.idempotencyKey,
@@ -382,16 +359,8 @@ async function handlePayoutProposal(
   return controlJson(responseBody);
 }
 
-/** An approval that is not acted on promptly is re-quoted, not resurrected. */
 const PROPOSAL_TTL_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Record proposed bank details.
- *
- * The details themselves never reach this response or any log — only the masked
- * summary does. What is stored here is a revision that an approval can point at
- * and be certain will not change under it.
- */
 async function handleDestinationProposal(
   request: Request,
   env: Env,
@@ -410,7 +379,7 @@ async function handleDestinationProposal(
   if (destination === null)
     return controlError("supplier_destination_request_invalid", 422);
 
-  const written = await writeSupplierDestinationRevision({
+  const written = await proposeSupplierDestinationRevision({
     db: started.authorized.executionScope.database,
     organisationId: started.authorized.organisationId,
     destination: {
@@ -420,11 +389,7 @@ async function handleDestinationProposal(
       rail: destination.rail,
       maskedSummary: destination.maskedSummary,
       configurationRef: destination.configurationRef,
-      // Proposed, never active. Activation is a separate act by a separate
-      // person, and that is the whole point of recording who proposed it.
-      state: "draft",
       proposedBy: started.identity.userId,
-      activatedBy: null,
       revision: 1,
       destinationJson: JSON.stringify({
         destinationId: destination.destinationId,
@@ -453,13 +418,6 @@ async function handleDestinationProposal(
   return controlJson(responseBody);
 }
 
-/**
- * Put proposed bank details into force.
- *
- * Admin, and never the proposer. The schema refuses the same identity in both
- * columns; this refuses it before the write, so an operator is told why rather
- * than seeing a constraint error.
- */
 async function handleDestinationActivation(
   request: Request,
   env: Env,
@@ -489,17 +447,14 @@ async function handleDestinationActivation(
     return controlJson({ ok: false, error: "activator_is_proposer" }, 409);
   }
 
-  const activated = await writeSupplierDestinationRevision({
+  const activated = await changeSupplierDestination({
     db: started.authorized.executionScope.database,
     organisationId: started.authorized.organisationId,
-    destination: {
-      ...existing,
-      state: "active",
-      activatedBy: started.identity.userId,
-    },
+    destination: existing,
+    activatedBy: started.identity.userId,
     now: started.now,
   });
-  if (!activated) return controlError("supplier_destination_conflict", 409);
+  if (!activated.ok) return controlError(activated.error, 409);
   const responseBody = {
     ok: true,
     supplierDestination: {
@@ -507,6 +462,7 @@ async function handleDestinationActivation(
       state: "active",
       maskedSummary: existing.maskedSummary,
     },
+    cancelledPayoutIds: activated.value.cancelledPayoutIds,
   };
   const recordedMutationReceipt = await completeMutation(
     request,
@@ -518,13 +474,6 @@ async function handleDestinationActivation(
   return controlJson(responseBody);
 }
 
-/**
- * What an operator may see about a payout.
- *
- * The masked summary and the destination revision are here; nothing that could
- * reconstruct a bank account is. A payout surface exists to answer "did this
- * supplier get paid", not to be a second copy of their details.
- */
 function summarize(payout: SupplierPayoutRow): Record<string, unknown> {
   return {
     payoutId: payout.payoutId,
@@ -601,9 +550,6 @@ function parseDestination(body: JsonRecord): Readonly<{
     return null;
   if (typeof maskedSummary !== "string" || maskedSummary.length === 0)
     return null;
-  // A summary containing a long run of digits is not masked, whatever it is
-  // called. Storing one would put an account number on every screen that shows
-  // a payout.
   if (/\d{7,}/u.test(maskedSummary)) return null;
   return { destinationId, supplierId, rail, maskedSummary, configurationRef };
 }

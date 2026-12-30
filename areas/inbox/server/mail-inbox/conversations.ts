@@ -41,34 +41,23 @@ import { readEmailReplyHeadlines } from "./reply-headlines";
 const EMAIL_REVIEW_LIMIT = 100;
 const UNANSWERED_THREAD_LIMIT = 10;
 
-/** The email of the Inbox: the reply drafts, and the mail with no reply. */
 type InboxEmail =
   | Readonly<{
       kind: "read";
       reviews: readonly EmailReviewProjection[];
-      /** By proposal. */
       headlines: ReadonlyMap<string, EmailReplyHeadline>;
       unanswered: readonly InboxUnansweredThread[];
-      /** A bound stopped the list, so older mail may wait too. */
       truncated: boolean;
       mailboxes: InboxMailboxes;
     }>
   | Readonly<{ kind: "failed" }>;
 
-/** How many mailboxes the list covers, and how many it leaves out. */
 type InboxMailboxes = Readonly<{
   read: number;
-  /** The person may not read them, or they only send. */
   closed: number;
-  /** They wait for a new sign-in, or their mail service did not answer. */
   unreachable: number;
 }>;
 
-/**
- * The conversations of the Inbox that a member may read (Plan 83). Each
- * source is read under its own authority, and a source that fails does not
- * hide the other. The Inbox page and the agent's read (FND-12) use it.
- */
 export async function readInboxConversations(
   env: Env,
   reader: MemberReader,
@@ -96,7 +85,6 @@ function failedSource(
   return { kind: "failed" };
 }
 
-/** Replies of the mailboxes that the person may read. Others do not list. */
 async function readInboxEmail(
   env: Env,
   reader: MemberReader,
@@ -135,7 +123,6 @@ async function readInboxEmail(
     )
       shown.push(review);
   const headlines = await readEmailReplyHeadlines(env, reader, shown);
-  // The mail reads follow the draft reads, so each mailbox is asked again.
   readable.clear();
   const mailboxes = { read: 0, closed: 0, unreachable: 0 };
   const unanswered: InboxUnansweredThread[] = [];
@@ -177,13 +164,6 @@ type UnansweredThreads = Readonly<{
   truncated: boolean;
 }>;
 
-/**
- * A mailbox with no agent has no drafts, so its new mail lists itself. Gmail
- * holds the mail, and each read asks it again. The thread read costs one Gmail
- * call for each thread, so one read names only the newest threads. Mail from a
- * sender that takes no replies waits for nobody, so it does not list. Null
- * when the mailbox or Gmail did not answer.
- */
 async function readUnansweredThreads(
   env: Env,
   { executionScope, organisationId }: MemberReader,
@@ -235,7 +215,6 @@ async function readUnansweredThreads(
     threadIds.size > UNANSWERED_THREAD_LIMIT ||
     page.value.nextPageToken !== null;
   for (const thread of read) {
-    // A thread that Gmail did not give may wait too.
     if (!thread.ok) truncated = true;
     const newest = thread.ok ? thread.value.at(-1) : undefined;
     const sender = extractMailbox(newest?.from ?? "")?.toLowerCase() ?? "";

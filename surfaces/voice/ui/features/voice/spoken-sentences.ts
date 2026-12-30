@@ -3,13 +3,6 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 import { voiceLanguageChoice } from "./setting";
 
-/**
- * Each sentence that voice control speaks itself (VOX-01, Spoken answers and
- * Short commands), in the language of the commands. The voice language of the
- * device chooses the object, not the Portal's language: a baker hears the
- * language that the baker speaks. A spoken approval stays English, so its
- * sentences are not here (`session.ts`).
- */
 const SPOKEN_SENTENCES = defineMessages({
   en: {
     refusal: {
@@ -21,14 +14,11 @@ const SPOKEN_SENTENCES = defineMessages({
     } satisfies Record<VoiceRefusalCode, string>,
     moreOnScreen: "More on screen.",
     needsApproval: "This needs your approval on the screen.",
-    /** After the question of a spoken command. */
     waitsOnToday: "Answer it on the Today page.",
-    /** The person can answer the question with this phrase. */
     sayToConfirm: (wake: string, phrase: string) =>
       `To confirm, say ${wake}, ${phrase}.`,
     answerFailed: "That failed. Look at the screen.",
     didNotWork: "That did not work. Look at the screen.",
-    /** What a member with no chat hears for speech that is no short command. */
     shortCommandsOnly: "Say a short command. For example: K-486 ready.",
     notSent: "I could not send that. Look at the screen.",
     openChat: "Open the chat, then say it again.",
@@ -38,7 +28,6 @@ const SPOKEN_SENTENCES = defineMessages({
     chatArchived: "This chat is archived.",
     waitForSend: "Wait for the current message to finish sending.",
     connectAi: "Connect an AI first.",
-    /** The letters and digits of a code, letter by letter: "K486" is "K 4 8 6". */
     code: (code: string) => [...code].join(" "),
     noOrder: (code: string) => `No order ${code} is in the queue.`,
     severalOrders: (count: number, code: string) =>
@@ -49,7 +38,6 @@ const SPOKEN_SENTENCES = defineMessages({
     notReadyYet: (code: string) =>
       `${code} is not ready yet. Say: ${code} ready.`,
     handedOver: (code: string) => `${code} is handed over.`,
-    /** "Which one: Matcha financier or Matcha latte?" */
     whichOne: (names: readonly string[]) =>
       `Which one: ${names.slice(0, -1).join(", ")} or ${names.at(-1)}?`,
     noProduct: (name: string) =>
@@ -92,7 +80,6 @@ const SPOKEN_SENTENCES = defineMessages({
     chatArchived: "このチャットはアーカイブ済みです。",
     waitForSend: "いまのメッセージの送信が終わるまでお待ちください。",
     connectAi: "先にAIを接続してください。",
-    /** A code is spoken as the page writes it, with no hyphen: "K486". */
     code: (code) => code,
     noOrder: (code) => `${code}の注文は、注文キューにありません。`,
     severalOrders: (count, code) =>
@@ -122,7 +109,6 @@ const SPOKEN_SENTENCES = defineMessages({
 
 export type SpokenSentences = (typeof SPOKEN_SENTENCES)[Language];
 
-/** The sentences that voice control speaks on this device, in its voice language. */
 export function spokenSentences(organisationId: string): SpokenSentences {
   return SPOKEN_SENTENCES[voiceLanguageChoice(organisationId)];
 }

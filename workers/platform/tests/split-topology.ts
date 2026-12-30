@@ -33,7 +33,6 @@ export type SplitOrganisation = {
   readonly owner: User;
   readonly organisationId: OrganisationId;
   readonly scope: OrganisationExecutionScope;
-  /** A signed-in portal request for the owner carries this header. */
   readonly cookie: string;
 };
 
@@ -44,7 +43,6 @@ const SPLIT_CELL = {
   locationHint: "wnam",
 } as const;
 
-/** One SQLite database holding only the tables of one deployed schema. */
 export function schemaDatabase(directory: DeployedSchema): SchemaDatabase {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(
@@ -59,12 +57,6 @@ export function schemaDatabase(directory: DeployedSchema): SchemaDatabase {
   return { sqlite, db: d1Database(sqlite) };
 }
 
-/**
- * The deployed topology: the global database behind `DB` and one Organisation
- * database behind a regional binding, each with only its own schema. The other
- * unit suites run on one database with both schemas, where a statement sent to the wrong
- * database still finds its table.
- */
 export function createSplitTopology(): SplitTopology {
   const global = schemaDatabase("migrations-global");
   const regional = schemaDatabase("migrations-regional");
@@ -83,7 +75,6 @@ export function createSplitTopology(): SplitTopology {
   };
 }
 
-/** A user who signs in through the global database. */
 export async function splitUser(
   topology: SplitTopology,
   name: string,
@@ -102,7 +93,6 @@ export async function splitUser(
   });
 }
 
-/** An Organisation created the way the portal creates one, across both databases. */
 export async function onboardSplitOrganisation(
   topology: SplitTopology,
   now: number,
@@ -142,7 +132,6 @@ export async function onboardSplitOrganisation(
   };
 }
 
-/** A portal read by the signed-in owner. */
 export function splitControlRequest(
   organisation: SplitOrganisation,
   suffix: string,

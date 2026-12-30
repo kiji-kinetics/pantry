@@ -193,7 +193,6 @@ type WorkflowStepContext = Readonly<{
   actions: Pick<WorkflowSimulatorActions, "observeOperation">;
 }>;
 
-/** What the panel shows beside the catalog: the shift's steps or a setup. */
 export type WorkflowDockDetail = "steps" | CatalogSection;
 
 type WorkflowProps = WorkflowStepContext &
@@ -203,10 +202,6 @@ type WorkflowProps = WorkflowStepContext &
     open: boolean;
     page: "catalog" | "detail";
     detail: WorkflowDockDetail;
-    /**
-     * False while a production shows: its own panel then holds the setups
-     * and the file field, and the page must not hold them two times.
-     */
     live: boolean;
     showCatalog(): void;
     showSteps(): void;
@@ -221,27 +216,18 @@ type WorkflowProps = WorkflowStepContext &
     openFile(event: React.ChangeEvent<HTMLInputElement>): void;
   }>;
 
-/**
- * The Recipes panel of the floor plan: the catalog with its file field, the
- * setup of one recipe, and the steps of the Financier morning shift with its
- * vitrine and its mass balance. The floor stays in view behind each of them.
- */
 export function WorkflowDock(props: WorkflowProps): React.ReactNode {
-  // A loaded procedure opens on its steps; Back still returns to the catalog.
   const depth = props.page === "detail" ? 1 : 0;
-  // The steps of the Financier morning shift are a page of this panel.
   function openRow(id: CatalogEntryId): void {
     if (id === "financier-morning") props.showSteps();
     else props.openCatalogSection(id);
   }
   const messages = useMessages(MESSAGES);
-  // The list keeps its place: a person who goes back finds the same rows.
   const panel = React.useRef<HTMLElement>(null);
   const listScroll = React.useRef(0);
   const keepListScroll = (event: React.UIEvent<HTMLElement>): void => {
     if (depth === 0) listScroll.current = event.currentTarget.scrollTop;
   };
-  // A closed panel loses its scroll place, so an open panel gets it again.
   React.useLayoutEffect(() => {
     if (props.open && panel.current !== null)
       panel.current.scrollTop = depth === 0 ? listScroll.current : 0;
@@ -560,7 +546,6 @@ function renderWorkflowStep(
   );
 }
 
-/** The worker and the place of a step: "Baker 1 · Prep & Portioning". */
 function assignmentLabel(
   messages: Messages,
   run: Run,

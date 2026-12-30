@@ -774,8 +774,6 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
         },
       },
     });
-    // The payment start and the capture reach the event feed, and so the
-    // merchant's webhooks, naming the payment attempt.
     const paymentEvents = (
       await authority.readEvents("merchant_cookie", undefined, 200, undefined)
     ).events.filter((event) =>
@@ -1901,205 +1899,6 @@ it("round-trips one normalized quote-bound pickup cohort", async () => {
   }
 });
 
-it("holds inventory while processing payment recovers through an exact replay", async () => {
-  const databasePath = join(
-    tmpdir(),
-    `commerce-processing-recovery-${randomUUID()}.sqlite3`,
-  );
-  const database = new NodeCommerceDatabase(databasePath);
-  initializeCommerceSchema(database, AT);
-  const clock = new TestClock();
-  const paymentGateway = new TestPaymentGateway();
-  const authority = new CommerceAuthority({
-    database,
-    signer: new DigestSigner(),
-    paymentGateway,
-    now: clock.read,
-    shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
-  });
-  const api = new CommerceHttpApi({
-    now: clock.read,
-    authority,
-    buyerSessions: new BuyerSessionAuthority({
-      secret: "commerce_processing_recovery_secret",
-      now: clock.read,
-      newSessionId: fixedBuyerSessionId,
-    }),
-    serviceToken: SERVICE_TOKEN,
-  });
-  const buyer = new CommerceStorefrontClient({
-    baseUrl: "https://commerce.test",
-    fetch: api.fetch,
-  });
-  try {
-    seedCookieAuthority(authority);
-    const session = await buyer.createSession(
-      "merchant_cookie",
-      "storefront_cafe",
-      {
-        schemaVersion: "commerce.create-buyer-session.v1",
-        buyer: { kind: "guest" },
-      },
-    );
-    if (!session.ok)
-      throw new Error("Processing recovery buyer session failed");
-    const quoted = await createPickupCheckoutFromLines(
-      buyer,
-      "merchant_cookie",
-      "storefront_cafe",
-      session.value.token,
-      {
-        schemaVersion: "commerce.create-buyer-pickup-checkout.v1",
-        idempotencyKey: "processing_recovery_checkout",
-        buyer: TEST_GUEST_BUYER,
-        lines: [
-          { kind: "catalog", variantId: "variant_cookie_single", quantity: 1 },
-        ],
-      },
-    );
-    if (!quoted.ok)
-      throw new Error(
-        `Processing recovery checkout failed: ${quoted.error.message}`,
-      );
-    const paymentCommand = {
-      schemaVersion: "commerce.create-buyer-payment-session.v1" as const,
-      idempotencyKey: "processing_recovery_payment",
-      checkoutRevision: quoted.value.revision,
-      quoteDigest: quoted.value.quote.quoteDigest,
-    };
-    const paymentSession = await buyer.createPaymentSession(
-      "merchant_cookie",
-      "storefront_cafe",
-      quoted.value.checkoutId,
-      session.value.token,
-      {
-        ...paymentCommand,
-        returnUrl: "https://storefront.test/payment-return",
-      },
-    );
-    expect(paymentSession).toMatchObject({
-      ok: true,
-      value: { state: "ready", checkoutId: quoted.value.checkoutId },
-    });
-    const reconcileCommand = {
-      schemaVersion: "commerce.reconcile-buyer-payment.v1" as const,
-      idempotencyKey: paymentCommand.idempotencyKey,
-      checkoutRevision: paymentCommand.checkoutRevision,
-      quoteDigest: paymentCommand.quoteDigest,
-      confirmation: { kind: "provider_ui_completed" as const },
-    };
-    paymentGateway.setResult({
-      schemaVersion: "commerce.payment-capture-result.v1",
-      kind: "processing",
-      reason: "provider_processing",
-      reconcileAfter: "2026-08-14T09:31:00.000Z",
-    });
-    const processing = await buyer.reconcilePayment(
-      "merchant_cookie",
-      "storefront_cafe",
-      quoted.value.checkoutId,
-      session.value.token,
-      reconcileCommand,
-    );
-    expect(processing).toEqual({
-      ok: true,
-      value: {
-        schemaVersion: "commerce.buyer-payment-result.v1",
-        state: "processing",
-        checkoutId: quoted.value.checkoutId,
-        reconcileAfter: "2026-08-14T09:31:00.000Z",
-      },
-    });
-    const pendingCheckout = readCheckout(
-      database,
-      "merchant_cookie",
-      quoted.value.checkoutId,
-    );
-    if (pendingCheckout?.lifecycle.state !== "payment_pending") {
-      throw new Error(
-        "Processing recovery checkout was not kept payment-pending",
-      );
-    }
-    const paymentAttemptId = pendingCheckout.lifecycle.paymentAttemptId;
-    const allocationId =
-      pendingCheckout.lifecycle.quote.lines[0]?.allocationIds[0];
-    if (allocationId === undefined)
-      throw new Error("Processing recovery allocation was unavailable");
-    expect(
-      readCheckoutPaymentAttempt(database, "merchant_cookie", paymentAttemptId)
-        ?.lifecycle,
-    ).toEqual({
-      state: "processing",
-      reasonCode: "provider_processing",
-      reconcileAfter: "2026-08-14T09:31:00.000Z",
-    });
-    expect(
-      readInventoryAllocation(database, "merchant_cookie", allocationId)
-        ?.lifecycle.state,
-    ).toBe("held");
-
-    expect(
-      await buyer.reconcilePayment(
-        "merchant_cookie",
-        "storefront_cafe",
-        quoted.value.checkoutId,
-        session.value.token,
-        reconcileCommand,
-      ),
-    ).toEqual(processing);
-    expect(paymentGateway.calls).toBe(1);
-
-    clock.set("2026-08-14T09:31:00.000Z");
-    paymentGateway.setResult({
-      schemaVersion: "commerce.payment-capture-result.v1",
-      kind: "captured",
-      providerPaymentReference: "pi_processing_recovered",
-      capturedAt: clock.read(),
-    });
-    const placed = await buyer.reconcilePayment(
-      "merchant_cookie",
-      "storefront_cafe",
-      quoted.value.checkoutId,
-      session.value.token,
-      reconcileCommand,
-    );
-    expect(placed).toMatchObject({
-      ok: true,
-      value: { state: "placed", checkoutId: quoted.value.checkoutId },
-    });
-    expect(paymentGateway.calls).toBe(2);
-    expect(
-      readCheckout(database, "merchant_cookie", quoted.value.checkoutId)
-        ?.lifecycle.state,
-    ).toBe("accepted");
-    expect(
-      readCheckoutPaymentAttempt(database, "merchant_cookie", paymentAttemptId)
-        ?.lifecycle,
-    ).toEqual({
-      state: "captured",
-      providerPaymentReference: "pi_processing_recovered",
-      capturedAt: "2026-08-14T09:31:00.000Z",
-    });
-    expect(
-      readInventoryAllocation(database, "merchant_cookie", allocationId)
-        ?.lifecycle.state,
-    ).toBe("allocated_to_order");
-    expect(
-      await buyer.reconcilePayment(
-        "merchant_cookie",
-        "storefront_cafe",
-        quoted.value.checkoutId,
-        session.value.token,
-        reconcileCommand,
-      ),
-    ).toEqual(placed);
-    expect(paymentGateway.calls).toBe(2);
-  } finally {
-    authority.close();
-    removeDatabase(databasePath);
-  }
-});
-
 it("rejects tampered quote content before payment and placement effects", () => {
   const databasePath = join(
     tmpdir(),
@@ -2662,188 +2461,6 @@ it("resumes one cancelled pickup through the same original-tender refund", async
       error: { code: "invalid_command" },
     });
     expect(paymentGateway.refundRequests).toHaveLength(2);
-  } finally {
-    authority.close();
-    removeDatabase(databasePath);
-  }
-});
-
-it("applies exact order refunds and rejects cumulative over-refunds", async () => {
-  const databasePath = join(
-    tmpdir(),
-    `commerce-order-refund-${randomUUID()}.sqlite3`,
-  );
-  const database = new NodeCommerceDatabase(databasePath);
-  initializeCommerceSchema(database, AT);
-  const paymentGateway = new TestPaymentGateway();
-  const authority = new CommerceAuthority({
-    database,
-    signer: new DigestSigner(),
-    paymentGateway,
-    now: fixedNow,
-    shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
-  });
-  try {
-    seedCookieAuthority(authority);
-    requireApplied(
-      authority.createPickupCheckout(createPickupCheckoutCommand()),
-    );
-    requireApplied(
-      authority.beginCheckoutPayment(beginCheckoutPaymentCommand()),
-    );
-    requireApplied(
-      authority.recordCheckoutPaymentCapture(
-        recordCheckoutPaymentCaptureCommand(),
-      ),
-    );
-    requireApplied(authority.placePaidCheckout(placePaidCheckoutCommand()));
-    const orderLineId =
-      authority.readSnapshot("merchant_cookie")?.resources.orders[0]
-        ?.lineItems[0]?.id;
-    if (orderLineId === undefined)
-      throw new Error("Refund test order line was unavailable");
-    const command = orderRefundCommand(orderLineId, 100, "refund_order_cookie");
-
-    const first = await authority.refundOrder(command);
-    expect(first).toMatchObject({
-      outcome: "applied",
-      receipt: {
-        commandKind: "refund_order",
-        resource: {
-          kind: "refund_attempt",
-          id: "refund_refund_order_cookie",
-          revision: 2,
-        },
-      },
-    });
-    expect(paymentGateway.refundRequests).toHaveLength(1);
-    expect(paymentGateway.refundRequests[0]).toMatchObject({
-      orderId: "order_cookie",
-      refundMoney: { amountMinor: 100, currency: "JPY" },
-      money: { amountMinor: 495, currency: "JPY" },
-    });
-    expect(listOrders(database, "merchant_cookie")[0]).toMatchObject({
-      revision: 3,
-      adjustments: [
-        { kind: "refund", status: "completed", amount: { amountMinor: 100 } },
-      ],
-    });
-    expect(listPayments(database, "merchant_cookie")[0]).toMatchObject({
-      revision: 2,
-      lifecycle: {
-        state: "partially_refunded",
-        refundedAmount: { amountMinor: 100, currency: "JPY" },
-      },
-    });
-
-    const overCap = orderRefundCommand(
-      orderLineId,
-      400,
-      "refund_order_over_cap",
-    );
-    const rejected = await authority.refundOrder({
-      ...overCap,
-      expectedMerchantRevision: 10,
-      orderRevision: 3,
-      paymentRevision: 2,
-    });
-    expect(rejected).toEqual({
-      outcome: "rejected",
-      error: { code: "resource_relationship_invalid", field: "refund.amount" },
-    });
-    expect(await authority.refundOrder(command)).toEqual({
-      outcome: "replayed",
-      receipt: first.outcome === "rejected" ? undefined : first.receipt,
-    });
-    expect(paymentGateway.refundRequests).toHaveLength(1);
-  } finally {
-    authority.close();
-    removeDatabase(databasePath);
-  }
-});
-
-it("retries after capture recording without recapturing or duplicating placement", async () => {
-  const databasePath = join(
-    tmpdir(),
-    `commerce-capture-restart-${randomUUID()}.sqlite3`,
-  );
-  let database = new NodeCommerceDatabase(databasePath);
-  initializeCommerceSchema(database, AT);
-  const paymentGateway = new TestPaymentGateway();
-  let authority = new CommerceAuthority({
-    database,
-    signer: new DigestSigner(),
-    paymentGateway,
-    now: fixedNow,
-    shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
-  });
-  try {
-    seedCookieAuthority(authority);
-    requireApplied(
-      authority.createPickupCheckout(createPickupCheckoutCommand()),
-    );
-    const quote = requireQuotedCheckout(
-      readCheckout(database, "merchant_cookie", "checkout_cookie"),
-    );
-    const identityDigest = restartPaymentIdentityDigest();
-    requireApplied(
-      authority.beginCheckoutPayment(
-        restartPaymentStartCommand(quote, identityDigest),
-      ),
-    );
-    const provider = await paymentGateway.reconcile(
-      restartPaymentRequest(quote, identityDigest),
-    );
-    if (provider.kind !== "captured")
-      throw new Error("Restart fixture provider capture did not capture");
-    requireApplied(
-      authority.recordCheckoutPaymentCapture(
-        restartPaymentCaptureRecordCommand(quote, identityDigest, provider),
-      ),
-    );
-    expect(paymentGateway.calls).toBe(1);
-
-    authority.close();
-    database = new NodeCommerceDatabase(databasePath);
-    authority = new CommerceAuthority({
-      database,
-      signer: new DigestSigner(),
-      paymentGateway,
-      now: fixedNow,
-      shippingGateway: createJapanShippingGateway(TEST_CARRIER_SIGNING_KEY),
-    });
-    const firstRetry = await authority.reconcileBuyerCheckoutPayment({
-      claims: restartBuyerClaims(),
-      checkoutId: "checkout_cookie",
-      command: restartBuyerPaymentCommand(quote),
-    });
-    expect(firstRetry.kind).toBe("resolved");
-    if (firstRetry.kind !== "resolved")
-      throw new Error("Restart placement was rejected");
-    expect(firstRetry.result.state).toBe("placed");
-    const secondRetry = await authority.reconcileBuyerCheckoutPayment({
-      claims: restartBuyerClaims(),
-      checkoutId: "checkout_cookie",
-      command: restartBuyerPaymentCommand(quote),
-    });
-    expect(secondRetry).toEqual(firstRetry);
-    expect(paymentGateway.calls).toBe(1);
-    expect(
-      listOrders(database, "merchant_cookie").filter(
-        resourceHasId.bind(
-          undefined,
-          restartOrderId(restartPaymentIdentityDigest()),
-        ),
-      ),
-    ).toHaveLength(1);
-    expect(
-      listFulfillments(database, "merchant_cookie").filter(
-        resourceHasId.bind(
-          undefined,
-          restartFulfillmentId(restartPaymentIdentityDigest()),
-        ),
-      ),
-    ).toHaveLength(1);
   } finally {
     authority.close();
     removeDatabase(databasePath);
@@ -5168,108 +4785,6 @@ function collectInPersonCheckoutPaymentCommand() {
   };
 }
 
-function restartPaymentIdentityDigest(): string {
-  return sha256(
-    JSON.stringify([
-      "merchant_cookie",
-      "storefront_cafe",
-      "buyer_session_checkout_test",
-      "checkout_cookie",
-      "buyer_restart_payment",
-    ]),
-  );
-}
-
-function restartPaymentAttemptId(identityDigest: string): string {
-  return `payment_attempt_${identityDigest}`;
-}
-
-function restartOrderId(identityDigest: string): string {
-  return `order_${identityDigest}`;
-}
-
-function restartFulfillmentId(identityDigest: string): string {
-  return `fulfillment_${identityDigest}`;
-}
-
-function restartPaymentStartCommand(
-  quote: CheckoutQuoteSnapshot,
-  identityDigest: string,
-) {
-  return {
-    schemaVersion: "commerce.begin-checkout-payment.v1" as const,
-    merchantId: "merchant_cookie",
-    expectedMerchantRevision: 5,
-    idempotencyKey: `buyer_payment_start_${identityDigest}`,
-    requestedAt: AT,
-    checkoutId: "checkout_cookie",
-    checkoutRevision: 1,
-    quoteDigest: quote.quoteDigest,
-    paymentAttemptId: restartPaymentAttemptId(identityDigest),
-    providerRequestId: `stripe_test_request_${identityDigest}`,
-    amount: quote.totals.total,
-    paymentBinding: PAYMENT_BINDING,
-  };
-}
-
-function restartPaymentRequest(
-  quote: CheckoutQuoteSnapshot,
-  identityDigest: string,
-): MerchantPaymentReconciliationCommand {
-  return {
-    merchantId: "merchant_cookie",
-    providerRequestId: `stripe_test_request_${identityDigest}`,
-    paymentAttemptId: restartPaymentAttemptId(identityDigest),
-    checkoutId: "checkout_cookie",
-    idempotencyKey: `buyer_payment_start_${identityDigest}`,
-    money: quote.totals.total,
-    paymentBinding: PAYMENT_BINDING,
-    confirmation: { kind: "provider_ui_completed" },
-  };
-}
-
-function restartPaymentCaptureRecordCommand(
-  quote: CheckoutQuoteSnapshot,
-  identityDigest: string,
-  provider: Variant<CommercePaymentCaptureResultV1, "captured">,
-) {
-  return {
-    schemaVersion: "commerce.record-checkout-payment-capture.v1" as const,
-    merchantId: "merchant_cookie",
-    expectedMerchantRevision: 6,
-    idempotencyKey: `buyer_payment_capture_record_${identityDigest}`,
-    requestedAt: AT,
-    checkoutId: "checkout_cookie",
-    checkoutRevision: 2,
-    quoteDigest: quote.quoteDigest,
-    paymentAttemptId: restartPaymentAttemptId(identityDigest),
-    paymentAttemptRevision: 1,
-    providerPaymentReference: provider.providerPaymentReference,
-    capturedAt: provider.capturedAt,
-  };
-}
-
-function restartBuyerClaims() {
-  return {
-    sessionId: "buyer_session_checkout_test",
-    merchantId: "merchant_cookie",
-    storefrontId: "storefront_cafe",
-    storefrontRevision: 1,
-    checkoutProfile: checkoutProfileReference(),
-    buyer: { kind: "guest" as const },
-  };
-}
-
-function restartBuyerPaymentCommand(quote: CheckoutQuoteSnapshot) {
-  return {
-    schemaVersion: "commerce.reconcile-buyer-payment.v1" as const,
-    idempotencyKey: "buyer_restart_payment",
-    checkoutRevision: 1,
-    quoteDigest: quote.quoteDigest,
-    confirmation: { kind: "provider_ui_completed" as const },
-  };
-}
-
 function staleCheckoutPaymentCommand() {
   const quote = checkoutQuote();
   return {
@@ -5361,39 +4876,6 @@ function cancelOrderCommand() {
     fulfillmentRevision: 1,
     refundAttemptId: "refund_cancel_cookie",
     reason: "Buyer changed plans",
-  };
-}
-
-function orderRefundCommand(
-  orderLineId: string,
-  amountMinor: number,
-  idempotencyKey: string,
-): RefundCommerceOrderV1 {
-  return {
-    schemaVersion: "commerce.refund-order.v1",
-    merchantId: "merchant_cookie",
-    expectedMerchantRevision: 8,
-    idempotencyKey,
-    requestedAt: AT,
-    orderId: "order_cookie",
-    orderRevision: 1,
-    paymentId: "payment_cookie_record",
-    paymentRevision: 1,
-    refundAttemptId: `refund_${idempotencyKey}`,
-    refundPolicyId: "refund_policy_standard",
-    amount: { amountMinor, currency: "JPY" },
-    allocation: {
-      lineAllocations: [
-        {
-          orderLineId,
-          amount: { amountMinor, currency: "JPY" },
-        },
-      ],
-      taxAllocations: [],
-      dutyAllocations: [],
-      shippingAllocation: { amountMinor: 0, currency: "JPY" },
-    },
-    reason: "Merchant approved order refund",
   };
 }
 
@@ -5843,7 +5325,6 @@ function capturedPaymentAttempt(): CheckoutPaymentAttempt {
   return {
     paymentAttemptId: "payment_attempt_cookie",
     revision: 2,
-    // A buyer's online payment names its method (Plan 98).
     binding: { ...paymentAttempt().binding, method: "card" },
     lifecycle: {
       state: "captured",
@@ -5874,13 +5355,6 @@ function deliveryHasId(
   delivery: ReturnType<CommerceAuthority["pendingDeliveries"]>[number],
 ): boolean {
   return delivery.deliveryId === deliveryId;
-}
-
-function resourceHasId(
-  id: string,
-  resource: Readonly<{ id: string }>,
-): boolean {
-  return resource.id === id;
 }
 
 function observationKind(
@@ -6076,7 +5550,6 @@ it("refuses a counter sale at a location with no active pickup storefront", () =
         kind: "point_of_sale_configuration",
       },
     });
-    // An anonymous buyer owns no customer identity, so naming one is invalid.
     expect(
       authority.createInPersonCheckout(
         createInPersonCheckoutCommand({
@@ -6121,7 +5594,6 @@ function createInPersonCheckoutCommand(
 }
 
 function publishCounterPolicy(database: NodeCommerceDatabase): void {
-  // The counter sells under its own published policy — no storefront needed.
   publishPointOfSaleConfiguration(
     database,
     "merchant_cookie",

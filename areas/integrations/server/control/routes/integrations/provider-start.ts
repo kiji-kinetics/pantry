@@ -121,10 +121,6 @@ export async function handleExistingAccountProviderStart(
   });
 }
 
-/**
- * Starts one provider authorization attempt, or answers the replay of an
- * earlier start with a fresh authorization URL.
- */
 async function startProviderAttempt(input: {
   readonly request: Request;
   readonly env: Env;

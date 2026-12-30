@@ -1,13 +1,3 @@
-// Plan 77 step 1: the return, customer, discount and stored value account
-// machines, driven over HTTP as the first conformance journey
-// (state-machine-journey.test.ts) drives checkouts and orders. In each state
-// that it reaches, it asks for the moves that staff or a buyer can ask for.
-// An allowed move applies; a forbidden move answers `invalid_transition`, or,
-// on a buyer route, a refusal that does not show the state. The machines of
-// checkout profiles, shipments, shipping fulfillments and webhook
-// subscriptions are driven by the journeys that NOT_REACHED names. Set
-// LIFECYCLE_MACHINE_ARTIFACT_DIR to keep the matrix; the file repeats byte for
-// byte for the same commit.
 import {
   generateGiftCardCode,
   type CommerceAdminClient,
@@ -67,8 +57,6 @@ async function driveLifecycleMachines(): Promise<void> {
     const staff = new LifecycleDesk(admin);
     await staff.createTea();
 
-    // Customers: an active customer takes a change and an erasure; an
-    // erased customer takes nothing.
     await staff.createCustomer("customer_mia", "mia@example.test");
     matrix.check(
       "customer",
@@ -95,9 +83,6 @@ async function driveLifecycleMachines(): Promise<void> {
       await staff.eraseCustomer("customer_mia", 3),
     );
 
-    // Discounts: an active code applies at checkout and can be turned off
-    // once; a buyer who enters an inactive code learns only that it does
-    // not apply.
     await staff.createDiscount("discount_probe", "PROBE10");
     const withCode = await Buyer.start(buyer, "pia");
     withCode.discountCodes = ["PROBE10"];
@@ -126,9 +111,6 @@ async function driveLifecycleMachines(): Promise<void> {
       "discount.code.unavailable",
     );
 
-    // Gift cards: an active card pays at checkout and can be turned off
-    // once; a turned-off card does not pay. Store credit takes credit while
-    // it is active and after it is turned off, for refunds.
     const giftCode = generateGiftCardCode();
     await staff.issueGiftCard("gift_probe", giftCode);
     const withCard = await Buyer.start(buyer, "rio");
@@ -177,9 +159,6 @@ async function driveLifecycleMachines(): Promise<void> {
       await staff.creditStoreCredit("customer_noa", "credit_refund"),
     );
 
-    // Returns: Ivy's collected order. A request waits for a decision, an
-    // authorized return for the units, and received units for a refund; a
-    // closed return takes nothing.
     const ivy = await placeAtStorefront(buyer, "ivy");
     await staff.collect(ivy.orderId);
     const ivyLine = await staff.lineId(ivy.orderId);
@@ -228,7 +207,6 @@ async function driveLifecycleMachines(): Promise<void> {
       "close",
       "exchange",
     ]);
-    // Jo's return is refused, and then takes nothing.
     const jo = await placeAtStorefront(buyer, "jo");
     await staff.collect(jo.orderId);
     const joLine = await staff.lineId(jo.orderId);
@@ -261,7 +239,6 @@ async function driveLifecycleMachines(): Promise<void> {
   }
 }
 
-/** Asks for return moves that the return's state forbids. */
 async function probeReturn(
   staff: LifecycleDesk,
   matrix: TransitionMatrix,
@@ -293,7 +270,6 @@ async function probeReturn(
   expect(await staff.merchantRevision()).toBe(before);
 }
 
-/** A buyer quote's refusal, as a mutation result. */
 function quoteRefusal(
   quote: Awaited<ReturnType<Buyer["tryQuote"]>>,
 ): CommerceMutationResultV1 {
@@ -421,7 +397,6 @@ class LifecycleDesk extends OrderDesk {
     );
   }
 
-  /** Makes the order ready and hands it to the buyer. */
   async collect(orderId: string): Promise<void> {
     expect(await this.markReady(orderId)).toMatchObject({ outcome: "applied" });
     expect(await this.completePickup(orderId)).toMatchObject({

@@ -1,11 +1,3 @@
-// The fixed entries of the books (Plan 110 phase 6; migration step 7). A
-// fixed entry is a contract that posts the same entry each month: rent,
-// insurance, a subscription, or a loan whose repayment schedule splits each
-// payment into its principal and its interest. The engine knows no contract:
-// a fixed entry names its accounts, its amount and its days, and the post of
-// a month posts one entry for each fixed entry of that month, with the
-// source `fixed_entry` and `<fixed entry id>.<month>`, so a second post of
-// the month writes nothing.
 import { Type, type Static } from "typebox";
 
 import {
@@ -35,10 +27,8 @@ import {
   type LedgerScheduleRow,
 } from "./records.ts";
 
-/** The source kind of each entry that a fixed entry posts. */
 export const LEDGER_FIXED_ENTRY_SOURCE = "fixed_entry";
 
-/** A loan's schedule has at most this many rows: 40 years of months. */
 const LEDGER_SCHEDULE_ROW_LIMIT = 480;
 
 const memoSchema = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
@@ -70,11 +60,6 @@ export const parseLedgerFixedEntryList = recordParser(
   "ledger.fixed_entries",
 );
 
-/**
- * A new fixed entry. It has an amount, or a schedule with the account of its
- * interest, not both. The key makes a repeat answer the first fixed entry;
- * a different request under the key is refused.
- */
 const addLedgerFixedEntrySchema = StrictObject({
   requestKey: requestKeySchema,
   memo: memoSchema,
@@ -105,7 +90,6 @@ const addLedgerFixedEntrySchema = StrictObject({
   ),
   dayOfMonth: Type.Integer({ minimum: 1, maximum: 31 }),
   firstMonth: ledgerMonthSchema,
-  /** The last month that posts; none for a contract with no end. */
   endMonth: Type.Optional(ledgerMonthSchema),
   documentIds: Type.Optional(Type.Array(documentIdSchema, { maxItems: 5 })),
   actor: ledgerActorSchema,
@@ -116,7 +100,6 @@ export const parseAddLedgerFixedEntry = recordParser(
   "ledger.add_fixed_entry",
 );
 
-/** The end of a fixed entry: it posts nothing from `fromMonth` on. */
 const endLedgerFixedEntrySchema = StrictObject({
   fromMonth: ledgerMonthSchema,
   actor: ledgerActorSchema,
@@ -138,10 +121,6 @@ export const parsePostLedgerFixedEntries = recordParser(
   "ledger.post_fixed_entries",
 );
 
-/**
- * The post of a month: the entry of each fixed entry of the month, new or
- * posted before, and the count of the new ones (0 for a repeat).
- */
 const ledgerFixedEntryPostSchema = StrictObject({
   month: ledgerMonthSchema,
   entries: Type.Array(
@@ -155,13 +134,6 @@ export const parseLedgerFixedEntryPost = recordParser(
   "ledger.fixed_entry_post",
 );
 
-/**
- * The fault of a repayment schedule, or undefined. The rows come in the
- * order of their dates, one in each month, and each payment pays something.
- * The principal of the rows after the first sums to the drop of the
- * balance, row by row: each balance is the one before it less the row's
- * principal. The engine and an app that reads a bank's CSV share this rule.
- */
 export function ledgerScheduleFault(
   rows: readonly LedgerScheduleRow[],
 ): string | undefined {
@@ -183,19 +155,10 @@ export function ledgerScheduleFault(
   return undefined;
 }
 
-/** The source of the entry of a fixed entry in a month. */
 export function ledgerFixedEntrySource(fixedEntryId: string, month: string) {
   return { kind: LEDGER_FIXED_ENTRY_SOURCE, id: `${fixedEntryId}.${month}` };
 }
 
-/**
- * The date and the lines of the entry of a fixed entry in a month, or
- * undefined when it posts nothing in that month: before its first month,
- * after its end month, or in a month with no row of its schedule. A loan's
- * payment is the principal on the loan account and the interest on the
- * interest account, against the account that pays both. The engine posts
- * this entry, and an app shows it before the month close posts it.
- */
 export function ledgerFixedEntryPlan(
   fixed: LedgerFixedEntry,
   month: string,
@@ -228,12 +191,6 @@ export function ledgerFixedEntryPlan(
       };
 }
 
-/**
- * The fixed entry with the invoice state of its debit on a date. The add
- * gives the state of the first month. A state whose last step of credit
- * ends before the date, such as 少額特例 after 30 September 2029, gives way
- * to the state of that date by the same rule as a purchase.
- */
 function stateOn(
   fixed: LedgerFixedEntry,
   date: string,
@@ -261,11 +218,6 @@ function stateOn(
   };
 }
 
-/**
- * The lines of one payment: the debit (the expense, or the principal of a
- * loan), the interest when there is some, and the credit of the total. The
- * add checks the accounts with the lines of a payment of 1 and 1.
- */
 export function ledgerFixedEntryLines(
   fixed: Pick<LedgerFixedEntry, "debit" | "credit" | "interest">,
   payment: Pick<LedgerScheduleRow, "principal" | "interest">,

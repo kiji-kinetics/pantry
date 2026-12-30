@@ -68,7 +68,6 @@ export async function handleBakeryWorkflowRoute(
   }
 }
 
-/** A page sends the findings of a run on the applied revision, for the agent to read. */
 async function recordFindings(
   request: Request,
   env: Env,
@@ -157,7 +156,6 @@ async function readProposal(
   }
 }
 
-/** Approve binds the digests that the proposal holds. A repeat returns the first result. */
 async function decideProposal(
   request: Request,
   env: Env,
@@ -264,7 +262,6 @@ async function readCurrent(
     if (current === null) return controlJson({ current, proposals: [] });
     return controlJson({
       current,
-      // The revision before an approved proposal, so its badges stay until the next one.
       replaced:
         current.receipt.proposalId === null ||
         current.receipt.baseDigest === null

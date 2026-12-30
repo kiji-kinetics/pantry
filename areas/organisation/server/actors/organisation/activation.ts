@@ -65,7 +65,6 @@ async function ensureActivationReadinessStep(
   });
 }
 
-/** The one method of the Organisation actor that the placement step calls. */
 type OrganisationRecordWriter = Readonly<{
   ensureOrganisation(
     input: Readonly<{
@@ -263,23 +262,14 @@ function activationExecutionFailure(
   };
 }
 
-/** What an onboarding activation needs from the rest of the Organisation. */
 type OnboardingActivationParts = Parameters<
   typeof ensureActivationPlacementStep
 >[0] &
   Parameters<typeof ensureActivationPolicyStep>[0];
 
-/**
- * The onboarding activation of the Organisation: the activation steps, and
- * the acceptance fault that interrupts them in a fault journey.
- */
 export class OrganisationActivation {
   constructor(
     private readonly host: OrganisationModuleHost,
-    /**
-     * The two steps of an onboarding activation that other parts of the
-     * Organisation own: its record and its policy.
-     */
     private readonly organisation: OnboardingActivationParts,
   ) {}
 
@@ -453,7 +443,6 @@ export class OrganisationActivation {
   }
 }
 
-/** The RPC methods of this module. The Actor class has one method for each. */
 export type OrganisationActivationRpc = Pick<
   OrganisationActivation,
   | "activateOnboarding"

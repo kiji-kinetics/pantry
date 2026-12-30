@@ -1,7 +1,6 @@
 import type { BakeryFloorPlanSpec } from "./bakery-room.ts";
 import type { ApplianceId, AppliancePose } from "./appliance-catalogue.ts";
 
-// The listing sketch gives proportions only. +Z faces the tiled forecourt.
 const quarter = Math.PI / 2;
 const wall = { thickness: 0.12, height: 1.15, exterior: true };
 const partition = { thickness: 0.09, height: 1.15, exterior: false };
@@ -61,7 +60,6 @@ export const dukeScala: BakeryFloorPlanSpec = {
       z0: -3.255,
       x1: -0.315,
       z1: 1.75,
-      // The tile-to-wood transition stays under the curved counter base.
       polygon: [
         [-2.575, -3.255],
         [-0.315, -3.255],
@@ -160,7 +158,6 @@ export const dukeScala: BakeryFloorPlanSpec = {
       height: 2.65,
     },
   ],
-  // Leave room for each jamb and the turning edge of the 44 mm leaf.
   doors: [
     {
       id: "door-front-entry",
@@ -286,7 +283,6 @@ function pose(id: ApplianceId, x: number, z: number, rotY = 0): AppliancePose {
   return { id, x, z, rotY };
 }
 
-// Bench-local X runs along the east wall. Positive Z faces the aisle.
 export const dukeDiningLayout = {
   length: 3.6,
   depth: 1.32,

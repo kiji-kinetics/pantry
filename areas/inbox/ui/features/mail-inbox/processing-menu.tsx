@@ -100,12 +100,9 @@ type Props = Readonly<{
   processing: MailProcessingState;
   canManage: boolean;
   integrationsPath: string;
-  /** The settings of the open mailbox, where its limits are set. */
   settingsHref: string | null;
   onToggle: (enabled: boolean) => void;
-  /** Opens the rules. Focus returns to the given control when they close. */
   onRules: (opener: HTMLElement | null) => void;
-  /** Shows all mail of the mailbox, or Gmail's Spam. */
   onView: (view: "all" | "spam") => void;
 }>;
 
@@ -116,7 +113,6 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
   const [infoOpen, setInfoOpen] = React.useState(false);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const trigger = React.useRef<HTMLButtonElement>(null);
-  /** The choice that moves focus, run when the menu has closed. */
   const selected = React.useRef<Choice | null>(null);
   React.useLayoutEffect(
     syncDialog.bind(null, dialog, infoOpen, focusTrigger.bind(null, trigger)),
@@ -271,7 +267,6 @@ function forgetChoice(
   if (open) selected.current = null;
 }
 
-/** The chosen view or panel takes focus, so the trigger does not take it. */
 function returnsFocus(
   dialog: React.RefObject<HTMLDialogElement | null>,
   selected: React.RefObject<Choice | null>,

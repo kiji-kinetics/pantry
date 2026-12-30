@@ -1,5 +1,6 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   BakeBoardRecords,
   BakeRunRecord,
@@ -23,16 +24,14 @@ import {
   type BakeStockLevel,
 } from "./records";
 import { toBakePieces } from "./rules";
-import { bakeRunIdOf, listBakeRuns, readBakeRun } from "./run-records";
+import {
+  bakeRunIdOf,
+  listBakeRuns,
+  readBakeRun,
+  type BakeRunSummary,
+} from "./run-records";
 import { bakeRunKitchenPorts, bakeRunStub, recipeTimesOf } from "./run-ports";
 import { BAKE_CAPABILITY } from "./run-start";
-
-/**
- * The Organisation Actor's side of the bake proposals (Plan 24 S1). Kitchen
- * owns the proposals and reads the counter stock from the engine; the owners
- * give their parts through `bakeParts`: the oven from the Devices records and
- * the Case with its Slack card.
- */
 
 export function bakeKitchenPorts(
   env: Env,
@@ -58,11 +57,6 @@ export function bakeKitchenPorts(
   };
 }
 
-/**
- * The one read of a proposal's bake run: the run's Durable Object gives the
- * engine view and the dispatch records, and the summary row gives the reason
- * that it did not start and the check. Null when the proposal has no run.
- */
 export async function readBakeRunOf(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -77,16 +71,16 @@ export async function readBakeRunOf(
     bakeRunIdOf(proposalId),
   );
   if (summary === null) return null;
+  const { problem, check, startedAt, endedAt } = factsOf(summary);
   const live =
-    summary.actorId === null
+    summary.state === "not_started"
       ? null
       : await bakeRunStub(env, scope, summary.runId)?.read();
-  const check = summary.check;
   const base = {
     runId: summary.runId,
     proposalId,
     productName: proposal.productName,
-    problem: summary.problem,
+    problem,
     check,
   };
   if (live === null || live === undefined)
@@ -99,8 +93,8 @@ export async function readBakeRunOf(
         proposal.decision === null ? null : approvalOf(proposal.decision),
       devices: [],
       oven: null,
-      startedAt: summary.startedAt,
-      endedAt: summary.endedAt,
+      startedAt,
+      endedAt,
       dispatches: [],
       unloadRisk: null,
       settlements: [],
@@ -114,6 +108,43 @@ export async function readBakeRunOf(
   };
 }
 
+function factsOf(run: BakeRunSummary) {
+  const none = {
+    problem: null,
+    holdCode: null,
+    startedAt: null,
+    endedAt: null,
+    check: null,
+  };
+  switch (run.state) {
+    case "not_started":
+      return { ...none, problem: run.problem };
+    case "running":
+    case "paused":
+      return { ...none, startedAt: run.startedAt };
+    case "held":
+      return { ...none, startedAt: run.startedAt, holdCode: run.holdCode };
+    case "completed":
+      return { ...none, startedAt: run.startedAt, endedAt: run.endedAt };
+    case "stopped":
+      return {
+        ...none,
+        startedAt: run.startedAt,
+        endedAt: run.endedAt,
+        holdCode: run.holdCode,
+      };
+    case "checked":
+      return {
+        ...none,
+        startedAt: run.startedAt,
+        endedAt: run.endedAt,
+        check: run.check,
+      };
+    default:
+      return assertNever(run);
+  }
+}
+
 function approvalOf(
   decision: NonNullable<BakeProposal["decision"]>,
 ): BakeRunRecord["approval"] {
@@ -125,13 +156,8 @@ function approvalOf(
   };
 }
 
-/** How far back the board shows the hand bakes: a whole day. */
 const HAND_RECORDS_MS = 24 * 60 * 60 * 1000;
 
-/**
- * The bake minutes of each recipe revision that a board named. A revision
- * never changes, so its document is read from R2 one time in an isolate.
- */
 const bakeMinutes = new Map<string, number | null>();
 const BAKE_MINUTES_LIMIT = 200;
 
@@ -149,7 +175,6 @@ async function bakeMinutesOf(
     minutes =
       times === null ? null : Math.max(1, Math.round(times.bakeSeconds / 60));
   } catch {
-    // The number of pieces does not need the time; the next read tries again.
     return null;
   }
   if (bakeMinutes.size >= BAKE_MINUTES_LIMIT) bakeMinutes.clear();
@@ -157,7 +182,6 @@ async function bakeMinutesOf(
   return minutes;
 }
 
-/** The applied recipe of a level, as the board shows it. */
 async function recipeOf(
   env: Pick<Env, "ARCHIVE">,
   scope: OrganisationExecutionScope,
@@ -182,7 +206,6 @@ async function recipeOf(
       };
 }
 
-/** What the Bakes page and the agent's read show. */
 export async function readBakeBoard(
   env: Pick<Env, "ARCHIVE"> & CounterStockReadEnv,
   scope: OrganisationExecutionScope,
@@ -201,7 +224,6 @@ export async function readBakeBoard(
       listHandRecords(db, organisationId, now - HAND_RECORDS_MS),
       readCounterStock(env, scope),
     ]);
-  // Without an answer of Commerce the board shows no counter stock.
   const products = stock?.products ?? [];
   const kitchenLocations = [
     ...new Set(
@@ -235,17 +257,17 @@ export async function readBakeBoard(
     }),
     handRecords: handRecords.map(handRecordView),
     proposals: proposals.map((proposal) => ({ ...proposal })),
-    runs: runs.map((run) => ({
-      runId: run.runId,
-      proposalId: run.proposalId,
-      mode: run.mode,
-      state: run.state,
-      problem: run.problem,
-      holdCode: run.holdCode,
-      startedAt: run.startedAt,
-      endedAt: run.endedAt,
-      goodPieces: run.check?.goodPieces ?? null,
-    })),
+    runs: runs.map((run) => {
+      const { check, ...facts } = factsOf(run);
+      return {
+        runId: run.runId,
+        proposalId: run.proposalId,
+        mode: run.mode,
+        state: run.state,
+        ...facts,
+        goodPieces: check?.goodPieces ?? null,
+      };
+    }),
     products: [...products],
     workflows: workflows.map((workflow) => ({
       workflowId: workflow.workflowId,

@@ -58,7 +58,6 @@ async function unregisteredActorJourney({ task }: TestContext) {
     connectorId: registeredId,
   });
 
-  // Left by an Organisation the directory no longer has.
   const earlier = env.CONNECTOR.get(
     env.CONNECTOR.idFromName(`${GONE_ORGANISATION}:connector_whatsapp_gone`),
   );
@@ -75,7 +74,6 @@ async function unregisteredActorJourney({ task }: TestContext) {
       await state.storage.put("journey-marker", "kept until erased");
     },
   );
-  // Unregistered, but what it holds names an Organisation that exists.
   const stray = env.CONNECTOR.get(
     env.CONNECTOR.idFromName("stray:connector_whatsapp_stray"),
   );
@@ -143,8 +141,6 @@ async function unregisteredActorJourney({ task }: TestContext) {
     ),
   ).toBeUndefined();
 
-  // What serves an Organisation is not one of the four kinds. The residency
-  // Actor of a Connector names its Organisation.
   const residency = requiredNamespace(env.CONVERSATION_RESIDENCY);
   const entries = required(
     await listOrganisationActorRegistryEntries({
@@ -191,7 +187,6 @@ async function unregisteredActorJourney({ task }: TestContext) {
     gone: { residents: null, alarm: false },
   });
 
-  // The live Organisation's Actors still answer.
   expect(await ingressRows(registered)).toBe(1);
   await requireActiveOrganisationActor({
     env,
@@ -226,7 +221,6 @@ function requiredNamespace<T>(namespace: T | undefined): T {
   return namespace;
 }
 
-/** The status of an erase, and the code of its refusal. */
 async function outcome(
   response: Promise<Response>,
 ): Promise<{ status: number; code: unknown }> {
@@ -235,7 +229,6 @@ async function outcome(
   return { status: answered.status, code: body.error?.code ?? null };
 }
 
-/** Gives a residency Actor its Organisation, one kept Actor and an alarm. */
 async function storeResidency(
   stub: DurableObjectStub<ConversationResidencyActor>,
   owner: string,
@@ -254,7 +247,6 @@ async function storeResidency(
   });
 }
 
-/** The Actors that a residency Actor keeps, or null once its tables are gone. */
 function residents(
   stub: DurableObjectStub<ConversationResidencyActor>,
 ): Promise<{ residents: number | null; alarm: boolean }> {
@@ -305,7 +297,6 @@ async function storeConnector(
   });
 }
 
-/** The Connector's stored messages, or null once its tables are gone. */
 function ingressRows(
   stub: DurableObjectStub<ConnectorDO>,
 ): Promise<number | null> {

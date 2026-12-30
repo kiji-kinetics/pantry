@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-// Fast production deploy for Portal UI and Platform Worker changes when
-// Cloudflare Containers and side Workers did not change. A change of the shop
-// gateway source needs `bash services/shop-gateway/build.sh` first: the deploy
-// refuses gateway builds whose record names other source.
-// Keeps every production release guard (release source, target identity,
-// origin checks, shop gateway pack and source check, Kitchen physics bundle
-// check, remote D1 schema check and no automatic resource creation) and skips
-// Docker container builds via Wrangler's `--containers-rollout=none`.
-//
-// Usage: node scripts/deploy-portal.mjs [--dry-run]
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -24,7 +14,6 @@ import { requirePhysicsBundles } from "./check-physics-dist.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
-/** Parses CLI arguments for the Portal-only fast deploy. */
 export function parseDeployPortalArgs(argv) {
   const args = argv[0] === "--" ? argv.slice(1) : argv;
   let dryRun = false;
@@ -40,7 +29,6 @@ export function parseDeployPortalArgs(argv) {
   return { dryRun };
 }
 
-/** Builds the ordered command steps executed by deploy:portal. */
 export function portalDeployCommands({ dryRun }) {
   return [
     {
@@ -99,8 +87,6 @@ async function main(argv) {
   const config = readWorkerEnvironment("platform", "production");
   validateWorkerOrigins("platform", "production", config);
   requireReleaseTarget(config);
-  // The upload reads the source again. This first read stops a refused
-  // release before the builds, which take minutes.
   checkReleaseSource({ label: config.name, refuse: !dryRun });
 
   const origin = config.vars.PANTRY_PUBLIC_ORIGIN;

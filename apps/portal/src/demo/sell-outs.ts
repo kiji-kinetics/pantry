@@ -11,12 +11,6 @@ import { localText } from "./language";
 import type { DemoShop } from "./shop";
 import { bakeDay, itemMoney } from "./generate/bake-days";
 
-/*
- * Plan 106 in the demo shop: the sell-outs of the last 7 days on the Bakes
- * page, the asks on the Register's sold-out keys, and Close the day. The days
- * come from `generate/bake-days.ts`, which the bake plan reads too.
- */
-
 function sellOutRow(
   shop: DemoShop,
   item: DemoItem,
@@ -90,10 +84,6 @@ function sellOutBoard(shop: DemoShop, days: number): SellOutBoard {
   };
 }
 
-/**
- * The asks of today for one variant, as the Register's popover reads them,
- * and the operations `sell_out_ask.record` and `sell_out_ask.withdraw`.
- */
 function asks(request: Parameters<DemoArea>[0]): ReturnType<DemoArea> {
   const { path, shop } = request;
   const read = /^\/commerce\/sold-out\/([^/]+)\/asks$/u.exec(path)?.[1];
@@ -124,7 +114,6 @@ export const sellOutsArea: DemoArea = (request) => {
     const days = Number(query.get("days") ?? "7");
     return { status: 200, body: sellOutBoard(shop, days) };
   }
-  // The operation `counter_leftovers.discard` (FND-12), as the sheet sends it.
   if (
     path === "/operations/counter_leftovers.discard" &&
     isRecord(body) &&

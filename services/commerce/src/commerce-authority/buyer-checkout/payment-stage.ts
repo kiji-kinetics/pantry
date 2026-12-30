@@ -59,9 +59,6 @@ import type {
 } from "./types.ts";
 import { BuyerCheckoutRefreshStage } from "./refresh-stage.ts";
 
-/**
- * Stage 6 of a buyer checkout: the payment session and the online settlement.
- */
 export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
   async createBuyerPaymentSession(
     input: Readonly<{
@@ -114,7 +111,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         input.checkoutId,
         input.command,
       ) ||
-      // The same key with another method is another payment.
       (paymentAttempt !== undefined &&
         (paymentAttempt.binding.method ?? "card") !== method)
     ) {
@@ -144,8 +140,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         },
       };
     }
-    // Each method goes to its own binding (Plan 98). A method that the
-    // profile does not route is refused before any provider call.
     const bindingId = paymentPolicyBindingId(
       checkoutProfile.configuration.paymentPolicy,
       method,
@@ -173,8 +167,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     }
     const latestPayBy = checkoutLatestPayBy(checkout);
     if (paymentAttempt === undefined) {
-      // Money of an earlier payment of this checkout has no order yet, so
-      // the buyer must not pay again.
       if (
         checkoutHasUnplacedCapture(
           this.options.database,
@@ -189,9 +181,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
             field: "buyerCheckout.paymentReceived",
           },
         };
-      // A first start: the method must suit the binding and the promise, and
-      // the buyer must give what the provider needs. Each refusal leaves the
-      // checkout quoted, so the buyer can still pay another way.
       if (!paymentBindingMethods(paymentBinding).includes(method))
         return {
           kind: "rejected",
@@ -250,8 +239,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       checkout?.lifecycle.state !== "payment_pending" ||
       checkout.lifecycle.paymentAttemptId !== paymentAttemptId ||
       paymentAttempt === undefined ||
-      // A reload of an open attempt asks the provider again; the provider
-      // reads the payment that it made, and makes no second one.
       (paymentAttempt.lifecycle.state !== "pending" &&
         paymentAttempt.lifecycle.state !== "processing" &&
         paymentAttempt.lifecycle.state !== "indeterminate")
@@ -277,8 +264,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         },
       };
     }
-    // The order's buyer, so a provider notification can place the order
-    // when the buyer does not come back (Plan 76 phase 3).
     this.options.database
       .prepare(
         `INSERT OR IGNORE INTO checkout_payment_settlement (
@@ -322,8 +307,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       providerSession.kind === "unavailable" &&
       providerSession.reason === PAYMENT_START_REFUSED
     ) {
-      // The provider made nothing, so the checkout does not wait for it: the
-      // buyer corrects the details or takes another method at once.
       this.endOpenPayment(
         input.claims.merchantId,
         paymentAttemptId,
@@ -348,10 +331,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         },
       };
     }
-    // Another tab can end the payment while the provider makes it, and even
-    // pay with another one. Nobody may pay it then, so it ends at the provider
-    // too. Without an answer it is asked again, one time: after that, the
-    // provider's own deadline ends it, and its money would be a staff item.
     const started = readCheckout(
       this.options.database,
       input.claims.merchantId,
@@ -397,7 +376,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     };
   }
 
-  /** Asks the provider to end a payment that nobody paid (Plan 98). */
   protected async endAtProvider(
     merchantId: string,
     attempt: CheckoutPaymentAttempt,
@@ -416,7 +394,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     return ended?.kind ?? "not_supported";
   }
 
-  /** Asks the provider one more time when the first answer does not come. */
   protected async endForSure(
     merchantId: string,
     attempt: CheckoutPaymentAttempt,
@@ -427,11 +404,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       : ended;
   }
 
-  /**
-   * Ends the payment that a checkout waits for, after the provider ended it:
-   * while the quote lasts, the checkout is quoted again. False: the checkout
-   * does not wait for it any more.
-   */
   protected endOpenPayment(
     merchantId: string,
     paymentAttemptId: string,
@@ -491,7 +463,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     });
   }
 
-  /** The provider took the money of a payment that has ended meanwhile. */
   protected async keepLateMoney(
     merchantId: string,
     attempt: CheckoutPaymentAttempt,
@@ -506,8 +477,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     await this.#endOtherPayment(merchantId, attempt.binding.checkoutId);
   }
 
-  // Money came that has no order. Another payment of the same checkout must
-  // not take more, so it ends too; one that is paid is settled as usual.
   async #endOtherPayment(
     merchantId: string,
     checkoutId: string,
@@ -537,10 +506,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     );
   }
 
-  /**
-   * The buyer's checkout read, with the methods that the buyer can pay with
-   * now (Plan 98), so the page can draw the list.
-   */
   async readBuyerCheckout(
     claims: BuyerCheckoutProfileClaims,
     checkoutId: string,
@@ -570,16 +535,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     return { ...recovery, paymentMethods };
   }
 
-  /**
-   * Settles an online payment from a provider notification, or from the
-   * `payment_due` pass when the payment is due. A captured payment places the
-   * order that the buyer's reconcile makes, so the buyer later reads the same
-   * placement. Any other answer is written only when the attempt is due: the
-   * quote expired, and a slow or lost answer reached its `reconcileAfter`.
-   * Before that the buyer can still try another card on the same session, so
-   * a declined card keeps the holds. A capture that cannot become an order
-   * is a staff item (spec section 12); Commerce does not refund it.
-   */
   async settleOnlineCheckoutPayment(
     merchantId: string,
     paymentAttemptId: string,
@@ -670,9 +625,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       checkout.lifecycle.state !== "payment_pending" ||
       !waitsForPayment(checkout)
     ) {
-      // The checkout went on without this payment: it ended, it is quoted
-      // again, or another payment placed it. If the buyer paid on the
-      // provider after all, the money has no order.
       const late = await reconcile();
       if (late === undefined || late.kind === "indeterminate")
         return { state: "unanswered" };
@@ -719,17 +671,11 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
           this.options.now(),
         );
         if (outcome.kind === "declined") {
-          // The holds go back, so nobody may pay it any more: a page with open
-          // card fields can be anywhere.
           const ended = await this.endAtProvider(merchantId, paymentAttempt);
           if (ended === "paid") provider = (await reconcile()) ?? provider;
           const now = this.options.now();
           const waited = Date.parse(now) - Date.parse(dueSince);
-          // The first end without an answer is asked again, also when the
-          // reads before it had none for long.
           const isFirst = !endWasAsked(paymentAttempt.lifecycle);
-          // The provider has the money of a paid payment, so it never ends as
-          // a decline.
           if (
             ended === "paid" ||
             (ended === "unavailable" && (isFirst || waited < END_ABANDONED_MS))
@@ -752,8 +698,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
             return { state: "not_found" };
         }
       }
-      // The buyer's own reconcile may have finished while the provider
-      // answered.
       if (
         checkout.lifecycle.state === "accepted" &&
         checkout.lifecycle.paymentAttemptId === paymentAttemptId
@@ -770,7 +714,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
         if (
           outcome === null ||
           checkout.lifecycle.state !== "payment_pending" ||
-          // A buyer's check recorded its answer while the provider ended it.
           paymentAttempt.revision !== revision
         )
           return { state: "pending", provider };
@@ -859,13 +802,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       : { state: "placed" };
   }
 
-  /**
-   * The `payment_due` pass of the alarm (Refactor 15, refactor 10): settles
-   * each online payment that Commerce runs and that is due, so a checkout
-   * whose buyer left after a declined card releases its holds. A capture
-   * that the buyer's reconcile did not place is due at once. Returns when
-   * the next payment is due, or null when no checkout waits for a payment.
-   */
   async reconcileDuePayments(): Promise<string | null> {
     const now = this.options.now();
     let settled = 0;
@@ -888,8 +824,6 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
     return this.#openPayments()[0]?.dueAt ?? null;
   }
 
-  // The online payments that Commerce runs for checkouts that wait for
-  // them, with no staff item, the earliest due first.
   #openPayments(): readonly Readonly<{
     merchantId: string;
     paymentAttemptId: string;
@@ -942,16 +876,11 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
   }
 }
 
-/**
- * A pickup promises a time, so a payment that the buyer completes later must
- * be due before it; nothing is promised for a shipment.
- */
 export function checkoutLatestPayBy(checkout: Checkout): string | null {
   const fulfillment = checkout.lifecycle.quote.fulfillment;
   return fulfillment.kind === "pickup" ? fulfillment.promise.readyAt : null;
 }
 
-/** `provider`: what the provider answered, when it took no money. */
 type OnlineSettlement =
   | Readonly<{
       state: "placed" | "declined" | "unplaced" | "unanswered" | "not_found";
@@ -964,18 +893,12 @@ type OnlineSettlement =
       >;
     }>;
 
-/** The payments that one alarm pass settles; the rest wait for the next. */
 const DUE_PAYMENTS_PER_PASS = 20;
 
-/**
- * A buyer who leaves a card authentication that the provider still waits
- * for: an hour after the quote expired, the payment is declined.
- */
 const AUTHENTICATION_ABANDONED_MS = 3_600_000;
 
 type DueOutcome = ResolveCommerceCheckoutPaymentV1["outcome"];
 
-// What a due attempt records for an answer other than a capture.
 function dueOutcome(
   provider: Exclude<
     CommercePaymentCaptureResultV1,

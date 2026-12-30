@@ -33,7 +33,6 @@ import {
 
 type BatchExecutor = Variant<TaskExecutor, "batch">;
 
-/** A rejected member leaves only after carrier removal and successful arm return. */
 export function withoutBatchMember(
   batch: Variant<BatchState, "loading" | "unloading">,
   task: TaskId,
@@ -137,7 +136,6 @@ function unavailable(resource: ResourceState, time: LogicalTime): boolean {
   return false;
 }
 
-/** Load admission and process dispatch share one persistent cycle gate. */
 export function batchBlockers(
   draft: Draft,
   task: WorkflowTask,
@@ -212,7 +210,6 @@ function setBatch(
   });
 }
 
-/** Register only after the load atomically claims its carrier and destination. */
 export function admitBatchLoad(
   draft: Draft,
   time: LogicalTime,
@@ -281,7 +278,6 @@ function compatibleWorkflow(
   return false;
 }
 
-/** A partial final cohort starts when no compatible future load remains. */
 function hasFutureLoad(
   draft: Draft,
   resource: ResourceId,
@@ -378,7 +374,6 @@ export function beginBatch(
   });
 }
 
-/** Runs after all same-tick task completions, before new admission. */
 export function settleBatches(draft: Draft, time: LogicalTime): void {
   for (const resource of draft.resources.values()) {
     const batch = resource.batch;

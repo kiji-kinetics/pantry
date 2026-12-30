@@ -69,11 +69,9 @@ type CommerceActivityReceiptOutcome =
 
 type CommerceActivityEvent =
   | Readonly<{
-      /** An event of the shop's engine that observed the record. */
       kind: "commerce_event";
       resource: CommerceActivityResource;
       eventId: string;
-      /** The engine's event kind, such as `order.created`. */
       eventKind: string;
       revision: number;
       merchantRevision: number;

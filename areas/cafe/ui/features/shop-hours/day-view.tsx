@@ -28,33 +28,18 @@ import { STEP_MINUTES, Ticks, type TimeLine } from "./time-line";
 import { changeDay, shopHoursOn } from "./week-draft";
 import { PersonName, rosterRows } from "./week-grid";
 
-/**
- * One day of the Hours & roster page (Plan 102) as time lines on the axis of
- * the week: the open hours, then a lane for each person. A person drags a
- * bar, or one of its ends, to change the time in steps of 30 minutes; a
- * click with no move opens the editor of the bar. A shift stops at the other
- * shift of the day.
- */
-
-/** The width at each end of a bar that changes that end only. */
 const END_GRIP = 10;
 
 type Drag = Readonly<{
   x: number;
-  /** The minutes of one pixel of the track. */
   scale: number;
   mode: "start" | "end" | "move";
 }>;
 
-/**
- * A bar on a time line that a person drags. It is also the button that opens
- * its editor.
- */
 function DragBar(
   props: Readonly<{
     line: TimeLine;
     span: ShiftTime;
-    /** The earliest start and the latest end of the bar. */
     min: number;
     max: number;
     kind: "open" | "shift";
@@ -68,7 +53,6 @@ function DragBar(
   const { span, min, max } = props;
   const [live, setLive] = React.useState<ShiftTime | null>(null);
   const drag = React.useRef<Drag | null>(null);
-  /** True after a drag: the click that ends it opens no editor. */
   const hold = React.useRef(false);
   const shown = live ?? span;
   const moved = (event: React.PointerEvent): ShiftTime | null => {
@@ -179,9 +163,7 @@ export function DayView(
     page: PageEdit;
     line: TimeLine;
     date: string;
-    /** The minute of now, when the date is today. */
     nowMinute: number | null;
-    /** The gaps of this date. */
     gaps: readonly RosterGap[];
     showDay: (date: string) => void;
   }>,

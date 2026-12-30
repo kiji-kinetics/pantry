@@ -1,10 +1,5 @@
 import { RequestDeadline } from "@kiji-kinetics/kernel/request-deadline";
 
-/**
- * An answer to one Slack interaction through its response URL. Slack accepts
- * it for 30 minutes after the click. False when the answer did not reach
- * Slack; the caller decides what to record.
- */
 export async function replyToInteraction(
   responseUrl: string,
   body: Readonly<Record<string, unknown>>,
@@ -26,7 +21,6 @@ export async function replyToInteraction(
   }
 }
 
-/** A message that only the person who clicked sees. */
 export function tellClicker(
   responseUrl: string,
   text: string,

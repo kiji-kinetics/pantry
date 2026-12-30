@@ -45,34 +45,19 @@ import {
 } from "./entity-plane-messages";
 import "./supplier-directory.css";
 
-/**
- * The reads that join the two purchasing lists: the Replenishment Queue shows
- * each supplier's name from the Supplier Directory, and a supplier's record
- * page shows its directory entry and its open requests in the queue. The
- * directory tab itself is the table of its published list.
- */
-
-/** One open purchase request of a supplier, as its record page shows it. */
 type SupplierOpenRequest = Readonly<{
   key: string;
   item: string;
-  /** The amount and the due day, such as "12 kg · Due 3 Sep". */
   detail: string;
   status: StatusChipStatus;
 }>;
 
-/** The open requests of each supplier, by supplier id. */
 type SupplierRequests = ReadonlyMap<string, readonly SupplierOpenRequest[]>;
 
 export const NO_SUPPLIER_NAMES: ReadonlyMap<string, string> = new Map();
 const NO_REQUESTS: SupplierRequests = new Map();
 const NO_SUPPLIER_REQUESTS: readonly SupplierOpenRequest[] = [];
 
-/**
- * The queue stores each supplier as its id in plain text, so it reads the
- * directory for the names. A failed read leaves the id in the cell, which is
- * worse than a name but better than an empty cell.
- */
 export async function loadSupplierNames(
   organisationId: string,
   model: CommercePublishedCollectionModel,
@@ -94,9 +79,7 @@ export async function loadSupplierNames(
     );
     for (const entity of result.entities)
       names.set(String(entity.reference.entityId), entity.displayName);
-  } catch {
-    // The queue still renders; supplier cells fall back to their identifier.
-  }
+  } catch {}
   return names;
 }
 
@@ -126,7 +109,6 @@ async function readSupplierRequests(
   }
 }
 
-/** The queue's view, which leaves out received entries, else its list. */
 function replenishmentQueueSelection(
   metadata: CommercePublishedResourceMetadata,
 ): CommerceCollectionSelection | null {
@@ -189,7 +171,6 @@ export function isSupplierDirectoryList(
   return list.listId === SUPPLIER_DIRECTORY_LIST_ID;
 }
 
-/** A directory entry's values as text, and the published label of each. */
 type SupplierEntryText = Readonly<{
   text: (attributeId: string) => string;
   label: (attributeId: string) => string;
@@ -215,7 +196,6 @@ function publishedAttributeLabel(
   );
 }
 
-/** The terms of the directory entry: lead time, minimum order and notes. */
 function supplierOrderingFacts(
   text: EntityPlaneText,
   entry: SupplierEntryText,
@@ -237,11 +217,6 @@ function supplierOrderingFacts(
   ];
 }
 
-/**
- * Who the supplier is: the contact of its directory entry, then its own
- * record facts (legal name, country), then its invoice registration number.
- * Without an entry, only the record facts.
- */
 function supplierCompanyFacts(
   text: EntityPlaneText,
   entity: CommerceEntity,
@@ -258,8 +233,6 @@ function supplierCompanyFacts(
     const id = String(attribute.attributeId);
     facts.push({
       id,
-      // The record stores a country code; the page names it "Country", as
-      // the Add supplier dialog does.
       label:
         id === "country_code"
           ? text.country
@@ -274,10 +247,6 @@ function supplierCompanyFacts(
   return facts;
 }
 
-/**
- * The T-number of a directory entry. An admin edits it in place; another
- * person reads it. A shop whose directory has no such attribute shows a dash.
- */
 function invoiceRegistrationFact(
   text: EntityPlaneText,
   props: Readonly<{
@@ -306,7 +275,6 @@ function invoiceRegistrationFact(
   };
 }
 
-/** A titled group of facts: one framed list, a label and a value in each row. */
 function SupplierFactGroup(
   props: Readonly<{
     id: string;
@@ -337,20 +305,17 @@ function supplierTextFact(
   };
 }
 
-/** "3 days", or a dash when the entry has no lead time. */
 function leadTimeText(text: EntityPlaneText, days: string): string {
   if (days.length === 0) return COMMERCE_VALUE_ABSENT;
   return text.supplier.days(days);
 }
 
-/** "10 case", or null when the supplier sets no minimum. */
 function minimumOrderText(entry: SupplierEntryText): string | null {
   const quantity = entry.text("minimum_order_quantity");
   if (quantity.length === 0) return null;
   return commerceQuantityText(quantity, entry.text("minimum_order_unit"));
 }
 
-/** A supplier's open requests: the item, its amount and due day, its lane. */
 function SupplierOpenRequests(
   props: Readonly<{ requests: readonly SupplierOpenRequest[] }>,
 ): React.ReactNode {
@@ -389,22 +354,13 @@ type SupplierRecordRead =
       requests: readonly SupplierOpenRequest[];
     }>;
 
-/**
- * The body of a supplier's record page: Ordering, the open requests, the items
- * they supply, Company, then the history. The record read carries no directory
- * entry, so this reads the directory and the queue. Until they answer, or when
- * they fail, the page shows the record's own facts and no Ordering group.
- */
 export function SupplierRecordDetails(
   props: Readonly<{
     organisationId: string;
     fetcher: CommerceGraphFetch | undefined;
     entity: CommerceEntity;
-    /** The "Items they supply" section, or null when no item is linked. */
     items: React.ReactNode;
-    /** The sections that close the page, Activity last. */
     history: React.ReactNode;
-    /** The change of the T-number; an admin's page has one. */
     mutate: CommerceMutationTransport | undefined;
     canEdit: boolean;
   }>,
@@ -516,7 +472,6 @@ async function readSupplierRecord(
   }
 }
 
-/** The supplier's entry in the first page of the directory, as the tab reads it. */
 async function readSupplierDirectoryEntry(
   organisationId: string,
   supplierId: string,

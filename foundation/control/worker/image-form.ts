@@ -1,9 +1,7 @@
 import { sha256Hex } from "@kiji-kinetics/std";
 
-/** Room for the form's other fields and boundaries around one image. */
 const FORM_OVERHEAD_BYTES = 64 * 1024;
 
-/** One image of a multipart form, with its digest. */
 type FormImage<TContentType extends string> = Readonly<{
   contentType: TContentType;
   bytes: Uint8Array;
@@ -11,17 +9,10 @@ type FormImage<TContentType extends string> = Readonly<{
 }>;
 
 export type ImageFormRead<TContentType extends string> = Readonly<{
-  /** The other fields of the form, for the route to read. */
   form: FormData;
   image: FormImage<TContentType>;
 }>;
 
-/**
- * Reads a multipart form that carries one image in `field`. The body stops
- * at `maxBytes` and the form overhead, so a large upload never fills the
- * Worker's memory. Null when the body is not such a form, the image is
- * missing or empty, too large, or of a type outside `contentTypes`.
- */
 export async function readImageForm<TContentType extends string>(
   request: Request,
   rules: Readonly<{

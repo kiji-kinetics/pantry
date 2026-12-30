@@ -1,6 +1,3 @@
-// What an order's payments paid and what they can still refund (Plan 77 step
-// 2). Every caller that needs these amounts asks this module; nothing else
-// adds payments, refunds or refund reservations.
 import type {
   CommerceOrderBalanceV1,
   CommerceOrderV1,
@@ -18,29 +15,16 @@ import {
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
-/**
- * One tender of an order: a card payment taken through a payment provider, a
- * gift card or store credit account that paid part of the order, or cash or
- * a bank transfer that staff took.
- */
 export type TenderPosition = Readonly<{
   paymentId: string;
   kind: "card" | "stored_value" | "manual";
   amount: Money;
-  /** Refunds that went back: the larger of the payment's own record and its succeeded refund attempts. */
   settled: Money;
-  /** Refund attempts that wait for the provider. */
   reserved: Money;
-  /** What a new refund can still take. */
   refundable: Money;
-  /** Cash handed back at the counter for non-provider-refundable captures (e.g. FeliCa). */
   manualCashRefunded: Money;
 }>;
 
-/**
- * The position of one payment, or undefined when its refunds are in another
- * currency or already take more than it paid.
- */
 export function tenderPosition(
   database: CommerceDatabase,
   merchantId: string,
@@ -104,7 +88,6 @@ export function tenderPosition(
   };
 }
 
-/** Whether a refund of `requested` fits what the payment can still refund. */
 export function refundFits(
   position: TenderPosition | undefined,
   requested: Money,
@@ -123,11 +106,6 @@ export function orderPayments(
   return payments.filter((payment) => payment.orderId === order.id);
 }
 
-/**
- * The order's balance: its total against what its payments captured and
- * what went back. `outstanding` is owed by the buyer; `refundDue` is owed to
- * the buyer.
- */
 export function orderBalance(
   order: CommerceOrderV1,
   payments: readonly CommercePaymentV1[],
@@ -164,12 +142,10 @@ export function orderBalance(
   };
 }
 
-/** The money of a refund attempt: its allocations added up. */
 export function refundAttemptMoney(attempt: RefundAttempt): Money {
   return refundAllocationMoney(attempt.allocation);
 }
 
-/** The money of a refund allocation: its shipping, lines, tax and duty. */
 export function refundAllocationMoney(
   allocation: RefundAttempt["allocation"],
 ): Money {

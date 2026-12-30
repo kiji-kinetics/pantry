@@ -79,7 +79,6 @@ export async function createFinancierSample(
     if (result.value.status !== "accepted") {
       return { ok: false, code: result.value.error.code };
     }
-    // Replayed creates retain their original receipt revision; subsequent new commands need the current revision.
     revision = parseCommerceSnapshotRevision(
       Math.max(Number(revision), Number(result.value.receipt.merchantRevision)),
     );

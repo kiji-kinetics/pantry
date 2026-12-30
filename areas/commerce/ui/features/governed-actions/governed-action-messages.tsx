@@ -1,14 +1,6 @@
 import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/*
- * The text of a governed commerce change (Plan 101): the status band, the
- * trace, the chat card and the facts of each kind of change. The title and
- * the state come from the commerce contract (`commerce.ts`), and the decision
- * labels from `decision-labels.ts`. Dates and amounts come from `Intl` in the
- * Portal's language.
- */
-
 export const GOVERNED_ACTION_MESSAGES = defineMessages({
   en: {
     yes: "Yes",
@@ -148,7 +140,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
           "The provider outcome is unknown. Reconciliation checks the existing action and retries only if the provider confirms no effect occurred.",
       },
       providerReceipt: "Provider receipt",
-      /** The provider's own status word. */
       receiptStatus: {
         accepted: "accepted",
         settled: "settled",

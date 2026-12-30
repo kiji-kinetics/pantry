@@ -1,4 +1,3 @@
-// The questions about the office of the shop, its kitchen and its devices.
 import type { openBackOffice } from "../read-shops/back-office";
 import { NEW_INSTRUCTIONS } from "../read-shops/organisation";
 import { amount, ask, atHour, NO, onDay, type QuestionsOfPages } from "./facts";

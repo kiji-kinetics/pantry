@@ -27,7 +27,6 @@ export type SqliteObservationSnapshot = {
   };
 };
 
-/** Bounded experiment recorder. It never consumes or replaces a native cursor. */
 export class SqliteObservation {
   private readonly cursors: ObservedCursor[] = [];
   private calls = 0;
@@ -54,7 +53,6 @@ export class SqliteObservation {
       this.failedCalls += 1;
       throw error;
     }
-    // Retaining cursors has an observer cost. Bound it and report omissions.
     if (this.cursors.length < 4_096) {
       this.cursors.push({
         cursor,
@@ -114,8 +112,6 @@ function readDatabaseSize(storage: SqlStorage): DatabaseSize {
     const bytes = storage.databaseSize;
     if (Number.isSafeInteger(bytes) && bytes >= 0)
       return { kind: "available", bytes };
-  } catch {
-    // An unavailable diagnostic must not change the application's outcome.
-  }
+  } catch {}
   return { kind: "unavailable" };
 }

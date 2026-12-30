@@ -1,31 +1,3 @@
-// Refactor 16 step 7: an operation over a robot's limits fails or warns,
-// and the engine's own motion produces the result.
-//
-//   node scripts/production-simulation/verify-robot-limits.mjs NEW_OUTPUT_DIRECTORY
-//     [--runtime BUNDLE_DIRECTORY]
-//
-// Each case runs as a host program, through the native `serve` host and
-// through the Wasm module of the runtime bundle:
-//
-//  1. Speed failure. The FANUC CRX-10iA/L moves a tray from the table to the
-//     oven. Its J2 peaks at about 70 % of its rated 120 °/s. The same request
-//     with the test-only `speedRatingScale` 0.5 must fail with `joint-speed`
-//     at the first step where a joint passes half its rating: the margins
-//     name the joint, its peak and the scaled rating, the peak is the speed
-//     of that last step, and every sample before it equals the nominal run.
-//  2. Clamp warning. The UR5e moves a tray with 2 kg of ingredients from the
-//     table to the rack. The transfer completes, and wrist_1_joint stays at
-//     its 28 N·m clamp for longer than the 50 ms bound: a warning.
-//  3. Short clamp. The same load to the oven holds that clamp for a few
-//     milliseconds only, which is below the bound: no warning.
-//  4. Penetration warning. The FANUC with 2 kg to the oven presses a
-//     contact deeper than 1 mm: a warning, and the transfer completes.
-//  5. The scale can never raise a rating: 1, 1.5 and 0 are refused.
-//  6. The agent's answer. The Portal turns a browser result into the output
-//     of `simulate_workcell` (`simulation-result.ts`), and the shared
-//     contract that the platform reads checks it. For a transfer, an oven
-//     cycle and a rack cycle, the output names each operation's margins as
-//     the robot comparison shows them, with the warning lines.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -89,7 +61,6 @@ for (const [name, open] of [
   const host = await open();
   const rows = {};
 
-  // 1. Speed failure, against the nominal motion of the same request.
   const oven = await prepare(host, {
     robot: "fanuc-crx10ial",
     task: "table-to-oven",
@@ -108,8 +79,6 @@ for (const [name, open] of [
   assert.ok(joint && joint.ratedSpeed.kind === "rated");
   assert.equal(overspeed.ratedRadS, joint.ratedSpeed.value * 0.5);
   assert.ok(overspeed.peakRadS > overspeed.ratedRadS);
-  // The operation stops at the first step over the limit, so the peak is
-  // that step's speed, and the motion before it is the nominal motion.
   assert.equal(joint.peakSpeedRadS, overspeed.peakRadS);
   assert.ok(failed.step > 0 && failed.step < nominal.outcome.step);
   const expected = sampleAt(nominal.samples);
@@ -137,8 +106,6 @@ for (const [name, open] of [
     equalSamplesBefore: compared,
   };
 
-  // 2. and 3. The UR5e's wrist with 2 kg: a long clamp warns, a short one
-  // does not.
   const heavy = { robot: "universal-robots-ur5e", ingredientMassKg: 2 };
   const rack = await transfer(
     host,
@@ -167,7 +134,6 @@ for (const [name, open] of [
     "A short clamp stays below the bound",
   );
 
-  // 4. A deep contact warns.
   const deep = await transfer(
     host,
     await prepare(host, {
@@ -183,7 +149,6 @@ for (const [name, open] of [
   );
   assert.ok(rows.penetration.peakPenetrationMm > 1);
 
-  // 5. A scale cannot raise a rating.
   const refused = [];
   for (const [index, scale] of [1, 1.5, 0].entries()) {
     const reply = await host.send({
@@ -199,14 +164,12 @@ for (const [name, open] of [
     refused.push(scale);
   }
   rows.refusedScales = refused;
-  // Against the true ratings, the failed motion stayed below every one.
   assertMargins(
     { ...failed, margins: { ...margins, overspeed: null } },
     [],
     `${name} failed run against the true ratings`,
   );
 
-  // 6. The agent's answer, from the recordings of three program kinds.
   const agent = {};
   for (const [mode, value] of [
     [
@@ -275,7 +238,6 @@ for (const [name, open] of [
     agent["rack-cycle"].lines.join(" "),
     /went 1\.1 mm deep \(clamp_pad_right on mbco_tray_right\)/u,
   );
-  // The agent's summary is the comparison's summary of the same outcome.
   assert.deepEqual(
     summarizeMargins(rack.outcome.margins).lines,
     agent.transfer.lines,
@@ -291,8 +253,6 @@ for (const [name, open] of [
       `penetration ${rows.penetration.peakPenetrationMm.toFixed(2)} mm warns`,
   );
 }
-// Native and Wasm arithmetic differ in the last digits, so the two hosts
-// must agree on each result, not on each number.
 const verdicts = (rows) => ({
   failedJoint: rows.speedFailure.joint,
   warnings: [rows.longClamp, rows.shortClamp, rows.penetration].map(

@@ -13,8 +13,6 @@ import {
   sourceProvenanceSchema,
 } from "./entity-state.ts";
 
-// Serde checks the complete request structure before domain validation.
-
 const decimal = OpenObject({
   unscaled: integer,
   scale: Type.Integer({ minimum: 0, maximum: 255 }),

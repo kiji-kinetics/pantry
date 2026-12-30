@@ -1,6 +1,3 @@
-// Plan 78 step 2: the plugin records that packages/commerce-client
-// reads in src/plugins.ts. Each schema follows its hand-written reader: exact
-// keys and settings whose keys are normalized text.
 import { Type, type Static, type TProperties } from "typebox";
 import {
   NonNegativeInteger,
@@ -46,7 +43,6 @@ export type CommercePluginSettingValueV1 = Static<
   typeof commercePluginSettingValueV1Schema
 >;
 
-/** `parsePluginSettings`: each key is normalized text. */
 const commercePluginSettingsV1Schema = Type.Refine(
   ReadonlyRecord(Type.String(), commercePluginSettingValueV1Schema),
   hasNormalizedKeys,
@@ -68,7 +64,6 @@ function settingKeyError(): string {
   return "a settings key must be normalized text";
 }
 
-/** The fields of a built-in plugin's definition. */
 const definitionProperties = {
   pluginId: text,
   version: PositiveInteger,
@@ -91,7 +86,6 @@ const definitionProperties = {
   }),
 } satisfies TProperties;
 
-/** `parsePlugin`: the definition's fields and the merchant's, no others. */
 const commercePluginV1Schema = Type.Intersect(
   [
     Type.Unsafe<PluginDefinition>(ReadonlyOpenObject(definitionProperties)),
@@ -197,7 +191,6 @@ export type ResumeCommercePluginV1 = Static<
   typeof resumeCommercePluginV1Schema
 >;
 
-/** `parseConfigurePluginCommand`: a built-in plugin's settings, all of them. */
 const configureCommercePluginV1Schema = Type.Intersect(
   [
     pluginCommandBaseSchema,
@@ -220,7 +213,6 @@ export type CommercePluginCommandV1 = Static<
   typeof commercePluginCommandV1Schema
 >;
 
-// Parsers of the client API types (Plan 78 step 2).
 export const parsePreviewCommercePluginChangeV1 = wireRecordParser(
   previewCommercePluginChangeV1Schema,
 );

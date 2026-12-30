@@ -77,7 +77,6 @@ const ORDER_RECOVERY_TOKEN_PREFIX = "commerce_order_v3";
 const CUSTOMER_ACCESS_TOKEN_PREFIX = "commerce_customer_v1";
 const CUSTOMER_ACCESS_LIFETIME_MS = 30 * 24 * 60 * 60 * 1_000;
 
-/** A signed-in customer, for one storefront, for thirty days. */
 type CustomerAccessClaims = Readonly<{
   version: 2;
   audience: "commerce_customer";
@@ -117,7 +116,6 @@ export class BuyerSessionAuthority {
             protectedCustomerSessionReference: string;
             contact: CommerceBuyerContactV1;
           }>;
-      /** A fixed session, so one link always reaches the same checkout. */
       sessionId?: string;
     }>,
   ): Readonly<{ token: string; claims: BuyerSessionClaims }> {

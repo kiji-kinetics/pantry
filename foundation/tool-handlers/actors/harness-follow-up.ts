@@ -60,13 +60,6 @@ import {
   turnMayScheduleFollowUp,
 } from "@kiji-kinetics/agent/actors/session/turn-tool-offers";
 
-/**
- * The RPC methods of a Slack Connector Actor that a running Slack turn
- * calls: it schedules a follow-up, keeps a permission request and posts its
- * notice in the thread. Each method parses its own request. `ConnectorDO`,
- * the class of the Worker, implements them. The Slack surface is above this
- * module, so the results are stated here.
- */
 export interface SlackTurnConnectorRpc {
   scheduleSlackFollowUp(
     raw: unknown,
@@ -94,13 +87,6 @@ export interface SlackTurnConnectorRpc {
 
 type SlackTurnConnectorActor = PlacedActorRpc & SlackTurnConnectorRpc;
 
-/**
- * Keep the command of a running Slack turn at the Connector of its thread,
- * outside the work queue, under `requestId`. A person's later decision starts
- * a turn from it: a permission, a held step, or the approval card of a change
- * that the turn proposed. A repeated call keeps the first command. `label`
- * names the caller in an error.
- */
 export async function keepSlackTurnCommand(
   input: Readonly<{
     env: Env;
@@ -109,7 +95,6 @@ export async function keepSlackTurnCommand(
     turnId: string;
     requestId: string;
     label: string;
-    /** Runs after the Connector is found and before it keeps the command. */
     beforeKeep?: () => Promise<unknown>;
   }>,
 ) {
@@ -149,14 +134,6 @@ export async function keepSlackTurnCommand(
   };
 }
 
-/**
- * Schedule a new turn in this turn's Slack thread. The thread's Connector
- * queues it as Case work with this turn's requester and authority, due after
- * the delay. The note is not sent anywhere: it stays in this Session's
- * history of the call, under this turn's label, and the follow-up turn reads
- * it there. One call has one stable identity, so a replayed call schedules
- * nothing more.
- */
 export async function scheduleFollowUpForHarness(
   input: {
     readonly env: Env;
@@ -241,11 +218,6 @@ export async function scheduleFollowUpForHarness(
   }
 }
 
-/**
- * Whether a turn may ask a person for permission: a Slack thread turn, whose
- * request continues in the thread, or a Portal chat step, whose chat pauses
- * on the request. Other turns have nobody to show a request to.
- */
 export async function turnMayRequestPermission(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -266,15 +238,6 @@ export async function turnMayRequestPermission(
   );
 }
 
-/**
- * Ask an owner or admin to allow what this turn lacks. In a Slack thread the
- * thread's Connector keeps this turn's command; a stored request names it,
- * and the thread gets one notice with a Portal link. When a person allows it,
- * the Connector queues the command again as a new turn. In a Portal chat the
- * stored request pauses the chat after this step, and the person allows it in
- * place. One call has one stable identity, so a replayed call stores and
- * posts nothing more.
- */
 export async function requestPermissionForHarness(
   input: {
     readonly env: Env;
@@ -322,8 +285,6 @@ export async function requestPermissionForHarness(
   });
   if (!live.ok) throw new Error("permission request authority has changed");
   const capabilityIds = [...request.capabilityIds].sort();
-  // A proposal grant covers the Organisation's shop, so a workspace without
-  // a shop has nothing to allow.
   if (
     capabilityIds.includes(CAPABILITY_KEYS.commerceActionPropose) &&
     !(
@@ -339,10 +300,6 @@ export async function requestPermissionForHarness(
         "This workspace has no connected shop, so there is nothing to propose a change to. Tell the person that an owner must connect a shop first.",
     };
   const now = Date.now();
-  // The request asks only for the record-type reads that the requester lacks:
-  // the reads that the agent named, and the read of the source record that a
-  // draft edit capability cannot work without. When the check cannot run,
-  // it keeps the reads that were named and leaves out the implied ones.
   const missing = await missingEntityTypeReads({
     db: scope.database,
     organisationId: scope.organisationId,
@@ -454,18 +411,6 @@ export async function requestPermissionForHarness(
   };
 }
 
-/**
- * A level block stopped a tool effect (Plan 27C). A turn cannot wait for days,
- * so an allowed pass lets this effect through, and otherwise Pantry asks a
- * person. In a Slack thread the turn parks, and an allow continues it in a new
- * turn. In a Portal chat the person allows it and asks again. A turn of no
- * person (a schedule, a mailbox, WhatsApp) has no later turn of this Session
- * to use a pass, so its effect stays refused.
- */
-/**
- * Whether an allowed pass waits for this effect now; it asks nobody and
- * takes no pass (Plan 40B phase 7, the board draft preview).
- */
 export async function exitApprovalPassReady(
   input: Readonly<{
     execution: SessionExecutionAdmission;
@@ -506,12 +451,6 @@ export async function exitApprovalPassReady(
   );
 }
 
-/**
- * How this turn may use a pass: the content of each use is no more than the
- * content that the person allowed, so joining its label to the allowed one
- * changes nothing. For a board edit, one Allow covers the turn's later edits
- * (Plan 40B phase 7).
- */
 function passUse(
   lease: HarnessTurnLease,
   flowLabel: FlowLabel,
@@ -524,9 +463,6 @@ function passUse(
     repeatInRequest,
     outsideWritten: reason === "outside_written" ? { actionDigest } : null,
     covers: async (allowedFlowLabelJson) => {
-      // The person saw this exact action, and the pass matches its digest. A
-      // later request can carry more of the person's own context, which does
-      // not change what they allowed (Plan 89).
       if (reason === "outside_written" && actionDigest !== null) return true;
       let raw: unknown;
       try {
@@ -554,12 +490,7 @@ export async function passOrAskForExitApproval(
     }>;
     flowLabel: FlowLabel;
     reason: HeldOutputReason;
-    /** A board edit: one Allow covers the turn's later edits. */
     repeatInRequest?: boolean;
-    /**
-     * The action, for a step that waits because the Session read
-     * outside-written text. The person sees it, and the pass matches it.
-     */
     action?: EffectAction | null;
   }>,
 ): Promise<boolean> {
@@ -623,7 +554,6 @@ export async function passOrAskForExitApproval(
         capabilityId: effect.capabilityId,
         integrationAccountId: effect.integrationAccountId,
         resourceScope: effect.resourceScope,
-        // Two actions of one turn are two requests.
         reason: input.reason,
         actionDigest: action?.digest ?? null,
       }),
@@ -632,7 +562,6 @@ export async function passOrAskForExitApproval(
   const asked = {
     requestId,
     subject: "effect" as const,
-    outputId: null,
     effect: held,
     reason: input.reason,
     requesterPersonId: String(authority.requesterPersonId),

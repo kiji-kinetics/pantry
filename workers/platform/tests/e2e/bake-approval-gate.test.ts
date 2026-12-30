@@ -1,10 +1,3 @@
-// Plan 24 S6 exit: no move without an approval. Through the real gateway
-// relay and the controller simulator, a proposal that is open, one that a
-// person rejected and a run that ended dispatch nothing: not from the Bakes
-// page, not from a replayed request, not from a viewer and not from a forged
-// call to the device fleet Actor. The simulator's `state` counts every move
-// that a Platform task started; only the one approved run moves, once for
-// each task.
 import { expect, it } from "vitest";
 import type { CobotTaskMessage } from "@kiji-kinetics/control-api";
 
@@ -87,8 +80,6 @@ it(
     const moves = async () => (await controllerState(HOME)).submitted.length;
     const refusals: Record<string, unknown> = {};
 
-    // 1. An open proposal: a start is refused, a viewer cannot approve it,
-    //    and a forged fleet call for no run sends nothing.
     const open = await firstProposal(kitchen);
     const start = await runAction(
       organisationId,
@@ -111,7 +102,6 @@ it(
     const forgedOpen = await forge("forged-run");
     expect(forgedOpen).toEqual({ state: "refused", replayed: false });
 
-    // 2. A rejected proposal: a start and a replay of the start are refused.
     const rejected = await decide(organisationId, staff.session, open, {
       decision: "reject",
       reason: "The oven is cleaned this morning.",
@@ -139,8 +129,6 @@ it(
     expect(sentTasks(kitchen.sentToGateway)).toEqual([]);
     expect(await moves()).toBe(0);
 
-    // 3. The stock falls again; an operator approves the new proposal, and
-    //    the run bakes with one move for each task.
     await kitchen.shop.runUntil("second_fall");
     const approved = (
       await readBoard(organisationId, owner.session)
@@ -176,8 +164,6 @@ it(
     expect(afterRun).toBe(3);
     expect(await moves()).toBe(3);
 
-    // 4. The ended run: a replayed approval, a second approval, a start and
-    //    a forged fleet call with the run's own Durable Object send nothing.
     const replayedApproval = await send(
       approveUrl,
       staff.session,

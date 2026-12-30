@@ -94,7 +94,6 @@ type GmailMessages = (typeof MESSAGES)["en"];
 
 export type GmailIntegrationPanelProps = {
   readonly accounts: readonly IntegrationAccount[];
-  /** The `account` query parameter: one mailbox's view, or null for the list. */
   readonly selectedAccountId: string | null;
   readonly agentMailboxes: readonly AgentMailboxView[];
   readonly emailReplies: readonly EmailReplyQueueItem[];
@@ -110,11 +109,6 @@ export type GmailIntegrationPanelProps = {
   readonly feedback: SettingsMutationFeedback;
 };
 
-/**
- * One Gmail connection as the Email dialog lists it. A full mailbox carries
- * the agent's view of it. A send-only account, or a mailbox whose agent view
- * the workspace cannot read yet, carries the connection alone.
- */
 export type GmailMailboxEntry =
   | {
       readonly kind: "mailbox";
@@ -130,11 +124,6 @@ export type GmailMailboxEntry =
       readonly account: IntegrationAccount;
     };
 
-/**
- * The Email dialog. With no mailbox selected it lists every connection. With
- * one selected it shows that mailbox alone, so that no control on screen can
- * change another mailbox.
- */
 export function GmailIntegrationPanel(
   props: GmailIntegrationPanelProps,
 ): React.ReactNode {
@@ -223,11 +212,6 @@ export function matchesGmailMailboxEntry(
   return entry.integrationAccountId === integrationAccountId;
 }
 
-/**
- * The link for one mailbox's view, or for the list when `accountId` is null.
- * It keeps every other query parameter and drops the hash, so the list link
- * also leaves a review that the hash had opened.
- */
 function gmailMailboxHref(
   pathname: string,
   search: string,
@@ -240,11 +224,6 @@ function gmailMailboxHref(
   return query.length === 0 ? pathname : `${pathname}?${query}`;
 }
 
-/**
- * A link to one review (`#email-review-<proposal>`) names no mailbox. Reviews
- * live in a mailbox's own view, so the link opens the mailbox that owns the
- * proposal.
- */
 function emailReviewAccountId(
   hash: string,
   replies: readonly EmailReplyQueueItem[],
@@ -265,11 +244,6 @@ function emailReviewAccountId(
   return null;
 }
 
-/**
- * A click on a row or on the back link removes the element that had focus.
- * Focus moves to the new view, so a keyboard or screen-reader user lands on
- * it. The first render leaves focus where the dialog put it.
- */
 function focusGmailViewAfterSwitch(
   previous: React.RefObject<string | null | undefined>,
   shownId: string | null,
@@ -296,7 +270,6 @@ function emailDraftsWaiting(
   return waiting;
 }
 
-/** The assigned agent's name, or null when the list of agents lacks it. */
 function mailboxAgentName(
   installations: readonly MailboxInstallationOption[],
   mailbox: AgentMailboxView,
@@ -347,7 +320,6 @@ export function gmailMailboxEntrySummary(
     : messages.noSettingsSummary;
 }
 
-/** The second line of a list row: who answers the mail, and what waits. */
 function gmailMailboxRowDetail(
   messages: GmailMessages,
   panel: GmailIntegrationPanelProps,
@@ -370,10 +342,6 @@ function gmailMailboxRowDetail(
   return `${agent ?? messages.agentAssigned} · ${waiting}`;
 }
 
-/**
- * The list view: one row for each connection and nothing that changes a
- * mailbox. A row opens that mailbox's own view.
- */
 function GmailMailboxList(props: {
   readonly panel: GmailIntegrationPanelProps;
   readonly entries: readonly GmailMailboxEntry[];
@@ -394,14 +362,9 @@ function GmailMailboxList(props: {
     panel.feedback,
     "gmail",
   );
-  // The setup sheet opens by itself while no full mailbox is connected, a
-  // Google sign-in is in progress, or the last attempt failed. The person can
-  // close it; "Add mailbox" opens it again.
   const needsSetup =
     !connected || state.kind !== "idle" || panel.lastAttempt !== null;
   const [adding, setAdding] = React.useState<boolean | null>(null);
-  // The sheet opens after the Email dialog around it, so that it shows above
-  // that dialog. Layout effects open a child dialog before its parent.
   const [shown, setShown] = React.useState(false);
   React.useEffect(() => setShown(true), []);
   const mailboxCount = panel.accounts
@@ -409,7 +372,6 @@ function GmailMailboxList(props: {
     .filter(integrationAccountIsConnected).length;
   const seenMailboxCount = React.useRef(mailboxCount);
   React.useEffect(() => {
-    // A new mailbox closes a sheet that the person opened.
     if (mailboxCount > seenMailboxCount.current) setAdding(null);
     seenMailboxCount.current = mailboxCount;
   }, [mailboxCount]);

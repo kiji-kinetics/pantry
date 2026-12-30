@@ -25,8 +25,6 @@ import {
 } from "@kiji-kinetics/control/portal/control-paths";
 import type { PeriodWindow } from "@kiji-kinetics/ui/index";
 
-/** The reads of the orders of a window, for the Orders page and Today. */
-
 export async function readOrderTimes(
   organisationId: string,
   window: PeriodWindow,
@@ -40,7 +38,6 @@ export async function readOrderTimes(
   );
 }
 
-/** What the shop sold in a window, for each half hour. */
 export async function readSalesTimeline(
   organisationId: string,
   window: PeriodWindow,
@@ -54,7 +51,6 @@ export async function readSalesTimeline(
   );
 }
 
-/** The Orders items that need a person: payments with no order, disputes. */
 export async function readOrdersNeedingReview(
   organisationId: string,
   signal: AbortSignal,
@@ -67,7 +63,6 @@ export async function readOrdersNeedingReview(
   );
 }
 
-/** The payments of one order, with the method that the buyer paid with. */
 export async function readOrderPayments(
   organisationId: string,
   orderId: string,
@@ -78,7 +73,6 @@ export async function readOrderPayments(
   );
 }
 
-/** What goes into the box of one order; a gift order has no price. */
 export async function readOrderPackingSlip(
   organisationId: string,
   orderId: string,
@@ -118,7 +112,6 @@ export type ProviderRefundRecordRequest = Readonly<{
   reason: string;
 }>;
 
-/** Asks an owner or admin to approve what staff did for a payment with no order. */
 export async function proposeCaptureResolution(
   organisationId: string,
   request: CaptureResolutionRequest,
@@ -131,7 +124,6 @@ export async function proposeCaptureResolution(
   );
 }
 
-/** Asks an owner or admin to approve the record of a refund made in KOMOJU. */
 export async function proposeProviderRefundRecord(
   organisationId: string,
   request: ProviderRefundRecordRequest,

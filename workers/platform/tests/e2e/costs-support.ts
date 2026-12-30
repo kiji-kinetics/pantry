@@ -1,5 +1,3 @@
-// The Costs & margins control route as the Portal calls it, for the journeys
-// of KIT-04.
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
@@ -10,7 +8,6 @@ import {
 import { commerceHeaders } from "./commerce-support";
 import type { Member } from "./memory-support";
 
-/** One request to the costs route, with a new idempotency key for a POST. */
 export async function fetchCosts(
   person: Member,
   organisationPath: string,
@@ -32,11 +29,9 @@ export async function fetchCosts(
   );
 }
 
-/** A single save of Costs & margins: each one is an operation (FND-12). */
 export type CostOperation =
   "supply_cost.save" | "lot_cost.save" | "costs_plan.save";
 
-/** One single save for a person, as a page sends an operation. */
 export async function saveCost(
   person: Member,
   organisationPath: string,
@@ -52,7 +47,6 @@ export async function saveCost(
   );
 }
 
-/** The overview that the page reads. */
 export async function readPortalCosts(
   person: Member,
   organisationPath: string,
@@ -62,7 +56,6 @@ export async function readPortalCosts(
   return parseCostsOverview(await response.json());
 }
 
-/** A standing pack price of an item on the Costs page, in grams. */
 export async function standingPrice(
   fixture: Readonly<{ paths: { organisation: string } }>,
   owner: Member,

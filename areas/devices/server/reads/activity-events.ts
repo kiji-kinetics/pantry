@@ -7,7 +7,6 @@ import {
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { listDeviceAlerts } from "../alerts";
 
-/** An alarm of a device or a gateway: one event when it opens, one when it ends. */
 export const deviceAlarmEvents: ActivityEventSource<Env> = {
   about: "the alarms of the devices",
   read: async ({ scope, member }, { from, to, limit, subject, personId }) => {

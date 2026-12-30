@@ -1,8 +1,3 @@
-// The Portal chat agent knows which page the person has on the screen when
-// they send a message, and nothing of what it shows. When the request needs a
-// change that the person did not save, the agent asks their browser for the
-// page (Plan 200, "Read any screen"). It gets the page only when each reader of
-// the chat may open it (Plan 87 J3).
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
@@ -46,7 +41,6 @@ declare module "vitest" {
 const BROWSER = "browser-j3";
 const TOOL = "portal_screen_read";
 
-/** The mark of Costs & margins with a change that the owner has not saved. */
 const COSTS_MARK: SurfaceObservationV2 = {
   kind: "surface-observation",
   schemaVersion: 2,
@@ -68,7 +62,6 @@ const COSTS_MARK: SurfaceObservationV2 = {
   sources: [],
 };
 
-/** What the page shows: the spoil rate is an edit that is not saved. */
 const COSTS_VIEW: SurfaceObservationV2["view"] = [
   {
     title: "Page state",
@@ -88,7 +81,6 @@ const COSTS_VIEW: SurfaceObservationV2["view"] = [
   },
 ];
 
-/** Orders with one order open: a page that only a private chat may carry. */
 const ORDER_MARK: SurfaceObservationV2 = {
   ...COSTS_MARK,
   surface: "orders",
@@ -102,20 +94,9 @@ const ORDER_MARK: SurfaceObservationV2 = {
 type Model = {
   requests: string[];
   found: (readonly string[])[];
-  /** What the read of the screen gave the agent, for each message. */
   results: string[];
 };
 
-/**
- * Plan 87 J3 with the page on demand. A private chat and a chat shared with a
- * Project carry the mark of Costs & margins, which every member may open. The
- * agent finds the tool with the person's words, and the browser answers with
- * the page and its unsaved spoil rate. From Orders, the shared chat carries no
- * page, so the tool refuses and no command reaches the browser. The chat keeps
- * the page where it started. An observation that breaks the contract refuses
- * the message, also one whose text passes a limit only when it is counted in
- * characters.
- */
 it(
   "gives the chat agent the page on screen on demand, only when the chat's readers may open it",
   { timeout: 240_000 },
@@ -165,13 +146,10 @@ it(
             },
           )
         ).status;
-      // A page that the person opened later answers nothing.
       expect(await answered("costs-opened-again")).toBe(409);
       expect(await answered("costs-session")).toBe(200);
     };
 
-    // An older browser still sends what the page shows. The server keeps the
-    // mark only, so neither the message nor the prompt holds the content.
     const privateCosts = await send(
       author,
       paths.chat,
@@ -217,9 +195,6 @@ it(
     );
     expect(malformed.status).toBe(422);
 
-    // One letter with 1,000 combining marks is one grapheme cluster but
-    // 1,001 characters: over the 400 characters of a page cell, so the
-    // message is refused before any model call.
     const modelCalls = model.requests.length;
     const stacked = await send(
       author,
@@ -244,7 +219,6 @@ it(
     expect(stacked.status).toBe(422);
     expect(model.requests.length).toBe(modelCalls);
 
-    // Every member may open Costs & margins, so a shared chat reads it too.
     const shared = await sharedConversation(
       author,
       route,
@@ -273,18 +247,15 @@ it(
     await finished(author, shared);
     const sharedOrderInput = latestUserInput(model.requests);
     expect(sharedOrderInput).toContain("Why is this order held?");
-    // The chat started on Costs & margins, and the agent still reads that.
     expect(sharedOrderInput).toContain("This chat started on Costs & margins");
     expect(sharedOrderInput).toContain(
       "The current request carries no page from the operator's screen",
     );
     expect(sharedOrderInput).not.toContain("#1042");
-    // The tool finds no page either, and nothing reaches the browser.
     expect(model.results.at(-1)).toContain(
       "carries no page that holds a state",
     );
     expect(await pageCommandCount(author)).toBe(2);
-    // The message keeps only its text: no page went with it.
     const stored = await storedConversation(author, shared);
     const orderMessage = stored?.conversation.timeline.findLast(
       (event) => event.kind === "user",
@@ -307,7 +278,6 @@ it(
   },
 );
 
-/** A new chat of the owner, shared with a Project that has a viewer. */
 async function sharedConversation(
   author: Member,
   route: Parameters<typeof createConversation>[2],
@@ -375,7 +345,6 @@ function send(
   });
 }
 
-/** The model: it finds the read of the screen, calls it, and answers. */
 async function readScreen(
   model: Model,
   { request }: Parameters<HttpResponseResolver>[0],

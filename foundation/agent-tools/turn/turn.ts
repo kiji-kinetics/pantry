@@ -16,7 +16,6 @@ import type {
 import { defineToolFamily, jsonSchema } from "../define-tool";
 import { uncheckedEffect } from "../tool-effect";
 
-/** What a turn gives to the tools that it offers by its origin. */
 export type TurnToolServices = {
   readonly proposeMemory: HarnessMemoryProposal;
   readonly scheduleFollowUp: HarnessFollowUpSchedule;
@@ -26,21 +25,12 @@ export type TurnToolServices = {
 
 const defineTurnTool = defineToolFamily<TurnToolServices>()("turn");
 
-/** The longest statement that the agent may propose as one Memory. */
 const MAX_MEMORY_PROPOSAL_CHARS = 600;
 
-/** The longest note that a follow-up keeps. */
 const MAX_FOLLOW_UP_NOTE_CHARS = 500;
 
-/** The latest follow-up: seven days. */
 const MAX_FOLLOW_UP_MINUTES = 10_080;
 
-/**
- * The Memory proposal tool of a Portal chat turn. It is selected by the
- * turn's authority, not by a capability grant, and its handler checks that
- * authority again. It names no evidence: the platform cites the message
- * that started the turn.
- */
 export const memoryProposal = defineTurnTool({
   name: "propose_memory",
   description:
@@ -82,11 +72,6 @@ export const memoryProposal = defineTurnTool({
       : (request) => proposeMemory(request),
 });
 
-/**
- * The follow-up tool of a Slack thread turn. It is selected by the turn's
- * origin, not by a capability grant. The follow-up runs with the authority
- * of the same person, which is checked again when it runs.
- */
 export const followUp = defineTurnTool({
   name: "schedule_follow_up",
   description:
@@ -122,19 +107,12 @@ export const followUp = defineTurnTool({
   selection: { kind: "turn", flag: "followUp" },
   directOnly: true,
   unavailable: "Follow-ups are unavailable",
-  // No exit check today (Refactor 17, Appendix C): the effect has other rules.
   prepare: ({ scheduleFollowUp }) =>
     scheduleFollowUp === undefined
       ? undefined
       : async (request) => uncheckedEffect(() => scheduleFollowUp(request)),
 });
 
-/**
- * The side Case tool of a Portal chat turn or a Slack thread turn. It is
- * selected by the turn's origin, not by a capability grant. It proposes
- * only: a person starts the side Case from the chat's card or the thread's
- * Start button.
- */
 export const sideCaseProposal = defineTurnTool({
   name: "propose_side_case",
   description:
@@ -176,13 +154,6 @@ export const sideCaseProposal = defineTurnTool({
       : (request) => proposeSideCase(request),
 });
 
-/**
- * The chat keep tool of a Portal chat turn (Plan 112). It is selected by the
- * turn's origin, not by a capability grant, and its handler checks the
- * person and the chat again. It sets the pin of the person who asked, so
- * the expiry of old chats does not delete the chat. The pin carries no
- * content of the turn, so the effect has no exit check.
- */
 export const chatKeep = defineTurnTool({
   name: "keep_chat",
   description:

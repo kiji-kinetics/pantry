@@ -8,7 +8,6 @@ import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CommercePaymentMethodV1 } from "@kiji-kinetics/commerce-contracts";
 
-/** A merchant's Square connection and what it reads (Plan 80 step 4). */
 export async function squareConnectionRoute(
   ctx: HttpRouteContext,
   request: Request,
@@ -99,10 +98,6 @@ export async function listPaymentAccountsRoute(
   });
 }
 
-/**
- * A merchant's own KOMOJU account (Plan 98). The answer has the webhook URL
- * that the merchant enters in KOMOJU's dashboard, and no secret.
- */
 export async function linkKomojuAccountRoute(
   ctx: HttpRouteContext,
   request: Request,
@@ -124,7 +119,6 @@ export async function linkKomojuAccountRoute(
   return jsonResponse(200, result.value);
 }
 
-/** KOMOJU's webhook of one binding, which the Worker forwards unchanged. */
 export async function receiveKomojuWebhookRoute(
   ctx: HttpRouteContext,
   request: Request,
@@ -166,14 +160,12 @@ export async function linkSquareAccountRoute(
   return jsonResponse(200, result.value);
 }
 
-/** A storefront that cannot charge starts to sell on an account that can. */
 function followLinkedAccount(
   ctx: HttpRouteContext,
   merchantId: string,
   account: Readonly<{
     paymentProviderBindingId: string;
     state: string;
-    /** A KOMOJU account names its methods; Square takes cards. */
     methods?: readonly CommercePaymentMethodV1[];
   }>,
 ): void {

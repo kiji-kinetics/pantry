@@ -5,16 +5,8 @@ import {
   type CommerceProductMediaV1,
 } from "@kiji-kinetics/commerce-client";
 
-/**
- * The photos of one product in the order that buyers see: the first one is
- * the picture of the product in the shop. The product page and the agent use
- * these functions through the read `product_photos.read` and the operation
- * `product_photos.arrange` (FND-12).
- */
-
 type Shop = Readonly<{ client: CommerceAdminClient; merchantId: string }>;
 
-/** The photos of a product in the library. A product with none has revision 0. */
 export function productPhotos(
   library: CommerceMediaLibraryV1,
   productId: string,
@@ -32,7 +24,6 @@ type PhotoArrangement =
   | Readonly<{
       ok: true;
       changed: boolean;
-      /** The photos before the change, in their order. */
       replaced: readonly string[];
     }>
   | Readonly<{
@@ -41,11 +32,8 @@ type PhotoArrangement =
         | "photos_changed"
         | "photo_unknown"
         | "photos_refused"
-        /** Commerce did not answer the read: nothing changed. */
         | "commerce_unavailable"
-        /** Commerce did not answer the write: it possibly happened. */
         | "commerce_unconfirmed";
-      /** The reason of the engine, for a refused change. */
       reason: string | null;
     }>;
 
@@ -56,13 +44,6 @@ function failed(
   return { ok: false, code, reason };
 }
 
-/**
- * Gives the photos of a product a new order. A photo that the list leaves
- * out is no longer a photo of the product; it stays in the library. A photo
- * of the library that the list adds shows for each variant, and a photo of
- * the product keeps its variants. `expectedRevision` is what a page read.
- * An order that the product has already gets no write.
- */
 export async function arrangeProductPhotos(
   shop: Shop,
   input: Readonly<{

@@ -7,10 +7,6 @@ import type {
 } from "../catalog/types";
 import { defineToolFamily, jsonSchema } from "../define-tool";
 
-/**
- * What a turn gives to the message tools. Both are scoped to the turn's own
- * message, so neither reaches a file or a link of another conversation.
- */
 export type MessageToolServices = {
   readonly inspectMessageAttachment: MessageAttachmentInspect;
   readonly readMessageLink: MessageLinkRead;

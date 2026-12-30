@@ -42,11 +42,6 @@ export function parseBillingPurchase(raw: unknown): BillingPurchase | null {
   return null;
 }
 
-/**
- * The address of the Stripe Checkout for a plan or for credits. The route
- * checks who may buy (`buyer.ts`). The webhook gives the shop what it
- * paid, so a page that nobody finishes changes nothing.
- */
 export async function startBillingPurchase(
   input: Readonly<{
     env: ShopWalletEnv;
@@ -64,7 +59,6 @@ export async function startBillingPurchase(
     return billingFailure("billing_closed");
   const wallet = await readShopWallet(env, scope, now);
   if (!wallet.ok) return billingFailure("billing_provider_unavailable");
-  // Kiji AI is free for a shop with no wallet, so it buys nothing.
   if (wallet.value === null) return billingFailure("billing_closed");
   const fixed = fixedCurrency(
     wallet.value,
@@ -94,10 +88,6 @@ export async function startBillingPurchase(
     : providerFailure(checkout.error);
 }
 
-/**
- * The one currency that the shop can pay in, or null before its first payment.
- * The price of Jev is in dollars, so a shop with paid Jev use pays in dollars.
- */
 export function fixedCurrency(
   wallet: AiWallet,
   account: BillingAccount | null,

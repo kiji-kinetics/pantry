@@ -1,7 +1,3 @@
-// Plan 102: a shop's QR order page shows the shop hours. At 19:00 on a Friday
-// in Tokyo the café is closed until Monday: the page says when it opens
-// again, in English and in Japanese, and its checkout stays off. When Pantry
-// opens the shop late that evening, the page says so and takes the order.
 import type { ShopHours } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -30,7 +26,6 @@ const NIGHT_MARKET: ShopHours = {
   ],
 };
 
-/** The line under the shop's name. */
 function status(page: Page): Promise<string | null> {
   return page.locator(".order-menu-status").textContent();
 }
@@ -62,7 +57,6 @@ inEachBrowser("The QR order page and the shop hours", (browser, engine) => {
         .first()
         .click();
       expect(await checkout(page).isDisabled()).toBe(true);
-      // The cart says it too, under its button.
       expect(
         await page.getByText("Closed now. Opens Monday at 08:00.").count(),
       ).toBe(2);
@@ -76,7 +70,6 @@ inEachBrowser("The QR order page and the shop hours", (browser, engine) => {
           "ただいま営業時間外です。月曜日 08:00に開店します。",
       );
 
-      // Pantry opens the shop until 22:00 tonight.
       await required(
         cafe.backend.admin.setShopHours(merchantId, { hours: NIGHT_MARKET }),
       );

@@ -5,13 +5,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 
 type StoredAttachmentParseError = { code: "invalid_stored_attachment" };
 
-/**
- * Revalidates one persisted attachment.
- *
- * Validation runs in the contracts rather than here: a second hand-written checker
- * would drift from the contract, and the branded values it produces can only be
- * minted by the contract's own constructors.
- */
 export function parseStoredAttachment(
   raw: unknown,
 ): Result<StoredMessageAttachment, StoredAttachmentParseError> {

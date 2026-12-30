@@ -1,10 +1,3 @@
-// Plan 77 step 3: an agent lists a merchant's plugins, previews a pause of
-// gift cards and store credit, and pauses it. The preview names the value
-// that stays owed and the checkouts that hold some of it. While the plugin is
-// paused its routes answer 404 and checkout ignores gift card codes; another
-// merchant still issues gift cards. A key that may only read cannot pause,
-// and after the resume the balances are as before. Set PLUGIN_ARTIFACT_DIR to keep the run's
-// evidence; the file repeats byte for byte for the same commit.
 import { clientInput } from "./command-input.ts";
 import {
   CommerceAdminClient,
@@ -32,7 +25,6 @@ import {
 import { OrderDesk, SMALL_SENCHA } from "./order-desk.ts";
 import { TransitionMatrix } from "./transition-matrix.ts";
 
-// A fixed code, so that the evidence repeats; a merchant's codes are random.
 const MIA_CODE = "MIA1-2345-6789-ABCD";
 const SECOND_MERCHANT = "merchant_plugin_second";
 
@@ -51,7 +43,6 @@ async function pauseAndResume(): Promise<void> {
     const staff = new PluginDesk(admin);
     await staff.createTea();
 
-    // Every built-in plugin starts active.
     const listed = await required(admin.listPlugins(merchantId));
     expect(
       listed.plugins.map((plugin) => [
@@ -89,7 +80,6 @@ async function pauseAndResume(): Promise<void> {
       },
     });
 
-    // An app that may only read settings lists and previews, but cannot pause.
     const reader = new CommerceAdminClient({
       baseUrl: BASE_URL,
       serviceToken: await installApp(admin, "plugin_reader", ["settings:read"]),
@@ -102,7 +92,6 @@ async function pauseAndResume(): Promise<void> {
       ),
     ).toBe(403);
 
-    // Mia's ¥3,000 gift card; Ken's open quote holds part of it.
     await staff.issueGiftCard("gift_mia", MIA_CODE, 3_000);
     const ken = await Buyer.start(buyer, "plugin_ken");
     ken.giftCardCodes = [MIA_CODE];
@@ -110,7 +99,6 @@ async function pauseAndResume(): Promise<void> {
     expect(held.quote.storedValue?.due).toEqual(jpy(0));
     const balanceBefore = await staff.giftCardBalance("gift_mia");
 
-    // The preview says what a pause does and leaves; it changes nothing.
     const preview = await required(
       admin.previewPluginChange(merchantId, "stored_value", "pause"),
     );
@@ -132,8 +120,6 @@ async function pauseAndResume(): Promise<void> {
     } satisfies CommercePluginPreviewV1);
     expect(await staff.pluginState("stored_value")).toEqual(["active", 1]);
 
-    // The pause: the gift card routes answer 404, and checkout ignores the
-    // code, so the card pays everything.
     const paused = await staff.pause("stored_value", 1);
     matrix.check("plugin", "active", "pause", paused);
     expect(paused).toMatchObject({
@@ -166,7 +152,6 @@ async function pauseAndResume(): Promise<void> {
     const ignored = await lia.quote([catalogLine(SMALL_SENCHA)]);
     expect(ignored.quote.storedValue).toBeUndefined();
 
-    // Another merchant keeps its own plugins.
     await required(
       admin.provisionMerchant({
         schemaVersion: "commerce.provision-merchant.v2",
@@ -186,8 +171,6 @@ async function pauseAndResume(): Promise<void> {
       ),
     ).toMatchObject({ outcome: "applied" });
 
-    // A paused plugin cannot pause again; a stale revision is refused; an
-    // active plugin cannot resume.
     matrix.check(
       "plugin",
       "paused",
@@ -204,7 +187,6 @@ async function pauseAndResume(): Promise<void> {
       await staff.resume("discounts", 1),
     );
 
-    // The resume: the balance is as before, and the code pays again.
     const resumed = await staff.resume("stored_value", 2);
     matrix.check("plugin", "paused", "resume", resumed);
     expect(await staff.giftCardBalance("gift_mia")).toEqual(balanceBefore);

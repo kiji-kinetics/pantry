@@ -8,12 +8,6 @@ import { verifyGoogleApprovalGrant, type GoogleApprovalGrant } from "./oidc";
 import type { ActiveControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { APPROVAL_STEP_UP_MAX_AGE_MS } from "@kiji-kinetics/authority/approval-authentication";
 
-/**
- * The step-up check of an approval route: a control session that signed in
- * within the step-up age, and a current approval grant of the same person
- * for this Organisation and action nonce. The caller still checks the
- * grant's action digest against the ledger action.
- */
 export async function verifyApprovalStepUp(input: {
   readonly request: Request;
   readonly env: Env;

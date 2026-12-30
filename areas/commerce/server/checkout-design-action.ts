@@ -1,6 +1,3 @@
-// The governed action that changes the design of a storefront's checkout page
-// (Plan 170 phase 3), as the checkout builder of the Menu Designer does. The
-// proposal freezes the live profile revision and the design before and after.
 import {
   DEFAULT_CHECKOUT_DESIGN,
   changedDesignFields,
@@ -26,7 +23,6 @@ import type { EngineChangeOutcome } from "./engine-receipt";
 
 export const CHECKOUT_DESIGN_CHANGE_VERB = "commerce.checkout.change_design";
 
-/** What the agent asks: a storefront (or the only one) and the new fields. */
 export type CheckoutDesignChangeRequest = Readonly<{
   storefrontId: string | null;
   change: Readonly<Record<string, unknown>>;
@@ -56,7 +52,6 @@ export function checkoutDesignActionPath(
   return definitionActionPath(checkoutDesignPathname(action), action);
 }
 
-/** Null when this is not a design change. */
 export function parseCheckoutDesignActionPath(
   verb: string,
   url: URL,
@@ -71,11 +66,6 @@ export function parseCheckoutDesignActionPath(
     : null;
 }
 
-/**
- * Freezes a design change of one storefront's live checkout. It refuses, in
- * words the agent can act on, a storefront that it cannot name, a design that
- * the page cannot show, and a change of nothing.
- */
 export async function planCheckoutDesignChange(
   client: CommerceAdminClient,
   merchantId: string,

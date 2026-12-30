@@ -35,27 +35,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * An agent's schedule runs on the Agents page (Agents › Schedules), and what
- * a run did reaches the members of the schedule's Project (Plan 42J).
- *
- * An administrator installs an agent with an hourly schedule through the
- * agent operations that the Portal sends. The schedule names the default
- * Project as the Project that receives its results. The owner grants the
- * schedule its automation, its Case read and the integration list, as the
- * Access page does, and the Access page shows where that schedule's results
- * go. The window of the hour is due: the dispatcher sends one queue message,
- * and the Worker opens a Case for it. The agent reads the Organisation's
- * integrations under the schedule's own grant, then answers.
- *
- * The administrator, who sits in the default Project, reads the runs of the
- * day: one run of that schedule, titled with the first line of its
- * instruction, finished, with no record withheld, exactly as the
- * administrator's Activity timeline shows that Case. A second
- * administrator, with the same Case read grant and no seat in that Project,
- * reads the same run: a Project groups work and hides none of it from the
- * Organisation's members (Plan 27C). A window longer than a week is refused.
- */
 it(
   "shows a schedule's runs to each member who reads the Organisation's Cases",
   scheduleRuns,
@@ -94,9 +73,6 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
     now: Date.now(),
   });
   if (!published.ok) throw new Error(published.error.code);
-  // The agent and its schedule, as the Portal's agent operations make them.
-  // The owner lets the schedule read its Case and list the Organisation's
-  // integrations, as the Access page's grants do.
   const readerId = parseUserId(reader.userId);
   if (!readerId.ok) throw new Error("User missing");
   const { bindingId, installationId } = await installHourlySchedule(
@@ -118,9 +94,6 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
   await runDueSchedule();
 
   const window = { from: Date.now() - HOUR, to: Date.now() + HOUR };
-  // The run's Case is the one the reader's Activity timeline shows: the
-  // same records, with the instruction, the integration read and the answer
-  // all open.
   let run: ScheduleRunsDay["runs"][number] | undefined;
   await expect
     .poll(
@@ -163,7 +136,6 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
   expect(elsewhere).toMatchObject({ withheld: 0, truncated: false });
   expect(elsewhere.runs).toEqual([run]);
 
-  // A month holds the same run, and a longer window is refused.
   const month = await runsOf(reader, {
     from: window.from - 30 * 24 * HOUR,
     to: window.to,
@@ -177,9 +149,6 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
   );
   expect(tooLong.status).toBe(400);
 
-  // The administrator asks an agent of a Portal chat about the same runs, in
-  // the words of a person. The owner has a private chat, which the answers
-  // of the administrator's agent do not hold.
   const fixture = await chatFixture(
     ORGANISATION_ID,
     await commerceClient("e2e-slack-owner"),
@@ -244,7 +213,6 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
     input: { caseId: run?.case.caseId, stepId: trigger?.stepId },
   });
   expect(content.text).toContain("Count the flour and butter left");
-  // The history of the shop names the run too, with the read that tells more.
   const history = await agent.askIn(fixture, asker, asked.conversationId, {
     question: "What happened in the shop today?",
     tool: "activity_read",
@@ -259,7 +227,6 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
       readWith: "agent_work_steps_read",
     },
   ]);
-  // The private chat of the owner answers as a Case that does not exist.
   const hidden = await agent.askIn(fixture, asker, asked.conversationId, {
     question: "What are the steps of that Case?",
     tool: "agent_work_steps_read",
@@ -291,7 +258,6 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
   };
 }
 
-/** The Case of a Portal chat. */
 async function caseOfChat(conversationId: string): Promise<string> {
   const row = await fixtureDatabase()
     .prepare(
@@ -325,10 +291,6 @@ async function runsOf(
   return day;
 }
 
-/**
- * The scheduled agent's model: it lists the Organisation's integrations, then
- * answers from what the list returned.
- */
 function scheduledModel(): Readonly<{
   reply: HttpResponseResolver;
   calls: () => number;
@@ -362,10 +324,6 @@ async function joiner() {
   return { client, personId, slot: { client, laterPersonId: personId } };
 }
 
-/**
- * An administrator with the Case read grant, with or without a seat in the
- * default Project, where a scheduled run files its Case.
- */
 async function admin(
   joining: Awaited<ReturnType<typeof joiner>>,
   displayName: string,

@@ -36,26 +36,16 @@ import {
   type EmailDraftPassage,
 } from "../email-draft-passages";
 
-/**
- * The shared email draft of the Organisation (INB-01), as operations
- * (FND-12): the changes of one request, and the undo of one such call. Both
- * run in the room that people edit (FND-10), and each change that writes has
- * a record that its undo reads. Nothing here sends an email.
- */
-
-/** The longest passage of one change: the limit of the body. */
 const PASSAGE_LIMIT = 50_000;
 
 const SUBJECT = { type: "email_draft", id: "active" } as const;
 
 const AUTHORITY = {
   capability: CAPABILITY_KEYS.marketingEmailDraftEdit,
-  // A viewer reads the draft. A member with a higher role writes it.
   role: "operator",
   readRole: "viewer",
 } as const;
 
-// The passages go into a draft that each member reads.
 const CONTENT = {
   scope: "email-draft",
   reaches: "organisation",
@@ -138,23 +128,19 @@ async function changeDraft(
   });
 }
 
-/** A failure of the room that is no refusal of the change itself. */
 function notChanged(
   code: string,
 ): OperationRefused<"email_access_ended"> | Readonly<{ kind: "unavailable" }> {
   switch (code) {
     case "access_revoked":
       return refused("email_access_ended");
-    // The change is in the draft, and the room gave no answer for it.
     case "stored_access_ended":
       throw new Error("The email draft did not confirm the change");
-    // The room refused before a write.
     default:
       return { kind: "unavailable" };
   }
 }
 
-/** The refusal of a list that the draft does not take, or null. */
 function editRefusal(
   error: Readonly<{ code: string; index?: number }>,
 ): OperationRefused<EditRefusal> | null {
@@ -170,7 +156,6 @@ function editRefusal(
   });
 }
 
-/** A change that names its own passage as the new text changes nothing. */
 function sameText(input: EditInput): OperationRefused<EditRefusal> | null {
   const index = unchangedPassage(input.edits);
   return index < 0 ? null : refused("email_edit_invalid", { index });
@@ -213,7 +198,6 @@ export const emailDraftEdit = defineOperation({
   subject: () => SUBJECT,
   authority: AUTHORITY,
   content: CONTENT,
-  // A draft: nothing is sent, and the undo gives each passage back.
   level: 1,
   repeat: "value",
   undo: {
@@ -233,7 +217,6 @@ export const emailDraftEdit = defineOperation({
       organisationId: context.scope.organisationId,
     });
     if (!read.ok) throw new Error("The email draft could not be read");
-    // The list on a copy of the draft of now: the refusal that it gets today.
     const copy = EmailDraftDoc.create(
       read.value.kind === "active" ? read.value.draft : undefined,
     );
@@ -317,11 +300,9 @@ export const emailDraftEditUndo = defineOperation({
   },
   subject: () => SUBJECT,
   authority: AUTHORITY,
-  // The input is an id. The undo writes only what the draft held before.
   content: { ...CONTENT, readers: "asker" },
   level: 1,
   repeat: "value",
-  // The undo of an undo makes the first change again.
   undo: {
     kind: "operation",
     id: "email_draft.edit_undo",
@@ -361,7 +342,6 @@ export const emailDraftEditUndo = defineOperation({
     switch (changed.error.code) {
       case "edit_missing":
         return refused("email_edit_missing");
-      // The draft of today with the change taken back breaks a rule.
       case "invalid_document_shape":
       case "field_too_long":
       case "draft_too_long":

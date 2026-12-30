@@ -18,20 +18,11 @@ type ConversationDeliveryAuthority = Variant<
   "direct_conversation" | "shared_conversation" | "workflow"
 >;
 
-/** A live request authority with the partition that it has now. */
 type CurrentConversationAuthority = {
   readonly requestAuthority: RequestAuthority;
   readonly authorityPartition: Pick<AuthorityPartition, "digest">;
 };
 
-/**
- * Decide whether a flow may reach the conversation of a channel.
- *
- * The caller gives an authority that it resolved live. The Connector makes
- * this decision for an output before it posts. The Session makes it for a
- * streamed turn before the turn starts, so no turn starts whose context the
- * conversation may not receive.
- */
 export async function decideCaseConversationSink(
   currentAuthority: CurrentConversationAuthority,
   binding: FlowBinding,
@@ -51,14 +42,6 @@ export async function decideCaseConversationSink(
   );
 }
 
-/**
- * Decide whether a stored flow may reach the conversation of a channel now.
- *
- * The binding was made under an earlier authority, such as the binding of a
- * side Case proposal (Plan 74), so no partition is compared. The label must
- * allow the destination's audience, as for a live output. The caller gives
- * an authority that it resolved live.
- */
 export async function decideStoredFlowConversationSink(
   requestAuthority: RequestAuthority,
   binding: FlowBinding,

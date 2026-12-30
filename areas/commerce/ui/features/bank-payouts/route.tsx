@@ -30,10 +30,6 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { PAYOUT_PROVIDER_NAMES, readBankPayouts } from "./requests";
 import { PAYOUT_MESSAGES, type PayoutText } from "../payouts/payout-messages";
 
-// The money from card sales that reaches the shop's bank: a bar from the first
-// sale that a payout pays out to the day that it arrives. Payouts are few, so
-// the page opens on the month.
-
 function sections(messages: PayoutText): readonly TimeLanesSection[] {
   return [
     { key: "problem", name: messages.notPaid, emphasis: true },
@@ -202,7 +198,6 @@ function SourceNotice(props: {
   }
 }
 
-/** A sum for each state, when the payouts share one currency. */
 function total(payouts: readonly BankPayout[]): string | null {
   const first = payouts[0];
   if (
@@ -319,7 +314,6 @@ const NO_PAYOUTS: BankPayoutsWindow = {
   payouts: [],
 };
 
-/** The Payouts page. It reads when it opens and when the period changes. */
 export function BankPayoutsRoute(props: {
   readonly organisationId: string;
   readonly integrationsPath: string;
@@ -331,7 +325,6 @@ export function BankPayoutsRoute(props: {
     (window: PeriodWindow, signal: AbortSignal) =>
       readBankPayouts(
         organisationId,
-        // The provider gives the day at the bank, not a time.
         { from: calendarDay(window.from), to: calendarDay(window.to) },
         signal,
       ),

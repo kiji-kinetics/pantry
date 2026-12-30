@@ -29,7 +29,6 @@ import { ROLE, ROLES } from "./members";
 
 const CAPABILITIES = 120;
 const HOLDERS = 20;
-/** The places of one capability that a reason explains one by one. */
 const PLACES = 5;
 
 const MODE = oneOf(["enabled", "approval_required", "disabled"]);
@@ -46,12 +45,10 @@ const HOLDER = Type.Object({
     "chat_conversation",
   ]),
   name: writtenText("member", 300),
-  /** The account that the permission is for, or null for Pantry itself. */
   place: orNull(writtenText("member", 300)),
   since: orNull(ISO_TIME),
 });
 
-/** Who may do what in the shop. */
 export const accessRead = defineRead({
   id: "access.read",
   title: { en: "Who may do what", ja: "だれが何をできるか" },
@@ -141,7 +138,6 @@ export const accessRead = defineRead({
   },
 });
 
-/** Why a person may or may not do one thing, and who can change it. */
 export const accessReasonRead = defineRead({
   id: "access_reason.read",
   title: { en: "Why a person may not do this", ja: "できない理由" },
@@ -170,7 +166,6 @@ export const accessReasonRead = defineRead({
       description: writtenText("pantry", 500),
       mode: MODE,
     }),
-    /** The best answer of the places. */
     answer: oneOf(["allowed", "approval_required", "denied", "unavailable"]),
     missing: Type.Array(
       oneOf(["grant", "switched_off", "connection", "membership"]),
@@ -220,7 +215,6 @@ export const accessReasonRead = defineRead({
       (candidate) => candidate.definition.capabilityId === capabilityId,
     );
     if (capability === undefined) return { kind: "unavailable" };
-    // Several holders can have a grant for the same place: it is explained once.
     const targets = [
       ...new Map(
         access.value.grants.items.map(({ resource }) => [
@@ -311,7 +305,6 @@ export const accessReasonRead = defineRead({
 
 type Answer = "allowed" | "approval_required" | "denied" | "unavailable";
 
-/** The answer of the best place. No place at all is a permission of nobody. */
 function bestAnswer(answers: readonly Answer[]): Answer {
   for (const answer of ["allowed", "approval_required", "unavailable"] as const)
     if (answers.includes(answer)) return answer;
@@ -332,7 +325,6 @@ function missingParts(
   ];
 }
 
-/** Undefined for an id that is not a member of the shop now. */
 async function findMember(
   scope: ReadContext<unknown>["scope"],
   personId: string,
@@ -353,7 +345,6 @@ function grantReachesPerson(
     : subject.kind === "person" && subject.personId === personId;
 }
 
-/** Each word of the search is in the id, the English or the Japanese text. */
 function capabilityMatches(
   search: string | null,
 ): (definition: CapabilityDefinition) => boolean {

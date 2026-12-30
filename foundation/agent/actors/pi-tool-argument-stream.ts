@@ -9,17 +9,9 @@ import { isFoundToolCall, streamedArgument } from "./pi-found-tools";
 type StreamingCall = {
   readonly parser: StreamingJsonParser;
   readonly value: Record<string, unknown>;
-  /** The name of a found tool, as far as the model wrote it. */
   foundName: string;
 };
 
-/**
- * Reads the arguments of each tool call in one model stream as the model
- * writes them, for a `HarnessToolArgumentObserver` (Plan 40B phase 7). The
- * parser reports a number only when it ends, so a rect never shows a part
- * of a number. Only the top-level fields of the tool are read: the board edits
- * that the canvas draws have no nested ones.
- */
 export class PiToolArgumentStream {
   readonly #observer: HarnessToolArgumentObserver;
   readonly #calls = new Map<number, StreamingCall>();
@@ -83,7 +75,6 @@ export class PiToolArgumentStream {
   }
 }
 
-/** The value of a field after one change: a string can arrive in parts. */
 function written(before: unknown, change: JsonChange): unknown {
   if (change.kind === "set") return change.value;
   return `${typeof before === "string" ? before : ""}${change.text}`;

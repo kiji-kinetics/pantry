@@ -9,7 +9,6 @@ const pictures = fileURLToPath(
   new URL("../../output/browser/", import.meta.url),
 );
 
-/** Runs the journeys in Chromium and in WebKit. */
 export function inEachBrowser(
   name: string,
   journeys: (browser: () => Browser, engine: "chromium" | "webkit") => void,
@@ -29,7 +28,6 @@ export function inEachBrowser(
   });
 }
 
-/** Keeps a picture of the page in the git-ignored output folder. */
 export async function picture(
   page: Page,
   engine: string,
@@ -39,10 +37,6 @@ export async function picture(
   await page.screenshot({ path: `${pictures}${engine}-${name}.png` });
 }
 
-/**
- * Nothing was refused by a policy, no request left the machine, and no script
- * of a provider ran on the merchant's page.
- */
 export function expectClean(shop: Shop): void {
   expect(shop.violations).toEqual([]);
   expect(shop.strays).toEqual([]);

@@ -1,9 +1,3 @@
-/* The chain of Costs & margins (Plan 109): the four stages from the
-   ingredients to the profit, as one row of underlined steps with one number
-   each. The page tabs above it are filled, so the two levels read as two
-   shapes. The underline marks the open stage; the other facts of a stage are
-   in its hover text, and only a warning shows in the row. */
-
 .costs-chain {
   min-inline-size: 0;
   border-block-end: 1px solid var(--costs-border);
@@ -25,7 +19,6 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  /* A height, not a minimum: the workbook sets each button minimum to zero. */
   block-size: 42px;
   padding: 0 2px;
   margin-block-end: -1px;
@@ -82,8 +75,6 @@
   }
 }
 
-/* The view switch of a stage opens the search row. In Profit it stands
-   above the figures that it switches. */
 .costs-stage-views {
   display: flex;
   flex: 0 0 auto;
@@ -94,13 +85,11 @@
   margin-top: 0;
 }
 
-/* A loss in a read-only grid cell, such as the profit change of a price rise. */
 .costs-cell-negative {
   color: var(--costs-neg-ink);
   font-variant-numeric: tabular-nums;
 }
 
-/* The spend bar of a product row in the ingredient drawer. */
 .costs-supply-sku-row .crm-bar {
   margin-block: 3px 1px;
   font-size: 12px;
@@ -111,7 +100,6 @@
   block-size: 6px;
 }
 
-/* The drawer's lines of the recipes that use an ingredient. */
 .costs-supply-sku-row .costs-bom-ing-name {
   font-size: 13px;
 }
@@ -127,7 +115,6 @@
   text-wrap: pretty;
 }
 
-/* A summary row of a costs sheet lines up with the cells over it. */
 .costs-crm-sheet tfoot .crm-summary-row td {
   font-size: 13px;
 }

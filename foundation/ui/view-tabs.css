@@ -1,5 +1,3 @@
-/* The views inside one page: underlined text. The pages of a sidebar entry are
-   filled tabs (page-tabs.css), so the two levels read as two shapes. */
 .pantry-view-tabs {
   display: flex;
   gap: 22px;
@@ -8,7 +6,6 @@
   overflow-x: auto;
 }
 
-/* Positioned, so its screen-reader text stays inside the scrolling row. */
 .pantry-view-tab:where(button) {
   position: relative;
   display: inline-flex;

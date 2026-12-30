@@ -25,22 +25,10 @@ import {
 } from "./screen-relevance-jev";
 import type { ScreenRelevanceState } from "@kiji-kinetics/area-integrations-contract/server/screen-relevance";
 
-/**
- * Plan 87 D14, tuned on 2026-11-10 from 48 labelled drafts: every draft that
- * was not about the page scored 0.20 or less, and the page questions scored
- * 0.46 or more, so hint at 0.30 sits in that gap and ask at 0.65 asks for
- * most page questions. A new labelled run tunes them again.
- */
 const SCREEN_RELEVANCE_ASK = 0.65;
 const SCREEN_RELEVANCE_HINT = 0.3;
-/** Plan 87 D13: offer a new chat when the page is off the chat's topic. */
 const SCREEN_RELEVANCE_OFF_TOPIC = 0.3;
 
-/**
- * Daily limits of the relevance suggestion, under the monthly allowance of
- * Plan 88: at most 500 checks and $0.20 a day. One check sends at most
- * 8 KiB, so it reserves 8,192 input tokens, about $0.00035.
- */
 const SCREEN_RELEVANCE_LIMITS: TypeSafeUsageLimits = Object.freeze({
   maxEvaluations: 500,
   maxConcurrentEvaluations: 4,
@@ -60,7 +48,6 @@ export type ScreenRelevanceCheckInput = Readonly<{
   surface: string;
   authority: Variant<RequestAuthority, "control">;
   state: ScreenRelevanceState;
-  /** The joined label of the draft, the chat answer and the page. */
   label: SerializedFlowLabel;
 }>;
 
@@ -70,7 +57,6 @@ type ScreenRelevanceCheckResult = Readonly<{
   checkId: string | null;
 }>;
 
-/** Why no band came back. Each one leaves the attach rule of section 3 alone. */
 type ScreenRelevanceCheckError = Readonly<{
   code:
     | "switch_off"
@@ -92,11 +78,6 @@ function screenRelevanceBand(
   return { kind: "quiet", offerNewChat: false };
 }
 
-/**
- * One relevance check inside the Organisation Actor, which owns the switch,
- * the TypeSafe key, the ledger and the records. The switch and the key are
- * read for each check, so a switch turned off stops the next check.
- */
 export async function runScreenRelevanceCheck(
   input: Readonly<{
     sql: SqlStorage;
@@ -160,7 +141,6 @@ export async function runScreenRelevanceCheck(
       authority,
     ),
   );
-  // On `rate_limited` (the fair share of Plan 88 D8) the check drops.
   if (!reserved.ok || reserved.value.kind === "replayed")
     return failure("budget_refused");
   const startedAt = Date.now();
@@ -197,11 +177,6 @@ export async function runScreenRelevanceCheck(
   return committed;
 }
 
-/**
- * One line for each completed check, quiet ones too, so that the thresholds
- * of D14 can be tuned from production. It holds scores only: no draft, page,
- * title, answer or person.
- */
 function logScreenRelevanceCheck(
   organisationId: OrganisationId,
   result: ScreenRelevanceCheckResult,

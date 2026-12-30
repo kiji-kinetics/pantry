@@ -50,10 +50,6 @@ export const CONTEXT_ASSEMBLY_STRATEGY_VERSION: ContextAssemblyStrategyVersion =
 
 export type ContextAssemblyScope = "case" | "workspace";
 
-/**
- * The assembler receives only this already-authorized read permit. Authority
- * compilation and revocation checks stay in turn-context.ts.
- */
 export type ContextReadFields = {
   readonly db: OrganisationDatabase;
   readonly kind: "authorized_context_read";
@@ -69,103 +65,55 @@ export type ContextReadFields = {
   readonly query: string;
   readonly itemLimit: number;
   readonly tokenLimit: number;
-  /** Selection deadline for optional projections; canonical tail remains item/token bounded. */
   readonly timeLimitMs: number;
   readonly freshnessBoundMs: number;
   readonly assembledAt: Timestamp;
   readonly projectionReader: ContextProjectionReader;
   readonly tailReader: CaseContextTailReader;
   readonly memoryReader: TurnMemoryReader;
-  /** How long the Memory read may take. The selection deadline does not bound it. */
   readonly memoryDeadlineMs: number;
-  /**
-   * The one verified recipient everything this turn produces is bound to, or
-   * null. Memory bound to a recipient is admitted only to a turn bound to
-   * that exact recipient. Trusted code derives it; no request supplies it.
-   */
   readonly replyRecipient: FlowRecipient | null;
-  /**
-   * Whether each reader of this turn's destination may receive content under
-   * a label, from the surface that knows the destination. A search result
-   * from another Case or from a file is offered only when this allows it.
-   * Null when the turn's own authority is its whole audience.
-   */
   readonly destinationMayReceive: TurnDestination | null;
 };
 
-/**
- * Whether each reader of a turn's destination may receive content under a
- * label. The reply reaches each of them, so optional context passes this
- * check. `unavailable` means that a lookup could not decide.
- */
 export type TurnDestination = (
   label: FlowLabel,
 ) => Promise<"allow" | "deny" | "unavailable">;
 
 export type { AuthorizedContextRead } from "../turn-context";
 
-/**
- * The organisation record a Memory is observed as. Its revision is the
- * observation's source revision.
- */
 export function memoryObservationRecordId(memoryId: string): string {
   return `memory:${memoryId}`;
 }
 
-/** One accepted Memory revision offered to a turn, with its recorded label. */
 export type TurnMemoryCandidate = {
   readonly organisationId: OrganisationId;
   readonly memoryId: string;
   readonly revision: number;
-  /** What the model reads: the statement with where and when it holds. */
   readonly boundedExcerpt: string;
   readonly contentDigest: Sha256Digest;
   readonly inputLabel: SerializedFlowLabel;
   readonly acceptedAt: Timestamp;
 };
 
-/** What the assembler asks of one Memory read. */
 export type TurnMemoryReadRequest = Readonly<{
-  /** The most revisions the turn could select. */
   limit: number;
-  /** Whether this turn's own authority may be shown content under a label. */
   admits: (label: FlowLabel) => Promise<boolean>;
 }>;
 
-/**
- * The result of one Memory read. `unavailable` means a lookup failed, so
- * nothing is known. `invalid_state` means persisted Memory failed
- * verification, which is a fault and not an absence.
- */
 export type TurnMemoryRead =
   | Readonly<{
       kind: "read";
       candidates: readonly TurnMemoryCandidate[];
-      /**
-       * A further revision that passed every check exists beyond the limit.
-       * Revisions this turn may not be shown never set it.
-       */
       more: boolean;
     }>
   | Readonly<{ kind: "unavailable"; candidates?: never; more?: never }>
   | Readonly<{ kind: "invalid_state"; candidates?: never; more?: never }>;
 
-/**
- * Reads the accepted Memory that applies to one turn. It offers only
- * revisions that currently hold, whose dependencies are known to resolve,
- * that the turn's destination audience is known to accept, and that the
- * turn's own authority admits. It examines every applicable revision before
- * it applies the limit, so one the turn may not be shown can neither crowd
- * out nor reveal another.
- */
 export interface TurnMemoryReader {
   read(request: TurnMemoryReadRequest): Promise<TurnMemoryRead>;
 }
 
-/**
- * The reader for a turn with no verified subject that a Memory scope could
- * match. Nothing applies to such a turn, so it reads nothing.
- */
 export function turnMemoryReaderWithoutSubjects(): TurnMemoryReader {
   return { read: readNoTurnMemory };
 }
@@ -178,11 +126,6 @@ export type CaseContextTailCandidate = {
   readonly organisationId: OrganisationId;
   readonly source: Variant<CanonicalContextSourceRef, "case_entry">;
   readonly replayAuthority: CaseContextReplayAuthority;
-  /**
-   * The authority of the turn that wrote the entry. An entry of another
-   * partition replays only into the same partition at another membership
-   * revision (`isPartitionAtOtherRevision`).
-   */
   readonly writtenUnder: RequestAuthority;
   readonly sourceRevision: ContextProjectionRevision;
   readonly contentDigest: Sha256Digest;
@@ -196,7 +139,6 @@ export interface CaseContextTailReader {
     input: Readonly<{
       readonly organisationId: OrganisationId;
       readonly caseId: CaseId;
-      /** The authority partition of the turn that reads the tail. */
       readonly authorityPartition: AuthorityPartition;
       readonly visibility: readonly ContextVisibility[];
       readonly limit: number;
@@ -238,7 +180,6 @@ export function materializeContextBundle(
     items,
     disposition: bundle.disposition,
   };
-  // The key is present only when Memory was withheld from the model.
   return bundle.memory?.kind === "limited" ||
     bundle.memory?.kind === "unavailable"
     ? { ...context, memoryLimitation: bundle.memory.kind }
@@ -256,10 +197,6 @@ export async function digestContextBundle(
   );
 }
 
-/**
- * The digest of a bundle accepted before Memory admission, which records no
- * Memory outcome. Only stored history is verified with it.
- */
 export async function digestHistoricalContextBundle(
   bundle: Omit<ContextBundle, "memory">,
 ): Promise<Sha256Digest> {

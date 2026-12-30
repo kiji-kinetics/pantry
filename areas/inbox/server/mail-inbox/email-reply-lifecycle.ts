@@ -45,7 +45,6 @@ export async function syncEmailProposalLifecycle(
         version: input.projection.currentVersion,
         lifecycle: input.lifecycle,
       });
-      // The Case owns the lifecycle: a move that it refuses is not copied.
       if (!moved.ok && caseRefusedMove(moved.error.code)) return;
     }
   }
@@ -66,7 +65,6 @@ export async function syncEmailProposalLifecycle(
   }
 }
 
-/** The Case answers a move that its machine does not allow with these. */
 function caseRefusedMove(code: string): boolean {
   return (
     code === "case_email_proposal_immutable" ||
@@ -75,11 +73,6 @@ function caseRefusedMove(code: string): boolean {
   );
 }
 
-/**
- * The Memory a reply's drafting turn was shown, as far as this person may
- * inspect it. A revision hidden from them is left out, and nothing says that
- * one was. A failed read shows none.
- */
 export async function replyMemoryViews(
   env: Env,
   viewer: MemoryReadScope,

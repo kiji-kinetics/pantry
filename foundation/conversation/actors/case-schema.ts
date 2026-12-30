@@ -5,11 +5,6 @@ import {
   type SchemaMigrationPlan,
 } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 
-/**
- * The Case's own tables, version 1. A schema change adds a step after the
- * baseline (Refactor 10, step 2). The lifecycle, conversation and goal tables
- * belong to their own modules.
- */
 const CASE_SCHEMA_V1: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS case_context_projection_outbox (
     entry_id TEXT PRIMARY KEY NOT NULL
@@ -76,11 +71,6 @@ const CASE_TABLES = [
   "case_output",
 ] as const;
 
-/**
- * Version 2 (Refactor 15, refactor 9): when the Case made each assignment, so
- * that an assignment which never began can be abandoned once it is old. A
- * row from before this version has none and counts as old.
- */
 function addAssignmentTime(sql: SqlStorage): void {
   sql.exec("ALTER TABLE case_assignment ADD COLUMN assigned_at INTEGER");
 }
@@ -108,7 +98,6 @@ const CASE_SCHEMA_PLAN: SchemaMigrationPlan = {
   ],
 };
 
-/** Creates or checks the Case's tables; the caller holds the transaction. */
 export function runCaseSchemaMigrations(sql: SqlStorage): void {
   runSchemaMigrations(sql, CASE_SCHEMA_PLAN, (operation) => operation());
 }

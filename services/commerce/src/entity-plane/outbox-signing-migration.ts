@@ -32,7 +32,6 @@ export type OutboxSigningMigrationBatch =
       deliveries: readonly MigrationDelivery[];
     }>;
 
-// This persistence migration verifies the original bytes before replacing a signature.
 export function migrateOutboxSignatures(
   database: CommerceDatabase,
   signer: CommerceSigner,
@@ -87,7 +86,6 @@ function migrateDelivery(
     if (
       delivery.deliveryId !== row.deliveryId ||
       delivery.merchantId !== row.merchantId ||
-      // Version 1 also named its owner (Plan 80 step 2).
       (delivery.schemaVersion === "commerce.commerce-delivery.v1" &&
         delivery.organisationId !== row.organisationId) ||
       delivery.merchantRevision !== row.merchantRevision ||
@@ -137,7 +135,6 @@ function migrateDelivery(
     .run(repairedJson, row.deliveryId, row.deliveryJson, row.status);
   if (result.changes !== 1)
     throw new Error("Outbox changed while migrating its signature");
-  // A feed reader that already passed this delivery reads it again.
   rewindFeedConsumers(database, row.merchantId, row.merchantRevision);
   return "repaired";
 }

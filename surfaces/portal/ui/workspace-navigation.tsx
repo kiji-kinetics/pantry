@@ -29,16 +29,10 @@ const MESSAGES = defineMessages({
   ja: { pagesOf: (entry) => `${entry}のページ` },
 });
 
-/*
- * What the frame takes from the sidebar entries of `route.ts`: the links of
- * the sidebar, the tabs of an entry, and the head of a page.
- */
-
 type Attention = NonNullable<
   ConsoleSidebarNavigationGroup["sets"][number][number]["attention"]
 >;
 
-/** What waits behind a page, shown on its sidebar entry and on its tab. */
 export type NavigationAttention = Partial<
   Record<WorkspaceDetailPage, Attention>
 >;
@@ -50,10 +44,6 @@ type WorkspaceAddress = {
   readonly workspaceHandle: string;
 };
 
-/**
- * Opens a page of the workspace in place. A page link keeps the chat open:
- * the new page opens beside it.
- */
 export function useOpenPage(chatOpen: boolean): (href: string) => void {
   const location = useLocation();
   const navigate = useNavigate();
@@ -66,10 +56,6 @@ export function useOpenPage(chatOpen: boolean): (href: string) => void {
   };
 }
 
-/**
- * The sidebar: one link for each entry, in the groups of `route.ts`. An
- * entry is active while one of its pages is open.
- */
 export function workspaceSidebarGroups(
   workspace: WorkspaceAddress,
   activePage: WorkspaceDetailPage | null,
@@ -93,8 +79,6 @@ export function workspaceSidebarGroups(
         ),
         icon: workspaceNavigationIcon(entry.icon),
         status: entry === activeEntry ? "active" : "available",
-        // The label of an agent's navigation shows on the entry of the page
-        // that it opened (`surfaceCommandTarget`).
         surfaceTarget: `nav:${entry === activeEntry && activePage !== null ? activePage : entry.pages[0]}`,
         attention: entryAttention(entry, attention),
       })),
@@ -102,7 +86,6 @@ export function workspaceSidebarGroups(
   }));
 }
 
-/** One count for the entry: everything that waits on its pages. */
 function entryAttention(
   entry: WorkspaceNavigationEntry,
   attention: NavigationAttention,
@@ -117,10 +100,6 @@ function entryAttention(
   };
 }
 
-/**
- * The tabs of the entry that holds the page. An entry with one page, and a
- * page outside the sidebar, have no tabs.
- */
 function workspacePageTabs(
   workspace: WorkspaceAddress,
   page: WorkspaceDetailPage,
@@ -147,11 +126,6 @@ function workspacePageTabs(
 
 export type WorkspaceHeadingKind = "full" | "tabs" | "none";
 
-/**
- * `full` is the title with the tabs of the entry. `tabs` is for Agents,
- * which draws its own title. `none` is for a page that heads itself: a
- * product, order or supplier record, and the Inbox.
- */
 function workspaceHeadingKind(
   page: WorkspaceDetailPage,
   resourceId: string | null,
@@ -165,22 +139,15 @@ function workspaceHeadingKind(
   return page === "agents" ? "tabs" : "full";
 }
 
-/**
- * The head of a workspace page. A page of a sidebar entry with several pages
- * shows the name of the entry and the pages as tabs; any other page shows its
- * own title.
- */
 export function WorkspacePageHeading(props: {
   readonly workspace: {
     readonly organisationHandle: string;
     readonly workspaceHandle: string;
   };
   readonly page: WorkspaceDetailPage;
-  /** The record that the page shows, if it shows one. */
   readonly resourceId: string | null;
   readonly chatOpen: boolean;
   readonly attention?: NavigationAttention;
-  /** In place of the kind that the page has, for a frame that heads itself. */
   readonly heading?: WorkspaceHeadingKind | undefined;
 }): React.ReactNode {
   const openPage = useOpenPage(props.chatOpen);

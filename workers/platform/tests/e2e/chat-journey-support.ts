@@ -67,10 +67,6 @@ import { toolNamesCalledIn } from "./model-request-support";
 
 export const CONVERSATION_ID = "conv_719795b9-7490-4476-b8f5-40463dafd29a";
 
-/**
- * The Slack actor's Organisation, ready for Portal chat. With `chatgpt`, its
- * owner signs in to ChatGPT and the subscription becomes its inference route.
- */
 export async function preparePortalChatJourney(
   options: Readonly<{
     chatgpt?: FakeChatGpt;
@@ -130,7 +126,6 @@ export async function preparePortalChatJourney(
   return { session, fixture };
 }
 
-/** The journey's Organisation answers on Pantry's own model route. */
 export async function choosePantryPlatform(): Promise<void> {
   const selection = await readOrganisationInferenceSelection({
     db: fixtureDatabase(),
@@ -237,7 +232,6 @@ function requestChat(
   );
 }
 
-/** An admin's agent command through the API, with its idempotency key. */
 export function dispatchCommand(
   session: IssuedControlSession,
   key: string,
@@ -259,7 +253,6 @@ export function dispatchCommand(
   );
 }
 
-/** The active Session Actor of the journey's Organisation. */
 export async function sessionOf(
   sessionId: Parameters<typeof resolveActiveSessionActor>[0]["sessionId"],
 ): Promise<DurableObjectStub<SessionDO>> {
@@ -274,7 +267,6 @@ export async function sessionOf(
   return resolved.value;
 }
 
-/** The active Case Actor of the journey's Organisation. */
 export async function caseOf(
   caseId: Parameters<typeof resolveActiveCaseActor>[0]["caseId"],
 ) {
@@ -289,7 +281,6 @@ export async function caseOf(
   return resolved.value;
 }
 
-/** The state of one turn's stream, or the code of a refused read. */
 export async function turnState(
   session: DurableObjectStub<SessionDO>,
   turnId: string,
@@ -302,7 +293,6 @@ export async function turnState(
   return inspected.value.kind === "missing" ? "missing" : inspected.value.state;
 }
 
-/** The lifecycle of each assignment of the Case, from its full read. */
 export async function assignmentStates(
   caseActor: Awaited<ReturnType<typeof caseOf>>,
 ): Promise<string[]> {
@@ -315,7 +305,6 @@ export async function assignmentStates(
   );
 }
 
-/** ChatGPT's answer to one turn, after the journey's next step for it. */
 export async function answerTurn(
   turns: (() => Promise<void>)[],
   _request: unknown,
@@ -327,10 +316,6 @@ export async function answerTurn(
   );
 }
 
-/**
- * A Portal chat with no turn yet, titled `title`, on the platform route of
- * `model`.
- */
 export function platformConversation(
   id: ConversationId,
   title: string,
@@ -346,7 +331,6 @@ export function platformConversation(
   };
 }
 
-/** A control request of one person: a read when `body` is null. */
 export function controlFetch(
   organisationId: OrganisationId,
   session: IssuedControlSession,
@@ -368,7 +352,6 @@ export function controlFetch(
   );
 }
 
-/** A control request of one person with its own method, from the Portal. */
 export function control(
   organisationId: OrganisationId,
   session: IssuedControlSession,
@@ -391,7 +374,6 @@ export function control(
   );
 }
 
-/** The Case Actor of one person's Portal chat. */
 export async function conversationCase(
   person: Pick<Member, "organisationId" | "userId">,
   conversationId: ConversationId,
@@ -413,7 +395,6 @@ export async function conversationCase(
   return actor.value;
 }
 
-/** A new chat of one person whose message holds `word`. */
 export async function startChat(
   fixture: MemoryFixture,
   person: Member,
@@ -432,17 +413,15 @@ export async function startChat(
   return conversationId;
 }
 
-/**
- * One message of an operator to the chat agent, with no prompt. An operator
- * runs a private chat with the Register page on the screen.
- */
 export async function chatAtRegister(
   fixture: MemoryFixture,
   person: Member,
   word: string,
+  conversation?: ConversationId,
 ): Promise<ConversationId> {
-  const conversationId = newConversationId();
-  await createConversation(person, conversationId, fixture.route);
+  const conversationId = conversation ?? newConversationId();
+  if (conversation === undefined)
+    await createConversation(person, conversationId, fixture.route);
   await ask(
     person,
     fixture.paths.chat,
@@ -456,7 +435,6 @@ export async function chatAtRegister(
   return conversationId;
 }
 
-/** One chat message that needs no prompt. A pause fails the poll. */
 export async function chatDirect(
   fixture: MemoryFixture,
   person: Member,
@@ -467,7 +445,6 @@ export async function chatDirect(
   return conversationId;
 }
 
-/** Waits until the chat's work is ready again. */
 export function finished(
   person: Member,
   conversationId: ConversationId,
@@ -477,7 +454,6 @@ export function finished(
     .toBe("ready");
 }
 
-/** A configuration draft card of a chat, as the chat read lists it. */
 export type DraftView = Readonly<{
   draftId: string;
   summary: string;
@@ -485,7 +461,6 @@ export type DraftView = Readonly<{
   state: string;
 }>;
 
-/** The configuration draft cards of a chat, in the order of their staging. */
 async function chatDrafts(
   fixture: MemoryFixture,
   person: Member,
@@ -501,7 +476,6 @@ async function chatDrafts(
   );
 }
 
-/** The one configuration draft that a chat lists. */
 export async function onlyDraft(
   fixture: MemoryFixture,
   person: Member,
@@ -514,7 +488,6 @@ export async function onlyDraft(
   return draft;
 }
 
-/** One person's confirm or cancel of a configuration draft card. */
 export function draftAction(
   fixture: MemoryFixture,
   person: Member,
@@ -531,7 +504,6 @@ export function draftAction(
   );
 }
 
-/** The user messages that a chat read's timeline shows with a screen. */
 export function userScreenParts(
   read: Readonly<{ conversation: Record<string, unknown> }>,
 ): readonly unknown[] {
@@ -547,7 +519,6 @@ export function userScreenParts(
   );
 }
 
-/** The word of the chat message: each chat holds one. */
 export function messageWord(
   body: Record<string, unknown>,
   words: readonly string[],
@@ -563,7 +534,6 @@ export function messageWord(
   throw new Error("The model request has no scripted message");
 }
 
-/** The newest user message of the newest model request. */
 export function latestUserInput(requests: readonly string[]): string {
   const latest = requests.at(-1);
   if (latest === undefined) throw new Error("The model received no request");
@@ -578,7 +548,6 @@ export function latestUserInput(requests: readonly string[]): string {
   throw new Error("The model request has no user message");
 }
 
-/** The name of the tool that the newest assistant message called. */
 export function lastToolCallName(messages: readonly unknown[]): string | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
@@ -588,7 +557,6 @@ export function lastToolCallName(messages: readonly unknown[]): string | null {
   return null;
 }
 
-/** How many tool results one model request already carries. */
 export function modelToolResults(raw: unknown): number {
   return isRecord(raw) && Array.isArray(raw.messages)
     ? raw.messages.filter(
@@ -597,7 +565,6 @@ export function modelToolResults(raw: unknown): number {
     : 0;
 }
 
-/** The newest tool result of a model request, or "" when it has none. */
 export function toolOutput(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const last = messages.filter(
@@ -607,10 +574,6 @@ export function toolOutput(body: Record<string, unknown>): string {
   return isRecord(message) ? JSON.stringify(message.content) : "";
 }
 
-/**
- * The first page command that waits for the given browser of the person who
- * started the chat. It waits up to 30 seconds for the agent's turn.
- */
 export async function pendingPageCommand(
   author: Member,
   chatPath: string,
@@ -658,7 +621,6 @@ async function readPageCommand(
   return null;
 }
 
-/** How many page commands of the person's Organisation reached a browser. */
 export async function pageCommandCount(
   person: Pick<Member, "organisationId">,
 ): Promise<number> {

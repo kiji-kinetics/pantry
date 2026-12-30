@@ -7,7 +7,6 @@ import type {
   CommerceReadWatermark,
 } from "@kiji-kinetics/commerce-contracts";
 
-/** Why the source of the commerce graph (the engine) failed. */
 export type CommerceGraphSourceError = Readonly<{
   code:
     | "source_unavailable"
@@ -17,7 +16,6 @@ export type CommerceGraphSourceError = Readonly<{
   message: string;
 }>;
 
-/** Why a read of the commerce graph failed. */
 export type CommerceGraphReaderError =
   | CommerceEntityPlaneError
   | CommerceGraphSourceError
@@ -49,10 +47,6 @@ export type CommerceGraphReaderError =
       capability: CommerceQueryPlanErrorCapability;
     }>;
 
-/**
- * Why a governed commerce read failed. A tool of another area, for example a
- * Kitchen tool, reads it to ask a person for the read grant that is missing.
- */
 export type CommerceContextAssemblyError =
   | CommerceGraphReaderError
   | Readonly<{
@@ -60,20 +54,11 @@ export type CommerceContextAssemblyError =
         | "commerce_context_sensitivity_denied"
         | "commerce_context_authority_denied";
     }>
-  /**
-   * A grant covers this query's scope, but the request authority's sensitivity
-   * ceiling is below what the query needs. Distinct from having no grant at
-   * all: the caller may be able to ask again under stronger authority.
-   */
   | Readonly<{ code: "commerce_context_ceiling_denied" }>;
 
 export class CommerceReadRequestError extends ToolRequestError {
   constructor(
     readonly failure: CommerceContextAssemblyError,
-    /**
-     * The record type or types whose read grants would admit this read, when a
-     * permission request may ask for them.
-     */
     requestableRead:
       | RequestableEntityTypeRead
       | readonly RequestableEntityTypeRead[]

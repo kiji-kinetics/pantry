@@ -1,9 +1,3 @@
-// The history of a merchant in the snapshot that a command plans against:
-// the orders, payments, fulfillments and shipments grow with every sale, so a
-// command reads only the records that it names. The lists of the snapshot
-// still hold every record, read on the first walk of a list, so a planner that
-// walks a list stays correct; a planner that names one record asks
-// `commandHistory` and reads it by id.
 import type {
   CommerceFulfillmentV1,
   CommerceOrderV1,
@@ -23,7 +17,6 @@ import {
   type CommerceHistoryRecords,
 } from "../commerce-persistence.ts";
 
-/** The history records that a command names, by id or by their order. */
 export type CommandHistory = Readonly<{
   order: (id: string) => CommerceOrderV1 | undefined;
   payment: (id: string) => CommercePaymentV1 | undefined;
@@ -59,10 +52,6 @@ const KINDS: readonly CommerceHistoryKind[] = [
   "shipments",
 ];
 
-/**
- * The history records of a merchant, read from the database by id or by their
- * order. Each lookup reads only the rows that it names.
- */
 export function readHistory(
   database: CommerceDatabase,
   merchantId: string,
@@ -72,10 +61,6 @@ export function readHistory(
   );
 }
 
-/**
- * The resources of a command snapshot: the catalog as read, and the history
- * read from the database when a planner asks for it.
- */
 export function withCommandHistory(
   catalog: CatalogResources,
   database: CommerceDatabase,
@@ -93,7 +78,6 @@ export function withCommandHistory(
     loaded[kind] = records as (typeof loaded)[Kind];
     return records;
   };
-  // A list that a planner walked answers from memory.
   const history = historyFrom((kind, column, value) => {
     const known = loaded[kind];
     if (known === undefined)
@@ -132,10 +116,6 @@ function historyFrom(read: HistoryRead): CommandHistory {
   };
 }
 
-/**
- * The history records that a planner names. A command snapshot reads each by
- * id; any other snapshot looks in its lists.
- */
 export function commandHistory(resources: CommerceResourcesV1): CommandHistory {
   const attached = (resources as WithHistory)[HISTORY];
   if (attached !== undefined) return attached;

@@ -334,20 +334,13 @@ export const VITRINE_RUSH_PRESETS: readonly VitrineRushPresetSpec[] = [
   },
 ] as const;
 
-/**
- * The customer demand that a vitrine query reads: a rush preset with the
- * edits of a person. The caller owns it; this package keeps no demand.
- */
 export type VitrineDemand = Readonly<{
   preset: VitrineRushPresetId;
   autoScaleBatches: boolean;
-  /** The edits of the orders, by order id. */
   overrides: ReadonlyMap<string, VitrineOrderOverride>;
-  /** The orders that a person added to the preset. */
   added: readonly VitrineOrderTemplate[];
 }>;
 
-/** The demand of a rush preset with no edits. */
 export function presetVitrineDemand(
   preset: VitrineRushPresetId,
 ): VitrineDemand {
@@ -386,7 +379,6 @@ export function snapOrderMinutesToNearestWave(
   };
 }
 
-/** The shop capacity that a customer rush asks for. */
 export type RushCapacity = Readonly<{
   batchCount: number;
   workerCount: number;
@@ -453,10 +445,6 @@ export function recommendedCapacityForRushPreset(
   };
 }
 
-/**
- * The settings of a shift at the capacity of a customer rush; null if
- * `current` has that capacity. A recipe fixes its oven (`recipeOven`).
- */
 export function rushScaledSettings(
   current: Settings,
   rush: RushCapacity,

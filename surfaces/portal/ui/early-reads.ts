@@ -18,13 +18,6 @@ import {
 
 const ORGANISATION_ID_STORAGE_PREFIX = "pantry:organisation-id:";
 
-/**
- * Starts the reads of the page at `pathname` while the Portal's code loads.
- * The session read needs nothing. The other reads need the Organisation's
- * identifier, which an earlier visit to the same address left in this
- * browser. Each read is authorized by the server as usual; a read that the
- * signed-in person may not make fails there and serves nobody.
- */
 export function startPortalReads(pathname: string): void {
   startControlSessionRead();
   const route = readPortalRoute(pathname);
@@ -39,7 +32,6 @@ export function startPortalReads(pathname: string): void {
   startWorkspacePageReads(route.destination.page, organisationId);
 }
 
-/** Only identifiers are remembered. Every early response needs fresh server authorization. */
 function startOrganisationListReads(): void {
   try {
     for (const key of Object.keys(window.localStorage)) {
@@ -55,19 +47,11 @@ function startOrganisationListReads(): void {
   }
 }
 
-/**
- * Starts what the shell reads one time for an Organisation: its record, and
- * the Codex connection behind the usage figure.
- */
 export function startShellReads(organisationId: string): void {
   startControlRead(organisationRecordPath(organisationId));
   startControlRead(codexConnectionPath(organisationId));
 }
 
-/**
- * Starts the first reads of one page. The page takes them when it is on
- * screen, so its data does not wait for its code or for the shell.
- */
 export function startWorkspacePageReads(
   page: WorkspaceDetailPage,
   organisationId: string,
@@ -80,7 +64,6 @@ function workspacePageReads(
   page: WorkspaceDetailPage,
   organisationId: string,
 ): readonly string[] {
-  // Home shows the connected systems above its own content.
   const connectedSystems = [
     organisationRecordPath(organisationId),
     commerceSystemPath(organisationId),

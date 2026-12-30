@@ -26,7 +26,6 @@ export function equipmentAt(
 ): EquipmentAllocation {
   const time = Math.max(0, Math.min(cursor, run.end));
   const batches = new Set<string>();
-  // Only accepted events release reservations, including at a truncated shift end.
   for (const event of run.taskEvents) {
     if (event.time > time) break;
     switch (event.kind) {

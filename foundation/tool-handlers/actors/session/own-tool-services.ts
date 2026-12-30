@@ -28,10 +28,6 @@ import type {
   ToolTurnContext,
 } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 
-/**
- * The services of the tool families that the foundation owns: files, the
- * turn's own message, and the tools that a turn offers by its origin.
- */
 export type SessionOwnToolServices = Readonly<{
   files: FileToolServices;
   messages: MessageToolServices;
@@ -63,8 +59,6 @@ export function sessionOwnToolServices(
       ),
     },
     messages: {
-      // Both message tools are scoped to this turn's own message, so neither
-      // can reach a file or a link from another conversation.
       inspectMessageAttachment: createAttachmentInspectionTool({
         attachments: session.attachments,
         readPreparation: readPreparedInspection.bind(

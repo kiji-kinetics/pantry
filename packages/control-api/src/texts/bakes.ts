@@ -1,16 +1,6 @@
 import { defineServerTexts } from "@kiji-kinetics/std/language";
 
-/**
- * The sentences that Kitchen words for the Bakes page and the bakes of Today:
- * the refusals of a bake command, why a bake run did not start, and the hold
- * of a run. The server sends the English sentence (`BAKE_TEXTS.text`), and the
- * page shows the sentence of its person's language (`BAKE_TEXTS.in`). A value
- * is data (a product, a device, a task key), except the state of a device
- * that is not ready, and a refusal of Commerce inside a hand bake's refusal.
- * The words follow the Japanese of the Bakes catalogues.
- */
 export const BAKE_TEXTS = defineServerTexts({
-  // Who may act.
   "A viewer reads the bakes and cannot record, decide or change one. Ask an operator or an admin.":
     "閲覧者は焼成を見ることができますが、記録、判断、変更はできません。オペレーターか管理者に依頼してください。",
   "Only an operator, an admin or the owner may decide a bake.":
@@ -26,7 +16,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "Bakes are not available now. Try again.":
     "今は焼成の情報を利用できません。もう一度お試しください。",
 
-  // A bake proposal.
   "This bake proposal does not exist.": "この焼成の提案は存在しません。",
   "This proposal waits for the product's active proposal to end.":
     "この提案は、商品の進行中の提案が終わるのを待っています。",
@@ -41,7 +30,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "The recipe workflow {workflowId} has no applied revision. Apply it in Kitchen first.":
     "レシピのワークフロー {workflowId} には適用済みの版がありません。先にキッチンで適用してください。",
 
-  // Why a bake run did not start.
   "The oven holds {shelves} mould groups, and this proposal has {groups}.":
     "オーブンに入るのは{shelves}グループまでですが、この提案は{groups}グループです。",
   "The run needs two active cobots with the {capability} capability at {location}, and {count} are enrolled. Confirm them on the Devices page.":
@@ -61,7 +49,6 @@ export const BAKE_TEXTS = defineServerTexts({
     "ゲートウェイから{device}の時刻が届きませんでした。コントローラーの電源が入っているか確認してから、もう一度実行を開始してください。",
   "The run does not start: {code}.": "実行を開始できません: {code}。",
 
-  // The state of a device that is not ready, a value of the sentence above.
   "busy with another task": "別のタスクを実行中",
   "not applicable": "キッチンのタスクの対象外",
   pending: "確定待ち",
@@ -72,7 +59,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "connection lost": "接続切れ",
   "result unknown": "結果不明",
 
-  // A pause, a resume, a stop or a settle of a run.
   "This proposal's bake run has not started.":
     "この提案の焼成の実行は、まだ開始されていません。",
   "This bake run has not started.":
@@ -95,7 +81,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "The gateway did not take the task. Settle the run again when it is back.":
     "ゲートウェイがタスクを受け取りませんでした。ゲートウェイが戻ったら、もう一度保留に対応してください。",
 
-  // The check of a run's pieces.
   "A shadow run changes no stock. Count the pieces on the Products page.":
     "シャドー実行では在庫は変わりません。商品ページで個数を数えてください。",
   "The bake run has not completed. Check the pieces after the unload.":
@@ -103,7 +88,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "Give the good pieces, from 0 to {max}.":
     "良品の個数を0〜{max}で入力してください。",
 
-  // A bake by hand.
   "Give a whole number of planned pieces from 1 to {max}, and of good pieces from 0.":
     "予定の個数は1〜{max}、良品の個数は0以上の整数で入力してください。",
   "This product has no stock level. An admin sets one on the Bakes page.":
@@ -133,15 +117,11 @@ export const BAKE_TEXTS = defineServerTexts({
     "{message}焼成は記録されませんでした。",
   "{message} The bake keeps its count of {pieces}.":
     "{message}焼成の良品の数は{pieces}個のままです。",
-  // The same refusal of Commerce, written out: a screen tries the template
-  // with more fixed text first, and "…stock change of {product}." would take
-  // the whole text as the product.
   "Commerce refused the stock change of {product}. The bake was not recorded.":
     "販売システムが{product}の在庫の変更を拒否しました。焼成は記録されませんでした。",
   "Commerce refused the stock change of {product} ({code}). The bake was not recorded.":
     "販売システムが{product}の在庫の変更を拒否しました（{code}）。焼成は記録されませんでした。",
 
-  // A change of the counter stock.
   "Commerce did not answer, so Pantry does not know yet if the stock changed. Try again: it counts one time.":
     "販売システムから応答がないため、在庫が変わったかどうか、Pantry ではまだ分かりません。もう一度お試しください。1回だけ数えます。",
   "The shop has no commerce connection for its stock.":
@@ -162,7 +142,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "The counter stock changed since you looked. Nothing was discarded. Look again.":
     "確認した後に店頭在庫が変わりました。何も廃棄していません。もう一度確認してください。",
 
-  // The close of the shop day and its cash count (Plan 110 phase 2).
   "The cash of the day changed since you looked. Nothing was closed. Count again.":
     "確認した後に、今日の現金が変わりました。締めていません。もう一度数えてください。",
   "The day opens with the float that the last close left. Nothing was closed.":
@@ -177,7 +156,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "Commerce did not answer, so Pantry does not know yet if the day closed. Try again: it closes one time.":
     "販売システムから応答がないため、1日を締めたかどうか、Pantry ではまだ分かりません。もう一度お試しください。締めるのは1回だけです。",
 
-  // A stock level, the authority of a kitchen and the bake plan.
   "One tray or mould group cannot hold more pieces than the level.":
     "1トレイまたは1グループの個数を、目安より多くすることはできません。",
   "The limit is the most pieces in one day, so it cannot be below the level.":
@@ -205,7 +183,6 @@ export const BAKE_TEXTS = defineServerTexts({
   "The first date is not on that weekday.": "開始日がその曜日ではありません。",
   "A price step raises the price.": "価格の提案では、価格を上げてください。",
 
-  // The hold of a run, which a person settles.
   "{source} sent {type} that the run refused ({reason}). Check the device before the run goes on.":
     "{source} から届いた {type} を、実行が拒否しました（{reason}）。実行を続ける前に、デバイスを確認してください。",
   "{step} on {source} did not finish ({reason}). The mould group is at: {place}. A person checks the machine.":

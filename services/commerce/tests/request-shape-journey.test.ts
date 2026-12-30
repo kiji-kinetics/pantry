@@ -1,16 +1,3 @@
-// Plan 80 step 1, one request shape: a write body carries only the
-// command's own fields. The path names the merchant and the plugin, the
-// Idempotency-Key header names the attempt, and the server's clock gives the
-// time. Staff shorten the return window an hour after the shop opens; the
-// receipt carries the server's time, and the receipt and its delivery name
-// only the merchant. A retry with the same key and the same
-// fields in another order answers the first receipt, and the same key with
-// another window is refused. A body that names a field the server gives or
-// a path field, or a write with no key, is refused before any change. A
-// merchant id that holds a path is refused. A second merchant may use the
-// same key. Set REQUEST_SHAPE_ARTIFACT_DIR to
-// keep the run's evidence; the file repeats byte for byte for the same
-// commit.
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
@@ -61,7 +48,6 @@ async function requestShape(): Promise<void> {
       );
     const before = await returnsPlugin(admin, merchantId);
 
-    // 1. An hour after opening, staff shorten the window to 7 days.
     clock = AN_HOUR_LATER;
     const applied = await answer(
       send(
@@ -83,10 +69,8 @@ async function requestShape(): Promise<void> {
       },
     });
 
-    // The receipt and its delivery name the merchant only.
     const receipt =
       applied.outcome === "rejected" ? undefined : applied.receipt;
-    // The feed as an operator's system reads it, before any client parses it.
     const feed = (await (
       await backend.fetch(
         `${BASE_URL}/v1/admin/merchants/${merchantId}/events?limit=300`,
@@ -115,8 +99,6 @@ async function requestShape(): Promise<void> {
       ownerFields: [],
     });
 
-    // 2. The same attempt again, its fields in another order, a minute
-    // later: the first receipt, and no second change.
     clock = "2026-08-14T11:01:00.000Z";
     const replayed = await answer(
       send(
@@ -130,7 +112,6 @@ async function requestShape(): Promise<void> {
     );
     expect(replayed).toEqual({ ...applied, outcome: "replayed" });
 
-    // 3. The same key with another window is refused.
     const conflict = await answer(
       send(
         merchantId,
@@ -146,7 +127,6 @@ async function requestShape(): Promise<void> {
       error: { code: "idempotency_conflict" },
     });
 
-    // 4. What the path, the key or the server gives cannot come in the body.
     const body = {
       expectedRevision: before.revision + 1,
       settings: { returnWindowDays: 14 },
@@ -187,7 +167,6 @@ async function requestShape(): Promise<void> {
       settings: { returnWindowDays: 7 },
     });
 
-    // 5. A merchant id cannot hold a path under another merchant's id.
     const pathId = await admin.provisionMerchant({
       schemaVersion: "commerce.provision-merchant.v2",
       externalReference: "organisation_second_shop",
@@ -196,7 +175,6 @@ async function requestShape(): Promise<void> {
     });
     expect(pathId.ok).toBe(false);
 
-    // 6. Another merchant may use the same key: its own first change.
     await required(
       admin.provisionMerchant({
         schemaVersion: "commerce.provision-merchant.v2",

@@ -1,5 +1,3 @@
-// The options that the Access page offers for a grant's subject and resource.
-
 import {
   subjectSources,
   subjectSourcesSql,
@@ -23,7 +21,6 @@ export type IntegrationOptionRow = Readonly<{
   lifecycle: unknown;
 }>;
 
-/** One page of subject options that match the query, and one row more. */
 export async function readSubjectOptionRows(
   db: Database,
   input: Readonly<{
@@ -48,7 +45,6 @@ export async function readSubjectOptionRows(
   return rows.results ?? [];
 }
 
-/** One page of integration accounts that match the query, and one row more. */
 export async function readIntegrationOptionRows(
   db: Database,
   input: Readonly<{

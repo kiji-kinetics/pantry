@@ -1,6 +1,3 @@
-// Shared local-clock, location-matching and order-line helpers used by
-// location-scoped window reads (`sell-out-report.ts` and
-// `sku-demand-timeline.ts`).
 import type { CommerceDatabase } from "../database.ts";
 
 const HALF_HOUR_MS = 30 * 60_000;
@@ -20,15 +17,8 @@ export type LocalClock = Readonly<{
   halfHour: number;
 }>;
 
-// One check of a time zone name for the engine and for Pantry.
 export { isKnownTimeZone } from "@kiji-kinetics/contract-schema/shop-hours";
 
-/**
- * The local date, weekday, minute of day and half hour of an instant in one
- * time zone. The offset is cached per UTC half hour so DST shifts (including
- * half-hour DST zones) stay exact while calling `Intl` only a few hundred
- * times across weeks of orders.
- */
 export function localClockReader(
   timeZone: string,
 ): (instant: number) => LocalClock {
@@ -71,12 +61,6 @@ export function localClockReader(
   };
 }
 
-/**
- * The locations of each order's fulfillments that changed since `since`. A
- * fulfillment starts with its order, so an order placed since then has its
- * fulfillments here. The fulfillment table has no index by order, so the read
- * takes the merchant's rows once.
- */
 export function fulfillmentLocations(
   database: CommerceDatabase,
   merchantId: string,
@@ -101,11 +85,6 @@ export function fulfillmentLocations(
   return locations;
 }
 
-/**
- * A Register sale names its location. Another order, such as a QR pickup
- * order, belongs to the location of its fulfillment, or to the only location
- * of the merchant.
- */
 export function orderBelongsToLocation(
   row: LocationOrderRow,
   locationId: string,
@@ -117,7 +96,6 @@ export function orderBelongsToLocation(
     : onlyLocation || (fulfilledAt.get(row.orderId)?.has(locationId) ?? false);
 }
 
-/** The variant and the whole pieces of each line of an order snapshot. */
 export function orderLines(
   json: string,
 ): readonly Readonly<{ variantId: string; pieces: number }>[] {

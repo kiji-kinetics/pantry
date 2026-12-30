@@ -1,11 +1,3 @@
-// Plan 90 Phase 6: an owner cancels counter sales before pickup from the
-// Portal, with the id and the revision that the Register holds. A paid cash
-// sale gets its cash back one time, leaves the barista's queue and gives its
-// cookie back, only after the owner's approval; a person without the right
-// changes nothing. A sale that the Register refunded first stays in the
-// queue until its cancellation closes it with no second refund. A sale that
-// was handed over is refused in words. The artifact is
-// `output/plan-90/counter-sale-cancel.json`.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { advanceOrderQueueEntry } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
@@ -58,7 +50,6 @@ it(
     expect(await freeStock()).not.toEqual(shelf);
     expect(await queued(order.id)).toBe("preparing");
 
-    // 1. A person without the right cannot send the cancellation.
     await setOwnerRole("operator");
     const operator = await propose(shop.session, order, "operator");
     await setOwnerRole("owner");
@@ -67,8 +58,6 @@ it(
       body: { ok: false, error: "organisation_role_insufficient" },
     });
 
-    // 2. The owner sends it, as the Register and the order page do. The card
-    //    names the cash that goes back. Nothing changes before the approval.
     const proposed = await propose(shop.session, order, "owner");
     expect(proposed.status, await proposed.clone().text()).toBe(200);
     const nonce = actionNonce(await proposed.json());
@@ -92,7 +81,6 @@ it(
       "counter-cancel-early",
     );
     expect(early.status).toBe(409);
-    // An operator's approval is refused too.
     await setOwnerRole("operator");
     const operatorApproval = await approveCommerceAction({
       organisationId: ORGANISATION_ID,
@@ -110,7 +98,6 @@ it(
       queue: "preparing",
     });
 
-    // 3. The owner approves and runs it.
     const result = await approveAndExecuteAsOwner(
       shop.session,
       nonce,
@@ -131,12 +118,10 @@ it(
       pickup: "cancelled",
       payment: "refunded",
       refundedMinor: sale.quote?.amount.amountMinor,
-      // One refund, of the cash tender: no payment provider made it.
       refunds: [expect.stringMatching(/^manual_/u)],
       queue: null,
     });
     expect(await freeStock()).toEqual(shelf);
-    // A second run answers the same receipt and refunds nothing more.
     const replayed = await postControl(
       shop.session,
       `/${nonce}/execute`,
@@ -164,8 +149,6 @@ it(
     const shop = await openCounter();
     const shelf = await freeStock();
 
-    // 1. The Register refunds a paid sale in full. Its pickup stays in the
-    //    barista's queue, and it cannot be handed over.
     const sale = await sellForCash(
       shop.session,
       ORGANISATION_ID,
@@ -202,7 +185,6 @@ it(
     ).toMatchObject({ ok: false });
     expect(await queued(order.id)).toBe("ready");
 
-    // 2. The owner cancels it. The card says that no money goes back.
     const ready = await readOrder(order.id);
     const proposed = await propose(shop.session, ready, "refunded");
     expect(proposed.status, await proposed.clone().text()).toBe(200);
@@ -236,15 +218,12 @@ it(
       order: "cancelled",
       pickup: "cancelled",
       payment: "refunded",
-      // The one refund that the Register made: no second refund.
       refundedMinor: sale.quote?.amount.amountMinor,
       refunds: stuck.refunds,
       queue: null,
     });
     expect(await freeStock()).toEqual(shelf);
 
-    // 3. A sale that staff handed over is refused in words, and keeps its
-    //    money.
     const collected = saleOrder(
       await sellForCash(shop.session, ORGANISATION_ID, shop.locationId, [
         "item_cookie",
@@ -272,7 +251,6 @@ it(
       status: 409,
       refusal: { ok: false, error: "commerce_action_order_handed_over" },
     });
-    // The closed sale is refused in words too.
     const again = await propose(
       shop.session,
       await readOrder(order.id),
@@ -299,7 +277,6 @@ it(
   },
 );
 
-/** The café of the Orders journeys, with a counter that takes cash. */
 async function openCounter(): Promise<
   Readonly<{ session: IssuedControlSession; locationId: string }>
 > {
@@ -351,7 +328,6 @@ async function readOrder(orderId: string): Promise<OrderRef> {
   return { id: record.order.id, revision: record.order.revision };
 }
 
-/** The cancellation as the Register and the order page send it. */
 function propose(
   session: IssuedControlSession,
   order: OrderRef,
@@ -374,7 +350,6 @@ function propose(
   );
 }
 
-/** What the approval card of an action shows. */
 async function cancellationCard(session: IssuedControlSession, nonce: string) {
   const card = parseCommerceActionRecordResponse(
     await (
@@ -388,7 +363,6 @@ async function cancellationCard(session: IssuedControlSession, nonce: string) {
   return { amount: card.amount, details: card.details };
 }
 
-/** The Register's refund of a whole sale, as its counter sale view sends it. */
 async function registerRefund(
   session: IssuedControlSession,
   sale: CounterSale,
@@ -402,7 +376,6 @@ async function registerRefund(
   );
 }
 
-/** What staff and the books see of one sale. */
 async function saleState(orderId: string) {
   const { order, payments, fulfillments, refundAttempts } = await required(
     providerClient().readOrderRecord(MERCHANT, orderId),
@@ -426,7 +399,6 @@ async function saleState(orderId: string) {
   };
 }
 
-/** The stage of the sale in the barista's queue, or null when it left. */
 async function queued(orderId: string): Promise<string | null> {
   const queue = await required(providerClient().readPickupQueue(MERCHANT));
   return (
@@ -434,7 +406,6 @@ async function queued(orderId: string): Promise<string | null> {
   );
 }
 
-/** The free stock of each counted item of the shop. */
 async function freeStock(): Promise<Record<string, number>> {
   const snapshot = await required(providerClient().readSnapshot(MERCHANT));
   const free: Record<string, number> = {};

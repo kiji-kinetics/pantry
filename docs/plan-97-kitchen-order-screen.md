@@ -18,7 +18,7 @@ The same day: a ready order on the page is a ticket with its items, and a late
 ticket has a pastel edge and label in place of the fill of rule 7.
 
 Owner: Café (spec CAFE-01, "Menus, boards and the order queue").
-Follows: [Plan 40B](history/plan-40B-collaborative-menu-editor.md) phase 3 (the
+Follows: Plan 40B phase 3 (the
 order queue and the pickup board) and
 [Plan 90](plan-90-cafe-pos-checkout.md) (the Register).
 Mock: [Kitchen Order Screen](https://claude.ai/artifact/2dZ299vHXDxGsoJXKtXd67),

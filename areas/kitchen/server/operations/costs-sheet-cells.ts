@@ -18,24 +18,12 @@ import {
 } from "@kiji-kinetics/costs-sheet-crdt";
 import type { Words } from "@kiji-kinetics/operations/operation";
 
-/**
- * The name of a cell of the Costs & margins draft, as a person reads it on the
- * page (KIT-04). A card shows this name. The key of the cell is for the agent
- * and for the sheet, and a person does not know it.
- *
- * The label holds words of Pantry only. The name of a product, an item or a
- * recipe is text of a person: it is the subject, which a card shows with the
- * value and never in a label (a card in a Slack thread shows its labels).
- */
-
-/** The names of the records that a cell belongs to, from the shop of now. */
 export type SheetRecordNames = Readonly<{
   product: (productId: string) => string;
   item: (inventoryItemId: string) => string;
   recipe: (recipeId: string) => string;
 }>;
 
-/** `subject`: the record of the cell by its name. Null: a cell of the shop. */
 export type SheetCellName = Readonly<{ label: Words; subject: string | null }>;
 
 const SHOP_CELLS: Readonly<Record<string, Words>> = {
@@ -96,7 +84,6 @@ const DAYS: readonly Words[] = [
   { en: "Sunday", ja: "日曜" },
 ];
 
-/** What a cell of a product holds. */
 const PRODUCT_CELLS: Readonly<Record<string, Words>> = {
   daily: { en: "Daily units", ja: "1日の個数" },
   spoil: { en: "Spoilage percent", ja: "廃棄率" },
@@ -106,7 +93,6 @@ const PRODUCT_CELLS: Readonly<Record<string, Words>> = {
   sensitivity: { en: "Price sensitivity", ja: "値上げで売上が落ちる度合い" },
 };
 
-/** What a cell of a stock item or of a lot holds. */
 const SUPPLY_CELLS: Readonly<Record<string, Words>> = {
   packQuantity: { en: "Pack quantity", ja: "1パックの量" },
   packUnit: { en: "Pack unit", ja: "パックの単位" },
@@ -118,12 +104,10 @@ const SUPPLY_CELLS: Readonly<Record<string, Words>> = {
   invoiceTotalMajor: { en: "Invoice total", ja: "請求額" },
 };
 
-/** A key that the sheet does not name stays as it is. */
 function unnamed(cellKey: string): SheetCellName {
   return { label: { en: cellKey, ja: cellKey }, subject: null };
 }
 
-/** The name of one cell. */
 export function sheetCellName(
   cellKey: string,
   names: SheetRecordNames,
@@ -173,6 +157,5 @@ export function sheetCellName(
   }
   const what = SUPPLY_CELLS[field];
   if (what === undefined) return unnamed(cellKey);
-  // A lot has no name of its own on the page: the card names it by its id.
   return { label: what, subject: kind === "supply" ? names.item(id) : id };
 }

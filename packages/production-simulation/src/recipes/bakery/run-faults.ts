@@ -7,12 +7,6 @@ import {
 } from "./workcell-instances.ts";
 import { hasExactKeys } from "@kiji-kinetics/std";
 
-// Assumptions compared against a pinned baseline. An outage postpones new
-// dispatches that need its resource; running work continues. An injected
-// failure ends a staging, human transfer or clearance task early. An assumed recovery models
-// inspection and a reset to the source state: after its duration it releases
-// the failed task's baker and cell, while the failed tray and work that depends
-// on it stay blocked. Native failures come only from recordings.
 export type OutageResource = `human-${number}` | WorkcellResourceId;
 export type HandlingTaskId =
   `batch:${string}:handoff:${number}-${"stage" | "clear" | "transfer"}`;
@@ -43,7 +37,6 @@ export const NO_FAULTS: RunFaults = Object.freeze({
 const MAX_FAILURE_AFTER_SECONDS = 600;
 const MAX_RECOVERY_SECONDS = 3600;
 
-// The workcell resources an outage may name. The tray is the material itself.
 export const OUTAGE_WORKCELL_RESOURCES: readonly WorkcellResourceId[] =
   RESOURCE_INSTANCES.filter(isFixedResource).map(instanceId);
 
@@ -61,18 +54,12 @@ export function hasFaults(faults: RunFaults): boolean {
   );
 }
 
-/**
- * A baker's handling of one cold tray: staging before its robot chain and
- * clearance after it. The schedule times these steps, and each production
- * fingerprint records the same values.
- */
 export const COLD_TRAY_HANDLING = Object.freeze({
   stagingSeconds: 30,
   clearanceSeconds: 15,
   material: "cold-proxy",
 } as const);
 
-/** A baker's time to stage a cold tray, or to clear it after its chain. */
 export function coldTrayHandlingSeconds(phase: "stage" | "clear"): number {
   return phase === "stage"
     ? COLD_TRAY_HANDLING.stagingSeconds
@@ -87,7 +74,6 @@ export function handlingTaskId(
   return `batch:${batchId}:handoff:${tray}-${phase}`;
 }
 
-// Returns the reason a fault set does not fit its run, or null.
 export function faultProblem(
   faults: RunFaults,
   scope: FaultScope,
@@ -182,7 +168,6 @@ export function parseRunFaults(value: unknown): RunFaults {
   return Object.freeze({ outage, failure, recovery });
 }
 
-// The outage that postpones work needing any of these resources at this time.
 export function resourceOutage(
   faults: RunFaults,
   resources: readonly OutageResource[],
@@ -197,7 +182,6 @@ export function resourceOutage(
     : null;
 }
 
-// The baker an outage keeps from new work at this time.
 export function absentBaker(
   faults: RunFaults,
   time: number,

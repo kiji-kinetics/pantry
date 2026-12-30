@@ -1,22 +1,12 @@
-// One playback kernel for the recipe models (Refactor 18, step 16, F26). A
-// model gives the sample of each step; the kernel advances the steps and keeps
-// the end. Each model reads its phase from a stage table. Before this step each model derived its phase from the time at each
-// call and did not keep its outcome, so a caller that stepped an ended run
-// again got samples past the end, and a failed run could then read
-// "completed".
-
-/** The steps of one recipe run. A run that reached an outcome stays there. */
 export class RecipePlayback<Sample extends Readonly<{ outcome: unknown }>> {
   private step = 0;
   private end: Sample | null = null;
   private readonly sampleAt: (step: number) => Sample;
 
-  /** `sampleAt` gives the sample of a step number, from 1. */
   constructor(sampleAt: (step: number) => Sample) {
     this.sampleAt = sampleAt;
   }
 
-  /** Up to `steps` samples; one sample, the end, once the run has ended. */
   stepBatch(steps: number): readonly Sample[] {
     if (this.end !== null) return [this.end];
     const out: Sample[] = [];
@@ -33,32 +23,21 @@ export class RecipePlayback<Sample extends Readonly<{ outcome: unknown }>> {
   }
 }
 
-/** One stage of a recipe model: its id, its start and its length. */
 type RecipeStage<Id extends string> = Readonly<{
   id: Id;
   startS: number;
   seconds: number;
 }>;
 
-/**
- * The stages of one recipe, in order (Refactor 18, step 16B). The model
- * finds the stage of a time in it, and the scenario compiler of the recipe,
- * when it has one, reads the length of each stage from it.
- */
 type RecipeStages<Phase extends string> = Readonly<{
   stages: readonly [RecipeStage<Phase>, ...RecipeStage<Phase>[]];
-  /** The length of each stage. */
   seconds: Readonly<Record<Phase, number>>;
-  /** The end of the last stage. */
   endS: number;
 }>;
 
-// A start is summed on a microsecond grid, so that it is the number that a
-// model wrote by hand: 2.4 + 16 is 18.4 here, not 18.399999999999999.
 const onMicrosecondGrid = (seconds: number) =>
   Math.round(seconds * 1_000_000) / 1_000_000;
 
-/** A stage table from the id and the length of each stage, in order. */
 export function recipeStages<const Phase extends string>(
   lengths: readonly [readonly [Phase, number], ...(readonly [Phase, number])[]],
 ): RecipeStages<Phase> {
@@ -79,20 +58,14 @@ export function recipeStages<const Phase extends string>(
   };
 }
 
-/** The stage of a time, with the seconds since its start. */
 type StageAt<Phase extends string> = Readonly<{
   id: Phase;
   startS: number;
   seconds: number;
   elapsedS: number;
-  /** `elapsedS / seconds`: past 1 after the end of the last stage. */
   progress: number;
 }>;
 
-/**
- * The last stage that starts at or before `t`. After the end of the table
- * it is the last stage, so the model decides what the end shows.
- */
 export function stageAt<Phase extends string>(
   table: RecipeStages<Phase>,
   t: number,
@@ -103,7 +76,6 @@ export function stageAt<Phase extends string>(
   return { ...at, elapsedS, progress: elapsedS / at.seconds };
 }
 
-/** The start and the end of the stages from `first` to `last`. */
 export function stageSpan<Phase extends string>(
   table: RecipeStages<Phase>,
   first: Phase,
@@ -145,10 +117,6 @@ type Vec3 = readonly [number, number, number];
 type StandardHobModel =
   "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 
-/**
- * Calibrated Z-up `[dx, dy, topZ]` offset of the pan resting center on each
- * loaded hob GLB relative to the hob root `[hx, hy, 0]`.
- */
 export function hobSurfaceOffsetZUp(hob: StandardHobModel): Vec3 {
   switch (hob) {
     case "maruzen":
@@ -162,18 +130,12 @@ export function hobSurfaceOffsetZUp(hob: StandardHobModel): Vec3 {
   }
 }
 
-/** Smoothly moves from `a` to `b` with a sinusoidal vertical lift `liftZ`. */
 export function arcVec3(a: Vec3, b: Vec3, u: number, liftZ: number): Vec3 {
   const s = smoothstep(u);
   const p = lerpVec3(a, b, s);
   return [p[0], p[1], p[2] + Math.sin(s * Math.PI) * liftZ];
 }
 
-/**
- * Transforms a local vessel point `[lx, ly, lz]` (Z-up) for a vessel whose
- * Three.js visual rotates by `rotation.z = -tiltRad` (so positive `tiltRad`
- * tips `+X` downward into `-Z_zup`). Pass `-tiltRad` when `rotation.z = +tiltRad`.
- */
 export function tiltPointZUp(
   origin: Vec3,
   tiltRad: number,
@@ -189,7 +151,6 @@ export function tiltPointZUp(
   ];
 }
 
-/** Solves vessel origin Z-up so its tilted spout lip sits exactly at `lipWorld`. */
 export function vesselOriginFromLip(
   lipWorld: Vec3,
   tiltRad: number,
@@ -205,7 +166,6 @@ export function vesselOriginFromLip(
   ];
 }
 
-/** Shifts a fingertip surface contact point back along gripper `+X` to pad-center TCP. */
 export function tipBackedTcp(
   surfaceZUp: Vec3,
   yaw: number,
@@ -220,7 +180,6 @@ export function tipBackedTcp(
   ];
 }
 
-/** Formats a rounded 6-DOF FR10 cobot pose sample shared across recipe simulations. */
 export function cobotSample<H extends string>(
   toolZUp: Vec3,
   wristYawRad: number,

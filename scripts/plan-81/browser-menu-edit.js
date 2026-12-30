@@ -1,21 +1,4 @@
 async (page) => {
-  // The agent edits the shared menu in a browser, against a local Worker with
-  // its own D1 (Plan 81 slice 4).
-  //
-  // The owner opens the Menu Designer page with the chat beside it and asks the chat
-  // to add a section. This is a private chat, so the edit first asks the
-  // owner (Plan 27C): the menu stays as it is, and the chat opens the
-  // permission prompt in place. The owner allows it there and asks again. A
-  // second page of the owner holds the Menu items sheet open: the section
-  // appears there live, through the room that people edit, with no reload.
-  // The chat page then opens its own sheet and shows the section too. Nothing
-  // goes live: the journey never publishes.
-  //
-  // The Menu items sheet is a modal SideDrawer that covers the chat, so the
-  // chat page talks to the agent while its own sheet is closed.
-  //
-  // Setup: POST /test/setup-menu. The model provider is simulated; it only
-  // answers with the next tool call of a fixed script.
   const WORKER = "http://127.0.0.1:8881";
   const PORTAL = "http://127.0.0.1:3181";
   const MENU = "Add a Coffee section to the menu.";
@@ -39,7 +22,6 @@ async (page) => {
     const cookies = await page.context().cookies(WORKER);
     return cookies.find((cookie) => cookie.name === "pantry_csrf")?.value;
   }
-  // The Access page's change: the Access revision and the capability's.
   async function enableCapability(capabilityId) {
     const base = `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/access-control`;
     const view = (await (await page.request.get(base)).json()).accessControl;
@@ -76,8 +58,6 @@ async (page) => {
   function sectionCount(count, target = page) {
     return target.getByText(`${count} sections · 0 items`, { exact: true });
   }
-  // A reload clears this mark, so its presence shows that a page did not
-  // reload.
   async function mark(target) {
     await target.evaluate(() => {
       window.__menuJourneyMark = true;
@@ -86,8 +66,6 @@ async (page) => {
   async function marked(target) {
     return target.evaluate(() => window.__menuJourneyMark === true);
   }
-  // The page draws the Menu views links in the board list and in the start
-  // form, and one layer covers the other. Click the one that a person can.
   async function openMenuItems() {
     const buttons = page.getByRole("button", { name: "Menu items", exact: true });
     for (const button of await buttons.all()) {
@@ -100,7 +78,6 @@ async (page) => {
     }
     throw new Error("No Menu items button takes a click");
   }
-  // The server's draft.
   async function savedDraft() {
     const response = await page.request.get(
       `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/collaboration/menu-draft`,
@@ -120,8 +97,6 @@ async (page) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await enableCapability("commerce.menu_draft.edit");
     const address = `${PORTAL}/menu-chat-preview.html?organisation=${fixtures.organisationId}&preferenceUser=${owner.userId}`;
-    // The second page holds the Menu items sheet open. Its room creates the
-    // draft: one section, "Menu".
     const other = await page.context().newPage();
     await other.setViewportSize({ width: 1440, height: 900 });
     await other.goto(`${address}&tab=items`);
@@ -137,7 +112,6 @@ async (page) => {
     await mark(other);
     await capture("10-menu-before");
 
-    // 1. The private chat's edit asks, and the menu stays as it is.
     await ask(MENU);
     await page.getByText(ASKED, { exact: true }).waitFor({ timeout: 60_000 });
     const asked = await savedDraft();
@@ -151,8 +125,6 @@ async (page) => {
     );
     await capture("11-edit-asks");
 
-    // 2. The chat opens the permission prompt; the owner allows that one step
-    //    there, without the account menu.
     const prompt = page.getByRole("dialog", { name: "Sous Chef wants to do one step" });
     await prompt.waitFor({ timeout: 30_000 });
     check(
@@ -162,7 +134,6 @@ async (page) => {
     );
     await capture("11b-prompt-in-chat");
     await prompt.getByRole("button", { name: "Allow", exact: true }).click();
-    // The prompt closes into a short toast that says what to do next.
     const allowed = page
       .locator(".prompt-toast")
       .filter({ hasText: "Request allowed" });
@@ -170,8 +141,6 @@ async (page) => {
     await prompt.waitFor({ state: "hidden", timeout: 10_000 });
     await capture("12-allowed");
 
-    // 3. The owner asks again. The open sheet of the second page shows the
-    //    section live; then the chat page opens its sheet and shows it too.
     await ask(AGAIN);
     await sectionCount(2, other).waitFor({ timeout: 60_000 });
     check(
@@ -188,7 +157,6 @@ async (page) => {
     check("The page did not reload", await marked(page));
     await capture("13-section-live");
 
-    // 4. The server's draft holds the section.
     const saved = await (
       await page.request.get(
         `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/collaboration/menu-draft`,
@@ -199,11 +167,8 @@ async (page) => {
       saved.value.draft.sections.some((section) => section.title === "Coffee"),
       saved.value.draft.sections,
     );
-    // 5. The owner's approval card for a menu publication. The approval and
-    //    the publication run in tests/e2e/pi-cafe-menu-publication.test.ts.
     await page.goto(`${PORTAL}/menu-card-preview.html`);
     await page.getByRole("heading", { name: "Publish café menu" }).waitFor({ timeout: 30_000 });
-    // The preview also holds other cards; this one publishes the menu.
     const publication = page
       .locator(".commerce-action-status")
       .filter({ has: page.getByRole("heading", { name: "Publish café menu" }) });

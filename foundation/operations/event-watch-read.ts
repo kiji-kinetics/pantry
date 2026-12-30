@@ -18,7 +18,6 @@ import {
   type ReadContext,
 } from "./read";
 
-/** The event watches of the person who asks, from each of their chats. */
 export const eventWatchesRead = defineRead({
   id: "event_watches.read",
   title: { en: "Event watches", ja: "お知らせの設定" },

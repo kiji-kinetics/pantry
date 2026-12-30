@@ -20,11 +20,6 @@ import {
   type OrganisationPlacementCell,
 } from "@kiji-kinetics/tenancy/placement";
 
-/**
- * The database that holds an Organisation's own records, as production picks
- * it from the placement profile. It is a regional database; `env.DB` holds
- * only the global records, as in production.
- */
 export function organisationDatabase(
   rawOrganisationId: string,
   placementCellId = "e2e",
@@ -40,10 +35,6 @@ export function organisationDatabase(
   return database.value;
 }
 
-/**
- * The root cell of the placement profile, where onboarding places a new
- * Organisation.
- */
 export function rootPlacement(): InitialOrganisationPlacement {
   const root = profileCells()[0];
   if (root === undefined) throw new Error("placement profile has no cell");
@@ -58,7 +49,6 @@ function profileCells(): readonly OrganisationPlacementCell[] {
   return cells.value;
 }
 
-/** The cell of the placement profile with this id, as production reads it. */
 function profileCell(placementCellId: string): OrganisationPlacementCell {
   const cell = profileCells().find(
     (candidate) => candidate.placement.placementCellId === placementCellId,
@@ -68,10 +58,6 @@ function profileCell(placementCellId: string): OrganisationPlacementCell {
   return cell;
 }
 
-/**
- * The database of the fixture placement cell `e2e`, where the fixtures keep
- * their Organisations.
- */
 export function fixtureDatabase(placementCellId = "e2e"): OrganisationDatabase {
   const database = env[profileCell(placementCellId).databaseBinding];
   if (database === undefined)
@@ -79,12 +65,6 @@ export function fixtureDatabase(placementCellId = "e2e"): OrganisationDatabase {
   return organisationHandle(database);
 }
 
-/**
- * Creates an Organisation through production onboarding, as the Portal does:
- * `bootstrapOrganisation` writes the global and the regional rows with one
- * placement and one fence token. Its owner is a new Pantry user. Use it for an
- * Organisation whose id the journey does not fix in advance.
- */
 export async function onboardFixtureOrganisation(
   name: string,
   placementCellId = "e2e",
@@ -124,11 +104,6 @@ export async function onboardFixtureOrganisation(
   };
 }
 
-/**
- * Publishes an Organisation that a fixture wrote to its own database to the
- * global database, as onboarding does before an install: the same
- * Organisation row and the same placement rows, with their fence tokens.
- */
 export async function publishGlobalOrganisation(
   rawOrganisationId: string,
   placementCellId = "e2e",

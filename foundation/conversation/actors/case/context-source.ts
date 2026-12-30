@@ -116,9 +116,6 @@ export function inspectStoredCase(
   ) {
     return invalid("case_storage_corrupt");
   }
-  // The snapshot names each entry and holds its preview. An entry's label
-  // and authority are far larger than the rest of its row, and no reader of
-  // the snapshot takes them, so this read leaves them in storage.
   const journal = sql
     .exec<Pick<JournalRow, "sequence" | "entry_id" | "digest" | "preview">>(
       `SELECT sequence, entry_id, digest, preview
@@ -346,7 +343,6 @@ export async function enqueueCaseContextProjection(
   return true;
 }
 
-/** One journal entry as a context source, with the authority that wrote it. */
 type JournalRowContext = Readonly<{
   source: CaseContextSource;
   writtenUnder: RequestAuthority;
@@ -447,9 +443,6 @@ export async function readCaseContextTail(
     "CASE WHEN json_valid(journal.authority_scope_json) " +
     "THEN json_extract(journal.authority_scope_json, '$.authorityPartitionDigest') ELSE NULL END";
   try {
-    // An entry of this partition at another membership revision also
-    // replays. Its digest is in the list, so the limit counts only the
-    // entries that replay.
     const partitionDigests = await partitionDigestsAtWriterRevisions(
       sql,
       input.authorityPartition,
@@ -562,13 +555,8 @@ function parseCaseContextReplayAuthority(
   }
 }
 
-/** The most membership revisions of one Case that the tail reads back. */
 const MAX_REPLAYED_REVISIONS = 16;
 
-/**
- * The digest of `partition` itself and of `partition` at each other
- * membership revision of a writer of this Case with its kind and role.
- */
 async function partitionDigestsAtWriterRevisions(
   sql: SqlStorage,
   partition: AuthorityPartition,
@@ -617,7 +605,6 @@ function contextVisibilityPlaceholder(_value: string, index: number): string {
   return `?${index + 3}`;
 }
 
-/** A short human-readable label for a Case entry, exhaustive by construction. */
 export function caseContentPreview(content: CaseContent): string {
   switch (content.kind) {
     case "record_message":
@@ -645,9 +632,6 @@ function caseContentAuthoredText(message: UserMessage): string | null {
 }
 
 function boundedContextExcerpt(content: CaseContent): string | null {
-  // The model-visible excerpt renders the whole message. Authored text alone
-  // would drop a file the author attached, so a later turn would have no way
-  // to know it existed.
   const raw =
     content.kind === "user_message" || content.kind === "record_message"
       ? caseContentModelText(content.message)
@@ -668,7 +652,6 @@ function boundedContextExcerpt(content: CaseContent): string | null {
   return bounded.length > 0 ? bounded : null;
 }
 
-/** The same rendering that the turn prompt uses, so the two cannot disagree. */
 function caseContentModelText(message: UserMessage): string | null {
   const derived = deriveUserMessageViews(message);
 
@@ -681,7 +664,6 @@ export function contextVisibilityKey(visibility: ContextVisibility): string {
   return encodeContextVisibility(visibility);
 }
 
-/** A label read that started beside an admission which then refused. */
 export function ignoreUnusedFlowLabel(): void {}
 
 export async function flowLabelForAuthority(

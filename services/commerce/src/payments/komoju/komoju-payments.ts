@@ -1,13 +1,3 @@
-// KOMOJU payments that Commerce runs for a merchant's own KOMOJU account
-// (Plan 98 Slice 2). A card pays in a KOMOJU session (KOMOJU Fields); every
-// other method is a KOMOJU payment that Commerce makes on the server. A
-// konbini voucher, a bank transfer and Pay-easy wait in `authorized` until
-// the buyer pays at a store or a bank, up to KOMOJU's deadline. Each attempt
-// keeps one `komoju_payment` row, written before the first call, so a reload,
-// a retry and the alarm read the payment that exists and never make a second
-// one. When a start's answer was lost, the payment is found by
-// `external_order_num`, which names the attempt, before anything is made
-// again: KOMOJU keeps an idempotency key for 24 hours only.
 import type {
   CommerceBuyerPayerV1,
   CommercePaymentCaptureResultV1,
@@ -48,11 +38,9 @@ import type {
   KomojuPaymentAccounts,
 } from "./komoju-accounts.ts";
 
-/** A start whose answer was lost and that KOMOJU does not show after this made nothing. */
 const LOST_START_MS = 10 * 60_000;
 const TEXT_LIMIT = 255;
 
-/** KOMOJU's payment type of each method that Commerce starts on the server. */
 const PAYMENT_TYPES: Readonly<
   Record<Exclude<CommercePaymentMethodV1, "card">, string>
 > = {
@@ -63,7 +51,6 @@ const PAYMENT_TYPES: Readonly<
   rakuten_pay: "rakutenpay",
   merpay: "merpay",
   au_pay: "aupay",
-  // KOMOJU's docs do not name d払い; `docomo` is the type with a redirect.
   d_barai: "docomo",
   paidy: "paidy",
 };
@@ -102,8 +89,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     if (binding.provider !== "komoju_online")
       return this.fallback.createSession(request);
     const account = this.accounts.credentials(request.merchantId, binding);
-    // A binding whose account KOMOJU does not hold goes on down the chain,
-    // as on Square; its end refuses it.
     if (account === undefined) return this.fallback.createSession(request);
     if (
       !binding.methods.includes(request.paymentMethod) ||
@@ -129,7 +114,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         };
   }
 
-  /** Reads the payment from KOMOJU; nothing the buyer or a webhook sends decides it. */
   async reconcile(
     request: MerchantPaymentReconciliationCommand,
   ): Promise<CommercePaymentCaptureResultV1> {
@@ -139,7 +123,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     const account = this.accounts.credentials(request.merchantId, binding);
     if (account === undefined) return this.fallback.reconcile(request);
     const row = this.#row(request.merchantId, request.paymentAttemptId);
-    // The row is written before the first call, so KOMOJU has nothing.
     if (row === undefined) return declined(PAYMENT_NOT_STARTED);
     let reference = row.reference;
     if (reference === null) {
@@ -163,12 +146,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
       : this.#paymentState(read.body, request, false);
   }
 
-  /**
-   * Ends a payment that the buyer has not paid (Plan 98): a voucher, a bank
-   * transfer, an app payment or a card session. KOMOJU refuses the cancel of
-   * one that is paid or that already ended, so a refusal is read: a paid
-   * payment stays paid, and an ended one counts as cancelled.
-   */
   override async cancel(
     request: MerchantPaymentCancelCommand,
   ): Promise<PaymentCancelResult> {
@@ -176,15 +153,12 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     if (binding.provider !== "komoju_online") return super.cancel(request);
     const row = this.#row(request.merchantId, request.paymentAttemptId);
     const account = this.accounts.credentials(request.merchantId, binding);
-    // The row is written before the first call, so KOMOJU has nothing.
     if (row === undefined) return { kind: "cancelled" };
     if (account === undefined) return { kind: "unavailable" };
     let reference = row.reference;
     if (reference === null) {
       const found = await this.#find(account, request.paymentAttemptId);
       if (found.kind === "unavailable") return { kind: "unavailable" };
-      // The buyer never got the codes, the link or the session of a payment
-      // whose start was lost, so nobody can pay it.
       if (found.kind === "none") return { kind: "cancelled" };
       const kept = this.#keepFound(request, row, found.payment);
       if (kept === undefined) return { kind: "unavailable" };
@@ -218,8 +192,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     if (binding.provider !== "komoju_online")
       return this.fallback.refund(request);
     const row = this.#row(request.merchantId, request.paymentAttemptId);
-    // KOMOJU refunds a konbini, bank transfer or Pay-easy payment only by
-    // hand, with the buyer's bank account, in its dashboard.
     if (row !== undefined && OFFLINE_PAYMENT_METHODS.has(row.method))
       return rejectedRefund("refund_at_provider_only");
     const account = this.accounts.credentials(request.merchantId, binding);
@@ -231,8 +203,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     )
       return rejectedRefund("refund_request_invalid");
     const path = `/payments/${encodeURIComponent(request.providerPaymentReference)}`;
-    // A refund that an earlier try left is read, never asked for again:
-    // KOMOJU keeps the refund attempt id as the refund's description.
     if (request.earlierTry !== undefined) {
       const read = await this.accounts.api.request(
         account.secretKey,
@@ -263,7 +233,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
       : this.#refundResult(request, refund);
   }
 
-  // The row of an attempt, written before KOMOJU is first asked.
   #reserve(
     request: MerchantPaymentSessionCommand,
     account: KomojuCredentials,
@@ -288,9 +257,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     return row;
   }
 
-  // The KOMOJU object of an attempt: read when its reference is known, else
-  // found by the attempt id, else made. A string is the reason that it is
-  // unavailable now.
   async #startOrRead(
     request: MerchantPaymentSessionCommand,
     account: KomojuCredentials,
@@ -302,10 +268,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         ? { kind: row.referenceKind, body: read.body }
         : "provider_unavailable";
     }
-    // A first start finds nothing; a start whose answer was lost finds its
-    // payment, so the buyer's reload needs no payer and makes nothing new.
-    // A card session that no card reached yet has no payment to find, and
-    // KOMOJU answers it again under the same idempotency key.
     const found = await this.#find(account, request.paymentAttemptId);
     if (found.kind === "unavailable") return "provider_unavailable";
     if (found.kind === "found") {
@@ -364,7 +326,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         ? { kind: "session", body: created.body }
         : startFailure(created);
     }
-    // A reload sends no payer; KOMOJU's own copy of the key answers it.
     if (missingPayerField(method, request.payer) !== undefined)
       return "payer_required";
     const days = OFFLINE_PAYMENT_METHODS.has(method)
@@ -383,7 +344,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         idempotencyKey,
         json: {
           amount: request.money.amountMinor,
-          // Without it, some API versions add 10% tax to the amount.
           tax: 0,
           currency: "JPY",
           external_order_num: request.paymentAttemptId,
@@ -398,8 +358,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
       : startFailure(created);
   }
 
-  // The payment that KOMOJU shows for the attempt. Only a read: it is safe at
-  // any time, also after the idempotency key is gone.
   async #find(
     account: KomojuCredentials,
     paymentAttemptId: string,
@@ -418,8 +376,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     return isRecord(payment) ? { kind: "found", payment } : { kind: "none" };
   }
 
-  // Keeps the reference of a payment found by the attempt id: its session
-  // for a card, the payment itself for the other methods.
   #keepFound(
     request: Readonly<{ merchantId: string; paymentAttemptId: string }>,
     row: PaymentRow,
@@ -449,8 +405,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     );
   }
 
-  // A card session: its last payment decides. With none, or after a failed
-  // card, the session waits for a card.
   #sessionState(
     session: Record<string, unknown>,
     request: MerchantPaymentReconciliationCommand,
@@ -476,11 +430,8 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
     )
       return this.indeterminate("provider_response_invalid");
     switch (payment.status) {
-      // A refund comes only after a capture, so the money did arrive.
       case "captured":
       case "refunded":
-        // The buyer pays KOMOJU's fee of a store or a bank on top of the
-        // order, and `total` holds that fee.
         return paidAmount(payment) === request.money.amountMinor
           ? {
               schemaVersion: "commerce.payment-capture-result.v1",
@@ -499,8 +450,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
         const deadline = paymentDeadline(payment);
         if (deadline === undefined)
           return this.indeterminate("provider_response_invalid");
-        // KOMOJU marks an unpaid voucher expired at its deadline; Commerce
-        // reads it an hour later.
         const due = Date.parse(deadline) + OFFLINE_DEADLINE_GRACE_MS;
         return Date.parse(this.now()) >= due
           ? declined(PAYMENT_EXPIRED)
@@ -512,7 +461,6 @@ export class KomojuPaymentGateway extends ChainedPaymentGateway<KomojuPaymentAcc
             };
       }
       case "pending":
-        // The buyer is at a 3-D Secure page or in a wallet app.
         return this.#authentication();
       case "expired":
         return declined(PAYMENT_EXPIRED);
@@ -645,7 +593,6 @@ function cardSession(
   };
 }
 
-// The next step of a payment that Commerce made, as the buyer gets it.
 function paymentSession(
   payment: Record<string, unknown>,
   request: MerchantPaymentSessionCommand,
@@ -669,8 +616,6 @@ function paymentSession(
       const store = (Object.keys(STORES) as CommerceKonbiniStoreV1[]).find(
         (name) => STORES[name] === details.store,
       );
-      // KOMOJU says not to show the 7-Eleven codes: that store's voucher is
-      // KOMOJU's own page.
       const hidden = store === undefined || store === "seven_eleven";
       return {
         kind: "voucher",
@@ -689,8 +634,6 @@ function paymentSession(
       };
     }
     case "pay_easy":
-      // Pay-easy has no store code: the buyer pays at a bank or an ATM with
-      // the numbers of KOMOJU's page.
       return payBy === null
         ? undefined
         : {
@@ -739,7 +682,6 @@ function paymentSession(
   }
 }
 
-/** A refused start made nothing; after no answer, KOMOJU can have made it. */
 function startFailure(
   response: Readonly<{ kind: "refused" | "unavailable" }>,
 ): string {
@@ -748,11 +690,6 @@ function startFailure(
     : "provider_unavailable";
 }
 
-/**
- * What a payment or a card session that KOMOJU did not cancel came to. A
- * session with a refused card stays open for another card, so only its own
- * end counts.
- */
 function endedState(
   body: Record<string, unknown>,
   kind: PaymentRow["referenceKind"],
@@ -785,7 +722,6 @@ function paymentDeadline(payment: Record<string, unknown>): string | undefined {
     : undefined;
 }
 
-/** The money of the order: the buyer pays KOMOJU's method fee on top. */
 function paidAmount(payment: Record<string, unknown>): number {
   return Number(payment.total) - Number(payment.payment_method_fee ?? 0);
 }

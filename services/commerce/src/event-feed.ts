@@ -1,7 +1,3 @@
-// The event feed (Plan 76A step 4B). Each signed delivery in the outbox is
-// one event, read in merchant revision order. The event kind comes from the
-// command receipt that produced the delivery; a delivery with no receipt,
-// such as a refund reservation, is a generic update of its first resource.
 import {
   parseReceipt,
   type CommerceChangesV1,
@@ -142,11 +138,6 @@ export function readEventPage(
 
 const MAXIMUM_RESOURCE_EVENTS = 100;
 
-/**
- * The live events that observed one record, newest first: what happened to
- * the record, with the record's revision in each event. The archive keeps
- * older events; this read does not include them.
- */
 export function readResourceEvents(
   database: CommerceDatabase,
   merchantId: string,
@@ -197,10 +188,6 @@ export function readResourceEvents(
   });
 }
 
-/**
- * The commands of a sale. A sale is in the orders and in the payments, so the
- * changes of the merchant leave these commands out: a busy day has hundreds.
- */
 const SALE_COMMANDS: readonly CommandKind[] = [
   "create_pickup_checkout",
   "create_shipping_checkout",
@@ -215,25 +202,13 @@ const SALE_COMMANDS: readonly CommandKind[] = [
 ];
 
 export type ChangesQuery = Readonly<{
-  /** ISO times: at or after `from`, before `to`. */
   from: string;
   to: string;
   limit: number;
-  /**
-   * One type of record, or one record. A product also gives its variants, and
-   * both their prices.
-   */
   resource: Readonly<{ kind: string; id: string | null }> | null;
-  /** The reference by which an app names a person in a receipt. */
   person: string | null;
 }>;
 
-/**
- * What people and apps changed at the merchant in a window, newest first:
- * each command receipt with its records and its actor. The sales are not in
- * it, unless the query names one record. The archive keeps older events; this
- * read does not include them.
- */
 export function readChanges(
   database: CommerceDatabase,
   merchantId: string,
@@ -317,10 +292,6 @@ export function readChanges(
   };
 }
 
-/**
- * The records of one change. A command with no aggregate observation (a
- * payment step, media) names the resource of its receipt.
- */
 function changedResources(
   receipt: CommerceMutationReceiptV1 | undefined,
   observations: readonly unknown[],
@@ -331,18 +302,12 @@ function changedResources(
     : observed;
 }
 
-/** The record that a command changed, as an event names it. */
 function receiptResource({
   resource: { kind, id, revision },
 }: CommerceMutationReceiptV1): CommerceEventResourceV1 {
   return { kind: eventResourceName(kind), id, revision };
 }
 
-/**
- * A delivery exactly as it was stored and signed. A delivery written by an
- * older version keeps its own form, so a reader can still check its
- * signature (Plan 76 phase 4); re-serializing a parsed copy would not.
- */
 function storedDelivery(json: string): CommerceDeliveryV1 {
   const value: unknown = JSON.parse(json);
   if (
@@ -355,7 +320,6 @@ function storedDelivery(json: string): CommerceDeliveryV1 {
   return value as CommerceDeliveryV1;
 }
 
-/** The cursor of the newest event, so a new reader starts after it. */
 export function headCursor(
   database: CommerceDatabase,
   merchantId: string,
@@ -433,7 +397,6 @@ function receiptsByDelivery(
   deliveryIds: readonly string[],
 ): ReadonlyMap<string, CommerceMutationReceiptV1> {
   const receipts = new Map<string, CommerceMutationReceiptV1>();
-  // Durable Object SQLite binds at most 100 variables in one statement.
   const rows: Readonly<{ receiptJson: string }>[] = [];
   for (let start = 0; start < deliveryIds.length; start += RECEIPT_CHUNK) {
     const chunk = deliveryIds.slice(start, start + RECEIPT_CHUNK);
@@ -450,8 +413,6 @@ function receiptsByDelivery(
     );
   }
   for (const row of rows) {
-    // An entity-plane command keeps a receipt of its own shape; its event
-    // gets the generic kind of its first resource.
     let receipt: CommerceMutationReceiptV1;
     try {
       receipt = parseReceipt(JSON.parse(row.receiptJson));

@@ -7,7 +7,6 @@ import { operationTeller } from "@kiji-kinetics/tool-handlers/agent-tools/operat
 import { startApprovalFollowUp } from "../approval-follow-up";
 import { OPERATION_REGISTRY } from "../operations";
 
-/** The parts that an answer to an operation takes from the areas (FND-12). */
 export const OPERATION_DECIDER: OperationDecider<Env> = {
   registry: OPERATION_REGISTRY,
   flow: storedOperationFlow,

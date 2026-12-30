@@ -279,17 +279,12 @@ export function parseCheckout(value: unknown): Checkout {
   return decodeRecord(parseCheckoutRecord, value);
 }
 
-/** The online facts of a Checkout, or `undefined` for a counter sale. */
 export function checkoutOnlineSource(
   checkout: Checkout,
 ): OnlineCheckoutSource | undefined {
   return checkout.source.kind === "online" ? checkout.source : undefined;
 }
 
-/**
- * The published profile an online Checkout was priced under, or `undefined` at
- * a counter — which is priced by its own point-of-sale configuration instead.
- */
 export function checkoutProfileOf(
   checkout: Readonly<{ source: CheckoutSource }>,
 ): CheckoutProfileReference | undefined {
@@ -298,12 +293,6 @@ export function checkoutProfileOf(
     : undefined;
 }
 
-/**
- * The profile of a Checkout on a path only an online one can reach. Throwing
- * is deliberate for the same reason `requireCheckoutOnlineSource` throws: a
- * caller that needs a storefront profile and got a counter sale has a routing
- * bug, not a missing field.
- */
 export function requireCheckoutProfile(
   checkout: Readonly<{ source: CheckoutSource }>,
 ): CheckoutProfileReference {
@@ -316,7 +305,6 @@ export function requireCheckoutProfile(
   return profile;
 }
 
-/** The point-of-sale facts of a Checkout, or `undefined` for an online one. */
 export function checkoutPointOfSaleSource(
   checkout: Checkout,
 ): PointOfSaleCheckoutSource | undefined {
@@ -333,40 +321,30 @@ export function parseInventoryAllocation(value: unknown): InventoryAllocation {
   return decodeRecord(parseInventoryAllocationRecord, value);
 }
 
-/**
- * Parse the published policy a counter sells under.
- *
- * Every field is required: a counter policy that is missing its tax rate or
- * item list is not a partial policy, it is an unsellable one.
- */
 export function parsePointOfSaleConfiguration(
   value: unknown,
 ): PointOfSaleConfiguration {
   return decodeRecord(parsePointOfSaleConfigurationRecord, value);
 }
 
-/** Whether a counter policy revision may still ring up new sales. */
 export function pointOfSaleConfigurationIsSellable(
   configuration: PointOfSaleConfiguration,
 ): boolean {
   return configuration.lifecycle.state === "published";
 }
 
-/** The catalog surface a counter sells from (defaults to `supported_items`). */
 export function pointOfSaleCatalogScope(
   configuration: PointOfSaleConfiguration,
 ): PointOfSaleCatalogScope {
   return configuration.catalogScope ?? { kind: "supported_items" };
 }
 
-/** Whether cash tender is enabled on a counter policy (defaults to `false`). */
 export function pointOfSaleCashEnabled(
   configuration: PointOfSaleConfiguration,
 ): boolean {
   return configuration.cashEnabled === true;
 }
 
-/** The quantity ceiling for one variant, or `undefined` if it is not sold. */
 export function pointOfSaleQuantityCeiling(
   configuration: PointOfSaleConfiguration,
   variantId: string,
@@ -396,9 +374,6 @@ export function parseProduct(value: unknown): CommerceProductV1 {
   return decodeRecord(parseCommerceProductV1Record, value);
 }
 
-// Callers that predate product editing send no details; they get the defaults
-// of a new product.
-
 export function parseVariant(value: unknown): CommerceVariantV1 {
   return decodeRecord(parseCommerceVariantV1Record, value);
 }
@@ -421,11 +396,6 @@ export function parseOrder(value: unknown): CommerceOrderV1 {
   return decodeRecord(parseCommerceOrderV1Record, value);
 }
 
-/**
- * The Checkout an Order was placed from, when its channel has one. Online and
- * point-of-sale Orders both come from a Checkout; marketplace and agent Orders
- * do not, so downstream lifecycle reads this instead of assuming `online`.
- */
 export function orderOriginCheckoutId(
   origin: CommerceOrderOriginV1,
 ): string | undefined {

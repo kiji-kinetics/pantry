@@ -1,11 +1,3 @@
-/**
- * Side Case cards in a Portal chat (Plan 74). The agent proposes a side Case
- * with the `propose_side_case` tool; a person starts it as a new chat or
- * dismisses it here. Each route reads the proposal through the chat that
- * holds it, so a person who cannot open the chat cannot act on its cards,
- * and a person who may not receive the proposing turn's output gets the
- * answer of a missing card.
- */
 import {
   isConversationId,
   isSideCaseProposalId,
@@ -87,7 +79,6 @@ export async function handlePortalChatSideCase(
   ]);
   if (source === null || access === null)
     return controlError("chat_not_found", 404);
-  // A card of another chat answers as a missing one.
   if (
     proposal === null ||
     proposal.sourceConversationId !== conversationIdRaw ||
@@ -139,8 +130,6 @@ export async function handlePortalChatSideCase(
       });
     }
     case "start": {
-      // A lost dismissal response must not offer a second execution in a
-      // subthread. The accepted source message survives browser replacement.
       if (
         source.conversation.timeline.some(isAcceptedHere.bind(null, proposal))
       )

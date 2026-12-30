@@ -29,19 +29,10 @@ import {
   type BakePerson,
 } from "./rules";
 
-/**
- * The bakes that a person makes by hand (Plan 24). A record writes its intent
- * first, then changes the counter stock once under the key of its revision,
- * and then settles. When the answer of Commerce is lost, the record stays
- * unsettled, and the same request finishes it: the key makes it one change.
- */
-
 type HandBakeResult = Result<HandBakeOutcome, BakeCommandError>;
 
-// Each refusal of a hand bake has its Japanese in `BAKE_TEXTS` (Plan 101).
 const bakeText = BAKE_TEXTS.text;
 
-/** The stock change of one intent has one key. */
 function stockKey(record: BakeHandRecord): string {
   return `bake_${record.recordId}_${record.revision}`;
 }
@@ -61,17 +52,12 @@ function refuseRole(): Result<never, BakeCommandError> {
   );
 }
 
-/** How an intent ends, when Commerce made the change and when it refused. */
 const ENDS = {
   recording: { made: "settle_record", refused: "refuse_record" },
   correcting: { made: "settle_correction", refused: "withdraw_correction" },
   undoing: { made: "settle_undo", refused: "withdraw_undo" },
 } as const satisfies Record<UnsettledHandState, object>;
 
-/**
- * Finishes the intent of an unsettled record. It runs for the request that
- * wrote the intent, and again for the same request after a lost answer.
- */
 async function finishIntent(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -93,7 +79,6 @@ async function finishIntent(
           reason: reasonOf(record),
           changedBy: record.changedBy,
         });
-  // Nobody knows if the stock changed: the record keeps its intent.
   if (!changed.ok && changed.error.code !== "bake_stock_refused")
     return changed;
   const move = changed.ok
@@ -150,10 +135,6 @@ async function outcomeOf(
   return { ok: true, value: { kind: "hand_bake", record, changed } };
 }
 
-/**
- * Records one bake. The caller makes the record id, so the same request again
- * finishes or repeats the same bake, and never makes a second one.
- */
 export async function recordHandBake(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -246,7 +227,6 @@ export async function recordHandBake(
     : repeatRecord(db, organisationId, command, record, ports, now);
 }
 
-/** Another bake of the product came first: it waits, or it is a moment old. */
 function refuseBlocked(
   other: BakeHandRecord | null,
   productName: string,
@@ -268,7 +248,6 @@ function refuseBlocked(
       );
 }
 
-/** The same press again, for example after a lost answer. */
 function repeatRecord(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -305,7 +284,6 @@ function repeatRecord(
   });
 }
 
-/** Sets the good pieces of a recorded bake; the stock takes the difference. */
 export async function correctHandBake(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -327,7 +305,6 @@ export async function correctHandBake(
     {
       state: "correcting",
       targetPieces: command.goodPieces,
-      // A repeat of the correction that this record took last.
       done: (record) =>
         record.state === "recorded" &&
         record.revision === command.revision + 1 &&
@@ -338,7 +315,6 @@ export async function correctHandBake(
   );
 }
 
-/** Takes the pieces of a bake out of the stock and ends its record. */
 export function undoHandBake(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -367,7 +343,6 @@ async function changeRecord(
   change: Readonly<{
     state: "correcting" | "undoing";
     targetPieces: number;
-    /** The record already is what the person asks for. */
     done: (record: BakeHandRecord) => boolean;
   }>,
   ports: BakeKitchenPorts,
@@ -377,8 +352,6 @@ async function changeRecord(
   if (!mayDecideBakes(person.role)) return refuseRole();
   let record = await readHandRecord(db, organisationId, command.recordId);
   if (record !== null && isUnsettled(record.state)) {
-    // An intent whose answer was lost ends first, under its own key. The
-    // same request again asks for nothing more.
     const same =
       record.state === change.state &&
       record.revision === command.revision + 1 &&

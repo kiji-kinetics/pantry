@@ -1,4 +1,3 @@
-/** The payment methods of the frame: each method of the engine. */
 const FRAME_METHODS = [
   "card",
   "konbini",
@@ -23,7 +22,6 @@ export const KONBINI_STORES = [
 ] as const;
 export type KonbiniStore = (typeof KONBINI_STORES)[number];
 
-/** What a method can need from the buyer. The engine keeps none of it. */
 export const PAYER_FIELDS = [
   "familyName",
   "givenName",
@@ -36,20 +34,17 @@ export const PAYER_FIELDS = [
 export type PayerField = (typeof PAYER_FIELDS)[number];
 export type Payer = { readonly [Field in PayerField]?: string };
 
-/** A method that can pay this checkout, and what it needs from the buyer. */
 export type MethodOption = {
   readonly method: CheckoutMethod;
   readonly fields: readonly PayerField[];
 };
 
-/** One code to pay with, and the stores that take it. */
 export type VoucherCode = Readonly<{
   stores: readonly KonbiniStore[];
   paymentCode: string | null;
   confirmationCode: string | null;
 }>;
 
-/** What the buyer does next, for a method with no fields of its own. */
 export type NextStep =
   | {
       readonly kind: "voucher";

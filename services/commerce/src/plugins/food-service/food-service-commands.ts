@@ -264,9 +264,6 @@ export class FoodServiceCommandAuthority {
         field: "modifierGroupRevision.cardinality",
       });
     }
-    // Plan 108: a new group names no revision; a new revision names the
-    // latest one, so two editors cannot overwrite each other's group. A menu
-    // keeps the revision that it pins until a publication pins another.
     const latest = latestFoodServiceRevision(
       this.#options.database,
       command.merchantId,
@@ -437,9 +434,6 @@ export class FoodServiceCommandAuthority {
         field: recipeInputError,
       });
     }
-    // A write that does not name the method keeps the steps of the revision
-    // before it, so a change of a quantity does not lose them. The same
-    // holds for the set of flavours that the recipe is in.
     const before =
       revision === 1
         ? undefined
@@ -495,11 +489,6 @@ export class FoodServiceCommandAuthority {
     });
   }
 
-  /**
-   * The fault of a flavour link, as the field that is wrong. The base of a
-   * set names itself and holds the name of the set. Each other flavour names
-   * a recipe that is a base now.
-   */
   #flavourError(
     merchantId: string,
     recipeId: string,
@@ -661,8 +650,6 @@ export class FoodServiceCommandAuthority {
         command.merchantId,
         command.menu.menuId,
       )?.revision;
-    // A first publication names no revision; a replacement names the one it
-    // replaces, so two editors cannot overwrite each other's menu.
     if (command.expectedMenuRevision === undefined) {
       if (current !== null && current !== undefined)
         return this.#options.rejected({
@@ -723,7 +710,6 @@ export class FoodServiceCommandAuthority {
         lifecycle: "active",
       })),
       lifecycle: { state: "published", publishedAt: committedAt },
-      // Plan 103: a menu in one language keeps none of these fields.
       ...(command.menu.sourceLanguage === undefined
         ? {}
         : {
@@ -803,13 +789,7 @@ export class FoodServiceCommandAuthority {
     });
   }
 
-  /**
-   * One customer asked for a product that is off sale (Plan 106), or the
-   * ask is taken back. A product that a serving menu sells now is refused.
-   */
   recordSellOutAsk(rawCommand: unknown): CommerceMutationResultV1 {
-    // A tap on the Register reads the catalog, not the merchant's snapshot
-    // with every order.
     const start = beginMerchantCommand(
       this.#options,
       rawCommand,
@@ -898,11 +878,6 @@ export class FoodServiceCommandAuthority {
     });
   }
 
-  /**
-   * Closes the shop day that is open at the command's time (Plan 110 phase
-   * 2): the engine computes the day, and the person gives the cash count.
-   * A repeat of the idempotency key answers the first close.
-   */
   closeShopDay(rawCommand: unknown): CommerceMutationResultV1 {
     const start = beginMerchantCommand(
       this.#options,

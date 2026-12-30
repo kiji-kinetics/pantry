@@ -49,11 +49,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
 
-// Financier production authoring. Edit production and chat both change the
-// draft through editProductionDraft and compile it with
-// prepareProductionPreview; the workspace commits a preview only to the draft
-// it was compiled from.
-
 export type ProductionDraftEdit =
   | Readonly<{ kind: "assign" | "unassign"; batchId: string; tray: number }>
   | Readonly<{
@@ -75,14 +70,12 @@ export type ProductionDraftEdit =
   | Readonly<{ kind: "name"; name: string }>
   | Readonly<{ kind: "note"; note: string }>
   | Readonly<{ kind: "position"; id: string; x: number; y: number }>
-  // Returns the draft to the applied run.
   | Readonly<{ kind: "discard" }>;
 
 type ProductionDraftResult =
   | Readonly<{ kind: "ready"; patch: Partial<ProductionSession> }>
   | Readonly<{ kind: "rejected"; message: string }>;
 
-// What a preview compiles from.
 export type ProductionDraftSource = Readonly<{
   draft: ProductionSession["draft"];
   manualTasks: ProductionSession["manualTasks"];
@@ -385,7 +378,6 @@ export async function prepareProductionPreview(
   }
 }
 
-// A preview commits only while its draft is the one in view.
 export function previewPatch(
   session: ProductionSession,
   prepared: PreparedProductionPreview,
@@ -412,7 +404,6 @@ export function previewPatch(
     : { preview: null, notice: prepared.result.message };
 }
 
-// Starts a fresh run from a compiled plan; its draft follows the plan.
 export function appliedRunPatch(
   session: ProductionSession,
   applied: ProductionReady,
@@ -437,7 +428,6 @@ export function appliedRunPatch(
   };
 }
 
-/** True while the draft is the unsaved copy of this id. */
 export function currentDraft(
   identity: ProductionDraftIdentity,
   id: string,
@@ -445,10 +435,6 @@ export function currentDraft(
   return identity.kind !== "saved" && identity.id === id;
 }
 
-/**
- * The identity after a save of draft `id` that did not verify. An unchanged
- * draft becomes uncertain; a changed draft becomes a new copy.
- */
 export function identityAfterSave(
   identity: ProductionDraftIdentity,
   id: string,
@@ -482,7 +468,6 @@ export async function compileProductionDraft(
   }
   if (template.kind !== "bakery-physics-recording")
     throw new Error("Choose a single cold-transfer template.");
-  // A recording keeps the model it ran on. A new request names the pinned one.
   const modelHash = await workcellModelHash(template.request.robot, "separate");
   const assignments: {
     batchId: string;
@@ -527,8 +512,6 @@ export async function compileProductionDraft(
   return attached.plan;
 }
 
-// The applied run's draft; a shared scenario also brings its identity, name,
-// note and canvas.
 function appliedDraft(
   session: ProductionSession,
   plan: ProductionWorkcells,
@@ -611,7 +594,6 @@ function withinShift(settings: Settings, seconds: number): boolean {
   );
 }
 
-// A tray's staging, native transfer and clearance.
 function trayTaskIds(batchId: string, tray: number): readonly string[] {
   return [
     `batch:${batchId}:handoff:${tray}-stage`,
@@ -690,7 +672,6 @@ function isManualChoice(id: string, task: ProductionTaskChoice): boolean {
   return task.id === id && task.kind === "manual";
 }
 
-// A manual task at its defaults is not stored.
 function replaceManualTask(
   tasks: readonly ProductionManualTask[],
   task: ProductionManualTask,

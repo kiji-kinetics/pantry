@@ -3,11 +3,9 @@ import {
   type ProviderCleanupResult,
 } from "./provider-adapter";
 
-/** What a person does when Kiji cannot revoke the Gmail access. */
 export const GMAIL_MANUAL_INSTRUCTION =
   "revoke_gmail_access_in_google" as const;
 
-/** Revokes a Google OAuth grant by its refresh token. */
 export async function revokeGoogleOAuthToken(
   refreshToken: string,
   fetcher: typeof fetch,

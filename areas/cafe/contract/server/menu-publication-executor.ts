@@ -1,10 +1,3 @@
-// The one executor of a café menu publication (Plan 108 D3). A person's
-// publication and an agent's approved one run it: first the group revisions
-// of the plan, in order, then the menu that pins them. A failed group write
-// stops it, and no menu is published: no menu pins a revision that a guest
-// could see. The next publication finds an equal revision and pins it. A
-// stock effect that names a gone item or another unit stops it before any
-// write (phase 3).
 import type {
   CommerceAdminClient,
   CommerceMutationErrorV1,
@@ -27,9 +20,7 @@ type CafeMenuPublicationClient = Pick<
 
 type CafeMenuPublication = Readonly<{
   merchantId: string;
-  /** The stock snapshot that the caller read just before. */
   stock: CommerceStockSnapshot;
-  /** The menu's key; each group write derives its own key from it. */
   idempotencyKey: string;
   groupWrites: readonly CafeModifierGroupWrite[];
   menu: CafeMenuDefinition;
@@ -42,16 +33,9 @@ type CafeMenuPublicationOutcome =
       result: VariantBy<CommerceMutationResultV1, "outcome", "applied" | "replayed">;
     }>
   | Readonly<{ kind: "rejected"; step: "group" | "menu"; error: CommerceMutationErrorV1 }>
-  /** The names of the options whose stock effect Commerce would refuse. */
   | Readonly<{ kind: "option_stock_invalid"; options: readonly string[] }>
   | Readonly<{ kind: "unavailable"; step: "group" | "menu" }>;
 
-/**
- * Writes the plan's group revisions and then publishes the menu. A group
- * revision that Commerce already holds, from an earlier attempt of the same
- * publication, is not written again. A stock effect that the stock snapshot
- * refuses stops the publication before any write.
- */
 export async function executeCafeMenuPublication(
   client: CafeMenuPublicationClient,
   publication: CafeMenuPublication,

@@ -34,19 +34,12 @@ import {
 } from "./services";
 import { readBooksAsAdmin, valueOf } from "./turn-support";
 
-/**
- * What a turn gets for the tools of the year end (Plan 113, design 6): the
- * read of the Year and the Assets sheets, and the two cards. The shop files
- * its own return: each answer gives the rule, its source and the numbers of
- * the books, and a person decides on a card.
- */
 export function booksYearToolServices(
   turn: ToolTurnContext,
 ): Pick<BooksToolServices, "readYear"> {
   return { readYear: withToolContext(turn)(readYearForEmbeddedHarness) };
 }
 
-/** The value of a read of one business year, or its refusal in words. */
 function yearValueOf<T>(result: BooksResult<T>, year: string): T {
   if (!result.ok && result.error.code === "year_not_found")
     throw new BooksRequestError(
@@ -55,7 +48,6 @@ function yearValueOf<T>(result: BooksResult<T>, year: string): T {
   return valueOf(result);
 }
 
-/** The year end for the agent, under the admin-only label of the books. */
 function readYearForEmbeddedHarness(
   context: SessionToolContext,
   request: BooksYearReadRequest,
@@ -112,7 +104,6 @@ function readYearForEmbeddedHarness(
   );
 }
 
-/** One return by the view of the tool. */
 function readReturnOf(
   scope: BooksScope,
   view: BooksReturnReadView,
@@ -132,7 +123,6 @@ function readReturnOf(
   }
 }
 
-/** A return for the agent: each box that is not 0, with no inputs. */
 function returnText(view: BooksReturnView) {
   return {
     year: view.year,
@@ -163,7 +153,6 @@ function returnText(view: BooksReturnView) {
   };
 }
 
-/** A business year with what keeps it open. */
 function yearFacts(year: LedgerYearRead) {
   return {
     year: year.year,
@@ -176,7 +165,6 @@ function yearFacts(year: LedgerYearRead) {
   };
 }
 
-/** The lines of a statement that are not zero, each with its two names. */
 function statementLines(lines: readonly LedgerStatementLine[]) {
   return lines.flatMap((line) =>
     line.amount === null || line.amount === 0
@@ -185,7 +173,6 @@ function statementLines(lines: readonly LedgerStatementLine[]) {
   );
 }
 
-/** The Year sheet with the fields that the agent needs. */
 function yearText(view: BooksYearView) {
   return {
     ...yearFacts(view.year),
@@ -213,10 +200,6 @@ function yearText(view: BooksYearView) {
   };
 }
 
-/**
- * The rows of the rule table that the keys name, each with its value and
- * its source: the row that holds on `date`, else the last row of the key.
- */
 function rulesOf(keys: readonly (string | null)[], date: string) {
   return [...new Set(keys)].flatMap((key) => {
     if (key === null) return [];
@@ -240,7 +223,6 @@ function rulesOf(keys: readonly (string | null)[], date: string) {
   });
 }
 
-/** The classes that an asset of a shop of this form can take, in words. */
 function assetClasses(form: LedgerBooksForm) {
   return [
     ...JP_ASSET_CLASSES.map((each) => ({
@@ -258,7 +240,6 @@ function assetClasses(form: LedgerBooksForm) {
   ];
 }
 
-/** The Assets sheet with the fields that the agent needs. */
 function assetsText(view: BooksAssetsView) {
   return {
     year: view.year,

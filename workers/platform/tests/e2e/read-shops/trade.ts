@@ -1,6 +1,3 @@
-// A pâtisserie on a day of trade, for the questions about its pages: guests
-// order, one bake sells out, the money of the cards is on its way, the shop
-// closes one day, two people work, and flour comes from the mill.
 import { http } from "msw";
 import { expect } from "vitest";
 import {
@@ -39,7 +36,6 @@ import { GIFT, orderFlour } from "./commerce";
 const MERCHANT_ID = "merchant_trade";
 const at = (hour: number): number => hour * 60;
 
-/** The money of the cards: one payout that came, and one on its way. */
 const PAYOUTS = { came: 58_300, onItsWay: { gross: 41_600, fee: 1_352 } };
 
 export type TradeShop = Awaited<ReturnType<typeof openTradeShop>>;
@@ -70,7 +66,6 @@ export async function openTradeShop(fixture: MemoryFixture) {
 
   const today = shopLocalTime(SHOP_TIME_ZONE, Date.now()).date;
 
-  // Two codes.
   const discount = {
     productIds: null,
     minimumSubtotalMinor: null,
@@ -100,7 +95,6 @@ export async function openTradeShop(fixture: MemoryFixture) {
     expect(made.status, JSON.stringify(made.body)).toBe(200);
   }
 
-  // A gift with a card.
   await offerGift(MERCHANT_ID, CAFE_STOREFRONT_ID, "message_and_noshi");
   const gift = await placePickupOrder(
     MERCHANT_ID,
@@ -117,7 +111,6 @@ export async function openTradeShop(fixture: MemoryFixture) {
     { key: "gift", email: "hana@example.test", orderDetails: GIFT },
   );
 
-  // Two guests take the six hotcake financiers, and two people ask for more.
   await orderFromMenu(MERCHANT_ID, "first", "hotcake_financier", 2);
   await orderFromMenu(MERCHANT_ID, "second", "hotcake_financier", 4);
   await reconcileFeed();
@@ -126,12 +119,10 @@ export async function openTradeShop(fixture: MemoryFixture) {
     await change("/operations/sell_out_ask.record", "POST", {
       input: { variantId: hotcake, askId },
     });
-  // A sale at the counter for cash.
   await sellForCash(staff.session, organisationId, LOCATION, [
     "menu_entry_patisserie_financier_matcha",
   ]);
 
-  // The level of a bake by hand, three bakes to accept, and the flour.
   const board = await readBoard(organisationId, owner.session);
   const houjicha = countedProduct(board, "Houjicha financier");
   const level = await putLevel(organisationId, owner.session, {
@@ -149,7 +140,6 @@ export async function openTradeShop(fixture: MemoryFixture) {
   const flour = await orderFlour(shop);
   await flour.receive("flour-part");
 
-  // Square has sent two payouts to the bank.
   const square = new FakeSquare();
   network.use(
     http.all("https://connect.squareupsandbox.com/*", ({ request }) =>
@@ -178,8 +168,6 @@ export async function openTradeShop(fixture: MemoryFixture) {
     ...paid("po_next", arrivesOn, "SENT"),
     entries: [{ type: "CHARGE", ...PAYOUTS.onItsWay }],
   });
-  // The hours, one closed day, and the shifts of next week. The orders came
-  // before, so that the shop takes them at any hour of the journey.
   const closedOn = addShopDays(today, 9);
   const open = {
     closed: false,
@@ -237,7 +225,6 @@ export async function openTradeShop(fixture: MemoryFixture) {
   };
 }
 
-/** The codes that the Order queue shows. */
 export async function orderCodes({ author: owner }: MemoryFixture) {
   const now = Date.now();
   const read = await readOnPage(owner, "order_times.read", {

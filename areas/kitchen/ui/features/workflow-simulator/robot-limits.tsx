@@ -38,12 +38,6 @@ const LIMITS_TEXT = defineMessages({
   },
 });
 
-/**
- * One operation's margins against the robot's rated limits (Refactor 16,
- * step 7): the joint with the least speed margin, the longest time at a
- * torque limit, the deepest contact, the grip slip, and one line for each
- * warning or failure. An older engine measured nothing.
- */
 export function RobotLimits(
   props: Readonly<{ margins: MarginSummary }>,
 ): React.ReactNode {

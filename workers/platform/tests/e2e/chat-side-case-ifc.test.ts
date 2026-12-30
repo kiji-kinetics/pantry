@@ -39,23 +39,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A side Case keeps the audience of the chat that proposed it.
- *
- * The owner and an admin share the Launch Project, and the owner asks a
- * shared chat there about wholesale volumes. The agent proposes two side
- * Cases. The admin, an editor of the chat, sees both cards and starts one: it
- * becomes the admin's own chat in Launch and runs with the brief. Then the
- * owner moves the source chat to the Kitchen Project, which the admin cannot
- * read. The admin keeps Launch, but the admin's side Case closes for the
- * admin: it does not open and takes no message, because its brief came from a
- * chat that the admin can no longer read. The admin cannot start the other
- * proposal either; the owner, who still reads the source chat, can.
- *
- * The source chat and the briefs share no word, so the side Case's context
- * search finds nothing of the source chat. Only the proposal carries the
- * source chat's audience into the side Case.
- */
 it(
   "closes a side Case for a person who loses the chat that proposed it",
   { timeout: 240_000 },
@@ -159,7 +142,6 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   await finished(owner, parentId);
   expect(await answers(owner, parentId)).toEqual([ANSWER]);
 
-  // 1. Allowed: the admin edits the shared chat and starts a side Case.
   const cards = await readCards(admin, paths.chat, parentId);
   expect(cards.map(cardSummary)).toEqual([
     { title: PROPOSALS[1].title, state: "open", mayDecide: true },
@@ -185,8 +167,6 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   expect(opened.body).toMatchObject({
     conversation: { placement: { projectId: launch } },
   });
-  // The admin's Activity timeline names the side Case and links it to the
-  // chat that proposed it.
   const adminSideCase = await startedSideCase(owner, PROPOSALS[0].title);
   const adminBefore = await timelineOf(admin);
   expect(
@@ -198,15 +178,12 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   expect(adminBefore.map((event) => event.caseId)).toContain(
     adminSideCase.sourceCaseId,
   );
-  // The Activity list names it too, with the same title.
   const adminListBefore = await listOf(admin);
   expect(
     adminListBefore.find((entry) => entry.caseId === adminSideCase.caseId)
       ?.title,
   ).toBe(PROPOSALS[0].title);
 
-  // 2. Denied: the source chat moves where the admin cannot read it. The
-  // admin still reads Launch, but the admin's side Case closes.
   const moved = await shareChat(
     owner,
     paths.chat,
@@ -227,8 +204,6 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
     null,
   );
   expect(closed.status).toBe(403);
-  // The timeline closes it too: the admin's side Case keeps no title and no
-  // link, and nothing of the proposal shows.
   const adminAfter = await timelineOf(admin);
   const closedEvent = adminAfter.find(
     (event) => event.caseId === adminSideCase.caseId,
@@ -241,7 +216,6 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   expect(adminAfter.map((event) => event.caseId)).not.toContain(
     adminSideCase.sourceCaseId,
   );
-  // The Activity list keeps the Case with no title: its origin names it.
   const adminListAfter = await listOf(admin);
   expect(
     adminListAfter.find((entry) => entry.caseId === adminSideCase.caseId),
@@ -265,7 +239,6 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   expect(otherStart.status).toBe(404);
   expect(recorded.requests).toHaveLength(requestsBefore);
 
-  // 3. Allowed again: the owner still reads the source chat and starts it.
   const ownerStart = await postJson(
     owner,
     startPath(paths.chat, parentId, cardId(cards, PROPOSALS[1].title)),
@@ -316,7 +289,6 @@ async function sideCaseFlowJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** The Activity list, as one person reads it. */
 async function listOf(
   person: Member,
 ): Promise<readonly CaseExecutionCaseRef[]> {
@@ -325,7 +297,6 @@ async function listOf(
   return read.cases ?? [];
 }
 
-/** The day's Activity timeline, as one person reads it. */
 async function timelineOf(
   person: Member,
 ): Promise<readonly CaseTimelineCase[]> {
@@ -337,7 +308,6 @@ async function timelineOf(
   return read.timeline?.cases ?? [];
 }
 
-/** The source turn proposes two side Cases; each side Case answers its brief. */
 async function replyToModel(
   recorded: Recorded,
   { request }: Parameters<HttpResponseResolver>[0],
@@ -356,7 +326,6 @@ async function replyToModel(
   const calls = calledToolNames(body);
   const next = PROPOSALS[calls.filter(isProposal).length];
   if (next === undefined) return reply(ANSWER, id);
-  // A large catalogue offers the tool after a search, as a real model sees it.
   if (
     !offeredToolNames(body).includes("propose_side_case") &&
     calls.at(-1) !== "tool_search"
@@ -412,10 +381,6 @@ function conversationIdOf(body: unknown): ConversationId {
   return body.conversationId;
 }
 
-/**
- * Shares a private chat into a shared Project, or moves a shared chat to
- * another one, as the Portal dialog does.
- */
 async function shareChat(
   person: Member,
   chatPath: string,
@@ -462,7 +427,6 @@ async function proposalStates(
   return rows.results;
 }
 
-/** A started side Case and the Case that proposed it, as the store records them. */
 async function startedSideCase(
   person: Member,
   title: string,

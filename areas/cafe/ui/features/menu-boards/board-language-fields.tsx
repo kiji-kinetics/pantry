@@ -1,8 +1,3 @@
-// The board editor in another language (Plan 103 D8). A switch shows the
-// board in the menu's source language or in one of its translations. In a
-// translation, a text field of the selected element edits the translation:
-// the source text shows as its placeholder, and a mark says when a guest
-// would read the source text.
 import React from "react";
 import { Button, SegmentedChoice } from "@kiji-kinetics/ui/index";
 import {
@@ -38,17 +33,12 @@ const MESSAGES = defineMessages({
   },
 });
 
-/** The menu's languages, its source first; empty for a menu in one language. */
 function menuLanguages(menu: MenuDraftSnapshot): readonly MenuLanguage[] {
   return menu.sourceLanguage === undefined || menu.sourceLanguage === null
     ? []
     : [menu.sourceLanguage, ...(menu.languages ?? [])];
 }
 
-/**
- * The language that the editor shows. Null shows the source language; a
- * language the menu no longer has also shows the source language.
- */
 export function shownLanguage(
   menu: MenuDraftSnapshot,
   showing: MenuLanguage | null,
@@ -83,7 +73,6 @@ export function BoardLanguageSwitch(props: Readonly<{
   );
 }
 
-/** One text prop of the selected element, in a translation language. */
 export function TranslationField(props: Readonly<{
   element: MenuBoardElement;
   prop: string;

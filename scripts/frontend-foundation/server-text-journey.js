@@ -1,13 +1,3 @@
-// The sentences that the server words (Plan 101): Today shows them in the
-// language of its person. The journey runs on the Portal fixture, whose
-// control API answers from the browser. It gives the home read two rows with
-// the server's own English sentences: a workspace that has no Slack, and a
-// refund that waits for a review. A person who chose 日本語 reads both rows
-// and their actions in Japanese; a person who chose English reads the
-// sentences as the server sent them. Then the commerce engine refuses an
-// approval with a control error code, and the review shows the Portal's
-// sentence of the code in each language. The screenshots are the evidence, in
-// output/portal-japanese.
 async function serverTextJourney(page) {
   const currentUrl = page.url();
   const originEnd = currentUrl.indexOf("/", currentUrl.indexOf("://") + 3);
@@ -28,7 +18,6 @@ async function serverTextJourney(page) {
       body: JSON.stringify(body),
     });
 
-  // The sentences of areas/organisation/server/control/routes/workspace.ts.
   const home = {
     ok: true,
     schemaVersion: "pantry.home.v1",
@@ -117,7 +106,6 @@ async function serverTextJourney(page) {
       .isVisible()
       .catch(() => false);
   const open = async (url = today) => {
-    // A new document: the Portal reads the preference and the home again.
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage))
         if (
@@ -175,9 +163,6 @@ async function serverTextJourney(page) {
       animations: "disabled",
     });
 
-    // A control error code (`CONTROL_ERROR_TEXTS`): the commerce engine
-    // refuses an approval because the record changed. The Portal words the
-    // code in its person's language.
     const review = `${today}&commerceAction=action_plan21_approval`;
     const refusals = {
       ja: {
@@ -191,7 +176,6 @@ async function serverTextJourney(page) {
           "This commerce record changed in another session. Review the latest value before retrying.",
       },
     };
-    // A change sends the CSRF cookie of a signed-in session.
     await page
       .context()
       .addCookies([

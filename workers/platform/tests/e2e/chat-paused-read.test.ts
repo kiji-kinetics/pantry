@@ -35,17 +35,6 @@ declare module "vitest" {
   }
 }
 
-/**
- * A person opens a chat whose run waits for a permission, unless what the
- * paused turn read has become closed to that person.
- *
- * The owner's chat holds an earlier answer. The next request pauses before its
- * first step ends. The chat and its goal open, and the owner allows the request
- * in place. In a second chat, a request reads the product draft and then asks
- * for one more read, so the paused turn holds product text that the timeline
- * does not show. The chat opens. Then the owner takes the product read away. The
- * chat and its goal close, and the refusal holds nothing of the permission.
- */
 it(
   "opens a chat that waits for a permission and closes it when its paused turn holds what the reader may not read",
   { timeout: 240_000 },
@@ -110,7 +99,6 @@ async function chatPausedReadJourney({ task }: TestContext): Promise<void> {
     return { conversationId, permissionRequestId: pause.id };
   };
 
-  // 1. Allowed: the chat holds an earlier turn, and the person reaches Allow.
   const open = await startPaused(OPEN_QUESTION);
   const openRead = await readChat(author, paths.chat, open.conversationId);
   expect(openRead.status, JSON.stringify(openRead.body)).toBe(200);
@@ -122,7 +110,6 @@ async function chatPausedReadJourney({ task }: TestContext): Promise<void> {
       },
     },
   });
-  // The chat shows the earlier answer. The paused step's answer stays out.
   expect(JSON.stringify(openRead.body)).toContain(GREETING_ANSWER);
   expect(JSON.stringify(openRead.body)).not.toContain(ASKED);
   const openGoal = await readGoal(author, paths.chat, open.conversationId);
@@ -151,7 +138,6 @@ async function chatPausedReadJourney({ task }: TestContext): Promise<void> {
     OPEN_ANSWER,
   ]);
 
-  // 2. Allowed: this paused turn read the draft, and the reader may read it.
   const closing = await startPaused(CLOSED_QUESTION);
   const beforeRevoke = await readChat(
     author,
@@ -161,8 +147,6 @@ async function chatPausedReadJourney({ task }: TestContext): Promise<void> {
   expect(beforeRevoke.status, JSON.stringify(beforeRevoke.body)).toBe(200);
   expect(JSON.stringify(beforeRevoke.body)).not.toContain(DESCRIPTION);
 
-  // 3. Denied: the reader lost that read. Only the paused turn holds the text,
-  // because the timeline of this chat has no product text.
   await revokeProductRead(
     author.organisationId,
     author.session,
@@ -245,7 +229,6 @@ async function replyToModel(
       `call_${id}`,
     );
   }
-  // A large catalogue hides the draft tool behind tool_search.
   return offeredToolNames(body).includes("product_description_draft_read")
     ? openRouterToolCall(
         "product_description_draft_read",

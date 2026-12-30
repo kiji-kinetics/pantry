@@ -79,7 +79,6 @@ function arrivalView(run: RunState, source: ArrivalSourceState): ArrivalView {
   return source;
 }
 
-/** Missing fields belong only to retained protocol 1–3 response normalization. */
 export function readProductionView(raw: unknown): ProductionView {
   if (raw === undefined) return { kind: "unavailable" };
   d.requireValue(isRecord(raw));

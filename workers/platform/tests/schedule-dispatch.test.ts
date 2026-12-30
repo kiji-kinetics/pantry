@@ -30,7 +30,6 @@ import {
 import { requireOrganisationId } from "./test-ids";
 
 const ORGANISATION = requireOrganisationId("organisation_plan30_schedules");
-// Monday 2026-08-24 12:00 JST.
 const NOW = Date.UTC(2026, 7, 24, 3, 0);
 
 describe("Schedule dispatch", () => {
@@ -39,8 +38,6 @@ describe("Schedule dispatch", () => {
     await seedScheduledAgent(db, { enabled: true });
     const queue = fakeQueue();
 
-    // The creation-time fence covers the current window, so the binding waits
-    // for its next occurrence instead of firing on the tick after setup.
     const beforeNextWindow = await runScheduleDispatch({
       env: {
         DB: db,
@@ -112,7 +109,6 @@ describe("Schedule dispatch", () => {
     const db = createDatabase();
     await seedScheduledAgent(db, { enabled: true });
     const bindings = await listEnabledScheduleBindings(db);
-    // Created at NOW (12:00 JST): today's 07:00 window is already stamped.
     expect(bindings[0]?.lastDispatchedWindow).toBe(
       "2026-08-24T07:00@Asia/Tokyo/daily",
     );
@@ -153,8 +149,6 @@ describe("Schedule dispatch", () => {
       actorUserId: "user_fbe449f6-7995-538c-a3a8-81b0623a641e",
       now: reEnabledAt,
     });
-    // Windows missed while disabled are not backfilled: the current window was
-    // stamped at re-enable, so nothing fires until the next one.
     expect(
       await runScheduleDispatch({
         env: {
@@ -373,7 +367,5 @@ async function seedScheduledAgent(
   });
 }
 
-// One owner for the agent-operations test schema; a second copy here drifts
-// out of step with the data module's reads.
 const createDatabase = (): SingleDatabase =>
   createAgentOperationsDatabase(ORGANISATION);

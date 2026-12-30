@@ -10,8 +10,6 @@ import { hasMerchantId, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-// The media commands. A new record names bytes the store must hold; the
-// last record of some bytes takes them out of the store after it commits.
 async function mediaCommand(
   ctx: HttpRouteContext,
   route: Readonly<{
@@ -48,7 +46,6 @@ async function mediaCommand(
         ctx.media !== undefined &&
         ctx.authority.mediaUsingBytes(route.merchantId, before.sha256) === 0
       ) {
-        // A failure leaves unused bytes in the store; nothing reads them.
         await ctx.media
           .delete(mediaObjectKey(route.merchantId, before.sha256))
           .catch((error: unknown) =>
@@ -115,11 +112,6 @@ export async function listMediaRoute(
   return jsonResponse(200, ctx.authority.readMediaLibrary(route.merchantId));
 }
 
-/**
- * The bytes of one library image, for the merchant's own app: a board that
- * shows an image that no listed product shows yet reads it here, and the
- * app decides who else may see it.
- */
 export async function readMediaContentRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_media_content">,

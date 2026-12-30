@@ -10,10 +10,6 @@ import { parseKitchenSimulationJobSubmitRequest } from "@kiji-kinetics/kitchen-c
 
 const JOB_ID = "^[a-z0-9][a-z0-9-]{0,63}$";
 
-/**
- * Plan 107 Phase 4: physics verification on the server. A job runs longer
- * than a turn, so one tool starts it, reads it and cancels it (D17).
- */
 export const kitchenPhysicsVerify = defineKitchenTool({
   name: "kitchen_physics_verify",
   description:
@@ -110,7 +106,6 @@ function parsePhysicsVerifyArgs(input: unknown): KitchenPhysicsVerifyRequest {
     (preset === null && pieces !== null)
   )
     throw invalid();
-  // The same schema as the route: one target, a known preset, bounded pieces.
   const submit = parseKitchenSimulationJobSubmitRequest({
     target:
       preset !== null

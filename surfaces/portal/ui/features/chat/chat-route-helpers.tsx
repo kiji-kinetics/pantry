@@ -39,7 +39,6 @@ export function threadPreviewIsFresh(preview: ThreadPreview): boolean {
 export function readNoThreadPreview(): null {
   return null;
 }
-/** A click on a chat with open work must run the read that reconnects it. */
 export function previewOfReadyThread(data: ChatPageData | null): ChatPageData | null {
   return data?.conversation?.work.kind === "ready" ? data : null;
 }
@@ -51,13 +50,9 @@ export type ChatThreadsResize = {
   moved: boolean;
 };
 
-/** Signals that arrive within this time give one read. */
-/** How long the pointer rests on a row before its read starts. */
 export const THREAD_PREVIEW_REST_MS = 120;
-/** How long a click may use a read that finished before it. */
 const THREAD_PREVIEW_ANSWER_MS = 5_000;
 export const SIGNAL_READ_DELAY_MS = 150;
-/** While the signal socket is live, the page still reads this often. */
 export const SIGNAL_SAFETY_READ_MS = 60_000;
 
 export function streamAfterConversationRefresh(
@@ -88,7 +83,6 @@ export function formatUsage(usage: ChatTurnUsage | null): string {
     usage.totalTokens.toLocaleString(locale),
   );
 }
-/** How long a stop or a steer settles before the Portal offers Retry stop. */
 export const STOP_RETRY_AFTER_MS = 6_000;
 
 function applyReadSequence<

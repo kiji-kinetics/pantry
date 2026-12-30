@@ -1,87 +1,4 @@
 #!/usr/bin/env node
-// Moves one module of the Platform Worker into a workspace package of its own
-// (Refactor 17, Stage B, decision D1). docs/runbooks/refactor-17-module-move.md
-// tells how to use it on the day of a move and on an open branch.
-//
-//   node scripts/refactor-17/move-module.mjs <plan.json>               do the move
-//   node scripts/refactor-17/move-module.mjs <plan.json> --check       change nothing; exit 1 when a run would change a file
-//   node scripts/refactor-17/move-module.mjs <plan.json> --sync-plan   add the files that scripts/layers.json gives the module to the plan
-//
-//   --root <folder>    the checkout to change (default: the checkout of this script)
-//   --no-install       do not run pnpm install after the change
-//   --stage            `git add` each file that the run wrote, by its path
-//   --report <file>    write the counts as JSON
-//
-// The plan (scripts/refactor-17/plans/<module>.json) names the module of
-// scripts/layers.json, each source file with its place in the target folder,
-// the package, and the text edits of the configs that cannot read
-// scripts/lib/source-roots.mjs.
-//
-// One run does the whole move, in this order:
-//    1. `git mv` of each source file that is still at its old path.
-//    2. package.json and tsconfig.json of the new package: source only, with
-//       an `exports` map and no build step. With `package.typeCheck: false`
-//       in the plan, the package has no check:types script. With
-//       `package.existing: true`, the module joins a package that exists:
-//       its manifest gets the export entries, the dependencies and the
-//       devDependencies of the plan, and it keeps the rest and its tsconfig.
-//       In a package under a cover of scripts/layers.json, each folder of the
-//       moved files gets a rule.
-//    3. The workspace entry, and the dependency in each package that imports
-//       the module by name.
-//    4. Each import of a moved file, in each source file of the tree: `from`,
-//       `import()`, `declare module`, `require`, `vi.mock`, `new URL`. A file
-//       of a workspace package imports the module by name. A file with no
-//       package of its own (scripts/) keeps a relative path. A moved file
-//       that imports a file that git ignores and a build writes (a Wasm
-//       module) names it by its new relative path.
-//    5. Each path of a moved file in a lint, a ratchet, a config, a Dockerfile,
-//       a CI file and a document, and the path of each folder that moves
-//       whole. Plans and evidence keep the old paths in their text; only
-//       the target of a Markdown link to a moved file changes. A glob of the
-//       Worker source that selects a moved file of a folder that does not
-//       move whole is a fault: the plan adds the new path with an edit.
-//    6. scripts/layers.json: one rule for the folder, the package and the
-//       cover. The rule of a folder that moved whole goes. A package that
-//       exists keeps its line, which gives the module each file in it.
-//    7. The ratchet files in their own order. No count changes.
-//    8. The text edits of the plan. An edit is done when the file holds its
-//       replace text, also with each path in it that a later plan moved. An
-//       edit with an empty replace text removes its find text, and it is
-//       done when the file does not hold that text.
-//    9. Prettier, only for a file that this run changed and that was clean
-//       before the change. A file of `keepForm` in the plan keeps each import
-//       on its line, where the wrap of Prettier would move a ratchet.
-//   10. `git add` of the new package files, `pnpm install`, then the
-//       commands of `regenerate` in the plan.
-//
-// `stays` in the plan names the files of the module that do not move: a path,
-// or a folder with a final /. They keep their module in scripts/layers.json,
-// and --sync-plan does not add them.
-//
-// A move out of the package of an area (the contract packages, 2026-11-24):
-//   - `moduleFrom` names the area whose public files (`contracts` of
-//     scripts/layers.json) go into the module of the plan,
-//     areas/<area>/contract. --sync-plan adds each such file. The entries of
-//     `contracts` that name them go, because the package is the contract.
-//   - An import of a moved file by the name of its old package gets the name
-//     of the new package, or a relative path inside it. The old package
-//     loses the export entry of a moved file.
-//   - `movedFolders` names a folder that moves whole to a folder with
-//     another last name (areas/cafe/server/contract to server/ of the
-//     package), so that a lint, a config or a document that names it
-//     follows it.
-//   - A dependency on the package of an area plan stays only while a file of
-//     the package imports it by name: in each package that depends on the
-//     old package, and in the package of the plan. So no stale dependency
-//     keeps a cycle between the packages.
-//   - A file of an earlier plan that a later plan moved again is done for
-//     the earlier plan, and its export entry of one file leaves the manifest
-//     of the earlier plan.
-//
-// A second run on a moved tree changes nothing. On a branch that was cut
-// before the move, run it after the rebase: it changes each import that the
-// branch added. It reads the old paths from the plan, so it needs no old file.
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -135,8 +52,6 @@ const checkOnly = flag("--check");
 const LAYER_MAP = "scripts/layers.json";
 const CLONES_RATCHET = "scripts/clones-ratchet.json";
 const WORKSPACE_FILE = "pnpm-workspace.yaml";
-// The folder of the Platform Worker, by its old and its new name: a plan of a
-// move before the rename names the old one.
 const WORKER_FOLDER = "services/platform";
 const workerFolders = [
   WORKER_FOLDER,
@@ -163,11 +78,6 @@ function onDisk(path) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// The plan and the tree. Each path below is a path after the move: a file
-// that still waits for its `git mv` is read from its old path.
-
-/** The other plans of the folder. */
 const otherPlans = readdirSync(dirname(planPath))
   .filter(
     (name) =>
@@ -176,7 +86,6 @@ const otherPlans = readdirSync(dirname(planPath))
   .map((name) =>
     JSON.parse(readFileSync(join(dirname(planPath), name), "utf8")),
   );
-/** old path -> new path, for each file that another plan moves. */
 const movesOfOtherPlans = new Map(
   otherPlans.flatMap((other) =>
     Object.entries(other.files ?? {}).map(([from, inside]) => [
@@ -185,11 +94,6 @@ const movesOfOtherPlans = new Map(
     ]),
   ),
 );
-/**
- * The place now of a file that a later plan moved again, or null: a public
- * file of an area went into the contract package of the area after the
- * move of the area.
- */
 function movedAgain(path) {
   let current = path;
   for (let step = 0; step < 8 && movesOfOtherPlans.has(current); step += 1) {
@@ -199,10 +103,6 @@ function movedAgain(path) {
   return null;
 }
 
-/**
- * old path -> new path, for each file of the plan. A file that a later plan
- * moved again is done here, and the later plan holds it now.
- */
 const planFiles = new Map(
   Object.entries(plan.files)
     .map(([from, inside]) => [from, `${plan.target}/${inside}`])
@@ -214,7 +114,6 @@ const movedOn = Object.keys(plan.files).length - planFiles.size;
 const oldPathOf = new Map([...planFiles].map(([from, to]) => [to, from]));
 const packageName = plan.package.name;
 
-/** new path -> old path, for each file that still waits for its move. */
 const waiting = new Map();
 for (const [from, to] of planFiles) {
   const before = onDisk(from);
@@ -238,10 +137,6 @@ const tree = git("ls-files", "-co", "--exclude-standard")
 const known = new Set(tree);
 const diskPath = (path) => waiting.get(path) ?? path;
 
-// The name of the package is its own. scripts/check-layers.mjs finds the
-// module of a package by the name in its package.json, so the last part of
-// the name can differ from the folder (`@kiji-kinetics/area-devices` in
-// areas/devices).
 for (const path of tree) {
   if (posix.basename(path) !== "package.json") continue;
   if (path === `${plan.target}/package.json`) continue;
@@ -260,9 +155,7 @@ for (const path of tree) {
 }
 
 const originals = new Map();
-/** path -> the text that this run writes. */
 const pending = new Map();
-/** path -> the kinds of change, for the report. */
 const kinds = new Map();
 
 function original(path) {
@@ -299,11 +192,7 @@ async function putJson(path, value, kind) {
   put(path, await pretty(path, `${JSON.stringify(value, null, 2)}\n`), kind);
 }
 
-// A plan names each file at its place on the day of its move. A later move of
-// another module can take a file of keepForm or of an edit, or a folder that
-// the text of an edit names: the plans beside this one give its place now.
 const laterMoves = movesOfOtherPlans;
-/** Each plan of the folder, this one first: its module and its moves. */
 const plansHere = [
   {
     module: plan.module,
@@ -334,11 +223,8 @@ function laterPath(path) {
     current = laterMoves.get(current);
   }
   if (known.has(current)) return current;
-  // A file that stayed in a folder that scripts/refactor-17/rename-folder.mjs
-  // renamed (services/platform is workers/platform).
   return known.has(renamedPath(current)) ? renamedPath(current) : path;
 }
-/** The place now of a folder that a later plan moved whole, or null. */
 const laterFolders = new Map();
 function laterFolder(folder) {
   if (laterFolders.has(folder)) return laterFolders.get(folder);
@@ -349,12 +235,8 @@ function laterFolder(folder) {
     renamed !== folder &&
     tree.some((path) => path.startsWith(`${renamed}/`))
   ) {
-    // The folder holds files under its new name.
     place = renamed;
   } else if (!tree.some((path) => path.startsWith(prefix))) {
-    // The last plan in foundationOrder that moved a file of the folder moved
-    // the rest of it, and the name of the folder with it. The areas move
-    // after the foundation.
     const rank = (module) =>
       module.startsWith("foundation/")
         ? layerMapAtStart.foundationOrder.indexOf(posix.basename(module))
@@ -381,7 +263,6 @@ function laterFolder(folder) {
 }
 const PATH_IN_TEXT =
   /(?<![\w./@-])((?:apps|packages|services|workers)\/[\w@.*/{},-]+)/g;
-/** A text of the plan, with each path that a later plan moved at its place. */
 function laterText(text) {
   return text.replace(PATH_IN_TEXT, (path) => {
     const file = laterPath(path);
@@ -396,9 +277,6 @@ function laterText(text) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// The module in scripts/layers.json.
-
 const layerMapAtStart = JSON.parse(original(LAYER_MAP));
 const rulesAtStart = Object.entries(layerMapAtStart.rules).sort(
   ([a], [b]) => b.length - a.length,
@@ -410,10 +288,6 @@ function moduleAtStart(path) {
     null
   );
 }
-/**
- * True for a public file of an area at the start: a path or a folder of
- * `contracts` in scripts/layers.json.
- */
 function publicAtStart(path) {
   return (layerMapAtStart.contracts ?? []).some(
     (entry) =>
@@ -421,18 +295,12 @@ function publicAtStart(path) {
       (entry.endsWith("/") ? path.startsWith(entry) : path === entry),
   );
 }
-// `moduleFrom` in the plan: the area whose public files the plan moves into
-// the contract package of the area (the module areas/<area>/contract). Each
-// public file of that area belongs to the plan, and each other file stays.
 const moduleFrom = plan.moduleFrom ?? null;
-/** True for a file that the module of the plan holds at the start. */
 const ofThePlan = (path) =>
   moduleAtStart(path) === plan.module ||
   (moduleFrom !== null &&
     moduleAtStart(path) === moduleFrom &&
     publicAtStart(path));
-// The files of the module that stay where they are: a path, or a folder with
-// a final /. The Portal module keeps its HTML entries in apps/portal/src.
 const stays = plan.stays ?? [];
 const staysAt = (entry, path) =>
   entry.endsWith("/") ? path.startsWith(entry) : path === entry;
@@ -501,8 +369,6 @@ for (const path of outside) {
     `${path}: ${LAYER_MAP} gives it to ${plan.module}, and the plan does not name it. Run this script with --sync-plan.`,
   );
 }
-// A file that moved has no line of its own in the map any more: a rule of
-// its old folder can name another module.
 for (const from of stillOld.keys()) {
   const module = moduleAtStart(from);
   if (module !== null && !ofThePlan(from)) {
@@ -513,12 +379,6 @@ for (const from of stillOld.keys()) {
 }
 stopOnFaults();
 
-// ---------------------------------------------------------------------------
-// 2. The package files.
-
-// One manifest, or a list: a package with Worker files and Portal files takes
-// the versions of the Worker and of the Portal. The first one that has the
-// name gives its version.
 const versionSources = [plan.package.versionsFrom].flat();
 const versions = versionSources.map((path) =>
   JSON.parse(original(laterPath(path))),
@@ -538,7 +398,6 @@ function versionOf(name) {
   return version;
 }
 const manifestPath = `${plan.target}/package.json`;
-/** A manifest with one more dependency, after its last workspace dependency. */
 function withDependency(manifest, name, version) {
   if (
     manifest.dependencies?.[name] !== undefined ||
@@ -553,11 +412,6 @@ function withDependency(manifest, name, version) {
   entries.splice(last + 1, 0, [name, version]);
   return { ...manifest, dependencies: Object.fromEntries(entries) };
 }
-/**
- * The export entries of a plan, less each entry of one file that a later
- * plan moved out of the package: a public file of an area went into the
- * contract package of the area.
- */
 function exportsStillHere(entries) {
   return Object.fromEntries(
     Object.entries(entries).filter(([key, value]) => {
@@ -569,9 +423,6 @@ function exportsStillHere(entries) {
   );
 }
 if (plan.package.existing === true) {
-  // The module joins a package that exists: the manifest gets the export
-  // entries and the dependencies of the plan and keeps the rest. The package
-  // keeps its tsconfig and its scripts.
   const manifest =
     original(manifestPath) === null ? null : readJson(manifestPath);
   if (manifest?.name !== packageName) {
@@ -613,9 +464,6 @@ if (plan.package.existing === true) {
     }
   }
 } else {
-  // A later move of another plan adds its package to the dependencies of
-  // this package when a file here imports it (the areas import each other).
-  // A second run keeps those dependencies.
   const otherPackages = new Set(
     plansHere.map(({ name }) => name).filter((name) => name !== packageName),
   );
@@ -631,9 +479,6 @@ if (plan.package.existing === true) {
   for (const [name, version] of kept) {
     dependencies = withDependency(dependencies, name, version);
   }
-  // A later plan with package.existing can move the files of another module
-  // into this package (areas/shopify into areas/integrations). After its
-  // move, a second run keeps its export entries and its dependencies.
   let exportEntries = exportsStillHere(plan.package.exports);
   for (const joined of plansHere) {
     if (joined.name !== packageName || joined.target !== plan.target) continue;
@@ -657,8 +502,6 @@ if (plan.package.existing === true) {
       private: true,
       type: "module",
       exports: exportEntries,
-      // A package that reads an `Env` key that another module merges fails a
-      // type check of its own; the Worker program checks its files.
       scripts:
         plan.package.typeCheck === false
           ? undefined
@@ -677,7 +520,6 @@ if (plan.package.existing === true) {
   );
 }
 
-/** The specifier of a file of the package, by name, or null. */
 function specifierByName(inside) {
   const subpath = `./${inside.replace(/\.(d\.ts|tsx?|mts|mjs|js)$/, "")}`;
   for (const [key, value] of Object.entries(plan.package.exports)) {
@@ -698,8 +540,6 @@ function specifierByName(inside) {
       return `${packageName}${subpath.slice(1)}`;
     }
   }
-  // An entry whose name is not its path, such as "./boundary":
-  // "./src/boundary.ts" in a package that exists.
   for (const [key, value] of Object.entries(plan.package.exports)) {
     const target = typeof value === "string" ? value : value.default;
     if (!key.includes("*") && target === `./${inside}`) {
@@ -709,10 +549,6 @@ function specifierByName(inside) {
   return null;
 }
 
-// ---------------------------------------------------------------------------
-// 4. The imports.
-
-/** The folder of the nearest package.json above a file, "" for the root. */
 const manifestFolders = new Map();
 function packageFolderOf(path) {
   let folder = posix.dirname(path);
@@ -734,7 +570,6 @@ function packageFolderOf(path) {
 
 const SUFFIXES = [".ts", ".tsx", ".mts", ".d.ts", ".mjs", ".js"];
 const INDEXES = ["/index.ts", "/index.tsx", "/index.mjs", "/index.js"];
-/** The file that a relative specifier names, in a set of paths. */
 function resolveIn(has, folder, specifier) {
   const base = posix.normalize(posix.join(folder, specifier));
   if (has(base)) return { file: base, style: "exact" };
@@ -753,12 +588,6 @@ function resolveIn(has, folder, specifier) {
   return null;
 }
 const inPlan = (path) => planFiles.has(path);
-/**
- * True for a public file (`contracts` of scripts/layers.json) of an area
- * other than the module of an area plan. The areas import each other's public
- * files in a circle, so no order of the areas moves each public file before
- * its importers.
- */
 function publicOfAnotherArea(path) {
   if (!plan.module.startsWith("areas/")) return false;
   const module = moduleAtStart(path);
@@ -768,18 +597,12 @@ function publicOfAnotherArea(path) {
     entry.endsWith("/") ? path.startsWith(entry) : path === entry,
   );
 }
-/**
- * True for a file of another surface, when this plan moves a surface. The
- * surfaces import each other in circles (slack and webhooks, voice and the
- * Portal), so no order moves each surface before its importers.
- */
 function fileOfAnotherSurface(path) {
   if (!plan.module.startsWith("surfaces/")) return false;
   const module = moduleAtStart(path);
   if (module === null || !module.startsWith("surfaces/")) return false;
   return module !== plan.module;
 }
-/** "moved file -> file of another module" for each import that stays relative. */
 const intoWorker = new Set();
 const inTree = (path) => known.has(path);
 
@@ -788,8 +611,6 @@ const LEADS = [
   String.raw`\bimport\s*(?:\(\s*)?`,
   String.raw`\bdeclare\s+module\s+`,
   String.raw`\brequire\s*\(\s*`,
-  // `vi.importActual<Record<string, unknown>>(…)`: a type argument with one
-  // level of nesting.
   String.raw`\bvi\.(?:mock|doMock|unmock|doUnmock|importActual|importMock)\s*(?:<(?:[^<>()]|<[^<>()]*>)*>)?\s*\(\s*`,
   String.raw`\bnew\s+(?:Node)?U(?:RL|rl)\s*\(\s*`,
   String.raw`\bimport\.meta\.(?:glob|resolve)\s*\(\s*`,
@@ -807,18 +628,14 @@ const counts = {
   declareModule: 0,
   paths: 0,
 };
-/** The source files that are read again for a quoted path after the edits. */
 const quotedCandidates = [];
-/** package folder -> true, for each package that imports the module by name. */
 const consumers = new Set();
 
-/** The new specifier of a relative specifier, or null when it stays. */
 function newSpecifier(path, specifier) {
   const [bare, query = ""] = specifier.split(/(?=[?#])/, 2);
   const folder = posix.dirname(path);
   const oldPath = oldPathOf.get(path);
   if (oldPath !== undefined) {
-    // A moved file. Its specifiers were written for its old folder.
     if (resolveIn(inTree, folder, bare) !== null) return null;
     const moved = resolveIn(inPlan, posix.dirname(oldPath), bare);
     if (moved !== null) {
@@ -832,10 +649,6 @@ function newSpecifier(path, specifier) {
       left !== null &&
       (publicOfAnotherArea(left.file) || fileOfAnotherSurface(left.file))
     ) {
-      // A public file of another area, or a file of another surface, that has
-      // not moved yet: the moved file names it by its relative path. The move
-      // of that module names it by its package, so no relative import into
-      // the Worker or the Portal is left after the last move of the group.
       intoWorker.add(`${path} -> ${left.file}`);
       return relativeSpecifier(folder, left.file, left.style) + query;
     }
@@ -845,8 +658,6 @@ function newSpecifier(path, specifier) {
       );
       return null;
     }
-    // A file that git ignores and a build writes, such as the Wasm module of
-    // packages/contracts: the moved file names it by its new relative path.
     const built = resolveIn(onDisk, posix.dirname(oldPath), bare);
     if (built === null || built.file.startsWith("../")) return null;
     if (workerFolders.some((folder) => inFolder(built.file, folder))) {
@@ -875,11 +686,6 @@ function newSpecifier(path, specifier) {
   return byName + query;
 }
 
-// A move out of the package of an area (its public files into its contract
-// package): the other packages import a moved file by the name of its old
-// package, so each such import gets the name of the new package, or a
-// relative path inside it. The old package keeps the rest of its files.
-/** folder -> { folder, name, exports }, for each area package that files leave */
 const sourcePackages = new Map();
 for (const from of planFiles.keys()) {
   const folder = packageFolderOf(from);
@@ -897,7 +703,6 @@ for (const from of planFiles.keys()) {
 const sourceByName = new Map(
   [...sourcePackages.values()].map((source) => [source.name, source]),
 );
-/** The moved file that a subpath of an old package names, or null. */
 function movedFileOf(source, subpath) {
   for (const [key, value] of Object.entries(source.exports)) {
     const target =
@@ -935,7 +740,6 @@ const BY_OLD_NAME =
           .join("|")})(/[^"'\`\\n]*)?\\2`,
         "g",
       );
-/** The new specifier of an import by the name of an old package, or null. */
 function specifierOfOldName(path, name, rest) {
   const [bare, query = ""] = rest.split(/(?=[?#])/, 2);
   const from = movedFileOf(sourceByName.get(name), `.${bare}`);
@@ -1000,9 +804,6 @@ for (const path of tree) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 3. The workspace entry and the dependencies.
-
 {
   const text = textOf(WORKSPACE_FILE);
   const entry = `  - ${plan.workspaceEntry}`;
@@ -1022,13 +823,10 @@ for (const path of tree) {
 for (const folder of [...consumers].sort()) {
   const path = `${folder}/package.json`;
   const manifest = readJson(path);
-  // After the last workspace dependency, so that they stay together.
   const next = withDependency(manifest, packageName, "workspace:*");
   if (next !== manifest) await putJson(path, next, "config");
 }
 
-// An export entry of one file follows the file: the old package of a moved
-// file loses the entry.
 for (const source of sourcePackages.values()) {
   const path = `${source.folder}/package.json`;
   const manifest = readJson(path);
@@ -1047,12 +845,6 @@ for (const source of sourcePackages.values()) {
   }
 }
 
-// A dependency on the package of an area plan stays only while a file of the
-// package imports it by name. A move into a contract package takes the last
-// import of an area package from some packages, and the dependency would keep
-// a cycle between the packages. This holds for each package that depends on
-// a package that files left, and for the package of this plan, so that a
-// second run of an earlier plan gives the same manifest.
 {
   const areaPackages = new Set(
     plansHere
@@ -1060,7 +852,6 @@ for (const source of sourcePackages.values()) {
       .map(({ name }) => name),
   );
   const leftPackages = new Set(sourceByName.keys());
-  /** package folder -> the source files and style sheets of the package */
   const filesOf = new Map();
   for (const path of tree) {
     if (!SOURCE.test(path) && !path.endsWith(".css")) continue;
@@ -1107,9 +898,6 @@ for (const source of sourcePackages.values()) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// 5. The paths in lints, ratchets, configs and documents.
-
 if (planFiles.size === 0) {
   faults.push(`${planArgument}: the plan names no file`);
   stopOnFaults();
@@ -1122,15 +910,9 @@ const FROM_ROOT = new RegExp(
     .join("|")})(?![\\w/-])`,
   "g",
 );
-/** True for a file or a folder of the tree, at its path after the move. */
 const exists = (path) =>
   known.has(path) || existsSync(join(root, diskPath(path)));
 
-// A folder moves whole when each tracked file in it is in the plan and keeps
-// its place below the folder. A lint, a config or a document can name such a
-// folder (`.../data/shared-rows/`, `.../actor-journal/**/*.ts`): the name
-// moves with it.
-/** old folder -> new folder, for each folder that moves whole. */
 const movedFolders = new Map();
 const notWhole = new Set();
 const treeOnDisk = tree.map(diskPath);
@@ -1157,10 +939,6 @@ for (const [from, to] of planFiles) {
     next = posix.dirname(next);
   }
 }
-// `movedFolders` in the plan: a folder that moves whole to a folder with
-// another last name (areas/cafe/server/contract to the folder server of the
-// contract package). The plan names it, and each file in it must keep its
-// place below the new folder.
 for (const [from, inside] of Object.entries(plan.movedFolders ?? {})) {
   const to = `${plan.target}/${inside}`;
   const prefix = `${from}/`;
@@ -1186,18 +964,14 @@ const FOLDER_FROM_ROOT =
           .join("|")})(?=/|[^\\w./-]|$)`,
         "g",
       );
-/** The new path of a moved file or of a folder that moves whole, or null. */
 function movedPath(path) {
   if (planFiles.has(path)) return planFiles.get(path);
   return movedFolders.get(path.replace(/\/$/, "")) ?? null;
 }
-// A glob of the Worker source below its root that selects a moved file, in a
-// folder that does not move whole: the moved file leaves the glob.
 const GLOB = new RegExp(
   `(?<![\\w./@-])((?:${workerFolders.map(escaped).join("|")})\\/src\\/[\\w@./-]*\\*[\\w@.*/{},-]*)`,
   "g",
 );
-// A path or a glob in the target folder, which can select the moved file.
 const TARGET_PATH = new RegExp(
   `(?<![\\w./@-])(${escaped(plan.target)}/[\\w@.*/{},-]*)`,
   "g",
@@ -1242,8 +1016,6 @@ for (const path of tree) {
       return movedFolders.get(from);
     });
   }
-  // A path from the folder of a config or of a document, to a moved file or
-  // to a folder that moves whole. The imports of a source file are done above.
   if (!SOURCE.test(path) && !oldPathOf.has(path)) {
     next = next.replace(RELATIVE_PATH, (whole) => {
       const trimmed = whole.replace(/[.,;:]+$/, "");
@@ -1258,7 +1030,6 @@ for (const path of tree) {
       );
     });
   }
-  // A moved document or config: its paths were written for its old folder.
   if (!SOURCE.test(path) && oldPathOf.has(path)) {
     const oldFolder = posix.dirname(oldPathOf.get(path));
     next = next.replace(RELATIVE_PATH, (whole) => {
@@ -1280,9 +1051,6 @@ for (const path of tree) {
   put(path, next, "path");
 }
 
-// A frozen document keeps the old paths in its text. A Markdown link is the
-// exception: `pnpm lint:doc-links` refuses a link to a file that is gone, so
-// the target of a link to a moved file follows the file.
 for (const path of tree) {
   if (!path.endsWith(".md")) continue;
   if (!FROZEN.some((pattern) => pattern.test(path))) continue;
@@ -1308,9 +1076,6 @@ for (const path of tree) {
   put(path, next, "path");
 }
 
-// ---------------------------------------------------------------------------
-// 6. scripts/layers.json: one rule for the folder, the package, the cover.
-
 {
   const map = readJson(LAYER_MAP);
   const rule = `${plan.target}/`;
@@ -1323,9 +1088,6 @@ for (const path of tree) {
       delete map.files[key];
     }
   }
-  // The public files of `moduleFrom` are the contract package now: an entry
-  // of `contracts` that names a moved file, or a folder whose files all
-  // moved, goes. Step 5 gave each such entry its new path.
   if (moduleFrom !== null) {
     map.contracts = (map.contracts ?? []).filter((entry) => {
       if (map.packages[entry] !== undefined) return true;
@@ -1338,18 +1100,12 @@ for (const path of tree) {
     });
   }
   if (plan.package.existing === true) {
-    // The line of the package gives the module each file in it. The layer
-    // check reads a package under a cover file by file, so such a package can
-    // hold a folder of another module (areas/shopify in areas/integrations).
     const covered = map.covers.some((cover) => rule.startsWith(cover));
     if (map.packages[plan.target] !== plan.module && !covered) {
       faults.push(
         `${LAYER_MAP}: packages gives ${plan.target} to ${map.packages[plan.target] ?? "no module"}, and the plan moves ${plan.module} into it.`,
       );
     }
-    // A package under a cover has a rule for each of its folders: a moved
-    // file with no rule, or whose longest rule names another module, gets a
-    // rule for its first folder in the package.
     if (covered) {
       const longest = Object.keys(map.rules).sort(
         (a, b) => b.length - a.length,
@@ -1366,12 +1122,6 @@ for (const path of tree) {
       }
     }
   } else {
-    // A rule of a folder that moved whole is now inside the rule of the
-    // target. A rule of another module can come with it: an earlier move
-    // took the files of that module from the folder and left the rule, and
-    // each file that the rule selects now is a file of this plan. A rule that
-    // selects a file of another module stays: a later plan moved that module
-    // into this package (areas/integrations/shopify/ of areas/shopify).
     for (const key of Object.keys(map.rules)) {
       if (key === rule || !key.startsWith(rule)) continue;
       const others = tree.some(
@@ -1391,11 +1141,6 @@ for (const path of tree) {
       map.covers.push(`${plan.target.split("/")[0]}/`);
     }
   }
-  // A rule whose folder holds no file after the move: the move took the
-  // whole folder to a folder of another name, or it took the last files of
-  // a folder whose rule names another module (services/platform/src/commerce/
-  // of areas/commerce, whose last files are kitchen files that leave it with
-  // the kitchen move).
   for (const key of Object.keys(map.rules)) {
     if (key.startsWith(rule)) continue;
     const ours =
@@ -1406,11 +1151,6 @@ for (const path of tree) {
   }
   await putJson(LAYER_MAP, map, "layer map");
 }
-
-// ---------------------------------------------------------------------------
-// 7. The ratchet files keep their order. The clone baseline names a pair by
-// its two files in order. Each other ratchet that was in the order of its
-// keys stays in that order. No count of a ratchet changes here.
 
 if (pending.has(CLONES_RATCHET)) {
   put(
@@ -1436,25 +1176,12 @@ for (const path of [...pending.keys()]) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// 8. The text edits of the plan: the configs that find files by a root name
-// and that cannot read scripts/lib/source-roots.mjs.
-
-/**
- * True when the file holds the replace text of an edit, also with each path
- * in it that a later plan moved, or when an edit of another plan replaced
- * that text in its turn and is done: a later plan can add a root folder to
- * a list that an earlier plan wrote. An edit with an empty replace text
- * removes its find text, so it is done when the file does not hold that text:
- * a later plan can remove a line that an earlier plan wrote.
- */
 function editDone(edit, text, seen = new Set()) {
   if (edit.replace === "") return !text.includes(edit.find);
   if (text.includes(edit.replace) || text.includes(laterText(edit.replace))) {
     return true;
   }
   seen.add(edit);
-  // The edits of a folder rename (folder-renames.mjs) come after each plan.
   const renameEdits = FOLDER_RENAMES.flatMap(({ edits = [] }) => edits);
   return [...plansHere, { edits: renameEdits }].some(({ edits }) =>
     edits.some(
@@ -1472,8 +1199,6 @@ for (const plannedEdit of plan.edits ?? []) {
   if (text === null) {
     faults.push(`${edit.file}: the plan edits it, and it does not exist`);
   } else if (editDone(edit, text)) {
-    // Done by an earlier run. A later move can have moved a path in it, or
-    // a later plan can have changed the text again.
   } else if (text.includes(edit.find)) {
     put(edit.file, text.split(edit.find).join(edit.replace), "config");
   } else {
@@ -1483,8 +1208,6 @@ for (const plannedEdit of plan.edits ?? []) {
   }
 }
 
-// A quoted path of a moved file that is no import, after the edits: a person
-// must read it, and an edit of the plan can change it.
 for (const path of quotedCandidates) {
   const text = textOf(path);
   for (const match of text.matchAll(QUOTED_RELATIVE)) {
@@ -1497,7 +1220,6 @@ for (const path of quotedCandidates) {
   }
 }
 
-// A glob of the Worker source that selects a moved file, after the edits.
 for (const path of tree) {
   if (!TEXT.test(path) || UNREAD.some((pattern) => pattern.test(path))) {
     continue;
@@ -1523,7 +1245,6 @@ for (const path of tree) {
   }
 }
 
-// A file that a Dockerfile copies runs with no workspace package beside it.
 for (const path of tree) {
   if (!/(^|\/)Dockerfile[^/]*$/.test(path)) continue;
   for (const line of textOf(path).split("\n")) {
@@ -1538,17 +1259,6 @@ for (const path of tree) {
   }
 }
 stopOnFaults();
-
-// ---------------------------------------------------------------------------
-// 9. Prettier, for a file that was clean before this run.
-//
-// An import by package name is longer than the relative import, so Prettier
-// wraps some of them: three more lines, and one more comma. Two ratchets
-// count that as new code. jscpd finds a copy where two files with the same
-// imports pass its token limit, and scripts/check-layer-debts.mjs counts the
-// lines of the logic files of a Worker module. The move adds no code, so for
-// a file of keepForm in the plan each import stays on its line and Prettier
-// does not run. The plan gives the reason for each file.
 
 const keepForm = new Map(
   (plan.keepForm ?? []).map((entry) => [laterPath(entry.file), entry.why]),
@@ -1578,9 +1288,6 @@ for (const [path, text] of [...pending]) {
   formatted += 1;
   put(path, result.text, "format");
 }
-
-// ---------------------------------------------------------------------------
-// The report, and the change.
 
 function groupOf(path) {
   if (oldPathOf.has(path)) return "moved files";
@@ -1681,13 +1388,11 @@ for (const [path, text] of pending) {
   mkdirSync(join(root, posix.dirname(path)), { recursive: true });
   writeFileSync(join(root, path), text);
 }
-// The lints read the tracked files, so the new package files are staged.
 const created = [...pending.keys()].filter(
   (path) => original(path) === null && path.startsWith(`${plan.target}/`),
 );
 if (created.length > 0) git("add", "--", ...created);
 
-// 10. The links of the new package, the lockfile and the generated pages.
 const linked = [...consumers].every((folder) =>
   existsSync(join(root, folder, "node_modules", ...packageName.split("/"))),
 );
@@ -1716,7 +1421,6 @@ if (flag("--no-install")) {
 }
 for (const step of plan.regenerate ?? []) run(step.run[0], step.run.slice(1));
 
-// Only the files of this run: another session can have work in the tree.
 if (flag("--stage")) {
   const written = [
     ...pending.keys(),

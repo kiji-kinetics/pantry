@@ -1,12 +1,3 @@
-// The deadline card (Plan 106 D11). A product whose dough is made the day
-// before has a decide-by time (D8). A line on the Bakes page reaches the
-// owner only if the owner opens the page in time, so Pantry also posts the
-// suggestion of tomorrow in the operations channel, 2 hours before the
-// deadline and inside the shop hours of that day. One alarm of the
-// Organisation's BakePlanActor runs it; an Organisation with no decide-by
-// time, no shop hours or no sale in the last 7 days has no alarm. The card is
-// a notice with an "Open Bakes" link: a person accepts on the Bakes page, or
-// asks Sous Chef in the card's thread. No agent turn takes part.
 import { deliverOperationsCard } from "@kiji-kinetics/actor-runtime/actors/operations-channel";
 import {
   localDate,
@@ -28,28 +19,17 @@ import { writeBakeLevel, type BakeLevelPlan } from "./levels";
 import { readBakePlan, readBakePlanFacts } from "./plan-commands";
 import { listBakeStockLevels } from "./records";
 
-/** The card goes 2 hours before the deadline. */
 const LEAD_MS = 2 * 60 * 60_000;
-/** The last card of a day goes 15 minutes before the shop closes. */
 const BEFORE_CLOSE_MS = 15 * 60_000;
-/** An alarm that runs a little early or late still sends its card. */
 const SLACK_MS = 5 * 60_000;
-/** A shop with no sale in this many days gets no card. */
 const QUIET_DAYS = 7;
 
-/** The call of the Organisation's deadline Actor that this module makes. */
 export interface BakePlanAlarmRpc {
   arm(input: Readonly<{ organisationId: string }>): Promise<void>;
 }
 
-/** The delivery ids of the card, which the Slack delivery gives a button. */
 const BAKE_PLAN_CARD_PREFIX = "bake_plan_notice_";
 
-/**
- * When the card of a sale date goes out: 2 hours before its deadline, on the
- * day before the sale date, moved into that day's open hours. Null when the
- * shop is closed that day or the time has passed.
- */
 function cardTimeOf(
   hours: ShopHours,
   saleDate: string,
@@ -67,7 +47,6 @@ function cardTimeOf(
   return at < opens || at >= deadline ? null : at;
 }
 
-/** The next card time after `after` among the levels with a deadline. */
 export function nextCardTime(
   hours: ShopHours,
   decideByMinutes: readonly number[],
@@ -83,7 +62,6 @@ export function nextCardTime(
   return next;
 }
 
-/** The text of one card: the deadline, then one line for each product. */
 function deadlineCardText(plan: BakePlan, rows: BakePlan["rows"]): string {
   const first = rows[0]?.decideBy;
   const head =
@@ -108,11 +86,6 @@ function deadlineCardText(plan: BakePlan, rows: BakePlan["rows"]): string {
     .slice(0, 2_900);
 }
 
-/**
- * The alarm's work: post the cards that are due now, and give the next card
- * time, or null when the alarm must stop. A run that finds nothing to say
- * writes nothing.
- */
 export async function runDeadlineCards(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -186,11 +159,6 @@ export async function runDeadlineCards(
   return nextCardTime(hours, minutes, now + SLACK_MS);
 }
 
-/**
- * Arms the Organisation's deadline alarm after a level with a deadline is
- * saved or the bake plan is read. The Actor writes only when the alarm time
- * changes.
- */
 async function armDeadlineCards(
   env: Env,
   organisationId: string,
@@ -202,7 +170,6 @@ async function armDeadlineCards(
     .arm({ organisationId });
 }
 
-/** The bake plan for the Bakes page; a plan with a deadline arms the card. */
 export async function readBakePlanForPage(
   input: Parameters<typeof readBakePlan>[0],
 ): ReturnType<typeof readBakePlan> {
@@ -212,7 +179,6 @@ export async function readBakePlanForPage(
   return plan;
 }
 
-/** A person saves a planned level; a level with a deadline arms the card. */
 export async function saveBakeLevel(
   env: Env,
   db: OrganisationDatabase,

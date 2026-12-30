@@ -568,7 +568,6 @@ function parseRfc3339Timestamp(
     minuteText,
     secondText,
     ,
-    // Fractional seconds are checked by the pattern and otherwise ignored.
     offsetText,
   ] = match;
   const year = Number(yearText);

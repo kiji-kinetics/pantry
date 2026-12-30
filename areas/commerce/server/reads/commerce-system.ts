@@ -12,7 +12,6 @@ import {
 import { Type } from "typebox";
 import { listCommerceCapabilityActivations } from "../data/commerce-capability-activation";
 
-/** The commerce system of the shop, as Settings shows it. */
 export const commerceSystemRead = defineRead({
   id: "commerce_system.read",
   title: { en: "The commerce system", ja: "販売システムの状態" },

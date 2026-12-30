@@ -72,7 +72,6 @@ export type ConnectorEmailReplyProposal = Readonly<{
   record: EmailProposalDraftRecord;
 }>;
 
-/** Creates the tables of the mailbox. */
 export function createEmailChannelSchema(storage: DurableObjectStorage): void {
   createConnectorEmailSchema(
     storage.sql,
@@ -80,10 +79,6 @@ export function createEmailChannelSchema(storage: DurableObjectStorage): void {
   );
 }
 
-/**
- * The due times of the mailbox's alarm work, its evals among them. Each
- * reads its own rows.
- */
 export function emailAlarmDue(sql: SqlStorage): readonly AlarmReconciler[] {
   return [
     { name: "email_evaluation", nextDue: () => nextEmailEvaluationAt(sql) },

@@ -1,11 +1,3 @@
-// The session of one production run on the run page (Refactor 18, step 7).
-// `stepRunSession` takes the session and an event and returns the next
-// session or a refusal. `RunSessionHost` keeps the session and owns its
-// engine worker, the last save of that worker and the upload of the physics
-// summaries of a completed run. The page sends events and renders the
-// session. An open has the time limit of a job: a worker that does not
-// answer its boot or its begin ends, and the page fails the session.
-
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -36,32 +28,26 @@ export type RunSession = StrictUnion<
     }>
 >;
 
-/** The state that a control or a save needs before it starts. */
 export type RunNeed = "running" | "settled" | "paused";
 
-/** What the page shows: the live run, its history, or a replay of saved inputs. */
 export type RunDisplay = "live" | "history" | "replay";
 
 export type RunEvent = StrictUnion<
   | Readonly<{ kind: "open" }>
   | Readonly<{ kind: "opened"; worker: ExecutionWorker; view: HostView }>
-  /** A drive reply, or a change of the view while the run moves. */
   | Readonly<{ kind: "drove"; worker: ExecutionWorker; view: HostView }>
-  /** A control (it changes the run) or a save (it reads the run) starts. */
   | Readonly<{
       kind: "begin";
       activity: "command" | "save";
       need: RunNeed;
       display: RunDisplay;
     }>
-  /** The control or the save ends with the view of the engine's reply. */
   | Readonly<{
       kind: "end";
       worker: ExecutionWorker;
       view: HostView;
       next: "running" | "settled";
     }>
-  /** `worker` names the worker of the fault; without it the fault ends any session. */
   | Readonly<{ kind: "fail"; message: string; worker?: ExecutionWorker }>
   | Readonly<{ kind: "restart" }>
 >;
@@ -83,10 +69,6 @@ export type RunStep = StrictUnion<
   | Readonly<{ kind: "refused"; refusal: RunRefusal }>
 >;
 
-/**
- * The refusal as the agent reads it. The page shows the text of
- * `ovenText().runRefusal` in the language of the person.
- */
 export const RUN_REFUSAL_FOR_AGENT: Readonly<Record<RunRefusal, string>> = {
   "not-started": "The run has not started.",
   failed: "The run failed. Start it again.",
@@ -149,7 +131,6 @@ function stepRunSession(session: RunSession, event: RunEvent): RunStep {
       return event.worker === undefined || session.worker === event.worker
         ? next({ kind: "failed", message: event.message })
         : refuse("stale");
-    // A completed run and a failed run start again from the page's source.
     case "restart":
       return session.kind === "failed" ||
         (session.kind === "settled" && session.view.status.kind === "completed")
@@ -180,9 +161,6 @@ function begin(
     default:
       return assertNever(session);
   }
-  // The engine takes no command and no save while the saved inputs run
-  // again. A command changes the live run, so it needs the live view; a
-  // save only reads the run.
   if (event.display === "replay") return refuse("replay");
   if (event.display === "history" && event.activity === "command")
     return refuse("history");
@@ -205,10 +183,6 @@ function refuse(refusal: RunRefusal): RunStep {
   return { kind: "refused", refusal };
 }
 
-/**
- * The engine refused a save. A refused save changes nothing, so the run
- * goes on; a fault of the worker is another error, and it ends the run.
- */
 export class SaveRefused extends Error {
   constructor(readonly reason: string) {
     super(`The execution refused the save: ${reason}.`);
@@ -227,7 +201,6 @@ export function readView(reply: unknown, kind: string): HostView {
   return parsed.value;
 }
 
-/** The view of a command reply, and the reason when the engine refused it. */
 export function readCommand(
   reply: unknown,
 ): Readonly<{ view: HostView; refusal: string | null }> {
@@ -241,12 +214,6 @@ export function readCommand(
   };
 }
 
-/**
- * Bring every cell to one committed time before retrying a refused pause.
- * One drive turn moves one cell, and a cell can compute ahead of the others
- * to the next point of the shared grid, so a turn toward the furthest cell
- * brings the others to it.
- */
 export async function pauseExecution(
   worker: ExecutionWorker,
 ): Promise<unknown> {
@@ -284,18 +251,14 @@ type SavedBoundary = StrictUnion<
   | Readonly<{ kind: "saved"; worker: ExecutionWorker; source: SavedSource }>
 >;
 
-/** The limit of one open: its timer, and the end of a worker that boots. */
 type OpenWatch = Readonly<{
   abort: AbortController;
   timer: ReturnType<typeof setTimeout>;
 }>;
 
-/** The session of the page, with the worker, the save and the upload. */
 export class RunSessionHost {
   private current: RunSession = { kind: "review" };
-  /** The worker that `openWorker` made, until the session takes it. */
   private opening: ExecutionWorker | null = null;
-  /** Set while the session is "opening". */
   private openWatch: OpenWatch | null = null;
   private saved: SavedBoundary = { kind: "empty" };
   private readonly artifacts = new Map<string, ArtifactContent>();
@@ -304,7 +267,6 @@ export class RunSessionHost {
   constructor(
     source: OvenRunSource,
     private readonly connection: () => SimulatorConnection,
-    /** The open passed `ENGINE_LIMIT_MS`: the page fails the session. */
     private readonly openExpired: () => void,
   ) {
     if (source.kind === "snapshot")
@@ -343,10 +305,6 @@ export class RunSessionHost {
     return step;
   }
 
-  /**
-   * Starts the limit of an open, or ends it. At its end, a worker that has
-   * not answered its boot ends too: no session can take it.
-   */
   private watchOpen(opening: boolean): void {
     const watch = this.openWatch;
     if (opening) {
@@ -363,10 +321,6 @@ export class RunSessionHost {
     this.openWatch = null;
   }
 
-  /**
-   * Starts the engine worker of an opening session. It returns null when the
-   * page closed or the session left "opening" during the start.
-   */
   async openWorker(): Promise<ExecutionWorker | null> {
     const connection = this.connection();
     const signal = this.openWatch?.abort.signal;
@@ -377,7 +331,6 @@ export class RunSessionHost {
         connection.kind === "workspace" ? connection.organisationId : undefined,
       );
     } catch (error) {
-      // The session left "opening", and that ended the worker of this start.
       if (signal?.aborted === true) return null;
       throw error;
     }
@@ -391,12 +344,10 @@ export class RunSessionHost {
     return opened.value;
   }
 
-  /** Allows a StrictMode remount to reuse this host after `close`. */
   reopen(): void {
     this.closed = false;
   }
 
-  /** The page closes: the worker ends, and no event changes the session. */
   close(): void {
     this.watchOpen(false);
     this.worker()?.terminate();
@@ -406,7 +357,6 @@ export class RunSessionHost {
     this.closed = true;
   }
 
-  /** The save of the worker at the view, from the cache when it is current. */
   async readSave(
     worker: ExecutionWorker,
     view: HostView,

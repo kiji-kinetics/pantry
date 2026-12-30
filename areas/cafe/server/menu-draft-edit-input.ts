@@ -10,14 +10,6 @@ import {
   parseMenuOptionEdit,
 } from "./menu-option-edits";
 
-/**
- * What a caller gives for the changes of the shared menu draft: a list of
- * changes. One change is a flat object with a kind and the fields of that
- * kind. A field that the kind does not read is absent or null, so that a
- * model writes only what the change needs.
- */
-
-/** As many changes as one call holds. */
 export const MENU_DRAFT_CHANGES_LIMIT = 20;
 
 const RECORD_ID = "^[A-Za-z0-9_:-]{1,128}$";
@@ -35,7 +27,6 @@ const MENU_DRAFT_EDIT_KINDS = [
 
 export type MenuDraftEditKind = (typeof MENU_DRAFT_EDIT_KINDS)[number];
 
-/** One change, as JSON Schema. */
 const MENU_DRAFT_CHANGE = {
   type: "object",
   properties: {
@@ -52,7 +43,6 @@ const MENU_DRAFT_CHANGE = {
   additionalProperties: false,
 } as const;
 
-/** The input of `menu_draft.edit`: the changes of one request. */
 export const MENU_DRAFT_EDIT_INPUT = {
   type: "object",
   properties: {
@@ -85,7 +75,6 @@ function menuTextArg(raw: Record<string, unknown>, key: string): string {
   return value;
 }
 
-/** Each kind reads its own fields, and every other field must be null. */
 export function parseMenuDraftEdit(given: unknown): MenuDraftEdit {
   const fields = [
     "itemId",
@@ -106,7 +95,6 @@ export function parseMenuDraftEdit(given: unknown): MenuDraftEdit {
   ) {
     throw new TypeError("menu_draft_edit: a change has a kind and its fields");
   }
-  // An absent field counts as null.
   const raw: Record<string, unknown> = Object.fromEntries(
     known.map((key) => [key, given[key] ?? null]),
   );

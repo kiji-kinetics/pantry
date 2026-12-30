@@ -58,10 +58,6 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
   const mailboxPath = `/v1/control/organisations/${organisationId}/agent-mailboxes/${account}`;
   await acceptMailboxModel(organisationId, owner);
 
-  // The owner presses Turn on: the Portal's own press, which names no
-  // limits. The owner accepted the model's terms above, so the press needs
-  // no checkbox. The mailbox takes the server's limits: three emails in
-  // progress.
   await setUpMailbox(
     portalSetupTransport(owner),
     { organisationId, integrationAccountId: account },
@@ -84,10 +80,6 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
       threads,
     );
 
-  // 1. Five new threads arrive one after another. Each is admitted, its
-  //    reply turn drafts a reply for approval, and that ends its work: the
-  //    thread gives its place back. The fourth and the fifth thread find a
-  //    free place, so the mailbox never pauses.
   const inARow: unknown[] = [];
   for (let thread = 1; thread <= 5; thread += 1) {
     const evaluated = await arrive([`row_${String(thread)}`]);
@@ -107,9 +99,6 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
   expect(gmail.drafts.size).toBe(5);
   expect(model.replyTurns).toBe(5);
 
-  // 2. Four new threads arrive at once. Three are admitted, and the fourth
-  //    pauses the mailbox: three emails are in progress, the most at one
-  //    time. A paused mailbox runs no reply turn, so the three wait.
   const burst = await arrive(["burst_1", "burst_2", "burst_3", "burst_4"]);
   expect(burst).toEqual({ kind: "paused", reason: "active_case_limit" });
   const paused = await mailProcessing(connector);
@@ -121,9 +110,6 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
   expect(await runInDurableObject(connector, readReplyTurns)).toHaveLength(3);
   expect(gmail.drafts.size).toBe(5);
 
-  // 3. A member without the right cannot resume the mailbox. The owner
-  //    presses Resume: the three waiting replies finish first, which frees
-  //    their places, and then the fourth thread is admitted and answered.
   const refused = await resumeMailbox(viewer, mailboxPath);
   expect(refused.status).toBe(404);
   expect((await mailProcessing(connector)).kind).toBe("paused");
@@ -159,7 +145,6 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
   });
 }
 
-/** The mailbox's policy as the Portal reads it. */
 async function mailboxPolicy(
   person: Member,
   mailboxPath: string,

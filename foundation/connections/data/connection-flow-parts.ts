@@ -4,7 +4,6 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 
 type StatementSession = Pick<OrganisationDatabaseSession, "prepare">;
 
-/** The support reference of a provider attempt that failed. */
 export type ProviderAttemptSupportReference = Readonly<{
   supportReference: string;
   organisationId: string;
@@ -25,15 +24,7 @@ export type ProviderAttemptSupportReference = Readonly<{
   lastSuccessfulPhase: string | null;
 }>;
 
-/**
- * The statements of other owners that a connection flow puts in its own
- * batch: the support references and the communication destination of the
- * Organisation, and the credential reference of the Vault. Each owner
- * builds its statement, and the Worker registers the builders
- * (`worker-ports.ts`).
- */
 export type ConnectionFlowParts = Readonly<{
-  /** Closes the open support references, of all providers or of one. */
   prepareResolveOpenSupportReferences(
     session: StatementSession,
     input: {
@@ -42,12 +33,10 @@ export type ConnectionFlowParts = Readonly<{
       readonly now: number;
     },
   ): D1PreparedStatement;
-  /** The support reference of a provider attempt that failed. */
   prepareProviderAttemptSupportReference(
     session: StatementSession,
     input: ProviderAttemptSupportReference,
   ): D1PreparedStatement;
-  /** Moves the communication destination to another Slack account. */
   prepareCommunicationDestinationAccount(
     session: StatementSession,
     input: Readonly<{
@@ -56,7 +45,6 @@ export type ConnectionFlowParts = Readonly<{
       now: number;
     }>,
   ): D1PreparedStatement;
-  /** Points the credential reference of a reconnect at the new handle. */
   prepareCredentialRefReplacement(
     session: StatementSession,
     input: Readonly<{

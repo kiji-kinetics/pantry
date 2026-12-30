@@ -1,12 +1,4 @@
 async (page) => {
-  // The shop screen's player at /tv in a browser (Plan 40B phase 1).
-  //
-  // The built Portal serves /tv with its service worker. This browser answers
-  // the screen API and the signal socket with the shapes that the Pantry
-  // Worker answers in workers/platform/tests/e2e/menu-board-screen.test.ts,
-  // so that the check covers the player alone: pairing, playing, a signal,
-  // the saved copy while offline, a restart with no network, the catch-up
-  // after reconnect, and the end of the pairing.
   const PORTAL = "http://127.0.0.1:3140";
   const ARTIFACTS = JOURNEY_ARTIFACTS;
   const ORGANISATION = "organisation_screen_journey";
@@ -82,7 +74,6 @@ async (page) => {
     await page.screenshot({ path: `${ARTIFACTS}/${name}.png` });
     captures.push(`${name}.png`);
   };
-  // CSS upper-cases some labels, so the checks compare lower-case text.
   const visibleText = async () => (await page.locator("#root").innerText()).toLowerCase();
   const waitForText = async (text, timeout = 10_000) => {
     await page.getByText(text, { exact: false }).first().waitFor({ timeout });
@@ -139,21 +130,17 @@ async (page) => {
     for (const socket of server.sockets) socket.send(SIGNAL);
   };
 
-  // 0. When this address holds too many open codes, the screen says so
-  //    instead of "No network".
   await page.goto(`${PORTAL}/tv`);
   await waitForText("Too many screens on this network");
   check("a refused code shows the address limit, not a lost network", !(await visibleText()).includes("no network"));
   await capture("0-pairing-limit");
   server.limited = false;
 
-  // 1. A new screen shows its pairing code.
   await page.reload();
   await waitForText(PAIRING.code);
   check("the new screen shows its pairing code", (await visibleText()).includes(PAIRING.code.toLowerCase()));
   await capture("1-pairing-code");
 
-  // 2. Once a member pairs it, the screen plays the board with live prices.
   await waitForText("Taro Milk Tea", 15_000);
   await waitForText("¥700");
   const playing = await visibleText();
@@ -162,7 +149,6 @@ async (page) => {
   check("the board draws the order QR code", (await page.locator("svg.menu-board-qr rect").count()) > 100);
   await capture("2-playing");
 
-  // 3. The taro powder runs out: one signal, and the screen marks the drink.
   server.taro = "unavailable";
   const readsBefore = server.feedReads;
   signal();
@@ -172,7 +158,6 @@ async (page) => {
   check("only the taro milk tea is sold out", soldOut.length === 1 && soldOut[0].includes("Taro Milk Tea"), soldOut);
   await capture("3-sold-out");
 
-  // 4. The network drops. The screen keeps the board and marks it not verified.
   server.network = false;
   for (const socket of server.sockets.splice(0)) socket.close({ code: 1006, reason: "network" });
   await waitForText("Prices and sold-out marks are not verified", 20_000);
@@ -180,8 +165,6 @@ async (page) => {
   check("offline, the screen keeps the board and the sold-out mark", offline.includes("taro milk tea") && offline.includes("sold out"), offline);
   await capture("4-offline");
 
-  // 5. The screen restarts with no network. The service worker opens the
-  //    player, and the player shows its saved copy.
   const worker = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.ready;
     return {
@@ -191,9 +174,6 @@ async (page) => {
     };
   });
   check("the service worker keeps the player", worker.active === "activated" && worker.kept.includes("/tv"), worker);
-  // Playwright's request routes pass page requests around a service worker,
-  // so the restart runs with the browser offline and no route: the feed then
-  // fails as on a TV with no network.
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.context().setOffline(true);
   await page.reload().catch(() => undefined);
@@ -211,7 +191,6 @@ async (page) => {
   check("after a restart offline, the saved board shows", restarted.includes("coffee & tea") && restarted.includes("sold out"), restarted);
   await capture("5-restart-offline");
 
-  // 6. The network comes back after staff restocked: the screen catches up.
   await page.context().setOffline(false);
   await page.route("**/v1/screens/**", answer);
   server.taro = "available";
@@ -222,7 +201,6 @@ async (page) => {
   check("after reconnect, the screen shows the live board again", !caughtUp.includes("sold out") && caughtUp.includes("¥700"), caughtUp);
   await capture("6-caught-up");
 
-  // 7. Staff remove the screen: its socket closes with 4403, and it shows a code.
   const deadline = Date.now() + 30_000;
   while (server.sockets.length === 0 && Date.now() < deadline) await page.waitForTimeout(250);
   check("the screen opened its socket again", server.sockets.length > 0);

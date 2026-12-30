@@ -1,4 +1,3 @@
-// Run through browser-acceptance.mjs. Uses the current page origin and shared Rust worker.
 const selectionEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/ingredient-agent-comparison";
 
@@ -180,7 +179,6 @@ async function verifyRobotSelectionBrowser(page) {
       load.file,
     );
   }
-  // Restore the default load for the existing saved-run and native parity journey.
   await comparison
     .getByLabel("Ingredient mass (kg)", { exact: true })
     .fill("1");

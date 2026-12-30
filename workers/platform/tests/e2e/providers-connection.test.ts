@@ -25,8 +25,6 @@ const GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/gmail.compose",
 ] as const;
-// Google reorders granted scopes and would canonicalise any shorthand; the
-// fake token endpoint must not simply echo the request.
 const GMAIL_GRANTED_SCOPES =
   "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/userinfo.email openid";
 const WHATSAPP_APP_ID = "1000000000000001";
@@ -200,8 +198,6 @@ async function createControlScenario(
     now,
     ttlMs: 30 * 60 * 1_000,
   });
-  // The shared Console creates Organisations; this journey starts at a
-  // Pantry Organisation that the account authority already knows.
   const client = { identity: owner, session };
   const organisationId = await commerceWorkspace(
     client,

@@ -1,20 +1,11 @@
 import type { PageChanges } from "@kiji-kinetics/operations/page-changes";
 
-/**
- * Each path of the control API that changes the Organisation without an
- * operation of the gate, with the lowest role that may read the record
- * (`foundation/operations/page-changes.ts`). The router writes one line of
- * activity after each of them. A path that is not in the list still gets a line,
- * for the admins only: add a new path here with the role of its page.
- */
 export const PAGE_CHANGES: PageChanges = {
-  // The gate and the reads (FND-12).
   "operations/:operation": "none",
   "spoken-operations": "none",
   "operation-decisions/*": "none",
   "reads/*": "none",
 
-  // The Organisation, its people and its settings.
   "": "viewer",
   "members/:member": "viewer",
   members: "viewer",
@@ -44,7 +35,6 @@ export const PAGE_CHANGES: PageChanges = {
   "voice/macs": "admin",
   "voice/*": "none",
 
-  // Chats, projects and jobs. A chat and a project are private to their people.
   "chat/*": "none",
   "projects/*": "none",
   "collaboration/*": "none",
@@ -55,7 +45,6 @@ export const PAGE_CHANGES: PageChanges = {
   "memories/*": "admin",
   "evals/*": "admin",
 
-  // Connections and mail.
   "providers/*": "none",
   "provider-attempts/:provider_attempt/*": "admin",
   "accounts/:integration_account/*": "admin",
@@ -78,10 +67,8 @@ export const PAGE_CHANGES: PageChanges = {
   "whatsapp-cases/:case/*": "admin",
   "whatsapp-replies/:whatsapp_reply/*": "admin",
 
-  // The devices of the shop.
   "devices/gateways": "viewer",
 
-  // The books.
   "books/receipts": "admin",
   "books/statements/:sub_account/:month": "admin",
   "books/statement-lines/:statement_line/receipt": "admin",
@@ -90,7 +77,6 @@ export const PAGE_CHANGES: PageChanges = {
   "books/archive/*": "owner",
   "books/*": "admin",
 
-  // The shop. The engine keeps its own receipts for what has the rule `shop`.
   "commerce/actions/:commerce_action/approval": "admin",
   "commerce/actions/:commerce_action/rejection": "admin",
   "commerce/actions/:commerce_action/execute": "shop",
@@ -130,7 +116,6 @@ export const PAGE_CHANGES: PageChanges = {
   "cues/*": "none",
   "shop-hours": "viewer",
 
-  // The kitchen.
   "bakes/proposals/:bake/*": "operator",
   "bakes/hand-records/:hand_record": "operator",
   "bakes/*": "operator",

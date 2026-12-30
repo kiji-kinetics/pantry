@@ -11,16 +11,9 @@ import { ProviderRefundDialog } from "../../orders/order-review-dialogs";
 import { ORDERS_MESSAGES, type OrdersText } from "../../orders/orders-messages";
 import { paymentMethodName } from "../../payment-accounts/method-names";
 
-/**
- * The payments of a Kiji Checkout order (Plan 98): how the buyer paid, what
- * went back, and the refunds that staff recorded from KOMOJU's dashboard. An
- * owner or admin can record a KOMOJU refund of a konbini, bank transfer or
- * Pay-easy payment; the record waits for an approval.
- */
 export function OrderPaymentsSection(
   props: Readonly<{
     organisationId: string;
-    /** The order's own id in Commerce. */
     orderId: string;
     canRecord: boolean;
     onActionProposed: ((action: CommerceActionRecord) => void) | undefined;
@@ -141,7 +134,6 @@ export function OrderPaymentsSection(
   );
 }
 
-/** The state of a payment in the words of the order page. */
 function paymentStateLabel(text: OrdersText, state: string): string {
   const states = text.payments.states;
   switch (state) {

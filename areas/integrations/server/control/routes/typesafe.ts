@@ -43,7 +43,6 @@ export async function handleTypeSafeConnectionRoute(
 ): Promise<Response> {
   if (request.method !== "GET" && request.method !== "POST")
     return controlError("method_not_allowed", 405);
-  // Credential management requires an organisation-admin session, including CSRF on mutations.
   if (request.headers.has("authorization"))
     return controlError("not_found", 404);
   const authorized = await authorizeOrganisationRequest(

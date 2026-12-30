@@ -1,43 +1,3 @@
-// Plan 110 phase 7, part 2: the bank and card statements and the wages. A
-// café with Square, its books and its supplier closes last month through
-// product routes. The admin names the shop's bank account and its card (the
-// card closes on the 15th). In the month: Square pays a card charge, the
-// rent is a fixed entry, the dairy sends two bills that one transfer pays
-// with its fee, a receipt is paid by card, cash goes from the safe to the
-// bank and back by ATM (the amount of a bill), KOMOJU pays its sales with
-// the text ご入金, a pay run is in the payroll file, and one bank line has no
-// entry.
-//
-// The payroll file posts one entry for the run; the same file again posts
-// nothing. The bank file comes from the bank in Shift_JIS, with a line of
-// the account above its header: the payout, the run and the cash match, the
-// ATM withdrawal posts as cash and pays no bill, the transfer posts the
-// payment of the two bills with its fee and clears them,
-// the rent waits for the month close, the KOMOJU line waits for its fee and
-// the line with no entry waits for a person. A second upload adds no line;
-// a file with no balance column and a file that does not continue from the
-// last balance are refused. The card file has columns that Pantry does not
-// know: the admin maps them one time, and its line matches the receipt; a
-// second card file uses the kept map. The admin answers No receipt for the
-// line with no entry and enters the fee of KOMOJU, so 売掛金 of KOMOJU is
-// back to 0. The month close passes its bank and card checks, matches the
-// rent line to the rent that it posts, and keeps the statement figures in
-// its proof. The admin reverses the payment that the transfer rule posted;
-// the same file again posts it as the replacement and clears the bills
-// again. Square is a fake that only answers. The artifact is
-// `output/plan-110/statements.json`.
-//
-// A second shop, with no Square, has a card that closes on the 15th and
-// pays on the 27th of the next month. The bank pays the first cycle on the
-// 27th of the month after it, in a file of one day that lists the newest
-// line first, with amounts such as `4,000.00`: the payment posts for the
-// cycle before (not the one that closed on the 15th of the same month) and
-// clears its line, and both months close with their card check. A file
-// whose match stopped (the engine did not answer the row of a line) gives
-// each line its row when the same file comes again, and the fee of the
-// KOMOJU line after 500 open lines posts. Amounts with `+` and `.00` read; a
-// lone parenthesis is refused. The artifact is
-// `output/plan-110/statements-cycles.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -111,7 +71,6 @@ const HOURS = {
 };
 const DAIRY = "hinata-dairy";
 
-/** The Shift_JIS bytes of the Japanese words of the bank's file. */
 const SHIFT_JIS: Readonly<Record<string, string>> = {
   日付: "93fa9574",
   摘要: "93459776",
@@ -130,7 +89,6 @@ const SHIFT_JIS: Readonly<Record<string, string>> = {
   "振込 キヨスミビル": "90558d9e20834c83888358837e8372838b",
 };
 
-/** A CSV file in Shift_JIS, as a Japanese bank writes it: each cell quoted, CRLF. */
 function shiftJisCsv(rows: readonly (readonly string[])[]): Uint8Array {
   const bytes: number[] = [];
   const ascii = (text: string) => {
@@ -171,7 +129,6 @@ it(
       const on = (day: number) => `${closing}-${String(day).padStart(2, "0")}`;
       const slash = (day: number) => on(day).replaceAll("-", "/");
 
-      // 1. A café with Square, its hours, its people and its supplier.
       const client = await commerceClient(
         `statements-cafe-${crypto.randomUUID()}`,
       );
@@ -212,7 +169,6 @@ it(
       const shop = { organisationId, owner };
       const purchasing = await operate(shop, owner, "purchasing.activate", {});
       expect(purchasing.status, JSON.stringify(purchasing.body)).toBe(200);
-      // The name gives the supplier its id: hinata-dairy.
       const supplier = await operate(shop, owner, "supplier.create", {
         invoiceRegistrationNumber: null,
         displayName: "Hinata Dairy",
@@ -229,8 +185,6 @@ it(
       });
       expect(supplier.status, JSON.stringify(supplier.body)).toBe(200);
 
-      // 2. The books from last month: ¥1,000,000 in the bank and ¥100,000
-      //    in the safe. The admin names the bank account and the card.
       const setUp = await books(shop, owner, "POST", "/setup", {
         form: "company",
         businessYearStartMonth: Number(closing.slice(5)),
@@ -291,9 +245,6 @@ it(
       );
       expect(cardWithoutDay.status).toBe(422);
 
-      // 3. The month: Square pays a charge less its fee on the 25th; the
-      //    rent is a fixed entry of the 25th; the dairy's two bills; a
-      //    receipt paid by the shop's card on the 8th.
       square.pay({
         id: "po_statements",
         status: "PAID",
@@ -371,7 +322,6 @@ it(
       });
       const cardReceipt = confirmed.entryId!;
 
-      // 4. The payroll file: one pay run, posted once.
       const payroll = utf8Csv([
         [
           "支給日",
@@ -417,7 +367,6 @@ it(
       if (!payAgain.ok) throw new Error(JSON.stringify(runAgain.body));
       expect([payAgain.value.posted, payAgain.value.inBooks]).toEqual([0, 1]);
 
-      // 5. The bank file in Shift_JIS, with the account above its header.
       const bankRows = [
         ["口座", "みずほ銀行 普通 1234567"],
         ["日付", "摘要", "お引出し", "お預入れ", "残高"],
@@ -455,8 +404,6 @@ it(
       expect(first.statement.closingBalance).toBe(718_982);
       const line = (statement: BooksStatementView, text: string) =>
         statement.lines.find((each) => each.text === text)!;
-      // The transfer posted the payment of both bills with its fee, and
-      // cleared them: the dairy has no open bill.
       const transfer = await entryOf(
         shop,
         owner,
@@ -483,8 +430,6 @@ it(
         ["cash", "safe", "credit", 50_000],
         ["ordinary_deposits", "bank-1", "debit", 50_000],
       ]);
-      // The ATM withdrawal has the amount of the dairy's bill of the 3rd,
-      // but its text is cash: it moves money to the safe and pays no bill.
       const withdrawal = await entryOf(
         shop,
         owner,
@@ -501,15 +446,9 @@ it(
         payEntry.entryId,
       );
 
-      // 6. A second upload adds no line; a file with no balance column and
-      //    a file that does not continue from the last balance are refused.
       const again = await uploadStatement(shop, admin, statementPath, bankFile);
       expect(again).toMatchObject({ outcome: "read", added: 0, known: 8 });
 
-      // 6b. The admin reverses the payment that the transfer rule posted:
-      //     its line and the dairy's bills are open again. The same file
-      //     again posts the payment as the replacement of the reversed
-      //     entry, which clears the bills again.
       const firstPayment = line(first.statement, "振込 ヒナタデイリー")
         .entries[0]!.entryId;
       const reversed = await books(
@@ -574,8 +513,6 @@ it(
       expect(gap.status).toBe(422);
       expect(gap.body).toMatchObject({ error: "statement_lines_invalid" });
 
-      // 7. The card file has columns that Pantry does not know: the admin
-      //    maps them one time; its line matches the receipt paid by card.
       const cardFile = utf8Csv([
         ["取扱日", "ご利用内容", "請求額"],
         [slash(8), "AMAZON.CO.JP", "4,378"],
@@ -611,9 +548,6 @@ it(
       const cardAgain = await uploadStatement(shop, admin, cardPath, cardFile);
       expect(cardAgain).toMatchObject({ outcome: "read", added: 0, known: 1 });
 
-      // 8. The line with no entry: the admin answers No receipt. KOMOJU's
-      //    sales of the month are in 売掛金; the admin enters the fee of its
-      //    statement, and 売掛金 of KOMOJU is back to 0.
       const nazono = line(first.statement, "ｶﾌﾞｼｷｶﾞｲｼｬ ﾅｿﾞﾉｼｭｯｷﾝ");
       const noReceipt = await books(
         shop,
@@ -707,7 +641,6 @@ it(
         ["振込 キヨスミビル", "at_close"],
       ]);
 
-      // 9. The checks: the bank and the card agree with their statements.
       const checks = await closeView(shop, admin, closing);
       const statementChecks = (view: BooksMonthCloseView) =>
         view.checks
@@ -739,8 +672,6 @@ it(
         checks.checks.find((each) => each.code === "nothing_waits")?.state,
       ).toBe("ok");
 
-      // 10. The close posts the rent, matches its bank line, and keeps the
-      //     figures of the statements in its proof.
       const closed = await books(
         shop,
         admin,
@@ -848,9 +779,6 @@ it(
     const slash = (value: string, day: number) =>
       on(value, day).replaceAll("-", "/");
 
-    // 1. Books from two months ago, a bank account and a card that closes
-    //    on the 15th. The card pays three purchases: one in the cycle that
-    //    closes on the 15th of the first month, two in the next cycle.
     const setUp = await books(shop, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 4,
@@ -914,8 +842,6 @@ it(
     };
     const bankHeader = ["日付", "摘要", "お引出し", "お預入れ", "残高"];
 
-    // 2. The first month: the card's cycle and an ATM withdrawal. The month
-    //    closes with the card at ¥4,000 against its statement.
     const firstCard = await uploadStatement(
       shop,
       admin,
@@ -964,10 +890,6 @@ it(
     };
     const firstProof = await closeOf(earlier, 20_000);
 
-    // 3. The second month: the card's next cycle, and a bank file of one
-    //    day, the newest line first, with amounts such as `4,000.00`. The
-    //    payment of the 27th pays the cycle that closed on the 15th of the
-    //    month before, and clears its purchase.
     const secondCard = await uploadStatement(
       shop,
       admin,
@@ -1019,9 +941,6 @@ it(
       [on(earlier, 20), 3_000],
       [on(closing, 5), 2_500],
     ]);
-    // The card owes ¥9,500 on the 15th (the first cycle is paid on the
-    // 27th), but its statement bills the cycle: ¥5,500. The check compares
-    // the cycle.
     expect(await cardChecks(closing)).toEqual([
       ["bank", "ok", 966_000, 966_000],
       ["cards", "ok", 5_500, 5_500],
@@ -1039,8 +958,6 @@ it(
       date: on(closing, 15),
     });
 
-    // 4. The amounts: `+1,000` and `1,000.00` read; a lone parenthesis is
-    //    refused, and so is a part of a yen.
     for (const cell of ["(1000", "1000)", "1000.50"]) {
       const refused = await uploadForm(
         shop,
@@ -1056,10 +973,6 @@ it(
       expect(refused.body).toMatchObject({ error: "statement_amount_invalid" });
     }
 
-    // 5. A file of 500 transfers in and a KOMOJU payout. The first upload
-    //    stops when the engine does not answer the first row; the same file
-    //    again gives each line its row, and the fee of the KOMOJU line, the
-    //    501st open line, posts.
     const deposits = Array.from({ length: 500 }, (_, index) => [
       slash(thisMonth, 1),
       `振込 ｻｸﾗﾏﾙｼｪ ${String(index + 1).padStart(3, "0")}`,
@@ -1134,7 +1047,6 @@ it(
     const after = await statement(shop, admin, bigPath);
     const paid = after.lines.find((each) => each.lineId === komoju.lineId)!;
     expect(paid.state).toBe("matched");
-    // A line of a transfer in is no KOMOJU row: the fee route refuses it.
     const notFee = after.lines.find((each) => each.state === "waiting")!;
     const refusedFee = await books(
       shop,
@@ -1185,7 +1097,6 @@ async function closeView(
   return parsed.value;
 }
 
-/** Confirms a row with the version that the month shows now. */
 async function confirmRow(
   shop: Readonly<{ organisationId: OrganisationId; owner: Member }>,
   person: Member,
@@ -1210,13 +1121,11 @@ async function confirmRow(
       { version: waiting.version, ...request },
     );
     if (confirmed.status === 200) return draftOf(confirmed.body);
-    // A read of the photo may give the row a new version first.
     expect(confirmed.body).toMatchObject({ error: "decision_stale" });
   }
   throw new Error("The row did not confirm");
 }
 
-/** An entry of the month to close, as the month view gives it. */
 async function entryOf(
   shop: Readonly<{ organisationId: OrganisationId; owner: Member }>,
   person: Member,

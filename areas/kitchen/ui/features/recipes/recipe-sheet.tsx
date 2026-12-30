@@ -51,10 +51,8 @@ import {
   unitCell,
   type SheetFoot,
 } from "./sheet-cells";
-// The sheet is a Costs & margins grid: the same cells, borders and focus.
 import "../costs/styles.css";
 
-/** One thin bar of a share, with its percent; a dash for a line with none. */
 function shareBar(
   share: number | null,
   tone: "accent" | "second",
@@ -85,28 +83,17 @@ type Props = Readonly<{
   items: RecipeCollection["items"];
   rates: ReadonlyMap<string, number | null> | null;
   currency: string;
-  /** The recipe that makes each part, by inventory item. */
   made: MadeItems;
-  /** The recipes that use the output of this recipe. */
   usedIn: readonly RecipeRevision[];
-  /** The page shows the method of each recipe: an account preference. */
   methodShown: boolean;
   change(draft: RecipeDraft): void;
   chooseUnit(line: DraftLine, unit: CostUnit): void;
-  /** Shows the sheet of another recipe: a part, or a recipe that uses this one. */
   openRecipe(recipeId: string): void;
-  /** Makes this recipe the base of a set, with one new flavour. */
   addFlavour(): void;
   save(): void;
 }> &
   SheetFoot;
 
-/**
- * One recipe as a sheet, in its row of the Recipes page: the name and the
- * output, one grid row for each ingredient with its quantity, its unit and
- * its cost, and the save of a new revision. An ingredient that another
- * recipe makes is a part: its row links to that recipe.
- */
 export function RecipeSheet(props: Props): React.ReactNode {
   const { text, draft, items, rates, currency } = props;
   const words = text.sheet;
@@ -118,19 +105,16 @@ export function RecipeSheet(props: Props): React.ReactNode {
     formatMoneyMinor(Math.round(minor), currency);
   const cost = rates === null ? null : draftCost(draft, items, rates);
   const weights = draftWeights(draft, items);
-  /** The share of a line in the cost of one batch, 0 to 1; null with no cost. */
   const costShare = (line: DraftLine): number | null => {
     const value = cost?.lines.get(line.key) ?? null;
     return cost === null || value === null || cost.total <= 0
       ? null
       : value / cost.total;
   };
-  /** The share of a line in the weight of one batch; null with no weight. */
   const weightShare = (line: DraftLine): number | null => {
     const grams = weights.lines.get(line.key) ?? null;
     return grams === null || weights.total <= 0 ? null : grams / weights.total;
   };
-  // The two bars of a row use one scale: the largest share fills the track.
   const largestShare = Math.max(
     0,
     ...draft.lines.flatMap((line) => [
@@ -152,7 +136,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
     );
   const lineName = (line: DraftLine, index: number): string =>
     itemOf(line.itemId)?.name ?? words.ingredientNumber(index + 1);
-  /** The other recipe that makes an item; undefined for a bought item. */
   const makerOf = (itemId: string): RecipeRevision | undefined => {
     const maker = props.made.get(itemId);
     return maker?.recipeId === props.recipeId ? undefined : maker;
@@ -161,7 +144,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
     draft.output.kind === "stocked" ? draft.output.itemId : "";
   const outputItem = outputItemId === "" ? undefined : itemOf(outputItemId);
 
-  /** How much of its recipe a part line needs, and the cost of the part. */
   const partNote = (line: DraftLine, maker: RecipeRevision): string => {
     const quantity = lineBaseQuantity(line, items);
     const batches =
@@ -298,8 +280,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
         }),
     },
   ];
-  // Two thin bars for each ingredient: its share of the weight over its
-  // share of the cost. A recipe with no weight shows the cost alone.
   const showWeight = weights.total > 0;
   if (cost !== null || showWeight)
     columns.push({
@@ -590,7 +570,6 @@ export function RecipeSheet(props: Props): React.ReactNode {
               <Plus size={14} aria-hidden="true" />
               <span>{words.add}</span>
             </button>
-            {/* A saved recipe can become the base of a set of flavours. */}
             {props.revision === null ? null : (
               <button
                 type="button"

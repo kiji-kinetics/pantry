@@ -1,10 +1,6 @@
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
-// The camera, dock and label settings of the Kitchen view, and the
-// parsers of their wire values. Moved from bakery-surface.ts (file-size
-// ratchet).
-
 export type BakeryShiftDock =
   | "closed"
   | "workflow"

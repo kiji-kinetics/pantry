@@ -22,13 +22,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { DeviceEnrollmentState, DeviceWorkState } from "./readiness";
 import type { DeviceActorRef } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 
-/**
- * The records of shop gateways and the devices behind them (Plan 85). A found
- * device stays pending until a person confirms it. Each text that a gateway
- * sends is untrusted: it enters through this store with its control characters
- * removed, and it stays data everywhere after that.
- */
-
 export type GatewayRecord = Readonly<{
   gatewayId: string;
   locationId: string;
@@ -58,32 +51,19 @@ export type DeviceRecord = Readonly<{
   health: DeviceHealth;
   faultCode: string | null;
   faultText: string | null;
-  /** Since when it has this health. Null before its first report. */
   healthAt: number | null;
   paused: boolean;
-  /** The gateway answered the device's current pause with `done`. */
   pauseConfirmed: boolean;
   work: DeviceWorkState;
-  /** When its gateway first reported it. */
   createdAt: number;
-  /**
-   * The limits on record for a device that only reports, such as a sensor.
-   * Null until a person sets them or the gateway reports its own.
-   */
   limits: SensorLimits | null;
-  /** The gateway reported that it uses the limits on record. */
   limitsInForce: boolean;
 }>;
 
-/**
- * A device with a capability takes tasks. A camera's capability only takes
- * its image, so a camera takes none, like a sensor: both only report.
- */
 export function takesTasks(device: DeviceRecord): boolean {
   return device.capabilities.length > 0 && device.hardware !== "camera";
 }
 
-/** The device holds a task that is reserved for it or that runs on it. */
 export function hasAssignedTask(device: DeviceRecord): boolean {
   return device.work.state === "reserved" || device.work.state === "running";
 }
@@ -137,7 +117,6 @@ const DEVICE_COLUMNS = `device_id, gateway_id, source_key, name, device_kind,
   paused_at, pause_acknowledged_at, created_at, work_state, work_task_ref, work_run_ref,
   work_label, limits_json, limits_in_force_at`;
 
-/** The columns of a list, each named through a table alias. */
 function columnsOf(alias: string, columns: string): string {
   return columns
     .split(",")
@@ -196,7 +175,6 @@ function deviceFromRow(row: DeviceRow): DeviceRecord {
   };
 }
 
-/** A stored value that the contract no longer holds reads as no limits. */
 function storedLimits(json: string | null): SensorLimits | null {
   if (json === null) return null;
   try {
@@ -206,10 +184,6 @@ function storedLimits(json: string | null): SensorLimits | null {
   }
 }
 
-/**
- * Removes control characters and folds white space. A Slack card shows this
- * text as plain_text, so the marks of a link stay text there.
- */
 function cleanGatewayText(value: string): string {
   return value
     .replaceAll(/\p{Cc}/gu, " ")
@@ -269,7 +243,6 @@ export async function startGatewayEnrollment(
   return { gatewayId, code, expiresAt };
 }
 
-/** The code works one time. It returns the credential's secret. */
 export async function completeGatewayEnrollment(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -389,10 +362,6 @@ export async function listGatewayDevices(
   return rows.results.map(deviceFromRow);
 }
 
-/**
- * The first active device with a capability behind an active gateway at a
- * location, for example the oven that a bake proposal names (Plan 24 S1).
- */
 export async function findActiveDeviceWithCapability(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -432,12 +401,6 @@ export async function readDevice(
   return row === null ? null : deviceFromRow(row);
 }
 
-/**
- * Records what a gateway found. A new device stays pending, and a change of
- * capabilities on a known device starts a new revision. Returns the source
- * keys of the hello that a person removed, for each device that only reports:
- * its gateway can forget it.
- */
 export async function applyGatewayHello(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -562,24 +525,11 @@ export async function applyGatewayHello(
   return removed;
 }
 
-/** What the health of one device did, from one message of its gateway. */
 export type HealthTimeline = Readonly<{
-  /** The device before the message. */
   before: DeviceRecord;
-  /** Each change, the oldest first. The last one is the device now. */
   changes: readonly Readonly<{ device: DeviceRecord; at: number }>[];
 }>;
 
-/**
- * Records a health report only when it changes something. A key that this
- * gateway does not hold changes nothing, and the caller refuses it.
- *
- * A gateway tells what happened while it had no connection: several reports of
- * one device, each with its age. A report that is not newer than the state on
- * record came before, on a connection that ended before the gateway knew that
- * it got here. Only the last report of a device always counts, because it is
- * the state now.
- */
 export async function applyHealthReports(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -671,7 +621,6 @@ export async function applyHealthReports(
   return { timelines, refused };
 }
 
-/** The fields of each limit in one order, so that two texts compare. */
 function limitsText(limits: SensorLimits): string {
   return JSON.stringify({
     limits: limits.limits.map(({ measure, side, value, minutes }) => ({
@@ -692,10 +641,6 @@ function hasLimits(limits: SensorLimits): boolean {
   return limits.limits.length > 0 || limits.doorOpenMinutes !== null;
 }
 
-/**
- * Writes the limits of one device. `inForce` says that its gateway already
- * uses them; a person's change is not in force until the gateway reports it.
- */
 export function limitsStatement(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -721,18 +666,6 @@ export function limitsStatement(
     );
 }
 
-/**
- * Takes a gateway's report of the limits that it uses, and returns the
- * limits that it must get again, by source key.
- *
- * - Pantry holds no limits for the device: the gateway's own limits (of its
- *   file) become the record, so that the page shows each limit in force.
- * - The report equals the record: the record is in force.
- * - The report differs: the gateway lost Pantry's limits (a new computer, a
- *   lost file) or did not take them. The record stays, and it goes again.
- *
- * A report that changes nothing writes nothing.
- */
 export async function applyLimitReports(
   db: OrganisationDatabase,
   input: Readonly<{
@@ -759,8 +692,6 @@ export async function applyLimitReports(
       now: input.now,
     };
     if (device.limits === null) {
-      // The page takes fewer and smaller limits than a gateway's file can
-      // give. Limits that it cannot hold stay the gateway's own.
       const limits = parseSensorLimits(reported);
       if (limits === null || !hasLimits(limits)) continue;
       statements.push(
@@ -899,7 +830,6 @@ function eventFromRow(row: EventRow): DeviceEventRecord {
   };
 }
 
-/** The newest events of one subject, of a time window when it has one. */
 export async function listDeviceEvents(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -924,14 +854,8 @@ export async function listDeviceEvents(
   return rows.results.map(eventFromRow);
 }
 
-/** A statement of D1 takes at most 100 values. */
 const SUBJECTS_PER_READ = 80;
 
-/**
- * The events of some kinds for some subjects since a time, oldest first. Each
- * read goes through the index of a subject, so it reads only the rows of the
- * period.
- */
 export async function listDeviceEventsSince(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -965,7 +889,6 @@ export async function listDeviceEventsSince(
   return events.sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/** The kind of the newest event of some kinds for one subject before a time. */
 export async function readEventKindBefore(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
@@ -987,7 +910,6 @@ export async function readEventKindBefore(
   return row?.kind ?? null;
 }
 
-/** State changes and faults stay for 90 days. Receipts stay in the ledger. */
 const DEVICE_EVENT_RETENTION_MS = 90 * 24 * 60 * 60_000;
 
 export async function pruneDeviceEvents(
@@ -1039,7 +961,6 @@ export async function writeDeviceAlertSetting(
     .run();
 }
 
-/** Stops every gateway and device of an Organisation that ends. */
 export function revokeOrganisationDevicesStatements(
   session: OrganisationDatabaseSession,
   organisationId: OrganisationId,

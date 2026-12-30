@@ -34,14 +34,6 @@ import {
 
 const BASELINE_PROFILE = "read_and_propose";
 const BASELINE_PROFILE_VERSION = 1;
-/**
- * The baseline grants of an Organisation: a role may use a capability. A
- * Portal chat reads a link that the person pasted, as a Slack channel does.
- * The people who close the day on the Close the day sheet may ask the agent
- * to read the day and to propose its close. Each member may ask the agent for
- * what the pages show to that member: the read gate (FND-12) keeps the role of
- * each page.
- */
 const BASELINE_ROLE_GRANTS = [
   [
     "grant_baseline_owner_context_case_read",
@@ -489,11 +481,6 @@ export function prepareReadAndProposeAccessDefaults(
   }
 }
 
-/**
- * The baseline grants of a Slack channel that the agent posts in: people in
- * the channel let the agent read Case context, inspect message attachments
- * and read message links there. A grant that exists stays as it is.
- */
 export function prepareSlackConversationBaselineGrants(
   input: Readonly<{
     readonly source: Pick<OrganisationDatabase, "prepare">;
@@ -537,7 +524,6 @@ export function prepareSlackConversationBaselineGrants(
   });
 }
 
-/** The baseline grant identifier of one Slack channel of an Organisation. */
 export async function slackConversationBaselineGrantId(
   input: Readonly<{
     organisationId: OrganisationId;

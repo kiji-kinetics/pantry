@@ -120,15 +120,6 @@ import {
 } from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
 import { eraseUnregisteredActorState } from "@kiji-kinetics/actor-runtime/actors/unregistered-actor-erasure";
 
-/**
- * The connections of one shop location's gateways (Plan 85 D3). A gateway holds
- * one outbound socket here, so that telemetry does not load the Organisation
- * Actor. A heartbeat touches only the socket's attachment. The Actor writes D1
- * only when a fact changes, and a summary of the last heard time every five
- * minutes. Samples stay here for seven days.
- */
-
-/** The socket close code that tells a gateway that its access has ended. */
 const GATEWAY_REVOKED_CODE = 4403;
 const GATEWAY_REPLACED_CODE = 4001;
 const GATEWAY_INVALID_CODE = 1008;
@@ -143,7 +134,6 @@ type SampleRow = Readonly<{
   bucket: number;
   value: number;
   unit: string;
-  /** Read only where the gateway's order counts. */
   position?: number;
 }>;
 
@@ -157,12 +147,9 @@ function sampleFromRow(row: SampleRow): DeviceSample {
 }
 const OUTSIDE_HOURS_CHECK_MS = 5 * 60_000;
 const DAILY_MS = 24 * 60 * 60_000;
-/** A print waits this long for the gateway's answer, then shows `sent`. */
 const PRINTER_ANSWER_MS = 8_000;
-/** A clock read waits this long for the gateway's answer. */
 const CLOCK_ANSWER_MS = 5_000;
 
-/** The receipt printer that this location's counter uses. */
 type BoundPrinter = Readonly<{
   view: CounterReceiptPrinter;
   gatewayId: string;
@@ -186,20 +173,12 @@ export class DeviceFleetActor
   implements DeviceFleetRpc
 {
   readonly #sql: SqlStorage;
-  /** An erased Actor has no tables, so a late socket event does nothing. */
   #erased = false;
-  /** The calls that wait for a printer's answer, by request. */
   readonly #printerWaiters = new Map<string, (() => void)[]>();
-  /** The clock reads that wait for the gateway's answer, by request. */
   readonly #clockWaiters = new Map<
     string,
     (clocks: readonly CobotClockEntry[]) => void
   >();
-  /**
-   * Work that keeps the gateway's order: the signals on their way to each run,
-   * and the health reports of each gateway. Messages come while an earlier one
-   * still waits for D1.
-   */
   readonly #inOrder = createKeyedContinueSerialQueue<string>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -208,7 +187,6 @@ export class DeviceFleetActor
     runDeviceFleetSchemaMigrations(ctx.storage);
   }
 
-  /** The Worker verified the gateway's credential before this call. */
   override async fetch(request: Request): Promise<Response> {
     const gatewayId = request.headers.get("x-pantry-device-gateway");
     const organisationId = request.headers.get("x-pantry-device-organisation");
@@ -222,7 +200,6 @@ export class DeviceFleetActor
       locationId,
     );
     const now = Date.now();
-    // One gateway holds one socket. Its newest connection is the true one.
     for (const socket of this.#gatewaySockets(gatewayId))
       closeSocket(socket, GATEWAY_REPLACED_CODE, "gateway_replaced");
     const attachment: GatewaySocketAttachment = {
@@ -257,9 +234,7 @@ export class DeviceFleetActor
     let raw: unknown = null;
     try {
       raw = JSON.parse(message);
-    } catch {
-      // The parser below refuses it.
-    }
+    } catch {}
     const parsed = parseGatewayMessage(raw);
     if (parsed === null) {
       closeSocket(socket, GATEWAY_INVALID_CODE, "invalid_message");
@@ -315,7 +290,6 @@ export class DeviceFleetActor
     await this.#armAlarm(now, scope, deliverAgainAt);
   }
 
-  /** Who is connected, for the Devices list and for dispatch. */
   presence(): readonly GatewayPresence[] {
     const open = new Map<string, number>();
     for (const socket of openSockets(this.ctx)) {
@@ -341,7 +315,6 @@ export class DeviceFleetActor
     });
   }
 
-  /** Sends one message to a gateway. False when it has no open socket. */
   sendToGateway(gatewayId: string, message: PlatformGatewayMessage): boolean {
     const [socket] = this.#gatewaySockets(gatewayId);
     if (socket === undefined) return false;
@@ -353,10 +326,6 @@ export class DeviceFleetActor
     }
   }
 
-  /**
-   * Stores one pause or resume of a device, then sends it. A gateway with no
-   * open socket gets it at its next hello. False when no socket carried it now.
-   */
   sendDeviceCommand(
     input: Readonly<{
       gatewayId: string;
@@ -383,7 +352,6 @@ export class DeviceFleetActor
     return true;
   }
 
-  /** Ends a revoked gateway's connection now. */
   closeGateway(gatewayId: string): void {
     for (const socket of this.#gatewaySockets(gatewayId))
       closeSocket(socket, GATEWAY_REVOKED_CODE, "gateway_revoked");
@@ -394,12 +362,6 @@ export class DeviceFleetActor
     deleteGatewayCobotRecords(this.#sql, gatewayId);
   }
 
-  /**
-   * Prints one receipt or opens the cash drawer on this location's bound
-   * printer, then waits a short time for the gateway's answer. The same
-   * `requestId` is one task: a second call reads it, and sends it again only
-   * while it has no answer. A printer error ends the task and changes no sale.
-   */
   async runPrinterTask(
     input: Readonly<{
       task: PrinterTask;
@@ -410,7 +372,6 @@ export class DeviceFleetActor
   ): Promise<CounterPrinterJob> {
     const existing = readPrinterJob(this.#sql, input.requestId);
     if (existing !== null) {
-      // Only a young task goes again, as at a hello: nothing prints late.
       if (
         existing.state === "sent" &&
         Date.now() - existing.createdAt <= PRINTER_JOB_RESEND_MS &&
@@ -457,7 +418,6 @@ export class DeviceFleetActor
       },
       Date.now(),
     );
-    // A send that fails leaves the task open; the next hello sends it again.
     if (this.#sendRaw(printer.gatewayId, messageJson))
       await this.#waitForPrinter(input.requestId);
     const job = readPrinterJob(this.#sql, input.requestId);
@@ -465,17 +425,14 @@ export class DeviceFleetActor
     return printerJobView(job);
   }
 
-  /** The bound printer of this location's counter, or null. */
   async counterPrinter(): Promise<CounterReceiptPrinter | null> {
     return (await this.#boundPrinter())?.view ?? null;
   }
 
-  /** The print and drawer tasks of one sale, oldest first. */
   printerJobs(checkoutId: string): readonly CounterPrinterJob[] {
     return listCheckoutPrinterJobs(this.#sql, checkoutId).map(printerJobView);
   }
 
-  /** Reserves exclusive collection ownership on one LAN payment terminal and dispatches `terminal_collect`. */
   startTerminalCollection(
     input: StartTerminalCollectionInput,
   ): StartTerminalCollectionResult {
@@ -572,17 +529,6 @@ export class DeviceFleetActor
     );
   }
 
-  /**
-   * Plan 24 S4: writes one cobot or oven task to the dispatch ledger, then
-   * sends it. A second dispatch with the same identity returns the stored
-   * state and sends nothing. A task that no socket carried stays `unsent`;
-   * only a person's settle of its run asks for it again, with the same
-   * identity, so the gateway's journal still makes it one move.
-   *
-   * S6: a new task goes only for a run that watches the device: an approved
-   * run that is active. A call for a run that ended, or a forged one, is
-   * refused, and nothing is written or sent.
-   */
   async dispatchCobotTask(
     input: Readonly<{
       gatewayId: string;
@@ -634,15 +580,10 @@ export class DeviceFleetActor
     return { state, replayed: false };
   }
 
-  /** The dispatch ledger of one run, oldest first. */
   cobotDispatches(runActorId: string): readonly CobotDispatchRecord[] {
     return listRunDispatches(this.#sql, runActorId);
   }
 
-  /**
-   * The clock of each cobot and oven of a gateway now, from the gateway's
-   * last line of each controller. Null when the gateway does not answer.
-   */
   async readCobotClocks(
     gatewayId: string,
   ): Promise<readonly CobotClockEntry[] | null> {
@@ -664,7 +605,6 @@ export class DeviceFleetActor
     return clocks === null || clocks.length === 0 ? null : clocks;
   }
 
-  /** A run gets the signals of these devices while it is active. */
   watchCobotRun(
     runActorId: string,
     devices: readonly Readonly<{ gatewayId: string; sourceKey: string }>[],
@@ -676,11 +616,6 @@ export class DeviceFleetActor
     unwatchCobotRun(this.#sql, runActorId);
   }
 
-  /**
-   * S6: a person revoked a device; each run that watches it holds. The
-   * gateway of a device that only reports learns of it now, or at its next
-   * hello: a sensor that it found itself leaves its list.
-   */
   deviceRevoked(
     gatewayId: string,
     sourceKey: string,
@@ -693,10 +628,6 @@ export class DeviceFleetActor
       this.sendToGateway(gatewayId, { type: "sensor_forget", sourceKey });
   }
 
-  /**
-   * A person changed a sensor's limits. A connected gateway gets them now;
-   * another one gets them after its next hello, when its report differs.
-   */
   sensorLimitsChanged(
     gatewayId: string,
     sourceKey: string,
@@ -709,12 +640,10 @@ export class DeviceFleetActor
     });
   }
 
-  /** A task began or changed on one of this gateway's devices. */
   async refresh(): Promise<void> {
     await this.#armAlarm(Date.now());
   }
 
-  /** The latest samples of one device, newest first. */
   samples(
     gatewayId: string,
     sourceKey: string,
@@ -733,10 +662,6 @@ export class DeviceFleetActor
       .map(sampleFromRow);
   }
 
-  /**
-   * The samples of every device of one gateway since a time, oldest first.
-   * The measures of one minute come in the gateway's order.
-   */
   samplesSince(
     gatewayId: string,
     since: number,
@@ -760,11 +685,6 @@ export class DeviceFleetActor
       }));
   }
 
-  /**
-   * The measures of one device in a time window, the most important first:
-   * the lowest and the highest value of each part of the window, and the
-   * latest value. The samples stay for seven days.
-   */
   measures(
     gatewayId: string,
     sourceKey: string,
@@ -777,7 +697,6 @@ export class DeviceFleetActor
       Math.ceil(window.start / SAMPLE_BUCKET_MS),
       Math.ceil(window.end / SAMPLE_BUCKET_MS),
     ];
-    // SQLite takes the other columns from the row that has the MAX.
     const latest = this.#sql
       .exec<SampleRow>(
         `SELECT source_key, name, MAX(bucket) AS bucket, value, unit, position
@@ -822,10 +741,6 @@ export class DeviceFleetActor
     return eraseUnregisteredActorState(this.env, this.ctx.storage);
   }
 
-  /**
-   * The Organisation ended, so this Actor holds nothing after this call. It
-   * also empties the Durable Object of each bake run that it served.
-   */
   async erase(): Promise<void> {
     for (const socket of this.ctx.getWebSockets())
       closeSocket(socket, GATEWAY_REVOKED_CODE, "organisation_ended");
@@ -860,7 +775,6 @@ export class DeviceFleetActor
         this.#send(socket, { type: "welcome", gatewayId, lateReports: true });
         for (const sourceKey of removed)
           this.#send(socket, { type: "sensor_forget", sourceKey });
-        // A device with no capability only reports, and can have limits.
         if (message.devices.some((device) => device.capabilities.length === 0))
           this.#send(socket, { type: "sensor_limits_read" });
         this.#sendOpenCommands(socket, gatewayId, now);
@@ -877,7 +791,6 @@ export class DeviceFleetActor
             paymentAttemptId: unknown.paymentAttemptId,
           });
         }
-        // A dispatch whose result became unknown is asked, never sent again.
         for (const dispatch of unknownGatewayDispatches(this.#sql, gatewayId))
           this.#send(socket, {
             type: "cobot_inquire",
@@ -904,8 +817,6 @@ export class DeviceFleetActor
           reports: message.reports,
           now,
         });
-        // Only the answer to Pantry's read gets limits again. A gateway that
-        // reports other limits after a set would get them without end.
         if (message.after === "read")
           for (const { sourceKey, limits } of again)
             this.#send(socket, {
@@ -934,7 +845,6 @@ export class DeviceFleetActor
         recordPrinterResult(this.#sql, gatewayId, message, now);
         this.#releasePrinterWaiters(message.requestId);
         return;
-      // A cobot's task reports, clocks and shadow observations (Plan 24).
       case "cobot_report":
         await this.#applyCobotReport(scope, gatewayId, message, now);
         return;
@@ -959,11 +869,6 @@ export class DeviceFleetActor
     }
   }
 
-  /**
-   * A report settles the dispatch that has its identity, moves the device's
-   * Work fact on, and goes to the dispatch's run. A dispatch whose result
-   * became unknown keeps that Work fact until a person settles it.
-   */
   async #applyCobotReport(
     scope: OrganisationExecutionScope,
     gatewayId: string,
@@ -1004,7 +909,6 @@ export class DeviceFleetActor
     this.#forward(before.runActorId, { kind: "report", report });
   }
 
-  /** Each open dispatch of a lost gateway has an unknown result now. */
   async #cobotConnectionLost(
     scope: OrganisationExecutionScope,
     gatewayId: string,
@@ -1032,16 +936,10 @@ export class DeviceFleetActor
       });
   }
 
-  /** The bake run Actors, by the methods that this Actor calls. */
   #runs(): DurableObjectNamespace<CobotRunRpc> | undefined {
     return this.env.BAKE_RUN;
   }
 
-  /**
-   * Gives one signal to a run's Durable Object, after the signals before it,
-   * so that the run reads the gateway's order. The run is known only by the
-   * id string that it gave with its dispatch or its watch.
-   */
   #forward(runActorId: string, signal: CobotRunSignal): void {
     const namespace = this.#runs();
     if (namespace === undefined) return;
@@ -1063,10 +961,6 @@ export class DeviceFleetActor
     );
   }
 
-  /**
-   * The first active receipt printer on an active gateway of this location.
-   * A person confirms a printer on the Devices page before it prints.
-   */
   async #boundPrinter(): Promise<BoundPrinter | null> {
     const scope = await this.#scope();
     if (scope === null) return null;
@@ -1164,8 +1058,6 @@ export class DeviceFleetActor
         timelines,
         now,
       );
-      // A run stops, and a camera takes a picture, only for a fault that
-      // stands now, not for one that ended in an outage.
       for (const { before, changes } of timelines) {
         const last = changes.at(-1);
         if (last?.device.health !== "fault" || before.health === "fault")
@@ -1187,8 +1079,6 @@ export class DeviceFleetActor
           send: (id, message) => this.sendToGateway(id, message),
         });
       }
-      // A warning waits before its card, and a failed send goes again: the
-      // alarm must not sleep past either.
       if (deliverAgainAt !== null)
         await this.#armAlarm(now, scope, deliverAgainAt);
     });
@@ -1201,7 +1091,6 @@ export class DeviceFleetActor
     samples: readonly DeviceSampleReport[],
     now: number,
   ): Promise<void> {
-    // True for a device that a person removed: its samples are not kept.
     const known = new Map(
       (
         await listGatewayDevices(
@@ -1211,8 +1100,6 @@ export class DeviceFleetActor
         )
       ).map((device) => [device.sourceKey, device.enrollment === "revoked"]),
     );
-    // The place of each measure among its device's measures of one minute: a
-    // gateway names the most important measure of a device first.
     const positions = new Map<string, Map<string, number>>();
     for (const sample of samples) {
       const removed = known.get(sample.sourceKey);
@@ -1224,7 +1111,6 @@ export class DeviceFleetActor
         });
         continue;
       }
-      // A sample of an outage goes to its own minute.
       const at = gatewayReportTime(sample, now);
       if (removed || at < now - SAMPLE_RETENTION_MS) continue;
       const bucket = Math.floor(at / SAMPLE_BUCKET_MS);
@@ -1233,8 +1119,6 @@ export class DeviceFleetActor
       positions.set(minute, names);
       const position = names.get(sample.name) ?? names.size;
       names.set(sample.name, position);
-      // One sample a minute for each measure. A later one replaces it, and
-      // one that says the same writes nothing.
       this.#sql.exec(
         `INSERT INTO device_sample (
            source_key, gateway_id, name, bucket, value, unit, position
@@ -1255,10 +1139,6 @@ export class DeviceFleetActor
     }
   }
 
-  /**
-   * An answer settles only the command that has its id. Only a `done` answer
-   * to a device's current pause confirms that pause.
-   */
   async #applyAck(
     scope: OrganisationExecutionScope,
     gatewayId: string,
@@ -1287,7 +1167,6 @@ export class DeviceFleetActor
           .bind(now, deviceId, scope.organisationId)
           .run();
     } else {
-      // A snapshot's answer has no command. It only goes on the record.
       const devices = await listGatewayDevices(
         scope.database,
         scope.organisationId,
@@ -1306,7 +1185,6 @@ export class DeviceFleetActor
     });
   }
 
-  /** A command that no socket carried, or that has no answer, goes again. */
   #sendOpenCommands(socket: WebSocket, gatewayId: string, now: number): void {
     for (const command of openDeviceCommands(this.#sql, gatewayId))
       if (
@@ -1329,8 +1207,6 @@ export class DeviceFleetActor
     const scope = await this.#scope();
     if (scope === null) return;
     const replaced = this.#gatewaySockets(attachment.gatewayId).length > 0;
-    // A print that waits for this socket's answer stops waiting: it stays
-    // `sent`, and the gateway's next hello settles it from its journal.
     for (const requestId of [...this.#printerWaiters.keys()])
       this.#releasePrinterWaiters(requestId);
     if (!replaced) {
@@ -1349,11 +1225,6 @@ export class DeviceFleetActor
     await this.#armAlarm(now, scope);
   }
 
-  /**
-   * Records a change of connection, and opens or closes the gateway's alerts.
-   * The alert check runs each time, because a task can begin while the
-   * connection is already lost, and the offline delay can end.
-   */
   async #announce(
     scope: OrganisationExecutionScope,
     presence: GatewayPresence,
@@ -1434,10 +1305,6 @@ export class DeviceFleetActor
     );
   }
 
-  /**
-   * The next moment at which a connection can change state, or at which an
-   * alert's card is due again (`deliverAgainAt`).
-   */
   async #armAlarm(
     now: number,
     known?: OrganisationExecutionScope,
@@ -1452,15 +1319,12 @@ export class DeviceFleetActor
           scope.organisationId,
           now,
         );
-      } catch {
-        // The default delay still leads to a later check.
-      }
+      } catch {}
     let due = deliverAgainAt;
     for (const presence of this.presence()) {
       const next = nextCheck(presence, now, times);
       if (next !== null && (due === null || next < due)) due = next;
     }
-    // The daily upkeep runs also for a silent gateway, so images reach their end.
     if (this.presence().length > 0 && (due === null || due > now + DAILY_MS))
       due = now + DAILY_MS;
     if (due === null) await this.ctx.storage.deleteAlarm();
@@ -1470,9 +1334,7 @@ export class DeviceFleetActor
   #sendRawTo(socket: WebSocket, messageJson: string): void {
     try {
       socket.send(messageJson);
-    } catch {
-      // The gateway left. Its next hello sends the task again.
-    }
+    } catch {}
   }
 
   #send(socket: WebSocket, message: PlatformGatewayMessage): boolean {
@@ -1480,7 +1342,6 @@ export class DeviceFleetActor
       socket.send(JSON.stringify(message));
       return true;
     } catch {
-      // The gateway left. Its next connection starts with a new hello.
       return false;
     }
   }
@@ -1530,7 +1391,6 @@ function nextCheck(
     case "offline": {
       const delayEnds = connection.lastHeardAt + offlineDelayMs(times);
       if (delayEnds > now) return delayEnds;
-      // Past the delay, the alert waits for shop hours. Inside them it opened.
       return isWithinShopHours(times, now)
         ? null
         : now + OUTSIDE_HOURS_CHECK_MS;

@@ -3,12 +3,6 @@ import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import { needsMe, type NeedsMePart } from "./needs-me";
 import { readerOf } from "./read-member";
 
-/**
- * The decisions that wait (FND-06), as parts of "what needs me". Each store
- * is one part, so a store that does not answer hides no other store. A held
- * step and a permission request have their own readers, so only the person
- * who asked sees them.
- */
 export function pendingDecisionParts<Bindings>(
   sourcesOf: (env: Bindings) => PendingDecisionSources,
 ): readonly NeedsMePart<Bindings>[] {
@@ -75,7 +69,6 @@ export function pendingDecisionParts<Bindings>(
       run: async (context) =>
         needsMe(
           "overview",
-          // The store gives only what this person may decide.
           true,
           (await sourcesOf(context.env).operations(readerOf(context))).map(
             ({ id, title, createdAt }) => ({

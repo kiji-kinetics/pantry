@@ -1,4 +1,3 @@
-// The webhook journeys' endpoints and the desk that manages subscriptions.
 import { createHmac } from "node:crypto";
 
 import {
@@ -23,10 +22,6 @@ type Received = Readonly<{
   signatures: number;
 }>;
 
-/**
- * Fake endpoints: each checks the signature with the one secret that it
- * holds, and answers 503 while it is down or 401 for a bad signature.
- */
 export class Endpoints implements WebhookSender {
   readonly posts = new Map<string, Received[]>();
   readonly secrets = new Map<string, string>();
@@ -81,7 +76,6 @@ export function secretOf(secret: string | null): string {
   return secret;
 }
 
-/** One caller that manages webhook subscriptions. */
 export class HookDesk extends StaffDesk {
   readonly #topics: readonly string[];
 

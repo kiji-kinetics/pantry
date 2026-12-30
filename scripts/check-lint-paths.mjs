@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-// Fails when a lint or a browser journey names a path that matches no file
-// (Refactor 17, step A0.7).
-//
-// eslint.config.mjs, the check scripts and the ratchet files name source files
-// by path. When such a file moves or goes, its rule stops without an error:
-// the lint still passes, and the guard is off. This check reads each quoted
-// path in those files and fails when it matches no tracked file.
-//
-// A path may hold `*` and `**`. A path that is absent on purpose (a list of
-// deleted files, an output file) goes into ABSENT below, with its reason.
-//
-// A browser journey loads source files from the Portal dev server. It names
-// a file by its path in the repository, through `sourceUrl` in the page
-// (/source-url.js of apps/portal/vite.config.ts) and `checkoutUrl` in Node
-// (scripts/bakery-robots/simulator-navigation.js), or by its address below
-// the Portal folder (`/src/styles.css`). When the file moves, the journey
-// fails late, in a browser. This check reads those paths too.
-//
-//   node scripts/check-lint-paths.mjs
-//
-// Step A0.6 uses the same reader for the list that a folder move needs:
-//
-//   node scripts/check-lint-paths.mjs --bound          totals by kind of file
-//   node scripts/check-lint-paths.mjs --bound --list   each file with its count
-//
-// It prints each tracked file, apart from product source and documents, that
-// holds the path of another tracked file: a path from the repository root, or
-// a `./` or `../` path from its own folder. A move of the named file must
-// change that file too. Imports between source files and links in documents
-// are not in this list: the type check and `pnpm lint:doc-links` find those.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -47,7 +17,6 @@ const tracked = execFileSync("git", ["ls-files"], {
   .split("\n")
   .filter((path) => path !== "");
 
-// The files that hold paths of other files.
 const SOURCES = tracked.filter(
   (path) =>
     path === "eslint.config.mjs" ||
@@ -57,22 +26,14 @@ const SOURCES = tracked.filter(
     path === "scripts/lib/source-roots.mjs",
 );
 
-// Paths that are absent on purpose. Give each one its reason.
 const ABSENT = new Map([
   ["docs/spec.md", "check-commerce-spec.mjs joins it to services/commerce"],
-  // CI checks the merge of dev with main, so the map must know a folder that
-  // only main has. Remove the line when dev has the folder.
   ["scripts/brand/", "on main since 2026-11-20, not on dev yet"],
-  // The local folders of the brand decks (check-doc-links.mjs): .gitignore
-  // keeps their files on the author's computer, so git tracks none.
   ["docs/brand/kiji/images/", "a local folder of the brand deck"],
   ["docs/brand/kiji/references/", "a local folder of the brand deck"],
   ["docs/brand/kiji/appliances-images/", "a local folder of the brand deck"],
 ]);
 
-// scripts/layers.json names each module as "<layer>/<module>", and a layer is
-// also a root folder since Stage B of Refactor 17. A module name is not a
-// path: `foundation/std` is a module whose files are in packages/std.
 const MODULE_NAMES = new Set([
   ...["packages", "placement", "tables", "rules", "files"].flatMap((key) =>
     Object.values(targets[key] ?? {}),
@@ -118,12 +79,10 @@ for (const source of SOURCES) {
   QUOTED.lastIndex = 0;
   let match;
   while ((match = QUOTED.exec(text)) !== null) {
-    // "path#name" names one declaration of a file: check the file.
     const pattern = match[1].replace(/#.*$/, "");
     if (seen.has(pattern)) continue;
     seen.add(pattern);
     if (ABSENT.has(pattern)) continue;
-    // A module name that is also a folder (workers/platform) is a path too.
     if (MODULE_NAMES.has(pattern) && !tracked.some(matcher(pattern))) continue;
     checked += 1;
     if (!tracked.some(matcher(pattern))) {
@@ -133,8 +92,6 @@ for (const source of SOURCES) {
   }
 }
 
-// The browser journeys. A path with `${...}` is checked up to its last whole
-// folder; the large files of repo-binaries.json are in R2 and not in git.
 const JOURNEYS = tracked.filter((path) => /^scripts\/.*\.m?js$/.test(path));
 const BY_HELPER = /\b(?:sourceUrl|checkoutUrl)\(\s*(["'`])([^"'`]+)\1/g;
 const PORTAL_ADDRESS = /(?<![\w.@-])\/src\/[\w./-]+\.(?:tsx?|css)\b/g;
@@ -146,7 +103,6 @@ const stored = [
   ...Object.keys(binaries.folders),
 ];
 const isFile = (path) => tracked.some(matcher(path));
-// A folder of the list ends with "/".
 const inStore = (path) =>
   stored.some(
     (key) => path === key || (key.endsWith("/") && path.startsWith(key)),
@@ -260,7 +216,6 @@ function printBound(list) {
         paths.add(target);
       }
     }
-    // The binary list names files that are in R2 and not in git.
     if (path === "repo-binaries.json") {
       const list = JSON.parse(text);
       for (const key of [

@@ -1,22 +1,6 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { sha256Hex } from "@kiji-kinetics/std";
 
-/**
- * A bounded reader for public HTTP(S) links carried by a user message.
- *
- * Links are never fetched during ingress. The agent asks for a read explicitly,
- * under the current request authority, and this reader is the only path that
- * performs it.
- *
- * The reader sends no ambient credential, cookie, Slack token, or provider
- * token, and revalidates the destination on every hop so a redirect cannot
- * reach somewhere the first URL could not.
- *
- * The exact URL stays inside request-authorized message content. Query strings
- * and fragments routinely carry secrets, so every value this module puts into a
- * receipt is redacted to origin plus a path digest.
- */
-
 export const MESSAGE_LINK_POLICY = {
   revision: "plan37.link.v1",
   maxRedirects: 3,
@@ -31,11 +15,6 @@ type MessageLinkRejection =
   | { readonly code: "credentials_present" }
   | { readonly code: "port_not_allowed"; readonly port: number }
   | { readonly code: "destination_not_public"; readonly reason: string }
-  /**
-   * No pinning egress was supplied. The reader refuses rather than falling back
-   * to an unpinned fetch, because a name that passes validation can answer
-   * differently when the request is actually made.
-   */
   | { readonly code: "destination_not_verifiable" }
   | { readonly code: "redirect_limit_exceeded" }
   | { readonly code: "redirect_target_rejected"; readonly rejection: string }
@@ -49,17 +28,11 @@ type MessageLinkContent =
       readonly text: string;
       readonly truncated: boolean;
     }
-  /**
-   * Binary bodies are reported, never decoded as text and never turned into an
-   * attachment. Promoting one requires a later explicit user action.
-   */
   | { readonly kind: "binary" };
 
 export type MessageLinkReceipt = {
-  /** Scheme, host, and port only. Never the path, query, or fragment. */
   readonly requestedOrigin: string;
   readonly finalOrigin: string;
-  /** A digest of the path, so two reads can be compared without storing it. */
   readonly pathDigest: string;
   readonly redirectCount: number;
   readonly mediaType: string;
@@ -72,11 +45,6 @@ type MessageLinkRead = {
   readonly receipt: MessageLinkReceipt;
 };
 
-/**
- * The egress boundary a read must go through. Its implementation must bind the
- * supplied address at connection time; the reader only supplies the address
- * that passed destination validation and cannot verify transport internals.
- */
 export type MessageLinkEgress = {
   readonly resolve: (
     hostname: string,
@@ -92,7 +60,6 @@ export type MessageLinkEgress = {
 type MessageLinkReaderInput = {
   readonly url: string;
   readonly maxTextChars?: 32_768 | 65_536;
-  /** Absent means refuse: there is no unpinned fallback. */
   readonly egress?: MessageLinkEgress;
 };
 
@@ -161,8 +128,6 @@ export async function readMessageLink(
     let response: Response;
 
     try {
-      // The request goes to the address that was just validated, not to the
-      // name that produced it.
       response = await egress.fetchValidated(
         current,
         address,
@@ -254,11 +219,8 @@ async function cancelResponseBody(response: Response): Promise<void> {
   }
 }
 
-function ignoreBodyCancelFailure(): void {
-  // The redirect body is intentionally discarded.
-}
+function ignoreBodyCancelFailure(): void {}
 
-/** Scheme, userinfo, and port checks that need no network. */
 export function parseAdmissibleUrl(
   raw: string,
 ): Result<URL, MessageLinkRejection> {
@@ -292,14 +254,6 @@ export function parseAdmissibleUrl(
   return { ok: true, value: url };
 }
 
-/**
- * Rejects destinations that are not on the public internet.
- *
- * Resolution happens here rather than being left to the transport, so the
- * address that is checked is the address the request is pinned to. Without
- * that, a hostname could answer with a public address for the check and a
- * private one for the fetch.
- */
 async function validateDestination(
   url: URL,
   resolve: MessageLinkEgress["resolve"],
@@ -346,8 +300,6 @@ async function validateDestination(
   for (const address of addresses) {
     const classification = classifyAddress(address);
 
-    // Every answer must be public. One private address is enough to make the
-    // name unsafe, because the transport may pick any of them.
     if (classification !== "public") {
       return {
         ok: false,
@@ -370,15 +322,10 @@ function isBlockedHostname(hostname: string): boolean {
     lowered.endsWith(".localhost") ||
     lowered.endsWith(".internal") ||
     lowered.endsWith(".local") ||
-    // The cloud metadata name, alongside its well-known address.
     lowered === "metadata.google.internal"
   );
 }
 
-/**
- * Classifies a literal address. Returns `null` when the value is a name rather
- * than an address.
- */
 export function classifyAddress(value: string): string | null {
   const ipv4 = parseIpv4(value);
 
@@ -439,7 +386,6 @@ function classifyIpv4(octets: readonly number[]): string {
 function classifyIpv6(value: string): string {
   if (value === "::") return "unspecified";
   if (value === "::1") return "loopback";
-  // IPv4-mapped addresses inherit the IPv4 classification.
   const mapped = value.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/u);
 
   if (mapped?.[1] !== undefined) {
@@ -535,12 +481,6 @@ async function readBody(
   };
 }
 
-/**
- * The decoded-byte limit, applied to the body the transport actually delivers.
- *
- * A compressed response is bounded here rather than by its declared length, so
- * a small compressed body cannot expand past the cap unnoticed.
- */
 async function readBoundedBody(response: Response): Promise<Uint8Array> {
   if (response.body === null) {
     return new Uint8Array();
@@ -582,9 +522,7 @@ async function readBoundedBody(response: Response): Promise<Uint8Array> {
   return bytes;
 }
 
-function ignoreCancelFailure(): void {
-  // The body is already abandoned; a failed cancel changes nothing.
-}
+function ignoreCancelFailure(): void {}
 
 export class LinkTransferLimitError extends Error {}
 
@@ -596,7 +534,6 @@ function essenceMediaType(raw: string | null): string {
   return raw.split(";")[0]?.trim().toLowerCase() ?? "application/octet-stream";
 }
 
-/** Strips markup and collapses whitespace so the model sees readable prose. */
 export function normalizeLinkText(value: string, mediaType: string): string {
   const stripped =
     mediaType === "text/html" || mediaType === "application/xhtml+xml"

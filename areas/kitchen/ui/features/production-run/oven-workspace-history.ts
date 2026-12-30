@@ -37,10 +37,6 @@ export type OvenHistoryHost = Readonly<{
   onReturnedToLive(): void;
 }>;
 
-/**
- * Owns historical observation cursor reads and playback timer outside React
- * state, mirroring `RunSessionHost` and `FloorPlanTravelSync`.
- */
 export class OvenHistoryController {
   private observationRequest = 0;
   private playbackTimer: ReturnType<typeof setTimeout> | null = null;

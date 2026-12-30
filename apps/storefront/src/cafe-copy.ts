@@ -325,7 +325,6 @@ export const CAFE_FLAVOR_MENU_COPY: Readonly<
   },
 };
 
-/** The demo products, with their own art and copy. */
 export const CAFE_PRODUCT_CONFIGURATIONS: readonly (CafeProductConfiguration &
   Readonly<{ menuEntryId: CafeProductId }>)[] = [
   {

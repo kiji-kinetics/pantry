@@ -14,7 +14,6 @@ export type CanonicalEmbeddedHarnessInput = {
   readonly inputId: string;
   readonly instruction: string;
   readonly attachments: readonly StoredMessageAttachment[];
-  /** Links the message carried, in canonical order. */
   readonly links: readonly string[];
   readonly acceptedInput: AcceptedInputRef;
   readonly contextBundle: StoredContextBundle;

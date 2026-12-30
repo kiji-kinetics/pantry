@@ -5,10 +5,8 @@ import {
 } from "../index.ts";
 import { isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
 
-/** JSON framing is bounded separately from the artifact's decoded UTF-8 bytes. */
 export const MAX_ENCODED_ARTIFACT_BYTES = MAX_ARTIFACT_BYTES * 2 + 1024;
 
-/** A verified artifact backed by a file, never a retained content string. */
 export class RunArtifactFile {
   private constructor(
     readonly digest: Sha256Hex,
@@ -33,7 +31,6 @@ export class RunArtifactFile {
     return new RunArtifactFile(record.digest, bytes.byteLength, file);
   }
 
-  /** A JSON response is already decoded. Check it before creating its file. */
   static async fromContent(
     digest: string,
     content: string,

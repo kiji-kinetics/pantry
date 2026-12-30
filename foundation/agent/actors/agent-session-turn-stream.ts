@@ -97,20 +97,11 @@ type SessionTurnEventRow = Record<string, SqlStorageValue> & {
 
 const SESSION_TURN_REPLAY_PAGE_SIZE = 256;
 
-/**
- * Readers of a turn's replay that wait for its next change. A Session writes
- * its stream and serves its replay in one object, so a write wakes the reader
- * directly. Each storage instance owns its readers, so a replaced Session
- * cannot wake promises owned by the retired instance. A reader still polls:
- * the signal is lost when the object restarts, and a rolled-back write can
- * wake a reader for nothing.
- */
 const turnStreamReaders = new WeakMap<
   SqlStorage,
   Map<string, Set<() => void>>
 >();
 
-/** Resolves at the next write to the turn's stream, or after `timeoutMs`. */
 export function waitForSessionTurnStreamChange(
   sql: SqlStorage,
   turnId: string,

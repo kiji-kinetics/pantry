@@ -1,4 +1,3 @@
-// The ports that the Worker registers (worker-ports.ts).
 import "../src/worker-ports";
 import type { SingleDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { singleDatabaseSchema } from "../scripts/single-database-schema.mjs";
@@ -41,11 +40,6 @@ const OLD = NOW - 2 * ATTACHMENT_COLLECTION_GRACE_MS;
 const LIVE = "a".repeat(64);
 const DEAD = "b".repeat(64);
 
-/**
- * The scheduled pass deletes only what a complete inventory proves
- * unreachable. These pin the two halves: what counts as complete, and what
- * the pass writes down about itself.
- */
 describe("scheduled attachment collection", function collectionSuite() {
   it("deletes what no live actor names and keeps what one does", async function collects() {
     const fixture = await createFixture("organisation_collect_a");
@@ -148,7 +142,6 @@ describe("scheduled attachment collection", function collectionSuite() {
       actors: ["session_silent"],
     });
 
-    // Neither organisation lost an object.
     expect(fixture.bucket.keys()).toEqual([
       `attachments/${fixture.organisationId}/slack/${DEAD}`,
     ]);
@@ -215,7 +208,6 @@ describe("scheduled attachment collection", function collectionSuite() {
       ),
     ).toEqual(latest);
 
-    // A second pass inside the interval does not run the organisation again.
     fixture.bucket.seed([
       [`attachments/${fixture.organisationId}/slack/${"c".repeat(64)}`, OLD],
     ]);
@@ -224,7 +216,6 @@ describe("scheduled attachment collection", function collectionSuite() {
       `attachments/${fixture.organisationId}/slack/${"c".repeat(64)}`,
     );
 
-    // Once the interval has passed, it does.
     await runAttachmentCollection(
       fixture.env,
       NOW + ATTACHMENT_COLLECTION_INTERVAL_MS,

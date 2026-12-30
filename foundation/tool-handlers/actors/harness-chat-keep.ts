@@ -5,12 +5,6 @@ import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-exe
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { readLiveTurnChat } from "./turn-chat";
 
-/**
- * Keeps the Portal chat of this turn from the expiry (Plan 112): the same
- * Keep as the chat page, with the person's own authority. It restores the
- * chat for the person and sets their pin. The turn must come from a
- * person's message in that chat, and the person must still open it.
- */
 export async function keepChatForHarness(
   input: SessionToolContext,
 ): Promise<HarnessChatKeepResult> {

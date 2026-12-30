@@ -51,13 +51,6 @@ const MESSAGES = defineMessages({
 
 type OverviewMessages = (typeof MESSAGES)["en"];
 
-/**
- * The counts as filters, then what waits for a decision. The heading of the
- * list is the present state in one sentence.
- *
- * `toDecide` is how many items wait for this person. It is null while the
- * page does not know it.
- */
 export function BrainOverview(props: {
   readonly memories: readonly MemoryView[];
   readonly evals: readonly EvalView[] | null;
@@ -78,7 +71,6 @@ export function BrainOverview(props: {
     props.evals === null
       ? null
       : props.evals.filter((entry) => openCandidate(entry) !== null).length;
-  // What waits for a decision, of both kinds, the most recent change first.
   const waiting: KnowledgeRow[] = [];
   for (const memory of props.memories) {
     const row = openCandidate(memory) === null ? null : memoryRow(memory);
@@ -125,7 +117,6 @@ export function BrainOverview(props: {
         </ul>
       </section>
       <section className="brain-kind" aria-labelledby="brain-status-line">
-        {/* With nothing to review, the empty state says so one time. */}
         <h2
           className={
             waiting.length === 0 && props.toDecide === 0

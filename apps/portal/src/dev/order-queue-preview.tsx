@@ -4,9 +4,6 @@ import { BrowserRouter } from "react-router";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { OrderQueueRoute } from "@kiji-kinetics/area-cafe/ui/features/order-queue/route";
 
-// The order queue and its kitchen screen (`?view=kitchen`) against the control
-// routes, for the Plan 97 browser journey. `?organisation=<id>` picks the
-// Organisation.
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Order queue preview is development-only.");

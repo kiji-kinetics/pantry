@@ -1,6 +1,3 @@
-// The writes of the tables `integration_account` and `provider_webhook` (the
-// webhooks of an account) that other modules put into their own batch (Refactor 17: only the owner of a table writes it). Each
-// statement keeps the text and the values of the site that it came from.
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
@@ -9,10 +6,6 @@ import type { OrganisationPurgeContext } from "@kiji-kinetics/tenancy/data/organ
 
 type Database = OrganisationDatabase | OrganisationDatabaseSession;
 
-/**
- * Moves the default of a provider from a revoked account to its replacement:
- * the first statement clears the old default, the second sets the new one.
- */
 export function prepareDefaultAccountReplacement(
   db: Database,
   input: Readonly<{
@@ -45,7 +38,6 @@ export function prepareDefaultAccountReplacement(
   ];
 }
 
-/** Moves an account to the lifecycle that a provider observation found. */
 export function prepareObservedAccountLifecycle(
   db: Database,
   input: Readonly<{
@@ -74,10 +66,6 @@ export function prepareObservedAccountLifecycle(
     );
 }
 
-/**
- * Revokes a removed account and replaces its provider account id with a
- * hash. Only a disabled account that is not the default changes.
- */
 export function prepareRemovedAccountPseudonymization(
   db: Database,
   input: Readonly<{
@@ -107,7 +95,6 @@ export function prepareRemovedAccountPseudonymization(
     );
 }
 
-/** Makes the accounts that wait for the activation active. */
 export function preparePendingAccountsActivation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string }>,
@@ -120,10 +107,6 @@ export function preparePendingAccountsActivation(
     .bind(input.now, input.organisationId);
 }
 
-/**
- * Makes the oldest active account the default of each provider and
- * environment that has no default.
- */
 export function prepareFirstActiveAccountDefaults(
   db: Database,
   input: Readonly<{ now: number; organisationId: string }>,
@@ -155,10 +138,6 @@ export function prepareFirstActiveAccountDefaults(
     .bind(input.now, input.organisationId);
 }
 
-/**
- * Degrades the active accounts that match `predicate`, an SQL condition on
- * `integration_account` with no values.
- */
 export function prepareInvalidAccountsDegradation(
   db: Database,
   input: Readonly<{
@@ -177,10 +156,6 @@ export function prepareInvalidAccountsDegradation(
     .bind(input.reasonCode, input.now, input.organisationId);
 }
 
-/**
- * Makes the active account with the smallest id the default of each provider
- * and environment that has no default.
- */
 export function prepareMissingAccountDefaults(
   db: Database,
   input: Readonly<{ now: number; organisationId: string }>,
@@ -207,7 +182,6 @@ export function prepareMissingAccountDefaults(
     .bind(input.now, input.organisationId, input.organisationId);
 }
 
-/** Revokes the live accounts whose connection holds a revoked credential. */
 export function prepareCredentialHandleAccountsRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; handle: string }>,
@@ -236,7 +210,6 @@ export function prepareCredentialHandleAccountsRevocation(
     );
 }
 
-/** Revokes a disconnected account. */
 export function prepareDisconnectedAccountRevocation(
   db: Database,
   input: Readonly<{
@@ -259,10 +232,6 @@ export function prepareDisconnectedAccountRevocation(
     );
 }
 
-/**
- * Revokes the live webhooks that a revoked credential signs, or that belong
- * to an account whose connection holds it.
- */
 export function prepareCredentialHandleWebhooksRevocation(
   db: Database,
   input: Readonly<{ now: number; organisationId: string; handle: string }>,
@@ -294,7 +263,6 @@ export function prepareCredentialHandleWebhooksRevocation(
     );
 }
 
-/** Deletes the webhooks of a removed account. */
 export function prepareRemovedAccountWebhooksDelete(
   db: Database,
   integrationAccountId: string,
@@ -307,10 +275,6 @@ export function prepareRemovedAccountWebhooksDelete(
     .bind(integrationAccountId);
 }
 
-/**
- * The archive of an Organisation disables each account that is not disabled
- * or revoked, while the guard holds.
- */
 export function prepareArchivedOrganisationAccountsDisable(
   db: Database,
   input: Readonly<{
@@ -337,7 +301,6 @@ export function prepareArchivedOrganisationAccountsDisable(
     );
 }
 
-/** The archive of an Organisation disables each webhook that is not revoked. */
 export function prepareArchivedOrganisationWebhooksDisable(
   db: Database,
   input: Readonly<{
@@ -356,7 +319,6 @@ export function prepareArchivedOrganisationWebhooksDisable(
     .bind(input.now, input.organisationId, ...input.guard.bindings);
 }
 
-/** The purge pseudonymizes the accounts. */
 export function prepareOrganisationPurgeAccounts(
   context: OrganisationPurgeContext,
 ): D1PreparedStatement[] {

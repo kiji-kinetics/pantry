@@ -1,9 +1,3 @@
-// The governed action that resolves a capture with no order (Plan 98 Slice
-// 3). The provider took a buyer's money and Commerce placed no order, for
-// example a konbini voucher paid after its checkout ended. Commerce refunds
-// nothing by itself: staff refund the buyer in the provider's dashboard or
-// make the order by hand, and record that here. The record waits for the same
-// approval as a refund, because it closes a question about a buyer's money.
 import type {
   CommerceAdminClient,
   CommerceUnplacedCaptureV1,
@@ -23,14 +17,11 @@ import {
   type EngineChangeOutcome,
 } from "./engine-receipt";
 
-// Each refusal has its Japanese in `ORDER_TEXTS`: the Orders page shows it
-// in its person's language (Plan 101).
 const orderText = ORDER_TEXTS.text;
 
 export const RESOLVE_UNPLACED_CAPTURE_VERB =
   "commerce.unplaced_capture.resolve";
 
-/** A refusal that the agent or the Portal can act on, in plain words. */
 export class UnplacedCaptureRequestError extends ToolRequestError {}
 
 export type UnplacedCaptureResolutionRequest = Readonly<{
@@ -63,7 +54,6 @@ function noteOrNull(value: unknown): string | null | undefined {
     : undefined;
 }
 
-/** What a person or the agent asks: the capture, its revision and the outcome. */
 export function parseUnplacedCaptureResolutionRequest(
   raw: Record<string, unknown>,
 ): Result<UnplacedCaptureResolutionRequest, ParseError> {
@@ -85,7 +75,6 @@ export function parseUnplacedCaptureResolutionRequest(
   };
 }
 
-/** The signed action, with the money that the card shows. */
 export function parseResolveUnplacedCaptureAction(
   raw: Record<string, unknown>,
 ): Result<ResolveUnplacedCaptureAction, ParseError> {
@@ -117,10 +106,6 @@ export function parseResolveUnplacedCaptureAction(
   };
 }
 
-/**
- * Freezes the capture that the request names at the revision that the
- * person read. A capture that is resolved, or that changed since, is refused.
- */
 function planUnplacedCaptureResolution(
   captures: readonly CommerceUnplacedCaptureV1[],
   request: UnplacedCaptureResolutionRequest,
@@ -165,7 +150,6 @@ function planUnplacedCaptureResolution(
   };
 }
 
-/** Reads the captures now and freezes the one that the request names. */
 export async function planCaptureResolutionAction(
   client: CommerceAdminClient,
   merchantId: string,
@@ -186,7 +170,6 @@ export function resolveUnplacedCaptureActionPath(
   return definitionActionPath(unplacedCapturePathname(action), action);
 }
 
-/** Null when this is not a resolution. */
 export function parseResolveUnplacedCaptureActionPath(
   verb: string,
   url: URL,
@@ -201,12 +184,6 @@ export function parseResolveUnplacedCaptureActionPath(
     : null;
 }
 
-/**
- * Records the resolution that the approval signed, or, in `reconcile` mode,
- * only reads whether it is recorded. The engine guards the write with the
- * capture's revision and has no idempotency key, so a lost answer is settled
- * by a read: the capture resolved one revision later with the same outcome.
- */
 export async function runCaptureResolution(
   client: CommerceAdminClient,
   merchantId: string,

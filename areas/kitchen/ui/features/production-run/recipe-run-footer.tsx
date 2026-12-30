@@ -9,7 +9,6 @@ import type { HostView } from "@kiji-kinetics/production-simulation";
 import type { RecipeRunStatus } from "./shared/recipe-run";
 import type { RunSession } from "./run-session";
 
-/** The status in a run bar: of a recipe run, of the engine or of a run session. */
 export type RunStatusWord =
   RecipeRunStatus | HostView["status"]["kind"] | RunSession["kind"];
 
@@ -23,28 +22,17 @@ type Stage = Readonly<{
 type Props = Readonly<{
   clock: LiveSource<RecipeClock>;
   stages: readonly Stage[];
-  /** The planned end of the run, in seconds, after the clock. */
   horizonS: number;
   completed: boolean;
   status: RunStatusWord;
-  /** The run control: start, pause, resume or run again. */
   control: React.ReactNode;
-  /** More actions at the end of the bar, for example a schedule handoff. */
   actions?: React.ReactNode;
-  /** A note after the playback row. */
   after?: React.ReactNode;
-  /** The result of the run, beside the status. It opens the results. */
   summary?: React.ReactNode;
-  /** Follows the seconds, in place of the planned end, for a second clock. */
   clockNote?: React.ReactNode;
   seek(timeS: number): void;
 }>;
 
-/**
- * The run bar of a recipe workspace: the run control, the simulation clock
- * and the stage rail. The clock text follows the playback clock by DOM
- * writes.
- */
 export function RecipeRunFooter(props: Props): React.ReactNode {
   const { clock, stages } = props;
   const messages = useMessages(RECIPE_MESSAGES).bar;
@@ -93,17 +81,10 @@ export function RecipeRunFooter(props: Props): React.ReactNode {
   );
 }
 
-/**
- * The state of a run in the run bar: the status, the simulation seconds and
- * the result. A journey reads the two outputs by their labels, so the status
- * keeps the engine's word as its text; the bar shows its hyphens as spaces.
- */
 export function RunStatus(
   props: Readonly<{
-    /** The output with the label "Simulation seconds". */
     time: React.ReactNode;
     status: RunStatusWord;
-    /** Follows the seconds, for a workspace that names its clock. */
     note?: React.ReactNode;
     summary?: React.ReactNode;
   }>,
@@ -135,7 +116,6 @@ function clockSeconds(clock: RecipeClock): number {
   return clock.timeS;
 }
 
-/** A stage of the recipe on the rail, with its time span under the pointer. */
 function railStage(stage: Stage, index: number): RailStage {
   const { number, name } = stageName(stage.label, index);
   return {

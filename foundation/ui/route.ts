@@ -7,16 +7,11 @@ import {
 
 export type WorkspaceDetailPage = PortalPage;
 
-/** The surface area of a page: where a chat or an agent action took place. */
 export type WorkspaceNavigationGroupName =
   "commerce" | "cafe" | "kitchen" | "Workspace" | "Agents" | "Settings";
 
 export type AccessSubview = "access" | "capabilities" | "data_flow";
 
-/**
- * A second page of one record, below the address of the record: the packing
- * slip of an order. `page-names.ts` names each one in Japanese.
- */
 export type ResourceView = "packing_slip";
 
 type ResourceViewDescriptor = {
@@ -33,7 +28,6 @@ type WorkspacePageResource =
       readonly detailSegment: string;
       readonly title: string;
       readonly description: string;
-      /** The second pages that a record of this kind has. */
       readonly views?: Readonly<Record<ResourceView, ResourceViewDescriptor>>;
     };
 
@@ -43,13 +37,11 @@ export type WorkspacePageDescriptor = {
   readonly navigationLabel: string;
   readonly title: string;
   readonly description: string;
-  /** The page shows its title alone. Search still reads the description. */
   readonly titleOnly?: true;
   readonly group: WorkspaceNavigationGroupName;
   readonly resource: WorkspacePageResource;
 };
 
-/** The id of each sidebar entry; `page-names.ts` names each one. */
 export type NavigationEntryId =
   | "today"
   | "orders"
@@ -66,28 +58,15 @@ export type NavigationEntryId =
   | "agents"
   | "settings";
 
-/** The id of each group of sidebar entries. */
 export type NavigationSectionId = "today" | "pantry" | "gantry" | "workspace";
 
-/**
- * One entry of the sidebar. An entry with several pages shows them as tabs
- * under the page title; the sidebar link opens the first page.
- */
 export type WorkspaceNavigationEntry = {
   readonly id: NavigationEntryId;
   readonly label: string;
-  /** The page whose icon stands for the entry. */
   readonly icon: WorkspaceDetailPage;
   readonly pages: readonly [WorkspaceDetailPage, ...WorkspaceDetailPage[]];
 };
 
-/**
- * One group of sidebar entries. Every group has a name; the sidebar shows the
- * name as a heading only when the group is `headed`. A group holds its
- * entries in sets, one set for each job; a thin line separates two sets.
- * A set of one entry between two lines reads as a stray row: a group with
- * more than one set gives each set two entries or more.
- */
 type WorkspaceNavigationSection = {
   readonly id: NavigationSectionId;
   readonly label: string;
@@ -475,17 +454,12 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
   },
 };
 
-/**
- * Retired pages (Online overview, Content studio, Operations); their old links
- * open Today.
- */
 const RETIRED_PAGE_SEGMENTS: readonly string[] = [
   "commerce",
   "content",
   "operations",
 ];
 
-/** Renamed pages; their old links open the page under its new name. */
 const RENAMED_PAGE_SEGMENTS: ReadonlyMap<string, WorkspaceDetailPage> = new Map(
   [["takings", "payouts"]],
 );
@@ -499,15 +473,6 @@ const WORKSPACE_ROUTE_PATTERN = buildWorkspaceRoutePattern(
   WORKSPACE_PAGE_DESCRIPTOR_LIST,
 );
 
-/**
- * The sidebar: Today, the pages of the shop under "Pantry", the simulation
- * and the devices under "Gantry", then the pages around them. "Pantry" has
- * two sets: the work of the day (what people order and what the shop still
- * makes), then what the shop sells and what it buys (the menu, the products,
- * and the ingredients with their purchasing). Every page of the
- * Portal that a person opens from the sidebar is in one entry. The `group`
- * of a page descriptor is its surface area, not its entry.
- */
 export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
   {
     id: "today",
@@ -541,8 +506,6 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           icon: "shop-hours",
           pages: ["shop-hours"],
         },
-        // A production request asks for a batch of a product, so it sits
-        // with the bakes: both are what the shop makes.
         {
           id: "bakes",
           label: "Bakes",
@@ -563,16 +526,12 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           icon: "products",
           pages: ["products", "recipes", "costs", "discounts"],
         },
-        // What the shop buys: the stock of each ingredient and supply, and
-        // its purchasing. The stock of a product is on Products and Bakes.
         {
           id: "ingredients",
           label: "Ingredients",
           icon: "inventory",
           pages: ["inventory", "suppliers"],
         },
-        // The money of what the shop sells and buys, as the accountant
-        // reads it (Plan 110). Only an admin and the owner open it.
         {
           id: "books",
           label: "Books",
@@ -636,11 +595,9 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
   },
 ];
 
-/** Every sidebar entry, in the order of the sidebar. */
 export const WORKSPACE_NAVIGATION_ENTRIES: readonly WorkspaceNavigationEntry[] =
   WORKSPACE_NAVIGATION.flatMap((section) => section.sets.flat());
 
-/** The sidebar entry that holds a page; null for a page outside the sidebar. */
 export function workspaceNavigationEntry(
   page: WorkspaceDetailPage,
 ): WorkspaceNavigationEntry | null {
@@ -672,7 +629,6 @@ export type PortalRoute =
             readonly kind: "resource";
             readonly page: "products" | "orders" | "suppliers";
             readonly resourceId: string;
-            /** Null: the page of the record itself. */
             readonly view: ResourceView | null;
           };
     };
@@ -690,10 +646,6 @@ export function organisationPath(organisationHandle: string): string {
   return `/portal/${encodeURIComponent(organisationHandle)}`;
 }
 
-/**
- * The id of the Approvals and activity section on Home. A Home link to it
- * carries it as the address hash, and the section scrolls into view.
- */
 export const OPERATIONS_SECTION_ID = "operations-title";
 
 export function workspacePagePath(
@@ -747,7 +699,6 @@ export function workspaceResourcePath(
   return segment === undefined ? record : `${record}/${segment}`;
 }
 
-/** The second page of a record that a path segment names, or undefined. */
 function resourceViewOfSegment(
   descriptor: WorkspacePageDescriptor,
   segment: string,
@@ -760,7 +711,6 @@ function resourceViewOfSegment(
   return undefined;
 }
 
-/** The current path of a renamed page, or null when the path is current. */
 export function renamedPagePath(pathname: string): string | null {
   const match = WORKSPACE_ROUTE_PATTERN.exec(pathname);
   if (match?.[1] === undefined || match[2] === undefined) return null;
@@ -911,7 +861,6 @@ function readResourceRoute(
   organisationHandle: string,
   workspaceHandle: string,
   rawResourceId: string | undefined,
-  /** Undefined: the path names a second page that the record does not have. */
   view: ResourceView | null | undefined,
 ): PortalRoute {
   if (view === undefined) {

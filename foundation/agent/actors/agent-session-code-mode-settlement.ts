@@ -76,22 +76,9 @@ import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-
 
 const SETTLEMENT_KIND = "code_mode_execution_settlement.v1";
 const SETTLEMENT_RECOVERY_DELAY_MS = 1_000;
-/** When the alarm looks again at a settlement that it could not finish. */
 const SETTLEMENT_RETRY_DELAY_MS = 5_000;
-/**
- * How long a live turn's own dispatch holds its settlement (Refactor 15,
- * refactor 3). While it holds it, the alarm leaves the settlement to the
- * turn; after it, the alarm takes over, so a turn whose call never answers
- * does not hold the settlement for good.
- */
 const LIVE_DISPATCH_CLAIM_MS = 60_000;
 
-/**
- * The settlements that a live turn of this isolate dispatches now, by effect,
- * with the time that the dispatch started. The claims live in memory: a lost
- * process loses them, and the alarm of the next process recovers the
- * settlement as its own.
- */
 const liveDispatches = new WeakMap<object, Map<string, number>>();
 
 function liveClaims(storage: object): Map<string, number> {
@@ -103,7 +90,6 @@ function liveClaims(storage: object): Map<string, number> {
   return claims;
 }
 
-/** True while a live turn's dispatch holds the settlement. */
 function heldByLiveTurn(
   storage: object,
   effectId: string,
@@ -113,7 +99,6 @@ function heldByLiveTurn(
   return startedAt !== undefined && now - startedAt < LIVE_DISPATCH_CLAIM_MS;
 }
 
-/** Runs a turn's own dispatch with its claim on the settlement. */
 async function dispatchAsLiveTurn(
   input: Parameters<typeof dispatchSettlement>[0],
 ): Promise<Result<null, CodeModeSettlementError>> {
@@ -139,7 +124,6 @@ type FrozenSessionSettlementError =
       readonly operationId: string;
     };
 
-/** Reconcile recorded results only. Unknown effects remain relocation blockers. */
 export async function reconcileFrozenCodeModeSettlements(
   env: Env,
   storage: DurableObjectStorage,
@@ -161,8 +145,6 @@ export async function reconcileFrozenCodeModeSettlements(
       SETTLEMENT_KIND,
     )
     .toArray();
-  // The freeze ended the turn of a script that was running. Its execution
-  // has no settlement: it is released here, with the settlements.
   const ended = readEndedExecutions(storage.sql);
   if (rows.length === 0 && ended.length === 0) return { ok: true, value: null };
   const gate = frozenRelocationReceiptGate(env.DB, source, input.relocationId);
@@ -247,11 +229,6 @@ export async function reconcileFrozenCodeModeSettlements(
   return { ok: true, value: null };
 }
 
-/**
- * Releases the executions whose turns ended before their scripts settled: a
- * cancelled turn, a failed turn, or a turn that could not resume. `deferred`
- * tells the caller to repeat the release, because an owner did not decide.
- */
 export async function releaseEndedCodeModeExecutions(input: {
   readonly env: Env;
   readonly storage: DurableObjectStorage;
@@ -312,7 +289,6 @@ export async function releaseEndedCodeModeExecutions(input: {
   return { deferred };
 }
 
-/** The age after which a quarantined Session settles a settlement itself. */
 const QUARANTINED_SETTLEMENT_AGE_MS = 24 * 60 * 60_000;
 
 type QuarantinedSettlementDecision =
@@ -323,16 +299,6 @@ type QuarantinedSettlementDecision =
     }
   | { readonly kind: "undecided"; readonly reason: string };
 
-/**
- * Settles the indeterminate settlements, older than one day, of a Session that
- * a refused settlement quarantined (Refactor 15). Only the owners' records
- * decide. The Organisation answers the same settlement from its reservation:
- * a reservation settled with this receipt (and the governor's too) settled
- * it; an expired or cancelled one never settled it, and it cannot settle, and
- * the governor only settles after the Organisation. Any other answer leaves
- * the settlement indeterminate. The quarantined Session runs no turn, so no
- * dispatch races this one. Returns the number of settled rows.
- */
 export async function reconcileQuarantinedCodeModeSettlements(input: {
   readonly env: Env;
   readonly storage: DurableObjectStorage;
@@ -416,7 +382,6 @@ async function decideQuarantinedSettlement(
     placement: execution.scope.placement,
     now: input.now,
   });
-  // The owners expire a reservation at the time of the request.
   const settle = { ...request.settle, now: input.now };
   const answer = await organisation.settleCodeModeBudget(settle);
   if (!answer.ok) {
@@ -463,12 +428,7 @@ function commitQuarantinedSettlement(
   return updated.rowsWritten === 1;
 }
 
-/**
- * The open executions that no turn of this Session owns now. A Session that
- * changes its state, or that waits for an operator, releases nothing.
- */
 function readEndedExecutions(sql: SqlStorage) {
-  // Most Sessions hold no open execution. The lifecycle is read for the rest.
   if (readEndedCodeModeExecutions(sql, null).length === 0) return [];
   const row = sql
     .exec<{ organisation_id: string }>(
@@ -736,14 +696,6 @@ export async function recordCodeModeWorkspaceCommit(input: {
   return prepared;
 }
 
-/**
- * Recovers the settlements that no live turn finishes (Refactor 15,
- * refactor 3). A settlement that a live turn of this isolate dispatches is
- * the turn's: the alarm looks at it again later. A dispatch that fails while
- * the Session still processes the turn stays open for the next try, because
- * the turn can still commit it; only a journaled quarantine, or a Session that
- * no longer processes the turn, leaves the settlement indeterminate.
- */
 export async function reconcileCodeModeSettlements(input: {
   readonly env: Env;
   readonly storage: DurableObjectStorage;
@@ -811,12 +763,10 @@ export async function reconcileCodeModeSettlements(input: {
     await armAlarmBy(input.storage, Date.now() + SETTLEMENT_RETRY_DELAY_MS);
 }
 
-/** True while the Session still processes the turn of a settlement. */
 function sessionProcessesTurn(
   sql: SqlStorage,
   request: CodeModeSettlementRequest,
 ): boolean {
-  // Storage that holds no Session lifecycle runs no turn.
   const lifecycle = sql
     .exec(
       "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'session_meta'",
@@ -886,9 +836,6 @@ async function dispatchSettlement(input: {
       : platformSettled.error.code;
     return acceptIndeterminateSettlement(input, reason);
   }
-  // The turn and the alarm's recovery can dispatch one settlement at the same
-  // time, and both owners answer a repeated settlement from the first. The
-  // dispatch that ends second finds the settlement committed.
   if (isSettlementCommitted(input.storage.sql, input.effectId))
     return { ok: true, value: null };
   const current = readCanonicalSessionProjection(
@@ -1218,10 +1165,6 @@ function markSettlementDispatching(
   );
 }
 
-/**
- * Marks a settlement that a dispatch could not finish. A settlement that
- * another dispatch committed stays settled.
- */
 function markSettlementIndeterminate(
   storage: DurableObjectStorage,
   effectId: string,

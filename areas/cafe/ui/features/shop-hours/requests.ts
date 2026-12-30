@@ -12,8 +12,6 @@ import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
-/** The Hours & roster page's calls to the Platform (Plan 102). */
-
 function shopHoursPath(organisationId: string): string {
   return controlPath(organisationId, "shop-hours");
 }
@@ -29,7 +27,6 @@ export async function readShopHours(
   return view;
 }
 
-/** Saves the whole week and the special days, and reads them again. */
 export async function writeShopHours(
   organisationId: string,
   save: ShopHoursSave,
@@ -49,7 +46,6 @@ export async function writeShopHours(
   return view;
 }
 
-/** The roster of the week that starts on `weekStart`. */
 export async function readRoster(
   organisationId: string,
   weekStart: string,
@@ -65,10 +61,6 @@ export async function readRoster(
   return view;
 }
 
-/**
- * Saves the people first, because a shift can name a new person, and then
- * all the shifts: one operation for each (FND-12).
- */
 export async function writeRoster(
   organisationId: string,
   save: StaffRosterSave,

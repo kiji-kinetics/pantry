@@ -12,14 +12,6 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { CounterSaleReadback } from "@kiji-kinetics/area-cafe-contract/server/counter-sale";
 
-/**
- * Classify one counter sale.
- *
- * Checkout lifecycle and payment lifecycle are both consulted because neither
- * alone is sufficient: an accepted Checkout proves the Order was placed, and a
- * captured attempt proves money moved, but the dangerous state is exactly the
- * one where the second is true and the first is not.
- */
 export function readCounterSale(
   input: Readonly<{
     checkout: Checkout;
@@ -76,8 +68,6 @@ export function readCounterSale(
         : "",
     revision: checkout.revision,
     state,
-    // Only two states permit presenting an amount: one where nothing has been
-    // presented, and one where the provider has definitively said no.
     collectable: state === "awaiting_collection" || state === "declined",
     recoverable: recoverableAttempt(paymentAttempt, state),
     quote: quoteOf(checkout),
@@ -93,8 +83,6 @@ function classify(
 ): CounterSaleState {
   if (checkout.lifecycle.state === "accepted") return "complete";
   if (paymentAttempt === null) {
-    // An expired quote with nothing collected is over. An expired quote that
-    // did collect is handled below, because the money outranks the deadline.
     return checkout.lifecycle.state === "expired"
       ? "expired"
       : "awaiting_collection";
@@ -107,13 +95,8 @@ function classify(
     case "indeterminate":
       return "submission_unknown";
     case "declined":
-      // A declined attempt leaves the sale where it started, unless the quote
-      // ran out in the meantime.
       return checkout.lifecycle.state === "expired" ? "expired" : "declined";
     case "captured":
-      // Captured without an accepted Checkout is the state that costs a
-      // customer money without giving them their order. It is never expired
-      // and never collectable, whatever the quote's deadline says.
       return "captured_unplaced";
   }
 }

@@ -12,7 +12,6 @@ const HUMAN_PATISSIER_FEMALE_GLB_SHA256 =
 const BOTANICAL_PLANTERS_GLB_SHA256 =
   "4d3aeea2326cb10f2f21badd9aba9174e0798c341061840b79dd65b4838c7ddf";
 
-/** The two figures, in the order that `FigureModel` counts them: the male one, then the female one. */
 export type LivingAssetTemplates = Readonly<{
   humanScenes: readonly [THREE.Group, THREE.Group];
   plantersScene: THREE.Group;
@@ -92,9 +91,7 @@ export function withLivingAssets(
   if (typeof fetch !== "function" || typeof crypto === "undefined") return;
   void ensureLivingAssetsLoaded()
     .then(apply)
-    .catch(() => {
-      /* Handled by scene load boundaries. */
-    });
+    .catch(() => {});
 }
 
 function cloneCachedMaterial(
@@ -108,10 +105,6 @@ function cloneCachedMaterial(
   return cloned;
 }
 
-/**
- * Clones a rigged or static glTF subtree with owned geometries and materials
- * so per-instance material tinting and disposal never mutate shared templates.
- */
 export function cloneOwnedLivingSubtree(
   source: THREE.Object3D,
 ): THREE.Object3D {

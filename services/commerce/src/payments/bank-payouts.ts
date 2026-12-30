@@ -1,7 +1,3 @@
-// The money that Square sends to the merchant's bank (spec section 12). The providers decide when a payout moves, so each read asks them and
-// keeps what they answer: a provider that does not answer leaves the last record
-// in the view. Square fixes the entries of a payout when it makes the payout,
-// so each entry is read once: the sales window and a sum for each entry type.
 import type {
   CommerceBankPayoutEntryKind,
   CommerceBankPayoutEntrySumV1,
@@ -21,7 +17,6 @@ type Provider = CommerceBankPayoutV1["provider"];
 type Status = CommerceBankPayoutV1["status"];
 type SourceState = CommerceBankPayoutSourceV1["state"];
 
-/** One Square location. */
 type Source = Readonly<{ provider: Provider; account: string }>;
 
 type Listed = Readonly<{
@@ -31,20 +26,17 @@ type Listed = Readonly<{
   status: Status;
   arrivalDate: string;
   sentAt: string;
-  /** False when the provider cannot list the sales of this payout. */
   listsSales: boolean;
 }>;
 
 type ListAnswer = Readonly<{
   state: SourceState;
   payouts: readonly Listed[];
-  /** True when the provider had more payouts than this read looked at. */
   more: boolean;
 }>;
 
 type Sales = Readonly<{ from: string; to: string }>;
 
-/** Each entry of one payout: its sales window and a sum for each type. */
 type Entries = Readonly<{
   sales: Sales | null;
   sums: readonly CommerceBankPayoutEntrySumV1[];
@@ -61,33 +53,19 @@ type Row = Readonly<{
   sentAt: string;
   salesFrom: string | null;
   salesTo: string | null;
-  /** 1 when every entry of the payout is read. */
   salesRead: 0 | 1;
 }>;
 
 const PAGE_SIZE = 100;
-/** The pages of payouts that one read looks at, for each source. */
 const LIST_PAGES = 5;
-/** The payouts that one read returns. */
 const PAYOUT_LIMIT = 200;
-/** The payouts whose entries one read looks up; the next read goes on. */
 const SALES_READS = 32;
 const SALES_READS_AT_ONCE = 6;
-/**
- * The pages of entries of one payout (100 each). A payout with more stays
- * unread, and the next read tries it again.
- */
 const ENTRY_PAGES = 50;
-/** The longest window that one read takes. */
 const MAX_WINDOW_DAYS = 370;
-/** Square lists by creation time; a payout arrives within these days of it. */
 const SQUARE_ARRIVAL_DAYS = 14;
 const DAY_MS = 86_400_000;
 
-/**
- * Square's entry types that a reader of the books knows (the ActivityType
- * enum of the Payouts API, version 2026-11-18). Each other type is `other`.
- */
 const SQUARE_ENTRY_KINDS: Readonly<
   Record<string, Exclude<CommerceBankPayoutEntryKind, "other">>
 > = {
@@ -103,10 +81,8 @@ const SQUARE_ENTRY_KINDS: Readonly<
   RELEASE_ADJUSTMENT: "hold",
 };
 
-/** Square's entries that are sales, not refunds or fees. */
 const SQUARE_SALE_TYPE = "CHARGE";
 
-/** A half-open window of calendar days; null when it is not one. */
 export function parseBankPayoutWindow(
   start: string | null,
   end: string | null,
@@ -146,10 +122,6 @@ export class BankPayouts {
     this.#now = options.now;
   }
 
-  /**
-   * The payouts of a window. With `entries`, each payout whose entries are
-   * read carries their sums.
-   */
   async read(
     merchantId: string,
     window: BankPayoutWindow,
@@ -215,7 +187,6 @@ export class BankPayouts {
     const connections = this.#square?.connections;
     if (connections === undefined) return failedList("unavailable");
     const begin = Date.parse(`${window.start}T00:00:00.000Z`);
-    // A shop ahead of UTC sends a payout on the day before its date in UTC.
     const end = Math.min(
       Date.parse(`${window.end}T00:00:00.000Z`) + DAY_MS,
       Date.parse(this.#now()),
@@ -259,10 +230,6 @@ export class BankPayouts {
     return { state: "read", payouts, more: true };
   }
 
-  /**
-   * Keeps what the provider answered. A payout that the provider did not
-   * change writes no row: each read lists the payouts of its window again.
-   */
   #keep(merchantId: string, source: Source, payout: Listed): void {
     this.#database
       .prepare(
@@ -296,10 +263,6 @@ export class BankPayouts {
       );
   }
 
-  /**
-   * Reads every entry of the kept payouts that are not read yet, newest
-   * first, and keeps the sales window and the sums in one write.
-   */
   async #readEntries(
     merchantId: string,
     sources: readonly Source[],
@@ -329,7 +292,6 @@ export class BankPayouts {
     });
   }
 
-  /** The one writer of a payout's entries: its sums and its sales window. */
   #keepEntries(
     merchantId: string,
     row: Pick<Row, "provider" | "payoutId">,
@@ -370,11 +332,6 @@ export class BankPayouts {
     });
   }
 
-  /**
-   * Every entry of one Square payout, page by page: the first and the last
-   * sale, and a sum for each entry type. Undefined when a page fails or the
-   * payout has more pages than one read takes.
-   */
   async #squareEntries(
     merchantId: string,
     payoutId: string,
@@ -444,7 +401,6 @@ export class BankPayouts {
     return undefined;
   }
 
-  /** The sums of the read payouts of a window, by payout. */
   #sums(
     merchantId: string,
     window: BankPayoutWindow,
@@ -500,11 +456,6 @@ function failedList(state: Exclude<SourceState, "read">): ListAnswer {
   return { state, payouts: [], more: false };
 }
 
-/**
- * Square's connection names why it stopped: a scope that the seller did not
- * grant, a token that Square refused to refresh, or the application removed
- * in Square. Another refusal is read by its status.
- */
 function squareFailure(
   connection: SquareConnectionV1 | undefined,
   answer:
@@ -522,7 +473,6 @@ function squareFailure(
   }
 }
 
-/** A provider that refuses the key or the token needs a new permission. */
 function failure(
   answer:
     | Readonly<{ kind: "unavailable" }>
@@ -534,7 +484,6 @@ function failure(
     : "unavailable";
 }
 
-/** One state for each provider: the worst of its sources. */
 function sourceStates(
   sources: readonly Source[],
   answers: readonly ListAnswer[],
@@ -543,7 +492,6 @@ function sourceStates(
   sources.forEach((source, index) => {
     const state = answers[index]?.state ?? "unavailable";
     const known = states.get(source.provider);
-    // A cause that the operator must act on stays over an outage.
     if (
       known === undefined ||
       ((known === "read" || known === "unavailable") && state !== "read")
@@ -580,18 +528,12 @@ function toPayout(
 
 type SquareEntry = Readonly<{
   type: string;
-  /** Epoch milliseconds; null when Square gives no time. */
   effectiveAt: number | null;
   grossMinor: number;
   feeMinor: number;
   netMinor: number;
 }>;
 
-/**
- * One entry of the Payouts API: its type and its gross, fee and net money.
- * A missing fee is 0, and a missing net is the gross less the fee. Null for
- * an entry with no type or with an amount that is not an integer.
- */
 function parseSquareEntry(raw: unknown): SquareEntry | null {
   if (!isRecord(raw) || typeof raw.type !== "string" || raw.type === "")
     return null;
@@ -627,7 +569,6 @@ function parseSquarePayout(raw: unknown): readonly Listed[] {
     !isInstant(raw.created_at)
   )
     return [];
-  // The sandbox on 2026-11-03 answers `currency_code`; the reference says `currency`.
   const currency = raw.amount_money.currency_code ?? raw.amount_money.currency;
   if (typeof currency !== "string") return [];
   const status = squareStatus(raw.status);

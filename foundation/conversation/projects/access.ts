@@ -76,8 +76,6 @@ export async function listProjectMembers(
 ): Promise<readonly ProjectMember[] | null> {
   const access = await authorizeProject(db, scope, projectId, "read");
   if (access === null) return null;
-  // A member's name comes from the Organisation's own person record. The
-  // sign-in identity is in the global database, which this one cannot join.
   const rows = await db
     .prepare(
       `
@@ -102,7 +100,6 @@ export async function listProjectMembers(
     const member = parseProjectMemberRow(row);
     members.push(member);
   }
-  // Recheck after the query so a concurrent revocation cannot return the roster.
   const current = await authorizeProject(db, scope, projectId, "read");
   if (
     current === null ||

@@ -16,12 +16,6 @@ const OPEN_CASE = "case_preview_reorder_flour";
 const SLACK_CASE = "case_slack_preview_thread";
 const MAIL_CASE = "case_gmail_preview_supplier_thread";
 
-/**
- * A Case with every kind of record: two assignments that worked side by
- * side, a third that was given what both proposed, an interrupted attempt, a
- * failed tool operation, a proposal that waits for a person, an effect whose
- * result is unknown and a delivery.
- */
 const OPEN_NODES: readonly CaseExecutionNode[] = [
   {
     nodeId: "c.trigger",
@@ -351,7 +345,6 @@ const MAIL_NODES: readonly CaseExecutionNode[] = [
     recordedAt: AT - 58 * MINUTE,
     title: null,
   },
-  // A mail turn keeps no turn record. Its Memory read missed its deadline.
   {
     nodeId: "s.m_turn",
     kind: "turn",
@@ -371,11 +364,6 @@ const MAIL_EDGES: readonly CaseExecutionEdge[] = [
   { from: "s.m_turn", to: "c.m_note", basis: "turn" },
 ];
 
-/**
- * A long Case: 200 records in four assignments that worked side by side.
- * The preview reads it in pages of ten, so the view shows it while its
- * pages arrive.
- */
 const LONG_CASE = "case_preview_long_inventory";
 
 function longCase(): Readonly<{
@@ -428,7 +416,6 @@ function longCase(): Readonly<{
       { from: "l.trigger", to: `${name}.assign`, basis: "context_entry" },
       { from: `${name}.assign`, to: `${name}.turn`, basis: "assignment" },
     );
-    // 46 tool operations for each assignment: 4 x (1 + 1 + 46 + 1) + 1 = 197.
     for (let call = 0; call < 46; call += 1) {
       nodes.push({
         nodeId: `${name}.tool.${String(call)}`,
@@ -468,7 +455,6 @@ function longCase(): Readonly<{
       basis: "turn",
     });
   }
-  // Three deliveries close the Case: 200 records.
   for (let lane = 0; lane < 3; lane += 1) {
     nodes.push({
       nodeId: `l.${String(lane)}.delivery`,
@@ -560,7 +546,6 @@ const SAMPLES: Readonly<
 
 const PAGE = 10;
 
-/** One page of a sample, with the edges that belong on it. Null: no Case. */
 export function sampleExecutionPage(
   caseId: string,
   after: string | null,
@@ -661,7 +646,6 @@ const CONTENT: Readonly<Record<string, CaseExecutionNodeDetail["content"]>> = {
   ],
 };
 
-/** The detail of one open sample node. Null: withheld or not a node. */
 export function sampleExecutionDetail(
   caseId: string,
   nodeId: string,
@@ -691,9 +675,7 @@ type TimelineSample = Readonly<{
   origin: string;
   title: string | null;
   role?: "coordinator" | "specialist";
-  /** Hours after the start of the sample day: the agent's work. */
   agent: readonly [number, number | null];
-  /** A person's decision, when the Case waited for one. */
   person?: readonly [number, number | null];
   memories?: number;
   reads?: number;
@@ -702,10 +684,6 @@ type TimelineSample = Readonly<{
   sideCaseOf?: string;
 }>;
 
-// A café's day, with now at 14:42. A chat shows its title, an email its
-// subject and an order Case its action. A Slack Case shows its origin: its
-// message belongs to its Slack conversation. A side Case shows the title of
-// its proposal. Four events open the sample Cases above.
 const TIMELINE_SAMPLES: readonly TimelineSample[] = [
   {
     caseId: MAIL_CASE,
@@ -823,10 +801,6 @@ const TIMELINE_SAMPLES: readonly TimelineSample[] = [
   },
 ];
 
-/**
- * A sample timeline for the window from `from` to `to`. On today the
- * sample's 14:42 is now, so waiting and running Cases end at the now line.
- */
 export function sampleCaseTimeline(
   from: number,
   to: number,

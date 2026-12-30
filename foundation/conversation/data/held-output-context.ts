@@ -1,9 +1,7 @@
-// What the held output page shows about where a request came from and went.
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 
 type Database = Pick<OrganisationDatabase, "prepare">;
 
-/** The Portal conversation of the session, or null. */
 export async function readSessionConversationId(
   db: Database,
   organisationId: string,
@@ -21,7 +19,6 @@ export async function readSessionConversationId(
   return typeof row?.conversationId === "string" ? row.conversationId : null;
 }
 
-/** The resource's label in the newest discovery, or null. */
 export async function readDiscoveredResourceLabel(
   db: Database,
   organisationId: string,

@@ -39,11 +39,6 @@ import {
   handlePantryCommerceDemo,
 } from "./commerce/system";
 
-/**
- * The Commerce routes of the commerce system, its capabilities, the graph,
- * the catalog, the media library, the stock balances, the offers and the
- * governed actions.
- */
 export type CommerceControlRoute =
   | Readonly<{ kind: "commerceSystem"; organisationIdRaw: string }>
   | Readonly<{
@@ -327,10 +322,6 @@ function commerceAction(
       };
 }
 
-/**
- * Answers one Commerce route. An approval or a rejection of a commerce
- * action goes through the one decide call.
- */
 export function handleCommerceControlRoute(
   request: Request,
   env: Env,

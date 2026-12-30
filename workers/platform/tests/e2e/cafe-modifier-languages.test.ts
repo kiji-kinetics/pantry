@@ -1,9 +1,3 @@
-// Plan 103 phase 3: a modifier group with its names in Japanese and their
-// English translations, on a café menu in Japanese with English. An English
-// guest reads the menu and its options in English, with the source text for
-// an option that nobody translated, and orders a latte with oat milk. The
-// kitchen screen shows the order in the source language. Commerce refuses a
-// modifier option with two translations in one language.
 import { expect, it } from "vitest";
 import {
   localizeBuyerMenu,
@@ -68,7 +62,6 @@ it(
           requirementAdjustments: seeded.requirementAdjustments,
           translations: oatTranslations,
         },
-        // Nobody translated soy milk: an English guest reads the source.
         {
           modifierOptionId: SOY,
           name: "豆乳",
@@ -78,7 +71,6 @@ it(
       ],
     });
 
-    // 1. Commerce refuses an option with two English names.
     const twice = await admin.createModifierGroupRevision({
       merchantId,
       expectedMerchantRevision: stock.value.commerce.merchantRevision,
@@ -93,8 +85,6 @@ it(
       "modifierGroupRevision.options.translations",
     );
 
-    // 2. The shop makes the group with one English name for oat milk, and
-    //    publishes its menu in Japanese with English.
     const made = await admin.createModifierGroupRevision({
       merchantId,
       expectedMerchantRevision: stock.value.commerce.merchantRevision,
@@ -171,9 +161,6 @@ it(
       JSON.stringify(published),
     ).toBe("applied");
 
-    // 3. A guest reads the menu. In English the group and oat milk have their
-    //    English names, and soy milk its Japanese name; in Japanese every
-    //    name is the source.
     const guest = await guestCafeMenu(merchantId);
     const english = drinkAsShown(localizeBuyerMenu(guest, "en"));
     const japanese = drinkAsShown(localizeBuyerMenu(guest, "ja"));
@@ -188,8 +175,6 @@ it(
       options: { [OAT]: "オーツミルク", [SOY]: "豆乳" },
     });
 
-    // 4. The English guest picks "Oat milk" and orders. The kitchen screen
-    //    shows the order in the shop's language.
     const oat = Object.entries(english.options).find(
       ([, name]) => name === "Oat milk",
     )?.[0];
@@ -233,7 +218,6 @@ it(
   },
 );
 
-/** The drink as a guest reads it: its name, its group and its options. */
 function drinkAsShown(menu: CommerceBuyerMenuV1) {
   const drink = menu.entries.find((entry) => entry.menuEntryId === DRINK_ENTRY);
   const group = drink?.modifierGroups[0];

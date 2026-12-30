@@ -156,7 +156,6 @@ export function toBuyerQuotedPickupCheckout(
   };
 }
 
-/** The delivery plan of a shipping quote, as one optional field of an answer. */
 export function buyerDeliveryPlan({
   deliveryPlan,
 }: Pick<ShippingQuoteSnapshot, "deliveryPlan">): {
@@ -165,10 +164,6 @@ export function buyerDeliveryPlan({
   return deliveryPlan === undefined ? {} : { deliveryPlan };
 }
 
-/**
- * The gift of a command, a quote or an order, as one optional field of a
- * command or an answer. A record with no gift has no such field.
- */
 export function namedOrderDetails({
   orderDetails,
 }: Readonly<{ orderDetails?: OrderDetails | null }>): Readonly<{

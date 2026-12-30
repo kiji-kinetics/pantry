@@ -6,7 +6,6 @@ import type { ReadExample } from "@kiji-kinetics/production-simulation/simulator
 
 import { readExample } from "./rehearsal-examples.ts";
 
-// Recordings are fetched only when requested.
 export async function readBundledExample(
   example: Parameters<ReadExample>[0],
 ): Promise<PhysicsReplay> {

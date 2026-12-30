@@ -1,9 +1,3 @@
-/* The presence parts of a sheet (Plan 111): the people of the room, the
-   pointers of the other people, the mark of a cell that a person selected
-   and the dots on a tab. The colours are the Portal tokens of the person's
-   theme; --peer-color and --peer-tint are the colour of one person. */
-
-/* The people in the room and the state of the connection. */
 .sheet-people {
   display: inline-flex;
   align-items: center;
@@ -119,7 +113,6 @@
   box-shadow: none;
 }
 
-/* The dots of the people on a tab or a sheet name. */
 .sheet-tab-peers {
   display: inline-flex;
   align-items: center;
@@ -133,7 +126,6 @@
   border-radius: 999px;
 }
 
-/* A cell that another person selected. */
 .sheet-cell.has-peer {
   background: var(--peer-tint) !important;
   box-shadow: inset 0 0 0 2px var(--peer-color);
@@ -166,7 +158,6 @@
   bottom: -15px;
 }
 
-/* The cursor of an agent points at the cell from the left of its name tag. */
 .sheet-cell-agent-cursor {
   position: absolute;
   top: 6px;
@@ -180,8 +171,6 @@
   top: -10px;
 }
 
-/* A cell that another person selected, drawn over the sheet: a border of
-   2 px, a light tint and the name under the cell. */
 .sheet-cell-mark {
   position: absolute;
   left: 0;
@@ -196,8 +185,6 @@
   display: none;
 }
 
-/* The rows of an entry that another person edits: a dashed line around
-   them, with the warning above. */
 .sheet-cell-mark.is-group {
   background: transparent;
   box-shadow: none;
@@ -229,7 +216,6 @@
   bottom: 100%;
 }
 
-/* The pointers of the other people, over the whole surface of the page. */
 .sheet-pointer-layer {
   position: absolute;
   inset: 0;
@@ -255,7 +241,6 @@
   display: none;
 }
 
-/* A frame arrives every 50 ms: the pointer glides to each new place. */
 @media (prefers-reduced-motion: no-preference) {
   .sheet-pointer[data-placed="true"] {
     transition: transform 80ms linear;
@@ -276,7 +261,6 @@
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
 }
 
-/* Near the right or the bottom edge, the name goes to the other side. */
 .sheet-pointer[data-label-left="true"] .sheet-pointer-name {
   left: auto;
   right: 100%;
@@ -287,8 +271,6 @@
   bottom: 100%;
 }
 
-/* Follow a person (Plan 111): a line in the colour of that person around
-   the surface, and the words with Stop at the foot of the window. */
 .sheet-follow-frame {
   position: absolute;
   inset: -6px;

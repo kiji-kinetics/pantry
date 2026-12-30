@@ -1,13 +1,3 @@
-/**
- * A quarantined Actor does not block a relocation of its Organisation
- * (Refactor 15, refactor 5). The relocation leaves it out: its state is not
- * exported, and its registry entry stays quarantined at the source epoch. The
- * relocation journal keeps one operator receipt for each Actor that it left
- * out, with the quarantine time and reason, in
- * `state_object_relocation_exclusion`. The admin inspection of the relocation
- * shows the receipts. A new request for the same identity at the target gets
- * a new Actor, as after the operator's discard of a quarantined Actor.
- */
 import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -33,7 +23,6 @@ export type ActorRelocationExclusion = Readonly<{
   excludedAt: number;
 }>;
 
-/** True for an entry that a relocation moves: neither retired nor quarantined. */
 export function isMovedRegistryEntry(entry: ActorRegistryEntry): boolean {
   return (
     entry.lifecycleStatus !== "retired" &&
@@ -47,12 +36,6 @@ function isQuarantinedRegistryEntry(
   return entry.lifecycleStatus === "quarantined";
 }
 
-/**
- * The statements that record the receipts of the quarantined entries, while
- * the relocation has not quiesced its source. An entry that was active at
- * the start and is quarantined now loses its pending item in the same batch,
- * so the inventory still matches.
- */
 export function prepareRelocationExclusions(
   directory: GlobalDatabase,
   relocationId: string,
@@ -99,7 +82,6 @@ export function prepareRelocationExclusions(
 
 type ExclusionRow = Readonly<Record<keyof ActorRelocationExclusion, unknown>>;
 
-/** The receipts of one relocation; null when a stored receipt is damaged. */
 export async function readRelocationExclusions(
   directory: GlobalDatabase,
   relocationId: string,

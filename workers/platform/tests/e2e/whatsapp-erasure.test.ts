@@ -32,8 +32,6 @@ async function whatsappErasureJourney({ task }: TestContext) {
     .bind(ORGANISATION_ID, userId)
     .run();
 
-  // Input: the number holds a customer's message and a reply draft in an
-  // open Case, and the Organisation's tables name the number.
   const before = await connectorContent(fixture.connector);
   expect(before.customerMessages).toBeGreaterThan(0);
   expect(before.replyDrafts).toBe(1);
@@ -42,8 +40,6 @@ async function whatsappErasureJourney({ task }: TestContext) {
 
   await purgeOrganisation({ organisationId: ORGANISATION_ID, userId });
 
-  // The Connector is the only copy of the customer's text and the draft. The
-  // purge empties it, and only then deletes the rows that name it.
   expect(await connectorContent(fixture.connector)).toEqual({
     customerMessages: 0,
     replyDrafts: 0,
@@ -62,9 +58,7 @@ async function whatsappErasureJourney({ task }: TestContext) {
 }
 
 type ConnectorContent = Readonly<{
-  /** Encrypted customer messages that wait in the Connector. */
   customerMessages: number;
-  /** Reply proposals that still hold an encrypted body. */
   replyDrafts: number;
   openCases: number;
 }>;

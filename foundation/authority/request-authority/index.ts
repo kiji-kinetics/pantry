@@ -612,8 +612,6 @@ export async function validateLiveRequestAuthority(
     readonly action: OrganisationAdmissionAction;
   }>,
 ): Promise<Result<null, LiveRequestAuthorityValidationError>> {
-  // Both checks only read, so they run at once. The account answer decides
-  // first, as when they ran one after the other.
   const [account, native] = await Promise.all([
     input.accountAccess.checkAuthority({
       authority: input.authority,
@@ -637,7 +635,6 @@ export async function validateLiveRequestAuthority(
   return native;
 }
 
-/** Revalidate an explicit native automation grant without a user-session assertion. */
 export async function validateLiveAutomationAuthority(
   input: Readonly<{
     db: OrganisationDatabase;
@@ -649,8 +646,6 @@ export async function validateLiveAutomationAuthority(
     action: OrganisationAdmissionAction;
   }>,
 ): Promise<Result<null, LiveRequestAuthorityValidationError>> {
-  // Both checks only read, so they run at once. The account answer decides
-  // first, as when they ran one after the other.
   const [account, native] = await Promise.all([
     input.accountAccess.checkAutomation({
       authority: input.authority,
@@ -673,7 +668,6 @@ export async function validateLiveAutomationAuthority(
   return native;
 }
 
-/** Validate the native authority when creating a label; this grants no protected access. */
 export async function validateNativeRequestAuthority(
   input: Readonly<{
     readonly db: OrganisationDatabase;
@@ -705,12 +699,6 @@ export async function validateNativeRequestAuthority(
   }
 }
 
-/**
- * The same Slack requester's authority at the current configuration version
- * and with their current role, or null when they hold no active membership.
- * A request that continues later uses it: an Access change advances the
- * configuration version, which supersedes the authority of the asking turn.
- */
 export async function refreshSlackRequestAuthority(
   db: OrganisationDatabase,
   authority: Variant<
@@ -874,11 +862,6 @@ async function liveControlAuthorityIsActive(
   return row?.present === 1;
 }
 
-/**
- * A workflow authority names organisation-configured automation: a cue subscription
- * or, since plan 30, an enabled agent schedule binding. Either source proves
- * the workflow is still live at its pinned revision.
- */
 async function liveWorkflowAuthorityIsActive(
   db: OrganisationDatabase,
   authority: Variant<RequestAuthority, "workflow">,

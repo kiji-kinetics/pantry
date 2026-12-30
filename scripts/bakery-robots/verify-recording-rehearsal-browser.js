@@ -1,11 +1,7 @@
-// Plan 42F F1d: the recording viewer opens examples and files, and a recording
-// becomes a rehearsal tray on the production scheduler. Saved runs open from
-// Multi-tray rehearsal. Run with the Playwright CLI.
 const recordingEvidence =
   globalThis.bakeryEvidence ?? "output/playwright/plan42f-f1d-recording-viewer";
 
 async function verifyRecordingRehearsalBrowser(page) {
-  // The row opens the page with ?evidence=/@fs/<tray-layout-drag-browser>.
   const dragEvidence = new URL(page.url()).searchParams
     .get("evidence")
     .replace(/^\/@fs/u, "");
@@ -23,7 +19,6 @@ async function verifyRecordingRehearsalBrowser(page) {
     )
       throw new Error(`The recording viewer still offers ${removed}.`);
 
-  // Escape closes the setup panel before leaving the viewer.
   const setup = viewer.locator("#physics-setup");
   await setup.waitFor();
   await viewer.getByRole("heading", { name: "Robot rehearsal" }).focus();
@@ -34,8 +29,6 @@ async function verifyRecordingRehearsalBrowser(page) {
     .click();
   await setup.waitFor();
 
-  // A saved run is redirected to Multi-tray rehearsal. The rehearsal file
-  // is the run that tray-layout-drag-browser saved.
   await viewer
     .getByRole("tab", { name: "Compare & files", exact: true })
     .click();
@@ -47,7 +40,6 @@ async function verifyRecordingRehearsalBrowser(page) {
     .filter({ hasText: "Open it from Multi-tray rehearsal" })
     .waitFor();
 
-  // The rack cycle recording becomes tray A with every result accepted.
   await viewer.getByRole("tab", { name: "Examples", exact: true }).click();
   await viewer.getByRole("button", { name: /^Oven → table → rack/ }).click();
   const rehearse = viewer.getByRole("button", {
@@ -65,8 +57,6 @@ async function verifyRecordingRehearsalBrowser(page) {
     .locator(".production-browser-run p")
     .filter({ hasText: "Every native operation has a result" })
     .waitFor();
-  // A person sees the rehearsal in its scene; the scene must not stay
-  // "loading" (the workspace lost its scene when React mounted it again).
   await waitForProductionScene(page);
   const scene = await page
     .locator(".production-scene")
@@ -81,7 +71,6 @@ async function verifyRecordingRehearsalBrowser(page) {
     throw new Error(`Tray A is missing: ${legends.join(", ")}`);
   await page.screenshot({ path: `${recordingEvidence}/rehearsal.png` });
   await backToExamples(page);
-  // The viewer keeps the recording it rehearsed.
   await rehearse.waitFor();
   return {
     status: "passed",

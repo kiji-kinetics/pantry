@@ -1,11 +1,3 @@
-// How a shop pays Kiji for its plan and for Kiji AI (BIL-01). A shop from
-// before the sale stays free and can buy nothing. A shop that is made later
-// starts with the trial. Its owner buys a plan and credits at Stripe, and an
-// admin buys credits after the owner gave that right. The signed events of
-// Stripe give the shop what it paid, one time each, in any order. The month of
-// a plan pays before the credits. A new month works before its payment and
-// ends without one. A larger plan adds its amount now. A payment that goes
-// back takes its credits. The archive first ends the plan at Stripe.
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
@@ -57,7 +49,6 @@ it(
     network.use(model.handler);
     const { author: owner, reviewer: admin, organisationId } = fixture;
 
-    // 1. The sale starts after this shop was made, so the shop stays free.
     setSalesFrom(new Date().toISOString());
     expect(await balance(owner)).toEqual({ balance: null });
     expect((await billing(organisationId, owner.session)).sales).toBeNull();
@@ -67,8 +58,6 @@ it(
     });
     expect(stripe.calls).toEqual([]);
 
-    // 2. A shop that is made after the start has the trial, with no work of
-    //    Kiji. The page shows the plans before a payment sets the currency.
     setSalesFrom("2026-01-01T00:00:00Z");
     expect(await balance(owner)).toMatchObject({
       balance: { state: "ready", currency: "JPY", leftMinor: 500 },
@@ -80,8 +69,6 @@ it(
       creditDays: 180,
     });
 
-    // 3. An admin buys nothing before the owner gives the right. With it,
-    //    the admin buys credits, and still no plan.
     expect((await buy(admin, credits("small", "USD"))).status).toBe(404);
     await letAdminsBuyCredits(owner);
     expect((await buy(admin, plan("growth", "USD"))).status).toBe(404);
@@ -98,8 +85,6 @@ it(
       "invoice_creation[enabled]": "true",
     });
 
-    // 4. A price at Stripe that is not the one on the page is refused. The
-    //    right one opens the payment page of the plan.
     stripe.prices.set("pantry_plan_growth_usd", {
       id: "price_growthusd",
       currency: "usd",
@@ -124,8 +109,6 @@ it(
     });
     expect(stripe.customers).toHaveLength(1);
 
-    // 5. Stripe took the payment. The shop has the plan, and the trial moved
-    //    to dollars. The same event again writes nothing.
     const start = seconds(Date.now() - 60_000) * 1_000;
     const subscription = subscriptionOf(checkout, {
       id: "sub_growth",
@@ -149,7 +132,6 @@ it(
     expect((await sendEvent(paid.body, paid.signature)).status).toBe(200);
     expect(await billing(organisationId, owner.session)).toMatchObject({
       plan: { id: "growth" },
-      // Jev keeps its own payment.
       paymentState: "none",
       sales: {
         currency: "USD",
@@ -184,8 +166,6 @@ it(
       error: "billing_currency_fixed",
     });
 
-    // 6. The credits of the admin arrive. A payment that Stripe did not take
-    //    yet gives nothing, and the event of the payment gives them one time.
     const session = {
       mode: "payment",
       customer,
@@ -209,7 +189,6 @@ it(
       ["trial", 313, null],
     ]);
 
-    // 7. An answer of 60 cents takes from the plan, which ends first.
     const chat = newConversationId();
     await createConversation(owner, chat, fixture.route);
     await instruct(owner, chat, "request_week", "Plan the week.");
@@ -219,8 +198,6 @@ it(
       start + 30 * DAY_MS,
     ]);
 
-    // 8. The owner moves to Pro on the Stripe page. The month has the larger
-    //    amount now, less what the shop used.
     setPlan(subscription, "pro");
     await deliver("customer.subscription.updated", start, subscription);
     expect((await amounts(owner))[0]).toEqual([
@@ -230,8 +207,6 @@ it(
     ]);
     expect((await billing(organisationId, owner.session)).plan.id).toBe("pro");
 
-    // 9. A part that goes back changes nothing. The whole payment takes the
-    //    credits, and its first event cannot bring them back.
     const charge = { customer, payment_intent: "pi_credits" };
     await deliver("charge.refunded", start, { ...charge, refunded: false });
     expect(await amounts(owner)).toHaveLength(3);
@@ -245,7 +220,6 @@ it(
       "trial",
     ]);
 
-    // 10. The bank of the buyer asks for the money of a second pack.
     await deliver("checkout.session.completed", start, {
       ...session,
       payment_intent: "pi_disputed",
@@ -286,8 +260,6 @@ it(
     const { author: owner, organisationId } = fixture;
     const { checkout, customer } = await openStarter(stripe, owner);
 
-    // 1. The paid month ended one hour ago, and Stripe did not take the next
-    //    payment yet. The shop has the amount of the new month for 7 days.
     const renewal = seconds(Date.now() - 3_600_000) * 1_000;
     const subscription = subscriptionOf(checkout, {
       id: "sub_starter",
@@ -321,8 +293,6 @@ it(
       renewal + 7 * DAY_MS,
     ]);
 
-    // 2. The payment fails: the page says so, and the month keeps its short
-    //    end. The payment passes: the month gets its true end.
     setMonth(subscription, renewal, renewal + 30 * DAY_MS);
     subscription.status = "past_due";
     subscription.latest_invoice = { status: "open" };
@@ -344,8 +314,6 @@ it(
       renewal + 30 * DAY_MS,
     ]);
 
-    // 3. Stripe does not answer: the shop stays open. Then the archive ends
-    //    the plan at Stripe first.
     stripe.down = true;
     expect(
       (await lifecycleCommand(organisationId, owner.session, "archive")).status,
@@ -364,11 +332,8 @@ it(
       method: "DELETE",
       path: "/v1/subscriptions/sub_starter",
     });
-    // The event of Stripe about that end finds nothing to do.
     await deliver("customer.subscription.deleted", renewal, subscription);
 
-    // A payment page that was open before the archive is paid late: the shop
-    // gets no plan, and Stripe charges it no second month.
     const late = subscriptionOf(checkout, {
       id: "sub_late",
       customer,
@@ -389,8 +354,6 @@ it(
       path: "/v1/subscriptions/sub_late",
     });
 
-    // 4. The owner restores the shop. It has no plan, and it keeps the month
-    //    that it paid.
     expect(
       (await lifecycleCommand(organisationId, owner.session, "restore")).status,
     ).toBe(200);
@@ -406,7 +369,6 @@ it(
   },
 );
 
-/** The owner opens the payment page of Starter in yen. */
 async function openStarter(stripe: FakeStripe, owner: Member) {
   stripe.prices.set("pantry_plan_starter_jpy", {
     ...STARTER_YEN,
@@ -452,7 +414,6 @@ async function buy(
   };
 }
 
-/** Kind, what is left, and the end of each amount of the shop. */
 async function amounts(
   person: Member,
 ): Promise<readonly (readonly [unknown, unknown, unknown])[]> {
@@ -470,7 +431,6 @@ async function amounts(
   ]);
 }
 
-/** The owner turns the right on and gives it to the admins, on the Access page. */
 async function letAdminsBuyCredits(owner: Member): Promise<void> {
   const capabilityId = CAPABILITY_KEYS.billingAccountManage;
   await enableCapability(owner.organisationId, owner.session, capabilityId);
@@ -491,7 +451,6 @@ async function letAdminsBuyCredits(owner: Member): Promise<void> {
   });
 }
 
-/** The subscription that Stripe makes from a paid Checkout. */
 function subscriptionOf(
   checkout: Readonly<Record<string, string>>,
   of: Readonly<{
@@ -544,7 +503,6 @@ function firstItem(subscription: Record<string, unknown>): object {
   return item;
 }
 
-/** The metadata that Pantry gave in the form of the Checkout. */
 function metadataOf(
   form: Readonly<Record<string, string>>,
   field: string,

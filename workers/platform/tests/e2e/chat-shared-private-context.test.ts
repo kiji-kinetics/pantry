@@ -24,7 +24,6 @@ import { network } from "./network";
 import { shareProject, sharedConversation } from "./shared-chat-support";
 import { chatPageAnswers } from "./chat-page-support";
 
-/** What the author tells the agent in a private chat (`instruct`). */
 const PRIVATE_FACT = "closes next-day orders at noon";
 const QUESTION = "When must the supplier order go out?";
 const ANSWER = "Send the supplier order before its cutoff.";
@@ -53,14 +52,10 @@ async function sharedPrivateContextJourney({
       },
     ),
   );
-  // The author shares a Project with the reviewer. Each of them may read the
-  // history of a chat, so a turn searches their earlier chats.
   const projectId = await shareProject(fixture);
   await grantChatHistoryRead(organisationId, [author, reviewer]);
   await publishOrganisationPolicy(organisationId);
 
-  // 1. In a private chat, the author tells the agent when the supplier
-  //    closes its orders. Only the author may read that message.
   const told = newConversationId();
   await createConversation(author, told, fixture.route);
   await instruct(author, told, "private_fact");
@@ -68,17 +63,12 @@ async function sharedPrivateContextJourney({
     .poll(indexedMessages.bind(null, fixture), { timeout: 25_000 })
     .toBeGreaterThan(0);
 
-  // 2. In another private chat of the author, the agent is offered what the
-  //    author said in private.
   const asked = newConversationId();
   await createConversation(author, asked, fixture.route);
   const privatePrompt = await ask(fixture, asked, prompts);
   expect(privatePrompt).toContain(PRIVATE_FACT);
   expect(await chatPageAnswers(fixture, author, asked)).toEqual([ANSWER]);
 
-  // 3. In a chat that the author shares with the Project, the same question
-  //    gets an answer. The reviewer may not read the private chat, so the
-  //    agent is not shown it, and both members read the answer.
   const shared = await sharedConversation(fixture, projectId);
   const sharedPrompt = await ask(fixture, shared, prompts);
   expect(sharedPrompt).toContain(QUESTION);
@@ -119,7 +109,6 @@ declare module "vitest" {
   }
 }
 
-/** The messages of this Organisation that its search can find. */
 async function indexedMessages(fixture: MemoryFixture): Promise<number> {
   const row = await fixtureDatabase()
     .prepare(
@@ -130,10 +119,6 @@ async function indexedMessages(fixture: MemoryFixture): Promise<number> {
   return row?.n ?? 0;
 }
 
-/**
- * The author asks the question in one chat. Returns what the model was sent
- * for the turn.
- */
 async function ask(
   fixture: MemoryFixture,
   conversationId: ConversationId,

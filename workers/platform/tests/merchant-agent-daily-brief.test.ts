@@ -19,7 +19,6 @@ describe("Urk daily brief", () => {
     const sales = await report("product_sales");
     if (sales.kind !== "unavailable")
       throw new Error("product sales must not report a number");
-    // The refusal names what is actually missing, so nobody re-derives it.
     expect(sales.reason).toContain("authorized line-level report route");
     expect(sales.dependency.length).toBeGreaterThan(0);
   });
@@ -28,7 +27,6 @@ describe("Urk daily brief", () => {
     const result = await runMerchantReport(runInput("product_sales"));
     if (!result.ok)
       throw new Error(`report failed: ${JSON.stringify(result.error)}`);
-    // The graph-count runner cannot substitute for the authorized report API.
     expect(result.value.kind).toBe("unavailable");
     if (result.value.kind !== "unavailable") return;
     expect(result.value.dependency).toBe("authorized_product_sales_read");
@@ -52,7 +50,6 @@ async function report(name: MerchantReportName) {
 
 function runInput(name: MerchantReportName) {
   const organisationId = required(parseOrganisationId(ORGANISATION_ID));
-  // Scenario 2 is an operator asking Sous Chef what needs attention today.
   const requestAuthority: RequestAuthority = {
     kind: "direct_conversation",
     organisationId,

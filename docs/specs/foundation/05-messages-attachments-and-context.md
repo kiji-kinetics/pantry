@@ -526,14 +526,14 @@ The agent loads more context with its tools, when the task needs it.
 
 ## Sources
 
-- [Plan 37](../../history/plan-37-typed-messages-and-attachments.md). It depends on three plans
+- Plan 37. It depends on three plans
   of the archive:
   [Plan 34](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-34-drive-dropbox-file-context.md),
   [Plan 35](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-35-access-and-data-flow-controls.md) and
   [Plan 36](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-36-async-control-primitives.md).
   Its journey on real Slack is `pnpm --filter @kiji-kinetics/platform canary:plan37`
   (`workers/platform/scripts/plan37-attachment-canary.ts`).
-- [Plan 42G](../../history/plan-42G-automatic-context-loading.md), with its
+- Plan 42G, with its
   [implementation evidence](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42G-automatic-context-2026-10-01.md)
   and the records in the same folder of the archive:
   [candidate](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-42G-automatic-context-2026-10-01/live-pi-candidate.json),

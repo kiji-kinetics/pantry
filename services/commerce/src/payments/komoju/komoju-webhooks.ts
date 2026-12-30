@@ -1,11 +1,3 @@
-// KOMOJU's webhooks for one payment binding (Plan 98). KOMOJU signs the raw
-// body with HMAC-SHA256 (hex, `x-komoju-signature`) and signs no time, so a
-// replayed event must not decide anything: a valid `payment.*` event only
-// asks the merchant's object to settle the attempt that it names, and the
-// settlement reads the payment from KOMOJU first. A `chargeback_request.*`
-// event records a dispute (Slice 3): the payment that it names is read from
-// KOMOJU to find the attempt, and the event's id keys the record, so a
-// repeated event changes nothing.
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { isRecord } from "@kiji-kinetics/std";
@@ -17,7 +9,6 @@ import {
   type KomojuDisputeObservation,
 } from "./komoju-disputes.ts";
 
-/** What the merchant's object needs to record a KOMOJU dispute. */
 export type KomojuDisputeOfAttempt = KomojuDisputeObservation &
   Readonly<{ paymentAttemptId: string; amountMinor: number }>;
 
@@ -25,7 +16,6 @@ export type KomojuWebhookResult =
   | Readonly<{ status: 200; body: Readonly<{ received: true; state: string }> }>
   | Readonly<{ status: 400 | 404 | 500; body: Readonly<{ message: string }> }>;
 
-/** Whether `signature` is KOMOJU's signature of `body` with `secret`. */
 function komojuSignatureValid(
   body: string,
   signature: string | null,
@@ -36,12 +26,6 @@ function komojuSignatureValid(
   return timingSafeEqual(Buffer.from(signature, "hex"), expected);
 }
 
-/**
- * Checks a webhook of a binding and settles the attempt that a `payment.*`
- * event names. An event that is not a payment, or a payment of another
- * binding or of no Commerce attempt, is acknowledged and changes nothing. A
- * settlement that fails answers 500, so KOMOJU sends the event again.
- */
 export async function receiveKomojuWebhook(
   deps: Readonly<{
     accounts: KomojuPaymentAccounts;
@@ -105,8 +89,6 @@ export async function receiveKomojuWebhook(
   }
 }
 
-// The attempt of a disputed payment, read from KOMOJU: the event's own copy
-// of the payment is not signed with a time, so the API decides.
 async function receiveDispute(
   deps: Parameters<typeof receiveKomojuWebhook>[0],
   merchantId: string,

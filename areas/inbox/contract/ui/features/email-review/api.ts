@@ -1,5 +1,8 @@
 import { CONTROL_ERROR_TEXTS } from "@kiji-kinetics/control-api/portal/errors";
-import type { EmailOperationalPreviewResult, EmailReplyPreviewResult } from "@kiji-kinetics/control-api/portal/agent-mailbox";
+import type {
+  EmailOperationalPreviewResult,
+  EmailReplyPreviewResult,
+} from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import type { MailReplyEdit } from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
@@ -17,9 +20,7 @@ import {
 export type EmailReviewActions = Readonly<{
   loadEmailReply: (proposalId: string) => Promise<EmailReplyPreviewResult>;
   editEmailReply: (proposalId: string, edit: MailReplyEdit) => Promise<void>;
-  /** Plan 40D: saves the reply's shared draft as the next Gmail version. */
   saveEmailReplyDraft: (proposalId: string) => Promise<void>;
-  /** Plan 40D: starts the shared draft again from the current Gmail version. */
   reloadEmailReplyDraft: (proposalId: string) => Promise<void>;
   approveEmailReply: (
     proposalId: string,
@@ -59,11 +60,6 @@ export type EmailReviewActions = Readonly<{
   ) => Promise<void>;
 }>;
 
-/**
- * The review actions of one Organisation. A failure names its problem in the
- * language that `language` gives at the time of the action: the caller
- * passes `portalLanguage`, because a contract reads no Portal state.
- */
 export function createEmailReviewActions(
   organisationId: string,
   language: () => Language,
@@ -194,7 +190,6 @@ export async function reloadEmailReplyDraft(
   );
 }
 
-/** A save found a newer version in Gmail than the shared draft started from. */
 export class EmailReplyDraftStaleError extends Error {}
 
 async function rejectEmailReply(
@@ -314,6 +309,8 @@ const REVIEW_PROBLEM_TEXT = defineMessages({
       "The shared draft is not available now. Try again in a moment.",
     saveUnconfirmed:
       "Gmail did not confirm this save. Reload the draft to check its current text before editing again.",
+    sendStarted:
+      "Pantry already sent this reply, or tried to send it, so it cannot be rejected. Look in the Sent folder of Gmail.",
     notEditable:
       "This reply cannot be edited in its current state. Refresh conversation work.",
     notAvailable:
@@ -344,6 +341,8 @@ const REVIEW_PROBLEM_TEXT = defineMessages({
       "共有の下書きは今は使えません。少し待ってから、もう一度お試しください。",
     saveUnconfirmed:
       "Gmail はこの保存を確認できませんでした。もう一度編集する前に、下書きを読み込み直して現在のテキストを確認してください。",
+    sendStarted:
+      "この返信はすでに送信されたか、送信が試みられたため、却下できません。Gmail の送信済みフォルダを確認してください。",
     notEditable:
       "この返信は、今の状態では編集できません。会話の作業を更新してください。",
     notAvailable: "この返信はもう使えません。会話の作業を更新してください。",
@@ -371,7 +370,6 @@ async function emailReviewResult(
     raw = await request;
   } catch (error) {
     if (!(error instanceof ControlApiError)) throw error;
-    // An answer that is not JSON: an accepted one has no status of its own.
     if (error.details === null)
       throw new Error(text.requestFailed(error.status ?? 200));
     raw = error.details;
@@ -401,6 +399,8 @@ async function emailReviewResult(
       throw new Error(text.draftUnavailable);
     if (raw.error === "email_reply_edit_unconfirmed")
       throw new Error(text.saveUnconfirmed);
+    if (raw.error === "email_reply_send_started")
+      throw new Error(text.sendStarted);
     if (raw.error === "email_reply_edit_unavailable")
       throw new Error(text.notEditable);
     if (
@@ -416,8 +416,6 @@ async function emailReviewResult(
       throw new Error(text.memoryChanged);
     if (raw.error === "email_memory_unavailable")
       throw new Error(text.memoryUnavailable);
-    // The mailbox's settings, its agent or its connection changed after the
-    // turn that wrote this draft. The platform then answers no review of it.
     if (raw.error === "source_subject_inactive")
       throw new Error(text.sourceInactive);
     throw new Error(
@@ -437,4 +435,3 @@ function emailOperationalPath(
 ): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/email-operational/${encodeURIComponent(proposalId)}`;
 }
-

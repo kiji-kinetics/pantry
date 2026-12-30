@@ -62,11 +62,6 @@ it(
 
 type Addressed = Readonly<{ name: string; locationHint: string | null }>;
 
-/**
- * Stands in for the class binding of one Actor. It records each address that
- * the Actor asks for and answers as the fetch service does: a redirect, then
- * the page.
- */
 class RecordingLinkFetch {
   readonly addressed: Addressed[] = [];
   readonly fetched: string[] = [];
@@ -97,12 +92,6 @@ class RecordingLinkFetch {
   }
 }
 
-/**
- * A model for the two turns of the journey. In the Portal chat it asks for
- * the documentation and answers when its request holds the page. In the turn
- * of the message with a link it finds the link tool, reads the link and
- * answers when its request holds that page.
- */
 class ReadingModel {
   turn: "portal_chat" | "message_with_link" = "portal_chat";
   readonly sawPage: boolean[] = [];
@@ -125,7 +114,6 @@ class ReadingModel {
     request,
   }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
     const sent = await request.clone().text();
-    // The Case Actor of the conversation reads the documentation.
     await runInDurableObject(
       await conversationCase(this.person, this.conversationId),
       bindLinkFetch.bind(null, this.linkFetch),
@@ -170,7 +158,6 @@ class ReadingModel {
 
 async function linkFetchPlacementJourney({ task }: TestContext): Promise<void> {
   const { organisationId, author, route, paths } = await installMemoryFixture();
-  // The region of the Organisation, as its placement row holds it.
   const placement = (
     await requireOrganisationExecutionScope(env, organisationId)
   ).placement;
@@ -212,26 +199,20 @@ async function linkFetchPlacementJourney({ task }: TestContext): Promise<void> {
       }),
     );
   } finally {
-    // The operator route below needs the class itself again.
     await runInDurableObject(
       await conversationCase(author, conversationId),
       bindLinkFetch.bind(null, classBinding),
     );
   }
 
-  // The page reached the model, and its answer reached the conversation.
   const stored = await storedConversation(author, conversationId);
   expect(JSON.stringify(stored?.conversation.timeline)).toContain(ANSWER);
   expect(model.sawPage.at(-1)).toBe(true);
   expect(linkFetch.fetched).toEqual([DOCUMENTATION, DOCUMENTATION_PAGE]);
   const documentationRead = [...linkFetch.addressed];
 
-  // A message with a link, as a Slack turn carries it. Its Session reads the
-  // link with the link tool.
   await allowLinkReads(author);
   model.turn = "message_with_link";
-  // The Session Actor of the turn reads the link. It takes its class binding
-  // when the turn starts.
   await runInDurableObject(
     await linkSession(author),
     bindLinkFetch.bind(null, linkFetch),
@@ -250,8 +231,6 @@ async function linkFetchPlacementJourney({ task }: TestContext): Promise<void> {
   expect(linkFetch.fetched.slice(2)).toEqual([LINK]);
   const linkRead = linkFetch.addressed.slice(documentationRead.length);
 
-  // Each request went to one Actor: the one of the Organisation's region,
-  // asked for in that region.
   const names = [...new Set(linkFetch.addressed.map(addressedName))];
   expect(documentationRead).toHaveLength(2);
   expect(linkRead).toHaveLength(1);
@@ -276,7 +255,6 @@ async function linkFetchPlacementJourney({ task }: TestContext): Promise<void> {
   };
 }
 
-/** Gives the person the link capability and turns it on for the Organisation. */
 async function allowLinkReads(person: Member): Promise<void> {
   const organisationId = person.organisationId;
   const now = Date.now();
@@ -382,7 +360,6 @@ async function sendMessageWithLink(person: Member) {
   });
 }
 
-/** The Session Actor of the message with a link. */
 async function linkSession(person: Member) {
   const organisationId = person.organisationId;
   const identities = await deriveDirectCaseIdentities(

@@ -1,34 +1,19 @@
-// The useful lives and the depreciation rates of Japan that a bakery and a
-// café needs (Plan 113, phase 1). Each life is a row of the ministry order on
-// useful lives (減価償却資産の耐用年数等に関する省令), read at e-Gov on 13
-// December 2026 in its text in force from 22 May 2026. The year end of phase
-// 2 reads this file; a class that is not here gets its life from a person.
 import { Type, type Static } from "typebox";
 
 import { PositiveInteger, StrictObject } from "@kiji-kinetics/contract-schema";
 
-/** The order on useful lives at e-Gov. */
 export const JP_USEFUL_LIFE_ORDER_URL =
   "https://laws.e-gov.go.jp/law/340M50000040015";
 
-/**
- * The methods that the law allows for a class of asset that a company got
- * from 1 April 2016 (法人税法施行令 第48条の2). The first one is the method
- * of the law when the company filed no choice (第53条): it is also the one
- * with the larger early deduction.
- */
 const depreciationMethodSchema = Type.Union([
   Type.Literal("declining_balance"),
   Type.Literal("straight_line"),
 ]);
 
 export const jpAssetClassSchema = StrictObject({
-  /** A stable code: the table and the class in it. */
   code: Type.String({ pattern: "^[a-z0-9_]+$" }),
   nameEn: Type.String({ minLength: 1 }),
-  /** The words of the order: the kind, the structure or use, the detail. */
   nameJa: Type.String({ minLength: 1 }),
-  /** 別表第一 or 別表第二 of the order, with the row. */
   table: Type.String({ minLength: 1 }),
   years: PositiveInteger,
   methods: Type.Array(depreciationMethodSchema, { minItems: 1 }),
@@ -49,14 +34,6 @@ function assetClass(
   return { code, nameEn, nameJa, table, years, methods: [...methods] };
 }
 
-/**
- * The classes of a bakery and a café. The order sorts "machinery and
- * equipment" (別表第二) by the trade that uses it, and "tools and fixtures"
- * and "equipment attached to a building" (別表第一) by the thing. Equipment
- * attached to a building is straight-line only. A person confirms the class
- * of each asset: the table gives the life of a class, not the class of a
- * thing.
- */
 export const JP_ASSET_CLASSES: readonly JpAssetClass[] = [
   assetClass(
     "machinery_food_production",
@@ -254,18 +231,13 @@ export const JP_ASSET_CLASSES: readonly JpAssetClass[] = [
 
 export const jpDepreciationRateSchema = StrictObject({
   years: PositiveInteger,
-  /** 別表第八: the straight-line rate. */
   straightLine: Type.Number(),
-  /** 別表第十: the 200% declining-balance rate of an asset from 1 April 2012. */
   decliningBalance: Type.Number(),
-  /** 別表第十: 改定償却率 and 保証率; a life of 2 years has none. */
   revisedRate: Type.Union([Type.Number(), Type.Null()]),
   guaranteeRate: Type.Union([Type.Number(), Type.Null()]),
 });
 type JpDepreciationRate = Static<typeof jpDepreciationRateSchema>;
 
-// Each row: the life in years, 別表第八, then the three numbers of 別表第十.
-// A script wrote the rows from the text of the order at e-Gov.
 const RATE_ROWS: readonly (readonly [
   number,
   number,
@@ -324,7 +296,6 @@ const RATE_ROWS: readonly (readonly [
   [50, 0.02, 0.04, 0.042, 0.0144],
 ];
 
-/** The rates of each life from 2 to 50 years. */
 export const JP_DEPRECIATION_RATES: readonly JpDepreciationRate[] =
   RATE_ROWS.map(
     ([years, straightLine, decliningBalance, revisedRate, guaranteeRate]) => ({

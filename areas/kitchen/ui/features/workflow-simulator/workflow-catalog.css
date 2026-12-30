@@ -1,11 +1,7 @@
-/* The Workflow catalog: a search field and a filter for each kind of workflow
-   with its count, which stay in view, then the rows under the name of each
-   shown kind. */
 .workflow-catalog {
   display: grid;
   gap: 10px;
 }
-/* The search and the filters stay at the top while the list moves. */
 .workflow-catalog-tools {
   position: sticky;
   top: 0;
@@ -69,7 +65,6 @@
   flex-wrap: wrap;
   gap: 2px;
 }
-/* The button holds the visually hidden count name, so it is its anchor. */
 .workflow-catalog-filters button:not(:where(.pantry-select-trigger)) {
   position: relative;
   min-height: 0;
@@ -87,7 +82,6 @@
   background: var(--surface);
   color: var(--ink);
 }
-/* The count as the commerce filter bar shows it: muted, apart from the name. */
 .workflow-catalog-count {
   margin-inline-start: 2px;
   color: var(--ink-2);
@@ -117,7 +111,6 @@
 .workflow-catalog-row:hover {
   background: var(--surface);
 }
-/* The workflow on screen. */
 .workflow-catalog-row[aria-current="true"] {
   background: var(--surface);
 }
@@ -125,8 +118,6 @@
   outline: 2px solid var(--focus, var(--ink));
   outline-offset: -2px;
 }
-/* The picture is first in the row. It follows the name in the document, so
-   that the name starts what a screen reader says. */
 .workflow-catalog-picture {
   grid-column: 1;
   grid-row: 1;
@@ -138,7 +129,6 @@
   background: var(--surface);
   color: var(--ink-2);
 }
-/* What a person eats or drinks has the warm tone of the shop. */
 .workflow-catalog-picture:is([data-kind="drink"], [data-kind="bake"]) {
   background: color-mix(in oklch, var(--pantry-link) 12%, var(--paper));
   color: var(--pantry-link);
@@ -185,7 +175,6 @@
   color: var(--ink);
   font-weight: 600;
 }
-/* A row with a photo of its product shows the photo edge to edge. */
 .workflow-catalog-picture[data-photo] {
   overflow: hidden;
   background: var(--surface);
@@ -197,7 +186,6 @@
   object-fit: cover;
 }
 
-/* ---- The head of a workflow's page: the picture, the name and one line ---- */
 .workflow-catalog-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

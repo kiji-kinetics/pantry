@@ -10,26 +10,13 @@ import { isRecord } from "@kiji-kinetics/std";
 import { controlMutation, controlRefusal } from "./control-client";
 import { controlPath } from "./control-paths";
 
-/**
- * The key of each change whose outcome this page does not know. The person
- * presses again after such an answer, and the same change then has its first
- * key, so the server makes no second change.
- */
 const openKeys = new Map<string, string>();
 
-/**
- * Runs one operation for the person on the page (FND-12). Every change of a
- * page that is an operation goes through this function: the operation checks
- * the input, the role and a repeated key. It returns the facts after the
- * change. A refusal is the error of `controlMutation`, with the code of the
- * operation.
- */
 export async function requestOperation(
   organisationId: string,
   operation: string,
   input: unknown,
   idempotencyKey: string,
-  /** Ends the wait. The outcome is then not known, so the key stays. */
   signal?: AbortSignal,
 ): Promise<Readonly<Record<string, unknown>>> {
   const end = await requestOperationOrAsk(
@@ -44,27 +31,15 @@ export async function requestOperation(
   return end.outcome;
 }
 
-/** How a request of a page ended. */
 export type OperationRequestEnd =
   | Readonly<{ kind: "done"; outcome: Readonly<Record<string, unknown>> }>
-  /**
-   * The role of the person may ask for the step and may not decide it: a
-   * card waits now for a person with the role that decides. Nothing changed.
-   */
   | Readonly<{ kind: "asked" }>;
 
-/**
- * Runs one operation that has a decide role (FND-12). The press of a person
- * with that role is the decision, and the answer is the outcome. The press of
- * a person below it asks: the answer is `asked`, and each person with the
- * role gets the card.
- */
 export async function requestOperationOrAsk(
   organisationId: string,
   operation: string,
   input: unknown,
   idempotencyKey: string,
-  /** Ends the wait. The outcome is then not known, so the key stays. */
   signal?: AbortSignal,
 ): Promise<OperationRequestEnd> {
   const change = JSON.stringify([organisationId, operation, input]);
@@ -82,7 +57,6 @@ export async function requestOperationOrAsk(
     );
   } catch (error) {
     const refusal = controlRefusal(error);
-    // A refusal is certain: nothing changed.
     if (refusal !== null && refusal.status < 500) openKeys.delete(change);
     throw error;
   }
@@ -93,26 +67,16 @@ export async function requestOperationOrAsk(
   throw new Error("The answer of the operation is not valid.");
 }
 
-/**
- * The words of an operation that refused the change, in both languages. Null
- * when the answer has none: no answer came, or the gate refused the request.
- */
 export function operationRefusalWords(error: unknown): OperationWords | null {
   const body = controlRefusal(error)?.body;
   return isRecord(body) && isRecord(body.words) ? parseWords(body.words) : null;
 }
 
-/** The end of an answer, and the sentence that tells it. Null: no sentence. */
 export type OperationAnswerEnd = Readonly<{
   ok: boolean;
   words: OperationWords | null;
 }>;
 
-/**
- * Sends the answer of the person to one card. The digest names the values
- * that the card showed: the server runs no other values. `spoken` is true
- * when the person confirmed the card with its phrase.
- */
 export async function answerOperationCard(
   organisationId: string,
   card: Pick<PendingOperation, "id" | "digest">,
@@ -139,19 +103,15 @@ export async function answerOperationCard(
   }
 }
 
-/** What Pantry makes of a sentence that a person said. */
 export type SpokenOperationAnswer =
-  /** No operation has these words: the sentence is a message for the agent. */
   | Readonly<{ kind: "not_heard" }>
   | Readonly<{ kind: "said"; words: OperationWords }>
-  /** The step waits for a phrase or a press. */
   | Readonly<{
       kind: "asks";
       words: OperationWords;
       card: Pick<PendingOperation, "id" | "digest" | "level" | "expiresAt">;
     }>;
 
-/** Sends one sentence of voice control. It throws when there are no words to say. */
 export async function sendSpokenOperation(
   organisationId: string,
   text: string,

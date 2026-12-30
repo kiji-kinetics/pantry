@@ -11,11 +11,6 @@ const WAITING_WORDS: Readonly<Record<string, string>> = {
   send_uncertain: "Check if a WhatsApp reply arrived",
 };
 
-/**
- * The parts of the Inbox in "what needs me" (FND-12). The email replies are a
- * decision, so they come from the one read of the decisions. An item names no
- * customer, no number and no text of a message.
- */
 export const inboxNeedsMe: readonly NeedsMePart<Env>[] = [
   {
     id: "whatsapp_chat",

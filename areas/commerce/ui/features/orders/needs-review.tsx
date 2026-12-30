@@ -19,14 +19,9 @@ import { readOrdersNeedingReview } from "./requests";
 import { CaptureResolutionDialog } from "./order-review-dialogs";
 import { ORDERS_MESSAGES, type OrdersText } from "./orders-messages";
 
-// Orders › Needs review (Plan 98): payments that the provider took and that
-// placed no order, and the open disputes of buyers. Staff who work the orders
-// see the list; an owner or admin sends a resolution for approval.
-
 export function NeedsReview(
   props: Readonly<{
     organisationId: string;
-    /** An owner or admin may send a resolution for approval. */
     canResolve: boolean;
     orderHref: (orderId: string) => string;
   }>,
@@ -119,7 +114,6 @@ function captureRow(
   };
 }
 
-/** Why the payment needs a person, in words. */
 function captureReason(text: OrdersText, reason: string): string {
   switch (reason) {
     case "checkout_expired":

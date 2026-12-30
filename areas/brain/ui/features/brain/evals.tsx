@@ -239,10 +239,8 @@ type EvalRunsContent =
   | Readonly<{ kind: "failed"; message: string }>
   | Readonly<{ kind: "ready"; runs: readonly EvalRunView[] }>;
 
-/** What a person chose for the next run of one Eval. */
 type EvalRunChoice = Readonly<{
   routes: readonly EvalRoute[];
-  /** The Memory whose proposed version is compared, or "" for none. */
   candidateMemoryId: string;
 }>;
 
@@ -253,23 +251,17 @@ type EvalFeedback = Readonly<{
 
 type EvalDecision = "accept" | "reject" | "revoke";
 
-/** The scenarios that a person edits, for one Eval. */
 type EvalEditing = Readonly<{
   evalId: string;
   drafts: readonly ScenarioDraft[];
-  /** The person typed in the form after it opened. */
   changed: boolean;
-  /** What a person must correct before the scenarios can be saved. */
   problem: string | null;
 }>;
 
-/** Where the Evals view leads, and what the address selects in it. */
 type EvalsLinks = Readonly<{
-  /** The Eval of the address. It can name one this person cannot read. */
   selectedEvalId: string | null;
   evalHref: (evalId: string | null) => string;
   onSelectEval: (evalId: string | null) => void;
-  /** The Activity view of the Case that holds a run. */
   caseHref: (caseId: string) => string;
   onOpenCase: (caseId: string) => void;
   seen: SeenRecords;
@@ -312,14 +304,6 @@ const DEFAULT_CHOICE: EvalRunChoice = {
 
 const POLL_MS = 4_000;
 
-/**
- * The reviewed checks of agent behaviour, and their runs.
- *
- * An eval is a small set of situations with the behaviour expected in each.
- * A run tries the agent on them with the memory in use and, when chosen,
- * with one proposed memory in place of the one it would replace. The
- * proposed memory is seen inside the run only.
- */
 export function EvalsPanel(props: {
   readonly organisationId: string;
   readonly canManage: boolean;
@@ -375,7 +359,6 @@ export function EvalsPanel(props: {
       const evals = await readEvals(transport, organisationId);
       if (request.current !== current) return;
       setContent({ kind: "ready", evals });
-      // The navigation shows what waits, so it follows each read of the Evals.
       void refreshBrainSummary(organisationId, transport.read);
       await Promise.all(
         evals
@@ -397,9 +380,6 @@ export function EvalsPanel(props: {
     void load();
   }, [load]);
 
-  // An Eval that a link names is on screen as soon as the Evals are read, and
-  // the keyboard goes to its title. When the record closes, the keyboard
-  // returns to the row that opened it.
   const shown = content.kind === "ready";
   const { selectedEvalId } = props.links;
   const closed = React.useRef<string | null>(null);
@@ -417,7 +397,6 @@ export function EvalsPanel(props: {
     closed.current = null;
   }, [selectedEvalId, shown]);
 
-  // The editor closes when another Eval is selected.
   React.useEffect(() => {
     setEditing((current) =>
       current !== null && current.evalId !== selectedEvalId ? null : current,
@@ -450,7 +429,6 @@ export function EvalsPanel(props: {
     [organisationId, transport],
   );
 
-  // A run in progress is read again until it settles.
   const inProgress = Object.entries(runs)
     .filter(
       ([, state]) => state.kind === "ready" && state.runs.some(isRunInProgress),
@@ -488,8 +466,6 @@ export function EvalsPanel(props: {
           message: failure(error, portalLanguage()),
         });
       }
-      // The page is read again either way: a refused request usually means
-      // someone else changed the record.
       await after();
       setBusy(false);
     },
@@ -619,7 +595,6 @@ export function EvalsPanel(props: {
   );
 }
 
-/** A run is an operation: when it refuses, it says why in its own words. */
 function runErrorMessage(error: unknown, language: Language): string {
   return (
     operationRefusalWords(error)?.[language] ??
@@ -669,7 +644,6 @@ function runRequest(
   };
 }
 
-/** The proposed memory version a run tried, or null. */
 function candidateOf(
   run: EvalRunView,
 ): Readonly<{ memoryId: string; revision: number }> | null {
@@ -678,10 +652,6 @@ function candidateOf(
   return null;
 }
 
-/**
- * A Brain read that is not ready: its skeleton while it loads, or its failure
- * with a retry. The Knowledge page and the Tests view show the same.
- */
 export function BrainReadState(props: {
   readonly content:
     | Readonly<{ kind: "loading" }>
@@ -704,7 +674,6 @@ export function BrainReadState(props: {
   );
 }
 
-/** The panel without its data lifecycle, for previews. */
 function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
   if (props.content.kind === "loading" || props.content.kind === "failed")
@@ -748,8 +717,7 @@ function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
             <EvalRecord {...props} target={selected} />
           )}
         </section>
-      ) : // The tab names the list, so it has no heading of its own.
-      rows.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState title={messages.noEvals} detail={messages.noEvalsDetail} />
       ) : (
         <KnowledgeRows
@@ -759,7 +727,6 @@ function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
           showKind={false}
           onSeen={props.onSeen}
           links={{
-            // This list holds Evals only.
             memoryHref: () => props.evalHref(null),
             onSelectMemory: () => undefined,
             evalHref: props.evalHref,
@@ -783,7 +750,6 @@ function EvalRecord(
   const { target } = props;
   const editing =
     props.editing?.evalId === target.evalId ? props.editing : null;
-  // When the form closes, the keyboard returns to the title of the record.
   const isEditing = editing !== null;
   const wasEditing = React.useRef(isEditing);
   React.useLayoutEffect(() => {
@@ -1184,8 +1150,6 @@ function RunResult(
   const memory = props.memories.find(
     (entry) => entry.memoryId === candidate?.memoryId,
   );
-  // The proposed version can be accepted from here while it is still the
-  // open proposal, and only when it passed on a model that ran.
   const acceptable =
     props.canManage &&
     candidate !== null &&
@@ -1194,8 +1158,6 @@ function RunResult(
     run.routes.some(
       (route) => evalConfigurationVerdict(run, "candidate", route) === "passed",
     );
-  // A row for each scenario of the version that ran, then for any scenario
-  // that only the results name.
   const scenarioIds = [
     ...props.scenarios.map((scenario) => scenario.scenarioId),
     ...run.tasks.map((task) => task.scenarioId),
@@ -1211,8 +1173,6 @@ function RunResult(
         task.route === route &&
         task.configuration === configuration,
     ) ?? null;
-  // A model that ran no scenario has one reason. The summary states it one
-  // time, and each of its cells keeps the mark only.
   const sharedNote = (route: EvalRoute): string | null => {
     const notes = run.tasks
       .filter((task) => task.route === route)
@@ -1224,7 +1184,6 @@ function RunResult(
   };
   const routeName = (route: EvalRoute): string =>
     run.routes.length > 1 ? messages.routeName(routeLabel(route)) : "";
-  // The assessed task whose result the drawer shows, or null.
   const [shown, setShown] = React.useState<EvalTaskResult | null>(null);
   return (
     <>
@@ -1321,7 +1280,6 @@ function RunResult(
   );
 }
 
-/** The chip of an assessed task, with how many expected results it met. */
 function assessedStatus(task: EvalTaskResult): StatusChipStatus {
   const words = evalsMessages();
   const status = taskStatus(task);
@@ -1335,7 +1293,6 @@ function assessedStatus(task: EvalTaskResult): StatusChipStatus {
 
 function TaskCell(props: {
   readonly task: EvalTaskResult | null;
-  /** False when the summary of the run states the note for the whole model. */
   readonly showNote: boolean;
   readonly onOpen: (task: EvalTaskResult) => void;
 }): React.ReactNode {
@@ -1361,7 +1318,6 @@ function TaskCell(props: {
   );
 }
 
-/** What the agent did in one assessed task, beside the table. */
 function TaskDrawer(
   props: EvalsPanelViewProps & {
     readonly run: EvalRunResult;

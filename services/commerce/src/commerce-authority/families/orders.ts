@@ -18,9 +18,6 @@ import {
 } from "../../payments/order-manual-payment.ts";
 import { InventoryFamily } from "./inventory.ts";
 
-/**
- * Order commands after placement: returns, edits, manual payments, fulfillment, cancellations and refunds.
- */
 export abstract class OrderFamily extends InventoryFamily {
   requestReturn(
     rawCommand: unknown,
@@ -69,7 +66,6 @@ export abstract class OrderFamily extends InventoryFamily {
     return this.orderEdits.openOrderBalance(input);
   }
 
-  /** Records what an order still owes as paid in cash or by bank transfer. */
   recordOrderManualPayment(rawCommand: unknown): CommerceMutationResultV1 {
     const start = beginSnapshotCommand(
       {
@@ -122,7 +118,6 @@ export abstract class OrderFamily extends InventoryFamily {
     return this.afterSaleCommands.cancelOrder(rawCommand);
   }
 
-  /** Reads due pending refunds again; returns when the next one is due. */
   reconcilePendingRefunds(): Promise<string | null> {
     return this.afterSaleCommands.reconcilePendingRefunds();
   }

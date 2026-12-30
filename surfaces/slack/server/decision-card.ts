@@ -1,11 +1,3 @@
-/**
- * The one builder of a Slack card for a decision that waits for a person, or
- * for a notice (Refactor 17, step A2.1). A card is one section of text and,
- * with at least one button, one actions block. Each kind of card gives its
- * own texts, action ids and buttons, so each kind keeps its look.
- */
-
-/** The question that Slack asks before it sends a click. */
 type DecisionCardConfirm = Readonly<{
   title: string;
   text: string;
@@ -14,7 +6,6 @@ type DecisionCardConfirm = Readonly<{
 }>;
 
 export type DecisionCardButton =
-  /** A link to the Portal. Slack sends no decision for it. */
   | Readonly<{
       kind: "link";
       actionId: string;
@@ -22,7 +13,6 @@ export type DecisionCardButton =
       url: string;
       primary: boolean;
     }>
-  /** An answer in Slack. Its value names the decision. */
   | Readonly<{
       kind: "answer";
       actionId: string;
@@ -32,10 +22,6 @@ export type DecisionCardButton =
       confirm: DecisionCardConfirm | null;
     }>;
 
-/**
- * The blocks of a card. The order of the keys of each block is part of the
- * result: a card that Slack has already is updated with the same bytes.
- */
 export function decisionCardBlocks(
   text: string,
   buttons: readonly DecisionCardButton[],
@@ -77,7 +63,6 @@ function buttonElement(button: DecisionCardButton): Record<string, unknown> {
   };
 }
 
-/** One line of a card: a name or a title in it cannot mention or link. */
 export function slackLine(text: string): string {
   return text
     .replace(/\s+/gu, " ")

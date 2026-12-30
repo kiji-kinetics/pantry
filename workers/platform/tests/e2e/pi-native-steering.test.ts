@@ -18,15 +18,6 @@ import { RecordingBoundary, sdkInput } from "./pi-sdk-support";
 import { openRouterText } from "./slack-journey-support";
 import { network } from "./network";
 
-/**
- * A steering input that reaches Pi after the run ended must not start a new
- * run outside the turn's lease (Plan 71).
- *
- * The turn finishes, and the Session has admitted a steering input that it
- * gives to Pi only now. Pi would place the input at once and start a new run.
- * The acceptance hook refuses that commit: the steer is refused, no model
- * request follows, and the transcript keeps one user input.
- */
 it("refuses a steering input that reaches Pi after the run ended", async ({
   task,
 }) => {
@@ -57,7 +48,6 @@ const LATE_TEXT = "Also check the dairy supplier.";
 const LATE: readonly EmbeddedHarnessUserInput[] = [
   { kind: "text", text: LATE_TEXT },
 ];
-// The surface builds this message; the brand only marks the text as checked.
 const LATE_MESSAGE = {
   firstPart: { kind: "text", text: LATE_TEXT },
   remainingParts: [],
@@ -85,7 +75,6 @@ async function steerAfterRun(
     if (!started.ok) throw new Error(started.error.code);
     const completed = await started.value.complete();
     if (!completed.ok) throw new Error(completed.error.code);
-    // The Session admits the input as it does before it calls the harness.
     admitSteeringInput(state.storage.sql, {
       sessionId: String(input.sessionId),
       turnId: String(input.turnLease.turn.turnId),
@@ -100,7 +89,6 @@ async function steerAfterRun(
       inputId: "steer_after_run",
       input: LATE,
     });
-    // A run that had started would send its model request in this time.
     await new Promise((resolve) => setTimeout(resolve, 300));
     return {
       steered,

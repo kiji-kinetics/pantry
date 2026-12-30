@@ -3,7 +3,6 @@
 @import "./workspace-header.css";
 @import "../../../foundation/ui/resize-handle.css";
 
-/* The Portal styles, in cascade order. Each part holds a group of sections. */
 @import "./styles-base.css";
 @import "./styles-connections.css";
 @import "./styles-setup.css";

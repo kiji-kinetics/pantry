@@ -1,11 +1,4 @@
 async (page) => {
-  // Orders in Pantry, Plan 98 Slice 3: the "Needs review" view of Orders with
-  // a payment that placed no order and a buyer's dispute, its resolution
-  // dialog, the same list for an operator with no action, and the Payment
-  // section of a konbini order with "Record a refund made in KOMOJU", at
-  // 390 px and at desktop width. The preview page answers the control routes
-  // with the shapes of the Pantry Worker; the E2E journeys
-  // komoju-orders-review and chat-agent-orders-review prove the server side.
   const ORIGIN = "http://127.0.0.1:3199";
   const ARTIFACTS = JOURNEY_ARTIFACTS;
   const proved = [];
@@ -33,7 +26,6 @@ async (page) => {
   ]) {
     await page.setViewportSize({ width, height });
 
-    // 1. Orders opens on its list; "Needs review" shows the three items.
     await page.goto(`${ORIGIN}/orders-review-preview.html?view=review`);
     await page.getByRole("button", { name: "Needs review" }).click();
     await page.getByText("Paid after the checkout ended").waitFor();
@@ -47,7 +39,6 @@ async (page) => {
     await noSideScroll(`${size} review list`);
     await shot(`orders-review-${size}`);
 
-    // 2. An owner resolves the payment: the dialog sends it for approval.
     await page.getByRole("button", { name: "Resolve" }).first().click();
     const dialog = page.getByRole("dialog", {
       name: "Resolve a payment with no order",
@@ -66,7 +57,6 @@ async (page) => {
       `${size}: the resolution names the capture, its revision and the outcome`,
     );
 
-    // 3. A refund with no answer has its own words and one outcome.
     await page.getByRole("button", { name: "Resolve" }).nth(1).click();
     const refund = page.getByRole("dialog", {
       name: "Record a refund with no answer",
@@ -87,7 +77,6 @@ async (page) => {
       `${size}: the record names the refund and its outcome`,
     );
 
-    // 4. An operator sees the list with no action.
     await page.goto(
       `${ORIGIN}/orders-review-preview.html?view=review&role=operator`,
     );
@@ -99,8 +88,6 @@ async (page) => {
     );
     await shot(`orders-review-operator-${size}`);
 
-    // 5. The order's Payment section: konbini, the refund so far, and the
-    //    KOMOJU refund that staff recorded. The record dialog sends it.
     await page.goto(`${ORIGIN}/orders-review-preview.html?view=order`);
     await page.getByText("Paid with").waitFor();
     const order = await page.evaluate(() => document.body.innerText);

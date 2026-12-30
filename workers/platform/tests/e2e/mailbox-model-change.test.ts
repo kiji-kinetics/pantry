@@ -1,13 +1,3 @@
-// A release removes the model that a mailbox's replies ran on (Plan 96 step
-// A4, FND-04). Gmail mail goes only to a model whose data terms an owner or
-// admin accepted (Google's Limited Use rules, INB-01), so new mail waits: the
-// mailbox setup asks for the terms of the new default model, and a reply turn
-// that comes due drafts nothing and asks no model. The Inbox says that the
-// agent waits, and the first waiting turn posts one card in the operations
-// channel, with no mail content. The owner's acceptance wakes the waiting
-// mail, which gets its draft from the new default at once and changes the
-// card: each reply turn runs in a Session of its own, on the Organisation's
-// route at the time of the turn.
 import { env } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
@@ -48,7 +38,6 @@ import {
 const ADDRESS = "model-change@example.test";
 const CUSTOMER_TEXT = "Is my tart order ready for Friday?";
 const DRAFT = "Thank you. Your tart order is ready on Friday.";
-/** A reviewed model that the release removes. */
 const REMOVED_MODEL = "moonshotai/kimi-k3";
 
 it(
@@ -121,7 +110,6 @@ async function mailboxModelChangeJourney({
   const cards = () =>
     slack.messages.filter((message) => message.text?.includes(ADDRESS));
 
-  // 1. The first thread gets its draft from the accepted model.
   expect(await arrive("before_release")).toMatchObject({
     kind: "evaluated",
     admitted: 1,
@@ -132,9 +120,6 @@ async function mailboxModelChangeJourney({
   expect(await agentOf(owner)).toEqual({ kind: "on", address: ADDRESS });
   const callsBefore = model.models.length;
 
-  // 2. The release: the model has no adapter any more, and the route runs
-  //    the code default. The mailbox setup asks for the terms of the new
-  //    default model.
   delete adapters[REMOVED_MODEL];
   delete env.PANTRY_PLATFORM_PI_MODEL;
   const changed = await plan();
@@ -142,7 +127,6 @@ async function mailboxModelChangeJourney({
     kind: "consent_needed",
     review: { model: PLATFORM_DEFAULT_PI_MODEL, name: "Gemini 4 Hydrogen" },
   });
-  //    The Inbox tells every member that the agent waits.
   const held = {
     kind: "held",
     address: ADDRESS,
@@ -151,8 +135,6 @@ async function mailboxModelChangeJourney({
   expect(await agentOf(viewer)).toEqual(held);
   expect(cards()).toHaveLength(0);
 
-  // 3. New mail waits: its reply turn drafts nothing, asks no model, and
-  //    stays queued for the next attempt.
   expect(await arrive("after_release")).toMatchObject({
     kind: "evaluated",
     admitted: 1,
@@ -162,10 +144,6 @@ async function mailboxModelChangeJourney({
   expect(model.models).toHaveLength(callsBefore);
   expect(await runInDurableObject(connector, readReplyTurns)).toHaveLength(1);
 
-  //    The first waiting turn posts one card in the operations channel. It
-  //    names the mailbox and the model, holds no mail content, and opens the
-  //    mailbox's settings in the Inbox. The next waiting turn posts no
-  //    second card.
   await runDueMailWork(connector);
   expect(model.models).toHaveLength(callsBefore);
   expect(await runInDurableObject(connector, readReplyTurns)).toHaveLength(1);
@@ -181,11 +159,6 @@ async function mailboxModelChangeJourney({
     new RegExp(`/inbox\\?settings=${encodeURIComponent(account)}$`, "u"),
   );
 
-  // 4. A member without the right cannot accept. The owner accepts the new
-  //    default's terms. The acceptance wakes the waiting thread: it gets its
-  //    draft from the new default at the Connector's next alarm, not at its
-  //    retry time, and its turn changes the card to say that mail gets
-  //    replies again, with no button.
   const review = reviewOf(changed.plan);
   expect(
     await sendAs(
@@ -204,7 +177,6 @@ async function mailboxModelChangeJourney({
     .poll(
       async () => {
         await runAlarmHandler(connector);
-        // The turn leaves the queue and changes the card after its draft.
         const waiting = await runInDurableObject(connector, readReplyTurns);
         return { drafts: gmail.drafts.size, waiting: waiting.length };
       },
@@ -237,7 +209,6 @@ async function mailboxModelChangeJourney({
   });
 }
 
-/** The link of the card's one button. */
 function buttonUrl(card: Record<string, string> | undefined): string | null {
   const blocks: unknown = JSON.parse(card?.blocks ?? "[]");
   if (!Array.isArray(blocks)) return null;

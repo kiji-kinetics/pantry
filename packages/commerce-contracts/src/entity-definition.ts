@@ -33,10 +33,8 @@ export function parseCommerceEntity(
   input: unknown,
   definitionsInput: unknown,
 ): ContractDecodeResult<CommerceEntity> {
-  // Missing request members fail before Rust deserializes either nested value.
   if (input === undefined || definitionsInput === undefined)
     return contractRefusal(invalidRequest());
-  // Rust deserializes every definition before it deserializes the entity.
   const rawDefinitions = parseContract(
     definitionsWire,
     definitionsInput,

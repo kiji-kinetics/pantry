@@ -23,11 +23,6 @@ import {
 } from "./gmail-adapter";
 import type { MailProviderAdapter } from "./provider-adapter";
 
-/**
- * The Gmail calls of each authorization product, as the mail adapter of the
- * provider catalogue. It is below the inbox code, so a mailbox read needs no
- * import of the catalogue.
- */
 export const gmailMailAdapter: MailProviderAdapter<"gmail"> = {
   provider: "gmail",
   products: {
@@ -70,5 +65,4 @@ export const gmailMailAdapter: MailProviderAdapter<"gmail"> = {
   },
 };
 
-/** The mail calls of a connected mailbox: reads, watch, drafts and send. */
 export const GMAIL_MAILBOX = gmailMailAdapter.products.full_mailbox_pilot;

@@ -1,6 +1,3 @@
-// One SQLite Durable Object for each set of books (Plan 110). It is the only
-// writer of its books. It has no alarm and no timer, and its constructor
-// writes nothing: the tables exist only after the provision of the books.
 import { DurableObject } from "cloudflare:workers";
 
 import {
@@ -38,6 +35,7 @@ import {
   parseSetLedgerStatementAccount,
   parseAddLedgerStatementLines,
   parseLinkLedgerStatementMatch,
+  ledgerDocumentId,
   type LedgerActor,
   type LedgerDocumentKind,
   type LedgerDocumentQuery,
@@ -75,7 +73,6 @@ import { accountLedger, trialBalance } from "./reports.ts";
 export type LedgerEnv = Readonly<{
   LEDGER_BOOKS: DurableObjectNamespace<LedgerBooksDO>;
   LEDGER_SERVICE_TOKEN: string;
-  /** The evidence files of every set of books. */
   BUCKET: LedgerBucket;
 }>;
 
@@ -83,9 +80,7 @@ const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
-/** The id of a statement line. */
 const LINE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
-/** The line after which a page of open items starts: `<entry id>:<line no>`. */
 const OPEN_ITEM_CURSOR = /^[A-Za-z0-9_-]{1,64}:[1-9][0-9]{0,5}$/u;
 const ERASE_ROUNDS = 3;
 
@@ -113,35 +108,28 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       if (store.lifeRefusal() === undefined) this.#migrate();
       return provisioned;
     }
-    // A first check for the reads. Each change checks again inside its own
-    // transaction, because the body is read after this point.
     const closed = store.lifeRefusal();
     if (closed !== undefined) return refusal(closed);
     this.#migrate();
     return this.#route(request, url, route, store);
   }
 
-  /** True once this instance found its books at the last version. */
   #migrated = false;
 
-  /** Brings the books to the last version, once for each instance. */
   #migrate(): void {
     if (this.#migrated) return;
     migrateBooks(this.ctx.storage, this.migrations());
     this.#migrated = true;
   }
 
-  /** The migration steps of the books; a test Worker adds its own. */
   protected migrations(): readonly LedgerMigration[] {
     return LEDGER_MIGRATIONS;
   }
 
-  /** The clock of every timestamp; a test Worker may fix it. */
   protected now(): string {
     return new Date().toISOString();
   }
 
-  /** The files of the books; a test Worker makes its list slow. */
   protected bucket(): LedgerBucket {
     return this.env.BUCKET;
   }
@@ -162,18 +150,11 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     );
   }
 
-  /**
-   * The end of the books, in two steps around the outside I/O of R2:
-   * `erasing` first, then the files page by page, then one transaction drops
-   * the tables and keeps the tombstone. A repeat goes on from where the
-   * erase stands, and after the end it answers the first result.
-   */
   async #erase(route: LedgerRoute, store: LedgerBooksStore) {
     const begun = store.beginErase();
     if (!begun.ok) return refusal(begun.refusal);
     const bucket = this.bucket();
     let step = begun.value;
-    // A file that a stopped add_document left goes too, also after the end.
     for (let round = 0; round < ERASE_ROUNDS; round += 1) {
       const erased = await eraseDocumentFiles(bucket, route.booksId);
       if (step.state === "erasing") store.countErasedFiles(erased);
@@ -368,7 +349,6 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const month = route.params.month!;
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
-        // One digest for the entries of the month: each has its own source.
         const postDigest = await sha256Hex(`ledger.fixed_entries\n${month}`);
         return answer(
           await withBody(request, parsePostLedgerFixedEntries, (body) =>
@@ -411,7 +391,6 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const year = route.params.year!;
         if (!MONTH.test(year))
           return refusal({ code: "request_invalid", message: "Not a year" });
-        // One digest for the entries of the year: each has its own source.
         const postDigest = await sha256Hex(`ledger.depreciation\n${year}`);
         return answer(
           await withBody(request, parsePostLedgerDepreciation, (body) =>
@@ -544,7 +523,6 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const month = route.params.month!;
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
-        // The digest of the entries that the close posts (現金過不足).
         const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
         return answer(
           await withBody(request, parseCloseLedgerPeriod, (body) =>
@@ -572,7 +550,6 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const month = route.params.month!;
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
-        // The entries that the finish posts (現金過不足) are those of `close`.
         const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
         return answer(
           await withBody(request, parseFinishLedgerClose, (body) =>
@@ -584,7 +561,6 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const month = route.params.month!;
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
-        // The same entries as the finish posts: the digest of `close`.
         const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
         return answer(
           await withBody(request, parseStopLedgerClose, (body) =>
@@ -693,7 +669,6 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const rule = store.scannerRule();
     const existing = readDocument(sql, rule, { sha256 });
     if (existing !== undefined) return json(200, existing);
-    // A new version names the document that it replaces, one time.
     const versionRefusal = () =>
       replacesDocumentId === null
         ? undefined
@@ -701,12 +676,9 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const before = versionRefusal();
     if (before !== undefined) return refusal(before);
     const r2Key = `${documentPrefix(route.booksId)}${sha256}`;
-    // The safe form of outside I/O with no intent state: put the file, then
-    // insert the row with a second check. The books may have begun their
-    // erase while the file went up; then the file goes again.
     await this.bucket().put(r2Key, bytes, { httpMetadata: { contentType } });
     const actor: LedgerActor = { kind: actorKind, id: actorId };
-    const documentId = `doc_${sha256.slice(0, 32)}`;
+    const documentId = ledgerDocumentId(sha256);
     const closed = this.ctx.storage.transactionSync(() => {
       const closed = store.lifeRefusal();
       if (closed !== undefined) return closed;
@@ -737,7 +709,6 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
   }
 }
 
-/** The document search of the query string, or undefined when it is not valid. */
 function documentQuery(
   params: URLSearchParams,
 ): LedgerDocumentQuery | undefined {
@@ -780,7 +751,6 @@ async function readBody<T>(
     : refused("request_invalid", parsed.error.reason);
 }
 
-/** Reads the body and its request digest, then runs the change. */
 async function withBody<T, R>(
   request: Request,
   parse: (input: unknown) => ContractDecodeResult<T>,

@@ -129,6 +129,7 @@ import {
   type EmailReplyEditReceipt,
   dispatchEmailReply,
   disposeEmailProposal,
+  rejectEmailProposal,
   previewEmailProposal,
   readCorrectedEmailReply,
   resolveEmailProposalState,
@@ -205,9 +206,6 @@ import {
 } from "./whatsapp-parsers";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * Email processing for the Connector: the mailbox, reply turns, operational proposals, correction learning and Case context discovery.
- */
 export class ConnectorEmail {
   constructor(
     private readonly host: ConnectorModuleHost,
@@ -216,14 +214,6 @@ export class ConnectorEmail {
 
   private activeMailOrganization: Promise<void> | null = null;
 
-  /**
-   * One in-flight mutation per proposal. Dispatch, resolve, dispose, and the
-   * maintenance sweep all await Gmail mid-flight, and the Workers runtime
-   * interleaves requests at those awaits — so two operators approving the
-   * same proposal together would otherwise both pass the sent check and both
-   * send. Serialising per proposal makes the second caller re-read state the
-   * first already wrote and return idempotently.
-   */
   private readonly emailProposalWork = createKeyedContinueSerialQueue<string>();
 
   evalAgentActive(): boolean {
@@ -247,11 +237,6 @@ export class ConnectorEmail {
     );
   }
 
-  /**
-   * Names this instance of the Actor on the reply turns it claims. One
-   * instance runs at a time, so a claim under another name is from an
-   * instance that stopped.
-   */
   private readonly emailReplyTurnOwner = crypto.randomUUID();
 
   private readonly runningEmailReplyTurns = new Set<string>();
@@ -431,12 +416,6 @@ export class ConnectorEmail {
     return accepted;
   }
 
-  /**
-   * Checks Gmail for new mail now. A push can be late, and a local backend
-   * gets none. The mailbox's current history id then goes through the same
-   * admission as a push, under a notification id that no Pub/Sub id has, so
-   * deduplication and the next evaluation's time are the ones a push gets.
-   */
   async checkEmailChange(
     raw: unknown,
   ): Promise<ConnectorResult<EmailHintAcceptance>> {
@@ -544,7 +523,6 @@ export class ConnectorEmail {
         return invalid("connector_placement_conflict");
       return invalid(watch.error.code);
     }
-    // The accepted watch and its floor travel with the drained export.
     const activated = this.host.ctx.storage.transactionSync(
       activateEmailRuntime.bind(null, sql, {
         organisationId: input.identity.organisationId,
@@ -587,11 +565,6 @@ export class ConnectorEmail {
     return disabled;
   }
 
-  /**
-   * An owner or admin accepted the terms of the mail model. The reply turns
-   * that wait run at once, and the first of them changes the card of the
-   * wait to say that mail goes to the model again.
-   */
   async wakeEmailReplyTurns(
     raw: unknown,
   ): Promise<ConnectorResult<Readonly<{ woken: number }>>> {
@@ -1305,11 +1278,6 @@ export class ConnectorEmail {
     return dispatched.ok ? dispatched : invalid(dispatched.error.code);
   }
 
-  /**
-   * Plan 40D: what a reply rests on, for an agent edit of its shared draft.
-   * A reply that the mailbox agent drafted carries its turn's flow; one that
-   * a Portal chat drafted carries the chat's sources and context.
-   */
   async readEmailReplyProvenance(
     input: ConnectorEmailIdentityRequest & Readonly<{ proposalId: string }>,
   ): Promise<ConnectorResult<EmailReplyProvenance>> {
@@ -1340,10 +1308,6 @@ export class ConnectorEmail {
     return { ok: true, value };
   }
 
-  /**
-   * Plan 40D: adds what an editing Portal chat read to a chat-drafted reply,
-   * before its words reach the shared draft.
-   */
   async recordEmailReplyEditProvenance(
     input: ConnectorEmailIdentityRequest &
       Readonly<{
@@ -1395,7 +1359,6 @@ export class ConnectorEmail {
         proposalId: string;
         authority: Variant<RequestAuthority, "control">;
         edit: MailReplyEdit;
-        /** Plan 40D: `shared` for a body that several authors wrote. */
         attribution?: "single_editor" | "shared";
       }>,
   ): Promise<ConnectorResult<EmailReplyEditReceipt>> {
@@ -1428,8 +1391,6 @@ export class ConnectorEmail {
     );
     if (!(await isActorExecutionActive(this.host.ctx.storage.sql, scope)))
       return invalid("connector_placement_conflict");
-    // A recorded correction queued its learning turn; wake for it. An edit
-    // that recorded none leaves the alarm as it was.
     if (
       edited.ok &&
       nextEmailCorrectionLearningAt(this.host.ctx.storage.sql) !== null
@@ -1438,12 +1399,6 @@ export class ConnectorEmail {
     return edited.ok ? edited : invalid(edited.error.code);
   }
 
-  /**
-   * The recorded correction that produced one reply version, or null. It is
-   * returned only while every source the proposal drew on still stands at
-   * the revision the proposal cited. The caller decides who may read it from
-   * the binding's label. Neither body is returned.
-   */
   async readEmailReplyCorrection(
     input: ConnectorEmailIdentityRequest &
       Readonly<{ proposalId: string; version: number }>,
@@ -1474,11 +1429,6 @@ export class ConnectorEmail {
     return { ok: true, value: sources.value ? correction : null };
   }
 
-  /**
-   * Whether the sources a proposal's recorded flow depends on still stand at
-   * their cited revisions. A changed or erased source is a known fact and
-   * answers false; a check that could not be made is an error.
-   */
   private async emailProposalSourcesStand(
     identity: ConnectorIdentity,
     proposalId: string,
@@ -1683,7 +1633,7 @@ export class ConnectorEmail {
     const scope = admitted.value;
     const disposed = await this.withEmailProposalLock(
       input.proposalId,
-      disposeEmailProposal.bind(null, {
+      rejectEmailProposal.bind(null, {
         sql: this.host.ctx.storage.sql,
         env: this.host.env,
         scope,
@@ -1697,14 +1647,6 @@ export class ConnectorEmail {
     return disposed.ok ? disposed : invalid(disposed.error.code);
   }
 
-  /**
-   * Mailbox teardown. Fencing comes first so no approval in flight can reach
-   * messages.send once revocation begins, then every outstanding Pantry-created
-   * draft is disposed, then the Gmail watch is stopped so Google stops
-   * publishing. Draft disposal is reported per proposal rather than summarised,
-   * because a draft Pantry cannot delete stays in the organisation's mailbox and the
-   * operator has to know about it.
-   */
   async revokeEmailMailbox(
     raw: unknown,
   ): Promise<ConnectorResult<EmailMailboxRevocation>> {
@@ -1761,7 +1703,6 @@ export class ConnectorEmail {
     return { ok: true, value: { watchStopped, disposals } };
   }
 
-  /** Email as a channel of the Connector: its tables and its alarm part. */
   emailChannel(): ChannelAdapter {
     return {
       name: "email",
@@ -1772,7 +1713,6 @@ export class ConnectorEmail {
     };
   }
 
-  /** Stops the Gmail watch of a mailbox whose cleanup is due. */
   private async stopDueEmailWatch(
     scope: OrganisationExecutionScope,
   ): Promise<void> {
@@ -1790,10 +1730,6 @@ export class ConnectorEmail {
     }
   }
 
-  /**
-   * The mailbox work of one alarm. The mailbox's evals run here too: an eval
-   * task runs the mailbox's agent.
-   */
   private emailAlarmSteps(
     scope: OrganisationExecutionScope,
   ): ChannelAlarmSteps {
@@ -1861,14 +1797,10 @@ export class ConnectorEmail {
   private async runDueEmailEvaluation(
     scope: OrganisationExecutionScope,
   ): Promise<void> {
-    // The reply turns that wait run first. Each one that ends frees its
-    // place under the in-progress limit, so the evaluation after a Resume
-    // admits the mail that paused the mailbox instead of pausing again.
     await this.runDueEmailReplyTurns(scope);
     if (!(await isActorExecutionActive(this.host.ctx.storage.sql, scope)))
       return;
     try {
-      // Admission queues the reply turn each admitted burst is owed.
       await runConnectorEmailEvaluation({
         scope,
         storage: this.host.ctx.storage,
@@ -1887,12 +1819,6 @@ export class ConnectorEmail {
     await this.runDueEmailReplyTurns(scope);
   }
 
-  /**
-   * Runs each reply turn that is due. The work was written with the mail's
-   * admission, so a turn this instance did not finish is run again: by its
-   * retry time, or at once by the instance that replaces this one. A turn is
-   * claimed before it runs and is never run twice at the same time.
-   */
   private async runDueEmailReplyTurns(
     scope: OrganisationExecutionScope,
   ): Promise<void> {
@@ -1916,15 +1842,11 @@ export class ConnectorEmail {
       );
       if (work === null) return;
       this.runningEmailReplyTurns.add(work.providerMessageId);
-      // A turn that throws is one failed attempt. It must not stop the
-      // alarm's other work or repeat without bound.
       const outcome = await this.runEmailReplyTurn(scope, runtime, work, now)
         .catch(() => ({ kind: "retry", reason: "email_turn_failed" }) as const)
         .finally(() => {
           this.runningEmailReplyTurns.delete(work.providerMessageId);
         });
-      // A frozen placement keeps the claim. The instance that takes over
-      // finds it held by another and runs the turn.
       if (!(await isActorExecutionActive(sql, scope))) return;
       if (outcome.kind === "settled") {
         this.host.ctx.storage.transactionSync(
@@ -1995,15 +1917,12 @@ export class ConnectorEmail {
       const outcome = turn.value;
       if (outcome.kind === "deferred")
         return { kind: "retry", reason: outcome.reason };
-      // No budget today and another assignment in progress both pass.
       return outcome.kind === "skipped" &&
         (outcome.reason === "daily_token_budget_exhausted" ||
           outcome.reason === "case_assignment_in_progress")
         ? { kind: "retry", reason: outcome.reason }
         : { kind: "settled", reason: null };
     }
-    // The message is no longer this path's to answer, or its draft was
-    // claimed and can never be made a second time.
     return turn.error.code === "email_turn_identity_invalid" ||
       turn.error.code === "email_response_owner_conflict" ||
       turn.error.code === "email_draft_creation_indeterminate"
@@ -2011,14 +1930,6 @@ export class ConnectorEmail {
       : { kind: "retry", reason: turn.error.code };
   }
 
-  /**
-   * Runs the learning turn for each recorded correction that is due. The
-   * turn runs only while that correction is still the draft, so a correction
-   * that was edited again, sent or removed is dropped. A turn that could not
-   * run is tried again later. Each attempt is claimed before it runs and has
-   * its own assignment and Session, so an attempt that stopped with its
-   * instance is settled and the turn is run again.
-   */
   private async runDueEmailCorrectionLearning(
     scope: OrganisationExecutionScope,
   ): Promise<void> {
@@ -2034,8 +1945,6 @@ export class ConnectorEmail {
         ),
       );
       if (work === null) return;
-      // A turn that throws is one failed attempt. It must not stop the
-      // alarm's other work or repeat without bound.
       const outcome = await this.learnFromEmailCorrection(
         scope,
         work,
@@ -2137,15 +2046,12 @@ export class ConnectorEmail {
       const outcome = learned.value;
       if (outcome.kind === "deferred")
         return { kind: "retry", reason: outcome.reason };
-      // No budget today and another assignment in progress both pass.
       return outcome.kind === "skipped" &&
         (outcome.reason === "daily_token_budget_exhausted" ||
           outcome.reason === "case_assignment_in_progress")
         ? { kind: "retry", reason: outcome.reason }
         : { kind: "settled" };
     }
-    // A settled assignment under this attempt's name means the correction
-    // was queued again after a run that learned from it.
     return learned.error.code === "case_assignment_settled"
       ? { kind: "settled" }
       : { kind: "retry", reason: learned.error.code };
@@ -2206,7 +2112,6 @@ export class ConnectorEmail {
   }
 }
 
-/** The RPC methods of this module. The Actor class has one method for each. */
 export type ConnectorEmailRpc = Pick<
   ConnectorEmail,
   | "reconcileRelocationMailReceipt"

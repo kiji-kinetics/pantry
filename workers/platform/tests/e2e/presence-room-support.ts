@@ -1,6 +1,3 @@
-// The pages of a room of presence only (Plan 111), such as the Books and the
-// recipe sheets, as a journey sees them: the frames of each page, its people
-// and the events of the room.
 import { exports } from "cloudflare:workers";
 import type {
   CollaborationParticipant,
@@ -13,7 +10,6 @@ import {
   PUBLIC_ORIGIN,
 } from "./hibernatable-socket-support";
 
-/** One open page of a presence room: its frames, its people and its events. */
 export class PresencePage<Selection, Event extends Readonly<{ kind: string }>> {
   readonly frames: string[] = [];
   readonly events: Event[] = [];
@@ -81,7 +77,6 @@ export class PresencePage<Selection, Event extends Readonly<{ kind: string }>> {
   }
 }
 
-/** The status of a socket request that the route may refuse. */
 export async function socketStatus(
   url: string,
   session: IssuedControlSession,
@@ -98,7 +93,6 @@ export async function socketStatus(
   return response.status;
 }
 
-/** The rows that each object changed, without the lines of zero. */
 export function changedRows(
   counts: Readonly<Record<string, number>>,
 ): Record<string, number> {
@@ -109,7 +103,6 @@ export function changedRows(
   );
 }
 
-/** The time of the Actor's next socket sweep, or null with none. */
 export function readSocketSweep(
   _instance: OrganisationDO,
   state: DurableObjectState,

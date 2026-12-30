@@ -1,7 +1,3 @@
-// The Slack case command carries one Slack event to Case work.
-// This file holds its types, its constructor and its parsers.
-// The parsers check each field again, because storage holds the message.
-
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { isRecord } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -60,14 +56,6 @@ export type SlackCaseCommand = SlackCaseEventEnvelope & {
   organisationId: OrganisationId;
   integrationAccountId: IntegrationAccountId;
   principalId: PersonId;
-  /**
-   * The Pantry control identity linked to the verified Slack account.
-   *
-   * Carried so a configuration confirmation is attributed to the account that
-   * sent it rather than anything the message claims about itself. Null for a
-   * message admitted before this field existed: it still gets its agent turn,
-   * and simply cannot settle a configuration change.
-   */
   userId: UserId | null;
   requestAuthority: Variant<
     RequestAuthority,
@@ -119,8 +107,6 @@ export function parseSlackCaseCommand(
       ok: false,
       error: { code: "invalid_field", field: "principalId" },
     };
-  // Absent on a message admitted before this field existed. Present but
-  // malformed is corruption, not an old record, and is refused.
   const userId = readOptionalUserId(body);
   if (!userId.ok) return userId;
   const target = parseSlackCaseTarget(body);
@@ -151,7 +137,6 @@ export function parseSlackCaseCommand(
   };
 }
 
-/** Parse the request identity and Slack event that Case work carries. */
 export function parseSlackCaseEventEnvelope(
   body: unknown,
 ): Result<SlackCaseEventEnvelope, IngressQueueMessageError> {
@@ -503,8 +488,6 @@ function readQueuedSlackFiles(
       return { ok: false, error: { code: "invalid_field", field } };
     }
 
-    // Only the placeholder shapes carry their identity at the top level; a
-    // hosted candidate nests it inside its metadata.
     if (raw.kind === "needs_info" || raw.kind === "remote_link") {
       if (typeof raw.fileId !== "string" || raw.fileId.length === 0) {
         return { ok: false, error: { code: "invalid_field", field } };

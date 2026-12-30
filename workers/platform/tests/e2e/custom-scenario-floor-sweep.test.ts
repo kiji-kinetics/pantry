@@ -1,9 +1,3 @@
-// Plan 107 (Phase 2): Custom tenant floor layouts, customer-authored workflows,
-// bounded 6-variant Tier-1 sweeps, legacy bakery_scenario one-way import (D8),
-// cross-organisation isolation, editable world/demand draft unlocks, and Sous
-// Chef Phase 2 tools. Each save, delete and restore of a floor or a scenario
-// is an operation (FND-12): the Simulator sends it, and the agent asks for it
-// on a card of the person who asked.
 import { http } from "msw";
 import { expect, it } from "vitest";
 import { importScenario } from "@kiji-kinetics/bakery-workflow";
@@ -278,7 +272,6 @@ function scripts(journey: Phase2Journey): Readonly<Record<string, Script>> {
       args: () => ({ locationId: LOCATION_ID, layoutId: LAYOUT_ID }),
       ask: ["kitchen.scenario.read"],
     },
-    // The agent gives no revision: the server takes the layout of now.
     SETLAYOUT: {
       tool: "kitchen_floor_layout_save",
       args: () => ({
@@ -362,7 +355,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
 
   const base = controlBase(organisationId);
 
-  // 1. Validate geometric rejection (overlapping equipment -> 422) and viewer refusal (404).
   const overlapping = makeCustomLayout();
   const eqList = overlapping.equipment as Record<string, unknown>[];
   eqList[1] = { ...eqList[1], x: -2.1, z: -0.9 };
@@ -380,7 +372,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  // 2. Operator saves the 6m x 4m custom layout with 2 ovens + 1 mixer.
   const savedLayout = await saveLayout(fixture, operator, makeCustomLayout());
   expect(savedLayout.status, JSON.stringify(savedLayout.body)).toBe(200);
   expect(savedLayout.body).toMatchObject({
@@ -389,14 +380,11 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   const layoutDigest = (await layoutSummary(fixture, viewer, LAYOUT_ID))
     .currentDigest;
 
-  // The same layout again writes nothing: no revision is new.
   const sameLayout = await saveLayout(fixture, operator, makeCustomLayout(), 1);
   expect(sameLayout.body).toMatchObject({
     outcome: { layoutId: LAYOUT_ID, revision: 1, changed: false },
   });
 
-  // A stale revision is refused 409, and so is a second "new" layout with
-  // the id of this one.
   const staleLayout = await saveLayout(
     fixture,
     operator,
@@ -412,7 +400,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   );
   expect(secondNew.status).toBe(409);
 
-  // List & readback work for viewer.
   const listLayouts = await send(
     `${base}/kitchen/floor-layouts?locationId=${encodeURIComponent(LOCATION_ID)}`,
     viewer.session,
@@ -423,7 +410,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   expect(parsedLayouts?.layouts).toHaveLength(1);
   expect(parsedLayouts?.layouts[0]?.layoutId).toBe(LAYOUT_ID);
 
-  // 3. Owner saves the custom Cardamom croissant scenario (operator refused 404).
   const scenarioDoc = makeCustomScenario(layoutDigest);
   const opSaveScenario = await saveScenario(fixture, operator, scenarioDoc);
   expect(opSaveScenario.status).toBe(404);
@@ -448,7 +434,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     SCENARIO_ID,
   );
 
-  // 4. Run a 6-variant Tier-1 sweep varying staffing, oven capacity & demand scale.
   const sixVariants = [
     {
       variantId: "v1-1staff-100",
@@ -518,13 +503,10 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   const v3 = swept.variants[2]!;
   const v4 = swept.variants[3]!;
   const v6 = swept.variants[5]!;
-  // More staff & oven slots finishes earlier than 1 staff & 1 slot.
   expect(v3.completedAtSeconds).toBeLessThan(v1.completedAtSeconds);
   expect(v6.completedAtSeconds).toBeLessThan(v4.completedAtSeconds);
-  // 200% demand produces double the pieces of 100% demand.
   expect(v6.producedPieces).toBe(v3.producedPieces * 2);
 
-  // Over-limit sweep (> 16 variants) is rejected 422.
   const tooMany = await send(
     `${base}/kitchen/scenarios/${SCENARIO_ID}/sweep`,
     operator.session,
@@ -542,7 +524,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   );
   expect(tooMany.status).toBe(422);
 
-  // 5. Legacy bakery_scenario one-way import (D8) succeeds and sweeps.
   const legacyRes = await send(
     `${base}/kitchen/scenarios/import-legacy`,
     owner.session,
@@ -609,7 +590,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     parseKitchenScenarioSweepResponse(importedSweep.body)?.variants[0]?.status,
   ).toBe("completed");
 
-  // 6. Cross-organisation isolation: another organisation cannot read or sweep.
   const otherBase = controlBase(otherOrg.organisationId);
   const crossLayout = await send(
     `${otherBase}/kitchen/floor-layouts/${LAYOUT_ID}`,
@@ -625,7 +605,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   );
   expect(crossSweep.status).toBe(404);
 
-  // 7. Editable world/demand in compileDraft & equipment claims in applyWorkflowChanges.
   const latteDoc = importScenario(
     await compileLatte({ revision: 1, milkG: 180 }),
     {
@@ -669,8 +648,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     }
   }
 
-  // 8. Sous Chef Phase 2 tools: a read of the layout, a save of the layout
-  // that waits on one card of the person who asked, and a headless sweep.
   await chatThrough(fixture, owner, "READLAYOUT");
   expect(toolValue(lastOutput(journey, "READLAYOUT"))).toMatchObject({
     ok: true,
@@ -679,8 +656,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
 
   const setChat = await chatThrough(fixture, owner, "SETLAYOUT");
   expect(lastOutput(journey, "SETLAYOUT")).toContain("operation_staged");
-  // Nothing changed yet. The card names the layout with its title before
-  // and after, in a value: a title is text of a person.
   expect(await layoutSummary(fixture, viewer, LAYOUT_ID)).toMatchObject({
     currentRevision: 1,
   });
@@ -703,7 +678,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
       { label: { en: "Equipment" }, before: "5", after: "5" },
     ],
   });
-  // An operator did not ask, so an operator cannot answer the card.
   expect(await waitingOperations(fixture, operator)).toEqual([]);
   expect((await allowWaitingOperation(fixture, owner, setChat)).status).toBe(
     200,
@@ -723,10 +697,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     2,
   );
 
-  // 9. Delete a floor layout. The layout that the scenario uses stays, with
-  // the scenario's name; a viewer and a stale revision are refused; an
-  // operator deletes a spare layout, which no read finds again and no reach
-  // check can name; Sous Chef deletes another one for the owner.
   const layoutPath = (layoutId: string) =>
     `${base}/kitchen/floor-layouts/${layoutId}`;
   const inUse = await deleteLayout(fixture, operator, LAYOUT_ID, 2);
@@ -759,7 +729,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     "GET",
   );
   expect(goneRead.status).toBe(404);
-  // A second delete finds no layout, and says that it deleted nothing.
   const againDelete = await deleteLayout(fixture, operator, SPARE_LAYOUT_ID, 1);
   expect(againDelete.status, JSON.stringify(againDelete.body)).toBe(200);
   expect(againDelete.body).toMatchObject({
@@ -776,9 +745,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     "simulation_target_not_found",
   );
 
-  // The owner granted kitchen.scenario.edit at step 8, so the chat asks for
-  // no permission. The delete waits on a card that names the layout, and the
-  // layout stays until the owner answers.
   const deleteChat = await chatDirect(fixture, owner, "DELETELAYOUT");
   expect(lastOutput(journey, "DELETELAYOUT")).toContain("operation_staged");
   expect(await waitingOperations(fixture, owner)).toMatchObject([
@@ -805,7 +771,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   const remaining = parseKitchenFloorLayoutListResponse(
     (await send(`${base}/kitchen/floor-layouts`, viewer.session, "GET")).body,
   );
-  // The scenario's layout and the layout of the imported legacy scenario stay.
   const remainingIds =
     remaining?.layouts.map((layout) => layout.layoutId) ?? [];
   expect(remainingIds).toContain(LAYOUT_ID);
@@ -813,11 +778,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   expect(remainingIds).not.toContain(SPARE_LAYOUT_ID);
   expect(remainingIds).not.toContain(AGENT_LAYOUT_ID);
 
-  // 9b. Scenario revision history & append-only restore. Save revision 2 with
-  // a parallel glaze branch + inspect gate on the updated layout digest, verify
-  // GET /revisions lists [v2, v1] with workflow summaries, verify operator /
-  // stale / missing-revision refusals, then restore v1 as v3 (automatically
-  // refreshing floorLayoutDigest to the current layout rev 2).
   const scenarioPath = `${base}/kitchen/scenarios/${SCENARIO_ID}`;
   const currentLayoutDigest = (await layoutSummary(fixture, viewer, LAYOUT_ID))
     .currentDigest;
@@ -951,7 +911,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
       {
         workflowId: "cardamom-croissant",
         stepCount: 6,
-        // Critical path: 6 + 7 + 15 + 2 + 4 = 34 min (parallel glaze is 5 min).
         criticalPathMinutes: 34,
       },
     ],
@@ -964,13 +923,11 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
       {
         workflowId: "cardamom-croissant",
         stepCount: 4,
-        // 6 + 7 + 15 + 4 = 32 min.
         criticalPathMinutes: 32,
       },
     ],
   });
 
-  // Operator cannot restore revisions (admin only).
   const operatorRestore = await restoreScenario(
     fixture,
     operator,
@@ -983,7 +940,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     error: "organisation_role_insufficient",
   });
 
-  // Stale expectedRevision returns 409.
   const staleRestore = await restoreScenario(
     fixture,
     owner,
@@ -994,7 +950,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   expect(staleRestore.status).toBe(409);
   expect(staleRestore.body).toMatchObject({ error: "customer_scenario_stale" });
 
-  // Unknown target revision returns 404.
   const missingRestore = await restoreScenario(
     fixture,
     owner,
@@ -1007,7 +962,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     error: "customer_scenario_not_found",
   });
 
-  // Valid restore of v1 appends v3 and refreshes floorLayoutDigest to rev 2.
   const restoredV3 = await restoreScenario(fixture, owner, SCENARIO_ID, 1, 2);
   expect(restoredV3.status, JSON.stringify(restoredV3.body)).toBe(200);
   expect(restoredV3.body).toMatchObject({
@@ -1036,7 +990,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     )?.revisions.map((r) => r.revision);
   expect(await revisionsNow()).toEqual([3, 2, 1]);
 
-  // The same restore again finds the content there, and adds no version.
   const restoredAgain = await restoreScenario(
     fixture,
     owner,
@@ -1049,8 +1002,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   });
   expect(await revisionsNow()).toEqual([3, 2, 1]);
 
-  // The undo of the restore is the restore of the version of before: the
-  // scenario has the content of version 2 again, as version 4.
   const undone = await restoreScenario(fixture, owner, SCENARIO_ID, 2, null);
   expect(undone.body).toMatchObject({
     outcome: { revision: 4, replaced: 3, changed: true },
@@ -1063,8 +1014,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   });
   expect(await revisionsNow()).toEqual([4, 3, 2, 1]);
 
-  // Sous Chef restores version 1 for the owner. A restore waits for nobody:
-  // it runs at once, and the answer names the step that takes it back.
   await chatDirect(fixture, owner, "RESTORE");
   expect(toolValue(lastOutput(journey, "RESTORE"))).toMatchObject({
     kind: "operation_done",
@@ -1082,10 +1031,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
     },
   });
 
-  // 10. Delete a customer scenario. Operators cannot delete scenarios (admin
-  // only); stale revisions return 409; an admin deletes at the matching
-  // revision, after which GET and repeat DELETE return 404 and the layout it
-  // referenced can now be deleted too.
   const operatorDeleteScenario = await deleteScenario(
     fixture,
     operator,
@@ -1124,7 +1069,6 @@ async function customScenarioFloorSweepJourney(): Promise<void> {
   expect(againDeleteScenario.body).toMatchObject({
     outcome: { scenarioId: SCENARIO_ID, deleted: false },
   });
-  // The layout that the scenario used can go now.
   const freed = await deleteLayout(fixture, operator, LAYOUT_ID, 2);
   expect(freed.body).toMatchObject({
     outcome: { layoutId: LAYOUT_ID, deleted: true },

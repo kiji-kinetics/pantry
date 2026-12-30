@@ -1,22 +1,3 @@
-// Plan 160 Phase 1: the FR5 desk cell in simulation. One FAIRINO FR5 on a
-// pedestal, a cold table, a deck oven and a low cooling rack, composed at
-// runtime (`persistent-composed/1`). The layout is the one to copy to the
-// office desk before the arm arrives.
-//
-// a. A bake cycle on each of the four oven shelves of a bake run, in one
-//    persistent cell: a person puts a tray on the table, the arm loads it
-//    onto the shelf and unloads it onto the cooling rack, and a person takes
-//    it away. Each move completes, and the journey records its seconds and
-//    its limit margins.
-// b. The placement tolerance: each fixture moved 20 mm along each floor
-//    axis still gives a completed load and unload.
-//
-// The artifact `fr5-desk-cell.json` holds the layout, the fixture points
-// relative to the robot base, the seconds of each move and the tolerance
-// results; `recording.json.gz` holds the joints and the tray of part a at
-// 10 Hz.
-//
-//   node scripts/production-simulation/verify-fr5-desk-cell-journey.mjs NEW_OUTPUT_DIRECTORY
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -37,15 +18,10 @@ assert.ok(
 );
 mkdirSync(output, { recursive: true });
 
-/** The oven shelves of a bake run (`OVEN_SHELVES` of `run-start.ts`). */
 const SHELVES = [1, 2, 3, 4];
-/** A composed cell steps at 2 ms. */
 const TIMESTEP_S = 0.002;
-/** The placement tolerance that part b proves, in metres. */
 const TOLERANCE_M = 0.02;
-/** The move times that a bake run plans with today (FR10, `run-start.ts`). */
 const FR10_MOVE_SECONDS = { load: 38.5, unload: 40 };
-/** The recording keeps one sample in this many steps (10 Hz). */
 const RECORDING_EVERY_STEPS = 50;
 
 function skills() {
@@ -63,13 +39,6 @@ function skills() {
   return table;
 }
 
-/**
- * The desk cell, in the cell frame: the robot base at the origin, +x the
- * direction in which the forks enter a tray. The cold table and the oven
- * stand 1.15 m in front of the arm, the table to the right and the oven to
- * the left. The cooling rack stands low (rails at 0.50 m) between the arm
- * and the oven mouth: a tray leaves the oven above it.
- */
 function deskLayout({
   table = [1.15, -0.5],
   oven = [1.15, 0.275],
@@ -103,7 +72,6 @@ async function define(host, cell, layout) {
   );
 }
 
-/** The cycles of `shelves` in one new cell: admit, load, unload, remove. */
 async function cycles(host, cell, layout, shelves, record) {
   const defined = await define(host, cell, layout);
   const actions = shelves.flatMap((shelf) => {
@@ -155,7 +123,6 @@ function move(terminal) {
   };
 }
 
-/** A site of the presentation as a point relative to the robot base. */
 function relative(presentation, site) {
   const [bx, by, bz] = presentation.robotBase;
   const [x, y, z] = presentation.sites[site];
@@ -164,7 +131,6 @@ function relative(presentation, site) {
 
 const host = new NativeHost(root, binary, output);
 try {
-  // a. A bake cycle on each shelf of a bake run, in one cell.
   const layout = deskLayout();
   const run = await cycles(host, "fr5-desk", layout, SHELVES, true);
   assert.deepEqual(run.refused, [], JSON.stringify(run.refused));
@@ -179,8 +145,6 @@ try {
       );
     return { shelf, load: move(load), unload: move(unload) };
   });
-  // A bake run plans with one load and one unload time; the slowest shelf
-  // gives the time that holds for each shelf.
   const nominal = {
     load: Math.max(...moves.map((entry) => entry.load.seconds)),
     unload: Math.max(...moves.map((entry) => entry.unload.seconds)),
@@ -192,7 +156,6 @@ try {
         `Shelf ${entry.shelf} ${kind}: a joint above its rated speed`,
       );
 
-  // b. Each fixture moved by the tolerance along each floor axis.
   const tolerance = [];
   for (const fixture of ["table", "oven", "rack"])
     for (const axis of [0, 1])
@@ -241,8 +204,6 @@ try {
     },
     layout,
     robotBaseHeightM: presentation.robotBase[2],
-    // Where each tray rests, relative to the robot base: copy these to the
-    // desk fixtures and teach them as the places of the bridge.
     placesFromRobotBaseM: {
       coldTable: relative(presentation, "table"),
       ...Object.fromEntries(
@@ -263,8 +224,6 @@ try {
     join(output, "fr5-desk-cell.json"),
     `${JSON.stringify(artifact, null, 2)}\n`,
   );
-  // The joints and the carrier at 10 Hz: enough to replay the cycles, and
-  // small enough to keep (the full segments are about 230 MB).
   writeFileSync(
     join(output, "recording.json.gz"),
     gzipSync(

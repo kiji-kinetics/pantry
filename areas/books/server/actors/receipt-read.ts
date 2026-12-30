@@ -1,8 +1,3 @@
-// The Organisation part of the one-time read of a receipt (Plan 110, phase
-// 5): after Add a receipt of a photo, Sous Chef reads the photo once in a
-// Case of its own, under the Organisation's model route and budget, and Books
-// fills the row that waits, or posts it when the rule of D4 allows. A read
-// that fails leaves the row as it was, for a person.
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -38,16 +33,9 @@ import {
 import { readBooksDocumentFile } from "../receipts";
 import type { TransientReceiptReadReply } from "./receipt-read-turn";
 
-/** The most tokens that one read may use: the instructions, the photo and the answer. */
 const READ_TOKENS = 12_000;
-/** The photos that the model reads; a PDF waits for a person. */
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/**
- * The read of the photo of one row that waits: for the member who added it
- * (with the control session of the request), or for the mailbox agent that
- * staged a supplier's bill from the Inbox (no control session).
- */
 export type BooksReceiptReadInput = Readonly<{
   organisationId: OrganisationId;
   draftId: string;
@@ -56,18 +44,12 @@ export type BooksReceiptReadInput = Readonly<{
   controlSessionId: ControlSessionId | null;
 }>;
 
-/** The Organisation actor as the upload route of the Books calls it. */
 type BooksReceiptReadActor = PlacedActorRpc & {
   startBooksReceiptRead(
     input: BooksReceiptReadInput,
   ): Promise<Result<null, never>>;
 };
 
-/**
- * Asks the Organisation actor to read the photo of a row once, and answers
- * when the actor took the work. A start that fails leaves the row for a
- * person: a photo never stops an expense or a bill.
- */
 export async function requestBooksReceiptRead(
   env: Env,
   input: Omit<BooksReceiptReadInput, "documentId"> &
@@ -158,7 +140,6 @@ export async function readBooksReceipt(
     authority: input.authority,
     controlSessionId: input.controlSessionId,
     policy,
-    // The read needs no Memory: no verified subject is in scope.
     memoryReader: turnMemoryReaderWithoutSubjects(),
     ownCaseOnly: true,
     completion: "Read one receipt of the books. The read was transient.",

@@ -1,6 +1,5 @@
 import type { BillingPaymentState } from "@kiji-kinetics/control-api/portal/billing";
 
-/** Stripe's subscription status as a payment state. */
 export function subscriptionPaymentState(
   status: unknown,
 ): Exclude<BillingPaymentState, "none"> | null {

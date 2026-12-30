@@ -34,8 +34,6 @@ describe("commerce entity-plane authority", () => {
     const organisationId = requireOrganisationId(
       "organisation_graph_aggregate_sensitivity",
     );
-    // A sum reports an attribute value rather than a population size, so it
-    // stays behind the complete ceiling even over system records.
     const query = parseCommerceGraphQuery({
       kind: "aggregation",
       source: {
@@ -77,9 +75,6 @@ describe("commerce entity-plane authority", () => {
     const organisationId = requireOrganisationId(
       "organisation_graph_aggregate_count",
     );
-    // The same authority may already page through this population row by row,
-    // so refusing to tell it how many rows there are hid nothing. A scheduled
-    // brief needs exactly this.
     const query = parseCommerceGraphQuery({
       kind: "aggregation",
       source: {
@@ -119,8 +114,6 @@ describe("commerce entity-plane authority", () => {
       ),
       now: "2026-08-26T00:00:00.000Z",
     });
-    // The ceiling no longer refuses it; whatever the source says next is the
-    // source's answer, not an authority refusal.
     expect(result.ok || result.error.code !== "sensitivity_denied").toBe(true);
     expect(sourceReads).toBeGreaterThan(0);
   });

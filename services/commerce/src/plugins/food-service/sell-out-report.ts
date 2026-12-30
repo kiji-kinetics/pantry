@@ -1,14 +1,3 @@
-// Sell-outs and the demand after them (Plan 106, spec section 21). For one
-// location and a window of local days, the read gives each product's sales,
-// its periods off sale, the customers who still asked for it and the pieces
-// that left as waste. A period off sale comes from a "sold out today" mark
-// or from a sale that took the counted stock to zero; the stock periods come
-// from the stock movements, so the engine writes nothing more when stock runs
-// out. The read also gives the shop's orders for each local half hour of each
-// weekday, so that a reader can tell what share of the customers came after
-// a sell-out, and, when the caller asks, each product's pieces for each half
-// hour of its days with no sell-out (D6), the shape of its own demand. It
-// writes nothing.
 import type {
   CommerceFoodServiceResourcesV1,
   CommerceOrderCurveV1,
@@ -38,11 +27,8 @@ import { readSellOutAsks } from "./sell-out-asks.ts";
 import { readSoldOutMarkPeriods } from "./sold-out-marks.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
-/** The curves come from the orders of the 8 weeks that end at `end`. */
 const CURVE_WEEKS = 8;
-/** The longest window: 8 weeks and a day for a clock change. */
 const MAX_WINDOW_MS = (CURVE_WEEKS * 7 + 1) * DAY_MS;
-/** The rows that one scan looks at, the most recent first. */
 const ORDER_SCAN_LIMIT = 60_000;
 const MOVEMENT_SCAN_LIMIT = 100_000;
 
@@ -51,14 +37,9 @@ export type SellOutQuery = Readonly<{
   timeZone: string;
   start: string;
   end: string;
-  /**
-   * `productCurves=1`: the answer also gives `productCurves`. A reader that
-   * does not ask gets the answer of an engine before D6, with no such key.
-   */
   productCurves: boolean;
 }>;
 
-/** The query of `GET …/food-service/reports/sell-outs`, or null when it is not valid. */
 export function parseSellOutQuery(
   params: URLSearchParams,
 ): SellOutQuery | null {
@@ -100,7 +81,6 @@ type Sale = Readonly<{ at: number; pieces: number }>;
 
 type OrderLine = ReturnType<typeof orderLines>[number];
 
-/** An order of the curve window, at the location, on its local clock. */
 type CurveOrder = Readonly<{ local: LocalClock; lines: readonly OrderLine[] }>;
 
 type PlacedLine = Readonly<{
@@ -110,7 +90,6 @@ type PlacedLine = Readonly<{
   placedAt: string;
 }>;
 
-/** A counted item's variant, and the pieces of the item that one piece of it takes. */
 type CountedPiece = Readonly<{ variantId: string; itemPieces: number }>;
 
 type DayDraft = {
@@ -143,15 +122,8 @@ export function readSellOutReport(
   const start = Date.parse(query.start);
   const end = Date.parse(query.end);
   const curveStart = end - CURVE_WEEKS * 7 * DAY_MS;
-  // The order scan starts at the earlier of the two: a window of 57 days
-  // starts a day before its curve window.
   const readStart = Math.min(start, curveStart);
-  // The periods off sale start at `start`, or with the product curves at the
-  // start of the scan, because a day with a sell-out gives no product curve.
   const periodStart = query.productCurves ? readStart : start;
-  // A Register sale names its location. Another order, such as a QR pickup
-  // order, belongs to the location of its fulfillment, or to the only
-  // location of the merchant.
   const onlyLocation = resources.locations.length === 1;
   const fulfilledAt = fulfillmentLocations(database, merchantId, readStart);
   const atLocation = (row: LocationOrderRow): boolean =>
@@ -187,9 +159,6 @@ export function readSellOutReport(
     return draft;
   };
 
-  // One scan of the orders since the start of the curve window, also those
-  // after `end`: the counted stock walks back from its count now
-  // (readCountedStock), and the curves come from the same rows.
   const orderScan = scanNewestFirst<OrderRow>(
     database,
     {
@@ -224,7 +193,6 @@ export function readSellOutReport(
     const lines = orderLines(row.lines);
     if (at >= curveStart && at < end) curveOrders.push({ local, lines });
     for (const line of lines) {
-      // The stock walk takes the orders and the movements of the same time.
       if (at >= periodStart)
         placed.push({ ...line, at, placedAt: row.placedAt });
       if (!inWindow) continue;
@@ -234,8 +202,6 @@ export function readSellOutReport(
     }
   }
 
-  // The local days on which a variant went off sale since `periodStart`: a
-  // period belongs to the day on which it starts, as in `days`.
   const soldOutDays = new Set<string>();
   for (const period of readSoldOutMarkPeriods(
     database,
@@ -381,11 +347,6 @@ function buildOrderCurves(
   }));
 }
 
-/**
- * Each known variant's pieces for each local half hour of each weekday (D6),
- * from the days on which it sold a piece and did not go off sale. A day with
- * a sell-out cannot give the shape of the demand, so it gives nothing.
- */
 function buildProductCurves(
   orders: readonly CurveOrder[],
   soldOutDays: ReadonlySet<string>,
@@ -441,11 +402,6 @@ function buildProductCurves(
     );
 }
 
-/**
- * The counted stock items of the location's menus: a variant whose plan
- * takes whole pieces of one counted item. The map goes from the item to its
- * variant; the first menu entry wins.
- */
 function countedItems(
   input: Parameters<typeof readSellOutReport>[0],
 ): ReadonlyMap<string, CountedPiece> {
@@ -503,17 +459,6 @@ type StockEvent =
     }>
   | Readonly<{ kind: "waste"; variantId: string; at: string; pieces: number }>;
 
-/**
- * The sell-outs and the waste of the counted items since `start`. A product
- * is off sale when its available count (on hand less what orders hold) is
- * below one piece, as the Register shows it. The read walks back from each
- * position's available count now: an order takes its pieces when it is
- * placed, and every other movement (a bake, a receipt, a count, waste) moves
- * the count when it occurs. A sale movement only turns what an order holds
- * into a piece that left, so the walk skips it. An order that takes the count
- * below one piece starts a period off sale; the next change that brings it to
- * one piece or more ends it.
- */
 function readCountedStock(
   database: CommerceDatabase,
   merchantId: string,
@@ -624,10 +569,6 @@ function readCountedStock(
   return { events, truncated: scan.truncated };
 }
 
-/**
- * The periods of a day in the order of time, with the periods that overlap
- * merged: a counted product that staff also marked is off sale once.
- */
 function mergePeriods(
   periods: readonly CommerceSellOutPeriodV1[],
 ): readonly CommerceSellOutPeriodV1[] {

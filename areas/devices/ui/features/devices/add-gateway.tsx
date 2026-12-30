@@ -20,11 +20,6 @@ import {
 import { clockTime, stationItems } from "./status";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-/**
- * Add gateway: a place, one install command, then a person confirms what the
- * gateway found. A found device stays pending until that person confirms it.
- */
-
 type Step =
   | Readonly<{ kind: "place" }>
   | Readonly<{
@@ -34,14 +29,12 @@ type Step =
       expiresAt: number;
       place: Place;
     }>
-  // The code ended before the gateway connected; the page stops reading.
   | Readonly<{ kind: "expired"; place: Place }>
   | Readonly<{ kind: "confirm"; gatewayId: string }>
   | Readonly<{ kind: "done"; active: number; waiting: number }>;
 
 const STEPS = ["place", "install", "confirm", "done"] as const;
 
-/** The location of a workspace's first gateway. It is an id, not page text. */
 const DEFAULT_LOCATION = "Main shop";
 
 type Place = Readonly<{ name: string; location: string }>;
@@ -59,7 +52,6 @@ export function AddGatewayDialog(
     list: DeviceList;
     close: () => void;
     refresh: () => void;
-    /** Says that a step waits for the gateway, and when it stops. */
     waiting: (on: boolean) => void;
   }>,
 ): React.ReactNode {
@@ -81,7 +73,6 @@ function AddGatewaySteps(
     list: DeviceList;
     close: () => void;
     refresh: () => void;
-    /** Says that a step waits for the gateway, and when it stops. */
     waiting: (on: boolean) => void;
   }>,
 ): React.ReactNode {
@@ -96,7 +87,6 @@ function AddGatewaySteps(
         : step.kind === "confirm"
           ? 2
           : 3;
-  // While a step waits for the gateway, the page reads more often.
   const stepWaits = step.kind === "install" || step.kind === "confirm";
   React.useEffect(() => {
     if (!stepWaits) return undefined;
@@ -202,11 +192,6 @@ type GatewayStart = Variant<GatewayStartResult, "started">["start"];
 
 type StartFailure = Exclude<GatewayStartResult, { kind: "started" }>;
 
-/**
- * One gateway start for each attempt: a retry of the same place after a
- * failure sends the same idempotency key, and a started gateway ends the
- * attempt.
- */
 function useGatewayStart(
   organisationId: string,
   started: (place: Place, start: GatewayStart) => void,
@@ -384,7 +369,6 @@ function ExpiredStep(
   );
 }
 
-/** The one write of the confirm step. */
 const CONFIRM = "confirm";
 
 function ConfirmStep(
@@ -400,7 +384,6 @@ function ConfirmStep(
   const [choices, setChoices] = React.useState<
     Readonly<Record<string, Choice>>
   >({});
-  // One write for the form: each chosen device gets its command.
   const confirm = useMutation(
     async (devices: readonly KitchenDeviceView[]): Promise<void> => {
       const results = await Promise.allSettled(

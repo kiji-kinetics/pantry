@@ -1,5 +1,3 @@
-// The pack of a month as the Books page downloads it (Plan 110 phase 4), and
-// readers of its ZIP file and its CSV files, for the Books journeys.
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
 
@@ -17,7 +15,6 @@ export function packOf(
   );
 }
 
-/** The stored files of a ZIP file, by the central directory, in its order. */
 export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const end = bytes.length - 22;
@@ -48,14 +45,11 @@ export function readZip(bytes: Uint8Array): Map<string, Uint8Array> {
 export function text(files: Map<string, Uint8Array>, path: string): string {
   const bytes = files.get(path);
   if (bytes === undefined) throw new Error(`No ${path} in the pack`);
-  // Keep the byte order mark: the file must start with it. A byte that is
-  // not UTF-8 fails the read.
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
     bytes,
   );
 }
 
-/** The rows of a CSV file with fields in quotes, after its BOM. */
 export function csvRows(value: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
@@ -85,7 +79,6 @@ export function csvRows(value: string): string[][] {
   return rows;
 }
 
-/** The month before a YYYY-MM month. */
 export function previousMonth(value: string): string {
   const [year, number] = value.split("-").map(Number) as [number, number];
   return number === 1

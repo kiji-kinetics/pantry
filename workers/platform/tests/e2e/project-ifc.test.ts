@@ -118,8 +118,6 @@ async function projectInformationFlowJourney(
   conversationTitle: string,
   context: TestContext,
 ): Promise<void> {
-  // The Slack fixture makes the one account attach of the Organisation; it
-  // admits the four people of this journey before they get their roles.
   const people = [
     await person("Owner"),
     await person("Editor"),
@@ -175,7 +173,6 @@ async function projectInformationFlowJourney(
       now: Date.now(),
     });
   }
-  // A different resource grant distinguishes source permission from organisation role.
   await createRequiredGrant({
     grantId: `other_file_${editor.userId}`,
     subject: { kind: "person", personId: editor.personId },
@@ -462,8 +459,6 @@ async function projectInformationFlowJourney(
   );
   expect(subscription.status).toBe(200);
   const pendingContent = subscription.text();
-  // While the turn runs, the chat shows the read of the connected file as a
-  // file of the Workspace, not as Commerce.
   const running = await get(
     owner,
     `${BASE}?conversation=${conversationId}&observe=true`,
@@ -961,7 +956,6 @@ function driveAccount(): Response {
     },
   });
 }
-/** Answers a Drive metadata read; the journey must never read a body. */
 function driveFile(
   provider: Provider,
   { request }: Parameters<HttpResponseResolver>[0],
