@@ -824,6 +824,31 @@ role for them now (FND-12, "A decide role").
 - Two new capabilities: `commerce.counter_terminal.change` and
   `integration.google_profile.change`.
 
+**The checkout profile (31 December 2026): six operations and a read.**
+
+| Operation                    | Level | Who asks | What the agent gives                      |
+| ---------------------------- | ----: | -------- | ----------------------------------------- |
+| `checkout_profile.create`    |     2 | Admin    | The name of the new draft                 |
+| `checkout_profile.edit`      |     1 | Admin    | The profile and the list of field changes |
+| `checkout_profile.edit_undo` |     1 | Admin    | The profile and the revision of the edit  |
+| `checkout_profile.retire`    |     3 | Admin    | The profile                               |
+| `checkout_profile.publish`   |     3 | Admin    | For people only                           |
+| `checkout_profile.activate`  |     3 | Admin    | For people only                           |
+
+- An owner says "make a weekend checkout with two pieces at most and konbini payment",
+  and the agent makes a draft and changes it in one call. "Undo that" gives the draft
+  back. `checkout_profiles_read` gives the profiles, their state and the payment
+  accounts with their methods. It names no key.
+- **A person publishes and activates.** A checkout profile decides how the shop takes
+  money. The agent's way to a live checkout stays the two proposals of the action
+  ledger, with the strong sign-in of a person. Section 8 gives both steps level 3 for
+  the agent; they are steps of the page only until the owner decides otherwise.
+- A draft has no effect on a buyer: the engine changes only a draft, and a storefront
+  uses only a published revision that a person activated.
+- An edit that gives a draft a wrong payment route is refused now. Before, only the
+  publication refused it.
+- One new capability: `commerce.checkout_profile.change`.
+
 **Five gaps that the evaluations found (31 December 2026).**
 
 - A person names a paid counter sale by its pickup code, and `counter_sale_read` finds
@@ -842,15 +867,15 @@ role for them now (FND-12, "A decide role").
 - Not a gap: an order with a pickup time while order ahead is off. The order page offers
   no time then, and the engine states that a named time is taken (Plan 104).
 
-**What wave 3 has now, and what it left.** 112 changes of the shop floor are operations,
-80 more than before the groups. The 100 change requests are 97 of 100 right on 31
+**What wave 3 has now, and what it left.** 118 changes of the shop floor are operations,
+86 more than before the groups. The 100 change requests are 97 of 100 right on 31
 December (the limit is 95). **The weekend goal of section 9.1 is not passed:** 0 of 2
 days were complete in the first paid run, its causes are corrected, and the run of 20
-days is open. The changes that are not built need one of these first: a change by field
-of a checkout profile (in work), a decision on a capability (the shop name, the delete
-of an image), a proof of the physics job with the native runner, a review of a recipe
-workflow as a graph, or the binding of a proposal to the records that the Case read
-(tracking, a listing, a price allowance, a provider refund: wave 5 with level 4).
+days is open. The changes that are not built need one of these first: a decision on a
+capability (the shop name, the delete of an image), a proof of the physics job with the
+native runner, a review of a recipe workflow as a graph, or the binding of a proposal to
+the records that the Case read (tracking, a listing, a price allowance, a provider
+refund: wave 5 with level 4).
 
 ### Wave 4 — The office
 
