@@ -191,6 +191,7 @@ Connection routes (`control/routes/integrations.ts`) are under
 | OAuth state                         | 10 minutes                   | `SHORT_PROVIDER_STATE_TTL_MS`                                                      |
 | Resource cursor, page               | 10 minutes, 50 rows          | `CURSOR_TTL_MS`, `PAGE_SIZE` (`data/provider-resource.ts`)                         |
 | Cleanup lease, retry wait, attempts | 2 minutes; 30 s to 1 hour; 5 | `PROVIDER_CLEANUP_LEASE_MS`, `…_RETRY_BASE_MS`, `…_RETRY_MAX_MS`, `…_MAX_ATTEMPTS` |
+| Change pages of one Drive file run  | 20 pages of 1,000 changes    | `DRIVE_CHANGE_PAGES_PER_RUN`; the next run continues at the stored page token      |
 
 ### The public origin and the provider callbacks
 
