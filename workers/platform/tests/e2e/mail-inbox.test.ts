@@ -8461,12 +8461,27 @@ async function classificationFixture({
 function unexpectedInference(): Response {
   throw new Error("Settled inference must replay its receipt");
 }
-function organizationSend(
+async function organizationSend(
   organisationId: OrganisationId,
   session: IssuedControlSession,
   accountId: string,
   body: MailOrganizationCommand | null,
 ): Promise<Response> {
+  // A pause, a resume and a correction are operations (FND-12), as the
+  // Inbox sends them. Each other command keeps the route of the rules.
+  if (
+    body !== null &&
+    (body.kind === "pause" || body.kind === "resume" || body.kind === "correct")
+  ) {
+    const { kind, ...values } = body;
+    const answer = await operate(
+      { organisationId },
+      { session },
+      kind === "correct" ? "mail_classification.correct" : `mail_rules.${kind}`,
+      { accountId, ...values },
+    );
+    return Response.json(answer.body, { status: answer.status });
+  }
   return controlFetch(
     organisationId,
     session,

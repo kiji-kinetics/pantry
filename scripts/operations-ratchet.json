@@ -46,7 +46,7 @@
     "areas/inbox/ui/features/mail-inbox/agent-sheet.tsx": 1,
     "areas/inbox/ui/features/mail-inbox/api.ts": 5,
     "areas/inbox/ui/features/mail-inbox/relationship.tsx": 1,
-    "areas/inbox/ui/features/mail-inbox/whatsapp-conversation.tsx": 3,
+    "areas/inbox/ui/features/mail-inbox/whatsapp-conversation.tsx": 2,
     "areas/integrations/contract/ui/features/jev-features/api.ts": 2,
     "areas/integrations/server/control/routes/google-profile.ts": 2,
     "areas/integrations/server/control/routes/integrations/account-request.ts": 1,

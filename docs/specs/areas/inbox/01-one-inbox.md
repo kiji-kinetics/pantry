@@ -79,7 +79,8 @@ stores nothing of a WhatsApp message. Pantry never sends an unconfirmed reply ag
 - A waiting proposal has **Approve and send**, **Edit** and **Reject**. **Edit** shows
   the body in a box with **Save draft** and **Close**.
 - An owner or admin writes a reply when the Case is `human_owned`, `no_reply_yet` or
-  `handoff_requested`, and no draft waits. One select sends `take-over` when the Case
+  `handoff_requested`, and no draft waits. One select asks for the operation
+  `whatsapp_case.take_over` when the Case
   is not `human_owned`, and then `human-reply`.
 - On an open conversation, an owner or admin has the menu "Conversation options":
   **Take over** (or **Return to agent** when the Case is `human_owned`) and **Close
@@ -226,6 +227,51 @@ card, which names the mailbox or the number in a value.
   as before when the Connector refuses. The sign-in at Google is a step of a person.
 - A step whose Connector did not answer changed nothing and answers `unavailable`.
 
+### The rules of a mailbox and the conversations, as operations
+
+Six more steps of the Inbox are operations (FND-12, `server/operations/mail-rules.ts`
+and `whatsapp-cases.ts`). The Inbox sends them with `requestOperation`, and the chat
+agent has each one as a tool. An admin or the owner asks, and a person without that role
+is refused by the gate (`organisation_role_insufficient`, 404). The capability is
+`inbox.conversation.handle`. When the agent asks, the person who asked answers one card.
+
+| Operation                       | Level | What it does                                                           |
+| ------------------------------- | ----: | ---------------------------------------------------------------------- |
+| `mail_rules.pause`              |     2 | The rules of the mailbox sort no new mail. Each saved result stays     |
+| `mail_rules.resume`             |     2 | The rules that a person published sort new mail again                  |
+| `mail_classification.correct`   |     2 | Sets the result of one rule for one message, with a person as source   |
+| `whatsapp_case.take_over`       |     2 | The person who asks answers the conversation. The agent writes nothing |
+| `whatsapp_case.return_to_agent` |     2 | The agent of the number answers the conversation again                 |
+| `whatsapp_case.close`           |     2 | Closes the conversation. Kiji Pantry deletes its text                  |
+
+- **The Connector makes each change**, as before: `manageMailOrganization` for the rules,
+  and `takeOverWhatsAppCase`, `returnWhatsAppCaseToAgent` and `closeWhatsAppCase` for a
+  conversation. An operation and its route never have two copies of a rule.
+- **Only a person who may read the mailbox** gets a card or a change for its rules. The
+  operation asks `authorizeMailSource` for the person who asks, and the Connector asks it
+  again. A mailbox that the person may not read answers as one that does not exist
+  (`mail_rules_mailbox_missing`).
+- **The revision.** The page gives the revision of the rules that it showed
+  (`expectedRevision`), and a change in between refuses the step (`mail_rules_changed`,
+  409). The agent gives null, and the server takes the revision of now.
+- **A pause and a resume** name the state after the step, so a second run writes nothing.
+  A resume publishes no rule: it runs the rules that a person published with the consent
+  of the page, and the Connector refuses it when the connection of the mailbox changed
+  since then (`mail_rules_republish_required`) or the classifier is not ready
+  (`mail_rules_classifier_not_ready`). Mail that came during the pause is not sorted.
+- **A correction** answers with the result of before, so the same operation with that
+  result takes it back. Its card names the rule by the words of the person who wrote it,
+  in a value, and holds no word of the mail.
+- **No step of a conversation sends a message.** A take over withdraws a reply draft of
+  the agent that waits, and the person then writes in the Inbox. After a return, the agent
+  answers as the setting of the number says. A close cannot be taken back. The card names
+  the number of the shop and who answers before and after. It holds no word and no number
+  of the customer.
+- **What keeps its route:** the publication of rules and its preview (the consent of the
+  page goes with them), the request to sort chosen mail, the mail assistant (it asks a
+  model and saves nothing), the reply of a person by mail and by WhatsApp, and each
+  approval of a reply.
+
 ### The model gate for Gmail
 
 - Every connected shop provider can handle Gmail (`GMAIL_MODEL_REVIEWS`). Each entry
@@ -334,7 +380,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET mail-inbox`                                                                                    | Viewer; the grant sets each mailbox's access | The mailboxes                                                                           |
 | `POST mail-inbox`                                                                                   | Viewer and the mailbox grant                 | A command: `work`, `reply`, `page` (a Gmail page), `decision` or `classifiedPage` (Jev) |
 | `GET mail-inbox/:account/organization`, `GET`, `POST …/assistant`                                   | Viewer and the mailbox grant                 | Rules; the mail assistant                                                               |
-| `POST mail-inbox/:account/organization`                                                             | Admin and the mailbox grant                  | Publish rules                                                                           |
+| `POST mail-inbox/:account/organization`                                                             | Admin and the mailbox grant                  | Publish rules, preview them, sort chosen mail                                           |
 | `GET email-reviews`                                                                                 | Viewer                                       | The draft queue; headlines only for readable mailboxes                                  |
 | `GET email-replies/:id`                                                                             | Viewer and the mailbox grant                 | One draft, its sources and an approval challenge                                        |
 | `POST email-replies/:id/{approve,reject,resolve,edit,relationship,correct,draft-save,draft-reload}` | Admin and the mailbox grant                  | Decide or change a draft                                                                |
@@ -347,7 +393,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET email-operational/:id`                                                                         | Admin, or viewer and the mailbox grant       | One outbound mail that the agent proposes, and an approval challenge                    |
 | `POST email-operational/:id/{approve,reject,edit,attest-present,attest-absent}`                     | Admin                                        | Decide or change the proposed mail                                                      |
 | `GET whatsapp-cases/:id`, `GET whatsapp-replies/:id`                                                | Viewer and `whatsapp.support.read`           | The Case panel; one proposal                                                            |
-| `POST whatsapp-cases/:id/{take-over,return-to-agent,human-reply,close}`                             | Admin                                        | Ownership and a person's reply                                                          |
+| `POST whatsapp-cases/:id/human-reply`                                                               | Admin                                        | A person's reply. Take over, return and close are operations                            |
 | `POST whatsapp-replies/:id/{approve,reject,edit,resolve}`                                           | Admin                                        | Decide a proposal                                                                       |
 | `POST whatsapp-accounts/:account/{select,bind,policy,…}`                                            | Admin                                        | The number, and `{agent: {agentMode, alwaysWaitTopics}}`. Turn off is an operation      |
 
@@ -545,7 +591,8 @@ exact Case and body, and the customer gets nothing before the Allow.
 ## Open work
 
 - A person without the admin role sees no send request in place of **Approve and send**.
-- The WhatsApp composer sends `take-over` and `human-reply` as two requests, not one.
+- The WhatsApp composer sends the operation `whatsapp_case.take_over` and then
+  `human-reply`, as two requests, not one.
 - Done does not list a person's own email reply; that thread stays in Other mail.
 - The list has no merged cursor. Each source is bounded.
 - The mail assistant needs a `mail_assistant_eligibility` row, and no product code

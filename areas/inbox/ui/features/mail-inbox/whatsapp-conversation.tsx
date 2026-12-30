@@ -12,6 +12,10 @@ import {
   controlMutation,
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
+import {
+  operationRefusalWords,
+  requestOperation,
+} from "@kiji-kinetics/control/portal/operation-client";
 import { formatFutureRelativeTime } from "@kiji-kinetics/ui/formatting";
 import {
   parseWhatsAppCaseView,
@@ -241,6 +245,31 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
       setBusy(false);
     }
   };
+  /** Who answers the conversation, or its end: an operation (FND-12). */
+  const takeStep = (step: "take_over" | "return_to_agent" | "close") =>
+    requestOperation(
+      organisationId,
+      `whatsapp_case.${step}`,
+      { caseId: conversation.caseId },
+      crypto.randomUUID(),
+    );
+  const step = async (
+    name: "take_over" | "return_to_agent" | "close",
+  ): Promise<void> => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await takeStep(name);
+      setEditing(false);
+      setReply("");
+      await props.onChanged();
+    } catch (error) {
+      setProblem(problemText(error));
+    } finally {
+      await read();
+      setBusy(false);
+    }
+  };
   const casePath = whatsappCasePath(organisationId, conversation.caseId);
   const replyPath =
     proposalId === null ? null : whatsappReplyPath(organisationId, proposalId);
@@ -253,7 +282,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
     try {
       // The composer is one person action: it takes the Case, then sends.
       if (load.kind === "ready" && load.view.ownershipKind !== "human_owned")
-        await controlMutation(`${casePath}/take-over`, "POST", {});
+        await takeStep("take_over");
       const answer = await controlMutation(`${casePath}/human-reply`, "POST", {
         body,
         confirmed: true,
@@ -336,13 +365,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                               <Menu.Item
                                 className="action-menu-item"
                                 disabled={busy}
-                                onSelect={() =>
-                                  void run(
-                                    `${casePath}/return-to-agent`,
-                                    {},
-                                    false,
-                                  )
-                                }
+                                onSelect={() => void step("return_to_agent")}
                               >
                                 <span
                                   className="action-menu-icon"
@@ -359,9 +382,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                               <Menu.Item
                                 className="action-menu-item"
                                 disabled={busy}
-                                onSelect={() =>
-                                  void run(`${casePath}/take-over`, {}, false)
-                                }
+                                onSelect={() => void step("take_over")}
                               >
                                 <span
                                   className="action-menu-icon"
@@ -378,9 +399,7 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                             <Menu.Item
                               className="action-menu-item"
                               disabled={busy}
-                              onSelect={() =>
-                                void run(`${casePath}/close`, {}, false)
-                              }
+                              onSelect={() => void step("close")}
                             >
                               <span
                                 className="action-menu-icon"
@@ -706,6 +725,9 @@ function windowText(text: WhatsAppText, expiresAt: number): string {
 
 function problemText(error: unknown): string {
   const text = WHATSAPP_TEXT[portalLanguage()];
+  // An operation that refused says why, in the language of the page.
+  const refusal = operationRefusalWords(error);
+  if (refusal !== null) return refusal[portalLanguage()];
   if (error instanceof ControlApiError) {
     if (isCaseNotOwned(error.details)) return text.notOwned;
     return error.message;

@@ -231,6 +231,10 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "メールボックスやWhatsAppのエージェントを止める・復旧する",
   "Turn off the agent of a connected mailbox or WhatsApp number, let a paused mailbox agent work again, look for new mail now, and start a mailbox again after its connection broke, as a person does in the Inbox and on the Integrations page. A person confirms each step on a card. It turns no agent on, changes no limit and removes no connection. Only for a person who may do this on the page.":
     "人が「受信トレイ」や「連携」のページで行うように、接続済みのメールボックスまたはWhatsAppの番号のエージェントをオフにし、一時停止したメールボックスのエージェントを再開し、新着メールを今すぐ確認し、接続が切れたメールボックスを再開します。各操作は人がカードで確認します。エージェントをオンにすること、上限の変更、接続の削除は行いません。ページで同じ操作ができる人だけが対象です。",
+  "Pause mail rules and hand over WhatsApp conversations":
+    "メールのルールの一時停止とWhatsAppの会話の引き継ぎ",
+  "Pause and resume the rules that sort the mail of a mailbox, correct the result of a rule for one message, and take over, return to the agent or close a WhatsApp conversation, as a person does in the Inbox. A person confirms each step on a card. It writes no rule, sends no message and reads no mail. Only for a person who may do this on the page.":
+    "人が「受信トレイ」で行うように、メールボックスのメールを仕分けるルールを一時停止・再開し、1通のメールに対するルールの判定を訂正し、WhatsAppの会話を引き継ぐ・エージェントに戻す・終了します。各操作は人がカードで確認します。ルールの作成、メッセージの送信、メールの読み取りは行いません。ページで同じ操作ができる人だけが対象です。",
   "Propose governed commerce actions": "販売の変更を提案する",
   "Prepare a governed commerce action without executing its effect.":
     "承認が必要な販売の操作を準備します。その操作は実行しません。",

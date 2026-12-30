@@ -98,6 +98,16 @@ import {
   agentMailboxTurnOff,
   whatsappAccountTurnOff,
 } from "@kiji-kinetics/area-inbox/server/operations/channel-agents";
+import {
+  mailClassificationCorrect,
+  mailRulesPause,
+  mailRulesResume,
+} from "@kiji-kinetics/area-inbox/server/operations/mail-rules";
+import {
+  whatsappCaseClose,
+  whatsappCaseReturnToAgent,
+  whatsappCaseTakeOver,
+} from "@kiji-kinetics/area-inbox/server/operations/whatsapp-cases";
 import { deviceAlertSettingsSet } from "@kiji-kinetics/area-devices/server/operations/alert-settings";
 import {
   deviceCameraPolicySet,
@@ -290,6 +300,12 @@ export const AGENT_OPERATIONS = [
   agentMailboxCheck,
   agentMailboxReconnect,
   whatsappAccountTurnOff,
+  mailRulesPause,
+  mailRulesResume,
+  mailClassificationCorrect,
+  whatsappCaseTakeOver,
+  whatsappCaseReturnToAgent,
+  whatsappCaseClose,
   ledgerEntryPost,
   ledgerEntryReverse,
   ledgerEntryCorrect,

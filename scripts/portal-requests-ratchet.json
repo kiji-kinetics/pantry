@@ -12,7 +12,7 @@
     "areas/commerce/ui/features/governed-actions/chat-commerce-action-card.tsx": 4,
     "areas/inbox/ui/features/mail-inbox/agent-sheet.tsx": 2,
     "areas/inbox/ui/features/mail-inbox/relationship.tsx": 1,
-    "areas/inbox/ui/features/mail-inbox/whatsapp-conversation.tsx": 5,
+    "areas/inbox/ui/features/mail-inbox/whatsapp-conversation.tsx": 4,
     "areas/integrations/ui/features/integrations/claude-connection.tsx": 4,
     "areas/integrations/ui/features/integrations/slack-reasoning-effort.tsx": 2,
     "areas/integrations/ui/features/integrations/typesafe-connection.tsx": 2,

@@ -100,7 +100,16 @@ export async function handleMailOrganizationRoute(
       const command = parseMailOrganizationCommand(
         await readBoundedJsonRecord(request, 16_384),
       );
-      if (command === null) return controlError("mail_rules_invalid", 422);
+      // A pause, a resume and a correction are operations
+      // (`operations/mail-rules.ts`). This route keeps the publication, its
+      // preview and the request to sort chosen mail.
+      if (
+        command === null ||
+        command.kind === "pause" ||
+        command.kind === "resume" ||
+        command.kind === "correct"
+      )
+        return controlError("mail_rules_invalid", 422);
       result = await connector.value.manageMailOrganization({
         ...input,
         command,

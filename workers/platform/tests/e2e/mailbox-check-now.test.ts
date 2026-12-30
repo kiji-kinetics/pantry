@@ -8,7 +8,10 @@ import {
   installMemoryFixture,
   joinMember,
   type Member,
+  type MemoryFixture,
 } from "./memory-support";
+import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
+import { digestCanonical } from "@kiji-kinetics/authority/policy/information-flow/digest";
 import { network } from "./network";
 import {
   checkMailbox,
@@ -21,9 +24,12 @@ import {
   mailRuntime,
   readReplyTurns,
 } from "./gmail-mailbox-support";
-import { setIntegrationAccountLifecycle } from "@kiji-kinetics/connections/data/integration-account";
+import {
+  resolveActiveProviderAccountContext,
+  setIntegrationAccountLifecycle,
+} from "@kiji-kinetics/connections/data/integration-account";
 import { readAlarm } from "./case-execution-support";
-import { send } from "./device-fleet-support";
+import { controlBase, send } from "./device-fleet-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
 import {
   activityCounts,
@@ -43,6 +49,7 @@ const ADDRESS = "orders@example.test";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const COALESCE_MS = 30_000;
 const CONTROL = "inbox.channel_agent.control";
+const HANDLE = "inbox.conversation.handle";
 
 // The steps that stop or repair the agent of a mailbox are operations
 // (FND-12): the Inbox and Sous Chef ask for the same step. A check finds new
@@ -93,6 +100,11 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
       tool: "agent_mailbox_turn_off",
       args: { accountId: account },
       ask: [CONTROL],
+    },
+    PAUSERULES: {
+      tool: "mail_rules_pause",
+      args: { accountId: account, expectedRevision: null },
+      ask: [HANDLE],
     },
   });
 
@@ -427,6 +439,97 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
     status: 200,
     body: { outcome: { accountId: account, changed: false } },
   });
+  // 14. The rules that sort the mail of the mailbox (the operations
+  //     `mail_rules.pause` and `mail_rules.resume`). The owner publishes one
+  //     rule on the page, with the consent of that page. She then asks the
+  //     chat to pause the rules: the step waits on one card of hers, which
+  //     names the mailbox in a value and holds no word of a mail. The rules
+  //     run until her press.
+  const rulesPath = `${controlBase(organisationId)}/mail-inbox/${account}/organization`;
+  const rulesState = async (): Promise<unknown> =>
+    (await send(rulesPath, owner.session, "GET")).body;
+  await publishOneRule(organisationId, owner, account, rulesPath);
+  expect(await rulesState()).toMatchObject({
+    rules: { kind: "published", revision: 1 },
+  });
+  const pauseChat = await scriptedChat(fixture, owner, "PAUSERULES");
+  expect(toolValue(lastScriptedOutput(journey, "PAUSERULES"))).toMatchObject({
+    kind: "operation_staged",
+    operation: "mail_rules.pause",
+    waitsFor: "the person who asked",
+  });
+  const [rulesCard, ...otherRuleCards] = await waitingOperations(
+    fixture,
+    owner,
+  );
+  expect(otherRuleCards).toEqual([]);
+  expect(rulesCard).toMatchObject({
+    operation: "mail_rules.pause",
+    level: 2,
+    facts: [
+      {
+        label: { en: "Mailbox" },
+        before: null,
+        after: ADDRESS,
+        written: true,
+      },
+      {
+        label: { en: "The rules sort new mail" },
+        before: { en: "yes" },
+        after: { en: "no" },
+      },
+    ],
+  });
+  expect(JSON.stringify(rulesCard)).not.toContain(RULE_TEXT);
+  expect(await waitingOperations(fixture, admin)).toEqual([]);
+  expect(await rulesState()).toMatchObject({ rules: { kind: "published" } });
+  const pausedRules = await allowWaitingOperation(fixture, owner, pauseChat);
+  expect(pausedRules.status, JSON.stringify(pausedRules.body)).toBe(200);
+  expect(pausedRules.body).toMatchObject({
+    outcome: {
+      accountId: account,
+      state: "paused",
+      revision: 2,
+      changed: true,
+    },
+  });
+  expect(await rulesState()).toMatchObject({
+    rules: { kind: "paused", revision: 2 },
+  });
+  // A person without the right changes nothing, and learns nothing of the
+  // rules: an operator and a viewer get the answer of a step that they may
+  // not take.
+  const rulesInput = { accountId: account, expectedRevision: null };
+  const refusedRules = {
+    operator: await operate(fixture, staff, "mail_rules.resume", rulesInput),
+    viewer: await operate(fixture, viewer, "mail_rules.resume", rulesInput),
+  };
+  expect(refusedRules.operator.status).toBe(404);
+  expect(refusedRules.viewer.status).toBe(404);
+  expect(JSON.stringify(refusedRules)).not.toContain(RULE_TEXT);
+  expect(await rulesState()).toMatchObject({ rules: { kind: "paused" } });
+  // A press of the Inbox with the rules of before is stale, and changes
+  // nothing. The owner then resumes the rules that she published.
+  expect(
+    await operate(fixture, owner, "mail_rules.resume", {
+      accountId: account,
+      expectedRevision: 1,
+    }),
+  ).toMatchObject({ status: 409, body: { error: "mail_rules_changed" } });
+  const resumedRules = await operate(fixture, owner, "mail_rules.resume", {
+    accountId: account,
+    expectedRevision: 2,
+  });
+  expect(resumedRules).toMatchObject({
+    status: 200,
+    body: { outcome: { state: "published", revision: 3, changed: true } },
+  });
+  expect(await rulesState()).toMatchObject({
+    rules: { kind: "published", revision: 3, rules: [{ ruleId: RULE_ID }] },
+  });
+  expect(
+    await operate(fixture, owner, "mail_rules.resume", rulesInput),
+  ).toMatchObject({ status: 200, body: { outcome: { changed: false } } });
   const activity = {
     page: await activityCounts(fixture, "page"),
     agent: await activityCounts(fixture, "agent"),
@@ -460,10 +563,87 @@ async function mailboxCheckJourney({ task }: TestContext): Promise<void> {
       reconnected: record(reconnected.body),
       stopCard: stopCard?.facts,
       stopped: record(off.body),
+      rulesCard: rulesCard?.facts,
+      rulesPaused: record(pausedRules.body),
+      rulesRefused: {
+        operator: refusedRules.operator.status,
+        viewer: refusedRules.viewer.status,
+      },
+      rulesResumed: record(resumedRules.body),
       afterOff: afterOff.body,
       activity,
     },
   });
+}
+
+const RULE_ID = "rule_first";
+const RULE_TEXT = "A supplier reports a late delivery";
+
+/**
+ * The owner publishes one rule for the mailbox, as on the page: the shop has
+ * a classifier, the mailbox has a review for it, and the page sends the rule
+ * with its consent. The fake classifier only answers.
+ */
+async function publishOneRule(
+  organisationId: MemoryFixture["organisationId"],
+  owner: Member,
+  account: IntegrationAccountId,
+  rulesPath: string,
+): Promise<void> {
+  network.use(
+    http.post("https://api.typesafe.ai/v1/systemone", () =>
+      HttpResponse.json({
+        model: "jev-1.13.0",
+        answers: { in_transit: { type: "noul", noul: 1 } },
+        usage: { input_tokens: 10, output_tokens: 0 },
+      }),
+    ),
+  );
+  const connected = await send(
+    `${controlBase(organisationId)}/integrations/typesafe`,
+    owner.session,
+    "POST",
+    {
+      operation: "connect",
+      expectedRevision: 0,
+      provider: "typesafe",
+      apiKey: "typesafe-mail-e2e-key-000000",
+    },
+  );
+  expect(connected.status, JSON.stringify(connected.body)).toBe(200);
+  const scope = await requireOrganisationExecutionScope(env, organisationId);
+  const context = await resolveActiveProviderAccountContext({
+    db: scope.database,
+    organisationId,
+    integrationAccountId: account,
+  });
+  if (!context.ok) throw new Error(context.error.code);
+  const sourcePin = await digestCanonical({
+    providerConnectionId: context.value.connection.providerConnectionId,
+    authority: context.value.connection.authority,
+    updatedAt: context.value.connection.updatedAt,
+  });
+  await scope.database
+    .prepare(
+      `INSERT INTO mail_classification_eligibility
+    (organisation_id,integration_account_id,source_pin,connection_revision,model,purpose,evidence_reference,evidence_owner,disclosed_recipient,reviewed_at,review_expires_at,revoked_at)
+    VALUES (?, ?, ?, 1, 'jev-1.13.0', 'mail_classification', 'fixture-review', 'fixture-owner', 'typesafe', ?, ?, NULL)`,
+    )
+    .bind(
+      organisationId,
+      account,
+      sourcePin,
+      Date.now(),
+      Date.now() + 3_600_000,
+    )
+    .run();
+  const published = await send(rulesPath, owner.session, "POST", {
+    kind: "publish",
+    expectedRevision: 0,
+    rules: [{ kind: "prioritize", ruleId: RULE_ID, instruction: RULE_TEXT }],
+    consent: true,
+  });
+  expect(published.status, JSON.stringify(published.body)).toBe(200);
 }
 
 /**
