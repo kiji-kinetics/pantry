@@ -7,10 +7,7 @@ import {
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
-import {
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
@@ -91,20 +88,24 @@ export async function readSoldOutItems(
   return items;
 }
 
-/** Marks an item as sold out until midnight, or puts it back on sale. */
+/**
+ * Marks an item as sold out until midnight, or puts it back on sale, through
+ * the operation `sold_out.mark` (FND-12). The shop's own time zone ends the
+ * mark; the zone of this device counts only for a shop with no hours yet.
+ */
 export function writeSoldOut(
   organisationId: string,
   item: SoldOutItem,
   idempotencyKey: string,
 ): Promise<unknown> {
-  return controlMutation(
-    `${soldOutPath(organisationId)}/${encodeURIComponent(item.variantId)}`,
-    "POST",
+  return requestOperation(
+    organisationId,
+    "sold_out.mark",
     {
+      variantId: item.variantId,
       soldOut: item.soldOutUntil === null,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      deviceTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+    idempotencyKey,
   );
 }

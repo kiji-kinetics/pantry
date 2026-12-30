@@ -174,6 +174,12 @@ stock, purchases to order, device faults and failed connections.
 | `costs_sheet.edit_undo`             | `commerce.supply_cost.save`       | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
 | `email_draft.edit`                  | `marketing.email_draft.edit`      | Operator    |     1 | `email_draft.edit_undo`             | `value` | The agent (INB-01)                  |
 | `email_draft.edit_undo`             | `marketing.email_draft.edit`      | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
+| `sold_out.mark`                     | `commerce.sold_out.mark`          | Operator    |     1 | Itself, with the other state        | `value` | Order queue (CAFE-01)               |
+| `sell_out_ask.record`               | `commerce.sold_out.mark`          | Operator    |     1 | `sell_out_ask.withdraw`             | `value` | Register: Customer asked (KIT-05)   |
+| `sell_out_ask.withdraw`             | `commerce.sold_out.mark`          | Operator    |     1 | `sell_out_ask.record`               | `value` | Register: Undo (KIT-05)             |
+| `order_ahead.set`                   | `commerce.order_ahead.manage`     | Admin       |     2 | Itself, with the settings before    | `value` | Menu items sheet (CAFE-01)          |
+| `order_ahead.pause`                 | `commerce.order_ahead.manage`     | Operator    |     1 | Itself, with the other state        | `value` | Menu items sheet (CAFE-01)          |
+| `roster.people_set`                 | `cafe.roster.save`                | Operator    |     2 | Final                               | `key`   | Hours & roster (CAFE-01)            |
 | `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 
@@ -183,6 +189,14 @@ The step of an order has no undo: the buyer sees it on the pickup board, and the
 takes no step back. So it is level 2, and not level 1 as Plan 200 first said. A press on
 the order queue page is the decision, also through a short voice command of the page
 (VOX-01); the agent gets a card.
+
+A step of the day whose other state takes it back is level 1: a sold-out mark, an ask
+after a sell-out and the pause of order ahead. The id of an ask comes from the caller,
+so a second run with that id adds no ask. The settings of order ahead are level 2,
+because buyers choose their times from them. The people of the roster are level 2,
+because an archive removes the later shifts of the person. A new person of the agent
+has an id that the server makes from the key of the call, so this operation repeats by
+its key.
 
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
 that an operation made, and the `edit_undo` operation of the draft takes one change back
@@ -594,8 +608,10 @@ change through a transport prop or through the inventory access helper.
   spoken. The person reads it in the Portal.
 - **Voice.** A phrase is English only, and its routes need the role admin. An operator, or
   a person whose device listens for Japanese, answers with a press.
-- **An old page.** A Hours & roster page that was open before the release gets
-  `staff_roster_invalid` when it saves shifts. A reload corrects it.
+- **An old page.** A page that was open before the release of an operation sends its
+  change to the route that the operation replaced, and gets `method_not_allowed`: the
+  Hours & roster page, the order queue page, the Register and the Menu items sheet. A
+  reload corrects it.
 
 ### Boundaries
 

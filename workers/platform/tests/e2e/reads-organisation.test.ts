@@ -71,7 +71,7 @@ it(
       person: { personId: mika.personId, name: "mika", role: "operator" },
       capability: {
         capabilityId: SHIFT,
-        name: "Change a shift",
+        name: "Change the roster",
         mode: "enabled",
       },
       answer: "denied",

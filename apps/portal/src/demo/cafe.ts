@@ -13,6 +13,7 @@ import {
   isRead,
   NOT_SAVED,
   ok,
+  operationInput,
   refused,
   type DemoAnswer,
   type DemoArea,
@@ -355,7 +356,7 @@ function sales(request: DemoRequest): DemoAnswer | null {
 }
 
 function soldOut(request: DemoRequest): DemoAnswer | null {
-  const { path, shop, body } = request;
+  const { path, shop } = request;
   if (path === "/commerce/sold-out" && isRead(request)) {
     const items: readonly SoldOutItem[] = ITEMS.map((item) => ({
       variantId: item.variantId,
@@ -366,34 +367,32 @@ function soldOut(request: DemoRequest): DemoAnswer | null {
     }));
     return ok({ items });
   }
-  const variant = /^\/commerce\/sold-out\/([^/]+)$/u.exec(path)?.[1];
-  if (variant === undefined || !isRecord(body)) return null;
-  if (body.soldOut === true)
-    shop.soldOut.set(
-      decodeURIComponent(variant),
-      startOfLocalDay(Date.now()) + DAY,
-    );
-  else shop.soldOut.delete(decodeURIComponent(variant));
-  return ok({});
+  // The operation `sold_out.mark`, as the order queue page asks for it.
+  const input = operationInput(request, "sold_out.mark");
+  if (input === null || typeof input.variantId !== "string") return null;
+  const { variantId } = input;
+  const soldOut = input.soldOut === true;
+  if (soldOut) shop.soldOut.set(variantId, startOfLocalDay(Date.now()) + DAY);
+  else shop.soldOut.delete(variantId);
+  return ok({ outcome: { variantId, soldOut, changed: true } });
 }
 
 export const cafeArea: DemoArea = (request) => {
-  const { path, shop, body } = request;
+  const { path, shop } = request;
   if (path === "/commerce/counter-register" && isRead(request))
     return ok({ register: register(shop) });
   if (path === "/commerce/order-queue" && isRead(request))
     return ok({ entries: queue(shop) });
-  const moved = /^\/commerce\/order-queue\/([^/]+)\/advance$/u.exec(path)?.[1];
-  if (moved !== undefined) {
-    const order = shop.order(decodeURIComponent(moved));
-    if (
-      order === undefined ||
-      !isRecord(body) ||
-      !isOrderQueueAction(body.action)
-    )
-      return refused("order_queue_entry_closed", TEXT.moved);
-    shop.advance(order, body.action);
-    return ok({});
+  // The operation `order_queue.advance`, as the order queue page asks for it.
+  const moved = operationInput(request, "order_queue.advance");
+  if (moved !== null) {
+    const { fulfillmentId, action } = moved;
+    const order =
+      typeof fulfillmentId === "string" ? shop.order(fulfillmentId) : undefined;
+    if (order === undefined || !isOrderQueueAction(action))
+      return refused("order_queue_changed", TEXT.moved);
+    shop.advance(order, action);
+    return ok({ outcome: { fulfillmentId, action, moved: true } });
   }
   return sales(request) ?? soldOut(request);
 };

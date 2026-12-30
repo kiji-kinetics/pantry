@@ -416,6 +416,8 @@ it(
     expect(lines).toEqual({
       page: [
         { operation: "discount.create", status: "done", n: 3 },
+        // The baker of the setup.
+        { operation: "roster.people_set", status: "done", n: 1 },
         { operation: "roster.shifts_set", status: "done", n: 1 },
         { operation: "shop_hours.change", status: "done", n: 2 },
       ],

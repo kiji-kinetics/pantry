@@ -263,8 +263,8 @@ export function tradeRequests({
       ),
       change(
         "Pause order-ahead for the rest of today.",
-        "order_ahead_set",
-        field("pause", "today"),
+        "order_ahead_pause",
+        field("paused", true),
       ),
       change(
         "事前注文を3日先まで受け付けるようにしてください。",

@@ -13,6 +13,7 @@ import {
 } from "@kiji-kinetics/contract-schema/time-zone";
 import {
   runAtMerchantRevision,
+  type CommerceGaveNoAnswer,
   type OrderQueueContext,
 } from "./order-queue-commands";
 
@@ -25,17 +26,20 @@ export type SellOutAskRequest =
     }>
   | Readonly<{ kind: "withdrawn"; askId: string }>;
 
-export type SellOutAskResult =
+type SellOutAskResult =
   | Readonly<{ ok: true }>
   | Readonly<{
       ok: false;
       code:
-        | "commerce_unavailable"
         | "sell_out_ask_on_sale"
+        /** The shop has an ask with this id already. */
+        | "sell_out_ask_exists"
+        /** The shop has no ask with this id: nothing to take back. */
         | "sell_out_ask_unknown"
         | "sell_out_ask_refused"
         | "sell_out_ask_busy";
-    }>;
+    }>
+  | CommerceGaveNoAnswer;
 
 /** An ask id: the Register makes one for each tap, so that a repeat counts once. */
 export const SELL_OUT_ASK_ID = /^ask_[A-Za-z0-9_-]{8,64}$/u;
@@ -62,7 +66,7 @@ export async function recordSellOutAsk(
 ): Promise<SellOutAskResult> {
   const locationId = await cafeMenuLocation(context);
   if (locationId === "unavailable")
-    return { ok: false, code: "commerce_unavailable" };
+    return { ok: false, code: "commerce_unavailable", nothingChanged: true };
   if (locationId === null && request.kind === "asked")
     return { ok: false, code: "sell_out_ask_refused" };
   const recorded = await runAtMerchantRevision(
@@ -87,7 +91,11 @@ export async function recordSellOutAsk(
     case "applied":
       return { ok: true };
     case "unavailable":
-      return { ok: false, code: "commerce_unavailable" };
+      return {
+        ok: false,
+        code: "commerce_unavailable",
+        nothingChanged: !recorded.sent,
+      };
     case "busy":
       return { ok: false, code: "sell_out_ask_busy" };
     case "rejected":
@@ -96,6 +104,11 @@ export async function recordSellOutAsk(
         recorded.error.field === "ask.onSale"
       )
         return { ok: false, code: "sell_out_ask_on_sale" };
+      if (
+        recorded.error.code === "resource_already_exists" &&
+        request.kind === "asked"
+      )
+        return { ok: false, code: "sell_out_ask_exists" };
       return recorded.error.code === "resource_not_found" &&
         request.kind === "withdrawn"
         ? { ok: false, code: "sell_out_ask_unknown" }

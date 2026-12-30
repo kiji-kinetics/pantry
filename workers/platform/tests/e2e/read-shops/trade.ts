@@ -123,11 +123,9 @@ export async function openTradeShop(fixture: MemoryFixture) {
   await reconcileFeed();
   const hotcake = variantOf(await shop.stock(), "Hotcake financier");
   for (const askId of ["ask_counter_first", "ask_counter_second"])
-    await change(
-      `/commerce/sold-out/${encodeURIComponent(hotcake)}/asks`,
-      "POST",
-      { askId, timeZone: SHOP_TIME_ZONE },
-    );
+    await change("/operations/sell_out_ask.record", "POST", {
+      input: { variantId: hotcake, askId },
+    });
   // A sale at the counter for cash.
   await sellForCash(staff.session, organisationId, LOCATION, [
     "menu_entry_patisserie_financier_matcha",
@@ -206,7 +204,9 @@ export async function openTradeShop(fixture: MemoryFixture) {
     after: { name, role, archived: false },
   });
   const [mei, sota] = [person("Mei", "Counter"), person("Sota", "Baker")];
-  await change("/roster", "PUT", { people: [mei, sota] });
+  await change("/operations/roster.people_set", "POST", {
+    input: { people: [mei, sota] },
+  });
   const shift = (
     { personId }: Readonly<{ personId: string }>,
     from: number,

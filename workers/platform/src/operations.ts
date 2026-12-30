@@ -7,9 +7,21 @@ import {
   menuDraftEdit,
   menuDraftEditUndo,
 } from "@kiji-kinetics/area-cafe/server/operations/menu-draft";
+import {
+  orderAheadPause,
+  orderAheadSet,
+} from "@kiji-kinetics/area-cafe/server/operations/order-ahead";
 import { orderQueueAdvance } from "@kiji-kinetics/area-cafe/server/operations/order-queue";
-import { rosterShiftsSet } from "@kiji-kinetics/area-cafe/server/operations/roster";
+import {
+  rosterPeopleSet,
+  rosterShiftsSet,
+} from "@kiji-kinetics/area-cafe/server/operations/roster";
 import { shopHoursChange } from "@kiji-kinetics/area-cafe/server/operations/shop-hours";
+import {
+  sellOutAskRecord,
+  sellOutAskWithdraw,
+  soldOutMark,
+} from "@kiji-kinetics/area-cafe/server/operations/sold-out";
 import {
   discountCreate,
   discountTurnOff,
@@ -89,6 +101,12 @@ export const AGENT_OPERATIONS = [
   menuDraftEditUndo,
   menuBoardEdit,
   menuBoardEditUndo,
+  soldOutMark,
+  sellOutAskRecord,
+  sellOutAskWithdraw,
+  orderAheadSet,
+  orderAheadPause,
+  rosterPeopleSet,
   emailDraftEdit,
   emailDraftEditUndo,
 ] as const satisfies readonly Operation<Env>[];

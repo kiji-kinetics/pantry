@@ -1,6 +1,5 @@
 import {
   parseShopHoursView,
-  parseStaffRosterSaved,
   parseStaffRosterView,
   type ShopHoursSave,
   type ShopHoursView,
@@ -9,10 +8,7 @@ import {
   type StaffRosterView,
 } from "@kiji-kinetics/control-api";
 
-import {
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
@@ -71,7 +67,7 @@ export async function readRoster(
 
 /**
  * Saves the people first, because a shift can name a new person, and then
- * all the shifts in one operation.
+ * all the shifts: one operation for each (FND-12).
  */
 export async function writeRoster(
   organisationId: string,
@@ -80,17 +76,13 @@ export async function writeRoster(
 ): Promise<StaffRosterSaved> {
   let changed = false;
   if (save.people.length > 0) {
-    const saved = parseStaffRosterSaved(
-      await controlMutation(
-        controlPath(organisationId, "roster"),
-        "PUT",
-        { people: save.people },
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
+    const outcome = await requestOperation(
+      organisationId,
+      "roster.people_set",
+      { people: save.people },
+      idempotencyKey,
     );
-    if (saved === null) throw new Error("The roster answer is not valid.");
-    changed = saved.changed;
+    changed = outcome.changed === true;
   }
   if (save.shifts.length > 0) {
     const outcome = await requestOperation(

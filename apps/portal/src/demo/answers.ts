@@ -1,3 +1,4 @@
+import { isRecord } from "@kiji-kinetics/std";
 import { localText } from "./language";
 import type { DemoShop } from "./shop";
 
@@ -41,6 +42,21 @@ export const NOT_SAVED = refused(
 
 export function isRead(request: DemoRequest): boolean {
   return request.method === "GET";
+}
+
+/**
+ * The input of one operation of a page (FND-12), or null for another request.
+ * The answer of an area to it is `ok({ outcome })`.
+ */
+export function operationInput(
+  { path, body }: DemoRequest,
+  operation: string,
+): Readonly<Record<string, unknown>> | null {
+  return path === `/operations/${operation}` &&
+    isRecord(body) &&
+    isRecord(body.input)
+    ? body.input
+    : null;
 }
 
 /** The window of a period read, in milliseconds. */

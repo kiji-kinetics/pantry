@@ -69,21 +69,29 @@ type OrderQueueAdvanceResult =
 type SoldOutMark =
   Readonly<{ kind: "today"; timeZone: string }> | Readonly<{ kind: "cleared" }>;
 
-export type SoldOutMarkResult =
+type SoldOutMarkResult =
   | Readonly<{ ok: true }>
-  | Readonly<{
-      ok: false;
-      code:
-        | "commerce_unavailable"
-        | "sold_out_item_not_on_menu"
-        | "sold_out_refused"
-        | "sold_out_busy";
-    }>;
+  | Readonly<{ ok: false; code: "sold_out_refused" | "sold_out_busy" }>
+  | CommerceGaveNoAnswer;
+
+/**
+ * Commerce did not answer. `nothingChanged` is false when the command went
+ * out: nobody then knows if it changed the shop.
+ */
+export type CommerceGaveNoAnswer = Readonly<{
+  ok: false;
+  code: "commerce_unavailable";
+  nothingChanged: boolean;
+}>;
 
 /** The items of the café's published menu, with their marks at its location. */
-type CafeSoldOutMenu = Readonly<{
+export type CafeSoldOutMenu = Readonly<{
   locationId: string;
   merchantRevision: number;
+  /**
+   * The time zone of the menu's serving hours. Null: the menu has no hours.
+   */
+  timeZone: string | null;
   items: readonly SoldOutItem[];
 }>;
 
@@ -317,27 +325,23 @@ function nextStep(
  */
 export async function setSoldOutMark(
   context: OrderQueueContext,
-  variantId: string,
+  /** An item of the café menu at the menu's location (`readCafeSoldOutMenu`). */
+  item: Readonly<{ locationId: string; variantId: string }>,
   mark: SoldOutMark,
   idempotencyKey: string,
 ): Promise<SoldOutMarkResult> {
-  const menu = await readCafeSoldOutMenu(context);
-  if (menu === null) return { ok: false, code: "commerce_unavailable" };
-  if (!menu.items.some((item) => item.variantId === variantId))
-    return { ok: false, code: "sold_out_item_not_on_menu" };
   const marked = await runAtMerchantRevision(context, idempotencyKey, (base) =>
-    context.client.markSoldOut({
-      ...base,
-      locationId: menu.locationId,
-      variantId,
-      mark,
-    }),
+    context.client.markSoldOut({ ...base, ...item, mark }),
   );
   switch (marked.kind) {
     case "applied":
       return { ok: true };
     case "unavailable":
-      return { ok: false, code: "commerce_unavailable" };
+      return {
+        ok: false,
+        code: "commerce_unavailable",
+        nothingChanged: !marked.sent,
+      };
     case "rejected":
       return { ok: false, code: "sold_out_refused" };
     case "busy":
@@ -348,7 +352,8 @@ export async function setSoldOutMark(
 type MerchantRevisionRun =
   | Readonly<{ kind: "applied" }>
   | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }>
-  | Readonly<{ kind: "unavailable" }>
+  /** `sent`: the command went out, and its answer did not come. */
+  | Readonly<{ kind: "unavailable"; sent: boolean }>
   | Readonly<{ kind: "busy" }>;
 
 /**
@@ -369,13 +374,13 @@ export async function runAtMerchantRevision(
 ): Promise<MerchantRevisionRun> {
   for (let attempt = 0; attempt < MARK_ATTEMPT_LIMIT; attempt += 1) {
     const marks = await context.client.readSoldOutMarks(context.merchantId);
-    if (!marks.ok) return { kind: "unavailable" };
+    if (!marks.ok) return { kind: "unavailable", sent: false };
     const result = await run({
       merchantId: context.merchantId,
       expectedMerchantRevision: marks.value.merchantRevision,
       idempotencyKey: `${idempotencyKey}_${attempt}`,
     });
-    if (!result.ok) return { kind: "unavailable" };
+    if (!result.ok) return { kind: "unavailable", sent: true };
     if (result.value.outcome !== "rejected") return { kind: "applied" };
     if (result.value.error.code !== "stale_merchant_revision")
       return { kind: "rejected", error: result.value.error };
@@ -411,8 +416,10 @@ export async function readCafeSoldOutMenu(
     (candidate) => candidate.menuId === CAFE_MENU_ID,
   );
   if (menu?.scope.kind !== "location")
-    return { locationId: "", merchantRevision, items: [] };
+    return { locationId: "", merchantRevision, timeZone: null, items: [] };
   const { locationId } = menu.scope;
+  const timeZone =
+    menu.validity.kind === "schedule" ? menu.validity.timeZone : null;
   const { consumptionPlans, usable } = stock.value;
   const { resources } = stock.value.commerce;
   const { offers, variants, products } = resources;
@@ -437,7 +444,7 @@ export async function readCafeSoldOutMenu(
         : { image: photos.get(variant.id) ?? null }),
     });
   }
-  return { locationId, merchantRevision, items: [...items.values()] };
+  return { locationId, merchantRevision, timeZone, items: [...items.values()] };
 }
 
 function markUntil(
@@ -480,8 +487,3 @@ export type CounterSaleToolRead = Readonly<{
 }>;
 
 export type SoldOutToolRead = Readonly<{ items: readonly SoldOutItem[] }>;
-
-export type SoldOutMarkRequest = Readonly<{
-  variantId: string;
-  mark: SoldOutMark;
-}>;

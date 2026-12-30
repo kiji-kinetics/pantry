@@ -23,7 +23,7 @@ type OrderAheadContext = Readonly<{
 }>;
 
 /** The settings as the Menu items sheet shows them. */
-export type OrderAheadSettings = Readonly<{
+type OrderAheadSettings = Readonly<{
   /** 0: the shop never set a policy. */
   revision: number;
   policy: CommercePickupAheadPolicyV1;
@@ -60,59 +60,14 @@ export type OrderAheadPatch = Readonly<{
   pause?: "today" | "none";
 }>;
 
-/**
- * The change that a request names, with the revision that its page showed.
- * The shape only: Commerce refuses values that make no sense. Null: the
- * request names no part, or a part has the wrong type.
- */
-export function parseOrderAheadChange(
-  body: Readonly<Record<string, unknown>>,
-): Readonly<{ patch: OrderAheadPatch; expectedRevision?: number }> | null {
-  const { state, daysAhead, slotMinutes, slotCapacity, cutoff, pause } = body;
-  const { expectedRevision } = body;
-  if (
-    (state !== undefined && state !== "on" && state !== "off") ||
-    (daysAhead !== undefined && !Number.isSafeInteger(daysAhead)) ||
-    (slotMinutes !== undefined && !Number.isSafeInteger(slotMinutes)) ||
-    (slotCapacity !== undefined &&
-      slotCapacity !== null &&
-      !Number.isSafeInteger(slotCapacity)) ||
-    (cutoff !== undefined && cutoff !== null && typeof cutoff !== "string") ||
-    (pause !== undefined && pause !== "today" && pause !== "none") ||
-    (expectedRevision !== undefined && !Number.isSafeInteger(expectedRevision))
-  )
-    return null;
-  const patch: OrderAheadPatch = {
-    ...(state === undefined ? {} : { state }),
-    ...(typeof daysAhead === "number" ? { daysAhead } : {}),
-    ...(typeof slotMinutes === "number" ? { slotMinutes } : {}),
-    ...(slotCapacity === null || typeof slotCapacity === "number"
-      ? { slotCapacity }
-      : {}),
-    ...(cutoff === null || typeof cutoff === "string" ? { cutoff } : {}),
-    ...(pause === undefined ? {} : { pause }),
-  };
-  if (Object.keys(patch).length === 0) return null;
-  return {
-    patch,
-    ...(typeof expectedRevision === "number" ? { expectedRevision } : {}),
-  };
-}
-
-/**
- * The role that a change needs. A pause is a step of the day, as "sold out
- * today" is, so staff can do it. A change of the policy is a setting.
- */
-export function orderAheadChangeRole(
-  patch: OrderAheadPatch,
-): "operator" | "admin" {
-  return Object.keys(patch).every((key) => key === "pause")
-    ? "operator"
-    : "admin";
-}
-
 export type OrderAheadChangeResult =
-  | Readonly<{ ok: true; settings: OrderAheadSettings }>
+  | Readonly<{
+      ok: true;
+      settings: OrderAheadSettings;
+      /** The policy before the change. It is the same policy when nothing changed. */
+      before: CommercePickupAheadPolicyV1;
+      changed: boolean;
+    }>
   | Readonly<{
       ok: false;
       code:
@@ -236,9 +191,15 @@ export async function changeOrderAhead(
       policy,
       timeZone: current.timeZone,
     });
+    const before = current.policy;
     // A change that changes nothing writes nothing.
-    if (samePolicy(policy, current.policy))
-      return { ok: true, settings: settings(current.revision) };
+    if (samePolicy(policy, before))
+      return {
+        ok: true,
+        settings: settings(current.revision),
+        before,
+        changed: false,
+      };
     const result = await context.client.setStorefrontPickupAhead(
       context.merchantId,
       CAFE_STOREFRONT_ID,
@@ -256,6 +217,8 @@ export async function changeOrderAhead(
       return {
         ok: true,
         settings: settings(result.value.pickupAhead.revision),
+        before,
+        changed: true,
       };
     if (expectedRevision !== undefined)
       return { ok: false, code: "order_ahead_changed" };

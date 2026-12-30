@@ -157,12 +157,43 @@ type StaffRosterSaved = Readonly<{
   replaced: readonly DayShifts[];
 }>;
 
-/** Saves the changes of the staff list, all or none. */
-export async function saveStaffPeople(
+/**
+ * One change of the staff list. `before` is the record that the writer read;
+ * null takes the stored record, for a new person and for a writer that read
+ * no page.
+ */
+export type StaffPersonSet = Readonly<{
+  personId: string;
+  before: StaffDetails | null;
+  after: StaffDetails;
+}>;
+
+/**
+ * Saves the changes of the staff list, all or none. The operation
+ * `roster.people_set` runs it for the page and for the agent.
+ */
+export async function setStaffPeople(
   db: OrganisationDatabase,
-  input: SaveInput & Readonly<{ save: unknown }>,
+  input: SaveInput & Readonly<{ people: readonly StaffPersonSet[] }>,
 ): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
-  return saveRoster(db, input, parseStaffPeopleSave(input.save));
+  const { people, ...save } = input;
+  const stored = people.some((change) => change.before === null)
+    ? await readStaffPeople(db, input.organisationId)
+    : new Map<string, StaffPerson>();
+  return saveRoster(
+    db,
+    save,
+    parseStaffPeopleSave({
+      people: people.map(({ personId, before, after }) => {
+        const person = stored.get(personId);
+        return {
+          personId,
+          before: before ?? (person === undefined ? null : detailsOf(person)),
+          after,
+        };
+      }),
+    }),
+  );
 }
 
 /**
@@ -239,7 +270,7 @@ export async function readStaffDays(
 ): Promise<readonly Readonly<{ name: string | null; shifts: DayShifts }>[]> {
   const dates = days.map((day) => day.date).sort();
   const [people, stored] = await Promise.all([
-    readPeople(db, organisationId),
+    readStaffPeople(db, organisationId),
     readShifts(db, organisationId, dates[0] ?? "", dates.at(-1) ?? ""),
   ]);
   return days.map(({ personId, date }) => ({
@@ -252,7 +283,8 @@ export async function readStaffDays(
   }));
 }
 
-async function readPeople(
+/** Each person of the staff list by id, also the archived ones. */
+export async function readStaffPeople(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
 ): Promise<Map<string, StaffPerson>> {
@@ -274,7 +306,7 @@ async function applyRosterSave(
   save: StaffRosterSave,
 ): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
   const { organisationId, userId, now } = input;
-  const people = await readPeople(db, organisationId);
+  const people = await readStaffPeople(db, organisationId);
   const activeBefore = activeCount(people);
   const statements: D1PreparedStatement[] = [];
   // The people of one save keep the order of the save: the read lists the

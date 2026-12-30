@@ -3,7 +3,8 @@
 // payments as the Payments page shows them. A real shop and a real paid order
 // on the production Worker and Commerce; only the model answers from a
 // script. An order moves through the queue, one step for each card that the
-// person allows (FND-12). An item goes sold out and checkout refuses it, a
+// person allows (FND-12). An item goes sold out with no card, on the clock
+// of the shop, and checkout refuses it, a
 // declined card and two paid orders show in the payments read, and refused
 // requests change nothing.
 import { http, type HttpResponseResolver } from "msw";
@@ -17,6 +18,7 @@ import {
   parsePaymentsDay,
   parseSalesTimeline,
   parseSoldOutItems,
+  shopLocalTime,
   type OrderQueueEntry,
   type SoldOutItem,
 } from "@kiji-kinetics/control-api";
@@ -46,6 +48,7 @@ import {
   activityCounts,
   agentKnowsTheEnd,
   decideOperation,
+  saveShopWeek,
   waitingOperations,
 } from "./operation-support";
 import { network } from "./network";
@@ -99,12 +102,12 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
   const advance = (action: string): (() => Record<string, unknown>) => {
     return () => ({ fulfillmentId: journey.fulfillmentId, action });
   };
+  // The agent gives the item and the state. Pantry knows the shop's clock.
   const mark = (
     variantId: () => string,
     soldOut: boolean,
-    timeZone: string | null,
   ): (() => Record<string, unknown>) => {
-    return () => ({ variantId: variantId(), soldOut, timeZone });
+    return () => ({ variantId: variantId(), soldOut, deviceTimeZone: null });
   };
   const item = (): string => journey.variantId;
   return {
@@ -122,20 +125,21 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     PASSORDER: { tool: "order_queue_advance", args: advance("hand_over") },
     PASSAGAIN: { tool: "order_queue_advance", args: advance("hand_over") },
     READSOLDOUT: { tool: "sold_out_read", args: () => ({}) },
-    MARKSOLDOUT: {
+    NOHOURS: {
       tool: "sold_out_mark",
-      args: mark(item, true, TIME_ZONE),
+      args: mark(item, true),
       ask: {
         capabilityIds: ["commerce.sold_out.mark"],
-        entityTypeReads: ["product"],
+        entityTypeReads: [],
       },
     },
-    NOZONE: { tool: "sold_out_mark", args: mark(item, true, null) },
+    MARKSOLDOUT: { tool: "sold_out_mark", args: mark(item, true) },
+    MARKAGAIN: { tool: "sold_out_mark", args: mark(item, true) },
     OFFMENU: {
       tool: "sold_out_mark",
-      args: mark(() => "variant_nothing", true, TIME_ZONE),
+      args: mark(() => "variant_nothing", true),
     },
-    CLEARSOLDOUT: { tool: "sold_out_mark", args: mark(item, false, null) },
+    CLEARSOLDOUT: { tool: "sold_out_mark", args: mark(item, false) },
     READPAYMENTS: {
       tool: "payments_read",
       args: () => ({
@@ -352,18 +356,55 @@ it(
     expect(lastOutput("READSOLDOUT")).toContain(milkTea.variantId);
     journey.variantId = milkTea.variantId;
 
-    // 7. The agent asks for the mark. The page shows it, checkout refuses the
-    //    item, and the stock count does not move.
+    // 7. The agent asks for the mark, and the owner allows it. The shop has
+    //    no opening hours yet, so the mark has no midnight to end at: the
+    //    agent hears where the person sets them, and nothing changes.
     const stockBefore = await required(
       providerClient().readStockSnapshot(MERCHANT_ID),
     );
-    await chatThrough(fixture, author, "MARKSOLDOUT", {
+    await chatThrough(fixture, author, "NOHOURS", {
       action: "Mark menu items sold out today",
     });
+    expect(lastOutput("NOHOURS")).toContain("Hours & roster");
+    expect(
+      (await menu()).find((item) => item.variantId === milkTea.variantId)
+        ?.soldOutUntil,
+    ).toBeNull();
+
+    //    The owner sets the hours. The agent then gives the item alone, and
+    //    Pantry ends the mark at the shop's next midnight. Nobody decides the
+    //    mark: the answer names the step that takes it back. The page shows
+    //    it, checkout refuses the item, and the stock count does not move.
+    //    The shop is open all day, so that a buyer can order at any hour.
+    await saveShopWeek(
+      author,
+      shopLocalTime(TIME_ZONE, Date.now()).date,
+      0,
+      24,
+    );
+    await chatDirect(fixture, author, "MARKSOLDOUT");
+    expect(toolValue(lastOutput("MARKSOLDOUT"))).toMatchObject({
+      kind: "operation_done",
+      outcome: { variantId: milkTea.variantId, soldOut: true, changed: true },
+      undo: {
+        tool: "sold_out_mark",
+        input: { variantId: milkTea.variantId, soldOut: false },
+      },
+    });
+    expect(await waitingOperations(fixture, author)).toEqual([]);
     const marked = (await menu()).find(
       (item) => item.variantId === milkTea.variantId,
     );
-    expect(Date.parse(marked?.soldOutUntil ?? "")).toBeGreaterThan(Date.now());
+    const until = Date.parse(marked?.soldOutUntil ?? "");
+    expect(until).toBeGreaterThan(Date.now());
+    // The mark ends at a midnight of the shop: 15:00 UTC in Tokyo.
+    expect(new Date(until).toISOString().slice(11)).toBe("15:00:00.000Z");
+    // A second request for the same mark changes nothing.
+    await chatDirect(fixture, author, "MARKAGAIN");
+    expect(toolValue(lastOutput("MARKAGAIN"))).toMatchObject({
+      kind: "operation_done",
+      outcome: { soldOut: true, changed: false },
+    });
     await pastCatalogSnapshot();
     const refused = await placeCafeOrder(MERCHANT_ID).then(
       () => "paid",
@@ -377,14 +418,16 @@ it(
       stockBefore.commerce.resources.inventoryPositions,
     );
 
-    // 8. No time zone and an item off the menu are refused in words.
-    await chatDirect(fixture, author, "NOZONE");
-    expect(lastOutput("NOZONE")).toContain("IANA time zone");
+    // 8. An item off the menu is refused in words.
     await chatDirect(fixture, author, "OFFMENU");
     expect(lastOutput("OFFMENU")).toContain("not on the published");
 
     // 9. The agent clears the mark, and a customer pays again.
     await chatDirect(fixture, author, "CLEARSOLDOUT");
+    expect(toolValue(lastOutput("CLEARSOLDOUT"))).toMatchObject({
+      kind: "operation_done",
+      outcome: { soldOut: false, changed: true },
+    });
     expect(
       (await menu()).find((item) => item.variantId === milkTea.variantId)
         ?.soldOutUntil,

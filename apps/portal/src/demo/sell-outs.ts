@@ -4,7 +4,7 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
-import { isRead, ok, refused, type DemoArea } from "./answers";
+import { isRead, ok, operationInput, refused, type DemoArea } from "./answers";
 import { STOCKED, type DemoItem } from "./catalogue";
 import { DAY, iso, localDay } from "./clock";
 import { localText } from "./language";
@@ -90,32 +90,32 @@ function sellOutBoard(shop: DemoShop, days: number): SellOutBoard {
   };
 }
 
-/** The asks of today for one variant, as the Register's popover reads them. */
+/**
+ * The asks of today for one variant, as the Register's popover reads them,
+ * and the operations `sell_out_ask.record` and `sell_out_ask.withdraw`.
+ */
 function asks(request: Parameters<DemoArea>[0]): ReturnType<DemoArea> {
-  const { path, shop, body } = request;
-  const match =
-    /^\/commerce\/sold-out\/([^/]+)\/asks(?:\/([^/]+)\/withdraw)?$/u.exec(path);
-  if (match === null) return null;
-  const variantId = decodeURIComponent(match[1] ?? "");
+  const { path, shop } = request;
+  const read = /^\/commerce\/sold-out\/([^/]+)\/asks$/u.exec(path)?.[1];
+  if (read !== undefined && isRead(request))
+    return ok({
+      asksToday: (shop.sellOutAsks.get(decodeURIComponent(read)) ?? []).length,
+    });
+  const recorded = operationInput(request, "sell_out_ask.record");
+  const withdrawn = operationInput(request, "sell_out_ask.withdraw");
+  const { variantId, askId } = recorded ?? withdrawn ?? {};
+  if (typeof variantId !== "string" || typeof askId !== "string") return null;
   const today = shop.sellOutAsks.get(variantId) ?? [];
-  if (isRead(request)) return ok({ asksToday: today.length });
-  const withdrawn = match[2];
-  if (withdrawn !== undefined) {
-    if (!today.includes(withdrawn))
-      return refused(
-        "sell_out_ask_unknown",
-        localText("This ask is gone.", "この記録はありません。"),
-        404,
-      );
-    const left = today.filter((askId) => askId !== withdrawn);
-    shop.sellOutAsks.set(variantId, left);
-    return ok({ asksToday: left.length });
+  const known = today.includes(askId);
+  if (recorded !== null) {
+    if (!known) shop.sellOutAsks.set(variantId, [...today, askId]);
+    return ok({ outcome: { askId, variantId, recorded: !known } });
   }
-  const askId = isRecord(body) ? body.askId : undefined;
-  if (typeof askId !== "string") return null;
-  const recorded = today.includes(askId) ? today : [...today, askId];
-  shop.sellOutAsks.set(variantId, recorded);
-  return ok({ asksToday: recorded.length });
+  shop.sellOutAsks.set(
+    variantId,
+    today.filter((each) => each !== askId),
+  );
+  return ok({ outcome: { askId, withdrawn: known } });
 }
 
 export const sellOutsArea: DemoArea = (request) => {

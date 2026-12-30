@@ -1,7 +1,6 @@
 import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import type { PaymentsReadRequest } from "./services";
-import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
 import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
 import type {
   CaseAssignment,
@@ -9,8 +8,6 @@ import type {
 } from "@kiji-kinetics/contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import {
   SessionExecutionAdmission,
   requireSessionExecution,
@@ -25,20 +22,12 @@ import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetic
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   readCafeSoldOutMenu,
-  setSoldOutMark,
   type CounterSaleReadRequest,
   type CounterSaleToolRead,
-  type SoldOutMarkRequest,
-  type SoldOutMarkResult,
   type SoldOutToolRead,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import { presentPayments, type PaymentsToolRead } from "../../payments-read";
-import type { OrderQueueChange } from "@kiji-kinetics/control-api";
 import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
-import {
-  recordSellOutAsk,
-  type SellOutAskResult,
-} from "@kiji-kinetics/area-cafe-contract/server/sell-outs";
 import {
   PRODUCT_SALES_SOURCE_TYPES,
   readBoundProductSales,
@@ -61,7 +50,6 @@ import {
 } from "@kiji-kinetics/authority/policy/index";
 import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { holdsBuyerWrittenText } from "../../entity-plane/buyer-text";
 import { CommerceEngineSource } from "../../entity-plane/commerce-source";
 import { createCommerceGraphReader } from "../../entity-plane/selected-graph-reader";
@@ -73,12 +61,6 @@ import {
   assembleCommerceContext,
   selectCommerceContextSourceGrant,
 } from "../../entity-plane/context-read";
-import { assertNever, sha256Hex } from "@kiji-kinetics/std";
-import {
-  stepDone,
-  stepRefused,
-  type ToolEffect,
-} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import {
   admitCommerceReadObservation,
@@ -497,170 +479,6 @@ export async function readSoldOutForEmbeddedHarness(
     "sold out",
   );
   return value;
-}
-
-/**
- * The staff page work and the sink of a sold-out write: a mark, or an ask
- * after a sell-out (Plan 106). Both need the right to mark an item sold out.
- */
-async function soldOutStaffWork(context: SessionToolContext) {
-  const { env, execution, lease, assignment } = context;
-  const work = await prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "product",
-    "sold out",
-  );
-  const sink = {
-    kind: "tool_effect" as const,
-    destinationAuthority: lease.requestAuthority,
-    capabilityId: CAPABILITY_KEYS.commerceSoldOutMark,
-    integrationAccountId: "platform",
-    resourceScope: "sold-out:cafe",
-    approvalSatisfied: false,
-  };
-  return { work, sink };
-}
-
-export async function markSoldOutForEmbeddedHarness(
-  context: SessionToolContext,
-  request: SoldOutMarkRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  const { env, execution } = context;
-  const { work, sink } = await soldOutStaffWork(context);
-  const soldOut = request.mark.kind === "today";
-  return {
-    kind: "staff_page",
-    work,
-    unavailable: "sold out information-flow authority unavailable",
-    effect: {
-      sink,
-      route: `/v1/control/organisations/${execution.scope.organisationId}/commerce/sold-out/${request.variantId}`,
-      operation: soldOut ? "sold_out.mark" : "sold_out.clear",
-      body: { soldOut, mark: request.mark },
-      operationId,
-      result: () =>
-        soldOut
-          ? "The item is sold out until the shop's next midnight. Screens show it, and checkout refuses it."
-          : "The sold out mark is gone. The item is on sale again.",
-      run: async (key) => {
-        const marked = await setSoldOutMark(
-          work.context,
-          request.variantId,
-          request.mark,
-          key,
-        );
-        return marked.ok
-          ? stepDone({ variantId: request.variantId, soldOut })
-          : stepRefused(soldOutMarkRefusal(marked));
-      },
-      settled: signalShopScreens.bind(null, env, execution, "sold_out"),
-    },
-  };
-}
-
-/** The pickup board, the menu screens and the order queue pages show the step now. */
-async function signalShopScreens(
-  env: Env,
-  execution: SessionExecutionAdmission,
-  orderQueue: OrderQueueChange,
-): Promise<void> {
-  const organisation =
-    await requireActiveOrganisationActorAtPlacement<MenuBoardOrganisationActor>(
-      {
-        env,
-        organisationId: execution.scope.organisationId,
-        placement: execution.scope.placement,
-        now: Date.now(),
-      },
-    ).catch(() => null);
-  await organisation
-    ?.signalMenuScreens({
-      organisationId: execution.scope.organisationId,
-      orderQueue,
-    })
-    .catch(() => null);
-}
-
-/** Plan 106: one customer asked for an item that is sold out now. */
-export async function recordSellOutAskForEmbeddedHarness(
-  context: SessionToolContext,
-  request: Readonly<{ variantId: string }>,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  const { execution } = context;
-  const { work, sink } = await soldOutStaffWork(context);
-  // One ask for each call: a repeat of the call names the same ask.
-  const askId = `ask_${(await sha256Hex(operationId)).slice(0, 32)}`;
-  return {
-    kind: "staff_page",
-    work,
-    unavailable: "sell out ask information-flow authority unavailable",
-    effect: {
-      sink,
-      route: `/v1/control/organisations/${execution.scope.organisationId}/commerce/sold-out/${request.variantId}/asks`,
-      operation: "sell_out.ask",
-      body: { askId },
-      operationId,
-      result: () =>
-        "The ask is recorded. The Bakes page counts it beside the sell-outs.",
-      run: async (key) => {
-        const recorded = await recordSellOutAsk(
-          work.context,
-          {
-            kind: "asked",
-            askId,
-            variantId: request.variantId,
-            source: "agent",
-          },
-          key,
-        );
-        return recorded.ok
-          ? stepDone({ askId, variantId: request.variantId })
-          : stepRefused(sellOutAskRefusal(recorded));
-      },
-      // An ask changes no screen of the shop.
-      settled: () => Promise.resolve(),
-    },
-  };
-}
-
-function sellOutAskRefusal(
-  recorded: Extract<SellOutAskResult, { ok: false }>,
-): string {
-  switch (recorded.code) {
-    case "commerce_unavailable":
-      throw new Error("sell out asks unavailable");
-    case "sell_out_ask_on_sale":
-      return "That item is on sale now, so the ask was not recorded. Nothing changed. Tell the person.";
-    case "sell_out_ask_unknown":
-    case "sell_out_ask_refused":
-      return "The shop refused this ask. Check the variantId with sold_out_read. Nothing changed.";
-    case "sell_out_ask_busy":
-      return "The shop is too busy to take this ask now. Try again in a moment.";
-    default:
-      return assertNever(recorded.code);
-  }
-}
-
-function soldOutMarkRefusal(
-  marked: Extract<SoldOutMarkResult, { ok: false }>,
-): string {
-  switch (marked.code) {
-    case "commerce_unavailable":
-      throw new Error("sold out marks unavailable");
-    case "sold_out_item_not_on_menu":
-      return "That item is not on the published café menu. Nothing changed. Call sold_out_read for the items on the menu.";
-    case "sold_out_refused":
-      return "The shop refused this mark. Check the time zone, and tell the person. Nothing changed.";
-    case "sold_out_busy":
-      return "The shop is too busy to take this mark now. Try again in a moment.";
-    default:
-      return assertNever(marked.code);
-  }
 }
 
 /**

@@ -67,11 +67,11 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Start an order, mark it ready and hand it over, as staff do on the order queue page. The person who asked confirms each step on a card. Only for a person who may do this on the page.":
     "スタッフが「注文キュー」のページで行うように、注文を開始し、準備完了にして、お渡しします。依頼した人がカードで各操作を確認します。このページでこの操作ができる人だけが使えます。",
   "Mark menu items sold out today": "メニュー項目を本日売り切れにする",
-  "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page. Only for a person who may do this on the page.":
-    "スタッフが「注文キュー」のページで行うように、メニュー項目をショップの次の深夜0時まで売り切れにするか、その表示を解除します。このページでこの操作ができる人だけが使えます。",
+  "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page, and record a customer who asked for a sold-out item. Only for a person who may do this on the page.":
+    "スタッフが「注文キュー」のページで行うように、メニュー項目をショップの次の深夜0時まで売り切れにするか、その表示を解除します。売り切れの商品を尋ねたお客様も記録します。このページでこの操作ができる人だけが使えます。",
   "Change the order-ahead settings": "事前注文の設定を変更する",
-  "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.":
-    "「メニュー項目」のシートで行うように、事前注文のオンとオフを切り替え、曜日、時間枠、締め切りを変更し、またはショップの次の深夜0時まで一時停止します。このページでこの操作ができる人だけが使えます。",
+  "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. The person who asked confirms a change of the settings on a card. Only for a person who may do this on the page.":
+    "「メニュー項目」のシートで行うように、事前注文のオンとオフを切り替え、曜日、時間枠、締め切りを変更し、またはショップの次の深夜0時まで一時停止します。設定の変更は、依頼した人がカードで確認します。このページでこの操作ができる人だけが使えます。",
   "Make and turn off discounts": "割引を作成・停止する",
   "Make a discount code or an automatic discount, or turn one off, as an admin does on the Discounts page. Only for a person who may do this on the page.":
     "管理者が「割引」のページで行うように、割引コードまたは自動の割引を作成し、または停止します。このページでこの操作ができる人だけが使えます。",
@@ -175,9 +175,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose the close of the day": "閉店処理を提案する",
   "Propose the close of the shop's day with the cash that the person counted, on a card that a person confirms. An operator, an admin or the owner who asked confirms it; then the day closes, as on the Close the day sheet.":
     "依頼した人が数えた現金で、ショップの1日の閉店処理をカードで提案します。依頼したオペレーター、管理者、オーナーが確定すると、「閉店処理」のシートと同じようにその日が閉じます。",
-  "Change a shift": "シフトを変更する",
-  "Add, change or remove the shift of one person on one date, as on the Hours & roster page. Only for an operator, an admin or the owner who asked. It does not add, rename or archive a person.":
-    "「営業時間とシフト」のページと同じように、1人の1日のシフトを追加、変更、削除します。依頼したオペレーター、管理者、オーナーだけが使えます。人の追加、名前の変更、アーカイブはしません。",
+  "Change the roster": "シフト表を変更する",
+  "Add, change or remove the shift of one person on one date, and add, rename or archive a person of the roster, as on the Hours & roster page. The person who asked confirms a change of the people on a card. Only for an operator, an admin or the owner who asked.":
+    "「営業時間とシフト」のページと同じように、1人の1日のシフトを追加、変更、削除し、スタッフの追加、名前の変更、アーカイブをします。スタッフの変更は、依頼した人がカードで確認します。依頼したオペレーター、管理者、オーナーだけが使えます。",
   "Change a logo": "ロゴを変更する",
   "Set the logo of the organisation or of one of its workspaces from an image that the person attached in the chat, or remove a logo, as the owner does on the Organisations page. Only for the owner.":
     "オーナーが組織のページで行うように、チャットに添付された画像から組織またはワークスペースのロゴを設定するか、ロゴを削除します。オーナーだけが使えます。",

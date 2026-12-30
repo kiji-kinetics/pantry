@@ -468,9 +468,17 @@ costs only the next timed read.
 The order queue page lists the items of the published café menu with **Mark sold out**
 and **Put back on sale**. A mark belongs to one variant at the menu's location, so it
 holds on every menu of that location. The guest menu shows the item as unavailable,
-checkout refuses it (`checkout.soldOut`), and the mark ends at the next midnight in the
-time zone of the device. The stock count and the price do not change. A stale merchant
-revision costs a repeat, at most 4 tries (`MARK_ATTEMPT_LIMIT`).
+checkout refuses it (`checkout.soldOut`), and the mark ends at the next midnight of the
+shop. The stock count and the price do not change. A stale merchant revision costs a
+repeat, at most 4 tries (`MARK_ATTEMPT_LIMIT`).
+
+The mark is the operation `sold_out.mark` (FND-12), for the page and for the agent. The
+caller gives the item and the state, and the server finds the clock: the time zone of
+the shop hours, then the one of the menu's serving hours, then the one of the device of
+the page. With none of them the mark is refused (`sold_out_no_clock`), and the words name
+the Hours & roster page. An item that has the state already writes nothing. Nobody
+decides a mark, because the other state takes it back: the answer to the agent names
+that undo.
 
 An item whose counted stock does not cover one piece is sold out with no mark. The list
 shows **None in stock** beside it, and `sold_out_read` gives `outOfStock`. The Register
@@ -485,13 +493,19 @@ orders for the next day close. The serving hours of the café menu are the picku
 so a menu with no hours offers no later time. The commerce engine keeps the policy and
 decides each time (COM-02): the order page and an agent get the same answer.
 
-- An owner or an admin saves the settings. The save names the revision that the sheet
-  showed, and a later revision refuses it (`order_ahead_changed`, 409). The engine
-  refuses values that it cannot offer (`order_ahead_invalid`, 422).
+- An owner or an admin saves the settings, with the operation `order_ahead.set`
+  (FND-12). The save of the sheet names the revision that the sheet showed, and a later
+  revision refuses it (`order_ahead_changed`, 409). A value that the shop cannot offer
+  does not pass the input of the operation (422). When the agent asks, the person who
+  asked confirms a card with each value before and after, because buyers choose their
+  times from these settings. The outcome holds the settings before, so the same
+  operation takes the change back.
 - **Pause for today** stops every order for a chosen time until the next midnight on the
   clock of the serving hours, and **Take orders again** ends the pause. A pause is a
-  step of the day, as "sold out today" is, so an operator can do it. With no serving
-  hours the pause is refused (`order_ahead_no_hours`). The buyer still orders for now.
+  step of the day, as "sold out today" is, so an operator can do it: it is the operation
+  `order_ahead.pause`, which nobody decides, because the other state takes it back. With
+  no serving hours the pause is refused (`order_ahead_no_hours`). The buyer still orders
+  for now.
 - A change that changes nothing writes nothing, and its revision stays.
 - The checkout page shows **Pickup time**. The order page shows "Order my usual" for a
   buyer whose phone holds a last order. The order queue shows a chosen time as "For
@@ -589,7 +603,12 @@ The records:
   agent changes one day. A save of the stored hours writes no row.
 - `GET …/roster?week=<date>` answers the active people, then the archived people, the
   shifts of the week and of the week before, and the gaps of the week, by the saved
-  hours. `PUT …/roster` takes the changes of the people only. The operation
+  hours. The operation `roster.people_set` (FND-12) takes the changes of the people: a
+  new person, a new name or role, an archive and a restore, each with the record that
+  the page read (`before`). The agent gives no id for a new person: the server makes it
+  from the call, so a second run of the call adds nobody. When the agent asks, the person
+  who asked confirms one card with each person before and after, and an archive says on
+  the card that the later shifts go. The operation
   `roster.shifts_set` (FND-12) takes the shifts of each person and date as a list, with the
   value that the page read (`before`) and the new value. A list has no shift, one, or two in
   the order of the day that do not overlap. The save writes only the rows that change: a
@@ -670,9 +689,14 @@ The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
 offers a tool when it holds the capability. The agent acts with the role of the person
 who asked.
 
-Eight changes are operations (`areas/cafe/server/operations/`, FND-12):
-`shop_hours.change`, `roster.shifts_set`, `menu_board.publish`, `order_queue.advance`,
-`menu_draft.edit`, `menu_draft.edit_undo`, `menu_board.edit` and `menu_board.edit_undo`.
+Fourteen changes are operations (`areas/cafe/server/operations/`, FND-12):
+`shop_hours.change`, `roster.shifts_set`, `roster.people_set`, `menu_board.publish`,
+`order_queue.advance`, `menu_draft.edit`, `menu_draft.edit_undo`, `menu_board.edit`,
+`menu_board.edit_undo`, `sold_out.mark`, `sell_out_ask.record`, `sell_out_ask.withdraw`,
+`order_ahead.set` and `order_ahead.pause`. A sold-out mark, an ask after a sell-out and a
+pause of order ahead run at once for the agent, because the other state takes each one
+back. The settings of order ahead and the people of the roster wait for the person who
+asked.
 The page, the agent, a script and a schedule make them through one gate. The shifts run
 at once for the agent, because their undo gives the days back exactly. The hours, the
 board and the step of an order wait for the person who asked: a buyer reads the hours,
@@ -715,12 +739,16 @@ or restore a person.
 | `menu_board_archive`                | `commerce.menu_draft.edit`        | Draft     | Archive or restore; the person who asked must be an owner or admin                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `menu_board_propose_price`          | `commerce.action.propose`         | Proposal  | A `change_menu_price` proposal for one item                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `sold_out_read`                     | `commerce.entity_plane.context`   | Read      | The menu items and their marks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `sold_out_mark`                     | `commerce.sold_out.mark`          | Receipt   | Marks or clears one item; the agent gives the IANA time zone                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `sold_out_mark`                     | `commerce.sold_out.mark`          | Operation | Marks or clears one item. The agent gives the item and the state, and the server finds the shop's clock. Level 1: the other state is the undo                                                                                                                                                                                                                                                                                                                                                                                          |
+| `sell_out_ask_record`               | `commerce.sold_out.mark`          | Operation | One customer who asked for a sold-out item, with an id that the caller makes. Level 1: `sell_out_ask_withdraw` is the undo (KIT-05)                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `sell_out_ask_withdraw`             | `commerce.sold_out.mark`          | Operation | Takes one ask back. Level 1                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `order_ahead_read`                  | `commerce.entity_plane.context`   | Read      | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                                                                                                                                                                          |
-| `order_ahead_set`                   | `commerce.order_ahead.manage`     | Receipt   | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                                                                                                                                                                                                                                                                                                                                                                                    |
+| `order_ahead_set`                   | `commerce.order_ahead.manage`     | Operation | Changes the named settings and keeps the others, for an admin or owner. Level 2: the person who asked confirms a card                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `order_ahead_pause`                 | `commerce.order_ahead.manage`     | Operation | Pauses order ahead for today, or ends the pause, for an operator or higher. Level 1: the other state is the undo                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `shop_hours_read`                   | `portal.pages.read`               | Read      | The time zone, the hours of each weekday and of each date of at most 62 days, and if the shop is open now                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `roster_read`                       | `portal.pages.read`               | Read      | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `roster_shifts_set`                 | `cafe.roster.save`                | Operation | Sets the shifts of people on dates (none, one, or a split shift). Level 1, with an exact undo                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `roster_people_set`                 | `cafe.roster.save`                | Operation | Adds a person, changes a name or a role, archives or restores a person. Level 2: the person who asked confirms a card                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `shop_hours_change`                 | `organisation.shop_hours.propose` | Operation | Changes one date or one weekday, or ends a special day. Level 2                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `menu_board_publish`                | `commerce.menu_draft.edit`        | Operation | Publishes the draft of a board to its screens, after the check for cut text. Level 2                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
@@ -871,13 +899,13 @@ Control routes under `/v1/control/organisations/:id/`:
 | `PUT commerce/shop-name`                                                          | Admin                          | The shop name of the order page                                                                       |
 | `GET commerce/order-queue`                                                        | Operator                       | The open pickups. A move is the operation `order_queue.advance`                                       |
 | `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                                                                         |
-| `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                                                               |
-| `GET`, `PUT` `commerce/order-ahead`                                               | Operator; admin for a setting  | The order-ahead settings; change them, pause or resume                                                |
+| `GET commerce/sold-out`; `GET …/sold-out/:variantId/asks`                         | Operator                       | The menu items and marks; the asks of today for one item. The changes are operations                  |
+| `GET commerce/order-ahead`                                                        | Operator                       | The order-ahead settings. The changes are `order_ahead.set` and `order_ahead.pause`                   |
 | `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                                                            |
 | `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days, with the zone of the shop hours (`timeZone`) |
 | `GET shop-hours`                                                                  | Viewer                         | The shop hours                                                                                        |
-| `GET`, `PUT` `roster`                                                             | Operator                       | The roster of a week; save the people                                                                 |
-| `POST operations/:operation`                                                      | Operator                       | `shop_hours.change`, `roster.shifts_set` and `menu_board.publish` (FND-12)                            |
+| `GET roster`                                                                      | Operator                       | The roster of a week. The changes are `roster.people_set` and `roster.shifts_set`                     |
+| `POST operations/:operation`                                                      | Operator; admin for a setting  | Each operation of this area (FND-12), such as `shop_hours.change` and `sold_out.mark`                 |
 
 Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 
@@ -909,12 +937,12 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | Archive or restore a board                                    | No     | No       | Yes               | `menu_board_archive`, if the person is an admin or owner                                        |
 | Add a library image                                           | No     | Yes      | Yes               | No; `add_image` places a library image                                                          |
 | Delete a library image                                        | No     | No       | Yes               | No                                                                                              |
-| Move an order, mark sold out                                  | No     | Yes      | Yes               | Receipt tools, as an operator or higher                                                         |
-| Pause order ahead for today, or end the pause                 | No     | Yes      | Yes               | `order_ahead_set`, as an operator or higher                                                     |
-| Change the order-ahead settings                               | No     | No       | Yes               | `order_ahead_set`, if the person is an admin or owner                                           |
+| Move an order, mark sold out                                  | No     | Yes      | Yes               | `order_queue_advance`, on a card; `sold_out_mark`, at once; as an operator or higher            |
+| Pause order ahead for today, or end the pause                 | No     | Yes      | Yes               | `order_ahead_pause`, as an operator or higher                                                   |
+| Change the order-ahead settings                               | No     | No       | Yes               | `order_ahead_set`, on a card, if the person is an admin or owner                                |
 | Read the shop hours                                           | Yes    | Yes      | Yes               | `shop_hours_read`                                                                               |
 | Save the shop hours                                           | No     | Yes      | Yes               | `shop_hours_change`, which the person who asked confirms                                        |
-| Read the roster; add, remove or restore a person              | No     | Yes      | Yes               | `roster_read`; no tool changes a person                                                         |
+| Read the roster; add, remove or restore a person              | No     | Yes      | Yes               | `roster_read`; `roster_people_set`, on a card                                                   |
 | Add, change or remove a shift, also a split shift             | No     | Yes      | Yes               | `roster_shifts_set`, as an operator or higher                                                   |
 | Change a price or set a deal                                  | No     | No       | Approves the card | `menu_board_propose_price`                                                                      |
 
@@ -990,9 +1018,9 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
   (`services/commerce/src/worker.ts`). So a QR code opens
   `shop.purin.io/shops/<merchant>` after one redirect (checked in production on
   2026-11-23). A QR code that names the order page itself needs the order page origin.
-- A board shows no stock count ("3 left"). The sold-out mark uses the device's time
-  zone. The engine knows the shop's time zone only from the shop hours, when the shop
-  saved them.
+- A board shows no stock count ("3 left"). A shop with no shop hours and no serving
+  hours has no clock of its own: a sold-out mark of the page then ends at the midnight
+  of the device, and the agent cannot mark an item.
 - The shop hours and the menu's serving hours (`validity`) are two settings. A menu
   outside its hours is gone from the page; a shop outside its hours shows its menu and
   takes no order.

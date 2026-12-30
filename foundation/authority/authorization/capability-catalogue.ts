@@ -335,24 +335,24 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
     label: capabilityText("Mark menu items sold out today"),
     description: capabilityText(
-      "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page. Only for a person who may do this on the page.",
+      "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page, and record a customer who asked for a sold-out item. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceOrderAheadManage]: {
     label: capabilityText("Change the order-ahead settings"),
     description: capabilityText(
-      "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.",
+      "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. The person who asked confirms a change of the settings on a card. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceDiscountManage]: {
     label: capabilityText("Make and turn off discounts"),
@@ -707,9 +707,9 @@ const CAPABILITY_SEEDS = {
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.rosterSave]: {
-    label: capabilityText("Change a shift"),
+    label: capabilityText("Change the roster"),
     description: capabilityText(
-      "Add, change or remove the shift of one person on one date, as on the Hours & roster page. Only for an operator, an admin or the owner who asked. It does not add, rename or archive a person.",
+      "Add, change or remove the shift of one person on one date, and add, rename or archive a person of the roster, as on the Hours & roster page. The person who asked confirms a change of the people on a card. Only for an operator, an admin or the owner who asked.",
     ),
     category: "agent_operations",
     risk: "external_effect",

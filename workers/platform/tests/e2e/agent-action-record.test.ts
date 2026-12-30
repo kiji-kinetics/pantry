@@ -269,8 +269,9 @@ it(
     ]);
 
     //    The activity of the Organisation holds the call of the script, beside
-    //    the two steps of the first chat and the save of the page. A line with
-    //    no tool and no readWith is a page change of the setup.
+    //    the two steps of the first chat and the two saves of the page: the
+    //    baker of the roster and the hours. A line with no tool and no
+    //    readWith is a page change of the setup.
     await turn(
       author,
       scriptChat,
@@ -291,6 +292,7 @@ it(
       ["roster.shifts_set", "agent", true, true],
       ["shop_hours.change", "agent", false, false],
       ["keep_chat", "agent", false, false],
+      ["roster.people_set", "page", false, false],
       ["shop_hours.change", "page", false, false],
     ]);
     expect(all[0]).toMatchObject({

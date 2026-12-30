@@ -112,13 +112,11 @@ export const PAGE_CHANGES: PageChanges = {
   "commerce/media/*": "shop",
   "commerce/menu-publication": "shop",
   "commerce/orders/*": "shop",
-  "commerce/sold-out/*": "shop",
   "commerce/counter-sales/*": "shop",
   "commerce/discounts": "shop",
   "commerce/inventory/production-plan/:production_plan/*": "operator",
   "commerce/inventory/*": "operator",
   "commerce/shop-name": "viewer",
-  "commerce/order-ahead": "viewer",
   "commerce/delivery-schedule": "viewer",
   "commerce/shop-location": "viewer",
   "commerce/counter-policies/:counter_policy": "operator",
@@ -151,7 +149,6 @@ export const PAGE_CHANGES: PageChanges = {
   "menu-boards": "viewer",
   "menu-screens/:menu_screen/*": "viewer",
   "menu-screens": "viewer",
-  roster: "operator",
   "shop-hours": "viewer",
 
   // The kitchen.

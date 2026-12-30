@@ -73,6 +73,7 @@ import {
 import { allowHeldStep } from "./chat-journey-support";
 import { connectCommerceFixture } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
+import { operate } from "./operation-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -251,11 +252,11 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   if (hotcakeVariantId === undefined)
     throw new Error("Missing hotcake variant");
   for (const askId of ["ask_plan107_1", "ask_plan107_2"]) {
-    const asked = await send(
-      `${base}/commerce/sold-out/${encodeURIComponent(hotcakeVariantId)}/asks`,
-      operator.session,
-      "POST",
-      { askId, timeZone: TIME_ZONE },
+    const asked = await operate(
+      { organisationId },
+      operator,
+      "sell_out_ask.record",
+      { variantId: hotcakeVariantId, askId },
       askId,
     );
     expect(asked.status, JSON.stringify(asked.body)).toBe(200);

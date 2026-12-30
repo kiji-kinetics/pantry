@@ -11,9 +11,7 @@ import {
   whatsAppSupportRead,
   whatsAppSupportReplySend,
 } from "@kiji-kinetics/area-inbox/server/agent-tools/channels/channels";
-import {
-  emailDraftRead,
-} from "@kiji-kinetics/area-inbox/server/agent-tools/channels/email-draft";
+import { emailDraftRead } from "@kiji-kinetics/area-inbox/server/agent-tools/channels/email-draft";
 import {
   productDescriptionDraftEdit,
   productDescriptionDraftRead,
@@ -21,14 +19,9 @@ import {
 import { commerceEntityContext } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/entity-context";
 import {
   counterSaleRead,
-  sellOutAskRecord,
-  soldOutMark,
   soldOutRead,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-queue";
-import {
-  orderAheadRead,
-  orderAheadSet,
-} from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-ahead";
+import { orderAheadRead } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-ahead";
 import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payments";
 import {
   deliveryScheduleRead,
@@ -189,8 +182,6 @@ export const TOOLS = [
   paymentRoutesRead,
   ordersReviewRead,
   soldOutRead,
-  soldOutMark,
-  sellOutAskRecord,
   costsGoogleSheetPush,
   costsGoogleSheetPull,
   supplierRead,
@@ -251,7 +242,6 @@ export const TOOLS = [
   kitchenFloorLayoutDelete,
   shopDayClosePropose,
   orderAheadRead,
-  orderAheadSet,
   deliveryScheduleRead,
   deliveryScheduleSet,
   shopLocationRead,

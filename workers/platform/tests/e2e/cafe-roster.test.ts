@@ -8,9 +8,12 @@
 // reads no roster and saves none. The agent gives a person a split shift with
 // a line in the activity under the owner's own role, and a viewer's chat message never
 // reaches the agent. An archived person loses each shift from today on, so
-// those hours become gaps, and a restore puts the person back. The model
-// answers from a script and only chooses the tool call: product code reads
-// the roster, finds the gaps and writes the shift.
+// those hours become gaps, and a restore puts the person back. The agent
+// adds a person and asks to archive one: each change of the people waits on
+// one card of the owner who asked, with the name on the card. An allow adds
+// the person one time, and a refusal keeps the person and the shifts. The
+// model answers from a script and only chooses the tool call: product code
+// reads the roster, finds the gaps and writes the shift.
 import { expect, it } from "vitest";
 import {
   addShopDays,
@@ -40,7 +43,14 @@ import {
   scriptedChat,
   type ScriptedTools,
 } from "./scripted-agent-support";
-import { operate, saveShopHours } from "./operation-support";
+import {
+  agentKnowsTheEnd,
+  allowWaitingOperation,
+  decideOperation,
+  operate,
+  saveShopHours,
+  waitingOperations,
+} from "./operation-support";
 
 const TIME_ZONE = "Asia/Tokyo";
 const today = shopLocalTime(TIME_ZONE, Date.now()).date;
@@ -85,10 +95,37 @@ const SCRIPTS: ScriptedTools = {
     },
     ask: ["cafe.roster.save"],
   },
+  // A new person has no id yet: Pantry makes it.
+  ADDPERSON: {
+    tool: "roster_people_set",
+    args: {
+      people: [
+        {
+          personId: null,
+          before: null,
+          after: { name: "Aoi", role: "Barista", archived: false },
+        },
+      ],
+    },
+    ask: ["cafe.roster.save"],
+  },
+  ARCHIVESOTA: {
+    tool: "roster_people_set",
+    args: {
+      people: [
+        {
+          personId: SOTA,
+          before: null,
+          after: { name: "Sota", role: "Baker", archived: true },
+        },
+      ],
+    },
+    ask: ["cafe.roster.save"],
+  },
 };
 
 it(
-  "finds the gaps of a week for the page and the agent, keeps the two parts of a split shift apart, refuses a stale save and a viewer, and lets the agent set a split shift",
+  "finds the gaps of a week for the page and the agent, keeps the two parts of a split shift apart, refuses a stale save and a viewer, lets the agent set a split shift, and changes the people of the roster on a card of the person who asked",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -286,8 +323,9 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // The shifts have one way in. A page that is still open from before the
-    // operation sends them with the people, and the shop keeps its roster.
+    // The roster has one way in. A page that is still open from before the
+    // operations sends its save to the roster itself, and the shop keeps
+    // its roster.
     const oldPage = await send(
       `${controlBase(fixture.organisationId)}/roster`,
       operator.session,
@@ -295,9 +333,10 @@ it(
       { people: [], shifts: longer.shifts },
     );
     expect(oldPage).toMatchObject({
-      status: 422,
-      body: { error: "staff_roster_invalid" },
+      status: 405,
+      body: { error: "method_not_allowed" },
     });
+    expect(await read(fixture, operator)).toEqual(covered);
 
     // 8. The agent gives Sota a split shift on Thursday, with its line in the
     //    activity, and the page reads both parts.
@@ -406,6 +445,109 @@ it(
       { date: friday, startsAtMinute: 10 * 60, endsAtMinute: 14 * 60 },
     ]);
 
+    // 12. The owner asks the agent for a new barista. The people of the
+    //     roster change on one card of the person who asked: the card has
+    //     the name, the agent's answer has none, and the roster stays until
+    //     she allows it. The operator did not ask, so no card waits there.
+    const addChat = await scriptedChat(fixture, owner, "ADDPERSON");
+    const staged = toolValue(lastScriptedOutput(journey, "ADDPERSON"));
+    expect(staged).toMatchObject({
+      kind: "operation_staged",
+      operation: "roster.people_set",
+      facts: [{ label: "New person", before: null, after: null }],
+      waitsFor: "the person who asked",
+    });
+    expect(await read(fixture, operator)).toEqual(withMei);
+    const [addCard, ...otherCards] = await waitingOperations(fixture, owner);
+    expect(otherCards).toEqual([]);
+    expect(addCard).toMatchObject({
+      operation: "roster.people_set",
+      facts: [
+        {
+          label: { en: "New person" },
+          before: null,
+          after: "Aoi · Barista",
+          written: true,
+        },
+      ],
+    });
+    expect(await waitingOperations(fixture, operator)).toEqual([]);
+    const allowed = await allowWaitingOperation(fixture, owner, addChat);
+    expect(allowed).toMatchObject({
+      status: 200,
+      body: { outcome: { changed: true } },
+    });
+    const withAoi = await read(fixture, operator);
+    const aoi = withAoi.people.filter((person) => person.name === "Aoi");
+    expect(aoi).toEqual([
+      {
+        personId: expect.stringMatching(/^staff_[0-9a-f-]{36}$/u),
+        name: "Aoi",
+        role: "Barista",
+        archived: false,
+      },
+    ]);
+    expect(allowed.body).toMatchObject({
+      outcome: { personIds: [aoi[0]?.personId] },
+    });
+    // A second answer to the card finds nothing that waits: one Aoi.
+    if (addCard === undefined) throw new Error("No card waited");
+    const allowedAgain = await decideOperation(
+      fixture,
+      owner,
+      addCard,
+      "allow",
+    );
+    expect(allowedAgain.status).not.toBe(200);
+    expect(await read(fixture, operator)).toEqual(withAoi);
+
+    // 13. The agent asks to archive Sota. The card says that his later
+    //     shifts go. The owner refuses, and Sota keeps his shifts.
+    const archiveChat = await scriptedChat(fixture, owner, "ARCHIVESOTA");
+    const [archiveCard] = await waitingOperations(fixture, owner);
+    expect(archiveCard).toMatchObject({
+      operation: "roster.people_set",
+      facts: [
+        {
+          label: { en: "Person" },
+          before: "Sota · Baker",
+          after: { en: "Sota · Baker (archived)" },
+          written: true,
+        },
+        {
+          label: { en: "Shifts from today on" },
+          before: null,
+          after: { en: "removed" },
+        },
+      ],
+    });
+    if (archiveCard === undefined) throw new Error("No card waited");
+    const refusedCard = await decideOperation(
+      fixture,
+      owner,
+      archiveCard,
+      "refuse",
+    );
+    expect(refusedCard.status, JSON.stringify(refusedCard.body)).toBe(200);
+    await agentKnowsTheEnd(owner, archiveChat);
+    expect(await read(fixture, operator)).toEqual(withAoi);
+
+    // 14. A viewer adds no person.
+    const viewerPerson = await save(fixture, viewer, {
+      people: [
+        {
+          personId: newStaffPersonId(),
+          before: null,
+          after: { name: "Ren", role: "", archived: false },
+        },
+      ],
+      shifts: [],
+    });
+    expect(viewerPerson.body).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
+    expect(await read(fixture, operator)).toEqual(withAoi);
+
     await writeArtifact("plan-102/roster.json", {
       weekStart,
       withGap: { shifts: withGap.shifts, gaps: withGap.gaps },
@@ -422,6 +564,12 @@ it(
       viewerChat: "organisation_role_insufficient",
       afterArchive: { people: withoutMei.people, gaps: withoutMei.gaps },
       afterRestore: { people: withMei.people, gaps: withMei.gaps },
+      agentPeople: {
+        added: { card: addCard.facts, people: withAoi.people },
+        archiveRefused: archiveCard.facts,
+        followUps: journey.followUps.length,
+        viewer: viewerPerson.status,
+      },
     });
   },
 );
@@ -450,34 +598,36 @@ async function read(
   return view;
 }
 
-/** A save of the page: the people first, and then the shifts in one step. */
+/**
+ * A save of the page: the people first, and then the shifts, one operation
+ * for each. The answer says if one of them changed the roster.
+ */
 async function save(
   fixture: MemoryFixture,
   person: Member,
   { people, shifts }: Pick<StaffRosterSave, "people" | "shifts">,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
-  const first =
-    people.length === 0
-      ? null
-      : await send(
-          `${controlBase(fixture.organisationId)}/roster`,
-          person.session,
-          "PUT",
-          { people },
-        );
-  if (first !== null && (first.status !== 200 || shifts.length === 0))
-    return first;
-  const set = await operate(fixture, person, "roster.shifts_set", {
-    days: shifts.map(({ personId, date, before, after }) => ({
-      personId,
-      date,
-      shifts: after,
-      before,
-    })),
-  });
-  if (!isRecord(set.body) || !isRecord(set.body.outcome)) return set;
-  return {
-    status: set.status,
-    body: { ok: true, changed: first !== null || set.body.outcome.changed },
-  };
+  let changed = false;
+  for (const [operation, input] of [
+    ["roster.people_set", people.length === 0 ? null : { people }],
+    [
+      "roster.shifts_set",
+      shifts.length === 0
+        ? null
+        : {
+            days: shifts.map(({ personId, date, before, after }) => ({
+              personId,
+              date,
+              shifts: after,
+              before,
+            })),
+          },
+    ],
+  ] as const) {
+    if (input === null) continue;
+    const set = await operate(fixture, person, operation, input);
+    if (!isRecord(set.body) || !isRecord(set.body.outcome)) return set;
+    changed ||= set.body.outcome.changed === true;
+  }
+  return { status: 200, body: { ok: true, changed } };
 }

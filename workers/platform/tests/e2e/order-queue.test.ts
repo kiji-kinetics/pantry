@@ -203,34 +203,42 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   if (taro === undefined) throw new Error("No taro item");
   expect(taro.soldOutUntil).toBeNull();
 
+  /** The mark of the order queue page: the operation `sold_out.mark`. */
+  const markSoldOut = (
+    person: Readonly<{ session: IssuedControlSession }>,
+    variantId: string,
+    soldOut: boolean,
+  ) =>
+    operate({ organisationId }, person, "sold_out.mark", {
+      variantId,
+      soldOut,
+      deviceTimeZone: "Asia/Tokyo",
+    });
+
   // A viewer cannot mark an item, and an item off the menu is refused.
-  const viewerMark = await send(
-    `${soldOutPath}/${taro.variantId}`,
-    viewer.session,
-    "POST",
-    { soldOut: true, timeZone: "Asia/Tokyo" },
-  );
+  const viewerMark = await markSoldOut(viewer, taro.variantId, true);
   expect(viewerMark.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
-  const offMenu = await send(
-    `${soldOutPath}/variant_nothing`,
-    staff.session,
-    "POST",
-    { soldOut: true, timeZone: "Asia/Tokyo" },
-  );
-  expect(offMenu.status).toBe(404);
+  const offMenu = await markSoldOut(staff, "variant_nothing", true);
+  expect(offMenu).toMatchObject({
+    status: 404,
+    body: { error: "sold_out_item_not_on_menu" },
+  });
 
   // Staff mark it. The screen hears it, and the order page refuses it.
   const stockBefore = await required(admin.readStockSnapshot(merchantId));
   const signal = nextSignal(socket);
-  const mark = await send(
-    `${soldOutPath}/${taro.variantId}`,
-    staff.session,
-    "POST",
-    { soldOut: true, timeZone: "Asia/Tokyo" },
-  );
-  expect(mark.status, JSON.stringify(mark.body)).toBe(200);
+  const mark = await markSoldOut(staff, taro.variantId, true);
+  expect(mark).toMatchObject({
+    status: 200,
+    body: { outcome: { soldOut: true, changed: true } },
+  });
+  // A second press of the same mark changes nothing.
+  expect(await markSoldOut(staff, taro.variantId, true)).toMatchObject({
+    status: 200,
+    body: { outcome: { soldOut: true, changed: false } },
+  });
   await signal;
   await screenShows({ [TARO]: "unavailable", [COOKIE]: "available" });
   const refusedSoldOut = await tryBuy("sold-out");
@@ -248,12 +256,7 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   );
 
   // Staff put it back, and a customer pays.
-  const cleared = await send(
-    `${soldOutPath}/${taro.variantId}`,
-    staff.session,
-    "POST",
-    { soldOut: false },
-  );
+  const cleared = await markSoldOut(staff, taro.variantId, false);
   expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
   await screenShows({ [TARO]: "available", [COOKIE]: "available" });
   expect(await tryBuy("back-on-sale")).toBe("paid");

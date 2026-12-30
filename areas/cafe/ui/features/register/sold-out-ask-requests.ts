@@ -1,9 +1,9 @@
 import {
-  ControlApiError,
-  controlMutation,
   controlRead,
+  controlRefusalCode,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 /**
  * Plan 106: the Register's calls for the customers who ask for a sold-out
@@ -25,8 +25,9 @@ export async function readAsksToday(
 }
 
 /**
- * One tap is one ask. The ask id comes from the idempotency key of the tap,
- * so that a retry of the same tap counts once.
+ * One tap is one ask, through the operation `sell_out_ask.record` (FND-12).
+ * The ask id comes from the idempotency key of the tap, so that a retry of
+ * the same tap counts once.
  */
 export async function recordAsk(
   organisationId: string,
@@ -34,14 +35,11 @@ export async function recordAsk(
   idempotencyKey: string,
 ): Promise<string> {
   const askId = `ask_${idempotencyKey.replace(/[^A-Za-z0-9_-]/gu, "")}`;
-  asksToday(
-    await controlMutation(
-      asksPath(organisationId, variantId),
-      "POST",
-      { askId, timeZone: shopTimeZone() },
-      undefined,
-      { kind: "prepared", idempotencyKey },
-    ),
+  await requestOperation(
+    organisationId,
+    "sell_out_ask.record",
+    { variantId, askId },
+    idempotencyKey,
   );
   return askId;
 }
@@ -53,25 +51,17 @@ export async function withdrawAsk(
   askId: string,
   idempotencyKey: string,
 ): Promise<void> {
-  asksToday(
-    await controlMutation(
-      `${asksPath(organisationId, variantId)}/${encodeURIComponent(askId)}/withdraw`,
-      "POST",
-      { timeZone: shopTimeZone() },
-      undefined,
-      { kind: "prepared", idempotencyKey },
-    ),
+  await requestOperation(
+    organisationId,
+    "sell_out_ask.withdraw",
+    { variantId, askId },
+    idempotencyKey,
   );
 }
 
-/** True when the engine refused the ask because the product is on sale. */
+/** True when the shop refused the ask because the product is on sale. */
 export function askOnSale(error: unknown): boolean {
-  return (
-    error instanceof ControlApiError &&
-    typeof error.details === "object" &&
-    error.details !== null &&
-    (error.details as { error?: unknown }).error === "sell_out_ask_on_sale"
-  );
+  return controlRefusalCode(error) === "sell_out_ask_on_sale";
 }
 
 function asksPath(organisationId: string, variantId: string): string {

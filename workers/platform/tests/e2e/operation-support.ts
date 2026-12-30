@@ -305,19 +305,14 @@ export async function saveShopWeek(
 
 /** The shop has one baker, so a journey has a person to give a shift to. */
 export async function addBaker(owner: Member, personId: string): Promise<void> {
-  const added = await send(
-    `${controlBase(owner.organisationId)}/roster`,
-    owner.session,
-    "PUT",
-    {
-      people: [
-        {
-          personId,
-          before: null,
-          after: { name: "Sota", role: "Baker", archived: false },
-        },
-      ],
-    },
-  );
+  const added = await operate(owner, owner, "roster.people_set", {
+    people: [
+      {
+        personId,
+        before: null,
+        after: { name: "Sota", role: "Baker", archived: false },
+      },
+    ],
+  });
   expect(added.status, JSON.stringify(added.body)).toBe(200);
 }

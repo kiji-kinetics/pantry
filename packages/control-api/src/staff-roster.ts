@@ -52,7 +52,7 @@ const staffDetails = {
   archived: Type.Boolean(),
 } as const;
 
-const staffDetailsSchema = Type.Object(staffDetails, strict);
+export const staffDetailsSchema = Type.Object(staffDetails, strict);
 export type StaffDetails = Static<typeof staffDetailsSchema>;
 
 const staffPersonSchema = Type.Object(
@@ -162,10 +162,6 @@ export type StaffRosterSaved = Static<typeof staffRosterSavedSchema>;
 
 export function parseStaffRosterView(raw: unknown): StaffRosterView | null {
   return Value.Check(staffRosterViewSchema, raw) ? raw : null;
-}
-
-export function parseStaffRosterSaved(raw: unknown): StaffRosterSaved | null {
-  return Value.Check(staffRosterSavedSchema, raw) ? raw : null;
 }
 
 /**

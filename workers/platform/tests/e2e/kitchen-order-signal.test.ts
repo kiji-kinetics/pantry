@@ -37,6 +37,7 @@ import {
   openSocket,
   PUBLIC_ORIGIN,
 } from "./hibernatable-socket-support";
+import { operate } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 import { PlanJourney } from "./production-plan-support";
@@ -235,12 +236,11 @@ async function orderQueueSignalJourney(): Promise<void> {
       isRecord(items.body) ? items.body.items : null,
     )?.[0];
     if (item === undefined) throw new Error(JSON.stringify(items.body));
-    const marked = await send(
-      `${base}/commerce/sold-out/${item.variantId}`,
-      staff.session,
-      "POST",
-      { soldOut: true, timeZone: "Asia/Tokyo" },
-    );
+    const marked = await operate({ organisationId }, staff, "sold_out.mark", {
+      variantId: item.variantId,
+      soldOut: true,
+      deviceTimeZone: "Asia/Tokyo",
+    });
     expect(marked.status, JSON.stringify(marked.body)).toBe(200);
     await counter.next("sold_out");
     await quiet([tablet, counter]);

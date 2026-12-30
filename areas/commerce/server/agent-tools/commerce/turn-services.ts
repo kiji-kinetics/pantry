@@ -32,8 +32,6 @@ import {
   readProductDescriptionDraftForEmbeddedHarness,
 } from "./description-draft-handlers";
 import {
-  markSoldOutForEmbeddedHarness,
-  recordSellOutAskForEmbeddedHarness,
   prepareCommerceReadForEmbeddedHarness,
   readCounterSaleForEmbeddedHarness,
   readEntityContextForEmbeddedHarness,
@@ -50,10 +48,7 @@ import type {
   CommerceToolServices,
   HarnessConfigurationProposalRequest,
 } from "./services";
-import {
-  readOrderAheadForEmbeddedHarness,
-  setOrderAheadForEmbeddedHarness,
-} from "./order-ahead-handlers";
+import { readOrderAheadForEmbeddedHarness } from "./order-ahead-handlers";
 import {
   readDeliveryScheduleForEmbeddedHarness,
   setDeliveryScheduleForEmbeddedHarness,
@@ -119,10 +114,7 @@ export function commerceToolServices(
     orderQueue: {
       readCounterSale: tool(readCounterSaleForEmbeddedHarness),
       readSoldOut: tool(readSoldOutForEmbeddedHarness),
-      markSoldOut: tool(markSoldOutForEmbeddedHarness),
-      recordSellOutAsk: tool(recordSellOutAskForEmbeddedHarness),
       readOrderAhead: tool(readOrderAheadForEmbeddedHarness),
-      setOrderAhead: tool(setOrderAheadForEmbeddedHarness),
     },
     proposeMenuPrice: tool(proposeMenuPriceForHarness),
     costs: costsCommerce(turn),

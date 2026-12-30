@@ -76,11 +76,17 @@ Without any priced product the page shows pieces only.
 - A tap on a sold-out key of the Register opens a popover, for example "Croissant · Sold
   out" and "3 customers asked today.", with **Customer asked**. One tap records one ask,
   and **Undo** shows for 5 seconds. A key shows "Sold out" for a mark and also when the
-  counted stock cannot cover one piece. The route needs the operator role; a viewer
+  counted stock cannot cover one piece. The tap needs the operator role; a viewer
   records nothing. English and Japanese.
-- `sell_out_ask_record` (Café family) records one ask from a message, for example "a
-  customer asked for croissants". Its capability is `commerce.sold_out.mark`, and the
-  person needs the operator role or higher.
+- An ask and its Undo are the operations `sell_out_ask.record` and
+  `sell_out_ask.withdraw` of the Café area (FND-12, CAFE-01). The caller makes the id of
+  the ask: the Register makes it from the tap, and the agent makes one for each
+  customer. So a second request with that id finds the ask and adds none, and a second
+  Undo finds no ask and changes nothing.
+- The tool `sell_out_ask_record` records one ask from a message, for example "a customer
+  asked for croissants", and `sell_out_ask_withdraw` takes an ask back. Nobody decides
+  these steps, because each one takes the other back. The capability is
+  `commerce.sold_out.mark`, and the person needs the operator role or higher.
 
 ### The Bakes page
 
@@ -286,7 +292,7 @@ sell-out.
 - `bake_level_set` is the tool of the operation `bake_level.set`. It takes `decideBy`,
   `limit` and `day` (a weekday level from a first date). The admin or the owner who
   asked confirms it on a card. Capability `kitchen.bake.propose`.
-- `sell_out_ask_record` (Café family), above.
+- `sell_out_ask_record` and `sell_out_ask_withdraw` (operations of the Café area), above.
 - A dismissal has no tool.
 - `shop_day.read` (`areas/kitchen/server/reads/shop-day.ts`, FND-12): the day of the
   Close the day sheet, for an operator or above.

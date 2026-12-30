@@ -3,11 +3,11 @@ import {
   type CommercePickupAheadPolicyV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import {
-  controlMutation,
   controlRead,
   controlRefusal,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 
 /** The Order ahead panel's calls to the Platform (Plan 104). */
@@ -65,19 +65,39 @@ export async function readOrderAheadSettings(
   );
 }
 
+/**
+ * Saves the settings through the operation `order_ahead.set`, or sets and
+ * ends the pause of today through `order_ahead.pause` (FND-12). The panel
+ * reads the settings again after each change.
+ */
 export async function changeOrderAheadSettings(
   organisationId: string,
   change: OrderAheadChange,
   idempotencyKey: string,
-): Promise<OrderAheadSettings> {
-  return parseSettings(
-    await controlMutation(
-      orderAheadPath(organisationId),
-      "PUT",
-      change,
-      undefined,
-      { kind: "prepared", idempotencyKey },
-    ),
+): Promise<void> {
+  if ("pause" in change) {
+    await requestOperation(
+      organisationId,
+      "order_ahead.pause",
+      { paused: change.pause === "today" },
+      idempotencyKey,
+    );
+    return;
+  }
+  await requestOperation(
+    organisationId,
+    "order_ahead.set",
+    {
+      state: change.state,
+      daysAhead: change.daysAhead,
+      slotMinutes: change.slotMinutes,
+      // The operation names "no limit" and "never" with a value, because
+      // null in its input is a field that does not change.
+      slotCapacity: change.slotCapacity ?? 0,
+      cutoff: change.cutoff ?? "none",
+      expectedRevision: change.expectedRevision,
+    },
+    idempotencyKey,
   );
 }
 
