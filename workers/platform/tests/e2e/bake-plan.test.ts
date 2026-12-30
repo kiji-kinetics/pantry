@@ -87,6 +87,7 @@ import {
   saveShopHours,
   waitingOperations,
 } from "./operation-support";
+import { bindProductWorkflow } from "./simulator-support";
 
 const MERCHANT_ID = "merchant_bake_plan";
 const WORKFLOW_ID = "financier";
@@ -297,18 +298,13 @@ async function bakePlanJourney(): Promise<void> {
   });
   // The matcha financier is baked by the financier recipe workflow (D10).
   await applyFinancierWorkflow(organisationId, owner.session);
-  const bound = await send(
-    `${base}/kitchen/product-workflows`,
-    admin.session,
-    "PUT",
-    {
-      locationId: cafeLocation,
-      inventoryItemId: products.raise.inventoryItemId,
-      workflowId: WORKFLOW_ID,
-      outputDestinationId: null,
-      expectedRevision: null,
-    },
-  );
+  const bound = await bindProductWorkflow({ organisationId }, admin, {
+    locationId: cafeLocation,
+    inventoryItemId: products.raise.inventoryItemId,
+    workflowId: WORKFLOW_ID,
+    outputDestinationId: null,
+    expectedRevision: 0,
+  });
   expect(bound.status, JSON.stringify(bound.body)).toBe(200);
 
   // 5. With no decide-by time, a read of the plan arms no deadline alarm.

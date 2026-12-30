@@ -148,7 +148,6 @@ export const PAGE_CHANGES: PageChanges = {
   "kitchen/scenarios/from-analytics": "viewer",
   "kitchen/scenarios/import-legacy": "viewer",
   "kitchen/scenarios/:kitchen_scenario/*": "viewer",
-  "kitchen/floor-layouts/:floor_layout": "viewer",
   "kitchen/simulation-jobs/:simulation_job/*": "viewer",
   "kitchen/*": "viewer",
 };

@@ -332,7 +332,7 @@ export async function restoreCustomerScenarioRevision(
   expectedRevision: number,
   actor: string,
   now: number,
-): Promise<Result<StoredCustomerScenario, CustomerScenarioError>> {
+): Promise<Result<SavedCustomerScenario, CustomerScenarioError>> {
   if (!SCENARIO_ID_PATTERN.test(scenarioId)) {
     return {
       ok: false,
@@ -429,6 +429,10 @@ export async function restoreCustomerScenarioRevision(
   );
 }
 
+/** A save. `changed` false: the store had this document, and no version is new. */
+export type SavedCustomerScenario = StoredCustomerScenario &
+  Readonly<{ changed: boolean }>;
+
 export type CustomerScenarioError = Readonly<{
   code:
     | "customer_scenario_invalid"
@@ -446,7 +450,7 @@ export async function saveCustomerScenario(
   expectedRevision: number | null,
   actor: string,
   now: number,
-): Promise<Result<StoredCustomerScenario, CustomerScenarioError>> {
+): Promise<Result<SavedCustomerScenario, CustomerScenarioError>> {
   const parsed = parseCustomerScenarioDocument(rawDocument);
   if (!parsed.ok) {
     return {
@@ -592,6 +596,7 @@ export async function saveCustomerScenario(
           appliedAt: now,
         },
         document,
+        changed: true,
       },
     };
   }
@@ -605,6 +610,17 @@ export async function saveCustomerScenario(
       },
     };
   }
+
+  // The same document again writes nothing: no version is new.
+  if (existing.current_digest === digest)
+    return {
+      ok: true,
+      value: {
+        summary: mapScenarioSummary(existing),
+        document,
+        changed: false,
+      },
+    };
 
   await env.ARCHIVE.put(
     bakeryScenarioPrefix(organisationId) + digest,
@@ -681,6 +697,7 @@ export async function saveCustomerScenario(
         appliedAt: now,
       },
       document,
+      changed: true,
     },
   };
 }

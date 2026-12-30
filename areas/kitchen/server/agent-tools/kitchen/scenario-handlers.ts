@@ -1,44 +1,20 @@
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
-import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   KitchenScenarioRequestError,
-  type KitchenFloorLayoutDeleteRequest,
   type KitchenFloorLayoutReadRequest,
-  type KitchenFloorLayoutSetRequest,
   type KitchenProductWorkflowsReadRequest,
-  type KitchenProductWorkflowsSetRequest,
   type KitchenScenarioFromAnalyticsRequest,
-  type KitchenScenarioSaveRequest,
   type KitchenScenarioSweepToolRequest,
   type KitchenToolContext,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
-import {
-  liveDeviceMember,
-  untrustedDeviceText,
-  type ToolEffect,
-} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import { untrustedDeviceText } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { runAnalyticsScenario } from "../../scenarios/analytics-replay";
+import { runCustomerScenarioSweep } from "../../scenarios/customer-scenarios";
 import {
-  runCustomerScenarioSweep,
-  saveCustomerScenario,
-} from "../../scenarios/customer-scenarios";
-import {
-  deleteFloorLayout,
   listFloorLayouts,
   readFloorLayout,
-  saveFloorLayout,
 } from "../../scenarios/floor-layouts";
-import {
-  deleteKitchenProductWorkflow,
-  readProductWorkflowBoard,
-  setKitchenProductWorkflow,
-} from "../../scenarios/product-workflows";
-
-const PRODUCT_WORKFLOW_SCOPE = "kitchen-product-workflows:shop";
-const FLOOR_LAYOUT_SCOPE = "kitchen-floor-layouts:shop";
-const CUSTOMER_SCENARIO_SCOPE = "kitchen-scenarios:shop";
+import { readProductWorkflowBoard } from "../../scenarios/product-workflows";
 
 export function readKitchenProductWorkflowsForEmbeddedHarness(
   context: KitchenToolContext,
@@ -77,72 +53,6 @@ export function readKitchenProductWorkflowsForEmbeddedHarness(
       };
     },
   });
-}
-
-export async function setKitchenProductWorkflowForEmbeddedHarness(
-  context: KitchenToolContext,
-  request: KitchenProductWorkflowsSetRequest,
-): Promise<ToolEffect<unknown>> {
-  const { execution, lease } = context;
-  await requireSessionExecution(execution, lease);
-  const { scope } = execution;
-  const member = await liveDeviceMember(
-    scope.database,
-    scope.organisationId,
-    lease,
-  );
-  if (member === null || !roleMayConfigure(member.role)) {
-    throw new KitchenScenarioRequestError(
-      "Only an owner or administrator can edit Kitchen product workflow bindings.",
-    );
-  }
-  return {
-    kind: "shared_draft",
-    member,
-    unavailable:
-      "Kitchen product workflow information-flow context unavailable",
-    draft: {
-      shared: "every_member",
-      edit: {
-        draft: "Kitchen product workflow",
-        capabilityId: CAPABILITY_KEYS.kitchenProductWorkflowEdit,
-        integrationAccountId: "platform",
-        resourceScope: PRODUCT_WORKFLOW_SCOPE,
-      },
-    },
-    run: async () => {
-      if (request.action === "delete") {
-        const deleted = await deleteKitchenProductWorkflow(
-          scope.database,
-          scope.organisationId,
-          {
-            locationId: request.locationId,
-            inventoryItemId: request.inventoryItemId,
-            expectedRevision: request.expectedRevision,
-          },
-        );
-        if (!deleted.ok) {
-          throw new KitchenScenarioRequestError(deleted.error.message);
-        }
-        return { ok: true, deleted: true };
-      }
-      const written = await setKitchenProductWorkflow(
-        scope.database,
-        scope.organisationId,
-        request.binding,
-        member.userId,
-        Date.now(),
-      );
-      if (!written.ok) {
-        throw new KitchenScenarioRequestError(written.error.message);
-      }
-      return {
-        ok: true,
-        kind: written.value.kind,
-        binding: written.value.binding,
-      };
-    },
-  };
 }
 
 export function runKitchenScenarioFromAnalyticsForEmbeddedHarness(
@@ -235,138 +145,6 @@ export function readKitchenFloorLayoutForEmbeddedHarness(
         })),
       };
     },
-  });
-}
-
-async function prepareSharedKitchenDocumentDraft<
-  TSummary,
-  TError extends Readonly<{ message: string }>,
->(
-  context: KitchenToolContext,
-  options: Readonly<{
-    mayEdit: (role: string) => boolean;
-    refusal: string;
-    unavailable: string;
-    draftName: string;
-    resourceScope: string;
-    save: (
-      actor: string,
-      now: number,
-    ) => Promise<
-      Readonly<
-        | { ok: true; value: Readonly<{ summary: TSummary }> }
-        | { ok: false; error: TError }
-      >
-    >;
-  }>,
-): Promise<ToolEffect<unknown>> {
-  const { execution, lease } = context;
-  await requireSessionExecution(execution, lease);
-  const { scope } = execution;
-  const member = await liveDeviceMember(
-    scope.database,
-    scope.organisationId,
-    lease,
-  );
-  if (member === null || !options.mayEdit(member.role)) {
-    throw new KitchenScenarioRequestError(options.refusal);
-  }
-  return {
-    kind: "shared_draft",
-    member,
-    unavailable: options.unavailable,
-    draft: {
-      shared: "every_member",
-      edit: {
-        draft: options.draftName,
-        capabilityId: CAPABILITY_KEYS.kitchenScenarioEdit,
-        integrationAccountId: "platform",
-        resourceScope: options.resourceScope,
-      },
-    },
-    run: async () => {
-      const saved = await options.save(member.userId, Date.now());
-      if (!saved.ok) {
-        throw new KitchenScenarioRequestError(saved.error.message);
-      }
-      return { ok: true, summary: saved.value.summary };
-    },
-  };
-}
-
-export function setKitchenFloorLayoutForEmbeddedHarness(
-  context: KitchenToolContext,
-  request: KitchenFloorLayoutSetRequest,
-): Promise<ToolEffect<unknown>> {
-  const { env, execution } = context;
-  const { scope } = execution;
-  return prepareSharedKitchenDocumentDraft(context, {
-    mayEdit: (role) => role !== "viewer",
-    refusal:
-      "Only an operator, administrator or owner can edit Kitchen floor layouts.",
-    unavailable: "Kitchen floor layout information-flow context unavailable",
-    draftName: "Kitchen floor layout",
-    resourceScope: FLOOR_LAYOUT_SCOPE,
-    save: (actor, now) =>
-      saveFloorLayout(
-        env,
-        scope.database,
-        scope.organisationId,
-        request.document,
-        request.expectedRevision,
-        actor,
-        now,
-      ),
-  });
-}
-
-export function deleteKitchenFloorLayoutForEmbeddedHarness(
-  context: KitchenToolContext,
-  request: KitchenFloorLayoutDeleteRequest,
-): Promise<ToolEffect<unknown>> {
-  const { env, execution } = context;
-  const { scope } = execution;
-  return prepareSharedKitchenDocumentDraft(context, {
-    mayEdit: (role) => role !== "viewer",
-    refusal:
-      "Only an operator, administrator or owner can delete Kitchen floor layouts.",
-    unavailable: "Kitchen floor layout information-flow context unavailable",
-    draftName: "Kitchen floor layout",
-    resourceScope: FLOOR_LAYOUT_SCOPE,
-    save: () =>
-      deleteFloorLayout(
-        env,
-        scope.database,
-        scope.organisationId,
-        request.layoutId,
-        request.expectedRevision,
-      ),
-  });
-}
-
-export function saveKitchenScenarioForEmbeddedHarness(
-  context: KitchenToolContext,
-  request: KitchenScenarioSaveRequest,
-): Promise<ToolEffect<unknown>> {
-  const { env, execution } = context;
-  const { scope } = execution;
-  return prepareSharedKitchenDocumentDraft(context, {
-    mayEdit: (role) =>
-      roleMayConfigure(role as Parameters<typeof roleMayConfigure>[0]),
-    refusal: "Only an owner or administrator can save Kitchen scenarios.",
-    unavailable: "Kitchen scenario information-flow context unavailable",
-    draftName: "Kitchen scenario",
-    resourceScope: CUSTOMER_SCENARIO_SCOPE,
-    save: (actor, now) =>
-      saveCustomerScenario(
-        env,
-        scope.database,
-        scope.organisationId,
-        request.document,
-        request.expectedRevision,
-        actor,
-        now,
-      ),
   });
 }
 

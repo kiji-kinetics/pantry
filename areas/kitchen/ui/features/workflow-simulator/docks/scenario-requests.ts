@@ -26,19 +26,42 @@ import {
   type KitchenScenarioSummary,
   type KitchenScenarioSweepResponse,
 } from "@kiji-kinetics/kitchen-control-api";
+import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
 import {
-  controlMutation,
   controlRead,
+  controlRefusal,
   controlSignal,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import {
+  operationRefusalWords,
+  requestOperation,
+} from "@kiji-kinetics/control/portal/operation-client";
 import { isRecord } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
 
 /**
  * Plan 107 feature request module for Workflow Simulator scenario docks
  * (Pantry analytics replay, product-workflow links, custom floor layouts,
- * and multi-variant sweeps).
+ * and multi-variant sweeps). Each change of a saved record is an operation
+ * (FND-12): a new record has the revision 0 in its input.
  */
+
+/**
+ * The sentence of a refused change of the Simulator, in the person's
+ * language: what the store says is wrong, or the words of the operation.
+ * Null: the request got no refusal with words, such as a lost connection.
+ */
+export function simulatorRefusal(
+  error: unknown,
+  language: Language,
+): string | null {
+  const body = controlRefusal(error)?.body;
+  if (!isRecord(body)) return null;
+  return isRecord(body.detail) && typeof body.detail.message === "string"
+    ? KITCHEN_SCENARIO_TEXTS.in(language, body.detail.message)
+    : (operationRefusalWords(error)?.[language] ?? null);
+}
 
 export async function readProductWorkflows(
   organisationId: string,
@@ -67,12 +90,11 @@ export async function putProductWorkflowBinding(
   }>,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "kitchen/product-workflows"),
-    "PUT",
-    body,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  await requestOperation(
+    organisationId,
+    "kitchen_product_workflow.bind",
+    { ...body, expectedRevision: body.expectedRevision ?? 0 },
+    idempotencyKey,
   );
 }
 
@@ -85,12 +107,11 @@ export async function deleteProductWorkflowBinding(
   }>,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "kitchen/product-workflows"),
-    "DELETE",
+  await requestOperation(
+    organisationId,
+    "kitchen_product_workflow.unbind",
     body,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+    idempotencyKey,
   );
 }
 
@@ -144,12 +165,14 @@ export async function saveFloorLayoutRequest(
   }>,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(organisationId, "kitchen/floor-layouts"),
-    "POST",
-    body,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  await requestOperation(
+    organisationId,
+    "kitchen_floor_layout.save",
+    {
+      document: body.document,
+      expectedRevision: body.expectedRevision ?? 0,
+    },
+    idempotencyKey,
   );
 }
 
@@ -160,15 +183,11 @@ export async function deleteFloorLayoutRequest(
   expectedRevision: number,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(
-      organisationId,
-      `kitchen/floor-layouts/${encodeURIComponent(layoutId)}`,
-    ),
-    "DELETE",
-    { expectedRevision },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  await requestOperation(
+    organisationId,
+    "kitchen_floor_layout.delete",
+    { layoutId, expectedRevision },
+    idempotencyKey,
   );
 }
 
@@ -225,22 +244,18 @@ export async function saveCustomerScenarioRequest(
   }>,
   idempotencyKey: string,
 ): Promise<string> {
-  const raw = await controlMutation(
-    controlPath(organisationId, "kitchen/scenarios"),
-    "POST",
-    body,
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  const outcome = await requestOperation(
+    organisationId,
+    "kitchen_scenario.save",
+    {
+      document: body.document,
+      expectedRevision: body.expectedRevision ?? 0,
+    },
+    idempotencyKey,
   );
-  if (
-    isRecord(raw) &&
-    isRecord(raw.summary) &&
-    typeof raw.summary.scenarioId === "string" &&
-    raw.summary.scenarioId.length > 0
-  ) {
-    return raw.summary.scenarioId;
-  }
-  return body.document.scenarioId;
+  return typeof outcome.scenarioId === "string"
+    ? outcome.scenarioId
+    : body.document.scenarioId;
 }
 
 /** Deletes one customer scenario at the revision that the list showed. */
@@ -250,15 +265,11 @@ export async function deleteCustomerScenarioRequest(
   expectedRevision: number,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(
-      organisationId,
-      `kitchen/scenarios/${encodeURIComponent(scenarioId)}`,
-    ),
-    "DELETE",
-    { expectedRevision },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  await requestOperation(
+    organisationId,
+    "kitchen_scenario.delete",
+    { scenarioId, expectedRevision },
+    idempotencyKey,
   );
 }
 
@@ -278,7 +289,7 @@ export async function readCustomerScenarioRevisions(
   return parseKitchenScenarioRevisionListResponse(raw);
 }
 
-/** Restores a historical scenario revision as a new head revision. */
+/** Restores a historical scenario revision as a new head revision, and reads its summary. */
 export async function restoreCustomerScenarioRevisionRequest(
   organisationId: string,
   scenarioId: string,
@@ -286,22 +297,15 @@ export async function restoreCustomerScenarioRevisionRequest(
   expectedRevision: number,
   idempotencyKey: string,
 ): Promise<KitchenScenarioSummary | null> {
-  const raw = await controlMutation(
-    controlPath(
-      organisationId,
-      `kitchen/scenarios/${encodeURIComponent(scenarioId)}/revisions/${targetRevision}/restore`,
-    ),
-    "POST",
-    { expectedRevision },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  await requestOperation(
+    organisationId,
+    "kitchen_scenario.restore",
+    { scenarioId, version: targetRevision, expectedRevision },
+    idempotencyKey,
   );
-  if (!isRecord(raw) || !isRecord(raw.summary)) return null;
-  const parsed = parseKitchenScenarioListResponse({
-    ok: true,
-    scenarios: [raw.summary],
-  });
-  return parsed?.scenarios[0] ?? null;
+  // The answer of an operation holds no title: the page reads the scenario.
+  const restored = await readCustomerScenarioDetail(organisationId, scenarioId);
+  return restored?.summary ?? null;
 }
 
 /** Reads the currently applied Plan 84 Workflow Canvas document for one recipe workflow. */

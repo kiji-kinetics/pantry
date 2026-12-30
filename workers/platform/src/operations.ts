@@ -128,6 +128,10 @@ import {
   costsGoogleSheetUnlink,
 } from "@kiji-kinetics/area-kitchen/server/operations/costs-google-sheet";
 import { marketIndicatorLink } from "@kiji-kinetics/area-kitchen/server/operations/market-indicators";
+import {
+  kitchenProductWorkflowBind,
+  kitchenProductWorkflowUnbind,
+} from "@kiji-kinetics/area-kitchen/server/operations/product-workflows";
 import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipes";
 import {
   productionRequestAdvance,
@@ -138,6 +142,13 @@ import {
   counterLeftoversDiscard,
   shopDayClose,
 } from "@kiji-kinetics/area-kitchen/server/operations/shop-day";
+import {
+  kitchenFloorLayoutDelete,
+  kitchenFloorLayoutSave,
+  kitchenScenarioDelete,
+  kitchenScenarioRestore,
+  kitchenScenarioSave,
+} from "@kiji-kinetics/area-kitchen/server/operations/simulator-records";
 import {
   stockAdjust,
   stockCount,
@@ -207,6 +218,13 @@ export const AGENT_OPERATIONS = [
   bakePlanAccept,
   bakePlanDismiss,
   handBakeRecord,
+  kitchenProductWorkflowBind,
+  kitchenProductWorkflowUnbind,
+  kitchenFloorLayoutSave,
+  kitchenFloorLayoutDelete,
+  kitchenScenarioSave,
+  kitchenScenarioDelete,
+  kitchenScenarioRestore,
   rosterShiftsSet,
   shopHoursChange,
   menuBoardPublish,

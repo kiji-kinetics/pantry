@@ -30,9 +30,7 @@ import {
 } from "./costs-handlers";
 import { readRecipeWorkflowForEmbeddedHarness } from "./handlers";
 import { readSuppliersForEmbeddedHarness } from "./supplier-handlers";
-import {
-  readProductionPlanForEmbeddedHarness,
-} from "./production-plan-handlers";
+import { readProductionPlanForEmbeddedHarness } from "./production-plan-handlers";
 import type { KitchenToolServices } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import {
   moveWorkflowCanvasForEmbeddedHarness,
@@ -43,10 +41,6 @@ import {
   readKitchenFloorLayoutForEmbeddedHarness,
   readKitchenProductWorkflowsForEmbeddedHarness,
   runKitchenScenarioFromAnalyticsForEmbeddedHarness,
-  saveKitchenScenarioForEmbeddedHarness,
-  setKitchenFloorLayoutForEmbeddedHarness,
-  deleteKitchenFloorLayoutForEmbeddedHarness,
-  setKitchenProductWorkflowForEmbeddedHarness,
   sweepKitchenScenarioForEmbeddedHarness,
 } from "./scenario-handlers";
 
@@ -136,16 +130,10 @@ export function kitchenToolServices(
     readKitchenProductWorkflows: tool(
       readKitchenProductWorkflowsForEmbeddedHarness,
     ),
-    setKitchenProductWorkflow: tool(
-      setKitchenProductWorkflowForEmbeddedHarness,
-    ),
     runKitchenScenarioFromAnalytics: tool(
       runKitchenScenarioFromAnalyticsForEmbeddedHarness,
     ),
     readKitchenFloorLayout: tool(readKitchenFloorLayoutForEmbeddedHarness),
-    setKitchenFloorLayout: tool(setKitchenFloorLayoutForEmbeddedHarness),
-    deleteKitchenFloorLayout: tool(deleteKitchenFloorLayoutForEmbeddedHarness),
-    saveKitchenScenario: tool(saveKitchenScenarioForEmbeddedHarness),
     sweepKitchenScenario: tool(sweepKitchenScenarioForEmbeddedHarness),
     verifyKitchenPhysics: tool(verifyKitchenPhysicsForEmbeddedHarness),
   };

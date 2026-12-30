@@ -8,7 +8,7 @@ import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { ActionMenu, Button, Switch } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import {
   buildCustomerScenarioDocument,
   defaultCustomScenarioDraft,
@@ -34,6 +34,7 @@ import {
   readFloorLayoutDetail,
   readProductWorkflows,
   saveCustomerScenarioRequest,
+  simulatorRefusal,
   type CustomerScenarioDetail,
 } from "./scenario-requests";
 import { ScenarioWorkflowDagEditor } from "./scenario-workflow-dag-editor";
@@ -304,6 +305,7 @@ export function CustomScenarioForm(
   props: CustomScenarioFormProps,
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
+  const language = useLanguage();
   const isEditMode = props.editScenarioId !== undefined;
   const isDuplicateMode =
     !isEditMode && props.duplicateScenarioId !== undefined;
@@ -746,7 +748,10 @@ export function CustomScenarioForm(
         );
         await props.onSaved(savedId, runSweepImmediately, isEdit);
       } catch (error) {
-        setSaveError(formatError(error, text.saveFailed));
+        setSaveError(
+          simulatorRefusal(error, language) ??
+            formatError(error, text.saveFailed),
+        );
         if (error instanceof ControlApiError && error.status === 409) {
           setSaveStale(true);
         }
@@ -758,6 +763,7 @@ export function CustomScenarioForm(
       activeLayoutSummary,
       draft,
       editingDetail,
+      language,
       layoutDoc,
       props,
       text.saveFailed,

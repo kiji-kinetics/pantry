@@ -62,10 +62,6 @@ export type SetKitchenProductWorkflowInput = Static<
   typeof setKitchenProductWorkflowInputSchema
 >;
 
-export const parseSetKitchenProductWorkflowInput = nullableParser(
-  recordParser(setKitchenProductWorkflowInputSchema),
-);
-
 const deleteKitchenProductWorkflowInputSchema = Type.Object(
   {
     locationId,
@@ -78,10 +74,6 @@ const deleteKitchenProductWorkflowInputSchema = Type.Object(
 export type DeleteKitchenProductWorkflowInput = Static<
   typeof deleteKitchenProductWorkflowInputSchema
 >;
-
-export const parseDeleteKitchenProductWorkflowInput = nullableParser(
-  recordParser(deleteKitchenProductWorkflowInputSchema),
-);
 
 const productWorkflowCatalogItemSchema = Type.Object(
   {

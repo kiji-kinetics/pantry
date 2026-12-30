@@ -353,8 +353,6 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.commerceWorkflowCanvasMove,
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,
-  CAPABILITY_KEYS.kitchenProductWorkflowEdit,
-  CAPABILITY_KEYS.kitchenScenarioEdit,
   CAPABILITY_KEYS.kitchenPhysicsRun,
   // Only the members see a logo, in the Portal.
   CAPABILITY_KEYS.organisationLogoChange,

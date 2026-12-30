@@ -4,14 +4,13 @@ import type {
   KitchenScenarioSummary,
 } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import { KITCHEN_SCENARIO_TEXTS } from "@kiji-kinetics/control-api/texts/kitchen-scenarios";
-import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import {
   readCustomerScenarioRevisions,
   restoreCustomerScenarioRevisionRequest,
+  simulatorRefusal,
 } from "./scenario-requests";
 
 const MESSAGES = defineMessages({
@@ -104,23 +103,6 @@ const MESSAGES = defineMessages({
   },
 });
 
-const RESTORE_REFUSALS: ReadonlySet<unknown> = new Set([
-  "customer_scenario_invalid",
-  "customer_scenario_stale",
-  "customer_scenario_not_found",
-  "floor_layout_not_found",
-]);
-
-function refusedRestore(error: unknown, language: Language): string | null {
-  if (!(error instanceof ControlApiError)) return null;
-  const body = error.details;
-  return isRecord(body) &&
-    RESTORE_REFUSALS.has(body.error) &&
-    typeof body.message === "string"
-    ? KITCHEN_SCENARIO_TEXTS.in(language, body.message)
-    : null;
-}
-
 function formatAppliedAt(appliedAt: number, language: Language): string {
   try {
     return new Intl.DateTimeFormat(language === "ja" ? "ja-JP" : "en-US", {
@@ -205,7 +187,7 @@ export function ScenarioRevisionHistory(
         }
         await props.onRestored(summary);
       } catch (error) {
-        const refused = refusedRestore(error, language);
+        const refused = simulatorRefusal(error, language);
         setRestoreError(
           refused !== null
             ? text.restoreRefused(refused)

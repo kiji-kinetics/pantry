@@ -552,6 +552,49 @@ An agent and the page route of a read use the reads of FND-12 in
 - A job with no stored chunk for a lease reads as `expired`. The read does not write that
   end: the next submit or the page writes it.
 
+### The saved records of the Simulator
+
+A floor layout, a scenario with its versions, and the link of a product to its recipe
+workflow are records that each member reads. Each change of one is an operation (FND-12)
+in `areas/kitchen/server/operations/simulator-records.ts` and `product-workflows.ts`: the
+docks of the Simulator send it with `requestOperation`, and the agent has it as a tool.
+A person without the role is refused by the gate (`organisation_role_insufficient`, 404).
+
+| Operation                         | Capability                      | Lowest role | Level | What it does                                                |
+| --------------------------------- | ------------------------------- | ----------- | ----: | ----------------------------------------------------------- |
+| `kitchen_floor_layout.save`       | `kitchen.scenario.edit`         | Operator    |     2 | Saves a floor layout document as a new revision             |
+| `kitchen_floor_layout.delete`     | `kitchen.scenario.edit`         | Operator    |     2 | Deletes a layout that no saved scenario uses                |
+| `kitchen_scenario.save`           | `kitchen.scenario.edit`         | Admin       |     2 | Checks that the shift can run, and saves a new version      |
+| `kitchen_scenario.delete`         | `kitchen.scenario.edit`         | Admin       |     2 | Deletes a scenario with each of its versions                |
+| `kitchen_scenario.restore`        | `kitchen.scenario.edit`         | Admin       |     1 | Makes the content of an older version the newest version    |
+| `kitchen_product_workflow.bind`   | `kitchen.product_workflow.edit` | Admin       |     2 | Links a product at a location to an applied recipe workflow |
+| `kitchen_product_workflow.unbind` | `kitchen.product_workflow.edit` | Admin       |     2 | Removes that link                                           |
+
+- **The revision.** A dock gives the revision that it read, and 0 for a record that is
+  new, so a second person who changed the record gets `…_stale` (409). The agent gives
+  null: the server takes the record of now. The card shows the values of now, and a
+  change before the answer gives the person a new card.
+- **A save of the same document writes nothing.** The store compares the digest: no
+  revision is new, and the answer says `changed: false`. So does a link that stands. A
+  delete of a record that is gone answers `deleted: false`.
+- **A restore has an undo.** Each version stays, so the restore of the version of before
+  gives its content back. A restore runs with no card. Each other step waits for the
+  person who asked: the answer of an operation holds no text, so it cannot hold the
+  document or the title of before.
+- **The cards.** A save names the title before and after, the size of the room and the
+  count of the equipment, or the staff and the products of a scenario. A link names the
+  product and the recipe. Each name is text of a person: it is the value of its line,
+  and never its label.
+- **A refusal** has the sentence of the store in its detail, such as the step that the
+  shift cannot run or the scenarios that use a layout. The dock shows that sentence in
+  the person's language.
+- **Not operations.** A run from sales data, a sweep and a cost projection keep nothing:
+  they stay routes and read tools. The import of a legacy scenario stays a route of the
+  page. A saved run of the workspace, the physics summaries and the findings of a
+  browser run are results that the browser computed: the page sends them, and no agent
+  gives them. A change of a recipe workflow stays a proposal that an owner or an admin
+  reviews as a graph on the canvas, with the digests of its document (KIT-03).
+
 ## Contracts
 
 - **Portal feature:** `areas/kitchen/ui/features/workflow-simulator/` (route, views,

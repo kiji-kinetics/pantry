@@ -258,10 +258,11 @@ values come from a vendor simulation file, so they are not a rating.
   placements that `server-mujoco-job` proves. A room under 4 m deep has no room
   for it: the server refuses the floor, and the drawer shows the reason. A reach
   check has no saved run. An operator deletes a layout in the same drawer
-  (`DELETE …/kitchen/floor-layouts/:layoutId` at the revision that the list
-  showed), and the agent with `kitchen_floor_layout_delete`; a layout that a
-  saved scenario uses is refused (`floor_layout_in_use`, with the scenarios'
-  names). A deleted layout's earlier jobs keep their recordings, and a new
+  (the operation `kitchen_floor_layout.delete`, at the revision that the list
+  showed), and the agent asks for the same operation, which waits on a card of
+  the person who asked (KIT-01, "The saved records of the Simulator"); a layout
+  that a saved scenario uses is refused (`floor_layout_in_use`, with the
+  scenarios' names). A deleted layout's earlier jobs keep their recordings, and a new
   reach check of it is refused (`simulation_target_not_found`).
 - The server compiles the scenario and names a cell configuration for each cell
   by its model hash (`curatedCellConfigurations` in

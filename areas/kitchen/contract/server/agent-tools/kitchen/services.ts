@@ -22,7 +22,6 @@ import type {
   AnalyticsScenarioRunRequest,
   KitchenSimulationJobTarget,
   SellOutWindowDays,
-  SetKitchenProductWorkflowInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import type {
   AgentRunSaveVerification,
@@ -290,44 +289,16 @@ type KitchenScheduleRunTool = (
 /** A headless schedule run request refused in words the agent can act on. */
 export class KitchenScheduleRequestError extends ToolRequestError {}
 
-/** Plan 107 phase 1B: product-workflow read/write and analytics replay requests. */
+/** Plan 107 phase 1B: the product-workflow read and the analytics replay requests. */
 export type KitchenProductWorkflowsReadRequest = Readonly<{
   locationId: string | null;
 }>;
-
-export type KitchenProductWorkflowsSetRequest =
-  | Readonly<{
-      action: "set";
-      binding: SetKitchenProductWorkflowInput;
-    }>
-  | Readonly<{
-      action: "delete";
-      locationId: string;
-      inventoryItemId: string;
-      expectedRevision: number;
-    }>;
 
 export type KitchenScenarioFromAnalyticsRequest = AnalyticsScenarioRunRequest;
 
 export type KitchenFloorLayoutReadRequest = Readonly<{
   locationId: string | null;
   layoutId: string | null;
-}>;
-
-export type KitchenFloorLayoutSetRequest = Readonly<{
-  document: Readonly<Record<string, unknown>>;
-  expectedRevision: number | null;
-}>;
-
-/** Deletes one floor layout at the revision that the agent read. */
-export type KitchenFloorLayoutDeleteRequest = Readonly<{
-  layoutId: string;
-  expectedRevision: number;
-}>;
-
-export type KitchenScenarioSaveRequest = Readonly<{
-  document: Readonly<Record<string, unknown>>;
-  expectedRevision: number | null;
 }>;
 
 export type KitchenScenarioSweepToolRequest = Readonly<{
@@ -356,10 +327,6 @@ type KitchenProductWorkflowsReadTool = (
   request: KitchenProductWorkflowsReadRequest,
 ) => Promise<unknown>;
 
-type KitchenProductWorkflowsSetTool = (
-  request: KitchenProductWorkflowsSetRequest,
-) => Promise<PreparedEffect>;
-
 type KitchenScenarioFromAnalyticsTool = (
   request: KitchenScenarioFromAnalyticsRequest,
 ) => Promise<unknown>;
@@ -367,18 +334,6 @@ type KitchenScenarioFromAnalyticsTool = (
 type KitchenFloorLayoutReadTool = (
   request: KitchenFloorLayoutReadRequest,
 ) => Promise<unknown>;
-
-type KitchenFloorLayoutSetTool = (
-  request: KitchenFloorLayoutSetRequest,
-) => Promise<PreparedEffect>;
-
-type KitchenFloorLayoutDeleteTool = (
-  request: KitchenFloorLayoutDeleteRequest,
-) => Promise<PreparedEffect>;
-
-type KitchenScenarioSaveTool = (
-  request: KitchenScenarioSaveRequest,
-) => Promise<PreparedEffect>;
 
 type KitchenScenarioSweepTool = (
   request: KitchenScenarioSweepToolRequest,
@@ -408,12 +363,8 @@ export type KitchenToolServices = {
   readonly readBakeRun: BakeRunReadTool;
   readonly runKitchenSchedule?: KitchenScheduleRunTool;
   readonly readKitchenProductWorkflows?: KitchenProductWorkflowsReadTool;
-  readonly setKitchenProductWorkflow?: KitchenProductWorkflowsSetTool;
   readonly runKitchenScenarioFromAnalytics?: KitchenScenarioFromAnalyticsTool;
   readonly readKitchenFloorLayout?: KitchenFloorLayoutReadTool;
-  readonly setKitchenFloorLayout?: KitchenFloorLayoutSetTool;
-  readonly deleteKitchenFloorLayout?: KitchenFloorLayoutDeleteTool;
-  readonly saveKitchenScenario?: KitchenScenarioSaveTool;
   readonly sweepKitchenScenario?: KitchenScenarioSweepTool;
   readonly verifyKitchenPhysics?: KitchenPhysicsVerifyTool;
 };

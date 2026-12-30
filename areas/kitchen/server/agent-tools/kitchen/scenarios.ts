@@ -2,20 +2,12 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
-import {
-  parseAnalyticsScenarioRunRequest,
-  parseDeleteKitchenProductWorkflowInput,
-  parseSetKitchenProductWorkflowInput,
-} from "@kiji-kinetics/kitchen-control-api";
+import { parseAnalyticsScenarioRunRequest } from "@kiji-kinetics/kitchen-control-api";
 import {
   KitchenScenarioRequestError,
   defineKitchenTool,
-  type KitchenFloorLayoutDeleteRequest,
   type KitchenFloorLayoutReadRequest,
-  type KitchenFloorLayoutSetRequest,
   type KitchenProductWorkflowsReadRequest,
-  type KitchenProductWorkflowsSetRequest,
-  type KitchenScenarioSaveRequest,
   type KitchenScenarioSweepToolRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
@@ -28,11 +20,6 @@ const REQUIRED_LOCATION_ID = textLimit({
   type: "string",
   minLength: 1,
   maxLength: 128,
-});
-const INVENTORY_ITEM_ID = textLimit({
-  type: "string",
-  minLength: 1,
-  maxLength: 255,
 });
 
 export const kitchenProductWorkflowsRead = defineKitchenTool({
@@ -60,52 +47,6 @@ export const kitchenProductWorkflowsRead = defineKitchenTool({
     readKitchenProductWorkflows === undefined
       ? undefined
       : (request) => readKitchenProductWorkflows(request),
-});
-
-export const kitchenProductWorkflowsSet = defineKitchenTool({
-  name: "kitchen_product_workflows_set",
-  description:
-    "Bind or unbind a shop inventory item at a location to an applied Kitchen recipe workflow. Restricted to owners and administrators. Pass workflowId null to delete an existing binding (expectedRevision must match the current revision). Pass expectedRevision null for a new binding.",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      locationId: REQUIRED_LOCATION_ID,
-      inventoryItemId: INVENTORY_ITEM_ID,
-      workflowId: {
-        type: ["string", "null"],
-        pattern: "^[a-z0-9][a-z0-9-]{0,127}$",
-      },
-      outputDestinationId: textLimit({
-        type: ["string", "null"],
-        minLength: 1,
-        maxLength: 128,
-      }),
-      expectedRevision: { type: ["integer", "null"], minimum: 1 },
-    },
-    required: [
-      "locationId",
-      "inventoryItemId",
-      "workflowId",
-      "outputDestinationId",
-      "expectedRevision",
-    ],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: parseSetArgs,
-  effect: "draft",
-  rerun: {
-    kind: "none",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.kitchenProductWorkflowEdit,
-  },
-  unavailable: "Kitchen product workflow edit is unavailable",
-  prepare: ({ setKitchenProductWorkflow }) =>
-    setKitchenProductWorkflow === undefined
-      ? undefined
-      : (request) => setKitchenProductWorkflow(request),
 });
 
 export const kitchenScenarioFromAnalytics = defineKitchenTool({
@@ -228,90 +169,6 @@ export const kitchenFloorLayoutRead = defineKitchenTool({
       : (request) => readKitchenFloorLayout(request),
 });
 
-export const kitchenFloorLayoutSet = defineKitchenTool({
-  name: "kitchen_floor_layout_set",
-  description:
-    "Save a tenant-authored FloorLayoutDocument (floor_layout.v1) with custom room dimensions, walls, doors and equipment ratedKw. Operators and admins may edit layouts; pass expectedRevision null for a new layout.",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      document: { type: "object" },
-      expectedRevision: { type: ["integer", "null"], minimum: 1 },
-    },
-    required: ["document", "expectedRevision"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: parseFloorLayoutSetArgs,
-  effect: "draft",
-  rerun: { kind: "none" },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.kitchenScenarioEdit,
-  },
-  unavailable: "Kitchen floor layout save is unavailable",
-  prepare: ({ setKitchenFloorLayout }) =>
-    setKitchenFloorLayout === undefined
-      ? undefined
-      : (request) => setKitchenFloorLayout(request),
-});
-
-export const kitchenFloorLayoutDelete = defineKitchenTool({
-  name: "kitchen_floor_layout_delete",
-  description:
-    "Delete one saved Kitchen floor layout. Pass its layoutId and its currentRevision from kitchen_floor_layout_read as expectedRevision. A layout that a saved scenario uses is refused with the names of those scenarios. Operators and admins may delete layouts.",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      layoutId: { type: "string", pattern: ID_PATTERN },
-      expectedRevision: { type: "integer", minimum: 1 },
-    },
-    required: ["layoutId", "expectedRevision"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: parseFloorLayoutDeleteArgs,
-  effect: "draft",
-  rerun: { kind: "none" },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.kitchenScenarioEdit,
-  },
-  unavailable: "Kitchen floor layout delete is unavailable",
-  prepare: ({ deleteKitchenFloorLayout }) =>
-    deleteKitchenFloorLayout === undefined
-      ? undefined
-      : (request) => deleteKitchenFloorLayout(request),
-});
-
-export const kitchenScenarioSave = defineKitchenTool({
-  name: "kitchen_scenario_save",
-  description:
-    "Save a named CustomerScenarioDocument (customer_scenario.v1) revision referencing a saved FloorLayoutDocument. Restricted to owners and admins; pass expectedRevision null for a new scenario.",
-  input: jsonSchema({
-    type: "object",
-    properties: {
-      document: { type: "object" },
-      expectedRevision: { type: ["integer", "null"], minimum: 1 },
-    },
-    required: ["document", "expectedRevision"],
-    additionalProperties: false,
-  }),
-  decodeOnly: true,
-  decode: parseScenarioSaveArgs,
-  effect: "draft",
-  rerun: { kind: "none" },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.kitchenScenarioEdit,
-  },
-  unavailable: "Kitchen scenario save is unavailable",
-  prepare: ({ saveKitchenScenario }) =>
-    saveKitchenScenario === undefined
-      ? undefined
-      : (request) => saveKitchenScenario(request),
-});
-
 export const kitchenScenarioSweep = defineKitchenTool({
   name: "kitchen_scenario_sweep",
   description:
@@ -373,57 +230,6 @@ function parseFloorLayoutReadArgs(
   };
 }
 
-function parseDocumentSaveArgs(
-  input: unknown,
-  label: string,
-): Readonly<{
-  document: Readonly<Record<string, unknown>>;
-  expectedRevision: number | null;
-}> {
-  if (
-    !isRecord(input) ||
-    !hasExactKeys(input, ["document", "expectedRevision"]) ||
-    !isRecord(input.document) ||
-    (input.expectedRevision !== null &&
-      (typeof input.expectedRevision !== "number" ||
-        !Number.isInteger(input.expectedRevision) ||
-        input.expectedRevision < 1))
-  ) {
-    throw new KitchenScenarioRequestError(`${label} arguments are invalid.`);
-  }
-  return {
-    document: input.document,
-    expectedRevision: input.expectedRevision,
-  };
-}
-
-function parseFloorLayoutSetArgs(input: unknown): KitchenFloorLayoutSetRequest {
-  return parseDocumentSaveArgs(input, "kitchen_floor_layout_set");
-}
-
-function parseFloorLayoutDeleteArgs(
-  input: unknown,
-): KitchenFloorLayoutDeleteRequest {
-  if (
-    !isRecord(input) ||
-    !hasExactKeys(input, ["layoutId", "expectedRevision"]) ||
-    typeof input.layoutId !== "string" ||
-    !new RegExp(ID_PATTERN, "u").test(input.layoutId) ||
-    typeof input.expectedRevision !== "number" ||
-    !Number.isInteger(input.expectedRevision) ||
-    input.expectedRevision < 1
-  ) {
-    throw new KitchenScenarioRequestError(
-      "kitchen_floor_layout_delete expects layoutId and expectedRevision (an integer from 1).",
-    );
-  }
-  return { layoutId: input.layoutId, expectedRevision: input.expectedRevision };
-}
-
-function parseScenarioSaveArgs(input: unknown): KitchenScenarioSaveRequest {
-  return parseDocumentSaveArgs(input, "kitchen_scenario_save");
-}
-
 function parseScenarioSweepArgs(
   input: unknown,
 ): KitchenScenarioSweepToolRequest {
@@ -462,41 +268,4 @@ function parseReadArgs(input: unknown): KitchenProductWorkflowsReadRequest {
         ? input.locationId.trim()
         : null,
   };
-}
-
-function parseSetArgs(input: unknown): KitchenProductWorkflowsSetRequest {
-  if (
-    !isRecord(input) ||
-    !hasExactKeys(input, [
-      "locationId",
-      "inventoryItemId",
-      "workflowId",
-      "outputDestinationId",
-      "expectedRevision",
-    ])
-  ) {
-    throw new KitchenScenarioRequestError(
-      "kitchen_product_workflows_set arguments are invalid.",
-    );
-  }
-  if (input.workflowId === null) {
-    const del = parseDeleteKitchenProductWorkflowInput({
-      locationId: input.locationId,
-      inventoryItemId: input.inventoryItemId,
-      expectedRevision: input.expectedRevision,
-    });
-    if (del === null) {
-      throw new KitchenScenarioRequestError(
-        "Deleting a binding requires locationId, inventoryItemId and positive integer expectedRevision.",
-      );
-    }
-    return { action: "delete", ...del };
-  }
-  const set = parseSetKitchenProductWorkflowInput(input);
-  if (set === null) {
-    throw new KitchenScenarioRequestError(
-      "Binding a product workflow requires valid locationId, inventoryItemId, workflowId and expectedRevision.",
-    );
-  }
-  return { action: "set", binding: set };
 }

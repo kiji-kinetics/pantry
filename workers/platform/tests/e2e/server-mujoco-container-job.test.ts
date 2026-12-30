@@ -37,6 +37,7 @@ import {
   toolValue,
 } from "./kitchen-slack-support";
 import { network } from "./network";
+import { saveLayout } from "./simulator-support";
 import { fixtureDatabase } from "./organisation-database";
 import {
   allowAsPortal,
@@ -505,12 +506,12 @@ async function serverMujocoContainerJobJourney(): Promise<void> {
   // saves a floor with a robot cell, and the agent starts the check: the
   // engine composes the workcell of that floor, and the arm carries a tray
   // to the oven and to the rack.
-  const layoutsUrl = `${controlBase(ORGANISATION_ID)}/kitchen/floor-layouts`;
   const saveFloor = async (document: Record<string, unknown>) => {
-    const answer = await send(layoutsUrl, actorSession, "POST", {
+    const answer = await saveLayout(
+      { organisationId: ORGANISATION_ID },
+      { session: actorSession },
       document,
-      expectedRevision: null,
-    });
+    );
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
   };
   await saveFloor(reachFloor(REACH_LAYOUT));
