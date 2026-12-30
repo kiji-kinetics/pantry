@@ -2,6 +2,31 @@ import type { Text } from "yjs";
 
 export type TextInputRange = Readonly<{ start: number; end: number }>;
 
+/**
+ * The place of the one passage that a caller replaces in a text, and the text
+ * after it. Null: the passage is not in the text exactly one time, or the new
+ * text is the passage itself. An empty passage names an empty text.
+ */
+export function replaceUniquePassage(
+  text: string,
+  oldText: string,
+  newText: string,
+): Readonly<{ text: string; range: TextInputRange }> | null {
+  const start = text.indexOf(oldText);
+  if (
+    (oldText.length === 0 && text.length !== 0) ||
+    start < 0 ||
+    oldText === newText ||
+    (oldText.length > 0 && text.indexOf(oldText, start + 1) !== -1)
+  )
+    return null;
+  const end = start + oldText.length;
+  return {
+    text: text.slice(0, start) + newText + text.slice(end),
+    range: { start, end },
+  };
+}
+
 export function normalizePlainText(value: string): string {
   return value.replace(/\r\n?/gu, "\n");
 }

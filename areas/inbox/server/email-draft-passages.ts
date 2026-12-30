@@ -3,6 +3,7 @@ import type {
   EmailDraftDoc,
   EmailDraftField,
 } from "@kiji-kinetics/email-draft-crdt";
+import { replaceUniquePassage } from "@kiji-kinetics/collaboration";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
 /**
@@ -38,22 +39,14 @@ export function replaceEmailDraftPassages(
   edits: readonly EmailDraftPassage[],
 ): Result<null, EmailDraftPassageError> {
   for (const [index, edit] of edits.entries()) {
-    const before = document.readField(edit.field);
-    const start = before.indexOf(edit.oldText);
-    if (
-      (edit.oldText.length === 0 && before.length !== 0) ||
-      start < 0 ||
-      edit.oldText === edit.newText ||
-      (edit.oldText.length > 0 &&
-        before.indexOf(edit.oldText, start + 1) !== -1)
-    )
-      return { ok: false, error: { code: "passage_conflict", index } };
-    const end = start + edit.oldText.length;
-    const made = document.edit(
-      edit.field,
-      before.slice(0, start) + edit.newText + before.slice(end),
-      { start, end },
+    const replaced = replaceUniquePassage(
+      document.readField(edit.field),
+      edit.oldText,
+      edit.newText,
     );
+    if (replaced === null)
+      return { ok: false, error: { code: "passage_conflict", index } };
+    const made = document.edit(edit.field, replaced.text, replaced.range);
     if (!made.ok) return { ok: false, error: { code: made.error.code, index } };
   }
   return { ok: true, value: null };

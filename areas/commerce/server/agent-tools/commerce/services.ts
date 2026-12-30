@@ -20,15 +20,12 @@ import type {
   CheckoutRoutesChangeRequest,
 } from "../../checkout-routes-action";
 import type {
-  DraftAgentEditRequest,
   DraftAgentReadArgs,
   DraftAgentSnapshot,
 } from "../../actors/product-description-draft";
-import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
-import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { ShopDeliverySchedule } from "../../delivery-schedule";
 
 type CommerceActionProposal = (
@@ -102,12 +99,6 @@ type ProductDescriptionDraftRead = (
   request: DraftAgentReadArgs,
 ) => Promise<DraftAgentSnapshot>;
 
-type ProductDescriptionDraftEdit = (
-  request: DraftAgentEditRequest,
-  operationId: string,
-  boundary: CatalogExecutionContext,
-) => Promise<PreparedEffect>;
-
 /**
  * A description draft request that the model can correct, such as a product
  * id that names no product. Its message reaches the model.
@@ -127,7 +118,6 @@ export type CommerceToolServices = {
     Readonly<{ location: ShopLocation | null }>
   >;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
-  readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;
   readonly proposeOrderRefund: OrderRefundProposal;
   readonly readOrdersNeedingReview: () => Promise<OrdersNeedingReview>;

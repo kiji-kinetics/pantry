@@ -102,6 +102,23 @@ export function decideOperation(
 }
 
 /**
+ * The person answers the one operation that waits for them, in the Portal.
+ * Gives the card and the answer of the server.
+ */
+export async function answerOnlyCard(
+  shop: Shop,
+  person: Pick<Member, "session">,
+  answer: "allow" | "refuse",
+): Promise<Readonly<{ card: PendingOperation; body: unknown }>> {
+  const [card, ...others] = await waitingOperations(shop, person);
+  expect(others).toEqual([]);
+  if (card === undefined) throw new Error("No card waits for this person");
+  const decided = await decideOperation(shop, person, card, answer);
+  expect(decided.status, JSON.stringify(decided.body)).toBe(200);
+  return { card, body: decided.body };
+}
+
+/**
  * The person says the phrase of this exact card, as the Portal hears it, and
  * the Portal then sends the answer. Gives the phrase and the answer.
  */

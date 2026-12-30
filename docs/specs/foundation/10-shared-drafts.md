@@ -364,12 +364,19 @@ has no document, no sync and no storage.
 - The gate runs a step again with the key of its first run when that run had no certain
   end (FND-12). The first run wrote a record with the id of that key, so the second run
   writes nothing and has the answer of the first, also when a person changed the draft
-  in between. The menu draft, the production plan, the costs sheet and the email draft
-  have this rule.
+  in between. The menu draft, the production plan, the costs sheet, the email draft and
+  the description draft have this rule.
 - The email draft has the operations too (INB-01): `email_draft.edit` replaces 1 to 20
   exact, unique passages of the subject, the preview text and the body, and
   `email_draft.edit_undo` takes one such call back. The older receipts of an agent edit
   (`email_draft_operation`) are gone: the record of a change answers a repeated call.
+- The description draft of a product has them too: `product_description_draft.edit`
+  replaces 1 to 20 exact, unique passages of the draft of one product, and
+  `product_description_draft.edit_undo` takes one such call back. An edit starts the
+  draft from the description of the product if none exists. The older receipts of an
+  agent edit (`product_description_draft_operation`) are gone. A passage that the draft
+  does not hold is a refusal that says that nothing changed; the older tool gave the
+  agent no certain end for it.
 - The reply draft of a Gmail reply keeps the older path. Its edit records the sources
   that the chat read on the reply, with a capability for one mailbox, and the gate has
   no such step yet (Plan 200, wave 4).
@@ -391,14 +398,15 @@ has no document, no sync and no storage.
   button **Edit description draft**. The button is off while the product record is not
   current. The Portal loads the editor as a separate chunk.
 - The first open of the socket creates the draft from the current product description
-  and records that product revision. Each role does this, also a viewer. An agent edit
-  also starts a draft that does not exist. A later open restores the stored draft and
+  and records that product revision. Each role does this, also a viewer. An edit of
+  the operation also starts a draft that does not exist. A later open restores the stored draft and
   never starts it again from the product.
 - The room reads the product from the catalog of the commerce engine
   (`readMerchantCatalog`), never from the read copy. If the engine does not answer, the
   open fails with `source_unavailable`. The room never makes an empty draft in its
   place. A published description thus shows its new revision at once.
-- The room reads the product again for each `sync_request` and for each agent edit. A
+- The room reads the product again for each `sync_request` and for each change of an
+  operation. A
   reconnect thus fails with `source_unavailable` while no source answers. A product
   that the shop does not have also shows on the socket as `source_unavailable`.
 - The read of the current product (`GET …/description-draft`) asks the commerce engine.
@@ -556,28 +564,30 @@ Portal origin (`PANTRY_PUBLIC_ORIGIN`). The role "Admin" includes the owner.
 - A draft `GET` answers 503 with the failure code if the draft cannot be read. For a
   description, this includes a product source that does not answer.
 
-| Actor SQLite table                    | Holds                                                                                                                                          |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `product_description_draft`           | One row for each product: `schema_version`, `encoded_state`, `initialized_from_product_revision`, `updated_by_app_user` and the times          |
-| `product_description_draft_operation` | The receipt of each agent edit of the last 7 days: the request, the product at the edit, the draft text after it and the time                  |
-| `product_description_draft_thread`    | The connected Slack thread of a product: the Case, the Slack account, the channel, the link, `approved_by` and the state `shared` or `revoked` |
-| `email_draft`                         | The one row: `schema_version`, `encoded_state`, `revision`, `updated_by_app_user` and the times                                                |
-| `email_draft_review`                  | The latest frozen review: the revision, the three texts, the person and the time                                                               |
-| `collaboration_draft_edit`            | The record of each change that an operation made, for each draft kind: the document before, the update, the input digest, the person, the time |
-| `email_draft_thread`                  | The connected Slack thread, as for a product                                                                                                   |
+| Actor SQLite table                 | Holds                                                                                                                                                                                                                              |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `product_description_draft`        | One row for each product: `schema_version`, `encoded_state`, `initialized_from_product_revision`, `revision` (it rises with each stored change; a draft from before has none and counts as 1), `updated_by_app_user` and the times |
+| `product_description_draft_thread` | The connected Slack thread of a product: the Case, the Slack account, the channel, the link, `approved_by` and the state `shared` or `revoked`                                                                                     |
+| `email_draft`                      | The one row: `schema_version`, `encoded_state`, `revision`, `updated_by_app_user` and the times                                                                                                                                    |
+| `email_draft_review`               | The latest frozen review: the revision, the three texts, the person and the time                                                                                                                                                   |
+| `collaboration_draft_edit`         | The record of each change that an operation made, for each draft kind: the document before, the update, the input digest, the person, the time                                                                                     |
+| `email_draft_thread`               | The connected Slack thread, as for a product                                                                                                                                                                                       |
 
 `hibernatable_socket_sweep` holds the time of the next sweep (FND-02).
 
-| Agent tool                       | A turn offers it with                     | Effect    | What it does                                                                                                                                                                                                                           |
-| -------------------------------- | ----------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `product_description_draft_read` | `commerce.entity_plane.context`           | Read      | Returns the product and the saved draft. It makes no draft. `productId: null` reads the draft that is connected to the Slack thread of the turn. It fails if the thread has no connected draft, or the drafts of more than one product |
-| `product_description_draft_edit` | `commerce.product_description_draft.edit` | Draft     | Replaces one exact passage of the description. It starts the draft if none exists                                                                                                                                                      |
-| `email_draft_read`               | `marketing.email_draft.edit`              | Read      | Returns the email draft and its revision                                                                                                                                                                                               |
-| `email_draft_edit`               | `marketing.email_draft.edit`              | Operation | The operation `email_draft.edit`: 1 to 20 exact passages of one request, each replaced or none                                                                                                                                         |
-| `email_draft_edit_undo`          | `marketing.email_draft.edit`              | Operation | The operation `email_draft.edit_undo`: takes one such call back                                                                                                                                                                        |
+| Agent tool                            | A turn offers it with                     | Effect    | What it does                                                                                                                                                                                                                           |
+| ------------------------------------- | ----------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `product_description_draft_read`      | `commerce.entity_plane.context`           | Read      | Returns the product and the saved draft. It makes no draft. `productId: null` reads the draft that is connected to the Slack thread of the turn. It fails if the thread has no connected draft, or the drafts of more than one product |
+| `product_description_draft_edit`      | `commerce.product_description_draft.edit` | Operation | The operation `product_description_draft.edit`: 1 to 20 exact passages of one request for one product, each replaced or none. It starts the draft if none exists                                                                       |
+| `product_description_draft_edit_undo` | `commerce.product_description_draft.edit` | Operation | The operation `product_description_draft.edit_undo`: takes one such call back                                                                                                                                                          |
+| `email_draft_read`                    | `marketing.email_draft.edit`              | Read      | Returns the email draft and its revision                                                                                                                                                                                               |
+| `email_draft_edit`                    | `marketing.email_draft.edit`              | Operation | The operation `email_draft.edit`: 1 to 20 exact passages of one request, each replaced or none                                                                                                                                         |
+| `email_draft_edit_undo`               | `marketing.email_draft.edit`              | Operation | The operation `email_draft.edit_undo`: takes one such call back                                                                                                                                                                        |
 
-The tools are in `areas/commerce/server/agent-tools/commerce/description-draft.ts` and
-`agent-tools/channels/email-draft.ts`, and Code Mode can call them. The two edit
+The read tools are in `areas/commerce/server/agent-tools/commerce/description-draft.ts`
+and `agent-tools/channels/email-draft.ts`, the operations in
+`areas/commerce/server/operations/description-draft.ts` and
+`areas/inbox/server/operations/email-draft.ts`, and Code Mode can call them. The two edit
 capabilities are in `foundation/authority/authorization/capability-catalogue.ts`. A new
 Organisation has both switched off. An agent can ask for each one in the permission
 prompt (`PERMISSION_REQUESTABLE`).
@@ -628,28 +638,26 @@ prompt (`PERMISSION_REQUESTABLE`).
 - **No business effect.** An open, a change, a sync or a presence frame makes no Case
   proposal, no approval, no action ledger record, no engine command and no provider
   request.
-- **Agent read.** The description read and the description edit need a read grant for
-  the product. The room result enters the turn as a commerce observation with its
+- **Agent read.** The description read needs a read grant for the product. The room result enters the turn as a commerce observation with its
   label. A refused product read can start a permission request (FND-06). A permission
   request for the description edit capability also asks for the read of product
   records.
-- **Agent edit.** The edit is a `tool_effect` with `readByEveryMember`: its audience is
-  each role, not the person who asked (FND-07). A description edit needs no link if
-  each role may read the label of the turn. If not, the turn must run in the Slack
-  thread that an owner or an admin connected to this draft. That thread then joins the
-  audience. The email draft tools always need the connected thread: they check the
-  turn and the thread link before they read the label. The exit check can still ask
-  the person who asked.
+- **Agent edit.** A change of a draft is an operation whose content each member reads
+  (FND-12). If each role may read what the turn read, the change runs at once. If not,
+  the person who asked allows one card, and the server then makes the change. A card
+  in a Slack thread shows no text of the draft and opens the Portal. A description
+  change needs no connected thread; the description read with no product id needs it.
+  The email draft read always needs the connected thread: it checks the turn and the
+  thread link before it reads the label.
 - **Slack thread link.** The link must be a thread of a Slack channel of the
   Organisation, and the Case of that thread must exist. One draft has one connected
   thread. The link counts only while the person who made it is an owner or an admin.
 - **Outside text.** After a turn reads text that a person outside the Organisation
   wrote, an email draft edit passes and a description draft edit asks (FND-07).
-- **Request authority.** A turn with the authority `control`, `direct_conversation` or
-  `shared_conversation` can change a description draft. A `workflow`, `agent_mailbox`
-  or `whatsapp_support` turn cannot. The email draft tools work only for
-  `shared_conversation`. The description edit and the email draft tools also need a
-  current member whose role is the same as at the start of the turn.
+- **Request authority.** A change of a draft is a step of the gate: it needs a current
+  member with the role of the operation, and a run with no person makes a decision for
+  the people with that role (FND-12). The email draft read works only for
+  `shared_conversation`.
 - **Plain text.** A text draft holds no markup. The Portal shows it as text.
 
 Out of scope: rich text, HTML, Markdown rules and media in a text draft; comments,
@@ -710,6 +718,7 @@ Boundaries:
   [Plan 57](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-57-live-delivery.md).
 - Where a source differs from the code, this spec follows the code.
 - E2E journeys in `workers/platform/tests/e2e/`: `product-description-draft.test.ts`,
+  `product-description-draft-operation.test.ts`,
   `description-draft-reconnect.test.ts`, `collaboration-drafts.test.ts`,
   `books-room.test.ts`,
   `slack-draft-permission.test.ts`, `slack-email-draft-label.test.ts`,

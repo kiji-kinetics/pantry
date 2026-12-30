@@ -5,9 +5,7 @@ import {
   commerceCommandInput,
   type CommerceClientResult,
   type CommerceMediaContentType,
-  type CommerceMediaLibraryV1,
   type CommerceMutationResultV1,
-  type CommerceProductMediaV1,
 } from "@kiji-kinetics/commerce-client";
 import { controlMediaBase, deleteCafeImage } from "@kiji-kinetics/area-cafe-contract/server/media";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -19,16 +17,17 @@ import {
   resolveInventoryMutation,
   type InventoryControlAccess,
 } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
+import { productPhotos } from "../../product-photo-changes";
 
 /**
- * `add` and `arrange` change one product's photos; `library` lists the
- * shop's media library and `library_add` adds an image to it with no
+ * `add` adds a photo to one product (the operation `product_photos.arrange`
+ * gives the photos their order, FND-12); `library` lists the shop's media
+ * library and `library_add` adds an image to it with no
  * product, for a board's image element (Plan 40B); `library_delete`
  * deletes an image that no board and no product shows.
  */
 export type ProductPhotoAction =
   | "add"
-  | "arrange"
   | "library"
   | "library_add"
   | "library_delete";
@@ -41,12 +40,6 @@ type PhotoUpload = Readonly<{
   contentType: CommerceMediaContentType;
   bytes: Uint8Array;
   sha256: string;
-}>;
-
-type Arrangement = Readonly<{
-  productId: string;
-  expectedPhotoRevision: number;
-  mediaIds: readonly string[];
 }>;
 
 const ALT_TEXT_MAX = 512;
@@ -88,8 +81,6 @@ export async function handleProductPhotoAction(
   switch (action) {
     case "add":
       return addPhoto(request, env, access.value);
-    case "arrange":
-      return arrangePhotos(request, env, access.value);
     case "library_add":
       return addLibraryImage(request, env, access.value);
     case "library_delete":
@@ -311,7 +302,7 @@ async function addPhoto(
     return controlError("commerce_scope_mismatch", 502);
   const library = await client.listMedia(merchantId);
   if (!library.ok) return controlError("commerce_unavailable", 503);
-  const current = productMedia(library.value, upload.productId);
+  const current = productPhotos(library.value, upload.productId);
   // The same bytes keep one record, whichever product showed them first.
   let mediaId = library.value.media.find(
     (item) => item.sha256 === upload.sha256,
@@ -351,61 +342,6 @@ async function addPhoto(
   });
 }
 
-async function arrangePhotos(
-  request: Request,
-  env: Env,
-  access: InventoryControlAccess,
-): Promise<Response> {
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("product_photo_invalid", 422);
-  const arrangement = parseArrangement(body.value);
-  if (arrangement === null) return controlError("product_photo_invalid", 422);
-  const mutation = await resolveInventoryMutation(
-    request,
-    env,
-    access,
-    body.value,
-    "commerce.product.photo.arrange",
-  );
-  if (!mutation.ok) return mutation.response;
-  const { client, binding, boundary } = mutation.value;
-  const merchantId = binding.merchantId;
-  const libraryRead = await client.listMedia(merchantId);
-  if (!libraryRead.ok) return controlError("commerce_unavailable", 503);
-  const current = productMedia(libraryRead.value, arrangement.productId);
-  const unchanged =
-    current.media.length === arrangement.mediaIds.length &&
-    current.media.every(
-      (item, index) => item.mediaId === arrangement.mediaIds[index],
-    );
-  if (!unchanged) {
-    if (current.revision !== arrangement.expectedPhotoRevision) return stale();
-    const items = new Map(current.media.map((item) => [item.mediaId, item]));
-    const library = new Set(libraryRead.value.media.map((item) => item.id));
-    const media = [];
-    // A photo keeps the variants it names; one back from Undo shows for all.
-    for (const mediaId of arrangement.mediaIds) {
-      const item =
-        items.get(mediaId) ??
-        (library.has(mediaId) ? { mediaId, variantIds: [] } : undefined);
-      if (item === undefined) return controlError("product_photo_invalid", 422);
-      media.push(item);
-    }
-    const set = await client.setProductMedia(
-      commerceCommandInput({
-        merchantId,
-        idempotencyKey: `${boundary.idempotencyKey}:product`,
-        productId: arrangement.productId,
-        expectedRevision: arrangement.expectedPhotoRevision,
-        media,
-      }),
-    );
-    const refused = refusal(set, merchantId);
-    if (refused !== null) return refused;
-  }
-  return finishInventoryOperation(request, env, mutation.value, { ok: true });
-}
-
 async function readPhotoUpload(
   request: Request,
   forProduct: boolean,
@@ -436,41 +372,6 @@ async function readPhotoUpload(
     altText: altText.trim(),
     ...read.image,
   };
-}
-
-function parseArrangement(
-  body: Readonly<Record<string, unknown>>,
-): Arrangement | null {
-  if (
-    !isNormalizedText(body.productId) ||
-    !Number.isSafeInteger(body.expectedPhotoRevision) ||
-    Number(body.expectedPhotoRevision) < 1 ||
-    !Array.isArray(body.mediaIds)
-  )
-    return null;
-  const mediaIds: string[] = [];
-  for (const mediaId of body.mediaIds) {
-    if (!isNormalizedText(mediaId) || mediaIds.includes(mediaId)) return null;
-    mediaIds.push(mediaId);
-  }
-  return {
-    productId: body.productId,
-    expectedPhotoRevision: Number(body.expectedPhotoRevision),
-    mediaIds,
-  };
-}
-
-function productMedia(
-  library: CommerceMediaLibraryV1,
-  productId: string,
-): CommerceProductMediaV1 {
-  return (
-    library.products.find((product) => product.productId === productId) ?? {
-      productId,
-      revision: 0,
-      media: [],
-    }
-  );
 }
 
 function stale(): Response {

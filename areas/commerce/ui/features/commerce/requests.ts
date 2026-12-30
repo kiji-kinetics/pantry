@@ -64,6 +64,27 @@ export async function setSupplierInvoiceRegistration(
   return stored;
 }
 
+/**
+ * Gives the photos of a product a new order (`product_photos.arrange`). A
+ * photo that the list leaves out is no longer a photo of the product.
+ */
+export async function arrangeProductPhotos(
+  organisationId: string,
+  input: Readonly<{
+    productId: string;
+    expectedPhotoRevision: number;
+    mediaIds: readonly string[];
+  }>,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "product_photos.arrange",
+    input,
+    idempotencyKey,
+  );
+}
+
 function inventoryPath(organisationId: string, resource = ""): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/inventory${resource}`;
 }

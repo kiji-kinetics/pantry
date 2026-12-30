@@ -28,7 +28,6 @@ import {
   type SessionToolContext,
 } from "@kiji-kinetics/agent/agent-tools/context";
 import {
-  editProductDescriptionDraftForEmbeddedHarness,
   readProductDescriptionDraftForEmbeddedHarness,
 } from "./description-draft-handlers";
 import {
@@ -77,9 +76,6 @@ export function commerceToolServices(
   const commerce: CommerceToolServices = {
     readProductDescriptionDraft: tool(
       readProductDescriptionDraftForEmbeddedHarness,
-    ),
-    editProductDescriptionDraft: tool(
-      editProductDescriptionDraftForEmbeddedHarness,
     ),
     readEntityContext: tool(readEntityContextForEmbeddedHarness),
     readMerchantReport: tool(readMerchantReportForEmbeddedHarness),

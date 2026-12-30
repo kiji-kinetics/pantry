@@ -100,9 +100,22 @@ for each one. The route `POST …/commerce/products/{edit,status,delete}` is gon
   The answer is 409 `product_refused` with the reason in `detail`, and no card waits
   for it. The page says to archive the product.
 - A draft product has no status change here, because the page has no draft.
-- A photo of a product keeps its route (`…/commerce/products/photos/{add,arrange}`).
+- **The photos of a product.** `product_photos.arrange` gives the photos a new order,
+  with the whole list of the photo ids: buyers see the first photo as the picture of
+  the product. A photo that the list leaves out is no longer a photo of the product,
+  and it stays in the library. The step is level 2, for an admin or the owner, with
+  the capability `commerce.product.change`: a press on the product page is the
+  decision, and the agent gets a card that names the product, the number of photos and
+  the new order by the places of before. Its undo is the order of before. An order
+  from an older view answers 409 `product_photos_changed`, and a photo that the library
+  does not hold 422 `product_photo_unknown`. The read `product_photos.read` gives each
+  member the photos of one product in their order: the id, the text that describes the
+  picture and the variants. A new photo keeps its route
+  (`…/commerce/products/photos/add`), because a person chooses a file on a screen.
 - The journey `e2e/product-operations.test.ts` makes each of the three changes from the
   page and through the agent (`output/operations/product-operations.json`).
+  `e2e/product-photos.test.ts` orders and removes photos from the page, and
+  `e2e/product-description-draft-operation.test.ts` orders them through the agent.
 
 One more kind, `patch_commerce_list_entry` (verb `commerce.list_entry.patch`), is not
 in `CommerceActionRequest`. `POST …/commerce/list-entries/:id/patch` makes it when the

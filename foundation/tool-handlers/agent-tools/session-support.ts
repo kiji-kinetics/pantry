@@ -328,7 +328,7 @@ export function storedAccessEnded(draft: string): StoredAccessEnded {
 }
 
 /** The Slack thread that an owner or admin connected to a shared draft. */
-export type DraftThreadLink = Readonly<{
+type DraftThreadLink = Readonly<{
   caseId: CaseId;
   integrationAccountId: IntegrationAccountId;
   conversationId: string;
@@ -340,7 +340,6 @@ type SharedDraftEdit = Readonly<{
   draft: string;
   caseId: string;
   capabilityId:
-    | typeof CAPABILITY_KEYS.commerceProductDescriptionDraftEdit
     | typeof CAPABILITY_KEYS.commerceMenuDraftEdit
     | typeof CAPABILITY_KEYS.commerceWorkflowCanvasMove
     | typeof CAPABILITY_KEYS.commerceRecipeSave

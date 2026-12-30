@@ -96,6 +96,18 @@ export const COMMERCE_QUESTIONS = {
       "今やっているキャンペーンは何ですか？",
     ],
   },
+  "product_photos.read": {
+    en: [
+      "Which photo of the lemon tart do buyers see first?",
+      "How many pictures does the croissant have in the shop?",
+      "In what order are the photos of the gift box?",
+    ],
+    ja: [
+      "レモンタルトの写真で最初に表示されるのはどれですか？",
+      "クロワッサンの商品写真は何枚ありますか？",
+      "ギフトボックスの写真はどの順番で並んでいますか？",
+    ],
+  },
   "inventory.read": {
     en: [
       "Do we have enough butter for the weekend?",

@@ -95,9 +95,10 @@ import type { RecipeSheetChange } from "@kiji-kinetics/area-kitchen/server/actor
 import { OrganisationPageRooms } from "./organisation/page-rooms";
 import {
   ProductDescriptionDraftRooms,
-  type DraftAgentEdit,
   type DraftAgentReadRequest,
+  type OrganisationDescriptionDraftRpc,
   type OrganisationDescriptionDraftThreadRpc,
+  type ProductDescriptionChange,
 } from "@kiji-kinetics/area-commerce/server/actors/product-description-draft";
 import {
   EmailDraftRooms,
@@ -346,6 +347,7 @@ export class OrganisationDO
     OrganisationMenuBoardRpc,
     OrganisationMenuBoardPreviewRpc,
     OrganisationBoardPresenceRpc,
+    OrganisationDescriptionDraftRpc,
     OrganisationDescriptionDraftThreadRpc,
     OrganisationQuiescenceRpc,
     RelocationReceiptOrganisationRpc,
@@ -2056,38 +2058,14 @@ export class OrganisationDO
     );
   }
 
-  async editProductDescriptionDraft(input: DraftAgentEdit) {
-    return this.command(
-      input.organisationId,
-      this.admittedEditProductDescriptionDraft.bind(this, input),
-    );
-  }
-
-  private async admittedEditProductDescriptionDraft(
-    input: DraftAgentEdit,
-    scope: OrganisationExecutionScope,
+  /** A change of a description draft by an operation, or its undo (FND-12). */
+  async changeProductDescriptionDraft(
+    input: ProductDescriptionChange &
+      Readonly<{ organisationId: OrganisationId }>,
   ) {
-    const organisation = validateActionOrganisation(
-      this.ctx.storage.sql,
-      input.organisationId,
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#descriptionDrafts.change(input.organisationId, input, scope),
     );
-    if (!organisation.ok) return organisation;
-    return this.#descriptionDrafts.edit(input, scope);
-  }
-
-  async readProductDescriptionDraftThread(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      productId: string;
-      caseId: string;
-    }>,
-  ) {
-    const start = this.admittedReadProductDescriptionDraftThread.bind(
-      this,
-      input,
-    );
-    const result = await this.command(input.organisationId, start);
-    return result.ok ? result.value : null;
   }
 
   async readConnectedProductDescriptionDrafts(
@@ -2113,27 +2091,6 @@ export class OrganisationDO
       ok: true as const,
       value: this.#descriptionDrafts.connectedProducts(input.caseId),
     };
-  }
-
-  private async admittedReadProductDescriptionDraftThread(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      productId: string;
-      caseId: string;
-    }>,
-    scope: OrganisationExecutionScope,
-  ) {
-    const organisation = validateActionOrganisation(
-      this.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) return organisation;
-    const sharing = await this.#descriptionDrafts.sharedThread(
-      scope,
-      input.productId,
-      input.caseId,
-    );
-    return { ok: true as const, value: sharing };
   }
 
   /** Plan 40B: a board or screen command of the menu board routes. */

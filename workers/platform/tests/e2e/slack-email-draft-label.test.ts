@@ -11,7 +11,7 @@ import { sessionOf } from "./bake-slack-support";
 import { lastCalledTool } from "./chat-permission-support";
 import { raiseLabel } from "./held-exit-support";
 import { network } from "./network";
-import { decideOperation, waitingOperations } from "./operation-support";
+import { answerOnlyCard } from "./operation-support";
 import { installProductSource } from "./product-source-support";
 import {
   allowAsPortal,
@@ -211,14 +211,11 @@ async function emailDraftLabelJourney(test: TestContext): Promise<void> {
  * Portal.
  */
 async function answerCard(answer: "allow" | "refuse") {
-  const shop = { organisationId: ORGANISATION_ID };
-  const operator = { session: await sessionOf(SLACK_ACTOR_USER_ID) };
-  const [card, ...others] = await waitingOperations(shop, operator);
-  expect(others).toEqual([]);
-  if (card === undefined) throw new Error("No card waits for the operator");
-  const decided = await decideOperation(shop, operator, card, answer);
-  expect(decided.status, JSON.stringify(decided.body)).toBe(200);
-  return { card, body: decided.body };
+  return answerOnlyCard(
+    { organisationId: ORGANISATION_ID },
+    { session: await sessionOf(SLACK_ACTOR_USER_ID) },
+    answer,
+  );
 }
 
 /**

@@ -59,6 +59,11 @@ import {
   productPriceChange,
   productStatusSet,
 } from "@kiji-kinetics/area-commerce/server/operations/products";
+import { productPhotosArrange } from "@kiji-kinetics/area-commerce/server/operations/product-photos";
+import {
+  productDescriptionDraftEdit,
+  productDescriptionDraftEditUndo,
+} from "@kiji-kinetics/area-commerce/server/operations/description-draft";
 import {
   deliveryScheduleSet,
   shopLocationSet,
@@ -161,6 +166,9 @@ export const AGENT_OPERATIONS = [
   productEdit,
   productStatusSet,
   productDelete,
+  productDescriptionDraftEdit,
+  productDescriptionDraftEditUndo,
+  productPhotosArrange,
   deliveryScheduleSet,
   shopLocationSet,
   recipeSave,

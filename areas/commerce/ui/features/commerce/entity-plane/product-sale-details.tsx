@@ -11,11 +11,11 @@ import React from "react";
 import { toast } from "sonner";
 import {
   ControlApiError,
-  controlMutation,
   controlRead,
   controlUpload,
 } from "@kiji-kinetics/control/portal/control-client";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { arrangeProductPhotos } from "../requests";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   ENTITY_PLANE_MESSAGES,
@@ -132,13 +132,7 @@ export function ProductSaleDetails(
     };
     return change(
       (idempotencyKey) =>
-        controlMutation(
-          photoPath(props.organisationId, "arrange"),
-          "POST",
-          body,
-          undefined,
-          { kind: "prepared", idempotencyKey },
-        ),
+        arrangeProductPhotos(props.organisationId, body, idempotencyKey),
       JSON.stringify(["arrange", body]),
     );
   }
@@ -350,29 +344,35 @@ async function readSaleDetails(
   return null;
 }
 
-function photoPath(organisationId: string, action: "add" | "arrange"): string {
+function photoPath(organisationId: string, action: "add"): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/products/photos/${action}`;
 }
 
-function staleChange(error: unknown): boolean {
-  return (
-    error instanceof ControlApiError &&
+/** The code of a refusal: of the route of a new photo, or of the operation. */
+function refusalCode(error: unknown): unknown {
+  return error instanceof ControlApiError &&
     typeof error.details === "object" &&
     error.details !== null &&
-    "error" in error.details &&
-    error.details.error === "stale_resource_revision"
+    "error" in error.details
+    ? error.details.error
+    : null;
+}
+
+function staleChange(error: unknown): boolean {
+  const code = refusalCode(error);
+  return (
+    code === "stale_resource_revision" || code === "product_photos_changed"
   );
 }
 
 function photoFailure(error: unknown): string {
   const text = entityPlaneText().photos;
   if (staleChange(error)) return text.changed;
+  const code = refusalCode(error);
   if (
-    error instanceof ControlApiError &&
-    typeof error.details === "object" &&
-    error.details !== null &&
-    "error" in error.details &&
-    error.details.error === "product_photo_invalid"
+    code === "product_photo_invalid" ||
+    code === "product_photos_invalid" ||
+    code === "product_photo_unknown"
   )
     return text.rule;
   return text.notSaved;

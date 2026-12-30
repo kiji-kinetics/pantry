@@ -54,8 +54,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Read commerce records within an exact commerce-read scope.":
     "指定した販売の読み取り範囲の中で、販売の記録を読みます。",
   "Edit a product description draft": "商品説明の下書きを編集する",
-  "Replace one exact passage in a product description draft.":
-    "商品説明の下書きで、指定した1か所の文章を置き換えます。",
+  "Replace exact passages in the shared description draft of a product, and take such a change back. This changes no product.":
+    "商品の共有の説明下書きで、指定した文章を置き換え、その変更を元に戻します。商品自体は変更しません。",
   "Read the shared menu draft": "共有のメニューの下書きを読む",
   "Read the current shared menu, its item positions and document revision, and the drafts of its screen boards.":
     "現在の共有メニュー、その項目の位置と文書のバージョン、画面の下書きを読みます。",
