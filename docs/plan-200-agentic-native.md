@@ -936,6 +936,26 @@ built in groups, as the end of wave 3 was.
   statement, a fixed entry with its contract), and the release of the archive (only the
   owner answers it, and the gate has no role above admin).
 
+**Brain: three operations.**
+
+| Operation               | Level | Who asks | What the agent gives                   |
+| ----------------------- | ----: | -------- | -------------------------------------- |
+| `agent_test_run.start`  |     2 | Admin    | The test and the agent version         |
+| `agent_test_run.cancel` |     2 | Admin    | The run                                |
+| `related_case.review`   |     2 | Admin    | The related Case, and reject or detach |
+
+- An owner says "run the cutoff test on Kiji AI", and the agent puts the run on one card
+  that says how many replies the agent writes and the most tokens that it uses. Nothing
+  runs before the owner answers, and a second send starts no second run.
+- **A person confirms a related Case on the page.** A confirm gives the mail agent more
+  to read, so the agent can ask only for a reject or a detach. A confirm through the
+  agent is refused before a card.
+- A card holds no title of a test and no word of a Memory: the gate can give a card to
+  each admin, and an admin may not be allowed to read them.
+- Two new capabilities: `brain.agent_test.run` and `context.related_case.review`.
+- Kept as a tool: the proposal of a Memory. Its candidate already waits for a person, so
+  an operation would add a second decision before it.
+
 ### Wave 5 — Administration
 
 Integrations, organisation, access, billing, projects. Most access changes are level 4, so this
