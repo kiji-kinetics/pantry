@@ -144,8 +144,10 @@ it(
         "limits",
         limits as Readonly<Record<string, unknown>>,
       );
-    const refused = await setLimits("Fridge", staff, PAGE_LIMITS);
-    expect(refused.status).toBeGreaterThanOrEqual(403);
+    // A press of staff asks an owner or an admin (FND-12, a decide role), and
+    // the gateway gets nothing before that answer.
+    const asked = await setLimits("Fridge", staff, PAGE_LIMITS);
+    expect(asked.status, JSON.stringify(asked.body)).toBe(202);
     expect(setsOf(gateway)).toHaveLength(0);
     const saved = await setLimits("Fridge", owner, PAGE_LIMITS);
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
