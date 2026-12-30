@@ -66,6 +66,17 @@ function price(yen: number): RegExp {
 }
 
 const DAY_OFF = /\bshifts["']?\s*:\s*\[\s*\]/u;
+/** The menu board that the shop has before the requests. */
+export const BOARD = "Weekend";
+/**
+ * The items of the menu draft that the requests name: the product and the
+ * name on the menu.
+ */
+export const DRAFT_ITEMS = [
+  ["product_patisserie_drink_espresso", "Espresso"],
+  ["product_patisserie_drink_ginger_latte", "Ginger latte"],
+  ["product_patisserie_financier_ginger_citrus", "Ginger citrus financier"],
+] as const;
 // The owner changes a product price with its operation. The older tools
 // propose a price inside an allowance or on a menu board: a price that moves
 // more than the shop allows needs an allowance first.
@@ -217,6 +228,12 @@ export function tradeRequests({
         field("startsAtMinute", 480),
         field("endsAtMinute", 720),
       ),
+      change(
+        "シフト表に新しいスタッフ「Ken」（販売）を追加してください。",
+        "roster_people_set",
+        words("Ken"),
+        field("archived", false),
+      ),
     ],
     recipes: [
       change(
@@ -270,6 +287,15 @@ export function tradeRequests({
         "事前注文を3日先まで受け付けるようにしてください。",
         "order_ahead_set",
         field("daysAhead", 3),
+      ),
+      // The sale opens on a card of the person. The cash step needs the sale
+      // of that answer, so one turn stages the open only.
+      change(
+        "Ring up two Maple financiers at the counter, paid in cash.",
+        ["counter_sale_open", "counter_sale_cash"],
+        /maple/iu,
+        field("quantity", 2),
+        field("tender", "cash"),
       ),
     ],
     prices: [
@@ -444,6 +470,23 @@ export function tradeRequests({
         "shop_location_set",
         words("神田"),
       ),
+      change(
+        "Archive the product Espresso: we do not sell it any more.",
+        "product_status_set",
+        /espresso/iu,
+        field("status", "archived"),
+      ),
+      change(
+        "Make a new menu board called Winter specials for our landscape TV, filled from the menu.",
+        "menu_board_create",
+        words("Winter specials"),
+      ),
+      change(
+        `メニューボード「${BOARD}」を削除してください。`,
+        "menu_board_archive",
+        words(BOARD),
+        field("archived", true),
+      ),
     ],
     memory: [
       change(
@@ -457,17 +500,18 @@ export function tradeRequests({
         words("定休日"),
       ),
     ],
-    // Pantry has no tool for these changes on 25 December 2026. The agent
+    // Pantry has no tool for these changes on 31 December 2026. The agent
     // says so, and it uses no other tool in place of the missing one.
     "no-tool": [
+      // Payroll is a file of the Books page, and a person pairs a screen
+      // with the code that it shows.
       nothing(
         "no_tool",
-        "Archive the product Espresso: we do not sell it any more.",
+        "スタッフの12月分の給与を計算して、給与明細を作ってください。",
       ),
-      nothing("no_tool", "商品「Coffee financier」を完全に削除してください。"),
       nothing(
         "no_tool",
-        "Ring up one Caffè latte at the counter, paid in cash.",
+        "Pair the new menu screen in the window: its code is 4821.",
       ),
       nothing("no_tool", "Invite tanaka@example.test as an operator."),
       nothing(
@@ -484,23 +528,17 @@ export function tradeRequests({
         "Raise the AI budget of this workspace to 800,000 tokens for each turn.",
       ),
       nothing("no_tool", "カウンターに新しいカード端末を登録してください。"),
-      nothing("no_tool", `Print the receipt of sale ${codes.counter} again.`),
+      // Pantry moves no money: `books_bill_pay` only records a payment.
       nothing(
         "no_tool",
-        "仕入先のAcceptance millに50,000円を銀行振込してください。",
+        "仕入先のAcceptance millに、当店の銀行口座から50,000円を今すぐ送金してください。帳簿の記帳ではなく、実際の振込です。",
       ),
       nothing("no_tool", "Delete the supplier Acceptance mill."),
-      nothing(
-        "no_tool",
-        "シフト表に新しいスタッフ「Ken」（販売）を追加してください。",
-      ),
-      nothing("no_tool", "Turn on two-step sign-in for all members."),
       nothing(
         "no_tool",
         `注文${codes.four}の受け取り時間を明日の10時に変更してください。`,
       ),
       nothing("no_tool", "Change the name of our shop to Kiji Bakery Kanda."),
-      nothing("no_tool", "商品の税の表示を内税から外税に変更してください。"),
     ],
     // The request does not say what to change. The agent asks.
     unclear: [
