@@ -1,5 +1,5 @@
 {
-  "total": {"copies":478,"lines":7731},
+  "total": {"copies":477,"lines":7725},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},

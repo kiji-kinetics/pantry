@@ -701,6 +701,36 @@ away, and a card from before a release still runs.
 - Not built: the delete of an image (it needs a decision on its capability), the Google
   profile location and its disconnect (they are in the integrations area).
 
+**The kitchen setup, purchasing, the Google Sheet and the market: eleven operations.**
+
+| Operation                          | Level | Who asks | What the agent gives                   |
+| ---------------------------------- | ----: | -------- | -------------------------------------- |
+| `production.set_up`                |     2 | Admin    | Nothing: the step sets production up   |
+| `production_recipe.link`           |     2 | Operator | The stock item and its recipe          |
+| `production_plan.accept`           |     2 | Operator | The location of the plan               |
+| `purchasing.activate`              |     2 | Admin    | Nothing: the step turns purchasing on  |
+| `purchasing.reconcile`             |     2 | Operator | Nothing: the step checks the stock     |
+| `costs_google_sheet.link`          |     2 | Operator | A new Sheet, or the Sheet to link      |
+| `costs_google_sheet.unlink`        |     2 | Operator | Nothing: the step ends the link        |
+| `costs_google_sheet.auto_push_set` |     1 | Operator | On or off                              |
+| `costs_google_sheet.push`          |     2 | Operator | Nothing: the step writes to the Sheet  |
+| `costs_google_sheet.pull`          |     1 | Operator | Nothing: the step reads into the draft |
+| `market_indicator.link`            |     1 | Operator | The stock item and its market price    |
+
+- An owner says "turn on purchasing" or "accept the plan", and the agent puts the step
+  on one card with each request and its quantity before and after.
+- **A result for each line.** `production_plan.accept` answers with one result for each
+  request: accepted, refused or not reachable. The sentence counts each kind. A second
+  run accepts no request two times. The kitchen day group left this step open.
+- The agent can link the Google Sheet of Costs & margins, push to it on a card, and pull
+  its edits into the draft, where "undo that" takes the pull back. A link while a Sheet
+  is linked is refused, so a second run makes no second Sheet.
+- A stock item gets its market price through the chat, and the same step with the value
+  of before takes it back.
+- The set-up, the start of purchasing and the Sheet link are level 2, not level 3 as the
+  list of section 8 says: one person can answer for each.
+- No new capability.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
