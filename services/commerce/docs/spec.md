@@ -1137,7 +1137,8 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   pending or whose answer was lost. It also reads a refund that is still
   `requested` five minutes after its command, because the object stopped
   before it recorded an answer. The gateway looks for the earlier refund before
-  it asks for a new one.
+  it asks for a new one. One pass of due work
+  runs at a time.
 - No payment runs outside Commerce. A `gmo_pg_online` binding, and a
   merchant with no Square location or KOMOJU account, are refused as
   unavailable: no payment session starts, and a counter sale cannot

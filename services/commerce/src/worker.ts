@@ -63,6 +63,7 @@ import { CustomerVault } from "./plugins/customers/index.ts";
 import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 import { R2ArchiveStore, type R2BucketLike } from "./archive.ts";
 import { R2MediaStore, type R2MediaBucket } from "./plugins/media/index.ts";
+import { SinglePass } from "./single-pass.ts";
 import { SYSTEM_SOURCES, type SystemSources } from "./system-sources.ts";
 import {
   lookUpShopName,
@@ -167,8 +168,8 @@ export class CommerceMerchantDO extends DurableObject<Env> {
   readonly #env: Env;
   readonly #access: ApiAccess;
   #api: Promise<CommerceHttpApi> | undefined;
-  #webhookPass: Promise<void> | undefined;
-  #webhookPassAgain = false;
+  readonly #webhookPass = new SinglePass();
+  readonly #dueWorkPass = new SinglePass();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -266,8 +267,8 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     // Email and webhooks go out after the command committed; a failure
     // leaves them queued for the alarm.
     this.ctx.waitUntil(api.deliverNotifications().catch(() => 0));
-    this.ctx.waitUntil(this.#deliverWebhooks(api));
-    this.ctx.waitUntil(this.#runDueWork(api));
+    this.ctx.waitUntil(this.#webhookPass.run(() => this.#deliverWebhooks(api)));
+    this.ctx.waitUntil(this.#dueWorkPass.run(() => this.#runDueWork(api)));
     return response;
   }
 
@@ -284,8 +285,8 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     try {
       const api = await this.#initializedApi();
       await api.deliverNotifications().catch(() => 0);
-      await this.#deliverWebhooks(api);
-      await this.#runDueWork(api);
+      await this.#webhookPass.run(() => this.#deliverWebhooks(api));
+      await this.#dueWorkPass.run(() => this.#runDueWork(api));
       await this.#archiveDue(api);
     } catch (error) {
       console.warn("commerce.alarm_delivery_failed", errorMessage(error));
@@ -345,31 +346,11 @@ export class CommerceMerchantDO extends DurableObject<Env> {
     if (current === null || current > at) await this.ctx.storage.setAlarm(at);
   }
 
-  // One webhook pass at a time: every request starts a pass, and two passes
-  // at once would both post a delivery that neither has marked yet. A
-  // request during a pass asks for one more pass after it, for the events
-  // that the request committed.
-  #deliverWebhooks(api: CommerceHttpApi): Promise<void> {
-    if (this.#webhookPass !== undefined) {
-      this.#webhookPassAgain = true;
-      return this.#webhookPass;
-    }
-    this.#webhookPass = (async () => {
-      do {
-        this.#webhookPassAgain = false;
-        await this.#deliverWebhooksOnce(api);
-      } while (this.#webhookPassAgain);
-    })().finally(() => {
-      this.#webhookPass = undefined;
-    });
-    return this.#webhookPass;
-  }
-
   // Posts due webhooks, then wakes the object again for the next retry
   // unless an earlier alarm is already set. A retry that stays due waits at
   // least a second, so a delivery that a pass cannot settle cannot spin the
   // alarm.
-  async #deliverWebhooksOnce(api: CommerceHttpApi): Promise<void> {
+  async #deliverWebhooks(api: CommerceHttpApi): Promise<void> {
     let next: string | null;
     try {
       next = await api.deliverWebhooks();
