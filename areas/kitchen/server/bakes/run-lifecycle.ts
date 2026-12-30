@@ -1,13 +1,23 @@
-import type { CobotObserved } from "@kiji-kinetics/control-api";
-import type {
-  BakeAuthorityMode,
-  BakeRunHold,
-  BakeRunSettlement,
+import {
+  cobotObservedMessageSchema,
+  type CobotObserved,
+} from "@kiji-kinetics/control-api";
+import { NonNegativeInteger } from "@kiji-kinetics/contract-schema";
+import {
+  bakeRunApprovalSchema,
+  bakeRunHoldSchema,
+  bakeRunModeSchema,
+  bakeRunSettlementSchema,
+  type BakeAuthorityMode,
+  type BakeRunHold,
+  type BakeRunSettlement,
 } from "@kiji-kinetics/kitchen-control-api";
 import type {
   BakeRunInput,
   PhysicalRun,
 } from "@kiji-kinetics/production-simulation/physical";
+import { Type } from "typebox";
+import { Value } from "typebox/value";
 import type { BakeDecidedVia, BakeDeciderRole } from "./records";
 
 export type BakeRunDevice = Readonly<{
@@ -174,34 +184,121 @@ export function isActiveRun(run: StoredBakeRun): run is ActiveBakeRun {
   return run.state !== "completed" && run.state !== "stopped";
 }
 
-export function parseStoredRun(json: string): StoredBakeRun {
-  const run = JSON.parse(json) as StoredBakeRun;
-  if (!hasFactsOfState(run))
-    throw new Error(`The bake run row is invalid: ${String(run.state)}`);
-  return run;
-}
+const text = Type.String();
+const amount = Type.Number();
+const time = NonNegativeInteger;
 
-function hasFactsOfState({
-  state,
-  hold,
-  pausedDevices,
-  endedAt,
-}: Pick<
-  StoredBakeRun,
-  "state" | "hold" | "pausedDevices" | "endedAt"
->): boolean {
-  switch (state) {
-    case "running":
-      return hold === null && pausedDevices.length === 0 && endedAt === null;
-    case "paused":
-      return hold === null && endedAt === null;
-    case "held":
-      return hold !== null && endedAt === null;
-    case "completed":
-      return hold === null && pausedDevices.length === 0 && endedAt !== null;
-    case "stopped":
-      return endedAt !== null;
-    default:
-      return false;
-  }
+const physicalRunSchema = Type.Unsafe<PhysicalRun>(
+  Type.Object({
+    bake: Type.Object({ steps: Type.Array(Type.Object({})) }),
+    run: Type.Object({ status: Type.Object({ kind: text }) }),
+    ledger: Type.Object({
+      devices: Type.Record(text, Type.Object({})),
+      dispatches: Type.Record(text, Type.Object({})),
+    }),
+    applied: Type.Record(
+      text,
+      Type.Object({ pickup: Type.Boolean(), placement: Type.Boolean() }),
+    ),
+  }),
+);
+
+const factsSchema = {
+  organisationId: text,
+  runId: text,
+  proposalId: text,
+  productName: text,
+  mode: bakeRunModeSchema,
+  input: Type.Object({
+    runId: text,
+    recipeRevision: text,
+    mouldGroups: Type.Array(
+      Type.Object({
+        mouldGroup: amount,
+        coldRackShelf: amount,
+        ovenShelf: amount,
+        coolingRackShelf: amount,
+      }),
+    ),
+    oven: Type.Object({ programSeconds: amount, temperatureC: amount }),
+    cobots: Type.Tuple([text, text]),
+    ovenSource: text,
+    moveSeconds: Type.Object({ load: amount, unload: amount }),
+    unavailable: Type.Optional(
+      Type.Array(
+        Type.Object({
+          sourceKey: text,
+          fromSeconds: amount,
+          toSeconds: amount,
+        }),
+      ),
+    ),
+  }),
+  devices: Type.Array(
+    Type.Object({
+      deviceId: text,
+      gatewayId: text,
+      locationId: text,
+      sourceKey: text,
+      name: text,
+      role: Type.Union([Type.Literal("cobot"), Type.Literal("oven")]),
+    }),
+  ),
+  approval: bakeRunApprovalSchema,
+  physical: physicalRunSchema,
+  lastEvidenceAt: time,
+  progress: Type.Record(text, Type.Object({ sequence: time, at: time })),
+  observed: Type.Array(cobotObservedMessageSchema),
+  unloadGraceSeconds: amount,
+  overBake: Type.Union([
+    Type.Object({ step: text, lateSeconds: amount, detectedAt: time }),
+    Type.Null(),
+  ]),
+  settlements: Type.Array(bakeRunSettlementSchema),
+  startedAt: time,
+};
+
+const storedRunSchema = Type.Union([
+  Type.Object({
+    ...factsSchema,
+    state: Type.Literal("running"),
+    hold: Type.Null(),
+    pausedDevices: Type.Tuple([]),
+    endedAt: Type.Null(),
+  }),
+  Type.Object({
+    ...factsSchema,
+    state: Type.Literal("paused"),
+    hold: Type.Null(),
+    pausedDevices: Type.Array(text),
+    endedAt: Type.Null(),
+  }),
+  Type.Object({
+    ...factsSchema,
+    state: Type.Literal("held"),
+    hold: bakeRunHoldSchema,
+    pausedDevices: Type.Array(text),
+    endedAt: Type.Null(),
+  }),
+  Type.Object({
+    ...factsSchema,
+    state: Type.Literal("completed"),
+    hold: Type.Null(),
+    pausedDevices: Type.Tuple([]),
+    endedAt: time,
+  }),
+  Type.Object({
+    ...factsSchema,
+    state: Type.Literal("stopped"),
+    hold: Type.Union([bakeRunHoldSchema, Type.Null()]),
+    pausedDevices: Type.Array(text),
+    endedAt: time,
+  }),
+]);
+
+export function parseStoredRun(json: string): StoredBakeRun {
+  const run: unknown = JSON.parse(json);
+  if (!Value.Check(storedRunSchema, run))
+    throw new Error("The bake run row is invalid");
+  return run;
 }

@@ -1,5 +1,6 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { assertNever } from "@kiji-kinetics/std";
 import type {
   BakeBoardRecords,
   BakeRunRecord,
@@ -120,19 +121,40 @@ export async function readBakeRunOf(
 }
 
 function factsOf(run: BakeRunSummary) {
-  return {
-    problem: run.state === "not_started" ? run.problem : null,
-    holdCode:
-      run.state === "held" || run.state === "stopped" ? run.holdCode : null,
-    startedAt: run.state === "not_started" ? null : run.startedAt,
-    endedAt:
-      run.state === "completed" ||
-      run.state === "stopped" ||
-      run.state === "checked"
-        ? run.endedAt
-        : null,
-    check: run.state === "checked" ? run.check : null,
+  const none = {
+    problem: null,
+    holdCode: null,
+    startedAt: null,
+    endedAt: null,
+    check: null,
   };
+  switch (run.state) {
+    case "not_started":
+      return { ...none, problem: run.problem };
+    case "running":
+    case "paused":
+      return { ...none, startedAt: run.startedAt };
+    case "held":
+      return { ...none, startedAt: run.startedAt, holdCode: run.holdCode };
+    case "completed":
+      return { ...none, startedAt: run.startedAt, endedAt: run.endedAt };
+    case "stopped":
+      return {
+        ...none,
+        startedAt: run.startedAt,
+        endedAt: run.endedAt,
+        holdCode: run.holdCode,
+      };
+    case "checked":
+      return {
+        ...none,
+        startedAt: run.startedAt,
+        endedAt: run.endedAt,
+        check: run.check,
+      };
+    default:
+      return assertNever(run);
+  }
 }
 
 function approvalOf(
