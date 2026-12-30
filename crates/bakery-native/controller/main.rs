@@ -25,7 +25,7 @@ use bakery_native::assets::{Assets, Cell};
 use clap::Parser;
 use serde_json::json;
 
-use crate::owner::{Owner, SimHandle};
+use crate::owner::{Owner, Reply, SimHandle, SystemClock};
 use crate::physics::Physics;
 use crate::sim::{DEVICES, Sim};
 
@@ -102,7 +102,7 @@ fn main() -> Result<()> {
     let sim = Sim::new(physics, args.time_scale, state_file, receipt_log);
     let door_actuation = json!(sim.door_actuation());
     let coupled_two_arm = json!(sim.coupled_two_arm());
-    let (handle, owner) = Owner::new(sim);
+    let (handle, owner) = Owner::new(sim, SystemClock::start());
     let mut ports = serde_json::Map::new();
     let port = |offset: usize| match args.port {
         0 => 0,
@@ -149,7 +149,7 @@ fn serve_device(listener: TcpListener, index: usize, sim: SimHandle) {
         let Ok(writer) = prepare(&stream).and_then(|()| stream.try_clone()) else {
             continue;
         };
-        if sim.subscribe(index, writer).is_err() {
+        if sim.subscribe(index, Box::new(writer)).is_err() {
             return;
         }
         let sim = sim.clone();
@@ -178,7 +178,7 @@ fn serve_control(listener: TcpListener, sim: SimHandle) {
                 if line.trim().is_empty() {
                     continue;
                 }
-                let Ok(answer) = sim.control(line) else {
+                let Ok(answer) = sim.control(line).and_then(Reply::wait) else {
                     break;
                 };
                 if writeln!(stream, "{answer}").is_err() {

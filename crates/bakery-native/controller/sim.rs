@@ -8,7 +8,6 @@
 //! of its port.
 use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
-use std::net::TcpStream;
 use std::path::PathBuf;
 
 use cobot_protocol::{
@@ -30,6 +29,7 @@ use crate::receipt::{
 
 /// The default layout: two arms and the oven.
 pub const DEVICES: [&str; 3] = ["cobot-1", "cobot-2", "oven-1"];
+pub type Subscriber = Box<dyn Write + Send>;
 const COBOTS: [usize; 2] = [0, 1];
 const OVEN: usize = 2;
 /// A device sends its clock this often, in wall seconds.
@@ -184,7 +184,7 @@ struct Device {
     fault: Option<FaultCode>,
     current: Option<String>,
     armed: Option<(Fault, Option<f64>)>,
-    subscribers: Vec<TcpStream>,
+    subscribers: Vec<Subscriber>,
     sent: VecDeque<(bool, String)>,
     ops: BTreeMap<&'static str, u64>,
     since_clock: f64,
@@ -282,8 +282,8 @@ impl Sim {
         &self.physics.coupled_two_arm
     }
 
-    pub fn subscribe(&mut self, device: usize, stream: TcpStream) {
-        self.devices[device].subscribers.push(stream);
+    pub fn subscribe(&mut self, device: usize, subscriber: Subscriber) {
+        self.devices[device].subscribers.push(subscriber);
     }
 
     /// Makes one event with the device's next sequence and its clock, and
@@ -1447,7 +1447,7 @@ fn slip_plan(slip: &Timeline, nominal_seconds: f64) -> Plan {
     }
 }
 
-fn write_line(subscribers: &mut Vec<TcpStream>, line: &str) {
+fn write_line(subscribers: &mut Vec<Subscriber>, line: &str) {
     subscribers.retain_mut(|stream| {
         stream
             .write_all(line.as_bytes())
