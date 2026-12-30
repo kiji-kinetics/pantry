@@ -84,6 +84,13 @@ and keeps the authority and the label of the turn. After the allow, the gate mak
 same check again, with the rules of then. `createOperationRegistry` refuses an operation
 whose `reaches` differs from the class sets of `sinks.ts`.
 
+An operation that sends to a person outside names the account of its input
+(`destination`). The check then has that account as `integrationAccountId`, as the
+effect of a reply tool has, and the capability of the operation is in
+`RECIPIENT_CAPABILITIES`. The turn must hold the capability of the destination for that
+one account (`turnHoldsAccount`), or the step is refused before any card. The card of
+such a step goes only to the person who asked.
+
 `pnpm lint:ifc-boundaries` refuses a tool effect whose capability is in no class
 set in `sinks.ts`. It also refuses a new conversation delivery until a person
 adds it to `scripts/check-ifc-destinations.mjs`.

@@ -49,6 +49,10 @@ const REQUESTABLE = {
     when: "When the work pauses or resumes the rules of a mailbox, corrects the result of a rule for a message, or takes over, returns or closes a WhatsApp conversation",
     note: "; a person still confirms each step",
   },
+  [CAPABILITY_KEYS.inboxMailReplySend]: {
+    when: "When the work sends a reply that the person asked for to the sender of a mail thread",
+    note: "; the person who asked still reads and confirms each reply, and the chat needs the right for that mailbox from the Access page",
+  },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     when: "When the work moves an order through the shop's order queue",

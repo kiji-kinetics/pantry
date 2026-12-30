@@ -307,9 +307,9 @@ export async function readInbox(
 type MailPersonReplyResult = "sent" | "send_indeterminate";
 
 /**
- * Sends a person's reply. The caller keeps one idempotency key for the
- * reply until a send is answered, so that the route replays a retry. The
- * body and the attachments stay only in the request, not in sessionStorage.
+ * Sends a person's reply, as the operation `mail_reply.send` (FND-12). The
+ * caller keeps one idempotency key for the reply until a send is answered, so
+ * that a retry gets the first answer and sends nothing more.
  */
 export async function sendMailPersonReply(
   organisationId: string,
@@ -320,21 +320,13 @@ export async function sendMailPersonReply(
   document?: MailReplyDocument,
   attachments: readonly MailReplyAttachment[] = [],
 ): Promise<MailPersonReplyResult> {
-  const raw = await controlMutation(
-    `${mailAgentPath(organisationId, accountId)}/person-reply`,
-    "POST",
-    {
-      threadId,
-      body,
-      ...(document === undefined ? {} : { document }),
-      ...(attachments.length === 0 ? {} : { attachments }),
-    },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  const outcome = await requestOperation(
+    organisationId,
+    "mail_reply.send",
+    { accountId, threadId, body, document: document ?? null, attachments },
+    idempotencyKey,
   );
-  return isRecord(raw) && isRecord(raw.result) && raw.result.kind === "sent"
-    ? "sent"
-    : "send_indeterminate";
+  return outcome.state === "sent" ? "sent" : "send_indeterminate";
 }
 
 export async function disableMailAgent(

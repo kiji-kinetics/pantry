@@ -28,6 +28,7 @@ export const CAPABILITY_KEYS = {
   marketingEmailDraftEdit: "marketing.email_draft.edit",
   channelAgentControl: "inbox.channel_agent.control",
   inboxConversationHandle: "inbox.conversation.handle",
+  inboxMailReplySend: "inbox.mail_reply.send",
   commerceMenuDraftRead: "commerce.menu_draft.read",
   commerceMenuDraftEdit: "commerce.menu_draft.edit",
   commerceProductionPlanEdit: "commerce.production_plan.edit",
@@ -930,6 +931,17 @@ const CAPABILITY_SEEDS = {
     ),
     description: capabilityText(
       "Pause and resume the rules that sort the mail of a mailbox, correct the result of a rule for one message, and take over, return to the agent or close a WhatsApp conversation, as a person does in the Inbox. A person confirms each step on a card. It writes no rule, sends no message and reads no mail. Only for a person who may do this on the page.",
+    ),
+    category: "customer_data",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.inboxMailReplySend]: {
+    label: capabilityText("Send a reply of a person from a mailbox"),
+    description: capabilityText(
+      "Send one reply that the person asked for to the sender of a mail thread, from a mailbox that the Organisation connected, as a person does in the Inbox. The person who asked reads the reply on a card and confirms it before it leaves. Only for a person who may send from that mailbox on the page, and only in a chat that has the right to propose replies for that mailbox.",
     ),
     category: "customer_data",
     risk: "external_effect",

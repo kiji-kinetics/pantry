@@ -270,6 +270,7 @@ stock, purchases to order, device faults and failed connections.
 | `whatsapp_case.take_over`             | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Take over (INB-01)                          |
 | `whatsapp_case.return_to_agent`       | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Return to agent (INB-01)                    |
 | `whatsapp_case.close`                 | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Close Case (INB-01)                         |
+| `mail_reply.send`                     | `inbox.mail_reply.send`                   | Admin                      |     2 | Final                                 | `key`   | Inbox: Send a reply (INB-01)                       |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -392,6 +393,7 @@ said. The Costs page still saves its whole sheet through its own route (KIT-04).
 | `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                                                                                                                                           |
 | `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history. `decideRole` names a higher role that decides ("A decide role" below). The capability is `null` when `humanOnly` is set, and only then |
 | `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)                                                                                                                              |
+| `destination`          | For a step whose content reaches outside: the account of the input that it sends through, and the capability for that one account that a turn must hold ("A step that sends" below)                                                                |
 | `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                                                                                                                                                       |
 | `repeat`               | Why a second run of the same call makes no second change                                                                                                                                                                                           |
 | `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                                                                                                                                                   |
@@ -409,7 +411,9 @@ The Worker does not start with a wrong definition. `createOperationRegistry` ref
 - a `reaches` that differs from the exit check of the capability (FND-07)
 
 `defineOperation` itself refuses a decide role for an operation that an operator does not
-ask for, that is not level 3, or that is for people only.
+ask for, that is not level 3, or that is for people only. It refuses a content that reaches
+outside with no `destination`, and the reverse, and a `destination` on a step that is not
+level 2 or that has a decide role.
 
 ### The level
 
@@ -449,6 +453,26 @@ fault. Without a decide role, the role that asks decides too.
 - **The check after an allow** holds for both people: the person who asked still has the
   role that asks, and the person who answers has the role that decides.
 
+**A step that sends.** One operation sends a message to a person outside the
+Organisation: `mail_reply.send`. Such an operation names the account that it sends
+through (`destination`: a mailbox or a number that the Organisation connected).
+
+- **The exit check names that account** as its resource (FND-07), with the scope of
+  `content`. It is the check that the reply tools of the Inbox have, so content that may
+  not leave through that mailbox stops there too.
+- **The turn holds the account.** A turn of an agent asks for the step only when its
+  authority holds the capability of the destination for that one account, and the grants
+  of now still give it. If not, the tool says that the chat has no right for that
+  mailbox, and no card is made. No agent asks for that right in a chat: a person gives
+  it on the Access page.
+- **Only the person who asked decides.** The card shows content of that account. So such
+  an operation is level 2 and has no decide role. A run with no person, and a turn under
+  a rule that wants the approval of other people (`approval_required`), get no card: the
+  step does not run for them. In a shared chat, only the person who asked reads the
+  values of the card.
+- **The person runs the step.** After the allow, the operation checks the rights of that
+  person for the account again, as its page does.
+
 ### The gate of a change
 
 `runOperation` (`foundation/operations/gate.ts`) has one order for each caller:
@@ -460,7 +484,8 @@ fault. Without a decide role, the role that asks decides too.
    outcome. The same key with another input is a conflict.
 5. **Information flow.** Only a turn of an agent has this check. The input of a page or
    of a voice is the person's own words. The answer is `passes`, `asks` (the person who
-   asked may allow it), `approval` (a rule of the Organisation) or `refused`.
+   asked may allow it), `approval` (a rule of the Organisation) or `refused`. For a step
+   that sends, the answer can also be that the turn holds no right for the account.
 6. **A lost outcome.** If the same step of the same chat ended as `unknown`, the gate finds
    its outcome first ("A repeated call" below).
 7. **The card.** If the step needs a decision, `card` reads the values of today. A step

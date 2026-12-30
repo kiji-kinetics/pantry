@@ -103,7 +103,7 @@ the exit decides.
 | `INSIDE_CAPABILITIES`        | The shared draft edits, the workflow canvas move, the order queue, sold out, supply costs, suppliers, device pause, the link read, the Slack message proposal, `commerce.action.propose` | Internal content passes. An operation states this itself, with `reaches: "organisation"` (FND-12)            |
 | `OUTSIDE_CAPABILITIES`       | `whatsapp.support.reply.send`, `commerce.catalog.publish`, `commerce.catalog.update_description`                                                                                         | Internal content needs approval                                                                              |
 | `OTHER_SERVICE_CAPABILITIES` | None today. The set waits for a provider write to another company's service                                                                                                              | Internal content needs approval, also when the person's role reads it. Content of the target resource passes |
-| `RECIPIENT_CAPABILITIES`     | `email.reply.propose`, `email.operational.propose`, `whatsapp.support.reply.send`                                                                                                        | A label that is bound to a recipient passes only that recipient                                              |
+| `RECIPIENT_CAPABILITIES`     | `email.reply.propose`, `email.operational.propose`, `whatsapp.support.reply.send`, `inbox.mail_reply.send`                                                                               | A label that is bound to a recipient passes only that recipient                                              |
 
 - A Slack Connect channel reaches outside. `slackConversationReachesOutside` reads
   `is_ext_shared` from Slack, only when the label holds internal content from another
@@ -152,6 +152,10 @@ the exit decides.
   freezes the input, so one Allow covers that exact step. The decision keeps the authority
   and the label of the turn, and the gate makes the check again after the allow. The Worker
   does not start when an operation and `sinks.ts` differ on whether it reaches outside.
+- **An operation that sends** names the account of its input. Its exit check has that
+  account as its resource, and the turn must hold the capability of the destination for
+  that one account, or the step is refused before any card. Only the person who asked
+  gets the card (FND-12, "A step that sends").
 - The rule runs after the level rule and the Organisation's rules. A tool effect of
   such a Session returns `approval_required` with the reason `outside_written`.
 - An effect passes when its capability is in `PASSES_AFTER_OUTSIDE_TEXT`, or when its

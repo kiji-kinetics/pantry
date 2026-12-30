@@ -235,6 +235,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "メールのルールの一時停止とWhatsAppの会話の引き継ぎ",
   "Pause and resume the rules that sort the mail of a mailbox, correct the result of a rule for one message, and take over, return to the agent or close a WhatsApp conversation, as a person does in the Inbox. A person confirms each step on a card. It writes no rule, sends no message and reads no mail. Only for a person who may do this on the page.":
     "人が「受信トレイ」で行うように、メールボックスのメールを仕分けるルールを一時停止・再開し、1通のメールに対するルールの判定を訂正し、WhatsAppの会話を引き継ぐ・エージェントに戻す・終了します。各操作は人がカードで確認します。ルールの作成、メッセージの送信、メールの読み取りは行いません。ページで同じ操作ができる人だけが対象です。",
+  "Send a reply of a person from a mailbox": "メールボックスから人の返信を送信",
+  "Send one reply that the person asked for to the sender of a mail thread, from a mailbox that the Organisation connected, as a person does in the Inbox. The person who asked reads the reply on a card and confirms it before it leaves. Only for a person who may send from that mailbox on the page, and only in a chat that has the right to propose replies for that mailbox.":
+    "人が「受信トレイ」で行うように、組織が接続したメールボックスから、メールのスレッドの差出人へ、依頼された返信を1通送信します。依頼した本人がカードで返信を読み、確認してから送信されます。そのメールボックスからページで送信できる人に限り、かつ、そのメールボックスの返信を提案する権限があるチャットに限ります。",
   "Propose governed commerce actions": "販売の変更を提案する",
   "Prepare a governed commerce action without executing its effect.":
     "承認が必要な販売の操作を準備します。その操作は実行しません。",

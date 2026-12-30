@@ -105,6 +105,7 @@ import {
   mailRulesPause,
   mailRulesResume,
 } from "@kiji-kinetics/area-inbox/server/operations/mail-rules";
+import { mailReplySend } from "@kiji-kinetics/area-inbox/server/operations/mail-reply";
 import {
   whatsappCaseClose,
   whatsappCaseReturnToAgent,
@@ -310,6 +311,7 @@ export const AGENT_OPERATIONS = [
   whatsappCaseTakeOver,
   whatsappCaseReturnToAgent,
   whatsappCaseClose,
+  mailReplySend,
   ledgerEntryPost,
   ledgerEntryReverse,
   ledgerEntryCorrect,

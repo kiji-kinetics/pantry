@@ -418,6 +418,9 @@ const RECIPIENT_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.emailReplyPropose,
   CAPABILITY_KEYS.emailOperationalPropose,
   CAPABILITY_KEYS.whatsappSupportReplySend,
+  // The person who asked reads the reply on the card of its operation before
+  // it leaves (FND-12, `mail_reply.send`).
+  CAPABILITY_KEYS.inboxMailReplySend,
 ]);
 
 /** A capability that shows its content outside the Organisation. */

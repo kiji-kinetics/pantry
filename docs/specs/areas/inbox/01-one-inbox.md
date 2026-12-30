@@ -227,6 +227,44 @@ card, which names the mailbox or the number in a value.
   as before when the Connector refuses. The sign-in at Google is a step of a person.
 - A step whose Connector did not answer changed nothing and answers `unavailable`.
 
+### The reply of a person, as an operation
+
+The reply that a person writes to a mail thread is the operation `mail_reply.send`
+(FND-12, `server/operations/mail-reply.ts`). The Inbox sends it with `requestOperation`,
+and the chat agent has it as a tool.
+
+| Part            | Rule                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| Who asks        | An admin or the owner, who may read the mailbox (`authorizeMailSource`). Level 2                    |
+| Capability      | `inbox.mail_reply.send` for the step, and `email.reply.propose` for that one mailbox in the turn    |
+| The recipient   | The newest message of the thread that the mailbox did not send. The caller gives no address         |
+| A waiting draft | A reply draft that waits for review on the thread refuses the step (`mail_reply_draft_waits`)       |
+| One message     | The Message-ID comes from the key of the call. A second run finds the first reply and sends nothing |
+
+- **In the Inbox**, the press on Send is the decision, as before.
+- **Through the agent**, nothing leaves before the person who asked reads the whole
+  reply on one card and confirms it. The card shows the mailbox, the recipient, the
+  subject and the reply, each as a value. The answer to the agent holds ids and a state,
+  and no word of the reply or of the thread.
+- **Only the person who asked gets the card.** It shows content of one mailbox, and
+  another admin possibly may not read that mailbox. So a run with no person cannot ask
+  for the step, and neither can a turn in an Organisation whose rule wants the approval
+  of other people for it. For a reply that another person reviews, the agent saves a
+  draft with `email_reply_propose`.
+- **The exit check names the mailbox** (FND-12, "A step that sends"). A turn asks for
+  the step only when its authority holds `email.reply.propose` for that mailbox. After
+  the allow, the step runs with the mailbox rights of the person, as on the page: a
+  mailbox that the person may not read answers as one that does not exist
+  (`mail_reply_mailbox_missing`).
+- **A send that Gmail does not confirm** is looked up by its Message-ID. If Gmail does
+  not show it, the answer is the state `not_confirmed`. The receipt keeps that answer for
+  the key, so the same call never sends a second time.
+- Not operations: the WhatsApp reply of a person and the edit of a reply draft. The
+  page route and the Slack tool of the WhatsApp reply have different rules for the role,
+  for who owns the Case and for the words of the body, and one operation has one rule.
+  The edit of a reply draft reads what the Session of its chat read, and a step that
+  runs after an allow has no Session.
+
 ### The rules of a mailbox and the conversations, as operations
 
 Six more steps of the Inbox are operations (FND-12, `server/operations/mail-rules.ts`
@@ -385,7 +423,6 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET email-replies/:id`                                                                             | Viewer and the mailbox grant                 | One draft, its sources and an approval challenge                                        |
 | `POST email-replies/:id/{approve,reject,resolve,edit,relationship,correct,draft-save,draft-reload}` | Admin and the mailbox grant                  | Decide or change a draft                                                                |
 | `GET email-replies/:id/draft/socket`                                                                | Viewer; the room checks the grant            | The shared reply draft                                                                  |
-| `POST agent-mailboxes/:account/person-reply`                                                        | Admin and the mailbox grant                  | A person's own email reply                                                              |
 | `GET agent-mailboxes/:account`                                                                      | Viewer                                       | The mailbox agent state                                                                 |
 | `GET agent-mailboxes/:account/setup`                                                                | Admin                                        | The setup plan                                                                          |
 | `POST agent-mailboxes/:account/{bind,policy,revoke,model-consent}`                                  | Admin                                        | The mailbox agent. Turn off, resume, check and reconnect are operations                 |
@@ -404,8 +441,9 @@ draft (`authorizeMailSource`), on a send-only mailbox `email.operational.propose
 that exact account. Any other member gets `email_operational_not_found` (404), as for
 an unknown id. The chat approval card reads the same route.
 
-The email reply actions (except `relationship`), the person reply and the WhatsApp
-actions replay their receipt for the same `Idempotency-Key`.
+The email reply actions (except `relationship`) and the WhatsApp actions replay their
+receipt for the same `Idempotency-Key`. The person reply is an operation, and the gate
+keeps its receipt.
 
 **The list read.** `GET inbox-conversations` reads both sources at the same time and
 returns `no-store` JSON.
@@ -483,12 +521,10 @@ turn on it. A save with more than one author (`shared`) records no correction. T
 body limit is 20,000 characters
 (`BODY_LIMIT`). The same rooms back the agent's `email_reply_draft_edit`.
 
-**The person reply.** The route takes the recipient from the thread, not the client.
-The body is plain text or a formatted document. Files are at most 10 MiB together
-(`MAIL_REPLY_ATTACHMENT_BYTES`), and a blocked file type is refused before the send. A
-draft that waits for the thread refuses the reply (`mail_reply_draft_waits`). An
-unconfirmed send is looked up by its Message-ID, and the result is
-`send_indeterminate` if Gmail does not show it. Nothing sends again.
+**The person reply.** The operation takes the recipient from the thread, not from the
+caller ("The reply of a person, as an operation" above). The body is plain text or a
+formatted document. Files are at most 10 MiB together (`MAIL_REPLY_ATTACHMENT_BYTES`),
+and a blocked file type is refused before the send.
 
 **Agent tools.** The Portal chat agent's tools are in
 `areas/inbox/server/agent-tools/channels/channels.ts` (family `channels`):

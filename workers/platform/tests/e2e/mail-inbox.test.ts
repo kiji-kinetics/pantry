@@ -16274,9 +16274,10 @@ async function personReplyJourney(): Promise<void> {
   // GitHub's noreply@ mail waits for nobody.
   expect(JSON.stringify(before)).not.toContain("Storage is almost full");
 
+  // The Inbox sends a reply as the operation `mail_reply.send` (FND-12).
   const reply = (key: string, body: Record<string, unknown>) =>
     exports.default.fetch(
-      `https://localhost/v1/control/organisations/${organisationId}/agent-mailboxes/${accountId.value}/person-reply`,
+      `https://localhost/v1/control/organisations/${organisationId}/operations/mail_reply.send`,
       {
         method: "POST",
         headers: {
@@ -16286,7 +16287,14 @@ async function personReplyJourney(): Promise<void> {
           "x-pantry-csrf": owner.session.csrfToken,
           "idempotency-key": key,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          input: {
+            accountId: accountId.value,
+            document: null,
+            attachments: [],
+            ...body,
+          },
+        }),
       },
     );
   const blank = await reply(crypto.randomUUID(), { threadId: "t1", body: " " });
@@ -16324,7 +16332,7 @@ async function personReplyJourney(): Promise<void> {
     body: "Friday is fine.",
   });
   expect(await uncertain.json()).toMatchObject({
-    result: { kind: "send_indeterminate" },
+    outcome: { state: "not_confirmed", providerMessageId: null },
   });
   expect(sends).toHaveLength(1);
   const uncertainAgain = await reply(uncertainKey, {
@@ -16332,7 +16340,7 @@ async function personReplyJourney(): Promise<void> {
     body: "Friday is fine.",
   });
   expect(await uncertainAgain.json()).toMatchObject({
-    result: { kind: "send_indeterminate" },
+    outcome: { state: "not_confirmed", providerMessageId: null },
   });
   expect(sends).toHaveLength(1);
 
@@ -16364,7 +16372,7 @@ async function personReplyJourney(): Promise<void> {
   });
   expect(program.status).toBe(422);
   expect(await program.json()).toMatchObject({
-    error: "mail_person_reply_attachment_blocked",
+    error: "mail_reply_attachment_blocked",
   });
   expect(sends).toHaveLength(0);
   const note = "%PDF-1.4 delivery note";
@@ -16403,7 +16411,7 @@ async function personReplyJourney(): Promise<void> {
   const answer: unknown = await sent.json();
   expect(sent.status, JSON.stringify(answer)).toBe(200);
   expect(answer).toMatchObject({
-    result: { kind: "sent", providerMessageId: "sent-person-1" },
+    outcome: { state: "sent", providerMessageId: "sent-person-1" },
   });
   const raw: unknown = JSON.parse(sends[0] ?? "{}");
   if (!isRecord(raw) || typeof raw.raw !== "string")
@@ -16443,7 +16451,7 @@ async function personReplyJourney(): Promise<void> {
     ],
   });
   expect(await uploaded.json()).toMatchObject({
-    result: { kind: "sent", providerMessageId: "sent-person-2" },
+    outcome: { state: "sent", providerMessageId: "sent-person-2" },
   });
   expect(sends).toHaveLength(1);
   expect(uploads).toHaveLength(1);
@@ -16482,6 +16490,9 @@ async function personReplyJourney(): Promise<void> {
     threadId: "t1",
     body: "No access.",
   });
-  expect(refused.status).toBe(403);
+  expect(refused.status).toBe(404);
+  expect(await refused.json()).toMatchObject({
+    error: "mail_reply_mailbox_missing",
+  });
   expect(sends).toHaveLength(1);
 }
