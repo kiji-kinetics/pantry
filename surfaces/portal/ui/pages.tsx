@@ -78,9 +78,9 @@ import {
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { portalMessages } from "./portal-messages";
 import {
-  checkoutProfileControlMutation,
   commerceBoardPresenceTransport,
   commerceEntityPlaneControlMutation,
   supplierPayoutControlMutation,
@@ -347,7 +347,7 @@ function renderMenus(page: PageContext): React.ReactNode {
         <CheckoutBuilder
           organisationId={organisationId}
           canManage={canManage}
-          mutate={checkoutProfileControlMutation}
+          mutate={requestOperation}
           shopUrl={shopUrl}
         />
       )}
@@ -501,7 +501,7 @@ function renderCheckout(page: PageContext): React.ReactNode {
         state.workspace.workspaceHandle,
         "integrations",
       )}
-      mutate={checkoutProfileControlMutation}
+      mutate={requestOperation}
     />
   );
 }

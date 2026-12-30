@@ -112,6 +112,14 @@ import {
 import { menuItemPriceChange } from "@kiji-kinetics/area-commerce/server/operations/menu-price";
 import { productPhotosArrange } from "@kiji-kinetics/area-commerce/server/operations/product-photos";
 import {
+  checkoutProfileActivate,
+  checkoutProfileCreate,
+  checkoutProfileEdit,
+  checkoutProfileEditUndo,
+  checkoutProfilePublish,
+  checkoutProfileRetire,
+} from "@kiji-kinetics/area-commerce/server/operations/checkout-profiles";
+import {
   productDescriptionDraftEdit,
   productDescriptionDraftEditUndo,
 } from "@kiji-kinetics/area-commerce/server/operations/description-draft";
@@ -255,6 +263,10 @@ export const AGENT_OPERATIONS = [
   productDescriptionDraftEdit,
   productDescriptionDraftEditUndo,
   productPhotosArrange,
+  checkoutProfileCreate,
+  checkoutProfileEdit,
+  checkoutProfileEditUndo,
+  checkoutProfileRetire,
   deliveryScheduleSet,
   shopLocationSet,
   recipeSave,
@@ -401,4 +413,6 @@ export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   outsideAppDisconnect,
   menuScreenPair,
   counterTerminalPair,
+  checkoutProfilePublish,
+  checkoutProfileActivate,
 ]);

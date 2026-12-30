@@ -12,14 +12,15 @@ import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
   type CheckoutProfileSummary,
-  parseProfileMutation,
   parseProfileSummary,
   requireExactKeys,
   requireObject,
 } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
-import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
+import type {
+  CheckoutProfileMutationTransport,
+  CheckoutProfileOperation,
+} from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
 import {
-  editableConfiguration,
   parseCheckoutPaymentBindings,
   type CheckoutPaymentBinding,
 } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
@@ -90,32 +91,22 @@ export async function createCheckoutProfileDraft(
     design?: CheckoutDesign;
   }>,
   mutate: CheckoutProfileMutationTransport,
-  paymentBindings: readonly CheckoutPaymentBinding[] = [],
+  read?: CheckoutProfileReadTransport,
 ): Promise<DraftCheckoutProfileSummary> {
-  const configuration = editableConfiguration(
-    source.profile.configuration,
-    paymentBindings,
+  return requireDraftSummary(
+    await changeProfile(
+      organisationId,
+      "checkout_profile.create",
+      {
+        checkoutProfileId: input.checkoutProfileId,
+        name: input.name,
+        sourceCheckoutProfileId: source.profile.checkoutProfileId,
+        design: input.design ?? null,
+      },
+      mutate,
+      read,
+    ),
   );
-  const raw = await mutate(
-    checkoutProfilesPath(organisationId),
-    "POST",
-    {
-      checkoutProfileId: input.checkoutProfileId,
-      name: input.name,
-      configuration:
-        input.design === undefined
-          ? configuration
-          : {
-              ...configuration,
-              presentationPolicy: {
-                ...configuration.presentationPolicy,
-                design: input.design,
-              },
-            },
-    },
-    `checkout-profile-create:${source.profile.checkoutProfileId}:${source.profile.revision}:${input.checkoutProfileId}`,
-  );
-  return requireDraftSummary(parseProfileMutation(raw));
 }
 
 export async function replaceCheckoutProfileDraft(
@@ -126,46 +117,61 @@ export async function replaceCheckoutProfileDraft(
     configuration: CheckoutProfileConfiguration;
   }>,
   mutate: CheckoutProfileMutationTransport,
+  read?: CheckoutProfileReadTransport,
 ): Promise<DraftCheckoutProfileSummary> {
-  const raw = await mutate(
-    `${checkoutProfilesPath(organisationId)}/${encodeURIComponent(draft.profile.checkoutProfileId)}/draft`,
-    "PUT",
-    {
-      expectedRevision: draft.profile.revision,
-      name: input.name,
-      configuration: input.configuration,
-    },
-    `checkout-profile-replace:${draft.profile.checkoutProfileId}:${draft.profile.revision}`,
+  return requireDraftSummary(
+    await changeProfile(
+      organisationId,
+      "checkout_profile.edit",
+      {
+        checkoutProfileId: draft.profile.checkoutProfileId,
+        expectedRevision: draft.profile.revision,
+        changes: [
+          {
+            field: "configuration",
+            name: input.name,
+            configuration: input.configuration,
+          },
+        ],
+      },
+      mutate,
+      read,
+    ),
   );
-  return requireDraftSummary(parseProfileMutation(raw));
 }
 
 export async function publishCheckoutProfile(
   organisationId: string,
   draft: DraftCheckoutProfileSummary,
   mutate: CheckoutProfileMutationTransport,
+  read?: CheckoutProfileReadTransport,
 ): Promise<PublishedCheckoutProfileSummary> {
-  const raw = await mutate(
-    `${checkoutProfilesPath(organisationId)}/${encodeURIComponent(draft.profile.checkoutProfileId)}/publication`,
-    "POST",
-    { expectedRevision: draft.profile.revision },
-    `checkout-profile-publish:${draft.profile.checkoutProfileId}:${draft.profile.revision}:${draft.configurationDigest}`,
+  return requirePublishedSummary(
+    await changeProfile(
+      organisationId,
+      "checkout_profile.publish",
+      lifecycleInput(draft),
+      mutate,
+      read,
+    ),
   );
-  return requirePublishedSummary(parseProfileMutation(raw));
 }
 
 export async function retireCheckoutProfile(
   organisationId: string,
   profile: PublishedCheckoutProfileSummary,
   mutate: CheckoutProfileMutationTransport,
+  read?: CheckoutProfileReadTransport,
 ): Promise<RetiredCheckoutProfileSummary> {
-  const raw = await mutate(
-    `${checkoutProfilesPath(organisationId)}/${encodeURIComponent(profile.profile.checkoutProfileId)}/retirement`,
-    "POST",
-    { expectedRevision: profile.profile.revision },
-    `checkout-profile-retire:${profile.profile.checkoutProfileId}:${profile.profile.revision}`,
+  return requireRetiredSummary(
+    await changeProfile(
+      organisationId,
+      "checkout_profile.retire",
+      lifecycleInput(profile),
+      mutate,
+      read,
+    ),
   );
-  return requireRetiredSummary(parseProfileMutation(raw));
 }
 
 export async function activateCheckoutProfile(
@@ -173,41 +179,28 @@ export async function activateCheckoutProfile(
   storefrontId: string,
   profile: PublishedCheckoutProfileSummary,
   mutate: CheckoutProfileMutationTransport,
+  read?: CheckoutProfileReadTransport,
 ): Promise<CheckoutProfileActivationResult> {
-  const raw = await mutate(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/storefronts/${encodeURIComponent(storefrontId)}/checkout-profile-activation`,
-    "PUT",
+  await mutate(
+    organisationId,
+    "checkout_profile.activate",
     {
+      storefrontId,
       checkoutProfileId: profile.profile.checkoutProfileId,
       checkoutProfileRevision: profile.profile.revision,
     },
-    `checkout-profile-activate:${storefrontId}:${profile.profile.checkoutProfileId}:${profile.profile.revision}`,
+    operationKey(),
   );
-  const object = requireObject(raw, "checkout profile activation response");
-  requireExactKeys(
-    object,
-    ["ok", "active"],
-    "checkout profile activation response",
+  const collection = await readCheckoutProfiles(organisationId, read);
+  const activation = collection.activations.find(
+    (candidate) => candidate.storefrontId === storefrontId,
   );
-  if (object.ok !== true) {
-    throw new Error("The checkout profile was not activated.");
-  }
-  const active = requireObject(object.active, "active checkout profile");
-  requireExactKeys(
-    active,
-    ["activation", "profile", "configurationDigest"],
-    "active checkout profile",
-  );
-  const activation = parseCheckoutProfileActivations([active.activation])[0];
-  const summary = parseProfileSummary({
-    profile: active.profile,
-    configurationDigest: active.configurationDigest,
-  });
+  const summary = summaryOf(collection, profile.profile);
   if (
     activation === undefined ||
+    summary === undefined ||
     activation.checkoutProfileId !== summary.profile.checkoutProfileId ||
-    activation.checkoutProfileRevision !== summary.profile.revision ||
-    activation.storefrontId !== storefrontId
+    activation.checkoutProfileRevision !== summary.profile.revision
   ) {
     throw new Error(
       "The checkout profile activation response does not match the request.",
@@ -223,28 +216,82 @@ export async function publishCheckoutDesign(
     source: PublishedCheckoutProfileSummary;
     design: CheckoutDesign;
     checkoutProfileId: string;
-    paymentBindings: readonly CheckoutPaymentBinding[];
   }>,
   mutate: CheckoutProfileMutationTransport,
 ): Promise<void> {
-  const draft = await createCheckoutProfileDraft(
+  const created = await changeProfile(
     organisationId,
-    input.source,
+    "checkout_profile.create",
     {
       checkoutProfileId: input.checkoutProfileId,
       name: input.source.profile.name,
+      sourceCheckoutProfileId: input.source.profile.checkoutProfileId,
       design: input.design,
     },
     mutate,
-    input.paymentBindings,
   );
-  const published = await publishCheckoutProfile(organisationId, draft, mutate);
+  const published = isPublishedSummary(created)
+    ? created
+    : await publishCheckoutProfile(
+        organisationId,
+        requireDraftSummary(created),
+        mutate,
+      );
   await activateCheckoutProfile(
     organisationId,
     input.storefrontId,
     published,
     mutate,
   );
+}
+
+function operationKey(): string {
+  return `portal-${crypto.randomUUID()}`;
+}
+
+function lifecycleInput(summary: CheckoutProfileSummary): unknown {
+  return {
+    checkoutProfileId: summary.profile.checkoutProfileId,
+    expectedRevision: summary.profile.revision,
+  };
+}
+
+function summaryOf(
+  collection: CheckoutProfileCollection,
+  profile: Readonly<{ checkoutProfileId: string; revision: number }>,
+): CheckoutProfileSummary | undefined {
+  return collection.profiles.find(
+    (candidate) =>
+      candidate.profile.checkoutProfileId === profile.checkoutProfileId &&
+      candidate.profile.revision === profile.revision,
+  );
+}
+
+async function changeProfile(
+  organisationId: string,
+  operation: CheckoutProfileOperation,
+  input: unknown,
+  mutate: CheckoutProfileMutationTransport,
+  read?: CheckoutProfileReadTransport,
+): Promise<CheckoutProfileSummary> {
+  const outcome = await mutate(
+    organisationId,
+    operation,
+    input,
+    operationKey(),
+  );
+  const { checkoutProfileId, revision } = outcome;
+  const summary =
+    typeof checkoutProfileId === "string" && typeof revision === "number"
+      ? summaryOf(await readCheckoutProfiles(organisationId, read), {
+          checkoutProfileId,
+          revision,
+        })
+      : undefined;
+  if (summary === undefined) {
+    throw new Error("Checkout profiles are unavailable.");
+  }
+  return summary;
 }
 
 function requireDraftSummary(

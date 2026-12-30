@@ -240,7 +240,6 @@ export function CheckoutProfilesRoute(props: {
           controller.context,
           selected,
           state.createForm,
-          paymentBindings,
         )}
       />
     </section>
@@ -272,7 +271,6 @@ function submitCreate(
   context: CheckoutProfilesCommandContext,
   profile: CheckoutProfileSummary,
   form: Variant<import("./model").CheckoutProfilesState, "ready">["createForm"],
-  paymentBindings: readonly CheckoutPaymentBinding[],
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   if (!isPublishedProfileSummary(profile)) {
@@ -285,7 +283,6 @@ function submitCreate(
       source: profile,
       checkoutProfileId: form.checkoutProfileId,
       name: form.name,
-      paymentBindings,
     },
     event,
   );

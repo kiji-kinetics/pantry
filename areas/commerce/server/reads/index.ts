@@ -1,4 +1,5 @@
 import { bankPayoutsRead } from "./bank-payouts";
+import { checkoutProfilesRead } from "./checkout-profiles";
 import { commerceActionRead } from "./commerce-action";
 import { commerceSystemRead } from "./commerce-system";
 import { discountsRead } from "./discounts";
@@ -21,4 +22,5 @@ export const COMMERCE_READS = [
   inventoryRead,
   ordersRead,
   productPhotosRead,
+  checkoutProfilesRead,
 ] as const;

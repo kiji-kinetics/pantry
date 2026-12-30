@@ -7,19 +7,6 @@ export type CheckoutProfileSummary = Readonly<{
   configurationDigest: string;
 }>;
 
-export function parseProfileMutation(raw: unknown): CheckoutProfileSummary {
-  const object = requireObject(raw, "checkout profile mutation response");
-  requireExactKeys(
-    object,
-    ["ok", "profile"],
-    "checkout profile mutation response",
-  );
-  if (object.ok !== true) {
-    throw new Error("The checkout profile change was rejected.");
-  }
-  return parseProfileSummary(object.profile);
-}
-
 export function parseProfileSummary(raw: unknown): CheckoutProfileSummary {
   const object = requireObject(raw, "checkout profile summary");
   requireExactKeys(

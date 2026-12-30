@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
+import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contracts";
 import {
   CommerceAdminClient,
   CommerceStorefrontClient,
@@ -19,6 +20,7 @@ import {
   configurationHeaders,
   memberStatements,
 } from "./commerce-journey-support";
+import { operate } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 
 const ORIGIN = "https://localhost";
@@ -98,12 +100,41 @@ it(
     const live = activeProfile(read.body, CAFE_STOREFRONT_ID);
     const base = record(live.configuration);
 
-    const oldKind = await mutate(
-      admin.session,
-      `/v1/control/organisations/${organisationId}/commerce/checkout-profiles`,
-      "POST",
+    const change = (
+      person: Readonly<{ session: IssuedControlSession }>,
+      operation: string,
+      input: unknown,
+    ) =>
+      operate(
+        { organisationId },
+        person,
+        `checkout_profile.${operation}`,
+        input,
+      );
+    const edit = (changes: readonly unknown[]) =>
+      change(admin, "edit", {
+        checkoutProfileId: "checkout_routes_cafe",
+        expectedRevision: null,
+        changes,
+      });
+
+    const created = await change(admin, "create", {
+      checkoutProfileId: "checkout_routes_cafe",
+      name: "Card and konbini",
+      sourceCheckoutProfileId: live.checkoutProfileId,
+      design: null,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    expect(created.body).toMatchObject({
+      outcome: {
+        checkoutProfileId: "checkout_routes_cafe",
+        revision: 1,
+        created: true,
+      },
+    });
+    const oldKind = await edit([
       {
-        checkoutProfileId: "checkout_routes_old_kind",
+        field: "configuration",
         name: "Old kind",
         configuration: {
           ...base,
@@ -113,18 +144,33 @@ it(
           },
         },
       },
-    );
+    ]);
     expect(oldKind.status).toBe(422);
 
-    const created = await mutate(
-      admin.session,
-      `/v1/control/organisations/${organisationId}/commerce/checkout-profiles`,
-      "POST",
+    const wrongRoute = await edit([
       {
-        checkoutProfileId: "checkout_routes_cafe",
-        name: "Card and konbini",
+        field: "payment_routes",
+        routes: [
+          { method: "card", paymentProviderBindingId: KOMOJU_BINDING },
+          { method: "bank_transfer", paymentProviderBindingId: KOMOJU_BINDING },
+        ],
+      },
+    ]);
+    const wrongDetail = `Bank transfer goes to ${KOMOJU_BINDING}, but that payment account does not take Bank transfer.`;
+    expect(wrongRoute.status).toBe(409);
+    expect(wrongRoute.body).toMatchObject({
+      error: "checkout_payment_route_invalid",
+      detail: { reason: wrongDetail },
+    });
+    // A draft from before this rule can hold such a route. It stays a draft.
+    await required(
+      engine.createCheckoutProfileDraft({
+        schemaVersion: "commerce.create-checkout-profile-draft.v1",
+        merchantId,
+        checkoutProfileId: "checkout_routes_wrong",
+        name: "Wrong route",
         configuration: {
-          ...base,
+          ...(base as CheckoutProfileConfiguration),
           paymentPolicy: {
             kind: "method_routes",
             routes: [
@@ -136,67 +182,60 @@ it(
             ],
           },
         },
-      },
+        createdAt: new Date().toISOString(),
+      }),
     );
-    expect(created.status, JSON.stringify(created.body)).toBe(200);
-    const wrongPublish = await mutate(
-      admin.session,
-      `/v1/control/organisations/${organisationId}/commerce/checkout-profiles/checkout_routes_cafe/publication`,
-      "POST",
-      { expectedRevision: 1 },
-    );
+    const wrongPublish = await change(admin, "publish", {
+      checkoutProfileId: "checkout_routes_wrong",
+      expectedRevision: 1,
+    });
     expect(wrongPublish.status).toBe(409);
-    expect(wrongPublish.body).toEqual({
-      ok: false,
+    expect(wrongPublish.body).toMatchObject({
       error: "checkout_payment_route_invalid",
-      detail: `Bank transfer goes to ${KOMOJU_BINDING}, but that payment account does not take Bank transfer.`,
+      detail: { reason: wrongDetail },
     });
 
-    const replaced = await mutate(
-      admin.session,
-      `/v1/control/organisations/${organisationId}/commerce/checkout-profiles/checkout_routes_cafe/draft`,
-      "PUT",
+    const replaced = await edit([
       {
-        expectedRevision: 1,
-        name: "Card and konbini",
-        configuration: {
-          ...base,
-          paymentPolicy: {
-            kind: "method_routes",
-            routes: [
-              { method: "card", paymentProviderBindingId: KOMOJU_BINDING },
-              { method: "konbini", paymentProviderBindingId: KOMOJU_BINDING },
-            ],
-          },
-        },
+        field: "payment_routes",
+        routes: [
+          { method: "card", paymentProviderBindingId: KOMOJU_BINDING },
+          { method: "konbini", paymentProviderBindingId: KOMOJU_BINDING },
+        ],
       },
-    );
+    ]);
     expect(replaced.status, JSON.stringify(replaced.body)).toBe(200);
-    const operatorPublish = await mutate(
-      operator.session,
-      `/v1/control/organisations/${organisationId}/commerce/checkout-profiles/checkout_routes_cafe/publication`,
-      "POST",
-      { expectedRevision: 2 },
-    );
+    expect(replaced.body).toMatchObject({
+      outcome: { revision: 2, replacedRevision: 1, changed: true },
+    });
+    const publication = {
+      checkoutProfileId: "checkout_routes_cafe",
+      expectedRevision: 2,
+    };
+    const operatorPublish = await change(operator, "publish", publication);
     expect(operatorPublish.status).toBe(404);
     expect(operatorPublish.body).toMatchObject({
       error: "organisation_role_insufficient",
     });
 
-    const published = await mutate(
-      admin.session,
-      `/v1/control/organisations/${organisationId}/commerce/checkout-profiles/checkout_routes_cafe/publication`,
-      "POST",
-      { expectedRevision: 2 },
-    );
+    const published = await change(admin, "publish", publication);
     expect(published.status, JSON.stringify(published.body)).toBe(200);
-    const activated = await mutate(
-      admin.session,
-      `/v1/control/organisations/${organisationId}/commerce/storefronts/${CAFE_STOREFRONT_ID}/checkout-profile-activation`,
-      "PUT",
-      { checkoutProfileId: "checkout_routes_cafe", checkoutProfileRevision: 2 },
-    );
+    const lateEdit = await edit([{ field: "name", value: "Too late" }]);
+    expect(lateEdit.body).toMatchObject({
+      error: "checkout_profile_not_draft",
+    });
+    const activated = await change(admin, "activate", {
+      storefrontId: CAFE_STOREFRONT_ID,
+      checkoutProfileId: "checkout_routes_cafe",
+      checkoutProfileRevision: 2,
+    });
     expect(activated.status, JSON.stringify(activated.body)).toBe(200);
+    expect(activated.body).toMatchObject({
+      outcome: {
+        replacedCheckoutProfileId: live.checkoutProfileId,
+        changed: true,
+      },
+    });
     const after = activeProfile(
       (await profiles(organisationId, viewer.session)).body,
       CAFE_STOREFRONT_ID,
@@ -213,7 +252,8 @@ it(
         active: record(binding).active,
       })),
       oldKindDraft: oldKind.status,
-      wrongRoute: wrongPublish.body,
+      wrongRoute: wrongRoute.body,
+      wrongPublish: wrongPublish.body,
       operatorPublish: operatorPublish.status,
       published: published.status,
       activated: {

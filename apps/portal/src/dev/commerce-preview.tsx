@@ -1274,6 +1274,16 @@ async function checkoutMutation(
   throw new Error("Mutations are disabled in this preview.");
 }
 
+async function checkoutProfileMutation(
+  _organisationId: string,
+  operation: string,
+  input: unknown,
+): Promise<never> {
+  console.log("[preview] checkout operation", operation, input);
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  throw new Error("Mutations are disabled in this preview.");
+}
+
 async function commerceMutation(path: string, body: unknown): Promise<unknown> {
   console.log("[preview] commerce mutate", path, body);
   await new Promise((resolve) => setTimeout(resolve, 350));
@@ -1376,7 +1386,7 @@ function PreviewApp(): React.ReactNode {
               organisationId="organisation_preview"
               canManage={true}
               integrationsPath={`/commerce-preview.html?page=${page}&scenario=${scenario}`}
-              mutate={checkoutMutation}
+              mutate={checkoutProfileMutation}
             />
           ) : page === "products" && resourceId === null ? (
             <React.Suspense fallback={null}>

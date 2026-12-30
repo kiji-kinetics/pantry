@@ -395,7 +395,9 @@ each storefront's checkout page. `commerce_propose_checkout_design` proposes
 `change_checkout_design` (`checkout-design-action.ts`) with the rules above, and its
 profile is `checkout_design_<digest of the nonce>`. Both changes run through
 `checkout-profile-change.ts`. The checkout builder of the Portal (COM-04) publishes a
-design without an approval, because an owner or an admin does it on the page.
+design without an approval, because an owner or an admin does it on the page: it sends
+the operations `checkout_profile.create`, `.publish` and `.activate` (FND-12). The last
+two are for people only, so these proposals stay the agent's way to the live checkout.
 
 **Pantry's webhook.** The engine posts the shop's events to Pantry through the
 subscription `pantry` (`webhooks.ts`, engine spec section 18). Refactor 19 step 8 removed

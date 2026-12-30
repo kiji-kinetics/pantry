@@ -2,14 +2,10 @@ import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contr
 import { describe, expect, it } from "vitest";
 
 import {
-  activateCheckoutProfile,
-  createCheckoutProfileDraft,
   readCheckoutProfiles,
   type CheckoutProfileReadTransport,
-  type DraftCheckoutProfileSummary,
   type PublishedCheckoutProfileSummary,
 } from "@kiji-kinetics/area-commerce/ui/features/checkout-profiles/api";
-import type { CheckoutProfileMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/checkout-profiles/transport";
 
 const CONFIGURATION: CheckoutProfileConfiguration = {
   currencyPolicy: { kind: "fixed", currency: "JPY" },
@@ -97,98 +93,6 @@ describe("Portal checkout-profile boundary", () => {
       readCheckoutProfiles("organisation_cafe", read),
     ).rejects.toThrow("checkout profile response fields are invalid");
   });
-
-  it("binds activation mutations to the exact source revision", async () => {
-    const requests: Array<
-      Readonly<{ path: string; method: string; body: unknown }>
-    > = [];
-    const mutate: CheckoutProfileMutationTransport = async (
-      path,
-      method,
-      body,
-    ) => {
-      requests.push({ path, method, body });
-      return {
-        ok: true,
-        active: {
-          activation: activation(),
-          profile: profile(),
-          configurationDigest: DIGEST,
-        },
-      };
-    };
-    const source = { profile: profile(), configurationDigest: DIGEST };
-    const result = await activateCheckoutProfile(
-      "organisation_cafe",
-      "storefront_web",
-      source,
-      mutate,
-    );
-    expect(result.activation.storefrontId).toBe("storefront_web");
-    expect(requests).toEqual([
-      {
-        path: "/v1/control/organisations/organisation_cafe/commerce/storefronts/storefront_web/checkout-profile-activation",
-        method: "PUT",
-        body: {
-          checkoutProfileId: "checkout_domestic",
-          checkoutProfileRevision: 2,
-        },
-      },
-    ]);
-  });
-
-  it("copies a selected published profile into a new draft with a route for each method", async () => {
-    const requests: Array<
-      Readonly<{ path: string; method: string; body: unknown; intent: string }>
-    > = [];
-    const mutate: CheckoutProfileMutationTransport = async (
-      path,
-      method,
-      body,
-      intent,
-    ) => {
-      requests.push({ path, method, body, intent });
-      return {
-        ok: true,
-        profile: { profile: draftProfile(), configurationDigest: DIGEST },
-      };
-    };
-    const source = { profile: profile(), configurationDigest: DIGEST };
-    await createCheckoutProfileDraft(
-      "organisation_cafe",
-      source,
-      {
-        checkoutProfileId: "checkout_replacement",
-        name: "Replacement checkout",
-      },
-      mutate,
-      [SQUARE_BINDING],
-    );
-    expect(requests).toEqual([
-      {
-        path: "/v1/control/organisations/organisation_cafe/commerce/checkout-profiles",
-        method: "POST",
-        body: {
-          checkoutProfileId: "checkout_replacement",
-          name: "Replacement checkout",
-          configuration: {
-            ...CONFIGURATION,
-            paymentPolicy: {
-              kind: "method_routes",
-              routes: [
-                {
-                  method: "card",
-                  paymentProviderBindingId: "payment_binding_square",
-                },
-              ],
-            },
-          },
-        },
-        intent:
-          "checkout-profile-create:checkout_domestic:2:checkout_replacement",
-      },
-    ]);
-  });
 });
 
 function profileCollectionResponse(): Readonly<Record<string, unknown>> {
@@ -212,21 +116,6 @@ function profile(): PublishedCheckoutProfileSummary["profile"] {
       state: "published",
       publishedAt: "2026-08-29T11:00:00.000Z",
       publishedBy: "user_fbe449f6-7995-538c-a3a8-81b0623a641e",
-    },
-  };
-}
-
-function draftProfile(): DraftCheckoutProfileSummary["profile"] {
-  return {
-    checkoutProfileId: "checkout_replacement",
-    merchantId: "merchant_cafe",
-    revision: 1,
-    name: "Replacement checkout",
-    configuration: CONFIGURATION,
-    lifecycle: {
-      state: "draft",
-      createdAt: "2026-08-29T11:00:00.000Z",
-      updatedAt: "2026-08-29T11:00:00.000Z",
     },
   };
 }
