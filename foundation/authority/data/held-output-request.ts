@@ -22,7 +22,23 @@ import type { Result } from "@kiji-kinetics/kernel/result";
  * where it goes, why it waits and the label that decides who may answer, and
  * which content the pass covers.
  */
-type HeldOutputStatus = "pending" | "allowed" | "denied" | "expired";
+type HeldOutputStatus =
+  | Readonly<{ status: "pending" }>
+  | (Ended &
+      Readonly<{
+        status: "allowed" | "denied";
+        decidedByUserId: string;
+      }>)
+  | (Ended & Readonly<{ status: "expired" }>);
+
+type Ended = Readonly<{
+  decidedAt: number;
+  releasedAt: number | null;
+}>;
+
+type HeldSubject =
+  | Readonly<{ subject: "output"; outputId: string }>
+  | Readonly<{ subject: "effect"; effect: HeldEffect }>;
 
 /**
  * Why it waits. `outside_written` is an effect of a Session that read text of
@@ -48,25 +64,27 @@ export type HeldEffect = Readonly<{
   action: Readonly<{ digest: string; view: HeldEffectAction }> | null;
 }>;
 
-export type HeldOutputRequest = Readonly<{
-  organisationId: string;
+type HeldRequestFacts = Readonly<{
   requestId: string;
-  subject: "output" | "effect";
   caseId: string | null;
   connectorId: string | null;
   channelId: string | null;
-  outputId: string | null;
-  effect: HeldEffect | null;
   reason: HeldOutputReason;
   requesterPersonId: string | null;
   requestAuthority: RequestAuthority;
   flowLabelJson: string;
-  status: HeldOutputStatus;
-  decidedByUserId: string | null;
   createdAt: number;
-  decidedAt: number | null;
-  releasedAt: number | null;
 }>;
+
+export type HeldOutputRequest = HeldRequestFacts &
+  Readonly<{ organisationId: string }> &
+  HeldSubject &
+  HeldOutputStatus;
+
+export type EndedHeldOutputRequest = Exclude<
+  HeldOutputRequest,
+  Readonly<{ status: "pending" }>
+>;
 
 /** A request older than this can no longer be decided. */
 export const HELD_OUTPUT_REQUEST_LIFETIME_MS = 7 * 24 * 60 * 60_000;
@@ -102,27 +120,12 @@ function fenceBindings(
   ];
 }
 
-type HeldOutputRequestInsert = Pick<
-  HeldOutputRequest,
-  | "requestId"
-  | "subject"
-  | "caseId"
-  | "connectorId"
-  | "outputId"
-  | "channelId"
-  | "effect"
-  | "reason"
-  | "requesterPersonId"
-  | "requestAuthority"
-  | "flowLabelJson"
-  | "createdAt"
->;
-
 /** Store a held output. The same output again keeps the first row. */
 export async function insertHeldOutputRequest(
   scope: OrganisationExecutionScope,
-  request: HeldOutputRequestInsert,
+  request: HeldRequestFacts & HeldSubject,
 ): Promise<Result<HeldOutputRequest, StoreError>> {
+  const effect = request.subject === "effect" ? request.effect : null;
   try {
     const db = scope.database.withSession("first-primary");
     await db
@@ -145,17 +148,17 @@ export async function insertHeldOutputRequest(
         request.subject,
         request.caseId,
         request.connectorId,
-        request.outputId,
+        request.subject === "output" ? request.outputId : null,
         request.channelId,
-        request.effect?.sessionId ?? null,
-        request.effect?.authorityPartitionDigest ?? null,
-        request.effect?.capabilityId ?? null,
-        request.effect?.integrationAccountId ?? null,
-        request.effect?.resourceScope ?? null,
-        request.effect?.action?.digest ?? null,
-        request.effect?.action === null || request.effect?.action === undefined
+        effect?.sessionId ?? null,
+        effect?.authorityPartitionDigest ?? null,
+        effect?.capabilityId ?? null,
+        effect?.integrationAccountId ?? null,
+        effect?.resourceScope ?? null,
+        effect?.action?.digest ?? null,
+        effect === null || effect.action === null
           ? null
-          : JSON.stringify(request.effect.action.view),
+          : JSON.stringify(effect.action.view),
         request.reason,
         request.requesterPersonId,
         JSON.stringify(request.requestAuthority),
@@ -218,8 +221,9 @@ export async function decideHeldOutputRequest(
   scope: OrganisationExecutionScope,
   input: Readonly<{
     requestId: string;
-    status: "allowed" | "denied" | "expired";
-    userId: string | null;
+    end:
+      | Readonly<{ status: "allowed" | "denied"; userId: string }>
+      | Readonly<{ status: "expired" }>;
     now: number;
   }>,
 ): Promise<Result<HeldOutputRequest, StoreError>> {
@@ -233,8 +237,8 @@ export async function decideHeldOutputRequest(
            AND ${PLACEMENT_FENCE}`,
       )
       .bind(
-        input.status,
-        input.userId,
+        input.end.status,
+        input.end.status === "expired" ? null : input.end.userId,
         input.now,
         scope.organisationId,
         input.requestId,
@@ -479,10 +483,8 @@ function parseHeldOutputRequest(row: unknown): HeldOutputRequest | null {
     !isRecord(row) ||
     typeof row.organisationId !== "string" ||
     typeof row.requestId !== "string" ||
-    (row.subject !== "output" && row.subject !== "effect") ||
     !isTextOrNull(row.caseId) ||
     !isTextOrNull(row.connectorId) ||
-    !isTextOrNull(row.outputId) ||
     !isTextOrNull(row.channelId) ||
     (row.reason !== "private_source" &&
       row.reason !== "outside_organisation" &&
@@ -491,39 +493,57 @@ function parseHeldOutputRequest(row: unknown): HeldOutputRequest | null {
       typeof row.requesterPersonId !== "string") ||
     typeof row.requestAuthorityJson !== "string" ||
     typeof row.flowLabelJson !== "string" ||
-    (row.status !== "pending" &&
-      row.status !== "allowed" &&
-      row.status !== "denied" &&
-      row.status !== "expired") ||
-    (row.decidedByUserId !== null && typeof row.decidedByUserId !== "string") ||
-    !isNonNegativeInteger(row.createdAt) ||
-    (row.decidedAt !== null && !isNonNegativeInteger(row.decidedAt)) ||
-    (row.releasedAt !== null && !isNonNegativeInteger(row.releasedAt))
+    !isNonNegativeInteger(row.createdAt)
   )
     return null;
   const requestAuthority = parseRequestAuthorityJson(row.requestAuthorityJson);
-  if (requestAuthority === null) return null;
-  const effect = parseEffect(row);
-  if (row.subject === "effect" && effect === null) return null;
+  const subject = parseSubject(row);
+  const status = parseStatus(row);
+  if (requestAuthority === null || subject === null || status === null)
+    return null;
   return {
+    ...subject,
+    ...status,
     organisationId: row.organisationId,
     requestId: row.requestId,
-    subject: row.subject,
     caseId: row.caseId,
     connectorId: row.connectorId,
-    outputId: row.outputId,
     channelId: row.channelId,
-    effect,
     reason: row.reason,
     requesterPersonId: row.requesterPersonId,
     requestAuthority,
     flowLabelJson: row.flowLabelJson,
-    status: row.status,
-    decidedByUserId: row.decidedByUserId,
     createdAt: row.createdAt,
-    decidedAt: row.decidedAt,
-    releasedAt: row.releasedAt,
   };
+}
+
+function parseSubject(row: Record<string, unknown>): HeldSubject | null {
+  if (row.subject === "output")
+    return typeof row.outputId === "string"
+      ? { subject: "output", outputId: row.outputId }
+      : null;
+  if (row.subject !== "effect") return null;
+  const effect = parseEffect(row);
+  return effect === null ? null : { subject: "effect", effect };
+}
+
+function parseStatus({
+  status,
+  decidedByUserId,
+  decidedAt,
+  releasedAt,
+}: Record<string, unknown>): HeldOutputStatus | null {
+  if (status === "pending") return { status };
+  if (
+    !isNonNegativeInteger(decidedAt) ||
+    (releasedAt !== null && !isNonNegativeInteger(releasedAt))
+  )
+    return null;
+  if (status === "expired") return { status, decidedAt, releasedAt };
+  return (status === "allowed" || status === "denied") &&
+    typeof decidedByUserId === "string"
+    ? { status, decidedByUserId, decidedAt, releasedAt }
+    : null;
 }
 
 function parseEffect(row: Record<string, unknown>): HeldEffect | null {

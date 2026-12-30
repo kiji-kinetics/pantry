@@ -66,7 +66,6 @@ export async function holdCaseOutput(
     connectorId: output.connectorId,
     outputId: output.outputId,
     channelId: address.channelId,
-    effect: null,
     reason,
     requesterPersonId:
       authority.kind === "direct_conversation" ||

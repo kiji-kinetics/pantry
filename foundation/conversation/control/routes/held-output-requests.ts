@@ -145,8 +145,10 @@ export async function decideHeldOutput(
       return controlError("held_output_expired", 409);
     const recorded = await decideHeldOutputRequest(authorized.executionScope, {
       requestId: stored.requestId,
-      status: decision === "allow" ? "allowed" : "denied",
-      userId: authorized.authenticated.session.userId,
+      end: {
+        status: decision === "allow" ? "allowed" : "denied",
+        userId: authorized.authenticated.session.userId,
+      },
       now,
     });
     if (!recorded.ok) return controlError("held_output_unavailable", 503);
@@ -292,13 +294,11 @@ async function heldOutputView(
   if (stored.subject === "effect")
     return {
       ...base,
-      covers:
-        stored.effect !== null &&
-        heldEffectCoversRequest(stored.effect.resourceScope)
-          ? "request"
-          : "step",
+      covers: heldEffectCoversRequest(stored.effect.resourceScope)
+        ? "request"
+        : "step",
       answer: null,
-      action: stored.effect?.action?.view ?? null,
+      action: stored.effect.action?.view ?? null,
     };
   const caseId = parseCaseId(stored.caseId ?? "");
   if (!caseId.ok) return null;
@@ -323,7 +323,7 @@ async function heldOutputView(
 
 /** The catalogue name of a held tool effect. Null for an answer. */
 function effectLabel(stored: HeldOutputRequest): string | null {
-  if (stored.effect === null) return null;
+  if (stored.subject === "output") return null;
   const capabilityId = parseActiveCapabilityId(stored.effect.capabilityId);
   return capabilityId === null
     ? stored.effect.capabilityId
@@ -338,7 +338,7 @@ async function chatConversationId(
   authorized: MemberReader,
   stored: HeldOutputRequest,
 ): Promise<string | null> {
-  if (stored.effect === null || stored.requestAuthority.kind !== "control")
+  if (stored.subject === "output" || stored.requestAuthority.kind !== "control")
     return null;
   return readSessionConversationId(
     authorized.executionScope.database,

@@ -10,10 +10,15 @@ import {
   HELD_OUTPUT_REQUEST_LIFETIME_MS,
   listHeldOutputReconciliation,
   markHeldOutputRequestReleased,
+  type EndedHeldOutputRequest,
   type HeldOutputRequest,
 } from "@kiji-kinetics/authority/data/held-output-request";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { newRequestId, parseCaseId, parseConnectorId } from "@kiji-kinetics/kernel/ids";
+import {
+  newRequestId,
+  parseCaseId,
+  parseConnectorId,
+} from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { approvedOutputDecision } from "@kiji-kinetics/authority/policy/information-flow/index";
@@ -41,11 +46,7 @@ export async function releaseHeldOutputDecision(
     () => false,
   );
   if (finished)
-    await markHeldOutputRequestReleased(
-      scope,
-      stored.requestId,
-      Date.now(),
-    );
+    await markHeldOutputRequestReleased(scope, stored.requestId, Date.now());
   return finished;
 }
 
@@ -69,8 +70,7 @@ export async function reconcileHeldOutputRequests(
         continue;
       const expired = await decideHeldOutputRequest(input.scope, {
         requestId: stored.requestId,
-        status: "expired",
-        userId: null,
+        end: { status: "expired" },
         now: input.now,
       });
       if (!expired.ok) continue;
@@ -89,9 +89,9 @@ export async function reconcileHeldOutputRequests(
 async function finishHeldEffect(
   env: Env,
   scope: OrganisationExecutionScope,
-  stored: HeldOutputRequest,
+  stored: Extract<EndedHeldOutputRequest, Readonly<{ subject: "effect" }>>,
 ): Promise<boolean> {
-  if (stored.connectorId === null || stored.effect === null) return true;
+  if (stored.connectorId === null) return true;
   const connectorId = parseConnectorId(stored.connectorId);
   const caseId = parseCaseId(stored.caseId ?? "");
   if (!connectorId.ok || !caseId.ok) return false;
@@ -133,7 +133,7 @@ async function finishHeldEffect(
     const noted = await caseActor.value.noteRefusedEffect({
       requestId: stored.requestId,
       organisationId: scope.organisationId,
-      reason: stored.status === "denied" ? "denied" : "expired",
+      reason: stored.status,
       requestAuthority: stored.requestAuthority,
       authorityPartitionDigest: stored.effect.authorityPartitionDigest,
       notedAt: now,
@@ -159,7 +159,7 @@ async function finishHeldEffect(
 async function finishHeldOutput(
   env: Env,
   scope: OrganisationExecutionScope,
-  stored: HeldOutputRequest,
+  stored: EndedHeldOutputRequest,
 ): Promise<boolean> {
   if (stored.subject === "effect") return finishHeldEffect(env, scope, stored);
   const caseId = parseCaseId(stored.caseId ?? "");
@@ -189,8 +189,7 @@ async function finishHeldOutput(
   if (!caseActor.ok || !connector.ok) return false;
   const snapshot = await caseActor.value.inspect();
   if (!snapshot.ok) return false;
-  const outputId = stored.outputId;
-  if (outputId === null) return false;
+  const { outputId } = stored;
   const lifecycle = snapshot.value.outputs.find(
     (candidate) => candidate.output.outputId === outputId,
   );
