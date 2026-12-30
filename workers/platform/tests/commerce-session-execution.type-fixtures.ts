@@ -2,10 +2,7 @@ import {
   readWorkflowCanvasForEmbeddedHarness,
   moveWorkflowCanvasForEmbeddedHarness,
 } from "@kiji-kinetics/area-kitchen/server/agent-tools/kitchen/workflow-canvas-handlers";
-import {
-  readProductDescriptionDraftForEmbeddedHarness,
-  editProductDescriptionDraftForEmbeddedHarness,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/description-draft-handlers";
+import { readProductDescriptionDraftForEmbeddedHarness } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/description-draft-handlers";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 type WorkflowReadAdmission = Parameters<
@@ -16,9 +13,6 @@ type WorkflowMoveAdmission = Parameters<
 >[0]["execution"];
 type DraftReadAdmission = Parameters<
   typeof readProductDescriptionDraftForEmbeddedHarness
->[0]["execution"];
-type DraftEditAdmission = Parameters<
-  typeof editProductDescriptionDraftForEmbeddedHarness
 >[0]["execution"];
 declare const organisationId: OrganisationId;
 
@@ -31,6 +25,3 @@ void unboundWorkflowMove;
 // @ts-expect-error Draft reads require captured Session admission.
 const unboundDraftRead: DraftReadAdmission = organisationId;
 void unboundDraftRead;
-// @ts-expect-error Draft edits require the captured origin.
-const unboundDraftEdit: DraftEditAdmission = organisationId;
-void unboundDraftEdit;

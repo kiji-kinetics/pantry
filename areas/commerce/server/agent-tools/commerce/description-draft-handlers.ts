@@ -1,7 +1,4 @@
-import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
-import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import type {
-  DraftAgentEditRequest,
   DraftAgentReadArgs,
   DraftAgentSnapshot,
 } from "../../actors/product-description-draft";
@@ -17,21 +14,10 @@ import {
   SessionExecutionAdmission,
   requireSessionExecution,
 } from "@kiji-kinetics/agent/actors/session-execution-admission";
-import { preflightHarnessTurnLease } from "@kiji-kinetics/agent/actors/agent-session-harness-authority";
-import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import { DescriptionDraftRequestError } from "./services";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
-import {
-  type DraftThreadLink,
-  collaborationEditDeadline,
-  collaborationMember,
-  type StoredAccessEnded,
-  storedAccessEnded,
-  type ToolEffect,
-} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { prepareCommerceReadForEmbeddedHarness } from "./handlers";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import {
@@ -169,146 +155,4 @@ function draftReadFailure(productId: string, code: string): Error {
         `No product has the id ${productId}. Use the shop's plain product id, without a "commerce:" prefix, or pass productId null to read the draft connected to this Slack thread.`,
       )
     : new Error(`Description draft unavailable: ${code}`);
-}
-
-export async function editProductDescriptionDraftForEmbeddedHarness(
-  context: SessionToolContext,
-  request: DraftAgentEditRequest,
-  operationId: string,
-  boundary: CatalogExecutionContext,
-): Promise<ToolEffect<DraftAgentSnapshot | StoredAccessEnded>> {
-  const { env, storage, execution, lease, assignment } = context;
-  const deadlineAt = collaborationEditDeadline(
-    storage,
-    lease,
-    boundary,
-    Date.now(),
-  );
-  const organisationId = execution.scope.organisationId;
-  const source = await prepareCommerceReadForEmbeddedHarness(
-    env,
-    execution,
-    lease,
-    assignment,
-    selectDescriptionDraftSourceGrant.bind(null, lease, request.productId),
-    "description draft edit",
-  ).catch(requestableProductRead);
-  const prepared = await prepareSharedCommerceObservation(source);
-  const organisation = await requireActiveOrganisationActorAtPlacement({
-    env,
-    organisationId,
-    placement: execution.scope.placement,
-    now: Date.now(),
-  });
-  await requireSessionExecution(execution, lease);
-  const before = await organisation.readProductDescriptionDraft({
-    organisationId,
-    request: { productId: request.productId },
-  });
-  if (!before.ok) {
-    throw draftReadFailure(request.productId, before.error.code);
-  }
-  await admitCommerceReadObservation(
-    storage,
-    lease,
-    prepared,
-    before.value,
-    before.value.product.revision,
-    "description draft edit",
-  );
-  const member = await collaborationMember(
-    execution.scope.database,
-    organisationId,
-    lease,
-    "edit",
-  );
-  const caseId = assignment.caseId;
-  const productId = request.productId;
-  return {
-    kind: "shared_draft",
-    member,
-    unavailable: "Description draft information-flow authority unavailable",
-    draft: {
-      shared: "lookup",
-      edit: {
-        draft: "Description draft",
-        caseId,
-        capabilityId: CAPABILITY_KEYS.commerceProductDescriptionDraftEdit,
-        integrationAccountId: prepared.integrationAccountId,
-        resourceScope: prepared.resourceScope,
-        readSharedThread: readProductDescriptionDraftThread.bind(
-          null,
-          env,
-          execution,
-          lease,
-          productId,
-          caseId,
-        ),
-        notConnected:
-          "Connect this Slack thread from the product draft before editing with its context",
-      },
-    },
-    run: async () => {
-      const active = preflightHarnessTurnLease(storage, lease, Date.now());
-      if (!active.ok) {
-        throw new Error(
-          `Description draft edit authority expired: ${active.error.code}`,
-        );
-      }
-      await requireSessionExecution(execution, lease);
-      const result = await organisation.editProductDescriptionDraft({
-        agent: await resolveCollaborationAgent(execution.scope, assignment),
-        execution: sessionTurnExecution(lease),
-        organisationId,
-        request,
-        operationId: JSON.stringify([
-          lease.session.sessionId,
-          lease.turn.turnId,
-          operationId,
-        ]),
-        userId: member.userId,
-        deadlineAt,
-      });
-      if (!result.ok) {
-        if (result.error.code === "stored_access_ended")
-          return storedAccessEnded("description draft");
-        throw new Error(
-          `Description draft edit failed: ${result.error.code}. Read the draft again before choosing a new edit.`,
-        );
-      }
-      await admitCommerceReadObservation(
-        storage,
-        lease,
-        prepared,
-        result.value,
-        result.value.product.revision,
-        "description draft edit",
-      );
-      return result.value;
-    },
-  };
-}
-
-async function readProductDescriptionDraftThread(
-  env: Env,
-  execution: SessionExecutionAdmission,
-  lease: HarnessTurnLease,
-  productId: string,
-  caseId: string,
-): Promise<DraftThreadLink | null> {
-  const organisationId = execution.scope.organisationId;
-  const organisation = await requireActiveOrganisationActorAtPlacement<
-    PlacedActorRpc & OrganisationDescriptionDraftThreadRpc
-  >({
-    env,
-    organisationId,
-    placement: execution.scope.placement,
-    now: Date.now(),
-  });
-  await requireSessionExecution(execution, lease);
-  return organisation.readProductDescriptionDraftThread({
-    organisationId,
-    productId,
-    caseId,
-  });
 }

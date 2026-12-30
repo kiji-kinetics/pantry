@@ -29,7 +29,6 @@ function fixtureServices(
       readEntityContext,
       readMerchantReport,
       readProductDescriptionDraft: rejectProductDescriptionDraftRead,
-      editProductDescriptionDraft: rejectProductDescriptionDraftEdit,
       ...services.commerce,
     },
     kitchen: {
@@ -69,10 +68,6 @@ function harnessCodeModeSuite(): void {
   it(
     "maps encoded current-message scopes into the governed catalog",
     selectsCurrentMessageCatalog,
-  );
-  it(
-    "wires product description draft tools and preserves edit capability boundaries",
-    executesProductDescriptionDraftTools,
   );
   it(
     "exposes only attached Kitchen commands and returns surface authority",
@@ -598,112 +593,6 @@ async function executesIntegrationDiscovery(): Promise<void> {
   expect(claims).toEqual(["direct_tool:integration.discovery.read"]);
 }
 
-async function executesProductDescriptionDraftTools(): Promise<void> {
-  const selection = {
-    allowedCapabilities: [
-      "commerce.entity_plane.context",
-      "commerce.product_description_draft.edit",
-    ] as const,
-  };
-  const expectedCatalogDigest =
-    await catalogHarnessToolCatalogDigest(TOOL_REGISTRY, selection);
-  const claims: string[] = [];
-  const reads: unknown[] = [];
-  const edits: Array<{
-    readonly request: unknown;
-    readonly operationId: string;
-  }> = [];
-  const snapshot = {
-    product: {
-      productId: "product_fixture",
-      title: "Fixture",
-      description: "old",
-      revision: 3,
-    },
-    draft: {
-      kind: "active" as const,
-      description: "new",
-      initializedFromProductRevision: 3,
-    },
-  };
-  const created = await createCatalogHarnessCodeMode({
-    registry: TOOL_REGISTRY,
-    expectedCatalogDigest,
-    catalogSelection: selection,
-    admission: permissiveAdmission(),
-    claimCapability: recordAcceptedCapabilityClaim.bind(null, claims),
-    services: fixtureServices({
-      commerce: {
-        readProductDescriptionDraft: async (request) => {
-          reads.push(request);
-          return snapshot;
-        },
-        editProductDescriptionDraft: async (request, operationId) =>
-          uncheckedEffect(async () => {
-            edits.push({ request, operationId });
-            return snapshot;
-          }),
-      },
-    }),
-  });
-  if (!created.ok) throw new Error(created.error.code);
-
-  const direct = await created.value.executeTool(
-    "product_description_draft_edit",
-    JSON.stringify({
-      productId: "product_fixture",
-      oldText: "old",
-      newText: "new",
-    }),
-    "draft_code:2",
-  );
-
-  expect(authorizedJson(direct)).toMatchObject({
-    success: true,
-    code_mode_value: snapshot,
-  });
-  expect(edits).toEqual([
-    {
-      request: { productId: "product_fixture", oldText: "old", newText: "new" },
-      operationId: JSON.stringify(["direct_tool", "draft_code:2"]),
-    },
-  ]);
-  expect(claims).toEqual([
-    "direct_tool:commerce.product_description_draft.edit",
-  ]);
-
-  const readOnlySelection = {
-    allowedCapabilities: ["commerce.entity_plane.context"] as const,
-  };
-  const readOnly = await createCatalogHarnessCodeMode({
-    registry: TOOL_REGISTRY,
-    expectedCatalogDigest:
-      await catalogHarnessToolCatalogDigest(TOOL_REGISTRY, readOnlySelection),
-    catalogSelection: readOnlySelection,
-    admission: permissiveAdmission(),
-    claimCapability: recordAcceptedCapabilityClaim.bind(null, []),
-    services: fixtureServices({
-      commerce: {
-        readProductDescriptionDraft: async () => snapshot,
-        editProductDescriptionDraft: async () =>
-          uncheckedEffect(async () => snapshot),
-      },
-    }),
-  });
-  if (!readOnly.ok) throw new Error(readOnly.error.code);
-  const denied = await readOnly.value.executeTool(
-    "product_description_draft_edit",
-    JSON.stringify({
-      productId: "product_fixture",
-      oldText: "old",
-      newText: "new",
-    }),
-    "draft_denied",
-  );
-  expect(denied.status).toBe("failed");
-  expect(denied.authority.kind).toBe("read");
-}
-
 async function screensDirectFailure(): Promise<void> {
   const expectedCatalogDigest = await catalogHarnessToolCatalogDigest(TOOL_REGISTRY);
   const created = await createCatalogHarnessCodeMode({
@@ -829,12 +718,6 @@ const readMerchantReport = rejectMerchantReport;
 function rejectProductDescriptionDraftRead(): Promise<never> {
   return Promise.reject(
     new Error("product description draft read is not part of this fixture"),
-  );
-}
-
-function rejectProductDescriptionDraftEdit(): Promise<never> {
-  return Promise.reject(
-    new Error("product description draft edit is not part of this fixture"),
   );
 }
 

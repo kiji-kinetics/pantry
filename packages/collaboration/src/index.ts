@@ -60,6 +60,7 @@ export {
 export {
   hasValidPlainTextShape,
   normalizePlainText,
+  replaceUniquePassage,
   splicePlainText,
   type TextInputRange,
 } from "./plain-text.ts";

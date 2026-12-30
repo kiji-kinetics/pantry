@@ -12,6 +12,9 @@ import {
   draftChangeCall,
   draftChangeDone,
   draftChangeOutcome,
+  passageFacts,
+  passageListRefusal,
+  unchangedPassage,
   type DraftChangeOutcome,
 } from "@kiji-kinetics/operations/draft-change";
 import {
@@ -20,7 +23,6 @@ import {
   type OperationCard,
   type OperationCardContext,
   type OperationContext,
-  type OperationFact,
   type OperationRefused,
   type OperationRun,
   type Words,
@@ -41,10 +43,6 @@ import {
  * a record that its undo reads. Nothing here sends an email.
  */
 
-/** A card of more changes than this gives the number of the others. */
-const MAX_FACT_CHANGES = 8;
-/** A card shows this much of a passage. The decision covers the whole input. */
-const SHOWN_PASSAGE = 280;
 /** The longest passage of one change: the limit of the body. */
 const PASSAGE_LIMIT = 50_000;
 
@@ -79,7 +77,6 @@ const FIELD: Readonly<Record<EmailDraftField, Words>> = {
 };
 
 const LABELS = {
-  more: { en: "More changes", ja: "ほかの変更" },
   change: { en: "Change", ja: "変更" },
 } as const satisfies Readonly<Record<string, Words>>;
 
@@ -161,34 +158,22 @@ function notChanged(
 function editRefusal(
   error: Readonly<{ code: string; index?: number }>,
 ): OperationRefused<EditRefusal> | null {
-  const detail = error.index === undefined ? undefined : { index: error.index };
-  switch (error.code) {
-    case "passage_conflict":
-      return refused("email_passage_missing", detail);
-    case "field_too_long":
-    case "draft_too_long":
-    case "state_too_large":
-    case "update_too_large":
-      return refused("email_text_too_long", detail);
-    default:
-      return null;
-  }
+  return passageListRefusal(error, {
+    missing: "email_passage_missing",
+    tooLong: "email_text_too_long",
+    tooLongCodes: [
+      "field_too_long",
+      "draft_too_long",
+      "state_too_large",
+      "update_too_large",
+    ],
+  });
 }
 
 /** A change that names its own passage as the new text changes nothing. */
 function sameText(input: EditInput): OperationRefused<EditRefusal> | null {
-  const index = input.edits.findIndex(
-    ({ oldText, newText }) => oldText === newText,
-  );
+  const index = unchangedPassage(input.edits);
   return index < 0 ? null : refused("email_edit_invalid", { index });
-}
-
-/** As much of a passage as a card shows. Null: the field was empty. */
-function shown(text: string): string | null {
-  if (text.length === 0) return null;
-  return text.length <= SHOWN_PASSAGE
-    ? text
-    : `${text.slice(0, SHOWN_PASSAGE)}…`;
 }
 
 export const emailDraftEdit = defineOperation({
@@ -264,26 +249,9 @@ export const emailDraftEdit = defineOperation({
     } finally {
       copy.value.destroy();
     }
-    const listed = input.edits.slice(0, MAX_FACT_CHANGES);
     return {
       kind: "card",
-      facts: [
-        ...listed.map((edit): OperationFact => ({
-          label: FIELD[edit.field],
-          before: shown(edit.oldText),
-          after: shown(edit.newText),
-          written: true,
-        })),
-        ...(input.edits.length > listed.length
-          ? [
-              {
-                label: LABELS.more,
-                before: null,
-                after: String(input.edits.length - listed.length),
-              },
-            ]
-          : []),
-      ],
+      facts: passageFacts(input.edits, (edit) => FIELD[edit.field]),
     };
   },
   say: {

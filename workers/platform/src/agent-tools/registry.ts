@@ -12,10 +12,7 @@ import {
   whatsAppSupportReplySend,
 } from "@kiji-kinetics/area-inbox/server/agent-tools/channels/channels";
 import { emailDraftRead } from "@kiji-kinetics/area-inbox/server/agent-tools/channels/email-draft";
-import {
-  productDescriptionDraftEdit,
-  productDescriptionDraftRead,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/description-draft";
+import { productDescriptionDraftRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/description-draft";
 import { commerceEntityContext } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/entity-context";
 import {
   counterSaleRead,
@@ -187,7 +184,6 @@ export const TOOLS = [
   workflowCanvasRead,
   workflowCanvasMove,
   productDescriptionDraftRead,
-  productDescriptionDraftEdit,
   menuDraftRead,
   menuTranslationWrite,
   menuBoardRead,

@@ -250,7 +250,7 @@ export function matchCommerceControlRoute(
       organisationIdRaw: libraryAdd,
       action: "library_add",
     };
-  for (const action of ["add", "arrange"] as const) {
+  for (const action of ["add"] as const) {
     const productPhotos = organisationPath(
       pathname,
       `commerce/products/photos/${action}`,

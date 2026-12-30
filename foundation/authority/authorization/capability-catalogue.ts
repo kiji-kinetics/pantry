@@ -297,13 +297,13 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceProductDescriptionDraftEdit]: {
     label: capabilityText("Edit a product description draft"),
     description: capabilityText(
-      "Replace one exact passage in a product description draft.",
+      "Replace exact passages in the shared description draft of a product, and take such a change back. This changes no product.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceMenuDraftRead]: {
     label: capabilityText("Read the shared menu draft"),

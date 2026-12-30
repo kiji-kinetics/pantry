@@ -1,7 +1,9 @@
 // An owner adds, orders and removes a product's photos from the Portal's
-// product page. The page's requests run through the real Platform routes and
-// the real Commerce Worker with its R2 photo store; the shop's catalog shows
-// each order to a buyer.
+// product page. A new photo goes through the real Platform route, and each
+// order through the operation `product_photos.arrange` (FND-12), with the
+// real Commerce Worker and its R2 photo store; the shop's catalog shows each
+// order to a buyer. The read `product_photos.read` gives the same order with
+// the id of each photo, as an agent gets it.
 import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it, vi, type TestContext } from "vitest";
@@ -22,6 +24,8 @@ import {
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
+import { controlBase, send } from "./device-fleet-support";
+import { operate } from "./operation-support";
 
 const STOREFRONT = "storefront_cafe";
 
@@ -135,13 +139,12 @@ async function productPhotos(context: TestContext): Promise<void> {
     productId: string,
     expectedPhotoRevision: number,
     mediaIds: readonly string[],
-  ): Promise<Response> {
-    const headers = commerceHeaders(owner.session);
-    headers.set("idempotency-key", `portal-${crypto.randomUUID()}`);
-    return exports.default.fetch(`${base}/products/photos/arrange`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ productId, expectedPhotoRevision, mediaIds }),
+    person: typeof owner = owner,
+  ) {
+    return operate({ organisationId }, person, "product_photos.arrange", {
+      productId,
+      expectedPhotoRevision,
+      mediaIds,
     });
   }
   async function shopPhotos(variantId: string): Promise<string[]> {
@@ -211,7 +214,29 @@ async function productPhotos(context: TestContext): Promise<void> {
 
   // 3. A new order leads with the second photo on the page and in the shop.
   const reordered = await arrange(link.productId, 2, [photoB, photoA]);
-  expect(reordered.status, await reordered.text()).toBe(200);
+  expect(reordered.status, JSON.stringify(reordered.body)).toBe(200);
+  expect(reordered.body).toMatchObject({
+    outcome: { changed: true, replaced: [photoA, photoB] },
+    said: { ja: "商品の写真を並べ替えました。" },
+  });
+  // The read gives the same order with the ids, and no picture.
+  const read = await send(
+    `${controlBase(organisationId)}/reads/product_photos.read`,
+    owner.session,
+    "POST",
+    { productId: link.productId },
+  );
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  expect(read.body).toMatchObject({
+    view: {
+      photoRevision: 3,
+      photos: [
+        { mediaId: photoB, altText: "Fresh from the oven", variantIds: [] },
+        { mediaId: photoA },
+      ],
+      more: false,
+    },
+  });
   const afterOrder = await page(link.productId);
   expect(ids(afterOrder)).toEqual([photoB, photoA]);
   expect(afterOrder.image?.url).toContain(photoB);
@@ -220,21 +245,26 @@ async function productPhotos(context: TestContext): Promise<void> {
   // 4. An order from an older view changes nothing.
   const stale = await arrange(link.productId, 2, [photoA, photoB]);
   expect(stale.status).toBe(409);
-  expect(await stale.json()).toMatchObject({
-    error: "stale_resource_revision",
+  expect(stale.body).toMatchObject({
+    error: "product_photos_changed",
+    words: { ja: expect.stringContaining("写真") },
   });
+  // The order that the product has already writes nothing.
+  const same = await arrange(link.productId, 3, [photoB, photoA]);
+  expect(same.body).toMatchObject({ outcome: { changed: false } });
   expect(ids(await page(link.productId))).toEqual([photoB, photoA]);
 
   // 5. A removed photo leaves the shop, and Undo puts it back.
   const removed = await arrange(link.productId, 3, [photoB]);
-  expect(removed.status, await removed.text()).toBe(200);
+  expect(removed.status, JSON.stringify(removed.body)).toBe(200);
   expect(ids(await page(link.productId))).toEqual([photoB]);
   await shopShows(link.variantId, [photoB]);
   const undone = await arrange(link.productId, 4, [photoB, photoA]);
-  expect(undone.status, await undone.text()).toBe(200);
+  expect(undone.status, JSON.stringify(undone.body)).toBe(200);
   expect(ids(await page(link.productId))).toEqual([photoB, photoA]);
 
-  // 6. An operator, a drawing, a mislabelled file and an unknown photo change nothing.
+  // 6. An operator, a drawing, a mislabelled file, an unknown photo and a
+  //    photo two times change nothing.
   const refused = await add(operator.session, link.productId, 5, {
     bytes: png(3),
     type: "image/png",
@@ -253,7 +283,19 @@ async function productPhotos(context: TestContext): Promise<void> {
   });
   expect(mislabelled.status, await mislabelled.text()).toBe(422);
   const unknown = await arrange(link.productId, 5, [photoB, "media_unknown"]);
-  expect(unknown.status, await unknown.text()).toBe(422);
+  expect(unknown.status, JSON.stringify(unknown.body)).toBe(422);
+  expect(unknown.body).toMatchObject({ error: "product_photo_unknown" });
+  const twice = await arrange(link.productId, 5, [photoB, photoB]);
+  expect(twice.body).toMatchObject({ error: "product_photos_invalid" });
+  const byOperator = await arrange(
+    link.productId,
+    5,
+    [photoA, photoB],
+    operator,
+  );
+  expect(byOperator.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
   const afterRefusals = await page(link.productId);
   expect(ids(afterRefusals)).toEqual([photoB, photoA]);
   expect(afterRefusals.photos.revision).toBe(5);

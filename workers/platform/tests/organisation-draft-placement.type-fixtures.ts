@@ -9,9 +9,14 @@ void scope;
 const invalidAuthority: CollaborationMutationAuthority = unscopedAuthority;
 void invalidAuthority;
 declare const product: ProductDescriptionDraftRooms;
-declare const productEdit: Parameters<ProductDescriptionDraftRooms["edit"]>[0];
-// @ts-expect-error Product edits cannot select placement after admission.
-void product.edit(productEdit);
+declare const productOrganisation: Parameters<
+  ProductDescriptionDraftRooms["change"]
+>[0];
+declare const productChange: Parameters<
+  ProductDescriptionDraftRooms["change"]
+>[1];
+// @ts-expect-error Product changes require the same admitted scope.
+void product.change(productOrganisation, productChange);
 declare const email: EmailDraftRooms;
 declare const emailOrganisation: Parameters<EmailDraftRooms["change"]>[0];
 declare const emailChange: Parameters<EmailDraftRooms["change"]>[1];
@@ -24,23 +29,24 @@ void origin;
 const invalidOriginlessAuthority: CollaborationMutationAuthority =
   originlessAuthority;
 void invalidOriginlessAuthority;
-const { execution, ...originlessProductEdit } = productEdit;
-void execution;
-// @ts-expect-error Agent edits require their captured Session execution.
-void product.edit(originlessProductEdit, scope);
+const { key: productKey, ...keylessProductChange } = productChange;
+void productKey;
+// @ts-expect-error A product change names the key of its call, for its record.
+void product.change(productOrganisation, keylessProductChange, scope);
 const { key: emailKey, ...keylessEmailChange } = emailChange;
 void emailKey;
 // @ts-expect-error An email change names the key of its call, for its record.
 void email.change(emailOrganisation, keylessEmailChange, scope);
 
 declare const controlSessionId: import("@kiji-kinetics/kernel/ids").ControlSessionId;
+declare const agentExecution: import("@kiji-kinetics/conversation/chat/turn-access").SessionTurnExecution;
 const invalidHumanOrigin: CollaborationMutationAuthority = {
   ...authority,
   // @ts-expect-error Human origin cannot carry an agent execution identity.
   origin: {
     kind: "control_session",
     controlSessionId,
-    execution: productEdit.execution,
+    execution: agentExecution,
   },
 };
 void invalidHumanOrigin;

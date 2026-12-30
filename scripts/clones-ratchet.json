@@ -1,5 +1,5 @@
 {
-  "total": {"copies":480,"lines":7767},
+  "total": {"copies":479,"lines":7756},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -24,7 +24,7 @@
     "areas/commerce/server/actors/harness-commerce-proposal.ts = areas/inbox/server/agent-tools/channels/handlers.ts": {"copies":1,"lines":12},
     "areas/commerce/server/actors/organisation/organisation-commerce.ts = areas/commerce/server/actors/organisation/organisation-commerce.ts": {"copies":4,"lines":75},
     "areas/commerce/server/actors/product-description-draft.ts = areas/inbox/server/actors/email-draft.ts": {"copies":1,"lines":41},
-    "areas/commerce/server/actors/product-description-draft.ts = areas/inbox/server/actors/mail-reply-draft.ts": {"copies":3,"lines":49},
+    "areas/commerce/server/actors/product-description-draft.ts = areas/inbox/server/actors/mail-reply-draft.ts": {"copies":2,"lines":38},
     "areas/commerce/server/actors/product-description-draft.ts = areas/kitchen/server/actors/production-plan.ts": {"copies":1,"lines":10},
     "areas/commerce/server/cafe-menu-action.ts = areas/commerce/server/menu-price-action.ts": {"copies":1,"lines":15},
     "areas/commerce/server/control/commerce-graph.ts = areas/commerce/server/control/routes/commerce/graph.ts": {"copies":1,"lines":15},

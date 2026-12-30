@@ -1,10 +1,17 @@
-import { sha256Hex } from "@kiji-kinetics/std";
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
-import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
+import { DEFAULT_COLLABORATION_AGENT_NAME } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
+import {
+  applyDraftChange,
+  createDraftEditSchema,
+  draftEditId,
+  repeatedDraftEdit,
+  type DraftChanged,
+} from "@kiji-kinetics/collaboration/worker/draft-edits";
 import {
   ProductDescriptionDoc,
   PRODUCT_DESCRIPTION_SCHEMA,
   parseProductDescriptionState,
+  parseProductDescriptionUpdate,
   type ProductDescriptionCrdtResult,
   type ProductDescriptionPresenceSelection,
   type ProductDescriptionStateVector,
@@ -47,11 +54,17 @@ import {
   type CollaborationSocketRoom,
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import { resolveCollaborationSlackThread } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
+import { addMissingColumn } from "@kiji-kinetics/actor-runtime/actors/schema-migrations";
 import {
-  addAgentEditReceiptTime,
-  oldestAnsweringReceiptAt,
-} from "@kiji-kinetics/collaboration/worker/agent-edit-receipts";
-import { assertNever, hasExactKeys } from "@kiji-kinetics/std";
+  assertNever,
+  canonicalJson,
+  hasExactKeys,
+  sha256Hex,
+} from "@kiji-kinetics/std";
+import {
+  replaceDescriptionPassages,
+  type DescriptionPassage,
+} from "../description-draft-passages";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 
@@ -64,21 +77,31 @@ export type DraftSharedThread = Readonly<{
 }>;
 
 /**
- * The RPC methods of the Organisation Actor that the description draft tools
- * call for the Slack threads shared with a draft. `OrganisationDO`, the
+ * The RPC method of the Organisation Actor that the description draft read
+ * calls for the Slack threads shared with a draft. `OrganisationDO`, the
  * class of the Worker, implements them.
  */
 export interface OrganisationDescriptionDraftThreadRpc {
   readConnectedProductDescriptionDrafts(
     input: Readonly<{ organisationId: OrganisationId; caseId: string }>,
   ): Promise<readonly string[] | null>;
-  readProductDescriptionDraftThread(
+}
+
+/**
+ * The RPC methods of the Organisation Actor that the operations of a
+ * description draft call (FND-12). `OrganisationDO` implements them.
+ */
+export interface OrganisationDescriptionDraftRpc {
+  readProductDescriptionDraft(
     input: Readonly<{
       organisationId: OrganisationId;
-      productId: string;
-      caseId: string;
+      request: DraftAgentReadRequest;
     }>,
-  ): Promise<DraftSharedThread | null>;
+  ): Promise<Result<DraftAgentSnapshot, Readonly<{ code: string }>>>;
+  changeProductDescriptionDraft(
+    input: ProductDescriptionChange &
+      Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<Result<DraftChanged, Readonly<{ code: string; index?: number }>>>;
 }
 
 type DraftSource = Readonly<{
@@ -97,11 +120,6 @@ export type DraftAgentReadRequest = Readonly<{ productId: string }>;
  * Slack thread.
  */
 export type DraftAgentReadArgs = Readonly<{ productId: string | null }>;
-export type DraftAgentEditRequest = Readonly<{
-  productId: string;
-  oldText: string;
-  newText: string;
-}>;
 export type DraftAgentSnapshot = Readonly<{
   product: DraftSource;
   draft:
@@ -112,30 +130,49 @@ export type DraftAgentSnapshot = Readonly<{
         initializedFromProductRevision: number;
       }>;
 }>;
-export type DraftAgentEdit = Readonly<{
-  agent: CollaborationAgent;
-  execution: SessionTurnExecution;
-  organisationId: OrganisationId;
-  request: DraftAgentEditRequest;
-  operationId: string;
+/**
+ * The changes of a draft by an operation (FND-12): a list of passages that
+ * the room replaces as one change, or the undo of one such change.
+ */
+export type ProductDescriptionChange = Readonly<{
+  productId: string;
+  change:
+    | Readonly<{ kind: "edit"; edits: readonly DescriptionPassage[] }>
+    | Readonly<{ kind: "undo"; editId: string }>;
+  /** The key of the call: the same call names the same record. */
+  key: string;
   userId: UserId;
-  deadlineAt: number;
+  through: "page" | "voice" | "agent";
+  /** The agent of the turn, as the room names it. Null: no turn runs. */
+  agent: CollaborationAgent | null;
 }>;
+
+/** `index`: the change of the list that the draft refused. */
+type DescriptionChangeError = Readonly<{
+  code: DraftFailureCode | "passage_conflict" | "edit_missing";
+  index?: number;
+}>;
+
+/** As long as an operation may take in the room. */
+const OPERATION_EDIT_MS = 30_000;
+
 type DraftOperationError = Readonly<{
   code:
-    | DraftFailureCode
-    | "product_not_found"
-    | "passage_conflict"
-    | "operation_conflict"
-    | "organisation_placement_conflict"
-    | "stored_access_ended";
+    DraftFailureCode | "product_not_found" | "organisation_placement_conflict";
 }>;
 type DraftAgentResult = Result<DraftAgentSnapshot, DraftOperationError>;
 type DraftRoomResult<T> = Result<T, Readonly<{ code: DraftFailureCode }>>;
 type DraftStoredState = Readonly<{
   document: ProductDescriptionDoc;
   initializedRevision: number;
+  /** It rises by one with each stored change of the draft. */
+  revision: number;
 }>;
+/** The stored form of the whole draft. */
+type DescriptionState = Extract<
+  ReturnType<ProductDescriptionDoc["state"]>,
+  { ok: true }
+>["value"];
 type ProductDescriptionRoom = CollaborationRoom<
   ProductDescriptionUpdate,
   ProductDescriptionStateVector,
@@ -391,35 +428,66 @@ export class ProductDescriptionDraftRooms {
     }
   }
 
-  async edit(
-    input: DraftAgentEdit,
+  /**
+   * A change by an operation (FND-12): the room replaces each passage of the
+   * list, or none. Open pages show it at once. Each change that writes has a
+   * record, which its undo reads. The same list a second time, with nothing
+   * changed after the first, writes nothing.
+   */
+  async change(
+    organisationId: OrganisationId,
+    input: ProductDescriptionChange,
     scope: OrganisationExecutionScope,
-  ): Promise<DraftAgentResult> {
+  ): Promise<
+    Result<
+      DraftChanged,
+      Readonly<{
+        code:
+          | DescriptionChangeError["code"]
+          | DraftOperationError["code"]
+          | "stored_access_ended";
+        index?: number;
+      }>
+    >
+  > {
+    const { change } = input;
     const source = await readDraftSource(
       this.#storage.sql,
       this.#env,
       scope,
-      input.request.productId,
+      input.productId,
     );
     if (!source.ok) return source;
-    return this.#room(input.organisationId, input.request.productId).mutate(
+    const inputDigest = await sha256Hex(
+      change.kind === "edit"
+        ? canonicalJson(["edit", change.edits])
+        : canonicalJson(["undo", change.editId]),
+    );
+    const editId = draftEditId(await sha256Hex(input.key));
+    return this.#room(organisationId, input.productId).mutate(
       {
         scope,
-        origin: { kind: "session_turn", execution: input.execution },
+        origin: { kind: "operation", through: input.through },
         userId: input.userId,
-        deadlineAt: input.deadlineAt,
+        deadlineAt: Date.now() + OPERATION_EDIT_MS,
       },
-      editDraftPassage.bind(
-        null,
-        this.#storage.sql,
-        input,
-        source.value.product,
-      ),
-      {
-        agent: input.agent,
-        operationId: await sha256Hex(input.operationId),
-        target: "description",
-      },
+      applyDescriptionChange.bind(null, this.#storage.sql, {
+        change,
+        editId,
+        inputDigest,
+        userId: input.userId,
+        source: source.value.product,
+      }),
+      input.through === "agent" && change.kind === "edit"
+        ? {
+            agent: input.agent ?? {
+              sessionId: `operation_${editId}`,
+              displayName: DEFAULT_COLLABORATION_AGENT_NAME,
+            },
+            operationId: editId.slice(0, 64),
+            target: "description",
+          }
+        : null,
     );
   }
 
@@ -717,137 +785,96 @@ function createProductDescriptionDraftSchema(sql: SqlStorage): void {
     initialized_from_product_revision INTEGER NOT NULL CHECK (initialized_from_product_revision > 0),
     updated_by_app_user TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    revision INTEGER
   )`);
-  sql.exec(`CREATE TABLE IF NOT EXISTS product_description_draft_operation (
-    operation_id TEXT PRIMARY KEY,
-    request_json TEXT NOT NULL,
-    product_id TEXT NOT NULL,
-    product_title TEXT NOT NULL,
-    product_description TEXT NOT NULL,
-    product_revision INTEGER NOT NULL,
-    draft_description TEXT NOT NULL,
-    initialized_revision INTEGER NOT NULL,
-    created_at INTEGER
-  )`);
-  addAgentEditReceiptTime(sql, "product_description_draft_operation");
+  // An Actor from before the changes of an operation has no revision.
+  addMissingColumn(sql, "product_description_draft", "revision", "INTEGER");
+  createDraftEditSchema(sql);
 }
 
-function editDraftPassage(
+/**
+ * One change of an operation on the stored draft: the edit of a list, or the
+ * undo of the change that a record names. An edit starts the draft from the
+ * description of the product. An undo starts none: a product with no draft
+ * has no change to take back.
+ */
+function applyDescriptionChange(
   sql: SqlStorage,
-  input: DraftAgentEdit,
-  source: DraftSource,
-): Result<
-  Readonly<{
-    value: DraftAgentSnapshot;
-    update: ProductDescriptionUpdate | null;
+  input: Readonly<{
+    change: ProductDescriptionChange["change"];
+    editId: string;
+    inputDigest: string;
+    userId: UserId;
+    source: DraftSource;
   }>,
-  DraftOperationError
+): Result<
+  Readonly<{ value: DraftChanged; update: ProductDescriptionUpdate | null }>,
+  DescriptionChangeError
 > {
-  const requestJson = JSON.stringify([
-    input.request.productId,
-    input.request.oldText,
-    input.request.newText,
-    input.userId,
-  ]);
-  const now = Date.now();
-  const prior = sql
-    .exec(
-      "SELECT * FROM product_description_draft_operation WHERE operation_id = ? AND created_at >= ?",
-      input.operationId,
-      oldestAnsweringReceiptAt(now),
-    )
-    .toArray()[0];
-  if (prior !== undefined) {
-    if (prior.request_json !== requestJson)
-      return { ok: false, error: { code: "operation_conflict" } };
-    if (
-      typeof prior.product_id !== "string" ||
-      typeof prior.product_title !== "string" ||
-      typeof prior.product_description !== "string" ||
-      typeof prior.product_revision !== "number" ||
-      typeof prior.draft_description !== "string" ||
-      typeof prior.initialized_revision !== "number"
-    ) {
-      return { ok: false, error: { code: "invalid_state" } };
-    }
-    return {
-      ok: true,
-      value: {
-        update: null,
-        value: {
-          product: {
-            productId: prior.product_id,
-            title: prior.product_title,
-            description: prior.product_description,
-            revision: prior.product_revision,
-          },
-          draft: {
-            kind: "active",
-            description: prior.draft_description,
-            initializedFromProductRevision: prior.initialized_revision,
-          },
-        },
-      },
-    };
-  }
+  const { change, editId, inputDigest, source } = input;
+  const room = { kind: "product_description", key: source.productId } as const;
+  const exists =
+    sql
+      .exec(
+        "SELECT product_id FROM product_description_draft WHERE product_id = ?",
+        source.productId,
+      )
+      .toArray().length > 0;
+  if (change.kind === "undo" && !exists)
+    return { ok: false, error: { code: "edit_missing" } };
   const stored = initializeDraft(sql, source, input.userId);
   if (!stored.ok) return stored;
+  const { document, revision } = stored.value;
   try {
-    const before = stored.value.document.read();
-    const { oldText, newText } = input.request;
-    const start = before.indexOf(oldText);
-    if (
-      (oldText.length === 0 && before.length !== 0) ||
-      start < 0 ||
-      (oldText.length > 0 && before.indexOf(oldText, start + 1) !== -1)
-    ) {
-      return { ok: false, error: { code: "passage_conflict" } };
-    }
-    const description =
-      before.slice(0, start) + newText + before.slice(start + oldText.length);
-    const update = stored.value.document.edit(description, {
-      start,
-      end: start + oldText.length,
-    });
-    if (!update.ok) return update;
-    const state = stored.value.document.state();
-    if (!state.ok) return state;
-    persistDraft(sql, source.productId, state.value.encode(), input.userId);
-    sql.exec(
-      "DELETE FROM product_description_draft_operation WHERE created_at IS NULL OR created_at < ?",
-      oldestAnsweringReceiptAt(now),
-    );
-    sql.exec(
-      `INSERT INTO product_description_draft_operation
-      (operation_id, request_json, product_id, product_title, product_description, product_revision, draft_description, initialized_revision, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      input.operationId,
-      requestJson,
-      source.productId,
-      source.title,
-      source.description,
-      source.revision,
-      description,
-      stored.value.initializedRevision,
-      now,
-    );
-    return {
-      ok: true,
-      value: {
-        update: update.value,
-        value: {
-          product: source,
-          draft: {
-            kind: "active",
-            description,
-            initializedFromProductRevision: stored.value.initializedRevision,
-          },
-        },
+    return applyDraftChange<
+      DescriptionState,
+      ProductDescriptionUpdate,
+      DescriptionChangeError
+    >(sql, {
+      document: room,
+      draft: document,
+      revision,
+      change:
+        change.kind === "edit"
+          ? {
+              kind: "edit",
+              apply: (): Result<
+                ProductDescriptionUpdate | null,
+                DescriptionChangeError
+              > => {
+                // The same list, and nobody changed the draft after it: the
+                // call wrote already. A passage that its new text holds
+                // would be replaced a second time.
+                const repeated = repeatedDraftEdit(sql, {
+                  document: room,
+                  inputDigest,
+                  revision,
+                });
+                if (repeated !== null) return { ok: true, value: null };
+                const vector = document.stateVector();
+                if (!vector.ok) return vector;
+                const replaced = replaceDescriptionPassages(
+                  document,
+                  change.edits,
+                );
+                return replaced.ok
+                  ? document.syncUpdate(vector.value)
+                  : replaced;
+              },
+            }
+          : change,
+      editId,
+      inputDigest,
+      userId: input.userId,
+      parseState: parseProductDescriptionState,
+      parseUpdate: parseProductDescriptionUpdate,
+      persist: (state) => {
+        persistDraft(sql, source.productId, state.encode(), input.userId);
       },
-    };
+    });
   } finally {
-    stored.value.document.destroy();
+    document.destroy();
   }
 }
 
@@ -872,8 +899,8 @@ function initializeDraft(
     const now = Date.now();
     sql.exec(
       `INSERT INTO product_description_draft
-      (product_id, schema_version, encoded_state, initialized_from_product_revision, updated_by_app_user, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      (product_id, schema_version, encoded_state, initialized_from_product_revision, updated_by_app_user, created_at, updated_at, revision)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
       source.productId,
       PRODUCT_DESCRIPTION_SCHEMA,
       state.value.encode(),
@@ -894,7 +921,7 @@ function readDraft(
 ): ProductDescriptionCrdtResult<DraftStoredState> {
   const row = sql
     .exec(
-      "SELECT schema_version, encoded_state, initialized_from_product_revision FROM product_description_draft WHERE product_id = ?",
+      "SELECT schema_version, encoded_state, initialized_from_product_revision, revision FROM product_description_draft WHERE product_id = ?",
       productId,
     )
     .toArray()[0];
@@ -917,6 +944,8 @@ function readDraft(
         value: {
           document: doc.value,
           initializedRevision: row.initialized_from_product_revision,
+          // A draft from before the changes of an operation has none.
+          revision: typeof row.revision === "number" ? row.revision : 1,
         },
       }
     : doc;
@@ -929,7 +958,7 @@ function persistDraft(
   identity: UserId,
 ): void {
   sql.exec(
-    "UPDATE product_description_draft SET encoded_state = ?, updated_by_app_user = ?, updated_at = ? WHERE product_id = ?",
+    "UPDATE product_description_draft SET encoded_state = ?, revision = COALESCE(revision, 1) + 1, updated_by_app_user = ?, updated_at = ? WHERE product_id = ?",
     state,
     identity,
     Date.now(),
