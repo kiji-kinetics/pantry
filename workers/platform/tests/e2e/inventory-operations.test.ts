@@ -150,7 +150,7 @@ async function inventoryJourney(context: TestContext): Promise<void> {
       },
     }),
   );
-  await journey.write("/purchasing/activate", {});
+  await journey.ran("purchasing.activate", {});
   // A supplier is an operation (FND-12): its name gives its id.
   const supplier = await operate(journey, journey, "supplier.create", {
     invoiceRegistrationNumber: null,
@@ -209,7 +209,7 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     "stock.receive",
     journey.receipt(partial, flour.quantity, "flour-unrelated", null),
   );
-  await journey.write("/purchasing/reconcile", {});
+  await journey.ran("purchasing.reconcile", {});
   const afterUnrelated = await journey.context(flour.inventoryItemId);
   if (afterUnrelated.purchases.kind !== "ready")
     throw new Error("Purchase read unavailable");
@@ -308,7 +308,7 @@ async function inventoryJourney(context: TestContext): Promise<void> {
   expect(parseInventoryProductionContext(inactive).demand.kind).toBe(
     "inactive",
   );
-  await journey.write(path, { kind: "setup" });
+  await journey.ran("production.set_up", {});
   const productionContext = parseInventoryProductionContext(
     await journey.read(`${path}?position=${outputContext.inventoryPositionId}`),
   );
@@ -509,14 +509,10 @@ async function inventoryJourney(context: TestContext): Promise<void> {
     await journey.read(`${path}?position=position_unlinked_cookie`),
   );
   expect(unlinkedContext.recipes).toHaveLength(0);
-  await journey.write(path, {
-    kind: "link_recipe",
-    merchantRevision: unlinkedContext.merchantRevision,
-    positionId: unlinkedContext.inventoryPositionId,
-    positionRevision: unlinkedContext.inventoryPositionRevision,
+  await journey.ran("production_recipe.link", {
+    inventoryItemId: unlinkedContext.inventoryItemId,
+    locationId: unlinkedContext.locationId,
     recipeId: String(recipe.recipeId),
-    recipeRevision: recipe.revision,
-    requestedAt: journey.now,
   });
   const linkedRecipe = parseInventoryProductionContext(
     await journey.read(`${path}?position=position_unlinked_cookie`),
@@ -681,6 +677,12 @@ class InventoryJourney {
     expect(response.status, await response.clone().text()).toBe(200);
     const result: unknown = await response.json();
     return result;
+  }
+  /** One operation of the Stock pages that the shop takes. */
+  async ran(operation: string, input: unknown): Promise<unknown> {
+    const answer = await operate(this, this, operation, input);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    return answer.body;
   }
   /** One stock operation, as the Stock page sends it. */
   operate(
@@ -1063,8 +1065,8 @@ async function verifySecondPurchasingCycle(
       await runScheduledCommerceOutboxReconciliation(env, Date.now()),
     ).toEqual([expect.objectContaining({ kind: "drained", rejected: 0 })]);
   }
-  await journey.write("/purchasing/reconcile", {});
-  await journey.write("/purchasing/reconcile", {});
+  await journey.ran("purchasing.reconcile", {});
+  await journey.ran("purchasing.reconcile", {});
   const depleted = await journey.context(itemId);
   expect(depleted.onHandQuantity?.amount).toBe(0);
   if (depleted.purchases.kind !== "ready")

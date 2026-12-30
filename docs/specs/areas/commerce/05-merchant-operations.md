@@ -449,7 +449,8 @@ the optional attribute `invoice_registration_number` of revision 2 of the
   through `readSupplierInvoiceIdentity` and `readSupplierInvoiceIdentities` of
   `areas/kitchen/server/purchasing/supplier-invoice-registration.ts`.
 
-1. An admin activates Purchasing. An operator adds a supplier, or an agent uses
+1. An admin activates Purchasing: the operation `purchasing.activate` (FND-12), which
+   the agent has on a card. An operator adds a supplier, or an agent uses
    `supplier_create`: both are the operation `supplier.create` (see "The two
    operations of the directory" below). A supplier email becomes an operational
    contact, so Sous Chef can draft an email to it that a person approves
@@ -545,8 +546,8 @@ admits an owner.
 | `GET operations`                                                  | Viewer   | The configuration, the active Cases, the ledger and the commerce exceptions |
 | `POST operations`                                                 | Admin    | One of 17 agent operation commands                                          |
 | `GET operations/(definitions\|skills)/:id/revisions`              | Viewer   | At most 50 revisions, newest first                                          |
-| `POST commerce/purchasing/activate`                               | Admin    | Publish the purchasing preset                                               |
-| `POST commerce/purchasing/reconcile`                              | Operator | Recheck stock                                                               |
+| `POST operations/purchasing.activate`                             | Admin    | Publish the purchasing preset, then make the purchase list (FND-12)         |
+| `POST operations/purchasing.reconcile`                            | Operator | Make the purchase list again from the stock (FND-12)                        |
 | `POST operations/supplier.create`                                 | Operator | Add a supplier (FND-12)                                                     |
 | `POST operations/supplier.invoice_registration_set`               | Admin    | Set or clear the T-number: `{ supplierId, invoiceRegistrationNumber }`      |
 | `POST commerce/list-entries/:id/patch`                            | Operator | Change a purchase request (COM-03)                                          |

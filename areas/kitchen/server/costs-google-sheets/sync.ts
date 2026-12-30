@@ -26,9 +26,10 @@ import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import type { CostsSheetCellChange } from "@kiji-kinetics/costs-sheet-crdt";
 import type {
   CostsGoogleSheetLinkRecord,
-  CostsSheetChangeOrigin,
+  CostsSheetChanged,
 } from "../actors/costs-sheet-draft";
 import type { KitchenOrganisationActor } from "../actors/organisation-kitchen-rpc";
 import { readCostsOverview } from "../cost-commands";
@@ -83,7 +84,18 @@ export type CostsGoogleSheetSyncError = Readonly<{
     | "costs_sheet_unavailable";
   status: number;
   detail: string;
+  /** Set when Google answered that the Sheet is not there or not open to Pantry. */
+  noAccess?: true;
 }>;
+
+/**
+ * Writes the pulled cells into the shared draft as one change. `ended`: the
+ * person may no longer change the draft. `unavailable`: the room refused
+ * before a write.
+ */
+export type CostsSheetPullWrite = (
+  changes: readonly CostsSheetCellChange[],
+) => Promise<Result<CostsSheetChanged, "ended" | "unavailable">>;
 
 /** The reads of the saved Costs & margins model, as `readCostsOverview` takes them. */
 export type CostsOverviewSource = Parameters<typeof readCostsOverview>[0];
@@ -110,9 +122,7 @@ export type CostsGoogleSheetAction =
   | Readonly<{ kind: "google_sheets_push" }>
   | Readonly<{
       kind: "google_sheets_pull";
-      /** Who writes the pulled cells into the shared draft. */
-      origin: CostsSheetChangeOrigin;
-      deadlineAt: number;
+      write: CostsSheetPullWrite;
     }>
   | Readonly<{
       kind: "google_sheets_settings";
@@ -125,6 +135,8 @@ export type CostsGoogleSheetActionResult = Readonly<{
   counts?: CostsGoogleSheetWorkbook["counts"];
   changedCount?: number;
   skippedCount?: number;
+  /** The change of the draft that a pull made: its undo takes it. */
+  draft?: CostsSheetChanged;
 }>;
 
 type SyncResult<T> = Result<T, CostsGoogleSheetSyncError>;
@@ -182,7 +194,7 @@ export async function runCostsGoogleSheetAction(
     case "google_sheets_push":
       return pushSheet(context);
     case "google_sheets_pull":
-      return pullSheet(context, action.origin, action.deadlineAt);
+      return pullSheet(context, action.write);
     case "google_sheets_settings":
       return changeSettings(context, action.autoPushOnSave, action.unlink);
   }
@@ -357,8 +369,7 @@ async function pushSheet(
 
 async function pullSheet(
   context: CostsGoogleSheetContext,
-  origin: CostsSheetChangeOrigin,
-  deadlineAt: number,
+  write: CostsSheetPullWrite,
 ): Promise<SyncResult<CostsGoogleSheetActionResult>> {
   const linked = await linkedAccess(context);
   if (!linked.ok) return linked;
@@ -378,35 +389,20 @@ async function pullSheet(
     overview: overview.value,
     sheets: read.value,
   });
-  if (diff.changes.length > 0) {
-    const organisation = await organisationActor(
-      context.env,
-      context.scope,
-      context.nowMs,
-    );
-    if (!organisation.ok) return organisation;
-    const edited = await organisation.value.editCostsSheetDraft({
-      organisationId: context.scope.organisationId,
-      changes: diff.changes,
-      userId: context.userId,
-      deadlineAt,
-      origin,
-    });
-    if (!edited.ok) {
-      return edited.error.code === "stored_access_ended" ||
-        edited.error.code === "access_revoked"
-        ? failure(
-            "costs_sheet_access_ended",
-            403,
-            "Your access to the costs sheet ended. Nothing more changed.",
-          )
-        : failure(
-            "costs_sheet_unavailable",
-            409,
-            `The costs sheet did not take the pulled cells (${edited.error.code}).`,
-          );
-    }
-  }
+  // A Sheet that matches the saved model changes nothing in the draft.
+  const written = await write(diff.changes);
+  if (!written.ok)
+    return written.error === "ended"
+      ? failure(
+          "costs_sheet_access_ended",
+          403,
+          "Your access to the costs sheet ended. Nothing more changed.",
+        )
+      : failure(
+          "costs_sheet_unavailable",
+          409,
+          "The costs sheet did not take the pulled cells.",
+        );
   return saveLink(
     context,
     {
@@ -421,6 +417,7 @@ async function pullSheet(
     {
       changedCount: diff.changes.length,
       skippedCount: diff.skippedCount,
+      draft: written.value,
     },
   );
 }
@@ -633,6 +630,14 @@ async function organisationActor(
   }
 }
 
+/** The link of the Costs & margins page as a person reads it, or null. */
+export async function readCostsGoogleSheetLink(
+  context: Pick<CostsGoogleSheetContext, "env" | "scope" | "nowMs">,
+): Promise<SyncResult<CostsGoogleSheetLink | null>> {
+  const link = await readLink(context.env, context.scope, context.nowMs);
+  return link.ok ? { ok: true, value: publicLink(link.value) } : link;
+}
+
 async function readLink(
   env: Env,
   scope: OrganisationExecutionScope,
@@ -673,7 +678,11 @@ async function saveLink(
   context: CostsGoogleSheetContext,
   record: CostsGoogleSheetLinkRecord,
   counts?: CostsGoogleSheetWorkbook["counts"],
-  pulled?: Readonly<{ changedCount: number; skippedCount: number }>,
+  pulled?: Readonly<{
+    changedCount: number;
+    skippedCount: number;
+    draft: CostsSheetChanged;
+  }>,
 ): Promise<SyncResult<CostsGoogleSheetActionResult>> {
   const written = await writeLink(context, record);
   if (!written.ok) return written;
@@ -745,8 +754,18 @@ function protocolErrorText(error: GoogleSheetsProtocolError): string {
   }
 }
 
-function sheetsFailure(error: GoogleSheetsProtocolError) {
-  return failure("google_sheets_api_failed", 502, protocolErrorText(error));
+function sheetsFailure(
+  error: GoogleSheetsProtocolError,
+): Readonly<{ ok: false; error: CostsGoogleSheetSyncError }> {
+  const failed = failure(
+    "google_sheets_api_failed",
+    502,
+    protocolErrorText(error),
+  );
+  return error.code === "gsheets_http_rejected" &&
+    (error.status === 403 || error.status === 404)
+    ? { ok: false, error: { ...failed.error, noAccess: true } }
+    : failed;
 }
 
 function notLinked() {

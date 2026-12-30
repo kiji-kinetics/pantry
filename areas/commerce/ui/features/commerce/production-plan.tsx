@@ -1,7 +1,6 @@
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import {
-  parseInventoryProductionPlanResult,
   PRODUCTION_PLAN_ACCEPT_LIMIT,
   type InventoryProductionPlanOutcome,
   type InventoryProductionRequest,
@@ -9,7 +8,7 @@ import {
 import { isPlanQuantity } from "@kiji-kinetics/production-plan-crdt";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { assertNever } from "@kiji-kinetics/std";
-import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { acceptProductionPlan } from "./requests";
 import { formatNeededBy } from "./needed-by";
 import {
   ProductionPlanClient,
@@ -110,7 +109,8 @@ type Props = Readonly<{
   /** The location's loaded requests that no longer wait for acceptance. */
   settledRequestIds: readonly string[];
   canOperate: boolean;
-  mutate: CommerceMutationTransport;
+  /** A preview gives its own answer to "Accept plan". */
+  accept?: typeof acceptProductionPlan;
   onAccepted: () => void;
 }>;
 
@@ -231,20 +231,19 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
         requestId: request.id,
         requestRevision: request.revision,
         quantity: this.#quantityOf(request.id),
+        unit: request.quantity.unit,
       });
     if (lines.length === 0) return;
     const names = new Map(this.props.requests.map(requestName));
     this.setState({ work: { kind: "accepting" } });
     try {
-      const response = await this.props.mutate(
-        `/v1/control/organisations/${encodeURIComponent(this.props.organisationId)}/commerce/inventory/production-plan/${encodeURIComponent(this.props.locationId)}/accept`,
-        { kind: "accept_plan", lines },
+      const accepted = await (this.props.accept ?? acceptProductionPlan)(
+        this.props.organisationId,
+        this.props.locationId,
+        lines,
         `production_plan:${crypto.randomUUID()}`,
       );
-      const result = parseInventoryProductionPlanResult(response);
-      this.setState({
-        work: { kind: "accepted", lines: result.lines, names },
-      });
+      this.setState({ work: { kind: "accepted", lines: accepted, names } });
       this.props.onAccepted();
     } catch (error) {
       this.setState({

@@ -4,8 +4,6 @@ import {
   parseEntityPlaneCommandResult,
   parseEntityPlaneChanges,
   parseEntityPlanePublishedResourceMetadataResponse,
-  parsePurchasingPresetPublishResponse,
-  parsePurchasingReconcileResponse,
   type CommerceEntityPlaneChanges,
   type CommerceEntityPlanePublishedResourceMetadataResponse,
 } from "@kiji-kinetics/commerce-client";
@@ -190,35 +188,6 @@ export async function readCommerceChanges(
     throw new Error("Commerce change response is invalid.");
   }
   return parseEntityPlaneChanges(response.changes);
-}
-
-export async function activatePurchasing(
-  organisationId: string,
-  mutate: CommerceMutationTransport,
-): Promise<void> {
-  const response = await mutate(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/purchasing/activate`,
-    {},
-    `commerce-purchasing-activate:${organisationId}`,
-  );
-  if (!isRecord(response) || response.ok !== true)
-    throw new Error("Purchasing activation failed.");
-  parsePurchasingPresetPublishResponse(response.publication);
-  parsePurchasingReconcileResponse(response.reconciliation);
-}
-
-export async function reconcilePurchasing(
-  organisationId: string,
-  mutate: CommerceMutationTransport,
-): Promise<void> {
-  const response = await mutate(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/purchasing/reconcile`,
-    {},
-    `commerce-purchasing-reconcile:${organisationId}`,
-  );
-  if (!isRecord(response) || response.ok !== true)
-    throw new Error("Purchasing reconciliation failed.");
-  parsePurchasingReconcileResponse(response.reconciliation);
 }
 
 export async function patchCommerceListEntryStatus(

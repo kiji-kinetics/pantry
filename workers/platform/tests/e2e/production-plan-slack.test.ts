@@ -17,12 +17,7 @@ import {
   readRequest,
   requestIdIn,
 } from "./permission-request-support";
-import {
-  LOCATION,
-  PRODUCTION,
-  PlanJourney,
-  readPlan,
-} from "./production-plan-support";
+import { LOCATION, PlanJourney, readPlan } from "./production-plan-support";
 import {
   ORGANISATION_ID,
   ROOT_TS,
@@ -96,7 +91,7 @@ async function slackPlanJourney({ task }: TestContext): Promise<void> {
     createdAt: new Date().toISOString(),
   });
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
-  await shop.write(PRODUCTION, { kind: "setup" });
+  await shop.setUpProduction();
   const [first, second] = await shop.createRequests(2);
   if (first === undefined || second === undefined)
     throw new Error("Production requests missing");

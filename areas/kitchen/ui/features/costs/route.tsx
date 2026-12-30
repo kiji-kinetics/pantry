@@ -1255,7 +1255,6 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         )}
         <CostsGoogleSheetsPopover
           organisationId={this.props.organisationId}
-          mutate={this.props.mutate}
           status={state.overview.googleSheet}
           canEdit={canEdit}
           saving={state.saving}

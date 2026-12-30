@@ -36,9 +36,20 @@ import { openRouterToolCall } from "./slack-journey-support";
 export const LOCATION = "location_cafe";
 export const PRODUCTION = "/inventory/production-requests";
 
-export function planPath(action: "accept"): string {
-  return `/inventory/production-plan/${LOCATION}/${action}`;
-}
+/** One line of "Accept plan", as the page sends it. */
+export type AcceptLine = Readonly<{
+  requestId: string;
+  requestRevision: number | null;
+  quantity: string;
+}>;
+
+/** The result of one line of `production_plan.accept`. */
+type AcceptedLine = Readonly<{
+  requestId: string;
+  result: "accepted" | "refused" | "not_reached";
+  reason: string | null;
+  revised: boolean;
+}>;
 
 /** The model's call that reads the plan of the café's location. */
 export function readPlan(id: string): Promise<Response> | Response {
@@ -66,6 +77,38 @@ export class PlanJourney {
     readonly merchantId: string,
     readonly session: Awaited<ReturnType<typeof commerceClient>>["session"],
   ) {}
+
+  /** Turns production requests on, as an admin does one time. */
+  async setUpProduction(): Promise<void> {
+    const done = await operate(this, this, "production.set_up", {});
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+  }
+
+  /** "Accept plan" of the café, as the page of a person sends it. */
+  acceptPlan(
+    lines: readonly AcceptLine[],
+    key?: string,
+    session = this.session,
+  ) {
+    return operate(
+      this,
+      { session },
+      "production_plan.accept",
+      { locationId: LOCATION, lines },
+      key,
+    );
+  }
+
+  /** The lines of an accept that the gate answered with 200. */
+  async acceptedPlan(
+    lines: readonly AcceptLine[],
+    key?: string,
+  ): Promise<readonly AcceptedLine[]> {
+    const answer = await this.acceptPlan(lines, key);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    return (answer.body as { outcome: { lines: readonly AcceptedLine[] } })
+      .outcome.lines;
+  }
 
   async stock(): Promise<CommerceStockSnapshot> {
     const stock = await this.native.readStockSnapshot(this.merchantId);

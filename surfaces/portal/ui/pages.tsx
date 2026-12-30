@@ -703,7 +703,6 @@ function renderProductionRequests(page: PageContext): React.ReactNode {
         canManage={canManage}
         organisationId={state.organisation.organisation.organisationId}
         canOperate={canOperateCommerce(state.organisation.membership.role)}
-        mutate={commerceEntityPlaneControlMutation}
         productsHref={workspacePagePath(
           state.organisation.membership.organisationHandle,
           state.workspace.workspaceHandle,

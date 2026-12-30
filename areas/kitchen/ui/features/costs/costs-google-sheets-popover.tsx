@@ -17,12 +17,10 @@ import {
   costsError,
   runCostsGoogleSheetsAction,
   type CostsGoogleSheetsRequest,
-  type CostsMutation,
 } from "./api";
 
 type Props = Readonly<{
   organisationId: string;
-  mutate: CostsMutation;
   status: CostsGoogleSheetStatus | undefined;
   canEdit: boolean;
   /** Save changes runs: no Sheets action starts. */
@@ -63,7 +61,7 @@ export function CostsGoogleSheetsPopover(props: Props): React.ReactNode {
   const run = (request: CostsGoogleSheetsRequest): void => {
     if (busy) return;
     setRunning(true);
-    void runCostsGoogleSheetsAction(props.mutate, props.organisationId, request)
+    void runCostsGoogleSheetsAction(props.organisationId, request)
       .then(
         (notice) => props.onDone(notice, false),
         (error: unknown) => props.onDone(costsError(error), true),

@@ -22,11 +22,12 @@ import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
   advanceProductionRequest,
   createProductionRequest,
-  productionPath,
+  linkProductionRecipe,
   readAllProductionRequests,
   readProductionContext,
   readProductionRequest,
   readProductionRequests,
+  setUpProduction,
 } from "./requests";
 import {
   readProductionSubmission,
@@ -42,7 +43,6 @@ import {
   StockFormNotice,
   StockFormRetry,
 } from "./stock-form";
-import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { ProductionPlanPanel } from "./production-plan";
 import {
   operationFailure,
@@ -66,7 +66,6 @@ type Props = Readonly<{
   organisationId: string;
   positionId: string;
   requestsHref: string;
-  mutate: CommerceMutationTransport;
   close: () => void;
   /** The item has a recipe now, so the drawer names its next action. */
   linked: () => void;
@@ -93,7 +92,6 @@ type State =
 
 export class InventoryProductionForm extends React.Component<Props, State> {
   state: State = { kind: "loading" };
-  private readonly requestedAt = new Date().toISOString();
   private readonly intent = `inventory.production:${crypto.randomUUID()}`;
   private active = true;
   private dirty = false;
@@ -255,11 +253,7 @@ export class InventoryProductionForm extends React.Component<Props, State> {
       discard: false,
     });
     try {
-      await this.props.mutate(
-        productionPath(this.props.organisationId),
-        { kind: "setup" },
-        `${this.intent}:setup`,
-      );
+      await setUpProduction(this.props.organisationId, `${this.intent}:setup`);
       await this.load();
     } catch (error) {
       if (this.active) {
@@ -292,16 +286,12 @@ export class InventoryProductionForm extends React.Component<Props, State> {
       discard: false,
     });
     try {
-      await this.props.mutate(
-        productionPath(this.props.organisationId),
+      await linkProductionRecipe(
+        this.props.organisationId,
         {
-          kind: "link_recipe",
-          requestedAt: this.requestedAt,
-          merchantRevision: context.merchantRevision,
-          positionId: context.inventoryPositionId,
-          positionRevision: context.inventoryPositionRevision,
+          inventoryItemId: context.inventoryItemId,
+          locationId: context.locationId,
           recipeId: recipe.id,
-          recipeRevision: recipe.revision,
         },
         `${this.intent}:recipe`,
       );
@@ -716,7 +706,6 @@ type RequestsProps = Readonly<{
   organisationId: string;
   canOperate: boolean;
   productsHref: string;
-  mutate: CommerceMutationTransport;
 }>;
 
 type RequestsWork =
@@ -887,9 +876,8 @@ export class InventoryProductionRequestsPage extends React.Component<
       message: null,
     });
     try {
-      await this.props.mutate(
-        productionPath(this.props.organisationId),
-        { kind: "setup" },
+      await setUpProduction(
+        this.props.organisationId,
         `production:setup:${crypto.randomUUID()}`,
       );
       const raw = await readAllProductionRequests(this.props.organisationId);
@@ -1190,7 +1178,6 @@ export class InventoryProductionRequestsPage extends React.Component<
                 .filter(settledAtLocation.bind(null, locationId))
                 .map(requestIdentity)}
               canOperate={this.props.canOperate}
-              mutate={this.props.mutate}
               onAccepted={this.load.bind(this, null)}
             />
           ))}

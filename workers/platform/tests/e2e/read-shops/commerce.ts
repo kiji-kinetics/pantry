@@ -61,7 +61,8 @@ export async function orderFlour(shop: PlanJourney) {
     },
   });
   if (!policy.ok) throw new Error(JSON.stringify(policy.error));
-  await shop.write("/purchasing/activate", {});
+  const activated = await operate(shop, shop, "purchasing.activate", {});
+  expect(activated.status, JSON.stringify(activated.body)).toBe(200);
   // The name gives the supplier its id: acceptance-mill.
   const supplier = await operate(shop, shop, "supplier.create", {
     invoiceRegistrationNumber: null,

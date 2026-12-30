@@ -82,7 +82,6 @@ import {
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
-import { controlBase, send } from "./device-fleet-support";
 import {
   chatFixture,
   installMemoryFixture,
@@ -210,14 +209,7 @@ it(
         operatorCommerce.setShopHours(merchantId, { hours: HOURS }),
       );
       const shop = { organisationId, owner };
-      const commerce = (path: string, body: unknown) =>
-        send(
-          `${controlBase(organisationId)}/commerce/${path}`,
-          owner.session,
-          "POST",
-          body,
-        );
-      const purchasing = await commerce("purchasing/activate", {});
+      const purchasing = await operate(shop, owner, "purchasing.activate", {});
       expect(purchasing.status, JSON.stringify(purchasing.body)).toBe(200);
       // The name gives the supplier its id: hinata-dairy.
       const supplier = await operate(shop, owner, "supplier.create", {

@@ -69,10 +69,6 @@ it(
     const model = new ChatSteps();
     model.install();
     const base = `${controlBase(organisationId)}/commerce`;
-    const post = async (path: string, body: unknown): Promise<void> => {
-      const sent = await send(`${base}/${path}`, owner.session, "POST", body);
-      expect(sent.status, JSON.stringify(sent.body)).toBe(200);
-    };
     /** What the Production requests page lists. */
     const requests = async (person: Member = operator) => {
       const read = await send(
@@ -100,7 +96,13 @@ it(
     };
     const results: Record<string, unknown> = {};
     const shop = await cookieAndFlour();
-    await post("inventory/production-requests", { kind: "setup" });
+    const setUp = await operate(
+      { organisationId },
+      owner,
+      "production.set_up",
+      {},
+    );
+    expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
     // 1. The page. The operator asks for 24 cookies. The server finds the
     //    position and the recipe. An ingredient and a viewer are refused, and
@@ -464,10 +466,10 @@ async function openPurchase(
     },
   });
   if (!configured.ok) throw new Error(JSON.stringify(configured.error));
-  const activated = await send(
-    `${base}/purchasing/activate`,
-    owner.session,
-    "POST",
+  const activated = await operate(
+    { organisationId: owner.organisationId },
+    owner,
+    "purchasing.activate",
     {},
   );
   expect(activated.status, JSON.stringify(activated.body)).toBe(200);

@@ -131,7 +131,11 @@ it(
     //    in full-width digits with hyphens; the directory keeps the plain form.
     //    A number of the wrong form is refused.
     expect(
-      (await commercePost(fixture, "commerce/purchasing/activate", {})).status,
+      (
+        await commercePost(fixture, "operations/purchasing.activate", {
+          input: {},
+        })
+      ).status,
     ).toBe(200);
     for (const [supplierId, displayName, items] of [
       [MILL, "Takanashi Mill", [ingredient.id]],

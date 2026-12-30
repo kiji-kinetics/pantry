@@ -32,10 +32,7 @@ import { controlError } from "@kiji-kinetics/control/worker/http";
 import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type {
-  ControlSessionId,
-  OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
@@ -164,17 +161,14 @@ export class ProductionPlanRooms {
     organisationId: OrganisationId,
     locationId: string,
     requestIds: readonly string[],
-    person: Readonly<{ userId: UserId; controlSessionId: ControlSessionId }>,
+    person: Readonly<{ userId: UserId; through: "page" | "voice" | "agent" }>,
   ) {
     return this.#room(organisationId, locationId).mutate(
       {
         scope,
-        origin: {
-          kind: "control_session",
-          controlSessionId: person.controlSessionId,
-        },
+        origin: { kind: "operation", through: person.through },
         userId: person.userId,
-        deadlineAt: Date.now() + 30_000,
+        deadlineAt: Date.now() + OPERATION_EDIT_MS,
       },
       clearPlanLines.bind(
         null,

@@ -8,11 +8,14 @@ import {
   type SimulationCostProjection,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
-  controlMutation,
   controlRead,
   type ControlMutationIntent,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import {
+  operationRefusalWords,
+  requestOperation,
+} from "@kiji-kinetics/control/portal/operation-client";
 import { isRecord } from "@kiji-kinetics/std";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
@@ -132,7 +135,7 @@ export function compatibleUnitsForBase(baseUnit: CostUnit): readonly CostUnit[] 
   }
 }
 
-/** A Google Sheets action of the Costs page, as the control route takes it. */
+/** A Google Sheets action of the Costs page. Each one is an operation (FND-12). */
 export type CostsGoogleSheetsRequest =
   | Readonly<{ kind: "google_sheets_create" }>
   | Readonly<{
@@ -146,16 +149,58 @@ export type CostsGoogleSheetsRequest =
   | Readonly<{ kind: "google_sheets_settings"; autoPushOnSave: boolean }>
   | Readonly<{ kind: "google_sheets_settings"; unlink: true }>;
 
+/** The operation of a Google Sheets action, with its input. */
+function sheetsOperation(
+  request: CostsGoogleSheetsRequest,
+): readonly [operation: string, input: unknown] {
+  switch (request.kind) {
+    case "google_sheets_create":
+      return [
+        "costs_google_sheet.link",
+        { spreadsheet: null, pushNow: true, autoPushOnSave: true },
+      ];
+    case "google_sheets_link":
+      return [
+        "costs_google_sheet.link",
+        {
+          spreadsheet: request.spreadsheetIdOrUrl,
+          pushNow: request.pushNow,
+          autoPushOnSave: request.autoPushOnSave,
+        },
+      ];
+    case "google_sheets_push":
+      return ["costs_google_sheet.push", {}];
+    case "google_sheets_pull":
+      return ["costs_google_sheet.pull", {}];
+    case "google_sheets_settings":
+      return "unlink" in request
+        ? ["costs_google_sheet.unlink", {}]
+        : [
+            "costs_google_sheet.auto_push_set",
+            { autoPushOnSave: request.autoPushOnSave },
+          ];
+  }
+}
+
 /** Runs one Google Sheets action and gives the notice that the page shows. */
 export async function runCostsGoogleSheetsAction(
-  mutate: CostsMutation,
   organisationId: string,
   request: CostsGoogleSheetsRequest,
 ): Promise<string> {
-  const result = await mutate(costsPath(organisationId), request, {
-    kind: "prepared",
-    idempotencyKey: crypto.randomUUID(),
-  });
+  const [operation, input] = sheetsOperation(request);
+  let result: Readonly<Record<string, unknown>>;
+  try {
+    result = await requestOperation(
+      organisationId,
+      operation,
+      input,
+      crypto.randomUUID(),
+    );
+  } catch (error) {
+    // The words of a refusal say what the person does next.
+    const words = operationRefusalWords(error);
+    throw words === null ? error : new Error(words[portalLanguage()]);
+  }
   const notice = text().sheets.notice;
   switch (request.kind) {
     case "google_sheets_create":
@@ -166,9 +211,7 @@ export async function runCostsGoogleSheetsAction(
       return notice.pushed;
     case "google_sheets_pull": {
       const count =
-        isRecord(result) && typeof result.changedCount === "number"
-          ? result.changedCount
-          : 0;
+        typeof result.changedCount === "number" ? result.changedCount : 0;
       return count > 0 ? notice.pulled(count) : notice.matches;
     }
     case "google_sheets_settings":
@@ -249,29 +292,20 @@ export async function readJapanMarketIndicatorsCatalog(
   });
 }
 
-/** Plan 140: link a stock item to a curated Japan market indicator. */
-export async function linkSupplyMarketIndicator(
+/**
+ * Plan 140: links a stock item to one entry of the price catalogue, or
+ * removes its link with null (`market_indicator.link`).
+ */
+export async function setSupplyMarketIndicator(
   organisationId: string,
   inventoryItemId: string,
-  indicatorId: string,
+  indicatorId: string | null,
   idempotencyKey: string,
 ): Promise<void> {
-  const path = `${costsPath(organisationId)}/market-indicators/links/${encodeURIComponent(inventoryItemId)}`;
-  await controlMutation(path, "PUT", { indicatorId }, undefined, {
-    kind: "prepared",
+  await requestOperation(
+    organisationId,
+    "market_indicator.link",
+    { inventoryItemId, indicatorId },
     idempotencyKey,
-  });
-}
-
-/** Plan 140: remove a stock item's Japan market indicator link. */
-export async function unlinkSupplyMarketIndicator(
-  organisationId: string,
-  inventoryItemId: string,
-  idempotencyKey: string,
-): Promise<void> {
-  const path = `${costsPath(organisationId)}/market-indicators/links/${encodeURIComponent(inventoryItemId)}`;
-  await controlMutation(path, "DELETE", undefined, undefined, {
-    kind: "prepared",
-    idempotencyKey,
-  });
+  );
 }

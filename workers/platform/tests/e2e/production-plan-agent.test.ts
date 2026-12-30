@@ -1,7 +1,6 @@
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
-import { parseInventoryProductionPlanResult } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import {
@@ -23,10 +22,8 @@ import { allowAsPortal, readRequest } from "./permission-request-support";
 import { decideOperation, waitingOperations } from "./operation-support";
 import {
   LOCATION,
-  PRODUCTION,
   PlanJourney,
   PlanRoomClient,
-  planPath,
   readPlan,
 } from "./production-plan-support";
 import {
@@ -98,7 +95,7 @@ async function productionPlanAgentJourney({
     createdAt: new Date().toISOString(),
   });
   expect(provisioned.ok, JSON.stringify(provisioned)).toBe(true);
-  await shop.write(PRODUCTION, { kind: "setup" });
+  await shop.setUpProduction();
   const [first, second, third] = await shop.createRequests(3);
   if (first === undefined || second === undefined || third === undefined)
     throw new Error("Production requests missing");
@@ -215,19 +212,14 @@ async function productionPlanAgentJourney({
     .toEqual([STAGED, ANSWER]);
 
   // 5. The owner accepts the plan that the page shows.
-  const accepted = parseInventoryProductionPlanResult(
-    await shop.write(planPath("accept"), {
-      kind: "accept_plan",
-      lines: opened.map((line) => ({
-        requestId: line.id,
-        requestRevision: line.revision,
-        quantity: planned[line.id] ?? String(line.quantity.amount),
-      })),
-    }),
+  const accepted = await shop.acceptedPlan(
+    opened.map((line) => ({
+      requestId: line.id,
+      requestRevision: line.revision,
+      quantity: planned[line.id] ?? String(line.quantity.amount),
+    })),
   );
-  expect(accepted.lines.every((line) => line.outcome === "accepted")).toBe(
-    true,
-  );
+  expect(accepted.every((line) => line.result === "accepted")).toBe(true);
   const after = await shop.requestFields([first, second, third]);
   for (const [id, quantity] of Object.entries(planned))
     expect(after.get(id)).toMatchObject({

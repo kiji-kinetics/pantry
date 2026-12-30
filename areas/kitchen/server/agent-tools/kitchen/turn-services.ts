@@ -120,14 +120,7 @@ export function kitchenToolServices(
       surfaceReadiness: { kind: "unprepared" },
     }),
     executePageViewCommand,
-    ...embeddedHarnessCostsTools(
-      turn.env,
-      turn.storage,
-      turn.execution,
-      turn.lease,
-      turn.assignment,
-      costsCommerce,
-    ),
+    ...embeddedHarnessCostsTools(turn.env),
     readSuppliers: tool(readSuppliersForEmbeddedHarness),
     readRecipeWorkflow: tool(readRecipeWorkflowForEmbeddedHarness),
     proposeRecipeWorkflow: proposeRecipeWorkflowForEmbeddedHarness.bind(

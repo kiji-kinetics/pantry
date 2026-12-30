@@ -3,31 +3,19 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { assertNever } from "@kiji-kinetics/std";
 import { handleBakeryControl, type BakeryAction } from "./bakery";
 import { handleCosts } from "./costs";
-import {
-  handleMarketIndicatorLink,
-  handleMarketIndicatorsList,
-} from "./market-indicators";
+import { handleMarketIndicatorsList } from "./market-indicators";
 import { handleInventoryProduction } from "./inventory-production";
 import {
   handleInventoryDeliveries,
   handleInventoryReceipt,
 } from "./inventory-receipts";
-import {
-  handlePurchasingControlRoute,
-  type PurchasingControlAction,
-} from "./purchasing";
 import { handleRecipes, openRecipeSheetSocket } from "./recipes";
 
 /**
  * The Kitchen routes under `commerce/`: the bakery sample and scenarios,
- * purchasing, recipes, costs and the stock that the Kitchen receives.
+ * recipes, costs and the stock that the Kitchen receives.
  */
 export type KitchenCommerceRoute =
-  | Readonly<{
-      kind: "commercePurchasing";
-      organisationIdRaw: string;
-      action: PurchasingControlAction;
-    }>
   | Readonly<{
       kind: "commerceBakery";
       organisationIdRaw: string;
@@ -37,11 +25,6 @@ export type KitchenCommerceRoute =
   | Readonly<{ kind: "recipeSheetSocket"; organisationIdRaw: string }>
   | Readonly<{ kind: "costs"; organisationIdRaw: string }>
   | Readonly<{ kind: "costsMarketIndicators"; organisationIdRaw: string }>
-  | Readonly<{
-      kind: "costsMarketIndicatorLink";
-      organisationIdRaw: string;
-      inventoryItemIdRaw: string;
-    }>
   | Readonly<{ kind: "inventoryProduction"; organisationIdRaw: string }>
   | Readonly<{
       kind: "inventoryReceipt";
@@ -87,26 +70,6 @@ export function matchKitchenCommerceRoute(
       organisationIdRaw: bakeryScenario,
       action: "scenario",
     };
-  const purchasingActivation = organisationPath(
-    pathname,
-    "commerce/purchasing/activate",
-  );
-  if (purchasingActivation !== null)
-    return {
-      kind: "commercePurchasing",
-      organisationIdRaw: purchasingActivation,
-      action: { kind: "activate" },
-    };
-  const purchasingReconciliation = organisationPath(
-    pathname,
-    "commerce/purchasing/reconcile",
-  );
-  if (purchasingReconciliation !== null)
-    return {
-      kind: "commercePurchasing",
-      organisationIdRaw: purchasingReconciliation,
-      action: { kind: "reconcile" },
-    };
   const recipeSocket = organisationPath(pathname, "commerce/recipes/socket");
   if (recipeSocket !== null)
     return { kind: "recipeSheetSocket", organisationIdRaw: recipeSocket };
@@ -122,17 +85,6 @@ export function matchKitchenCommerceRoute(
     return {
       kind: "costsMarketIndicators",
       organisationIdRaw: costsIndicators,
-    };
-  }
-  const costsIndicatorLink =
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/costs\/market-indicators\/links\/([^/]+)$/u.exec(
-      pathname,
-    );
-  if (costsIndicatorLink !== null) {
-    return {
-      kind: "costsMarketIndicatorLink",
-      organisationIdRaw: costsIndicatorLink[1]!,
-      inventoryItemIdRaw: costsIndicatorLink[2]!,
     };
   }
   const production = organisationPath(
@@ -176,13 +128,6 @@ export function handleKitchenCommerceRoute(
   route: KitchenCommerceRoute,
 ): Promise<Response> {
   switch (route.kind) {
-    case "commercePurchasing":
-      return handlePurchasingControlRoute(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.action,
-      );
     case "commerceBakery":
       return handleBakeryControl(
         request,
@@ -198,13 +143,6 @@ export function handleKitchenCommerceRoute(
       return handleCosts(request, env, route.organisationIdRaw);
     case "costsMarketIndicators":
       return handleMarketIndicatorsList(request, env, route.organisationIdRaw);
-    case "costsMarketIndicatorLink":
-      return handleMarketIndicatorLink(
-        request,
-        env,
-        route.organisationIdRaw,
-        route.inventoryItemIdRaw,
-      );
     case "inventoryDeliveries":
       return handleInventoryDeliveries(request, env, route.organisationIdRaw);
     case "inventoryProduction":

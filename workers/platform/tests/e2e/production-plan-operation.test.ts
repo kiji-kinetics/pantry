@@ -29,7 +29,6 @@ import {
   type PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { parseInventoryProductionPlanResult } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
@@ -114,12 +113,7 @@ it(
     const results: Record<string, unknown> = {};
 
     // 1. The kitchen has three requests for cookies: 24, 12 and 36 pieces.
-    const setup = await send(
-      `${base}/inventory/production-requests`,
-      owner.session,
-      "POST",
-      { kind: "setup" },
-    );
+    const setup = await operate(fixture, owner, "production.set_up", {});
     expect(setup.status, JSON.stringify(setup.body)).toBe(200);
     const cookieItemId = await cookie();
     const ids: string[] = [];
@@ -368,31 +362,62 @@ it(
       results.agent = { cards, called, uncalled };
       results.press = { redone: redone.body, again: second_undo.body };
 
-      // 9. The operator accepts the plan that the page shows. The requests
-      //    in the shop have the planned quantities, and the plan is empty.
+      // 9. The administrator asks the agent to accept the plan. No step
+      //    takes an acceptance back, so the agent gets a card that names
+      //    each request with its quantity before and after. Until she
+      //    allows it, each request waits. Another person cannot answer her
+      //    card. After her allow, the requests in the shop have the planned
+      //    quantities, and the plan is empty.
       const waiting = await requests();
       const planned = page.lines();
-      const accepted = await send(
-        `${base}/inventory/production-plan/${LOCATION}/accept`,
-        operator.session,
-        "POST",
-        {
-          kind: "accept_plan",
+      await model.turn(fixture, admin, chat, "Accept the plan.", [
+        model.find("production_plan_accept"),
+        model.call("production_plan_accept", {
+          locationId: LOCATION,
           lines: waiting.map((request) => ({
             requestId: request.id,
-            requestRevision: request.revision,
+            requestRevision: null,
             quantity: planned[request.id] ?? String(request.amount),
           })),
-        },
-        `production_plan:${crypto.randomUUID()}`,
+        }),
+        model.reply("I asked for the acceptance."),
+      ]);
+      expect(model.lastValue<Answer>().kind).toBe("operation_staged");
+      const [acceptCard, ...otherCards] = await waitingOperations(
+        fixture,
+        admin,
+      );
+      expect(otherCards).toEqual([]);
+      if (acceptCard === undefined) throw new Error("No card for the accept");
+      expect(acceptCard).toMatchObject({
+        operation: "production_plan.accept",
+        level: 2,
+        facts: [
+          { label: { en: "Accepted quantity" }, written: true },
+          { label: { en: "Accepted quantity" }, written: true },
+          { label: { en: "Accepted quantity" }, written: true },
+        ],
+      });
+      expect((await requests()).map(({ status }) => status)).toEqual([
+        "requested",
+        "requested",
+        "requested",
+      ]);
+      expect(
+        (await decideOperation(fixture, operator, acceptCard, "allow")).status,
+      ).toBe(404);
+      model.add(model.tell("The plan is accepted."));
+      const accepted = await decideOperation(
+        fixture,
+        admin,
+        acceptCard,
+        "allow",
       );
       expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
-      const outcome = parseInventoryProductionPlanResult(accepted.body);
-      expect(outcome.lines.map((line) => line.outcome)).toEqual([
-        "accepted",
-        "accepted",
-        "accepted",
-      ]);
+      await model.settled(admin, chat);
+      expect(accepted.body).toMatchObject({
+        outcome: { accepted: 3, refused: 0, notReached: 0 },
+      });
       const after = await requests();
       expect(
         Object.fromEntries(after.map(({ id, amount }) => [id, amount])),
@@ -414,7 +439,7 @@ it(
         error: "plan_request_not_waiting",
         detail: { index: 0, status: "accepted" },
       });
-      results.accepted = { lines: outcome.lines, requests: after };
+      results.accepted = { answer: accepted.body, requests: after };
     } finally {
       await page.close();
     }
@@ -426,6 +451,7 @@ it(
     };
     expect(lines).toMatchObject({
       agent: [
+        { operation: "production_plan.accept", status: "done", n: 1 },
         { operation: "production_plan.edit", status: "done", n: 1 },
         { operation: "production_plan.edit_undo", status: "done", n: 1 },
       ],
@@ -440,7 +466,11 @@ it(
         "the commerce engine of the test (the production requests)",
         "regional D1 (activity)",
       ],
-      operations: ["production_plan.edit", "production_plan.edit_undo"],
+      operations: [
+        "production_plan.edit",
+        "production_plan.edit_undo",
+        "production_plan.accept",
+      ],
       results,
       lines,
     });

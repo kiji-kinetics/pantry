@@ -11,13 +11,12 @@ import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
-  activatePurchasing,
   entityTypePageQuery,
   readCommerceGraph,
-  reconcilePurchasing,
   type CommerceGraphFetch,
   type CommerceMutationTransport,
 } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { activatePurchasing, reconcilePurchasing } from "../requests";
 import type {
   CommerceCollectionRow,
   CommercePublishedCollectionModel,
@@ -614,7 +613,7 @@ async function activatePurchasingFromPanel(
   if (props.mutate === undefined) return;
   setIntent({ kind: "saving", action: "activate" });
   try {
-    await activatePurchasing(props.organisationId, props.mutate);
+    await activatePurchasing(props.organisationId);
     setIntent({ kind: "idle" });
     toast.success(entityPlaneText().purchasing.ready);
     props.refresh(incrementRevision);
@@ -630,7 +629,7 @@ async function reconcilePurchasingFromPanel(
   if (props.mutate === undefined) return;
   setIntent({ kind: "saving", action: "reconcile" });
   try {
-    await reconcilePurchasing(props.organisationId, props.mutate);
+    await reconcilePurchasing(props.organisationId);
     setIntent({ kind: "idle" });
     toast.success(entityPlaneText().purchasing.stockChecked);
     props.refresh(incrementRevision);

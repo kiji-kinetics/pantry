@@ -36,11 +36,7 @@ import type {
 } from "../../workflow-canvas";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
-import type {
-  CostsGoogleSheetPullTool,
-  CostsGoogleSheetPushTool,
-  MarketIndicatorsSearchTool,
-} from "../../costs-tools";
+import type { MarketIndicatorsSearchTool } from "../../costs-tools";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
@@ -400,8 +396,6 @@ export type KitchenToolServices = {
   /** Runs the view commands of Costs & margins and of the Pastry Bench. */
   readonly executePageViewCommand?: PageViewExecute;
   readonly searchMarketIndicators?: MarketIndicatorsSearchTool;
-  readonly pushCostsGoogleSheet: CostsGoogleSheetPushTool;
-  readonly pullCostsGoogleSheet: CostsGoogleSheetPullTool;
   readonly readSuppliers: SupplierReadTool;
   readonly readRecipeWorkflow: RecipeWorkflowReadTool;
   readonly proposeRecipeWorkflow: RecipeWorkflowProposeTool;
