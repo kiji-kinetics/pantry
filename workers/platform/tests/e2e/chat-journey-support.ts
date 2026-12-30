@@ -478,24 +478,6 @@ export function finished(
     .toBe("ready");
 }
 
-/** The agent's mutation receipts on one route, counted by operation. */
-export async function agentReceipts(
-  fixture: MemoryFixture,
-  route: string,
-): Promise<unknown> {
-  const scope = await requireOrganisationExecutionScope(
-    env,
-    fixture.organisationId,
-  );
-  const rows = await scope.database
-    .prepare(
-      "SELECT operation, COUNT(*) AS n FROM control_mutation_receipt WHERE organisation_scope = ? AND route = ? AND substr(idempotency_key, 1, 6) = 'agent_' GROUP BY operation ORDER BY operation",
-    )
-    .bind(fixture.organisationId, route)
-    .all();
-  return rows.results;
-}
-
 /** A configuration draft card of a chat, as the chat read lists it. */
 export type DraftView = Readonly<{
   draftId: string;
