@@ -4,7 +4,9 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { assertNever } from "@kiji-kinetics/std";
 import type { BakeDeciderRole } from "./records";
+import type { StoredBakeRun } from "./run-lifecycle";
 
 /**
  * The summary row of each bake run (Plan 24 S4). This module is the one
@@ -13,24 +15,38 @@ import type { BakeDeciderRole } from "./records";
  * changes, so a run that waits for a receipt writes nothing here.
  */
 
+type BakeRunCheck = Readonly<{
+  by: string;
+  role: BakeDeciderRole;
+  at: number;
+  goodPieces: number;
+  receiptId: string;
+}>;
+
+type StartedFacts = Readonly<{ actorId: string; startedAt: number }>;
+
 export type BakeRunSummary = Readonly<{
   runId: string;
   proposalId: string;
-  actorId: string | null;
   mode: BakeAuthorityMode;
-  state: BakeRunState;
-  problem: Readonly<{ code: string; message: string }> | null;
-  holdCode: string | null;
-  startedAt: number | null;
-  endedAt: number | null;
-  check: Readonly<{
-    by: string;
-    role: BakeDeciderRole;
-    at: number;
-    goodPieces: number;
-    receiptId: string;
-  }> | null;
-}>;
+}> &
+  (
+    | Readonly<{
+        state: "not_started";
+        problem: Readonly<{ code: string; message: string }>;
+      }>
+    | (StartedFacts & Readonly<{ state: "running" | "paused" }>)
+    | (StartedFacts & Readonly<{ state: "held"; holdCode: string }>)
+    | (StartedFacts & Readonly<{ state: "completed"; endedAt: number }>)
+    | (StartedFacts &
+        Readonly<{
+          state: "stopped";
+          holdCode: string | null;
+          endedAt: number;
+        }>)
+    | (StartedFacts &
+        Readonly<{ state: "checked"; endedAt: number; check: BakeRunCheck }>)
+  );
 
 type RunRow = Readonly<{
   run_id: string;
@@ -55,34 +71,81 @@ const COLUMNS = `run_id, proposal_id, actor_id, mode, state, problem_code,
   checked_at, good_pieces, stock_receipt_id`;
 
 function fromRow(row: RunRow): BakeRunSummary {
-  return {
+  const base = {
     runId: row.run_id,
     proposalId: row.proposal_id,
-    actorId: row.actor_id,
     mode: row.mode,
-    state: row.state,
-    problem:
-      row.problem_code === null
-        ? null
-        : { code: row.problem_code, message: row.problem_text ?? "" },
-    holdCode: row.hold_code,
-    startedAt: row.started_at,
-    endedAt: row.ended_at,
-    check:
-      row.checked_at === null ||
-      row.checked_by === null ||
-      row.checked_role === null ||
-      row.good_pieces === null ||
-      row.stock_receipt_id === null
-        ? null
-        : {
-            by: row.checked_by,
-            role: row.checked_role,
-            at: row.checked_at,
-            goodPieces: row.good_pieces,
-            receiptId: row.stock_receipt_id,
-          },
   };
+  const { state } = row;
+  switch (state) {
+    case "not_started":
+      return {
+        ...base,
+        state,
+        problem: {
+          code: present(row, "problem_code"),
+          message: row.problem_text ?? "",
+        },
+      };
+    case "running":
+    case "paused":
+      return { ...base, ...startedOf(row), state };
+    case "held":
+      return {
+        ...base,
+        ...startedOf(row),
+        state,
+        holdCode: present(row, "hold_code"),
+      };
+    case "completed":
+      return {
+        ...base,
+        ...startedOf(row),
+        state,
+        endedAt: present(row, "ended_at"),
+      };
+    case "stopped":
+      return {
+        ...base,
+        ...startedOf(row),
+        state,
+        holdCode: row.hold_code,
+        endedAt: present(row, "ended_at"),
+      };
+    case "checked":
+      return {
+        ...base,
+        ...startedOf(row),
+        state,
+        endedAt: present(row, "ended_at"),
+        check: {
+          by: present(row, "checked_by"),
+          role: present(row, "checked_role"),
+          at: present(row, "checked_at"),
+          goodPieces: present(row, "good_pieces"),
+          receiptId: present(row, "stock_receipt_id"),
+        },
+      };
+    default:
+      return assertNever(state, "Bake run state");
+  }
+}
+
+function startedOf(row: RunRow): StartedFacts {
+  return {
+    actorId: present(row, "actor_id"),
+    startedAt: present(row, "started_at"),
+  };
+}
+
+function present<Column extends keyof RunRow>(
+  row: RunRow,
+  column: Column,
+): NonNullable<RunRow[Column]> {
+  const value = row[column];
+  if (value === null || value === undefined)
+    throw new Error(`The bake run row is invalid: ${row.state}, ${column}`);
+  return value;
 }
 
 /** One run for each proposal: the run's id is the proposal's id. */
@@ -195,14 +258,10 @@ export async function writeBakeRunStarted(
 export async function writeBakeRunState(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
-  input: Readonly<{
-    runId: string;
-    state: Exclude<BakeRunState, "not_started" | "checked">;
-    holdCode: string | null;
-    endedAt: number | null;
-    now: number;
-  }>,
+  run: StoredBakeRun,
+  now: number,
 ): Promise<void> {
+  const holdCode = run.hold?.code ?? null;
   await db
     .prepare(
       `UPDATE bake_run SET state = ?, hold_code = ?, ended_at = ?, updated_at = ?
@@ -211,14 +270,14 @@ export async function writeBakeRunState(
           AND (state != ? OR hold_code IS NOT ?)`,
     )
     .bind(
-      input.state,
-      input.holdCode,
-      input.endedAt,
-      input.now,
+      run.state,
+      holdCode,
+      run.endedAt,
+      now,
       organisationId,
-      input.runId,
-      input.state,
-      input.holdCode,
+      run.runId,
+      run.state,
+      holdCode,
     )
     .run();
 }

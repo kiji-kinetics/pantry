@@ -13,7 +13,7 @@ import {
   writeBakeRunNotStarted,
   type BakeRunSummary,
 } from "./run-records";
-import type { BakeRunDevice } from "./run-store";
+import type { BakeRunDevice } from "./run-lifecycle";
 
 /**
  * The start of an approved proposal's bake run (Plan 24 S4, D1: one approval

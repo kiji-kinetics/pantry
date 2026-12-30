@@ -23,7 +23,12 @@ import {
   type BakeStockLevel,
 } from "./records";
 import { toBakePieces } from "./rules";
-import { bakeRunIdOf, listBakeRuns, readBakeRun } from "./run-records";
+import {
+  bakeRunIdOf,
+  listBakeRuns,
+  readBakeRun,
+  type BakeRunSummary,
+} from "./run-records";
 import { bakeRunKitchenPorts, bakeRunStub, recipeTimesOf } from "./run-ports";
 import { BAKE_CAPABILITY } from "./run-start";
 
@@ -77,16 +82,16 @@ export async function readBakeRunOf(
     bakeRunIdOf(proposalId),
   );
   if (summary === null) return null;
+  const { problem, check, startedAt, endedAt } = factsOf(summary);
   const live =
-    summary.actorId === null
+    summary.state === "not_started"
       ? null
       : await bakeRunStub(env, scope, summary.runId)?.read();
-  const check = summary.check;
   const base = {
     runId: summary.runId,
     proposalId,
     productName: proposal.productName,
-    problem: summary.problem,
+    problem,
     check,
   };
   if (live === null || live === undefined)
@@ -99,8 +104,8 @@ export async function readBakeRunOf(
         proposal.decision === null ? null : approvalOf(proposal.decision),
       devices: [],
       oven: null,
-      startedAt: summary.startedAt,
-      endedAt: summary.endedAt,
+      startedAt,
+      endedAt,
       dispatches: [],
       unloadRisk: null,
       settlements: [],
@@ -111,6 +116,22 @@ export async function readBakeRunOf(
     ...live,
     ...base,
     state: summary.state === "checked" ? "checked" : live.state,
+  };
+}
+
+function factsOf(run: BakeRunSummary) {
+  return {
+    problem: run.state === "not_started" ? run.problem : null,
+    holdCode:
+      run.state === "held" || run.state === "stopped" ? run.holdCode : null,
+    startedAt: run.state === "not_started" ? null : run.startedAt,
+    endedAt:
+      run.state === "completed" ||
+      run.state === "stopped" ||
+      run.state === "checked"
+        ? run.endedAt
+        : null,
+    check: run.state === "checked" ? run.check : null,
   };
 }
 
@@ -235,17 +256,17 @@ export async function readBakeBoard(
     }),
     handRecords: handRecords.map(handRecordView),
     proposals: proposals.map((proposal) => ({ ...proposal })),
-    runs: runs.map((run) => ({
-      runId: run.runId,
-      proposalId: run.proposalId,
-      mode: run.mode,
-      state: run.state,
-      problem: run.problem,
-      holdCode: run.holdCode,
-      startedAt: run.startedAt,
-      endedAt: run.endedAt,
-      goodPieces: run.check?.goodPieces ?? null,
-    })),
+    runs: runs.map((run) => {
+      const { check, ...facts } = factsOf(run);
+      return {
+        runId: run.runId,
+        proposalId: run.proposalId,
+        mode: run.mode,
+        state: run.state,
+        ...facts,
+        goodPieces: check?.goodPieces ?? null,
+      };
+    }),
     products: [...products],
     workflows: workflows.map((workflow) => ({
       workflowId: workflow.workflowId,
