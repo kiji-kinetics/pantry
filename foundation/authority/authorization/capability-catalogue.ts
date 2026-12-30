@@ -27,6 +27,7 @@ export const CAPABILITY_KEYS = {
     "commerce.product_description_draft.edit",
   marketingEmailDraftEdit: "marketing.email_draft.edit",
   channelAgentControl: "inbox.channel_agent.control",
+  inboxConversationHandle: "inbox.conversation.handle",
   commerceMenuDraftRead: "commerce.menu_draft.read",
   commerceMenuDraftEdit: "commerce.menu_draft.edit",
   commerceProductionPlanEdit: "commerce.production_plan.edit",
@@ -916,6 +917,19 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Stop and repair a mailbox or WhatsApp agent"),
     description: capabilityText(
       "Turn off the agent of a connected mailbox or WhatsApp number, let a paused mailbox agent work again, look for new mail now, and start a mailbox again after its connection broke, as a person does in the Inbox and on the Integrations page. A person confirms each step on a card. It turns no agent on, changes no limit and removes no connection. Only for a person who may do this on the page.",
+    ),
+    category: "customer_data",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.inboxConversationHandle]: {
+    label: capabilityText(
+      "Pause mail rules and hand over WhatsApp conversations",
+    ),
+    description: capabilityText(
+      "Pause and resume the rules that sort the mail of a mailbox, correct the result of a rule for one message, and take over, return to the agent or close a WhatsApp conversation, as a person does in the Inbox. A person confirms each step on a card. It writes no rule, sends no message and reads no mail. Only for a person who may do this on the page.",
     ),
     category: "customer_data",
     risk: "external_effect",

@@ -139,13 +139,32 @@ async function inboxWhatsAppJourney(): Promise<void> {
   });
 
   // The person takes over. The composer's reply goes once, under their name.
-  const taken = await control(
-    fixture.owner,
-    "POST",
-    `whatsapp-cases/${fixture.caseId}/take-over`,
-    {},
-  );
+  const taken = await caseStep(fixture, "take_over");
   expect(taken.status, await taken.clone().text()).toBe(200);
+  expect(await taken.json()).toMatchObject({
+    outcome: { caseId: fixture.caseId, changed: true },
+  });
+  // A second press finds the person at work and writes nothing.
+  expect(await json(await caseStep(fixture, "take_over"))).toMatchObject({
+    outcome: { changed: false },
+  });
+  // The person gives the conversation back to the agent and takes it again.
+  // Each step is an operation of the Inbox (FND-12).
+  expect(await json(await caseStep(fixture, "return_to_agent"))).toMatchObject({
+    outcome: { changed: true },
+  });
+  expect(conversationOf(await readList(fixture.owner))).toMatchObject({
+    ownership: "agent_active",
+  });
+  // The agent answers the customer again, as the setting of the number says.
+  await expect.poll(() => sends.length, { timeout: 30_000 }).toBe(2);
+  expect(sends[1]).toContain(CUSTOMER_ID);
+  expect(await json(await caseStep(fixture, "return_to_agent"))).toMatchObject({
+    outcome: { changed: false },
+  });
+  expect(await json(await caseStep(fixture, "take_over"))).toMatchObject({
+    outcome: { changed: true },
+  });
   expect(conversationOf(await readList(fixture.owner))).toMatchObject({
     ownership: "human_owned",
     state: "person_replied",
@@ -157,8 +176,8 @@ async function inboxWhatsAppJourney(): Promise<void> {
     { body: PERSON_REPLY, confirmed: true },
   );
   expect(person.status, await person.clone().text()).toBe(200);
-  expect(sends).toHaveLength(2);
-  expect(sends[1]).toContain(PERSON_REPLY);
+  expect(sends).toHaveLength(3);
+  expect(sends[2]).toContain(PERSON_REPLY);
 
   // The agent setting changes only its own fields, and a bad value is refused.
   const invalid = await control(
@@ -204,7 +223,7 @@ async function inboxWhatsAppJourney(): Promise<void> {
     { body: "Too late.", confirmed: true },
   );
   expect(JSON.stringify(await late.json())).not.toContain('"kind":"sent"');
-  expect(sends).toHaveLength(2);
+  expect(sends).toHaveLength(3);
 
   // A closed window lists without text. Pantry holds none for it.
   const closed = await readList(fixture.owner);
@@ -213,6 +232,29 @@ async function inboxWhatsAppJourney(): Promise<void> {
     state: "closed",
   });
   expect(JSON.stringify(closed)).not.toContain(CUSTOMER_TEXT);
+
+  // The owner closes the conversation (the operation `whatsapp_case.close`).
+  // A second press changes nothing, and a closed conversation takes no other
+  // step. A conversation that does not exist answers as one.
+  expect(await json(await caseStep(fixture, "close"))).toMatchObject({
+    outcome: { caseId: fixture.caseId, changed: true },
+  });
+  expect(await json(await caseStep(fixture, "close"))).toMatchObject({
+    outcome: { changed: false },
+  });
+  const afterClose = await caseStep(fixture, "take_over");
+  expect(afterClose.status).toBe(409);
+  expect(await afterClose.json()).toMatchObject({
+    error: "whatsapp_case_closed",
+  });
+  const unknown = await control(
+    fixture.owner,
+    "POST",
+    "operations/whatsapp_case.close",
+    { input: { caseId: "case_that_does_not_exist" } },
+  );
+  expect(unknown.status).toBe(404);
+  expect(sends).toHaveLength(3);
 
   // The owner turns the agent of the number off (the operation
   // `whatsapp_account.turn_off`, FND-12). People then answer alone, and a
@@ -640,6 +682,16 @@ async function allow(
     String(allowed.capabilityId),
   );
   await createGrant(ORGANISATION_ID, session, record(allowed.grant));
+}
+
+/** One step of a conversation, as the Inbox sends it: an operation. */
+function caseStep(
+  fixture: Fixture,
+  step: "take_over" | "return_to_agent" | "close",
+): Promise<Response> {
+  return control(fixture.owner, "POST", `operations/whatsapp_case.${step}`, {
+    input: { caseId: fixture.caseId },
+  });
 }
 
 function conversationOf(

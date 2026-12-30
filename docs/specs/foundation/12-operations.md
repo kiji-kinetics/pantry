@@ -264,6 +264,12 @@ stock, purchases to order, device faults and failed connections.
 | `ledger_office_rule.adopt`            | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: Settings (BKS-01)                           |
 | `cafe_menu.publish`                   | `commerce.menu_draft.edit`                | Operator; an admin decides |     3 | Final                                 | `key`   | Menu Designer: Publish items (CAFE-01)             |
 | `menu_item_price.change`              | `commerce.product_price.change`           | Operator; an admin decides |     3 | Final                                 | `value` | The agent, Bakes: the price step (CAFE-01, KIT-05) |
+| `mail_rules.pause`                    | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Review Inbox rules (INB-01)                 |
+| `mail_rules.resume`                   | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Review Inbox rules (INB-01)                 |
+| `mail_classification.correct`         | `inbox.conversation.handle`               | Admin                      |     2 | Itself, with the result before        | `value` | Inbox: a rule's result (INB-01)                    |
+| `whatsapp_case.take_over`             | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Take over (INB-01)                          |
+| `whatsapp_case.return_to_agent`       | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Return to agent (INB-01)                    |
+| `whatsapp_case.close`                 | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Close Case (INB-01)                         |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -274,6 +280,13 @@ no step turns an agent on again, a resume and a check let the agent answer a cus
 earlier, and one admin can answer for each. No operation gives an agent more to read or
 to send: a mailbox is turned on, bound to an agent and removed by a person on its page
 (INB-01).
+
+The rules of a mailbox and the WhatsApp conversations are level 2 too. A pause loses the
+sorting of the mail that comes meanwhile, and a resume lets the classifier read new mail
+again. A take over withdraws a reply draft that waits, after a return the agent can
+answer a customer, and a close deletes the text of the conversation. A correction of a
+result names a person as its source from then on. No operation of them sends a message,
+publishes a rule or reads mail for the agent (INB-01).
 
 The step of an order has no undo: the buyer sees it on the pickup board, and the engine
 takes no step back. So it is level 2, and not level 1 as Plan 200 first said. A press on

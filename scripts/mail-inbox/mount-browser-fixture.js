@@ -153,14 +153,15 @@ async function mountMailInbox(page) {
           return entry.caseId === caseId ? { ...entry, ...change } : entry;
         });
       };
-      const cases = url.pathname.match(
-        /\/whatsapp-cases\/([^/]+)(?:\/([a-z-]+))?$/,
+      // Who answers a conversation is an operation (FND-12). The fixture
+      // keeps the action names of the journey.
+      const step = url.pathname.match(
+        /\/operations\/whatsapp_case\.(take_over|return_to_agent|close)$/,
       );
-      if (cases !== null) {
-        const [, caseId, action] = cases;
+      if (step !== null) {
+        const caseId = JSON.parse(init.body).input.caseId;
         const current = state.cases[caseId];
-        if (action === undefined)
-          return Response.json({ ok: true, case: current });
+        const action = step[1].replaceAll("_", "-");
         state.actions.push(`${action}:${caseId}`);
         if (action === "take-over") {
           current.ownership = { kind: "human_owned" };
@@ -174,6 +175,17 @@ async function mountMailInbox(page) {
           current.ownership = { kind: "agent_active" };
           update(caseId, { ownership: "agent_active", state: "agent_handled" });
         }
+        return Response.json({ ok: true, outcome: { caseId, changed: true } });
+      }
+      const cases = url.pathname.match(
+        /\/whatsapp-cases\/([^/]+)(?:\/([a-z-]+))?$/,
+      );
+      if (cases !== null) {
+        const [, caseId, action] = cases;
+        const current = state.cases[caseId];
+        if (action === undefined)
+          return Response.json({ ok: true, case: current });
+        state.actions.push(`${action}:${caseId}`);
         if (action === "human-reply") {
           const body = JSON.parse(init.body);
           current.messages.push({
@@ -288,6 +300,39 @@ async function mountMailInbox(page) {
           evidence: "current",
         });
       }
+      // A pause, a resume and a correction of the rules are operations
+      // (FND-12). The fixture keeps the command list of the journey.
+      const ruleStep = url.pathname.match(
+        /\/operations\/(?:mail_rules\.(pause|resume)|mail_classification\.(correct))$/,
+      );
+      if (ruleStep !== null) {
+        const { accountId, ...values } = JSON.parse(init.body).input;
+        const command = { kind: ruleStep[1] ?? ruleStep[2], ...values };
+        window.mailOrganizationCommands = [
+          ...(window.mailOrganizationCommands ?? []),
+          command,
+        ];
+        if (command.kind === "correct") {
+          for (const result of organization.classifications)
+            if (
+              result.ruleId === command.ruleId &&
+              result.messageId === command.messageId
+            ) {
+              result.outcome = command.outcome;
+              result.source = "operator";
+            }
+        } else
+          organization.rules = {
+            kind: command.kind === "pause" ? "paused" : "published",
+            revision: organization.rules.revision + 1,
+            rules: organization.rules.rules,
+            activatedAt: organization.rules.activatedAt,
+          };
+        return Response.json({
+          ok: true,
+          outcome: { accountId, changed: true },
+        });
+      }
       if (url.pathname.endsWith("/organization")) {
         if (init.method === "GET") {
           if (url.pathname.includes("/mailbox-b/"))
@@ -350,22 +395,6 @@ async function mountMailInbox(page) {
               ];
             },
           );
-        if (command.kind === "pause")
-          organization.rules = {
-            kind: "paused",
-            revision: organization.rules.revision + 1,
-            rules: organization.rules.rules,
-            activatedAt: organization.rules.activatedAt,
-          };
-        if (command.kind === "correct")
-          for (const result of organization.classifications)
-            if (
-              result.ruleId === command.ruleId &&
-              result.messageId === command.messageId
-            ) {
-              result.outcome = command.outcome;
-              result.source = "operator";
-            }
         return Response.json({ kind: "accepted" });
       }
       const extraReply = url.pathname.includes("/email-replies/")

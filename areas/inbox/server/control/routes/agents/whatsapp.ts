@@ -79,8 +79,11 @@ export type WhatsAppAccountAction =
 
 export type WhatsAppReplyAction = "approve" | "reject" | "edit" | "resolve";
 
-export type WhatsAppCaseAction =
-  "take-over" | "return-to-agent" | "human-reply" | "close";
+/**
+ * The one step of a Case that keeps a route: the reply of a person. Take
+ * over, return and close are operations (`operations/whatsapp-cases.ts`).
+ */
+export type WhatsAppCaseAction = "human-reply";
 
 export function isWhatsAppAccountAction(
   raw: string | undefined,
@@ -108,10 +111,7 @@ export function isWhatsAppCaseAction(
   raw: string | undefined,
 ): raw is WhatsAppCaseAction {
   return (
-    raw === "take-over" ||
-    raw === "return-to-agent" ||
-    raw === "human-reply" ||
-    raw === "close"
+    raw === "human-reply"
   );
 }
 
@@ -1032,86 +1032,47 @@ export async function handleWhatsAppCase(
   });
   if (identity === null) return controlError("app_user_missing", 401);
   const operator = authorized.authenticated.session.userId;
-  let responseBody: JsonRecord;
-
-  if (action === "take-over") {
-    if (Object.keys(body.value).length > 0) {
-      return controlError("whatsapp_request_invalid", 422);
-    }
-    const taken = await connector.value.stub.takeOverWhatsAppCase({
-      origin: { kind: "operator" },
-      identity: connector.value.identity,
-      caseId: caseIdRaw,
-      operatorUserId: operator,
-      now,
-    });
-    if (!taken.ok) return controlError(taken.error.code, 502);
-    responseBody = { ok: true, result: taken.value };
-  } else if (action === "return-to-agent") {
-    if (Object.keys(body.value).length > 0) {
-      return controlError("whatsapp_request_invalid", 422);
-    }
-    const returned = await connector.value.stub.returnWhatsAppCaseToAgent({
-      identity: connector.value.identity,
-      caseId: caseIdRaw,
-      now,
-    });
-    if (!returned.ok) return controlError(returned.error.code, 502);
-    responseBody = { ok: true, result: returned.value };
-  } else if (action === "close") {
-    if (Object.keys(body.value).length > 0) {
-      return controlError("whatsapp_request_invalid", 422);
-    }
-    const closed = await connector.value.stub.closeWhatsAppCase({
-      identity: connector.value.identity,
-      caseId: caseIdRaw,
-      now,
-    });
-    if (!closed.ok) return controlError(closed.error.code, 502);
-    responseBody = { ok: true, result: closed.value };
-  } else {
-    if (
-      !hasExactKeys(body.value, ["body", "confirmed"]) ||
-      typeof body.value.body !== "string" ||
-      body.value.confirmed !== true
-    ) {
-      return controlError("whatsapp_request_invalid", 422);
-    }
-    if (
-      conversationWindow.ownership.kind !== "human_owned" ||
-      conversationWindow.ownership.ownerId !== operator
-    ) {
-      return controlError("whatsapp_case_not_owned", 409);
-    }
-    const composed = await connector.value.stub.composeWhatsAppHumanReply({
-      origin: { kind: "operator" },
-      identity: connector.value.identity,
-      caseId: caseIdRaw,
-      proposalId: `proposal_human_${crypto.randomUUID()}`,
-      body: body.value.body,
-      maxReplyChars: WHATSAPP_MAX_REPLY_CHARS,
-      expiresAt: Math.min(
-        now + WHATSAPP_HUMAN_REPLY_TTL_MS,
-        conversationWindow.serviceWindowExpiresAt,
-      ),
-      now,
-    });
-    if (!composed.ok) return controlError(composed.error.code, 502);
-    // The operator is the author and the sender, so this needs no second-person
-    // approval — but it does need to actually go out. Composing alone would
-    // leave a draft the operator was told had been sent.
-    const sent = await connector.value.stub.dispatchWhatsAppReply({
-      origin: { kind: "operator" },
-      identity: connector.value.identity,
-      proposalId: composed.value.proposalId,
-      approvedVersion: composed.value.version,
-      approvedBodyDigest: composed.value.bodyDigest,
-      approvedBy: operator,
-      now,
-    });
-    if (!sent.ok) return controlError(sent.error.code, 502);
-    responseBody = { ok: true, result: sent.value };
+  if (
+    !hasExactKeys(body.value, ["body", "confirmed"]) ||
+    typeof body.value.body !== "string" ||
+    body.value.confirmed !== true
+  ) {
+    return controlError("whatsapp_request_invalid", 422);
   }
+  if (
+    conversationWindow.ownership.kind !== "human_owned" ||
+    conversationWindow.ownership.ownerId !== operator
+  ) {
+    return controlError("whatsapp_case_not_owned", 409);
+  }
+  const composed = await connector.value.stub.composeWhatsAppHumanReply({
+    origin: { kind: "operator" },
+    identity: connector.value.identity,
+    caseId: caseIdRaw,
+    proposalId: `proposal_human_${crypto.randomUUID()}`,
+    body: body.value.body,
+    maxReplyChars: WHATSAPP_MAX_REPLY_CHARS,
+    expiresAt: Math.min(
+      now + WHATSAPP_HUMAN_REPLY_TTL_MS,
+      conversationWindow.serviceWindowExpiresAt,
+    ),
+    now,
+  });
+  if (!composed.ok) return controlError(composed.error.code, 502);
+  // The operator is the author and the sender, so this needs no second-person
+  // approval — but it does need to actually go out. Composing alone would
+  // leave a draft the operator was told had been sent.
+  const sent = await connector.value.stub.dispatchWhatsAppReply({
+    origin: { kind: "operator" },
+    identity: connector.value.identity,
+    proposalId: composed.value.proposalId,
+    approvedVersion: composed.value.version,
+    approvedBodyDigest: composed.value.bodyDigest,
+    approvedBy: operator,
+    now,
+  });
+  if (!sent.ok) return controlError(sent.error.code, 502);
+  const responseBody: JsonRecord = { ok: true, result: sent.value };
   const recordedMutationReceipt = await recordCommerceMutationReceipt({
 
     authorized,

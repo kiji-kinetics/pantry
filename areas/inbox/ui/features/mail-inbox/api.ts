@@ -27,7 +27,10 @@ import {
   controlSignal,
   controlWrite,
 } from "@kiji-kinetics/control/portal/control-client";
-import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
+import {
+  operationRefusalWords,
+  requestOperation,
+} from "@kiji-kinetics/control/portal/operation-client";
 import { parseEmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
 import type { EmailReplyQueueItem } from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import {
@@ -428,6 +431,31 @@ export async function mailOrganizationRequest(
   signal: AbortSignal,
 ): Promise<unknown> {
   if (command.kind !== "read") requireSession();
+  // A pause, a resume and a correction are operations (FND-12). The panel
+  // reads the rules again after each one.
+  if (
+    command.kind === "pause" ||
+    command.kind === "resume" ||
+    command.kind === "correct"
+  ) {
+    const { kind, ...values } = command;
+    try {
+      return await requestOperation(
+        organisationId,
+        kind === "correct"
+          ? "mail_classification.correct"
+          : `mail_rules.${kind}`,
+        { accountId, ...values },
+        crypto.randomUUID(),
+        signal,
+      );
+    } catch (error) {
+      const words = operationRefusalWords(error);
+      throw new Error(
+        words === null ? apiText().organizationFailed : words[portalLanguage()],
+      );
+    }
+  }
   const query = new URLSearchParams();
   if (command.kind === "read")
     for (const id of command.messageIds) query.append("messageId", id);

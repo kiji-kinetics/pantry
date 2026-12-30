@@ -45,6 +45,10 @@ const REQUESTABLE = {
     when: "When the work turns off the agent of a mailbox or a WhatsApp number, resumes a paused mailbox agent, looks for new mail now, or starts a mailbox again after a broken connection",
     note: "; a person still confirms each step",
   },
+  [CAPABILITY_KEYS.inboxConversationHandle]: {
+    when: "When the work pauses or resumes the rules of a mailbox, corrects the result of a rule for a message, or takes over, returns or closes a WhatsApp conversation",
+    note: "; a person still confirms each step",
+  },
   [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     when: "When the work moves an order through the shop's order queue",
