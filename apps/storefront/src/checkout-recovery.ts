@@ -1,4 +1,3 @@
-import qrcode from "qrcode-generator";
 import {
   isDiscountCode,
   parseCommerceBuyerSessionV4,
@@ -15,6 +14,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { qrCode } from "@kiji-kinetics/std/qr-code";
 import {
   checkoutStorageKey,
   isCheckoutPreview,
@@ -109,10 +109,11 @@ const ORDER_QR_SVG_CACHE = new Map<string, string>();
 export function orderQrSvg(url: string): string {
   const cached = ORDER_QR_SVG_CACHE.get(url);
   if (cached !== undefined) return cached;
-  const qr = qrcode(0, "L");
-  qr.addData(url);
-  qr.make();
-  const svg = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  const { size, dark } = qrCode(url, "L");
+  const path = dark
+    .map(([column, row]) => `M${column},${row}h1v1h-1z`)
+    .join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}"><rect width="100%" height="100%" fill="white"/><path d="${path}" fill="black"/></svg>`;
   ORDER_QR_SVG_CACHE.set(url, svg);
   return svg;
 }
