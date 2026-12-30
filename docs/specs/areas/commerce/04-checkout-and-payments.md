@@ -615,19 +615,42 @@ assignment. No agent tool starts a collection.
 
 The control routes are under `/v1/control/organisations/:id/commerce`:
 
-| Route                                                                                                            | Role          | Purpose                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`, `POST /checkout-profiles`; `GET /checkout-profiles/:id/revisions/:revision`                               | Viewer, admin | List the profiles and the activations, create a draft, read a revision                                                                                                                            |
-| `PUT /checkout-profiles/:id/draft`, `POST …/publication`, `POST …/retirement`                                    | Admin         | Replace a draft, publish, retire, each with `expectedRevision`                                                                                                                                    |
-| `PUT /storefronts/:storefrontId/checkout-profile-activation`                                                     | Admin         | Activate a published revision                                                                                                                                                                     |
-| `GET /payment-accounts`                                                                                          | Admin         | Read the Square and KOMOJU accounts                                                                                                                                                               |
-| `PUT /payment-accounts/komoju`                                                                                   | Admin         | Connect the shop's KOMOJU account, or replace its keys. The answer is the account with its webhook URL, and no key; a refusal of the engine answers `komoju_account_invalid` (422) with the field |
-| `GET /terminal-operations`                                                                                       | Viewer        | The counters, the Square accounts and locations, and the Sandbox test devices                                                                                                                     |
-| `POST /terminal-operations`                                                                                      | Admin         | Assign a Sandbox test device (development only)                                                                                                                                                   |
-| `POST /terminal-operations/pairings`, `GET …/pairings/:deviceCodeId`, `POST …/pairings/:deviceCodeId/activation` | Admin         | Start, read and complete a Terminal pairing (production only)                                                                                                                                     |
-| `POST /terminal-operations/square-pos-app`                                                                       | Admin         | Assign the Square Point of Sale app (production only)                                                                                                                                             |
-| `POST /terminal-operations/:pantryLocationId/retirement`                                                         | Operator      | Retire the assignment of a counter, after its last LAN collection is resolved                                                                                                                     |
-| `GET /payments`, `GET /failed-payments`, `GET /bank-payouts`                                                     | Operator      | The payment reads                                                                                                                                                                                 |
+| Route                                                                              | Role          | Purpose                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`, `POST /checkout-profiles`; `GET /checkout-profiles/:id/revisions/:revision` | Viewer, admin | List the profiles and the activations, create a draft, read a revision                                                                                                                            |
+| `PUT /checkout-profiles/:id/draft`, `POST …/publication`, `POST …/retirement`      | Admin         | Replace a draft, publish, retire, each with `expectedRevision`                                                                                                                                    |
+| `PUT /storefronts/:storefrontId/checkout-profile-activation`                       | Admin         | Activate a published revision                                                                                                                                                                     |
+| `GET /payment-accounts`                                                            | Admin         | Read the Square and KOMOJU accounts                                                                                                                                                               |
+| `PUT /payment-accounts/komoju`                                                     | Admin         | Connect the shop's KOMOJU account, or replace its keys. The answer is the account with its webhook URL, and no key; a refusal of the engine answers `komoju_account_invalid` (422) with the field |
+| `GET /terminal-operations`                                                         | Viewer        | The counters, the Square accounts and locations, and the Sandbox test devices                                                                                                                     |
+| `POST /terminal-operations/pairings`, `GET …/pairings/:deviceCodeId`               | Admin         | Start and read a Terminal pairing (production only). The answer holds the code that a person types on the Terminal                                                                                |
+| `GET /payments`, `GET /failed-payments`, `GET /bank-payouts`                       | Operator      | The payment reads                                                                                                                                                                                 |
+
+Each other change of a counter terminal is an operation (FND-12), for the page and for
+the agent. The domain functions are in `areas/cafe/server/counter-terminal-changes.ts`
+and `terminal-retirement.ts`, and the definitions in
+`areas/cafe/server/operations/counter-terminals.ts`.
+
+| Operation                            | Who asks | What it does                                                                            |
+| ------------------------------------ | -------- | --------------------------------------------------------------------------------------- |
+| `counter_terminal.sandbox_set`       | Admin    | A test device of the Square sandbox takes the cards of a counter (development only)     |
+| `counter_terminal.square_app_assign` | Admin    | The Square Point of Sale app on a tablet takes the cards of a counter (production only) |
+| `counter_terminal.pair`              | Admin    | The Square Terminal that a person paired takes the cards of a counter. For people only  |
+| `counter_terminal.retire`            | Operator | The counter takes no card, after its last LAN collection is resolved                    |
+
+- Each one is level 2: the person who asked decides. The card names the counter, what
+  takes its cards before and after, and the Square location. The agent needs the
+  capability `commerce.counter_terminal.change`.
+- A counter that has the terminal already keeps its assignment and its revision, and the
+  answer says `changed: false`.
+- `terminals_read` gives the ids that the steps take: the place of a counter, each Square
+  account with its locations, and the test devices of a development Organisation.
+- The pairing has no tool: a person starts it on the page, types the code on the
+  Terminal, and the page then sends `counter_terminal.pair` with the id of the pairing.
+  That answer names the counter and its terminal, and it holds no code.
+- The journey `counter-terminal-agent` proves the steps through the gate with the chat
+  agent; `counter-register-journey`, `reads-cafe` and `square-in-commerce` prove them
+  for the page.
 
 Each profile and terminal mutation has an `Idempotency-Key`, and its receipt is in the
 Organisation's database (`recordCommerceMutationReceipt`). The main Platform files are

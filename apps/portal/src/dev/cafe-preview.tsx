@@ -24,6 +24,7 @@ import {
 } from "./cafe-preview-rooms";
 import {
   terminalPreviewMutation,
+  terminalPreviewOperate,
   terminalPreviewRead,
 } from "./cafe-preview-terminals";
 import { shopPhoto } from "../demo/shop-photo";
@@ -658,6 +659,7 @@ function CafePage(): React.ReactNode {
             organisationId={ORGANISATION}
             canManage
             mutate={terminalPreviewMutation}
+            operate={terminalPreviewOperate}
           />
         ) : null}
       </React.Suspense>

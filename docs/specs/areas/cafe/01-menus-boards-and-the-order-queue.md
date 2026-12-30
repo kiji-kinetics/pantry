@@ -761,8 +761,9 @@ spoken command run the same commands of the counter.
     of the Register has it.
   - The cancel of a paid sale: an owner or admin approves it in the action ledger (COM-05).
   - Ready, handover and the provider refund of the sale page keep their routes.
-  - The terminals of Counters & payments (COM-04): a pairing shows a code on the screen,
-    and the other changes answer with the list of the counters.
+  - The start of a Terminal pairing on Counters & payments (COM-04): its answer holds the
+    code that a person types on the Terminal. The other changes of a counter terminal are
+    operations (`counter_terminal.*`, COM-04).
 - The journey `counter-sale-agent` proves the steps through the gate with the chat agent.
   `counter-register-journey` and `counter-receipt-printer` prove them for the Register.
 

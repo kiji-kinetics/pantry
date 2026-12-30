@@ -8,10 +8,7 @@ type IntegrationList = (
   request: HarnessIntegrationListRequest,
 ) => Promise<IntegrationDiscoveryView>;
 
-export type GoogleProfileToolRead = Omit<
-  GoogleProfilePage,
-  "ok" | "canManage" | "locations"
->;
+export type GoogleProfileToolRead = Omit<GoogleProfilePage, "ok" | "canManage">;
 
 export type IntegrationToolServices = {
   readonly listIntegrations: IntegrationList;

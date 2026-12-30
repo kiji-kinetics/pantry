@@ -223,6 +223,9 @@ stock, purchases to order, device faults and failed connections.
 | `counter_sale.reconcile`              | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `key`   | Register: Check terminal (CAFE-01)                 |
 | `counter_sale.manual_cash_refund`     | `commerce.counter_sale.refund`            | Admin                      |     3 | Final                                 | `value` | A request of the control API                       |
 | `counter_receipt.print`               | `commerce.counter_sale.take`              | Operator                   |     2 | Final                                 | `key`   | Register: Print receipt (CAFE-01)                  |
+| `counter_terminal.sandbox_set`        | `commerce.counter_terminal.change`        | Admin                      |     2 | Final                                 | `value` | Counters & payments: Add a counter (COM-04)        |
+| `counter_terminal.square_app_assign`  | `commerce.counter_terminal.change`        | Admin                      |     2 | Final                                 | `value` | Counters & payments: Add a counter (COM-04)        |
+| `counter_terminal.retire`             | `commerce.counter_terminal.change`        | Operator                   |     2 | Final                                 | `value` | Counters & payments: Stop (COM-04)                 |
 | `menu_board.create`                   | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `key`   | Menu Designer: New menu (CAFE-01)                  |
 | `menu_board.archive`                  | `commerce.menu_draft.edit`                | Admin                      |     2 | Itself, with the other state          | `value` | Menu Designer: All menus (CAFE-01)                 |
 | `menu_board_comment.add`              | `commerce.menu_draft.edit`                | Operator                   |     1 | `menu_board_comment.delete`           | `value` | The board editor (CAFE-01)                         |
@@ -236,6 +239,7 @@ stock, purchases to order, device faults and failed connections.
 | `menu_screen.languages_set`           | `commerce.menu_draft.edit`                | Operator                   |     2 | Itself, with the languages before     | `value` | Screens (CAFE-01)                                  |
 | `menu_screen.remove`                  | `commerce.menu_draft.edit`                | Operator                   |     2 | Final                                 | `value` | Screens (CAFE-01)                                  |
 | `menu_screen.pair`                    | None: `humanOnly`                         | Operator                   |     2 | `menu_screen.remove`                  | `key`   | Screens: Add a screen (CAFE-01)                    |
+| `counter_terminal.pair`               | None: `humanOnly`                         | Admin                      |     2 | Final                                 | `value` | Counters & payments: Pair a Terminal (COM-04)      |
 | `product_photos.arrange`              | `commerce.product.change`                 | Admin                      |     2 | Itself, with the order before         | `value` | The product page: photos (COM-05)                  |
 | `product_description_draft.edit`      | `commerce.product_description_draft.edit` | Operator                   |     1 | `product_description_draft.edit_undo` | `value` | The agent (FND-10)                                 |
 | `product_description_draft.edit_undo` | `commerce.product_description_draft.edit` | Operator                   |     1 | Itself: the change again              | `value` | No caller                                          |
@@ -286,6 +290,8 @@ stock, purchases to order, device faults and failed connections.
 | `agent_test_run.cancel`               | `brain.agent_test.run`                    | Admin                      |     2 | Final                                 | `value` | Tests: Cancel (BRN-01)                             |
 | `related_case.review`                 | `context.related_case.review`             | Admin                      |     2 | Final                                 | `value` | Access and data flow: Related Cases (BRN-01)       |
 | `mail_reply.send`                     | `inbox.mail_reply.send`                   | Admin                      |     2 | Final                                 | `key`   | Inbox: Send a reply (INB-01)                       |
+| `google_profile.location_set`         | `integration.google_profile.change`       | Admin                      |     2 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
+| `google_profile.disconnect`           | `integration.google_profile.change`       | Admin                      |     3 | Final                                 | `value` | Menu Designer: Google Maps (INT-01)                |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -334,9 +340,23 @@ the caller (`counterRequestKey`): the sale and its total for the cash, the sale 
 open and for the refund. So a second run of one step, from any till or from the agent,
 answers with the sale as the first run left it. The outcome holds the sale as the
 Register reads it: ids, states, amounts and times, so the page reads nothing after a
-step. The card payment on a terminal, the answer of the Square Point of Sale app, the
-cancel of a paid sale and the terminals of Counters & payments keep their routes
-(CAFE-01 says why).
+step. The card payment on a terminal, the answer of the Square Point of Sale app and the
+cancel of a paid sale keep their routes (CAFE-01 says why).
+
+What takes the cards of a counter is level 2 (COM-04). A counter keeps its new terminal,
+and the terminal of before does not come back, so no step restores the state of before.
+An admin gives a counter a test device of the Square sandbox or the Square app on a
+tablet, and staff stop the terminal of a counter, as on Counters & payments: one person
+can answer for each. A counter that has the terminal already gets no new revision. A
+Square Terminal is paired by a person only (`counter_terminal.pair`, `humanOnly:
+secret`): the person types a code on the Terminal, and no chat gets it. The start of a
+pairing stays a route, because its answer holds that code and the answer of an operation
+goes into a record.
+
+The location of the Google Business Profile is level 2 (INT-01): the choice stays until
+a new sign-in. The disconnect is level 3: the access of the shop to Google is gone, and
+only a new sign-in of a person at Google gives one again. The sign-in itself is a step
+of a person on the page, and no operation starts it.
 
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
 that an operation made, and the `edit_undo` operation of the draft takes one change back

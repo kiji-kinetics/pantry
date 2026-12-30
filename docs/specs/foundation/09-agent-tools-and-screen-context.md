@@ -301,6 +301,13 @@ approval and the receipt of the person's own action on that page.
   card of a person. `counter_sale_read` and `sale_receipt_read` show the result. No tool
   charges a card terminal. `counter_sale_read` finds a sale by the pickup code that a
   person says, or by its `checkoutId`, and names the tool that cancels the sale now.
+- The operations `counter_terminal.sandbox_set`, `counter_terminal.square_app_assign` and
+  `counter_terminal.retire` change what takes the cards of a counter (COM-04), each on a
+  card of the person who asked. `terminals_read` gives their ids. No tool pairs a Square
+  Terminal: a person types its code.
+- The operations `google_profile.location_set` and `google_profile.disconnect` choose
+  the location of the connected Google Business Profile and end the connection (INT-01).
+  `google_profile_read` lists the locations to choose from. No tool signs in with Google.
 
 ### The screen observation
 

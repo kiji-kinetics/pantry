@@ -8,7 +8,7 @@ import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/serv
 import { commerceClient } from "./commerce-support";
 import { configurationHeaders } from "./commerce-journey-support";
 import { operate } from "./operation-support";
-import { fixtureDatabase } from "./organisation-database";
+import { fixtureDatabase, organisationDatabase } from "./organisation-database";
 import { PlanJourney } from "./production-plan-support";
 
 export const PUBLIC_ORIGIN = "https://localhost";
@@ -508,13 +508,33 @@ export async function pairTerminal(
   const pairing = record(record(started.body).pairing);
   expect(pairing).toMatchObject({ providerLocationId: CAFE, status: "open" });
   square.pair();
-  const activated = await terminalControl(
-    organisationId,
-    session,
-    `/pairings/${String(pairing.deviceCodeId)}/activation`,
-    { pantryLocationId: COUNTER, integrationAccountId: account },
+  // A person at the Terminal typed the code. The page then gives the counter
+  // its Terminal with an operation for people only (FND-12).
+  const activated = await operate(
+    { organisationId },
+    { session },
+    "counter_terminal.pair",
+    {
+      pantryLocationId: COUNTER,
+      integrationAccountId: account,
+      deviceCodeId: String(pairing.deviceCodeId),
+    },
   );
   expect(activated.status, JSON.stringify(activated.body)).toBe(200);
+  expect(activated.body).toMatchObject({
+    outcome: { targetKind: "paired_physical", changed: true },
+  });
+  // The answer names the counter and its terminal, and it holds no code. The
+  // activity line of the step holds none either.
+  expect(JSON.stringify(activated.body)).not.toContain(String(pairing.code));
+  const lines = await organisationDatabase(organisationId)
+    .prepare(
+      "SELECT * FROM activity WHERE organisation_id = ? AND operation = 'counter_terminal.pair'",
+    )
+    .bind(organisationId)
+    .all();
+  expect(lines.results).toHaveLength(1);
+  expect(JSON.stringify(lines.results)).not.toContain(String(pairing.code));
 }
 
 export async function sellCookieOnTerminal(
@@ -571,7 +591,7 @@ export async function counterSale(
   return record(record(body).counterSale);
 }
 
-export function terminalControl(
+function terminalControl(
   organisationId: string,
   session: IssuedControlSession,
   suffix: string,

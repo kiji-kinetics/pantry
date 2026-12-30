@@ -12,17 +12,19 @@ import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   GOOGLE_PROFILE_CALLBACK_PATH,
-  chooseGoogleProfileLocation,
   completeGoogleProfileSignIn,
-  disconnectGoogleProfile,
   readGoogleProfilePage,
   startGoogleProfileSignIn,
 } from "../../google-profile/page";
 import { resolveProviderCallbackScope } from "../../provider-lifecycle/completion";
 
+/**
+ * The read of the Google profile and the sign-in of a person with Google. The
+ * choice of the location and the disconnect are operations (FND-12).
+ */
 export type GoogleProfileControlRoute =
   | Readonly<{
-      kind: "googleProfile" | "googleProfileStart" | "googleProfileLocation";
+      kind: "googleProfile" | "googleProfileStart";
       organisationIdRaw: string;
     }>
   | Readonly<{ kind: "googleProfileCallback" }>;
@@ -33,17 +35,12 @@ export function matchGoogleProfileControlRoute(
   if (pathname === GOOGLE_PROFILE_CALLBACK_PATH)
     return { kind: "googleProfileCallback" };
   const match =
-    /^\/v1\/control\/organisations\/([^/]+)\/google-profile(\/start|\/location)?$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/google-profile(\/start)?$/u.exec(
       pathname,
     );
   if (match === null) return null;
   return {
-    kind:
-      match[2] === "/start"
-        ? "googleProfileStart"
-        : match[2] === "/location"
-          ? "googleProfileLocation"
-          : "googleProfile",
+    kind: match[2] === "/start" ? "googleProfileStart" : "googleProfile",
     organisationIdRaw: decodeURIComponent(match[1] ?? ""),
   };
 }
@@ -58,12 +55,8 @@ export function handleGoogleProfileControlRoute(
       return finishSignIn(request, env);
     case "googleProfileStart":
       return startSignIn(request, env, route.organisationIdRaw);
-    case "googleProfileLocation":
-      return chooseLocation(request, env, route.organisationIdRaw);
     default:
-      return request.method === "DELETE"
-        ? disconnect(request, env, route.organisationIdRaw)
-        : readPage(request, env, route.organisationIdRaw);
+      return readPage(request, env, route.organisationIdRaw);
   }
 }
 
@@ -97,11 +90,11 @@ async function readPage(
     : controlError(page.error.code, 404);
 }
 
-async function adminPost(
+async function startSignIn(
   request: Request,
   env: Env,
   organisationIdRaw: string,
-) {
+): Promise<Response> {
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
@@ -112,23 +105,12 @@ async function adminPost(
   );
   if (!authorized.ok) return authorized.response;
   const body = await readJsonRecord(request);
-  return { authorized, fields: body.ok ? body.value : {} };
-}
-
-async function startSignIn(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const post = await adminPost(request, env, organisationIdRaw);
-  if (post instanceof Response) return post;
-  const { authorized, fields } = post;
   const started = await startGoogleProfileSignIn({
     env,
     db: authorized.executionScope.database,
     organisationId: authorized.organisationId,
     userId: authorized.authenticated.session.userId,
-    returnPath: fields.returnPath,
+    returnPath: body.ok ? body.value.returnPath : undefined,
     now: Date.now(),
   });
   return started.ok
@@ -137,47 +119,6 @@ async function startSignIn(
         authorizationUrl: started.value.authorizationUrl,
       })
     : controlError(started.error.code, 409);
-}
-
-async function chooseLocation(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const post = await adminPost(request, env, organisationIdRaw);
-  if (post instanceof Response) return post;
-  const chosen = await chooseGoogleProfileLocation({
-    db: post.authorized.executionScope.database,
-    organisationId: post.authorized.organisationId,
-    location: post.fields.location,
-    now: Date.now(),
-  });
-  return chosen.ok
-    ? controlJson({ ok: true })
-    : controlError(chosen.error.code, 422);
-}
-
-async function disconnect(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  await disconnectGoogleProfile({
-    env,
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    fetcher: runtimeFetch,
-    now: Date.now(),
-  });
-  return controlJson({ ok: true });
 }
 
 async function finishSignIn(request: Request, env: Env): Promise<Response> {

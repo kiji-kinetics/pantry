@@ -34,7 +34,7 @@ import {
   publishBoard,
   createBoard,
 } from "./menu-board-journey-support";
-import { grantToRoles } from "./operation-support";
+import { grantToRoles, operate } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 import {
   keepAnswers,
@@ -78,10 +78,10 @@ it(
     });
 
     const square = await connectSquareSandbox(organisationId, owner.userId);
-    const assigned = await send(
-      `${base}/commerce/terminal-operations`,
-      owner.session,
-      "POST",
+    const assigned = await operate(
+      { organisationId },
+      owner,
+      "counter_terminal.sandbox_set",
       {
         pantryLocationId: locationId,
         integrationAccountId: square.integrationAccountId,
@@ -122,7 +122,18 @@ it(
       counterPlaces: { places: [{ locationId, terminal: true }] },
       square: {
         accounts: [
-          { name: "Square sandbox café", locations: ["Sandbox café"] },
+          {
+            integrationAccountId: square.integrationAccountId,
+            name: "Square sandbox café",
+            squareLocations: {
+              locations: [
+                {
+                  providerLocationId: square.providerLocationId,
+                  name: "Sandbox café",
+                },
+              ],
+            },
+          },
         ],
       },
     });

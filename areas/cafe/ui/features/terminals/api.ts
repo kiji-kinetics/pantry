@@ -9,9 +9,9 @@ import {
   type TerminalOperations,
   type TerminalOperationsView,
   parseOperationsEnvelope,
-  parseOperationsOnlyEnvelope,
   parsePairingEnvelope,
 } from "@kiji-kinetics/control-api/portal/terminals";
+import type { CounterSaleOperationTransport } from "./counter-sale-api";
 
 export type TerminalMutationTransport = (
   path: string,
@@ -31,18 +31,30 @@ export async function readTerminalOperations(
   );
 }
 
-export async function configureSandboxTerminal(
+/**
+ * Sends one operation of a counter terminal (FND-12), then reads the counters
+ * again: the answer of an operation holds the change, and not the page.
+ */
+async function changeCounter(
+  organisationId: string,
+  operation: string,
+  input: unknown,
+  operate: CounterSaleOperationTransport,
+): Promise<TerminalOperationsView> {
+  await operate(organisationId, operation, input, crypto.randomUUID());
+  return readTerminalOperations(organisationId);
+}
+
+export function configureSandboxTerminal(
   organisationId: string,
   selection: TerminalConfigurationRequest,
-  mutate: TerminalMutationTransport,
+  operate: CounterSaleOperationTransport,
 ): Promise<TerminalOperationsView> {
-  return parseOperationsEnvelope(
-    await mutate(
-      terminalOperationsPath(organisationId),
-      "POST",
-      selection,
-      `terminal-configure:${selection.pantryLocationId}:${selection.integrationAccountId}:${selection.providerLocationId}:${selection.testDeviceId}`,
-    ),
+  return changeCounter(
+    organisationId,
+    "counter_terminal.sandbox_set",
+    selection,
+    operate,
   );
 }
 
@@ -73,57 +85,52 @@ export async function readTerminalPairing(
   );
 }
 
-export async function activateTerminalPairing(
+export function activateTerminalPairing(
   organisationId: string,
   deviceCodeId: string,
   selection: Readonly<{
     pantryLocationId: string;
     integrationAccountId: string;
   }>,
-  mutate: TerminalMutationTransport,
+  operate: CounterSaleOperationTransport,
 ): Promise<TerminalOperationsView> {
-  return parseOperationsEnvelope(
-    await mutate(
-      `${terminalOperationsPath(organisationId)}/pairings/${encodeURIComponent(deviceCodeId)}/activation`,
-      "POST",
-      selection,
-      `terminal-pairing-activation:${deviceCodeId}:${selection.pantryLocationId}`,
-    ),
+  return changeCounter(
+    organisationId,
+    "counter_terminal.pair",
+    { ...selection, deviceCodeId },
+    operate,
   );
 }
 
-export async function assignSquarePosApp(
+export function assignSquarePosApp(
   organisationId: string,
   selection: Readonly<{
     pantryLocationId: string;
     integrationAccountId: string;
     providerLocationId: string;
   }>,
-  mutate: TerminalMutationTransport,
+  operate: CounterSaleOperationTransport,
 ): Promise<TerminalOperationsView> {
-  return parseOperationsEnvelope(
-    await mutate(
-      `${terminalOperationsPath(organisationId)}/square-pos-app`,
-      "POST",
-      selection,
-      `terminal-square-pos-app:${selection.pantryLocationId}:${selection.providerLocationId}`,
-    ),
+  return changeCounter(
+    organisationId,
+    "counter_terminal.square_app_assign",
+    selection,
+    operate,
   );
 }
 
 export async function retireTerminalCounter(
   organisationId: string,
   counter: TerminalCounterReadback,
-  mutate: TerminalMutationTransport,
+  operate: CounterSaleOperationTransport,
 ): Promise<TerminalOperations> {
-  return parseOperationsOnlyEnvelope(
-    await mutate(
-      `${terminalOperationsPath(organisationId)}/${encodeURIComponent(counter.pantryLocationId)}/retirement`,
-      "POST",
-      {},
-      `terminal-retire:${counter.assignment.assignmentId}:${counter.assignment.revision}`,
-    ),
+  const view = await changeCounter(
+    organisationId,
+    "counter_terminal.retire",
+    { pantryLocationId: counter.pantryLocationId },
+    operate,
   );
+  return view.operations;
 }
 
 function terminalOperationsPath(organisationId: string): string {

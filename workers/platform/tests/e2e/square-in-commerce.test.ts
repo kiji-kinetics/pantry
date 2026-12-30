@@ -17,6 +17,7 @@ import {
   connectCommerceFixture,
 } from "./commerce-support";
 import { network } from "./network";
+import { operate } from "./operation-support";
 import { readOnPage } from "./read-journey-support";
 import {
   commerceEngine,
@@ -42,7 +43,6 @@ import {
   refreshResources,
   sellCookieOnTerminal,
   squareAccount,
-  terminalControl,
   useSquareProduction,
 } from "./square-cafe-support";
 
@@ -163,10 +163,10 @@ async function squareInCommerceJourney({ task }: TestContext): Promise<void> {
       record(record(record(refunded.body).counterSale).afterSale).refundState,
     ).toBe("completed");
 
-    const onIpad = await terminalControl(
-      organisationId,
-      owner.session,
-      "/square-pos-app",
+    const onIpad = await operate(
+      { organisationId },
+      owner,
+      "counter_terminal.square_app_assign",
       {
         pantryLocationId: COUNTER,
         integrationAccountId: account,

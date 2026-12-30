@@ -74,6 +74,14 @@ const REQUESTABLE = {
     when: "When the work refunds a counter sale in cash",
     note: "; an owner or admin still confirms each refund",
   },
+  [CAPABILITY_KEYS.commerceCounterTerminalChange]: {
+    when: "When the work gives a counter a test device or the Square app for its cards, or stops the terminal of a counter",
+    note: "; a person still confirms each change",
+  },
+  [CAPABILITY_KEYS.googleProfileChange]: {
+    when: "When the work chooses the location of the connected Google Business Profile or ends that connection",
+    note: "; a person still confirms each change",
+  },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {
     when: "When the work marks a menu item sold out today",
     note: ' and name "product"',

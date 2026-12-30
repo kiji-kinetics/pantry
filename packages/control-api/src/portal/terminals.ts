@@ -83,18 +83,6 @@ export function parsePairingEnvelope(raw: unknown): TerminalPairingReadback {
   };
 }
 
-export function parseOperationsOnlyEnvelope(raw: unknown): TerminalOperations {
-  const object = requireObject(raw, "terminal operations response");
-  requireExactKeys(
-    object,
-    ["ok", "terminalOperations"],
-    "terminal operations response",
-  );
-  if (object.ok !== true)
-    throw new Error("Terminal operations are unavailable.");
-  return parseOperations(object.terminalOperations);
-}
-
 export function parseOperationsEnvelope(raw: unknown): TerminalOperationsView {
   const object = requireObject(raw, "terminal operations response");
   requireExactKeys(

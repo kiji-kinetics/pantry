@@ -28,7 +28,13 @@ import {
 import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
-import { saveShopHours } from "./operation-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  operate,
+  saveShopHours,
+  waitingOperations,
+} from "./operation-support";
 
 const MERCHANT_ID = "merchant_google_profile";
 const RETURN_PATH = "/portal/kiji/cafe/menus?tab=google-maps";
@@ -227,6 +233,11 @@ function agentScripts(): Readonly<Record<string, Script>> {
       tool: "google_profile_read",
       args: () => ({}),
       ask: ["commerce.entity_plane.context"],
+    },
+    DISCONNECT: {
+      tool: "google_profile_disconnect",
+      args: () => ({}),
+      ask: ["integration.google_profile.change"],
     },
   };
 }
@@ -445,16 +456,13 @@ it(
       ],
       profile: null,
     });
-    expect(
-      await send(staff, `${profilePath}/location`, "POST", {
-        location: "locations/222",
-      }),
-    ).toMatchObject({ body: { error: "organisation_role_insufficient" } });
-    expect(
-      await send(admin, `${profilePath}/location`, "POST", {
-        location: "locations/999",
-      }),
-    ).toMatchObject({
+    // The choice of the location is an operation (FND-12).
+    const choose = (person: Member, location: string) =>
+      operate(fixture, person, "google_profile.location_set", { location });
+    expect(await choose(staff, "locations/222")).toMatchObject({
+      body: { error: "organisation_role_insufficient" },
+    });
+    expect(await choose(admin, "locations/999")).toMatchObject({
       status: 422,
       body: { error: "google_profile_location_unknown" },
     });
@@ -466,13 +474,15 @@ it(
     await expect
       .poll(() => google.requests.length, { timeout: 20_000 })
       .toBe(requestsBeforeSlowRead + 2);
-    expect(
-      (
-        await send(admin, `${profilePath}/location`, "POST", {
-          location: "locations/222",
-        })
-      ).status,
-    ).toBe(200);
+    expect(await choose(admin, "locations/222")).toMatchObject({
+      status: 200,
+      body: { outcome: { location: "locations/222", changed: true } },
+    });
+    // The same choice again writes nothing.
+    expect(await choose(admin, "locations/222")).toMatchObject({
+      status: 200,
+      body: { outcome: { changed: false } },
+    });
     google.accountsWait = null;
     slowGoogle.resolve();
     expect((await slowRead).state).toBe("choose_location");
@@ -608,10 +618,63 @@ it(
     expect((await readPage(admin)).state).toBe("reconnect");
     expect(google.requests).toHaveLength(requestsWhenRefused);
 
-    expect((await send(staff, profilePath, "DELETE", {})).body).toMatchObject({
+    // The disconnect is an operation too. A person without the right changes
+    // nothing. The agent asks for it, and the connection stays until an owner
+    // or an admin answers the card.
+    const disconnect = (person: Member) =>
+      operate(fixture, person, "google_profile.disconnect", {});
+    expect((await disconnect(staff)).body).toMatchObject({
       error: "organisation_role_insufficient",
     });
-    expect((await send(admin, profilePath, "DELETE", {})).status).toBe(200);
+    const disconnectChat = await chatThrough(fixture, owner, "DISCONNECT");
+    expect(toolValue(lastOutput(journey, "DISCONNECT"))).toMatchObject({
+      kind: "operation_staged",
+      operation: "google_profile.disconnect",
+      waitsFor: "a person with the admin role or higher",
+    });
+    expect(google.revoked).toEqual([]);
+    expect((await readPage(admin)).state).toBe("reconnect");
+    const [disconnectCard, ...otherCards] = await waitingOperations(
+      fixture,
+      admin,
+    );
+    expect(otherCards).toEqual([]);
+    expect(disconnectCard).toMatchObject({
+      operation: "google_profile.disconnect",
+      level: 3,
+      facts: [
+        {
+          label: { en: "Google profile" },
+          before: { en: "connected" },
+          after: { en: "not connected" },
+        },
+        {
+          label: { en: "Google account" },
+          before: "Kiji Café group",
+          after: null,
+          written: true,
+        },
+      ],
+    });
+    if (disconnectCard === undefined) throw new Error("No disconnect card");
+    expect(await waitingOperations(fixture, staff)).toEqual([]);
+    expect(
+      (await decideOperation(fixture, staff, disconnectCard, "allow")).status,
+    ).not.toBe(200);
+    expect(google.revoked).toEqual([]);
+    const disconnected = await decideOperation(
+      fixture,
+      admin,
+      disconnectCard,
+      "allow",
+    );
+    expect(disconnected.status, JSON.stringify(disconnected.body)).toBe(200);
+    await agentKnowsTheEnd(owner, disconnectChat);
+    expect(google.revoked).toEqual(["refresh-of-shop-owner"]);
+    // A second disconnect finds no connection and asks Google nothing.
+    expect((await disconnect(admin)).body).toMatchObject({
+      outcome: { disconnected: false },
+    });
     expect(google.revoked).toEqual(["refresh-of-shop-owner"]);
     expect(await readPage(owner)).toMatchObject({
       state: "not_connected",

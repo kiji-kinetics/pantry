@@ -177,6 +177,24 @@ Connection routes (`control/routes/integrations.ts`) are under
 | `integration_list`                                      | `integration.discovery.read`    | Read   | Connection metadata, never provider content                              |
 | `google_profile_read`                                   | `commerce.entity_plane.context` | Read   | The shop's Google Business Profile beside Pantry's shop facts (Plan 105) |
 
+The connection to the Google Business Profile has two operations (FND-12; Plan 105), in
+`areas/integrations/server/operations/google-profile.ts`. An admin asks for each, and
+the agent needs the capability `integration.google_profile.change`.
+
+| Operation                     | Level | What it does                                                                             |
+| ----------------------------- | ----: | ---------------------------------------------------------------------------------------- |
+| `google_profile.location_set` |     2 | Chooses which location of the Google account is the shop, in the state `choose_location` |
+| `google_profile.disconnect`   |     3 | Gives the access back to Google, removes the stored credential and forgets the profile   |
+
+- `google_profile_read` lists the locations of the account in the state
+  `choose_location`, so the agent can name one. The same choice again writes nothing.
+- A disconnect waits for an owner or an admin, also when an admin asked the agent. A
+  second disconnect finds no connection and asks Google nothing.
+- The sign-in with Google (`POST …/google-profile/start` and its callback) stays a route:
+  a person signs in on the page, and no operation starts a connection.
+- The journey `google-profile` proves both: the page choice, the refusals, and the
+  disconnect that the agent asks for and an admin allows.
+
 ## Rules and limits
 
 | Action                                                                               | Viewer and operator | Admin and owner | Agent                       |

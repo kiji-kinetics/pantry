@@ -411,7 +411,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/integrations
 
-- Folders: 18
+- Folders: 19
   - `areas/integrations/server/agent-tools/integrations/`
   - `areas/integrations/server/agent-tools/jev/`
   - `areas/integrations/server/contract/`
@@ -420,6 +420,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/integrations/server/data/`
   - `areas/integrations/server/google-profile/`
   - `areas/integrations/server/jev-features/`
+  - `areas/integrations/server/operations/`
   - `areas/integrations/server/provider-adapters/`
   - `areas/integrations/server/provider-lifecycle/`
   - `areas/integrations/server/provider-workflows/`

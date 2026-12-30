@@ -155,49 +155,7 @@ describe("terminal operations control routes", function terminalControlSuite() {
     );
     expect(response.status).toBe(405);
   });
-
-  it("retires a counter and reports it gone", async function retires() {
-    await activateTerminalAssignment({
-      db,
-      organisationId: ORGANISATION_ID as OrganisationId,
-      assignment: assignment(),
-      now: 1,
-    });
-    const response = await handleControlRequest(retirementRequest(), env());
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      ok: true,
-      terminalOperations: { counters: [] },
-    });
-    expect(
-      terminalControlMocks.recordCommerceMutationReceipt,
-    ).toHaveBeenCalledTimes(1);
-  });
-
-  it("reports a location with no assignment as absent rather than retired", async function absent() {
-    const response = await handleControlRequest(retirementRequest(), env());
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({
-      ok: false,
-      error: "terminal_assignment_not_found",
-    });
-  });
 });
-
-function retirementRequest(): Request {
-  return new Request(`${ROUTE}/pantry_location_1/retirement`, {
-    method: "POST",
-    headers: {
-      origin: "https://pantry.example",
-      cookie:
-        "pantry_session=session-terminal; pantry_csrf=csrf-terminal",
-      "x-pantry-csrf": "csrf-terminal",
-      "idempotency-key": "terminal-retirement-test",
-      "content-type": "application/json",
-    },
-    body: "{}",
-  });
-}
 
 function env(): UnitTestEnv {
   return platformEnv({

@@ -71,9 +71,8 @@ export function terminalPreviewRead(path: string): unknown {
 export function terminalPreviewMutation(
   path: string,
   _method: "POST",
-  body: unknown,
+  _body: unknown,
 ): Promise<unknown> {
-  const request = (body ?? {}) as Record<string, unknown>;
   if (/\/pairings$/u.test(path)) {
     pairing = {
       deviceCodeId: "device_code_preview",
@@ -81,30 +80,37 @@ export function terminalPreviewMutation(
     };
     return Promise.resolve(pairingEnvelope(pairing.deviceCodeId, false));
   }
-  if (/\/pairings\/[^/]+\/activation$/u.test(path)) {
-    pairing = null;
-    assign(String(request.pantryLocationId), "paired_physical");
-    return Promise.resolve(operationsEnvelope(true));
-  }
-  if (/\/square-pos-app$/u.test(path)) {
-    assign(String(request.pantryLocationId), "square_pos_app");
-    return Promise.resolve(operationsEnvelope(true));
-  }
-  const retired = /\/terminal-operations\/([^/]+)\/retirement$/u.exec(
-    path,
-  )?.[1];
-  if (retired !== undefined) {
+  return Promise.reject(new Error("Changes are off in this preview."));
+}
+
+const PREVIEW_TARGETS: Readonly<Record<string, TargetKind>> = {
+  "counter_terminal.sandbox_set": "sandbox_simulated",
+  "counter_terminal.square_app_assign": "square_pos_app",
+  "counter_terminal.pair": "paired_physical",
+};
+
+/** The operations of a counter terminal, on the counters of the preview. */
+export function terminalPreviewOperate(
+  _organisationId: string,
+  operation: string,
+  input: unknown,
+): Promise<Readonly<Record<string, unknown>>> {
+  const pantryLocationId = String(
+    (input as Readonly<{ pantryLocationId?: unknown }>).pantryLocationId,
+  );
+  if (operation === "counter_terminal.retire") {
     const counter = counters.find(
-      (candidate) => candidate.pantryLocationId === decodeURIComponent(retired),
+      (candidate) => candidate.pantryLocationId === pantryLocationId,
     );
     if (counter !== undefined) counter.retired = true;
-    return Promise.resolve(operationsEnvelope(false));
+    return Promise.resolve({ pantryLocationId, retired: true });
   }
-  if (/\/terminal-operations$/u.test(path)) {
-    assign(String(request.pantryLocationId), "sandbox_simulated");
-    return Promise.resolve(operationsEnvelope(true));
-  }
-  return Promise.reject(new Error("Changes are off in this preview."));
+  const targetKind = PREVIEW_TARGETS[operation];
+  if (targetKind === undefined)
+    return Promise.reject(new Error("Changes are off in this preview."));
+  if (targetKind === "paired_physical") pairing = null;
+  assign(pantryLocationId, targetKind);
+  return Promise.resolve({ pantryLocationId, targetKind, changed: true });
 }
 
 function assign(pantryLocationId: string, targetKind: TargetKind): void {

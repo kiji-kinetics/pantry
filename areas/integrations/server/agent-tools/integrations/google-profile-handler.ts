@@ -33,12 +33,7 @@ export async function readGoogleProfileForEmbeddedHarness(
   );
   await requireSessionExecution(execution, lease);
   if (!page.ok) throw new Error("Google profile unavailable");
-  const {
-    ok: _ok,
-    canManage: _canManage,
-    locations: _locations,
-    ...value
-  } = page.value;
+  const { ok: _ok, canManage: _canManage, ...value } = page.value;
   await commerce.admitCommerceReadObservation(
     storage,
     lease,

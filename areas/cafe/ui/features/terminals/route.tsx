@@ -35,6 +35,8 @@ import type {
   TerminalOperationsView,
 } from "@kiji-kinetics/control-api/portal/terminals";
 import { CounterSaleRoute } from "./counter-sale-route";
+import type { CounterSaleOperationTransport } from "./counter-sale-api";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { counterCardBlock } from "@kiji-kinetics/control-api";
 import { CAFE_MESSAGES } from "../cafe-messages";
 import "./styles.css";
@@ -224,6 +226,8 @@ type TerminalOperationsPanelProps = Readonly<{
   organisationId: string;
   canManage: boolean;
   mutate: TerminalMutationTransport;
+  /** A preview answers the operations of a counter itself. */
+  operate?: CounterSaleOperationTransport;
 }>;
 
 /**
@@ -335,6 +339,7 @@ export function TerminalOperationsPanel(
           configuration={configuration}
           counters={operations.counters}
           mutate={props.mutate}
+          operate={props.operate ?? requestOperation}
           setView={setTerminalView.bind(null, setState)}
         />
       ) : null}
@@ -440,7 +445,7 @@ async function retireCounter(
     const operations = await retireTerminalCounter(
       props.organisationId,
       counter,
-      props.mutate,
+      props.operate ?? requestOperation,
     );
     if (state.kind === "ready") {
       setState({
@@ -538,6 +543,7 @@ type AddCounterProps = Readonly<{
   configuration: ReadyTerminalConfiguration;
   counters: readonly TerminalCounterReadback[];
   mutate: TerminalMutationTransport;
+  operate: CounterSaleOperationTransport;
   setView: (view: TerminalOperationsView) => void;
 }>;
 
@@ -898,11 +904,11 @@ async function submitAddCounter(
   try {
     const view =
       kind === "ipad"
-        ? await assignSquarePosApp(props.organisationId, place, props.mutate)
+        ? await assignSquarePosApp(props.organisationId, place, props.operate)
         : await configureSandboxTerminal(
             props.organisationId,
             { ...place, testDeviceId: String(testDeviceId) },
-            props.mutate,
+            props.operate,
           );
     props.setView(view);
     controls.close();
@@ -975,7 +981,7 @@ function watchTerminalPairing(
             pantryLocationId: progress.request.pantryLocationId,
             integrationAccountId: progress.request.integrationAccountId,
           },
-          props.mutate,
+          props.operate,
         ),
       );
       controls.setProgress(null);

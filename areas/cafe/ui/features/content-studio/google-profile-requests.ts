@@ -7,6 +7,7 @@ import {
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { isRecord } from "@kiji-kinetics/std";
 
 export async function readGoogleProfile(
@@ -43,17 +44,22 @@ export async function changeGoogleProfile(
         return answer.authorizationUrl;
       throw new Error("The Google sign-in answer is not valid.");
     }
+    // The choice of the location and the disconnect are operations (FND-12).
     case "location":
-      await controlMutation(
-        `${path}/location`,
-        "POST",
+      await requestOperation(
+        organisationId,
+        "google_profile.location_set",
         { location: change.location },
-        undefined,
-        intent,
+        idempotencyKey,
       );
       return null;
     case "disconnect":
-      await controlMutation(path, "DELETE", {}, undefined, intent);
+      await requestOperation(
+        organisationId,
+        "google_profile.disconnect",
+        {},
+        idempotencyKey,
+      );
       return null;
   }
 }

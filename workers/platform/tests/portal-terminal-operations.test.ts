@@ -2,11 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   readTerminalOperations,
-  retireTerminalCounter,
-  type TerminalMutationTransport,
   type TerminalReadTransport,
 } from "@kiji-kinetics/area-cafe/ui/features/terminals/api";
-import type { TerminalCounterReadback } from "@kiji-kinetics/control-api";
 
 const ORGANISATION = "organisation_1";
 const PATH = `/v1/control/organisations/${ORGANISATION}/commerce/terminal-operations`;
@@ -99,48 +96,5 @@ describe("Portal terminal-operations boundary", function terminalBoundarySuite()
     await expect(readTerminalOperations(ORGANISATION, read)).rejects.toThrow(
       /invalid/u,
     );
-  });
-
-  it("addresses retirement at the counter's own location and revision", async function retires() {
-    const parsed = await readTerminalOperations(ORGANISATION, async () =>
-      operations([counter()]),
-    );
-    const target = parsed.operations.counters[0] as TerminalCounterReadback;
-    const mutate: TerminalMutationTransport = async (
-      path,
-      method,
-      body,
-      intent,
-    ) => {
-      expect(path).toBe(`${PATH}/pantry_location_1/retirement`);
-      expect(method).toBe("POST");
-      expect(body).toEqual({});
-      expect(intent).toBe("terminal-retire:terminal_assignment_1:2");
-      return {
-        ok: true,
-        terminalOperations: operations([]).terminalOperations,
-      };
-    };
-    expect(
-      (await retireTerminalCounter(ORGANISATION, target, mutate)).counters,
-    ).toEqual([]);
-  });
-
-  it("reports a rejected retirement rather than treating it as done", async function rejected() {
-    const parsed = await readTerminalOperations(ORGANISATION, async () =>
-      operations([counter()]),
-    );
-    const mutate: TerminalMutationTransport = async () => ({
-      ok: false,
-      error: "terminal_collection_unresolved",
-      paymentAttemptId: "payment_attempt_1",
-    });
-    await expect(
-      retireTerminalCounter(
-        ORGANISATION,
-        parsed.operations.counters[0] as TerminalCounterReadback,
-        mutate,
-      ),
-    ).rejects.toThrow(/fields are invalid|unavailable/u);
   });
 });

@@ -38,6 +38,8 @@ export const CAPABILITY_KEYS = {
   commerceSoldOutMark: "commerce.sold_out.mark",
   commerceCounterSaleTake: "commerce.counter_sale.take",
   commerceCounterSaleRefund: "commerce.counter_sale.refund",
+  commerceCounterTerminalChange: "commerce.counter_terminal.change",
+  googleProfileChange: "integration.google_profile.change",
   commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceDiscountManage: "commerce.discount.manage",
   commerceProductPriceChange: "commerce.product_price.change",
@@ -364,6 +366,28 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceCounterTerminalChange]: {
+    label: capabilityText("Change the card terminal of a counter"),
+    description: capabilityText(
+      "Let a test device of the Square sandbox or the Square app on a tablet take the cards of a counter, and stop the terminal of a counter, as staff do on Counters & payments. A person confirms each change on a card. It takes no payment and pairs no Square Terminal: a person types the pairing code. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.googleProfileChange]: {
+    label: capabilityText("Change the Google profile connection"),
+    description: capabilityText(
+      "Choose which location of the connected Google Business Profile the shop compares with, and end the connection, as an admin does in the Google Maps section of the Menu Designer page. A person confirms each change on a card. It changes nothing on Google, and it starts no connection: a person signs in with Google on the page. Only for a person who may do this on the page.",
+    ),
+    category: "external_data",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceSoldOutMark]: {

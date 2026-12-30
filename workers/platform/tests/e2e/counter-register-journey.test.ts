@@ -658,13 +658,12 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     currency: "JPY",
   });
 
-  const retirement = `${base}/commerce/terminal-operations/${encodeURIComponent(locationId)}/retirement`;
-  const retiredWhileCollecting = await send(
-    retirement,
-    staff.session,
-    "POST",
-    {},
-  );
+  // Each change of the terminal of a counter is an operation (FND-12).
+  const retire = () =>
+    operate({ organisationId }, staff, "counter_terminal.retire", {
+      pantryLocationId: locationId,
+    });
+  const retiredWhileCollecting = await retire();
   expect(retiredWhileCollecting.status).toBe(409);
   expect(retiredWhileCollecting.body).toMatchObject({
     error: "terminal_collection_unresolved",
@@ -676,10 +675,10 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     providerLocationId: square.providerLocationId,
     testDeviceId: SQUARE_SANDBOX_APPROVING_DEVICE,
   };
-  const replacedWhileCollecting = await send(
-    `${base}/commerce/terminal-operations`,
-    owner.session,
-    "POST",
+  const replacedWhileCollecting = await operate(
+    { organisationId },
+    owner,
+    "counter_terminal.sandbox_set",
     squareTerminal,
   );
   expect(replacedWhileCollecting.status).toBe(409);
@@ -782,7 +781,7 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
     reasonCode: null,
   });
 
-  const retiredBeforeRecord = await send(retirement, staff.session, "POST", {});
+  const retiredBeforeRecord = await retire();
   expect(retiredBeforeRecord.status).toBe(409);
   expect(retiredBeforeRecord.body).toMatchObject({
     error: "terminal_collection_unresolved",
@@ -855,20 +854,23 @@ async function gmoSteraLanGatewayEndToEndJourney(): Promise<void> {
   expect(refundedAgain.status, JSON.stringify(refundedAgain.body)).toBe(200);
   expect(saleOf(refundedAgain.body).afterSale).toEqual(refundedSale.afterSale);
 
-  const replaced = await send(
-    `${base}/commerce/terminal-operations`,
-    owner.session,
-    "POST",
+  const replaced = await operate(
+    { organisationId },
+    owner,
+    "counter_terminal.sandbox_set",
     squareTerminal,
   );
   expect(replaced.status, JSON.stringify(replaced.body)).toBe(200);
+  expect(replaced.body).toMatchObject({
+    outcome: { targetKind: "sandbox_simulated", changed: true },
+  });
   expect(
     extractRegister(
       (await send(`${base}/commerce/counter-register`, staff.session, "GET"))
         .body,
     ).terminal,
   ).toMatchObject({ assigned: true, targetKind: "sandbox_simulated" });
-  const retired = await send(retirement, staff.session, "POST", {});
+  const retired = await retire();
   expect(retired.status, JSON.stringify(retired.body)).toBe(200);
   const afterRetirement = extractRegister(
     (await send(`${base}/commerce/counter-register`, staff.session, "GET"))

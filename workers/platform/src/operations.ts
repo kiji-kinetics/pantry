@@ -78,7 +78,17 @@ import {
   counterSaleOpen,
   counterSaleReconcile,
 } from "@kiji-kinetics/area-cafe/server/operations/counter-sale";
+import {
+  counterTerminalPair,
+  counterTerminalRetire,
+  counterTerminalSandboxSet,
+  counterTerminalSquareAppAssign,
+} from "@kiji-kinetics/area-cafe/server/operations/counter-terminals";
 import { orderQueueAdvance } from "@kiji-kinetics/area-cafe/server/operations/order-queue";
+import {
+  googleProfileDisconnect,
+  googleProfileLocationSet,
+} from "@kiji-kinetics/area-integrations/server/operations/google-profile";
 import {
   rosterPeopleSet,
   rosterShiftsSet,
@@ -320,6 +330,11 @@ export const AGENT_OPERATIONS = [
   counterSaleReconcile,
   counterSaleManualCashRefund,
   counterReceiptPrint,
+  counterTerminalSandboxSet,
+  counterTerminalSquareAppAssign,
+  counterTerminalRetire,
+  googleProfileLocationSet,
+  googleProfileDisconnect,
   orderAheadSet,
   orderAheadPause,
   rosterPeopleSet,
@@ -385,4 +400,5 @@ export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   outsideAppsAllow,
   outsideAppDisconnect,
   menuScreenPair,
+  counterTerminalPair,
 ]);

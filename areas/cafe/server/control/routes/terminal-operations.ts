@@ -1,61 +1,29 @@
-import {
-  parseTerminalAssignment,
-  type TerminalAssignment,
-} from "@kiji-kinetics/commerce-contracts";
-
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
-  controlError,
-  controlJson,
-  readJsonRecord,
-} from "@kiji-kinetics/control/worker/http";
-import type { ControlMutationReceiptScope } from "@kiji-kinetics/tenancy/data/control-mutation";
+  authorizeOrganisationJsonPost,
+  authorizeOrganisationRequest,
+} from "@kiji-kinetics/control/worker/authorization";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
-import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
+import type { TerminalPairingRequest } from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
-  listIntegrationAccounts,
-  type IntegrationAccount,
-} from "@kiji-kinetics/connections/data/integration-account";
-import {
-  activateTerminalAssignment,
-  readActiveTerminalAssignment,
-} from "../../data/terminal-assignment-store";
-import {
-  counterCollectionRefusal,
-  retireCounterTerminal,
-} from "../../terminal-retirement";
+  readCounterPairing,
+  startCounterPairing,
+  type CounterTerminalRefusal,
+} from "../../counter-terminal-changes";
 import {
   readCounterTerminals,
   readTerminalConfiguration,
-  SQUARE_SANDBOX_TEST_DEVICES,
-  type SquareAccountChoice,
-  type SquareLocationChoice,
-  type TerminalConfiguration,
 } from "../../counter-terminals";
-import {
-  parseIntegrationAccountId,
-  type OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
-import {
-  resolveCommerceMerchant,
-  type CommerceMerchant,
-} from "@kiji-kinetics/area-commerce-contract/server/square-link";
-import type {
-  CommerceClientError,
-  CommerceSquareDeviceCodeV1,
-} from "@kiji-kinetics/commerce-client";
-import type { Variant } from "@kiji-kinetics/type-utils";
-import type {
-  TerminalConfigurationRequest,
-  TerminalPairingReadback,
-  TerminalPairingRequest,
-} from "@kiji-kinetics/control-api";
 
-const SQUARE_TERMINAL_ADAPTER_VERSION = "square_terminal@2026-08-19";
-const SQUARE_POS_APP_ADAPTER_VERSION = "square_pos_app@1.3";
-
+/**
+ * The reads of Counters & payments, and the start of a pairing. Each other
+ * change of a counter terminal is an operation (FND-12, CAFE-01). The start
+ * of a pairing stays here: its answer holds the code that a person types on
+ * the Square Terminal, and the answer of an operation goes into a record.
+ */
 export type TerminalOperationsControlRoute =
   | Readonly<{ kind: "terminalOperations"; organisationIdRaw: string }>
   | Readonly<{ kind: "terminalPairings"; organisationIdRaw: string }>
@@ -63,18 +31,7 @@ export type TerminalOperationsControlRoute =
       kind: "terminalPairing";
       organisationIdRaw: string;
       deviceCodeIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "terminalPairingActivation";
-      organisationIdRaw: string;
-      deviceCodeIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "terminalRetirement";
-      organisationIdRaw: string;
-      pantryLocationIdRaw: string;
-    }>
-  | Readonly<{ kind: "terminalSquarePosApp"; organisationIdRaw: string }>;
+    }>;
 
 export function matchTerminalOperationsControlRoute(
   pathname: string,
@@ -91,37 +48,13 @@ export function matchTerminalOperationsControlRoute(
   }
   const pairing = match(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/terminal-operations\/pairings\/([^/]+)(\/activation)?$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/terminal-operations\/pairings\/([^/]+)$/u,
   );
   if (pairing !== null) {
     return {
-      kind:
-        pairing[2] === undefined
-          ? "terminalPairing"
-          : "terminalPairingActivation",
+      kind: "terminalPairing",
       organisationIdRaw: decode(pairing[0]),
       deviceCodeIdRaw: decode(pairing[1]),
-    };
-  }
-  const squarePosApp = match(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/terminal-operations\/square-pos-app$/u,
-  );
-  if (squarePosApp !== null) {
-    return {
-      kind: "terminalSquarePosApp",
-      organisationIdRaw: decode(squarePosApp[0]),
-    };
-  }
-  const retirement = match(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/terminal-operations\/([^/]+)\/retirement$/u,
-  );
-  if (retirement !== null) {
-    return {
-      kind: "terminalRetirement",
-      organisationIdRaw: decode(retirement[0]),
-      pantryLocationIdRaw: decode(retirement[1]),
     };
   }
   const operations = match(
@@ -145,20 +78,10 @@ export function handleTerminalOperationsControlRoute(
         env,
         route.organisationIdRaw,
       );
-    case "terminalRetirement":
-      return handleTerminalRetirement(request, env, route);
     case "terminalPairings":
       return handleTerminalPairingStart(request, env, route.organisationIdRaw);
     case "terminalPairing":
       return handleTerminalPairingRead(request, env, route);
-    case "terminalPairingActivation":
-      return handleTerminalPairingActivation(request, env, route);
-    case "terminalSquarePosApp":
-      return handleSquarePosAppAssignment(
-        request,
-        env,
-        route.organisationIdRaw,
-      );
   }
 }
 
@@ -167,9 +90,6 @@ async function handleTerminalOperationsRead(
   env: Env,
   organisationIdRaw: string,
 ): Promise<Response> {
-  if (request.method === "POST") {
-    return handleTerminalSandboxConfiguration(request, env, organisationIdRaw);
-  }
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
@@ -193,345 +113,53 @@ async function handleTerminalOperationsRead(
     : controlJson({ ok: true, terminalOperations: operations, configuration });
 }
 
-async function handleTerminalSandboxConfiguration(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("terminal_configuration_invalid", 422);
-  const selection = parseTerminalConfigurationRequest(body.value);
-  if (selection === null)
-    return controlError("terminal_configuration_invalid", 422);
-  const mutation = await beginCounterMutation(
-    request,
-    env,
-    authorized,
-    body.value,
-    "terminal.assignment.configure_sandbox",
-    "",
-  );
-  if (mutation instanceof Response) return mutation;
-  const configuration = await readTerminalConfiguration(
-    env,
-    authorized.executionScope,
-  );
-  if (configuration.kind === "unavailable")
-    return controlError("commerce_unavailable", 503);
-  if (configuration.kind === "blocked") {
-    return controlError(configuration.reason, 409);
-  }
-  if (configuration.environment !== "development")
-    return controlError("development_organisation_required", 409);
-  const account = findSquareAccount(
-    configuration.squareAccounts,
-    selection.integrationAccountId,
-  );
-  const location =
-    account === null
-      ? null
-      : findSquareLocation(account.locations, selection.providerLocationId);
-  if (
-    account === null ||
-    location === null ||
-    !hasPantryLocation(
-      configuration,
-      selection.pantryLocationId,
-      location.currency,
-    ) ||
-    !hasSandboxTestDevice(selection.testDeviceId)
-  ) {
-    return controlError("terminal_configuration_invalid", 422);
-  }
-  const integrationAccountId = parseIntegrationAccountId(
-    account.integrationAccountId,
-  );
-  if (!integrationAccountId.ok)
-    return controlError("integration_account_not_found", 404);
-  const sourceAccount = findIntegrationAccount(
-    await listIntegrationAccounts({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-    }),
-    integrationAccountId.value,
-    "development",
-  );
-  if (sourceAccount === null)
-    return controlError("integration_account_not_found", 404);
-  const current = await readActiveTerminalAssignment(
-    authorized.executionScope.database,
-    authorized.organisationId,
-    selection.pantryLocationId,
-  );
-  if (!current.ok && current.error.code === "terminal_assignment_corrupt") {
-    return controlError("terminal_assignment_corrupt", 409);
-  }
-  if (
-    current.ok &&
-    terminalSelectionMatches(
-      current.value,
-      configuration,
-      selection,
-      sourceAccount,
-      location,
-    )
-  ) {
-    return finishWithCounters(request, env, authorized, mutation, {
-      configuration,
-    });
-  }
-  const refusal = current.ok
-    ? await counterCollectionRefusal(
-        {
-          env,
-          scope: authorized.executionScope,
-          organisationId: authorized.organisationId,
-          pantryLocationId: selection.pantryLocationId,
-        },
-        current.value,
-      )
-    : null;
-  if (refusal !== null)
-    return controlError(refusal, RETIREMENT_ERROR_STATUS[refusal]);
-  const now = Date.now();
-  const assignment = buildSandboxAssignment({
-    organisationId: authorized.organisationId,
-    merchantId: configuration.merchantId,
-    selection,
-    sourceAccount,
-    location,
-    revision: current.ok ? current.value.revision + 1 : 1,
-  });
-  if (assignment === null)
-    return controlError("terminal_configuration_invalid", 422);
-  const activated = await activateTerminalAssignment({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    assignment,
-    now,
-  });
-  if (!activated.ok) return controlError(activated.error.code, 409);
-  return finishWithCounters(request, env, authorized, mutation, {
-    configuration,
-  });
-}
-
-function parseTerminalConfigurationRequest(
-  body: Readonly<Record<string, unknown>>,
-): TerminalConfigurationRequest | null {
-  const keys = Object.keys(body);
-  if (
-    keys.length !== 4 ||
-    !keys.includes("pantryLocationId") ||
-    !keys.includes("integrationAccountId") ||
-    !keys.includes("providerLocationId") ||
-    !keys.includes("testDeviceId")
-  )
-    return null;
-  return typeof body.pantryLocationId === "string" &&
-    body.pantryLocationId.length > 0 &&
-    typeof body.integrationAccountId === "string" &&
-    body.integrationAccountId.length > 0 &&
-    typeof body.providerLocationId === "string" &&
-    body.providerLocationId.length > 0 &&
-    typeof body.testDeviceId === "string" &&
-    body.testDeviceId.length > 0
-    ? {
-        pantryLocationId: body.pantryLocationId,
-        integrationAccountId: body.integrationAccountId,
-        providerLocationId: body.providerLocationId,
-        testDeviceId: body.testDeviceId,
-      }
-    : null;
-}
-
-function findSquareAccount(
-  accounts: readonly SquareAccountChoice[],
-  integrationAccountId: string,
-): SquareAccountChoice | null {
-  for (const account of accounts) {
-    if (account.integrationAccountId === integrationAccountId) return account;
-  }
-  return null;
-}
-
-function findSquareLocation(
-  locations: readonly SquareLocationChoice[],
-  providerLocationId: string,
-): SquareLocationChoice | null {
-  for (const location of locations) {
-    if (location.providerLocationId === providerLocationId) return location;
-  }
-  return null;
-}
-
-function hasPantryLocation(
-  configuration: Variant<TerminalConfiguration, "ready">,
-  pantryLocationId: string,
-  currency: string,
-): boolean {
-  for (const location of configuration.pantryLocations) {
-    if (
-      location.pantryLocationId === pantryLocationId &&
-      location.currency === currency
-    )
-      return true;
-  }
-  return false;
-}
-
-function hasSandboxTestDevice(testDeviceId: string): boolean {
-  for (const device of SQUARE_SANDBOX_TEST_DEVICES) {
-    if (device.testDeviceId === testDeviceId) return true;
-  }
-  return false;
-}
-
-function terminalSelectionMatches(
-  assignment: TerminalAssignment,
-  configuration: Variant<TerminalConfiguration, "ready">,
-  selection: TerminalConfigurationRequest,
-  account: IntegrationAccount,
-  location: SquareLocationChoice,
-): boolean {
-  return (
-    assignment.state.kind === "active" &&
-    assignment.merchantId === configuration.merchantId &&
-    assignment.pantryLocationId === selection.pantryLocationId &&
-    assignment.account.integrationAccountId === account.integrationAccountId &&
-    assignment.account.providerAccountId === account.providerAccountId &&
-    assignment.account.environment === account.environment &&
-    assignment.account.capabilityRevision === Math.max(1, account.updatedAt) &&
-    assignment.providerLocationId === location.providerLocationId &&
-    assignment.account.country === location.country &&
-    assignment.account.currency === location.currency &&
-    assignment.target.kind === "sandbox_simulated" &&
-    assignment.target.testDeviceId === selection.testDeviceId &&
-    assignment.transport === "server_terminal" &&
-    assignment.adapterVersion === SQUARE_TERMINAL_ADAPTER_VERSION
-  );
-}
-
-function findIntegrationAccount(
-  accounts: readonly IntegrationAccount[],
-  integrationAccountId: IntegrationAccount["integrationAccountId"],
-  environment: "development" | "production",
-): IntegrationAccount | null {
-  for (const account of accounts) {
-    if (
-      account.integrationAccountId === integrationAccountId &&
-      account.provider === "square" &&
-      account.environment === environment &&
-      account.lifecycle.kind === "active"
-    )
-      return account;
-  }
-  return null;
-}
-
-function buildSandboxAssignment(
-  input: Readonly<{
-    organisationId: OrganisationId;
-    merchantId: string;
-    selection: TerminalConfigurationRequest;
-    sourceAccount: IntegrationAccount;
-    location: SquareLocationChoice;
-    revision: number;
-  }>,
-): TerminalAssignment | null {
-  const parsed = parseTerminalAssignment({
-    assignmentId: `terminal_assignment_${crypto.randomUUID()}`,
-    organisationId: input.organisationId,
-    merchantId: input.merchantId,
-    pantryLocationId: input.selection.pantryLocationId,
-    account: {
-      integrationAccountId: input.sourceAccount.integrationAccountId,
-      providerAccountId: input.sourceAccount.providerAccountId,
-      environment: input.sourceAccount.environment,
-      capabilityRevision: Math.max(1, input.sourceAccount.updatedAt),
-      country: input.location.country,
-      currency: input.location.currency,
-    },
-    providerLocationId: input.location.providerLocationId,
-    target: {
-      kind: "sandbox_simulated",
-      testDeviceId: input.selection.testDeviceId,
-    },
-    transport: "server_terminal",
-    adapterVersion: SQUARE_TERMINAL_ADAPTER_VERSION,
-    revision: input.revision,
-    state: { kind: "active" },
-  });
-  return parsed.ok ? parsed.value : null;
-}
-
-type AuthorizedRequest = Extract<
-  Awaited<ReturnType<typeof authorizeOrganisationRequest>>,
-  { ok: true }
->;
-
-type PairingContext = Readonly<{
-  configuration: Variant<TerminalConfiguration, "ready">;
-  account: SquareAccountChoice;
-  sourceAccount: IntegrationAccount;
-  square: CommerceMerchant;
-}>;
-
-type PairingCode = Readonly<{
-  id: string;
-  code: string;
-  locationId: string;
-  pairBy: string | null;
-  status: string;
-  deviceId: string | null;
-}>;
-
 async function handleTerminalPairingStart(
   request: Request,
   env: Env,
   organisationIdRaw: string,
 ): Promise<Response> {
-  const change = await beginSquareCounterChange(
+  const post = await authorizeOrganisationJsonPost(
     request,
     env,
     organisationIdRaw,
-    {
-      parse: parseTerminalPairingRequest,
-      invalid: "terminal_pairing_invalid",
-      operation: "terminal.pairing.start",
-      suffix: "/pairings",
-    },
+    "admin",
+    true,
+    "terminal_pairing_invalid",
   );
-  if (change instanceof Response) return change;
-  const { authorized, mutation, context, selection } = change;
-  const location = counterLocation(
-    context,
-    selection.pantryLocationId,
-    selection.providerLocationId,
+  if (!post.ok) return post.response;
+  const { authorized } = post;
+  const selection = parseTerminalPairingRequest(post.body);
+  if (selection === null) return controlError("terminal_pairing_invalid", 422);
+  const admitted = await admitUserMutation({
+    request,
+    env,
+    authorized,
+    body: post.body,
+    boundary: "unversioned",
+    user: "before_replay",
+    route: `/v1/control/organisations/${authorized.organisationId}/commerce/terminal-operations/pairings`,
+    operation: "terminal.pairing.start",
+  });
+  if (admitted instanceof Response) return admitted;
+  const started = await startCounterPairing(
+    { env, scope: authorized.executionScope, now: Date.now() },
+    selection,
+    admitted.boundary.idempotencyKey,
   );
-  if (location === null) return controlError("terminal_pairing_invalid", 422);
-  const created = await context.square.client.createSquareDeviceCode(
-    context.square.merchantId,
-    {
-      locationId: location.providerLocationId,
-      name: selection.deviceName,
-      idempotencyKey: mutation.boundary.idempotencyKey,
-    },
-  );
-  if (!created.ok) return pairingProviderError(created.error);
-  const responseBody = {
-    ok: true,
-    pairing: pairingReadback(pairingCode(created.value), Date.now()),
-  };
-  return finishCounterMutation(request, authorized, mutation, responseBody);
+  if (!started.ok) return refusalResponse(started.error.code);
+  const responseBody = { ok: true, pairing: started.value };
+  const recorded = await recordCommerceMutationReceipt({
+    authorized,
+    identity: admitted.user,
+    scope: admitted.scope,
+    boundary: admitted.boundary,
+    request,
+    responseBody,
+    now: Date.now(),
+  });
+  return recorded.ok
+    ? controlJson(responseBody)
+    : controlError(recorded.error.code, 409);
 }
 
 async function handleTerminalPairingRead(
@@ -548,446 +176,39 @@ async function handleTerminalPairingRead(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  const integrationAccountId =
-    new URL(request.url).searchParams.get("integrationAccountId") ?? "";
-  const context = await pairingContext(env, authorized, integrationAccountId);
-  if (context instanceof Response) return context;
-  const read = await readPairingCode(context, route.deviceCodeIdRaw);
-  if (read instanceof Response) return read;
-  return controlJson({
-    ok: true,
-    pairing: pairingReadback(read.code, Date.now()),
-  });
-}
-
-async function handleTerminalPairingActivation(
-  request: Request,
-  env: Env,
-  route: Variant<TerminalOperationsControlRoute, "terminalPairingActivation">,
-): Promise<Response> {
-  const change = await beginSquareCounterChange(
-    request,
-    env,
-    route.organisationIdRaw,
+  const read = await readCounterPairing(
+    { env, scope: authorized.executionScope, now: Date.now() },
     {
-      parse: parseTerminalPairingActivation,
-      invalid: "terminal_pairing_invalid",
-      operation: "terminal.pairing.activate",
-      suffix: `/pairings/${route.deviceCodeIdRaw}/activation`,
+      deviceCodeId: route.deviceCodeIdRaw,
+      integrationAccountId:
+        new URL(request.url).searchParams.get("integrationAccountId") ?? "",
     },
   );
-  if (change instanceof Response) return change;
-  const read = await readPairingCode(change.context, route.deviceCodeIdRaw);
-  if (read instanceof Response) return read;
-  const state = pairingReadback(read.code, Date.now()).status;
-  if (state !== "paired" || read.code.deviceId === null)
-    return controlError(`terminal_pairing_${state}`, 409);
-  if (
-    !hasPantryLocation(
-      change.context.configuration,
-      change.selection.pantryLocationId,
-      read.location.currency,
-    )
-  )
-    return controlError("terminal_pairing_invalid", 422);
-  return assignCounterTarget(request, change, {
-    location: read.location,
-    target: { kind: "paired_physical", providerDeviceId: read.code.deviceId },
-    transport: "server_terminal",
-    adapterVersion: SQUARE_TERMINAL_ADAPTER_VERSION,
-    invalid: "terminal_pairing_invalid",
-  });
+  return read.ok
+    ? controlJson({ ok: true, pairing: read.value })
+    : refusalResponse(read.error.code);
 }
 
-async function handleSquarePosAppAssignment(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  const change = await beginSquareCounterChange(
-    request,
-    env,
-    organisationIdRaw,
-    {
-      parse: parseSquarePosAppSelection,
-      invalid: "terminal_configuration_invalid",
-      operation: "terminal.assignment.square_pos_app",
-      suffix: "/square-pos-app",
-    },
-  );
-  if (change instanceof Response) return change;
-  const location = counterLocation(
-    change.context,
-    change.selection.pantryLocationId,
-    change.selection.providerLocationId,
-  );
-  if (location === null)
-    return controlError("terminal_configuration_invalid", 422);
-  return assignCounterTarget(request, change, {
-    location,
-    target: { kind: "square_pos_app" },
-    transport: "client_app_handoff",
-    adapterVersion: SQUARE_POS_APP_ADAPTER_VERSION,
-    invalid: "terminal_configuration_invalid",
-  });
-}
+const REFUSAL_STATUS: Readonly<Record<CounterTerminalRefusal, number>> = {
+  commerce_unavailable: 503,
+  commerce_system_missing: 409,
+  development_organisation_required: 409,
+  production_organisation_required: 409,
+  terminal_configuration_invalid: 422,
+  terminal_pairing_invalid: 422,
+  terminal_pairing_open: 409,
+  terminal_pairing_expired: 409,
+  integration_account_not_found: 404,
+  square_unavailable: 503,
+  square_request_refused: 502,
+  terminal_assignment_corrupt: 409,
+  terminal_assignment_conflict: 409,
+  terminal_collection_unresolved: 409,
+  terminal_collection_unverifiable: 503,
+};
 
-function parseSquarePosAppSelection(
-  body: Readonly<Record<string, unknown>>,
-): Readonly<{
-  pantryLocationId: string;
-  integrationAccountId: string;
-  providerLocationId: string;
-}> | null {
-  const keys = Object.keys(body).sort().join(",");
-  return keys === "integrationAccountId,pantryLocationId,providerLocationId" &&
-    nonEmpty(body.pantryLocationId) &&
-    nonEmpty(body.integrationAccountId) &&
-    nonEmpty(body.providerLocationId)
-    ? {
-        pantryLocationId: body.pantryLocationId,
-        integrationAccountId: body.integrationAccountId,
-        providerLocationId: body.providerLocationId,
-      }
-    : null;
-}
-
-type SquareCounterChange<Selection> = Readonly<{
-  env: Env;
-  authorized: AuthorizedRequest;
-  mutation: CounterMutation;
-  context: PairingContext;
-  selection: Selection;
-}>;
-
-async function beginSquareCounterChange<
-  Selection extends Readonly<{
-    pantryLocationId: string;
-    integrationAccountId: string;
-  }>,
->(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  change: Readonly<{
-    parse: (body: Readonly<Record<string, unknown>>) => Selection | null;
-    invalid: string;
-    operation: string;
-    suffix: string;
-  }>,
-): Promise<SquareCounterChange<Selection> | Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError(change.invalid, 422);
-  const selection = change.parse(body.value);
-  if (selection === null) return controlError(change.invalid, 422);
-  const mutation = await beginCounterMutation(
-    request,
-    env,
-    authorized,
-    body.value,
-    change.operation,
-    change.suffix,
-  );
-  if (mutation instanceof Response) return mutation;
-  const context = await pairingContext(
-    env,
-    authorized,
-    selection.integrationAccountId,
-  );
-  if (context instanceof Response) return context;
-  return { env, authorized, mutation, context, selection };
-}
-
-function counterLocation(
-  context: PairingContext,
-  pantryLocationId: string,
-  providerLocationId: string,
-): SquareLocationChoice | null {
-  const location = findSquareLocation(
-    context.account.locations,
-    providerLocationId,
-  );
-  return location !== null &&
-    hasPantryLocation(
-      context.configuration,
-      pantryLocationId,
-      location.currency,
-    )
-    ? location
-    : null;
-}
-
-async function assignCounterTarget(
-  request: Request,
-  change: SquareCounterChange<Readonly<{ pantryLocationId: string }>>,
-  next: Readonly<{
-    location: SquareLocationChoice;
-    target: TerminalAssignment["target"];
-    transport: TerminalAssignment["transport"];
-    adapterVersion: string;
-    invalid: string;
-  }>,
-): Promise<Response> {
-  const { authorized, context, mutation, selection } = change;
-  const database = authorized.executionScope.database;
-  const current = await readActiveTerminalAssignment(
-    database,
-    authorized.organisationId,
-    selection.pantryLocationId,
-  );
-  if (!current.ok && current.error.code === "terminal_assignment_corrupt")
-    return controlError("terminal_assignment_corrupt", 409);
-  const account = providerAccountBinding(context.sourceAccount, next.location);
-  const unchanged =
-    current.ok &&
-    current.value.state.kind === "active" &&
-    current.value.merchantId === context.configuration.merchantId &&
-    current.value.pantryLocationId === selection.pantryLocationId &&
-    current.value.providerLocationId === next.location.providerLocationId &&
-    current.value.transport === next.transport &&
-    current.value.adapterVersion === next.adapterVersion &&
-    JSON.stringify(current.value.target) === JSON.stringify(next.target) &&
-    JSON.stringify(current.value.account) === JSON.stringify(account);
-  const refusal =
-    current.ok && !unchanged
-      ? await counterCollectionRefusal(
-          {
-            env: change.env,
-            scope: authorized.executionScope,
-            organisationId: authorized.organisationId,
-            pantryLocationId: selection.pantryLocationId,
-          },
-          current.value,
-        )
-      : null;
-  if (refusal !== null)
-    return controlError(refusal, RETIREMENT_ERROR_STATUS[refusal]);
-  const now = Date.now();
-  if (!unchanged) {
-    const assignment = parseTerminalAssignment({
-      assignmentId: `terminal_assignment_${crypto.randomUUID()}`,
-      organisationId: authorized.organisationId,
-      merchantId: context.configuration.merchantId,
-      pantryLocationId: selection.pantryLocationId,
-      account,
-      providerLocationId: next.location.providerLocationId,
-      target: next.target,
-      transport: next.transport,
-      adapterVersion: next.adapterVersion,
-      revision: current.ok ? current.value.revision + 1 : 1,
-      state: { kind: "active" },
-    });
-    if (!assignment.ok) return controlError(next.invalid, 422);
-    const activated = await activateTerminalAssignment({
-      db: database,
-      organisationId: authorized.organisationId,
-      assignment: assignment.value,
-      now,
-    });
-    if (!activated.ok) return controlError(activated.error.code, 409);
-  }
-  return finishWithCounters(request, change.env, authorized, mutation, {
-    configuration: context.configuration,
-  });
-}
-
-type CounterMutation = Readonly<{
-  identity: NonNullable<Awaited<ReturnType<typeof resolveUser>>>;
-  scope: ControlMutationReceiptScope;
-  boundary: Readonly<{
-    kind: "unversioned";
-    idempotencyKey: string;
-    requestHash: string;
-  }>;
-}>;
-
-async function beginCounterMutation(
-  request: Request,
-  env: Env,
-  authorized: AuthorizedRequest,
-  body: Readonly<Record<string, unknown>>,
-  operation: string,
-  routeSuffix: string,
-): Promise<CounterMutation | Response> {
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/terminal-operations${routeSuffix}`,
-    operation,
-  });
-  if (admitted instanceof Response) return admitted;
-  return {
-    identity: admitted.user,
-    scope: admitted.scope,
-    boundary: admitted.boundary,
-  };
-}
-
-async function finishWithCounters(
-  request: Request,
-  env: Env,
-  authorized: AuthorizedRequest,
-  mutation: CounterMutation,
-  more: Readonly<{ configuration?: TerminalConfiguration }> = {},
-): Promise<Response> {
-  return finishCounterMutation(request, authorized, mutation, {
-    ok: true,
-    terminalOperations: await readCounterTerminals(
-      env,
-      authorized.executionScope,
-      Date.now(),
-    ),
-    ...more,
-  });
-}
-
-async function finishCounterMutation(
-  request: Request,
-  authorized: AuthorizedRequest,
-  mutation: CounterMutation,
-  responseBody: Readonly<Record<string, unknown>>,
-): Promise<Response> {
-  const recorded = await recordCommerceMutationReceipt({
-    authorized,
-    identity: mutation.identity,
-    scope: mutation.scope,
-    boundary: mutation.boundary,
-    request,
-    responseBody,
-    now: Date.now(),
-  });
-  if (!recorded.ok) return controlError(recorded.error.code, 409);
-  return controlJson(responseBody);
-}
-
-async function pairingContext(
-  env: Env,
-  authorized: AuthorizedRequest,
-  integrationAccountIdRaw: string,
-): Promise<PairingContext | Response> {
-  const configuration = await readTerminalConfiguration(
-    env,
-    authorized.executionScope,
-  );
-  if (configuration.kind === "unavailable")
-    return controlError("commerce_unavailable", 503);
-  if (configuration.kind === "blocked")
-    return controlError(configuration.reason, 409);
-  if (configuration.environment !== "production")
-    return controlError("production_organisation_required", 409);
-  const account = findSquareAccount(
-    configuration.squareAccounts,
-    integrationAccountIdRaw,
-  );
-  const integrationAccountId = parseIntegrationAccountId(
-    integrationAccountIdRaw,
-  );
-  const sourceAccount =
-    account === null || !integrationAccountId.ok
-      ? null
-      : findIntegrationAccount(
-          await listIntegrationAccounts({
-            db: authorized.executionScope.database,
-            organisationId: authorized.organisationId,
-          }),
-          integrationAccountId.value,
-          "production",
-        );
-  if (account === null || sourceAccount === null)
-    return controlError("integration_account_not_found", 404);
-  const square = await resolveCommerceMerchant(
-    env,
-    authorized.executionScope,
-    authorized.organisationId,
-  );
-  if (square === null) return controlError("square_unavailable", 503);
-  return { configuration, account, sourceAccount, square };
-}
-
-async function readPairingCode(
-  context: PairingContext,
-  deviceCodeId: string,
-): Promise<
-  Readonly<{ code: PairingCode; location: SquareLocationChoice }> | Response
-> {
-  const read = await context.square.client.readSquareDeviceCode(
-    context.square.merchantId,
-    deviceCodeId,
-  );
-  if (!read.ok) return pairingProviderError(read.error);
-  const location = findSquareLocation(
-    context.account.locations,
-    read.value.locationId,
-  );
-  return location === null
-    ? controlError("terminal_pairing_invalid", 422)
-    : { code: pairingCode(read.value), location };
-}
-
-function pairingCode(code: CommerceSquareDeviceCodeV1): PairingCode {
-  return {
-    id: code.deviceCodeId,
-    code: code.code,
-    locationId: code.locationId,
-    pairBy: code.pairBy,
-    status: code.status,
-    deviceId: code.deviceId,
-  };
-}
-
-function providerAccountBinding(
-  account: IntegrationAccount,
-  location: SquareLocationChoice,
-) {
-  return {
-    integrationAccountId: account.integrationAccountId,
-    providerAccountId: account.providerAccountId,
-    environment: account.environment,
-    capabilityRevision: Math.max(1, account.updatedAt),
-    country: location.country,
-    currency: location.currency,
-  };
-}
-
-function pairingReadback(
-  code: PairingCode,
-  now: number,
-): TerminalPairingReadback {
-  const lapsed = code.pairBy !== null && Date.parse(code.pairBy) <= now;
-  return {
-    deviceCodeId: code.id,
-    code: code.code,
-    providerLocationId: code.locationId,
-    pairBy: code.pairBy,
-    status:
-      code.status === "PAIRED"
-        ? "paired"
-        : code.status === "EXPIRED" || lapsed
-          ? "expired"
-          : "open",
-  };
-}
-
-function pairingProviderError(error: CommerceClientError): Response {
-  const unavailable =
-    error.kind !== "http" || error.status === 503 || error.status >= 500;
-  return controlError(
-    unavailable ? "square_unavailable" : "square_request_refused",
-    unavailable ? 503 : 502,
-  );
+function refusalResponse(code: CounterTerminalRefusal): Response {
+  return controlError(code, REFUSAL_STATUS[code]);
 }
 
 function parseTerminalPairingRequest(
@@ -1010,73 +231,9 @@ function parseTerminalPairingRequest(
     : null;
 }
 
-function parseTerminalPairingActivation(
-  body: Readonly<Record<string, unknown>>,
-): Readonly<{ pantryLocationId: string; integrationAccountId: string }> | null {
-  const keys = Object.keys(body).sort().join(",");
-  return keys === "integrationAccountId,pantryLocationId" &&
-    nonEmpty(body.pantryLocationId) &&
-    nonEmpty(body.integrationAccountId)
-    ? {
-        pantryLocationId: body.pantryLocationId,
-        integrationAccountId: body.integrationAccountId,
-      }
-    : null;
-}
-
 function nonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
-
-async function handleTerminalRetirement(
-  request: Request,
-  env: Env,
-  route: Variant<TerminalOperationsControlRoute, "terminalRetirement">,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    "operator",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("terminal_retirement_invalid", 422);
-  const mutation = await beginCounterMutation(
-    request,
-    env,
-    authorized,
-    body.value,
-    "terminal.assignment.retire",
-    `/${route.pantryLocationIdRaw}/retirement`,
-  );
-  if (mutation instanceof Response) return mutation;
-
-  const now = Date.now();
-  const retired = await retireCounterTerminal({
-    env,
-    scope: authorized.executionScope,
-    organisationId: authorized.organisationId,
-    pantryLocationId: route.pantryLocationIdRaw,
-    now,
-  });
-  if (!retired.ok)
-    return controlError(
-      retired.error.code,
-      RETIREMENT_ERROR_STATUS[retired.error.code],
-    );
-  return finishWithCounters(request, env, authorized, mutation);
-}
-
-const RETIREMENT_ERROR_STATUS = {
-  terminal_assignment_not_found: 404,
-  terminal_assignment_corrupt: 409,
-  terminal_assignment_conflict: 409,
-  terminal_collection_unresolved: 409,
-  terminal_collection_unverifiable: 503,
-} as const;
 
 function match(pathname: string, pattern: RegExp): readonly string[] | null {
   const captures = pattern.exec(pathname);
