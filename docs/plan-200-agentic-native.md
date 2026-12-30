@@ -875,6 +875,31 @@ built in groups, as the end of wave 3 was.
   message (`ledger_draft_propose` binds the file to its row, and an operator may ask),
   and each step that takes a file.
 
+**The mail rules and the WhatsApp conversations: six operations.**
+
+| Operation                       | Level | Who asks | What the agent gives            |
+| ------------------------------- | ----: | -------- | ------------------------------- |
+| `mail_rules.pause`              |     2 | Admin    | The mailbox                     |
+| `mail_rules.resume`             |     2 | Admin    | The mailbox                     |
+| `mail_classification.correct`   |     2 | Admin    | The mail and the correct result |
+| `whatsapp_case.take_over`       |     2 | Admin    | The conversation                |
+| `whatsapp_case.return_to_agent` |     2 | Admin    | The conversation                |
+| `whatsapp_case.close`           |     2 | Admin    | The conversation                |
+
+- An owner says "pause the mail rules" or "that mail is not a late delivery", and the
+  agent puts the step on one card that names the mailbox and the rule. An owner can also
+  ask it to take a WhatsApp conversation over, to give it back to the agent or to close
+  it. No card holds a word of a mail or of a customer.
+- **The agent still sends no reply by itself.** A person writes or approves each reply in
+  the Inbox. The three sends (the mail reply of a person, the WhatsApp reply of a person
+  and the edit of a reply draft) stay on the older path: a send needs the mailbox or the
+  number as its resource, the capability of the turn for that one account, and for the
+  draft the sources and the readers of the proposal. The exit check of an operation has
+  none of these yet. This is one piece of gate work for all three, and it is open.
+- The list of section 8 names "label, archive, read" as mail commands. The product has
+  no such change.
+- One new capability: `inbox.conversation.handle`.
+
 ### Wave 5 — Administration
 
 Integrations, organisation, access, billing, projects. Most access changes are level 4, so this
