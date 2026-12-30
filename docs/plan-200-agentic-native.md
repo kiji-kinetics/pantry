@@ -539,6 +539,83 @@ The owner chose to finish the drafts before the other changes of wave 3.
 - **Open of the drafts:** the reply draft (wave 4), the pull of a Google Sheet, the
   translations of the menu, and the comments and versions of a board.
 
+**The groups by area (30 December 2026).** The owner chose to finish wave 3 with no stop
+between the slices. Each area now gets its changes in one group. Each group keeps the rules
+of the slices before: the page calls the operation, the older tool and the older route go
+away, and a card from before a release still runs.
+
+**The café counter: six operations.**
+
+| Operation               | Level | Who asks | What the agent gives                          |
+| ----------------------- | ----: | -------- | --------------------------------------------- |
+| `sold_out.mark`         |     1 | Operator | The item, and sold out or on sale             |
+| `sell_out_ask.record`   |     1 | Operator | The item and a new id for the customer        |
+| `sell_out_ask.withdraw` |     1 | Operator | The item and the id of the ask                |
+| `order_ahead.pause`     |     1 | Operator | Pause for today, or resume                    |
+| `order_ahead.set`       |     2 | Admin    | Each setting that changes                     |
+| `roster.people_set`     |     2 | Operator | The people to add, rename, archive or restore |
+
+- A barista says "the apple pastry is sold out", and the agent marks it with no question
+  about a time zone: the server takes the zone of the shop hours. This request was wrong
+  in three evaluations, because the older tool asked for the zone.
+- A mark, an ask and a pause run at once, and each has an undo. A change of the settings
+  or of the people waits on one card, with each value before and after.
+- Order ahead is two operations, because one operation has one lowest role: staff pause
+  and resume, and an admin changes the settings.
+- Not built: the shop name. It changes the public address of the order page, and a shop
+  has a limited number of such changes. It needs a decision on its capability first.
+
+**The kitchen day: eight operations.**
+
+| Operation                   | Level | Who asks | What the agent gives                           |
+| --------------------------- | ----: | -------- | ---------------------------------------------- |
+| `shop_day.close`            |     2 | Operator | The date, the expected cash and the cash count |
+| `counter_leftovers.discard` |     2 | Operator | The product and the pieces on the counter      |
+| `bake_plan.accept`          |     2 | Admin    | One row of the plan read                       |
+| `bake_plan.dismiss`         |     2 | Admin    | The product and the weekday                    |
+| `hand_bake.record`          |     2 | Operator | The product and the pieces                     |
+| `bake_run.pause`            |     1 | Operator | The run                                        |
+| `bake_run.resume`           |     2 | Operator | The run                                        |
+| `bake_run.stop`             |     2 | Operator | The run                                        |
+
+- A pause runs at once and names each cobot that it did not reach. Each other step waits
+  for one press of the person who asked. A sale before the press of a day close closes
+  nothing.
+- One new capability, `kitchen.bake_run.control`, for a resume and a stop.
+- Not built: "Production plan accept all". Its answer has a result for each line
+  (accepted, refused, not reachable), and an operation has one result. It needs a design
+  for a part result first. `bake_propose` stays a tool: its proposal already waits for a
+  person on the Bakes page.
+
+**The devices: thirteen operations.**
+
+| Operation                   | Level | Who asks | What the agent gives       |
+| --------------------------- | ----: | -------- | -------------------------- |
+| `device.pause`              |     1 | Operator | The device                 |
+| `device.resume`             |     3 | Operator | The device                 |
+| `device.restrict`           |     2 | Operator | The device and the reason  |
+| `device.restriction_lift`   |     2 | Admin    | The device                 |
+| `device.rename`             |     2 | Operator | The device and its name    |
+| `device.station_set`        |     2 | Admin    | The device and its station |
+| `device.confirm`            |     2 | Admin    | The device                 |
+| `device.result_check`       |     3 | Operator | The device                 |
+| `device.revoke`             |     3 | Admin    | The device                 |
+| `device.limits_set`         |     2 | Admin    | The sensor and its limits  |
+| `device_alert_settings.set` |     2 | Admin    | The alert times            |
+| `device_camera_policy.set`  |     3 | Admin    | The cameras on or off      |
+| `device_snapshot.take`      |     2 | Operator | The camera                 |
+
+- A person can ask the agent for each change of the Devices page, except the start of a
+  gateway. A pause runs at once. Each other change waits on a card that names the device
+  and the values before and after.
+- Level 3 here is a step after which a machine can start, a record is gone, or the
+  cameras switch.
+- Sensor limits now need an admin to ask. Before, an operator proposed and an admin
+  confirmed.
+- Two new capabilities: `device.change` and `device.camera.capture`.
+- Not built: the enrol of a gateway. Its answer holds a code for one use, and an outcome
+  goes into a record.
+
 ### Wave 4 — The office
 
 Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so

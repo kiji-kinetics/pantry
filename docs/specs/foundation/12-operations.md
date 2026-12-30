@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. Thirty-two changes are operations. Each other change of Pantry still has its own
+definition. Fifty-nine changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -140,7 +140,7 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The thirty-two changes
+### The fifty-nine changes
 
 | Id                                  | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before                   |
 | ----------------------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------------- |
@@ -174,6 +174,14 @@ stock, purchases to order, device faults and failed connections.
 | `costs_sheet.edit_undo`             | `commerce.supply_cost.save`       | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
 | `email_draft.edit`                  | `marketing.email_draft.edit`      | Operator    |     1 | `email_draft.edit_undo`             | `value` | The agent (INB-01)                  |
 | `email_draft.edit_undo`             | `marketing.email_draft.edit`      | Operator    |     1 | Itself: the change again            | `value` | No caller                           |
+| `shop_day.close`                    | `cafe.shop_day.close`             | Operator    |     2 | Final                               | `key`   | Bakes: Close the day (KIT-05)       |
+| `counter_leftovers.discard`         | `commerce.stock.change`           | Operator    |     2 | Final                               | `key`   | Bakes: leftovers (KIT-05)           |
+| `bake_plan.accept`                  | `kitchen.bake.propose`            | Admin       |     2 | Final                               | `key`   | Bakes: the plan (KIT-05)            |
+| `bake_plan.dismiss`                 | `kitchen.bake.propose`            | Admin       |     2 | Final                               | `value` | Bakes: the plan (KIT-05)            |
+| `hand_bake.record`                  | `kitchen.bake.propose`            | Operator    |     2 | Final                               | `key`   | The agent (KIT-05)                  |
+| `bake_run.pause`                    | `kitchen.bake_run.pause`          | Operator    |     1 | `bake_run.resume`                   | `value` | Bakes, Slack card (KIT-05)          |
+| `bake_run.resume`                   | `kitchen.bake_run.control`        | Operator    |     2 | `bake_run.pause`                    | `value` | Bakes (KIT-05)                      |
+| `bake_run.stop`                     | `kitchen.bake_run.control`        | Operator    |     2 | Final                               | `value` | Bakes (KIT-05)                      |
 | `sold_out.mark`                     | `commerce.sold_out.mark`          | Operator    |     1 | Itself, with the other state        | `value` | Order queue (CAFE-01)               |
 | `sell_out_ask.record`               | `commerce.sold_out.mark`          | Operator    |     1 | `sell_out_ask.withdraw`             | `value` | Register: Customer asked (KIT-05)   |
 | `sell_out_ask.withdraw`             | `commerce.sold_out.mark`          | Operator    |     1 | `sell_out_ask.record`               | `value` | Register: Undo (KIT-05)             |
@@ -588,8 +596,8 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 293 in
-143 files, and a count may only fall (ENG-02). It does not count a page that sends its
+authorize a change. The baseline is 278 in
+134 files, and a count may only fall (ENG-02). It does not count a page that sends its
 change through a transport prop or through the inventory access helper.
 
 ### Limits
