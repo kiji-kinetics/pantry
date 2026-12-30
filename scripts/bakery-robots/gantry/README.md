@@ -84,7 +84,13 @@ In the Portal, open **Simulator → Recipes → Robots → Two-arm overhead gant
 Choose **Oven exchange** and select **Run exchange**. The Portal runs the Rust engine in a WebAssembly worker.
 The worker loads the pinned overhead model and FR10 collision meshes on demand. No Python process, saved replay or robot connection is needed.
 The three fault scenarios show a missed latch, a failed tray pickup and a wrist collision.
-Closing the viewer stops the calculation. Use the camera buttons, pause and time slider to inspect the measured motion.
+**Follow** tracks the latch and trays from their measured poses. The camera changes with replay time, including when you seek.
+Drag to orbit or scroll to zoom. Select **Follow** to resume tracking or **Overview** to see both arms.
+The fault cases and browsers with reduced motion start in **Overview**.
+Use **¼×** to inspect a pickup or release at quarter speed. This changes playback only. Closing the viewer stops the calculation.
+
+In the Portal the cable carriers roll with the measured carriages. Their links keep a fixed pitch around each return bend.
+The carrier links, wiring, fasteners and pastry finish are visual details. They add no mass or collision surfaces to MuJoCo.
 
 ### Rebuild and verify
 
@@ -121,7 +127,17 @@ The arms move separate loads. They share the Reflex velocity limits, 6 ms filter
 The controller compensates for gravity and each load independently. A shared-tray squeeze command would pull these arms together.
 
 The two carriages translate independently. Each FR10 has six driven joints with the model's inertias, collision hulls and effort caps.
-The jaws close on the tabs by contact. The door and spring-loaded handle have no motors. The handle adapter stays level through a joint constraint.
+The jaws grip the tabs by contact. Each jaw uses a MuJoCo force actuator limited to ±100 N.
+The estimated first-order motor response reaches 63% of a force change in 20 ms.
+The model uses 1,250 N·s/m of jaw damping. These values need measurement on the gripper.
+The renderer and MuJoCo share the positions and dimensions of the station tops, legs, lower decks and rack shelves.
+The floor and rear wall also participate in collision checks. The brackets, lamps and foot pads are visual details.
+
+In the Portal, window light and the oven lamp illuminate the moving equipment.
+On supported GPUs the renderer also darkens nearby surfaces where they block ambient light.
+The steam effect follows the door angle and replay time. The model does not simulate heat or airflow.
+
+The door and spring-loaded handle have no motors. The handle adapter stays level through a joint constraint.
 The fresh load is 2.330 kg. The baked load is 2.255 kg. Both include a 40 g tab. The tin spacing is 120 mm.
 
 At 4,000 steps per second, the simulation checks actual arm clearance, contact pairs, grip and tray tilt.
@@ -133,6 +149,7 @@ The overlay shows the current tilt of each tray. Blender checks the export again
 [The native and browser check](../../production-simulation/verify-overhead-journey.mjs) compares interrupted runs, completed exchanges and five faults.
 The faults cover overlapping carriages, wrist contact, a 10 mm gap between carriages, a missed latch and a 2 mm pickup error.
 The [independent reference](verify_overhead.py) runs the sibling Reflex controller at 4 and 8 kHz.
+It also raises one rack shelf 60 mm above the landing surface and checks that the baked load hits it.
 To repeat it, run `PYTHONPATH=../kiji-reflex/src scripts/bakery-robots/.venv/bin/python scripts/bakery-robots/gantry/verify_overhead.py` from the repository root.
 A failed check stops the simulation. It does not attempt automatic recovery.
 

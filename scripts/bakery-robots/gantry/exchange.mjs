@@ -16,6 +16,49 @@ export const cell = {
   },
 };
 const { Oven, Prep, Rack } = cell.targets;
+// The renderer and the contact model use these same full-size boxes in Y-up metres.
+function station(name, [x, top, z], width, depth) {
+  const parts = [];
+  parts.push({
+    name,
+    size: [width, 0.048, depth],
+    center: [0, top - 0.024, 0],
+  });
+  parts.push({
+    name: name + "_base",
+    size: [width - 0.055, 0.026, depth - 0.06],
+    center: [0, 0.17, 0],
+  });
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const legX = side * (width / 2 - 0.044);
+      const legZ = end * (depth / 2 - 0.046);
+      parts.push({
+        name: name + "_leg_" + side + "_" + end,
+        size: [0.043, top - 0.103, 0.043],
+        center: [legX, (top + 0.007) / 2, legZ],
+      });
+    }
+  }
+  if (name === "rack") {
+    for (let i = 1; i <= 4; i++) {
+      parts.push({
+        name: "rack_shelf_" + i,
+        size: [0.465, 0.015, 0.33],
+        center: [0, top - i * 0.162, 0],
+      });
+    }
+  }
+  return { x, z, parts };
+}
+
+export const stations = {
+  prep: station("prep", [Prep[0], Prep[1], -0.13], 0.85, 0.61),
+  stand: station("stand", [-0.09, 0.85, -0.14], 0.84, 0.72),
+  rack: station("rack", Rack, 0.53, 0.37),
+};
+export const wallZ = -0.85;
+
 const [prepX, prepY] = Prep;
 const [rackX, rackY] = Rack;
 const shelfLift = Oven[1] + 0.014;

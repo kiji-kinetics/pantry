@@ -70,7 +70,8 @@ function record(scene, objects) {
     channels.push([item, "position", []]);
     channels.push([item, "quaternion", []]);
   }
-  for (const part of Object.values(scene.latch))
+  const { door, handle, swivel } = scene.latch;
+  for (const part of [door, handle, swivel])
     channels.push([part, "quaternion", []]);
   const times = [];
   for (let frame = 0; frame <= duration * 24; frame++) {

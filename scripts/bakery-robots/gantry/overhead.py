@@ -33,7 +33,7 @@ def resample(rows, source_hz, hz):
 
 
 def grip_program(grip, hz, arm):
-    # Use constant inward force through each grasp and reverse it at release.
+    # Command the jaw motors. MuJoCo integrates their force response.
     force = np.full(len(grip), -100.0)
     holds = np.flatnonzero(np.diff((grip == 1).astype(int)))
     for first, last in holds.reshape(-1, 2):
@@ -164,7 +164,9 @@ def simulate(path, hz=STEP_HZ):
         [[model.joint(f"{arm}_jaw{side}").id for side in (-1, 1)] for arm in ARMS]
     )
     jaws = model.jnt_qposadr[jaw_joints]
-    jaw_dofs = model.jnt_dofadr[jaw_joints]
+    jaw_motors = np.array(
+        [[model.actuator(f"{arm}_jaw{side}").id for side in (-1, 1)] for arm in ARMS]
+    )
     bodies = np.array(
         [
             [
@@ -248,7 +250,7 @@ def simulate(path, hz=STEP_HZ):
             frames.append(frame)
         if tick < len(targets) - 1:
             servo.drive(target, velocity[tick], payloads[tick])
-            data.qfrc_applied[jaw_dofs] = forces[tick, :, None]
+            data.ctrl[jaw_motors] = forces[tick, :, None]
             mj.mj_step2(model, data)
     if peak_latch < np.deg2rad(18):
         raise RuntimeError("Handle did not turn")

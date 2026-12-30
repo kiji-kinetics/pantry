@@ -153,6 +153,7 @@ struct Grasp {
 struct Arm {
     axes: Vec<Axis>,
     jaws: [Joint; 2],
+    jaw_motors: [usize; 2],
     tool: usize,
     bodies: [usize; 4],
     mass: f64,
@@ -196,6 +197,10 @@ impl Arm {
             Joint::bind(model, &format!("{arm}_jaw-1"))?,
             Joint::bind(model, &format!("{arm}_jaw1"))?,
         ];
+        let jaw_motors = [
+            required(model, Object::Actuator, &format!("{arm}_jaw-1"), "overhead")?,
+            required(model, Object::Actuator, &format!("{arm}_jaw1"), "overhead")?,
+        ];
         let tool = required(model, Object::Body, &format!("{arm}_stage"), "overhead")?;
         let mut bodies = [0; 4];
         for (id, part) in bodies.iter_mut().zip(["tray", "pie0", "pie1", "pie2"]) {
@@ -231,6 +236,7 @@ impl Arm {
         Ok(Self {
             axes,
             jaws,
+            jaw_motors,
             tool,
             bodies,
             mass,
@@ -283,8 +289,8 @@ impl Arm {
             .grasps
             .iter()
             .any(|g| (g.close..g.release).contains(&tick));
-        for jaw in &self.jaws {
-            data.qfrc_applied_mut()[jaw.dof] = if closed { 100. } else { -100. };
+        for motor in self.jaw_motors {
+            data.ctrl_mut()[motor] = if closed { 100. } else { -100. };
         }
     }
 

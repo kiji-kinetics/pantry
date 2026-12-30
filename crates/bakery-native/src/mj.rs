@@ -531,7 +531,6 @@ data_arrays! {
     geom_xmat: f64 = |d| d.ngeom * 9;
     qfrc_bias: f64 = |d| d.nv;
     qfrc_passive: f64 = |d| d.nv;
-    qfrc_applied, qfrc_applied_mut: f64 = |d| d.nv;
     actuator_force: f64 = |d| d.nu;
     flexvert_xpos: f64 = |d| d.nflexvert * 3;
     sensordata: f64 = |d| d.nsensordata;
