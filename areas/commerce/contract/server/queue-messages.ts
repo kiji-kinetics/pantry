@@ -1,6 +1,6 @@
-// The queue message of commerce: an outbox reconcile, which drains the engine
-// feed of one merchant. This file holds its type, its constructor and its
-// parser.
+// The queue messages of commerce: an outbox reconcile, which drains the engine
+// feed of one merchant, and an outbox sweep, which continues the scheduled
+// read after a shop. This file holds their types, constructors and parsers.
 // `ingress-queue.ts` calls the parsers when it reads the event queue.
 
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
@@ -11,9 +11,13 @@ import type {
 } from "@kiji-kinetics/kernel/ids";
 import {
   readAccountQueueEnvelope,
+  readQueueEnvelope,
+  readRequiredNumber,
+  readRequiredString,
   type IngressQueueMessageError,
 } from "@kiji-kinetics/kernel/queue-fields";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import { isNonNegativeInteger } from "@kiji-kinetics/std";
 
 export type CommerceOutboxReconcileQueueMessage = {
   readonly type: "commerce.outbox_reconcile.v1";
@@ -45,5 +49,46 @@ export function parseCommerceOutboxReconcileQueuePayload(
       type: "commerce.outbox_reconcile.v1",
       ...envelope.value,
     },
+  };
+}
+
+export type CommerceOutboxSweepQueueMessage = {
+  readonly type: "commerce.outbox_sweep.v1";
+  readonly requestId: RequestId;
+  readonly receivedAt: number;
+  readonly databasePosition: number;
+  readonly afterBindingId: string | null;
+};
+
+export function createCommerceOutboxSweepQueueMessage(
+  input: Omit<CommerceOutboxSweepQueueMessage, "type">,
+): CommerceOutboxSweepQueueMessage {
+  return { ...input, type: "commerce.outbox_sweep.v1" };
+}
+
+export function parseCommerceOutboxSweepQueuePayload(
+  body: JsonObject,
+): Result<CommerceOutboxSweepQueueMessage, IngressQueueMessageError> {
+  const envelope = readQueueEnvelope(body);
+  if (!envelope.ok) return envelope;
+  const databasePosition = readRequiredNumber(body, "databasePosition");
+  if (!databasePosition.ok) return databasePosition;
+  if (!isNonNegativeInteger(databasePosition.value))
+    return {
+      ok: false,
+      error: { code: "invalid_field", field: "databasePosition" },
+    };
+  const afterBindingId =
+    body.afterBindingId === null
+      ? ({ ok: true, value: null } as const)
+      : readRequiredString(body, "afterBindingId");
+  if (!afterBindingId.ok) return afterBindingId;
+  return {
+    ok: true,
+    value: createCommerceOutboxSweepQueueMessage({
+      ...envelope.value,
+      databasePosition: databasePosition.value,
+      afterBindingId: afterBindingId.value,
+    }),
   };
 }

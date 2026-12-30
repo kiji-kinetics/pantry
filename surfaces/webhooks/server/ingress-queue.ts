@@ -7,7 +7,9 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import {
   parseCommerceOutboxReconcileQueuePayload,
+  parseCommerceOutboxSweepQueuePayload,
   type CommerceOutboxReconcileQueueMessage,
+  type CommerceOutboxSweepQueueMessage,
 } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import {
   BOOKS_DAY_CLOSE_MESSAGE_TYPE,
@@ -39,6 +41,7 @@ import {
 
 export type IngressQueueMessage =
   | CommerceOutboxReconcileQueueMessage
+  | CommerceOutboxSweepQueueMessage
   | AgentScheduleDispatchQueueMessage
   | EmailChangeQueueMessage
   | FileProjectionCommand
@@ -61,6 +64,8 @@ export function parseIngressQueueMessage(
   switch (messageType.value) {
     case "commerce.outbox_reconcile.v1":
       return parseCommerceOutboxReconcileQueuePayload(body);
+    case "commerce.outbox_sweep.v1":
+      return parseCommerceOutboxSweepQueuePayload(body);
     case "agent_schedule.dispatch.v1":
       return parseAgentScheduleDispatchQueuePayload(body);
     case "email.change.v1":
