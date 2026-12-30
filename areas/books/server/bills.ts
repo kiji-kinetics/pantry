@@ -529,6 +529,8 @@ export async function payBills(
     );
     if (linked) return { ok: true, value: first };
   }
+  // A payment of no bill pays nothing: only a repeat names none.
+  if (named.length === 0) return { ok: false, error: BILL_NOT_OPEN };
   const paying: LedgerOpenItem[] = [];
   for (const bill of named) {
     const item = open.value.find(

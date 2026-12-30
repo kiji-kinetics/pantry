@@ -24,10 +24,8 @@ import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
   ledgerEntryStatus,
   type LedgerEntry,
-  type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import {
-  BOOKS_BILL_PAY_LIMIT,
   BOOKS_RECEIPT_CONTENT_TYPES,
   BOOKS_SMALL_AMOUNT_LIMIT,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -40,7 +38,6 @@ import {
   listLedgerEntries,
   readAccountLedger,
   readBooksView,
-  readLedgerEntry,
   readTrialBalance,
 } from "../../books";
 import { readOpenItems } from "../../bills";
@@ -64,16 +61,10 @@ import {
   BooksRequestError,
   type BooksToolServices,
   type LedgerDraftProposeRequest,
-  type LedgerEntryReverseRequest,
-  type LedgerBillPayRequest,
   type LedgerFixedEntryRequest,
   type LedgerMonthCloseRequest,
   type LedgerReadRequest,
-  type LedgerOfficeRuleRequest,
-  type LedgerPayoutsPostRequest,
-  type LedgerReceiptLimitRequest,
 } from "./services";
-import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import { readLinesAskedOf, readReceiptAsks } from "../../data/receipt-asks";
 import { cardHolderCandidates } from "../../receipt-ask";
 import type { BooksScope } from "../../ledger-scope";
@@ -94,46 +85,6 @@ export function booksToolServices(
 ): BooksToolServices {
   return {
     readLedger: withToolContext(turn)(readLedgerForEmbeddedHarness),
-    proposeEntryReverse: withToolContext(turn)(
-      (context: SessionToolContext, request: LedgerEntryReverseRequest) =>
-        proposeEntryReverseForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
-    proposeReceiptLimit: withToolContext(turn)(
-      (context: SessionToolContext, request: LedgerReceiptLimitRequest) =>
-        proposeReceiptLimitForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
-    proposeOfficeRule: withToolContext(turn)(
-      (context: SessionToolContext, request: LedgerOfficeRuleRequest) =>
-        proposeOfficeRuleForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
-    proposePayoutsPost: withToolContext(turn)(
-      (context: SessionToolContext, request: LedgerPayoutsPostRequest) =>
-        proposePayoutsPostForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
-    proposeBillPay: withToolContext(turn)(
-      (context: SessionToolContext, request: LedgerBillPayRequest) =>
-        proposeBillPayForEmbeddedHarness(
-          context,
-          stageConfigurationDraft,
-          request,
-        ),
-    ),
     proposeFixedEntry: withToolContext(turn)(
       (context: SessionToolContext, request: LedgerFixedEntryRequest) =>
         proposeFixedEntryForEmbeddedHarness(
@@ -361,201 +312,6 @@ function entryText(entry: LedgerEntry) {
   };
 }
 
-/**
- * Stages the reversal of one entry, or its correction, for an admin or the
- * owner who asked to confirm on a card. The entry is read first, so the card
- * names it.
- */
-async function proposeEntryReverseForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: LedgerEntryReverseRequest,
-): Promise<unknown> {
-  const scope = scopeOf(context);
-  const entry = await readBooksAsAdmin(
-    context,
-    "reverse an entry of the books",
-    async (books) => valueOf(await readLedgerEntry(books, request.entryId)),
-  );
-  const status = ledgerEntryStatus(entry);
-  if (status === "reversal")
-    throw new BooksRequestError(
-      "This entry is a reversal; a reversal cannot be reversed. To change the amount, post a new entry. Nothing changed. Tell the person.",
-    );
-  if (status !== "live")
-    throw new BooksRequestError(
-      `This entry is already reversed by ${entry.reversedByEntryId}. Nothing changed. Tell the person.`,
-    );
-  const total = entry.lines
-    .filter((line) => line.side === "debit")
-    .reduce((sum, line) => sum + line.amount, 0);
-  const lines =
-    request.correction === null
-      ? []
-      : withEntryTax(entry, request.correction.lines);
-  const correction =
-    request.correction === null
-      ? undefined
-      : {
-          ...request.correction,
-          lines,
-          linesText: await linesInWords(scope, lines),
-        };
-  const staging = await beginProposalStaging(
-    context,
-    correction === undefined
-      ? "Ledger entry reversal"
-      : "Ledger entry correction",
-    { portalChat: true },
-  );
-  return stageConfigurationDraft(
-    staging,
-    {
-      family: "ledger_entry_reverse",
-      reversal: {
-        entryId: entry.entryId,
-        entryBookDate: entry.bookDate,
-        entryMemo: entry.memo,
-        entryTotalText: yen(total),
-        reason: request.reason,
-        ...(correction === undefined ? {} : { correction }),
-      },
-    },
-    {},
-  );
-}
-
-/** A new limit of D4 on a card, for an admin or the owner who asked. */
-async function proposeReceiptLimitForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: LedgerReceiptLimitRequest,
-): Promise<unknown> {
-  const view = await settingsView(context);
-  if (view.receiptPostLimit === request.receiptPostLimit)
-    throw new BooksRequestError(
-      `The limit is already ${request.receiptPostLimit} yen. Nothing changed. Tell the person.`,
-    );
-  const staging = await beginProposalStaging(
-    context,
-    "Books receipt limit change",
-    { portalChat: true },
-  );
-  return stageConfigurationDraft(
-    staging,
-    {
-      family: "books_receipt_limit",
-      change: {
-        receiptPostLimit: request.receiptPostLimit,
-        previousLimit: view.receiptPostLimit,
-      },
-    },
-    {},
-  );
-}
-
-/** The office rule with its names on a card, for an admin or the owner who asked. */
-async function proposeOfficeRuleForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: LedgerOfficeRuleRequest,
-): Promise<unknown> {
-  const names = parseBooksOfficeRuleRequest(request);
-  if (!names.ok)
-    throw new BooksRequestError(
-      "Each name of the rule is one line of words. Nothing changed. Ask the person for the names.",
-    );
-  const view = await settingsView(context);
-  const staging = await beginProposalStaging(context, "Books office rule", {
-    portalChat: true,
-  });
-  return stageConfigurationDraft(
-    staging,
-    {
-      family: "books_office_rule",
-      change: { ...names.value, revision: view.officeRule !== null },
-    },
-    {},
-  );
-}
-
-/** The post of a month's payouts on a card, for an admin or the owner who asked. */
-async function proposePayoutsPostForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: LedgerPayoutsPostRequest,
-): Promise<unknown> {
-  await settingsView(context, "post the payouts to the books");
-  const staging = await beginProposalStaging(context, "Books payouts post", {
-    portalChat: true,
-  });
-  return stageConfigurationDraft(
-    staging,
-    { family: "books_payouts_post", payouts: { month: request.month } },
-    {},
-  );
-}
-
-/**
- * The payment of open bills of one supplier on a card, for an admin or the
- * owner who asked: the bills must be open now, and the card shows the
- * supplier and the total.
- */
-async function proposeBillPayForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: LedgerBillPayRequest,
-): Promise<unknown> {
-  await settingsView(context, "pay bills of a supplier");
-  const open = valueOf(
-    await readOpenItems(scopeOf(context), {
-      subAccountCode: request.subAccountCode,
-      date: request.bookDate,
-    }),
-  );
-  const bills = open.items.filter(
-    (item) =>
-      item.side === "credit" &&
-      item.subAccountCode === request.subAccountCode &&
-      (request.bills === null ||
-        request.bills.some(
-          (bill) =>
-            bill.entryId === item.entryId && bill.lineNo === item.lineNo,
-        )),
-  );
-  if (
-    bills.length === 0 ||
-    (request.bills !== null && bills.length !== request.bills.length)
-  )
-    throw new BooksRequestError(
-      "The supplier has no such open bill on that date: a bill is paid already, or the books do not have it. Nothing changed. Read ledger_read view open_items for the open bills.",
-    );
-  if (bills.length > BOOKS_BILL_PAY_LIMIT)
-    throw new BooksRequestError(
-      `One payment pays at most ${BOOKS_BILL_PAY_LIMIT} bills. Nothing changed. Name the bills of this payment.`,
-    );
-  const staging = await beginProposalStaging(context, "Books bill payment", {
-    portalChat: true,
-  });
-  return stageConfigurationDraft(
-    staging,
-    {
-      family: "books_bill_pay",
-      payment: {
-        ...request,
-        bills: bills.map((bill) => ({
-          entryId: bill.entryId,
-          lineNo: bill.lineNo,
-        })),
-        supplierName:
-          bills[0]!.counterparty.slice(0, 120) || request.subAccountCode,
-        total: bills.reduce((sum, bill) => sum + bill.openAmount, 0),
-      },
-    },
-    {},
-  );
-}
-
 /** A new fixed entry on a card, for an admin or the owner who asked. */
 async function proposeFixedEntryForEmbeddedHarness(
   context: SessionToolContext,
@@ -578,79 +334,6 @@ async function proposeFixedEntryForEmbeddedHarness(
     { family: "books_fixed_entry", entry: request },
     {},
   );
-}
-
-/**
- * The lines of a corrected entry in words for the card, such as "Utilities
- * debit ¥8,250". A code that the chart of the books lacks is refused.
- */
-/**
- * The lines of a correction with the tax of the entry that it replaces. The
- * agent names the accounts and the amounts only: the n-th line on an
- * account, sub-account and side takes the tax category and the invoice
- * state of the entry's n-th line there, and its tax amount when the amount
- * is the same. Else the defaults of the account would turn 8% into 10% and
- * drop 適格 or 経過措置. The counterparty and the T-number stay by the engine.
- */
-function withEntryTax(
-  entry: LedgerEntry,
-  lines: readonly LedgerLineInput[],
-): LedgerLineInput[] {
-  const place = (
-    line: Readonly<{
-      accountCode: string;
-      subAccountCode?: string | null;
-      side: string;
-    }>,
-  ) => `${line.accountCode}/${line.subAccountCode ?? ""}/${line.side}`;
-  const seen = new Map<string, number>();
-  return lines.map((line) => {
-    const key = place(line);
-    const index = seen.get(key) ?? 0;
-    seen.set(key, index + 1);
-    const first = entry.lines.filter((each) => place(each) === key)[index];
-    if (
-      first === undefined ||
-      (line.taxCategory !== undefined && line.taxCategory !== first.taxCategory)
-    )
-      return line;
-    return {
-      ...line,
-      taxCategory: first.taxCategory,
-      ...(line.invoiceState !== undefined || first.invoiceState === null
-        ? {}
-        : { invoiceState: first.invoiceState }),
-      ...(line.taxAmount !== undefined || first.amount !== line.amount
-        ? {}
-        : { taxAmount: first.taxAmount }),
-    };
-  });
-}
-
-async function linesInWords(
-  scope: ReturnType<typeof scopeOf>,
-  lines: readonly LedgerLineInput[],
-): Promise<string> {
-  const view = valueOf(await readBooksView(scope));
-  const accounts = view.state === "set_up" ? view.accounts : [];
-  return lines
-    .map((line) => {
-      const account = accounts.find((each) => each.code === line.accountCode);
-      const sub =
-        line.subAccountCode === undefined
-          ? null
-          : account?.subAccounts.find(
-              (each) => each.code === line.subAccountCode,
-            );
-      if (account === undefined || sub === undefined)
-        throw new BooksRequestError(
-          `The chart of the books has no account ${line.accountCode}${line.subAccountCode === undefined ? "" : ` with the sub-account ${line.subAccountCode}`}. Read ledger_read view overview for the codes. Nothing changed.`,
-        );
-      const name =
-        sub === null ? account.nameEn : `${account.nameEn} · ${sub.nameEn}`;
-      return `${name} ${line.side} ${yen(line.amount)}`;
-    })
-    .join("; ");
 }
 
 /**

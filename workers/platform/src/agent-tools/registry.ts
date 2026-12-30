@@ -68,16 +68,11 @@ import {
   jevFeaturesRead,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
 import {
-  booksBillPay,
   booksFixedEntryPropose,
   booksMonthClose,
   booksMonthExport,
-  booksPayoutsPost,
   ledgerDraftPropose,
-  ledgerEntryReverse,
-  ledgerOfficeRuleAdopt,
   ledgerRead,
-  ledgerReceiptLimitSet,
 } from "@kiji-kinetics/area-books/server/agent-tools/books/ledger";
 import {
   booksAssetPropose,
@@ -216,18 +211,13 @@ export const TOOLS = [
   shopLocationRead,
   googleProfileRead,
   ledgerRead,
-  ledgerEntryReverse,
   ledgerDraftPropose,
-  ledgerReceiptLimitSet,
   booksMonthExport,
-  ledgerOfficeRuleAdopt,
-  booksPayoutsPost,
   booksFixedEntryPropose,
   booksMonthClose,
   booksYearRead,
   booksAssetPropose,
   booksYearClose,
-  booksBillPay,
   marketIndicatorsSearch,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of

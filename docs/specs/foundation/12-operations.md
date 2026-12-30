@@ -236,6 +236,17 @@ stock, purchases to order, device faults and failed connections.
 | `menu_screen.languages_set`         | `commerce.menu_draft.edit`          | Operator    |     2 | Itself, with the languages before   | `value` | Screens (CAFE-01)                   |
 | `menu_screen.remove`                | `commerce.menu_draft.edit`          | Operator    |     2 | Final                               | `value` | Screens (CAFE-01)                   |
 | `menu_screen.pair`                  | None: `humanOnly`                   | Operator    |     2 | `menu_screen.remove`                | `key`   | Screens: Add a screen (CAFE-01)     |
+| `ledger_entry.post`                 | `books.entry.post`                  | Admin       |     2 | Final                               | `key`   | Books: the journal (BKS-01)         |
+| `ledger_entry.reverse`              | `books.entry.reverse`               | Admin       |     2 | Final                               | `key`   | Books: Reverse (BKS-01)             |
+| `ledger_entry.correct`              | `books.entry.reverse`               | Admin       |     2 | Final                               | `key`   | Books: Save changes (BKS-01)        |
+| `no_receipt_expense.post`           | `books.entry.post`                  | Admin       |     2 | Final                               | `key`   | Books: No receipt (BKS-01)          |
+| `books_bill.post`                   | `books.entry.post`                  | Admin       |     2 | Final                               | `key`   | The agent (BKS-01)                  |
+| `books_bill.pay`                    | `books.bills.pay`                   | Admin       |     2 | Final                               | `key`   | Books: Pay (BKS-01)                 |
+| `provider_fee.post`                 | `books.entry.post`                  | Admin       |     2 | Final                               | `value` | Books: the fee of a payout          |
+| `books_payouts.post`                | `books.payouts.post`                | Admin       |     2 | Final                               | `value` | Books: Post the payouts             |
+| `month_stock.post`                  | `books.entry.post`                  | Admin       |     2 | Final                               | `value` | Books: Post the stock               |
+| `ledger_receipt_limit.set`          | `books.settings.change`             | Admin       |     2 | Itself, with the limit before       | `value` | Books: Settings (BKS-01)            |
+| `ledger_office_rule.adopt`          | `books.settings.change`             | Admin       |     2 | Final                               | `value` | Books: Settings (BKS-01)            |
 | `outside_apps.allow`                | None: `humanOnly`                   | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                   | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 
@@ -310,6 +321,14 @@ replies of its thread with it, and an archive ends the room of the board and mak
 images private. Guests see a screen, so another board on it, other languages and the end
 of its pairing are level 2. A screen is paired by a person only (`humanOnly: secret`):
 the code is in the room in which the screen stands, and no chat gets it.
+
+A posting of the books is level 2 (BKS-01). A posted entry never changes: a reversal is a
+new entry, and both stay in the journal, so no step gives the state of before back. The
+person who asked decides, as on the Books page, where only an admin or the owner posts.
+The engine knows the key of each posting, so a second run answers the first entry. The
+payouts and the stock of a month post only what the books do not have. The limit of the
+receipts has the value of before in its answer, and the same operation with that value
+takes the change back; the entries that posted in between stay.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
 value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first
@@ -747,6 +766,6 @@ change through a transport prop or through the inventory access helper.
   `product-operations.test.ts`, `delivery-schedule.test.ts`, `shop-location.test.ts`,
   `bake-level.test.ts`, `stock-operations.test.ts`, `inventory-operations.test.ts` (a second
   run of a call after a lost answer), `menu-board-screen.test.ts` and
-  `agent-action-record.test.ts`. The artifacts are in
+  `books-operations.test.ts`, `agent-action-record.test.ts`. The artifacts are in
   `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
   message for each kind of event (`output/plan-200/event-watch*.json`).

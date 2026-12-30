@@ -220,7 +220,7 @@ it(
       { ...correction, reason: "The bill was 8,800 after all" },
       crypto.randomUUID(),
     );
-    expect([late.status, late.body]).toEqual([
+    expect([late.status, late.body]).toMatchObject([
       409,
       { ok: false, error: "entry_already_reversed" },
     ]);
@@ -275,7 +275,7 @@ it(
         crypto.randomUUID(),
       );
     const limits = [await setLimit(), await setLimit()];
-    expect(limits.map((each) => [each.status, each.body])).toEqual([
+    expect(limits.map((each) => [each.status, each.body])).toMatchObject([
       [200, { receiptPostLimit: 5_000 }],
       [200, { receiptPostLimit: 5_000 }],
     ]);

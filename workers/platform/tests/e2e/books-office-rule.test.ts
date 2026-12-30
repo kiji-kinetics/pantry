@@ -13,7 +13,6 @@
 import { expect, it } from "vitest";
 import { parseLedgerDocumentList } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksDocumentView } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import { parseBooksOfficeRuleView } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 
 import { writeArtifact } from "./bake-support";
 import {
@@ -26,7 +25,11 @@ import {
   photo,
   view,
 } from "./books-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -145,37 +148,39 @@ it(
     });
     const chat = await scriptedChat(fixture, owner, "ADOPTRULE");
     expect(lastScriptedOutput(journey, "ADOPTRULE")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const card = await onlyDraft(fixture, owner, chat);
+    const [card, ...otherCards] = await waitingOperations(fixture, owner);
+    if (card === undefined) throw new Error("No card waits for the owner");
+    expect(otherCards).toEqual([]);
     expect(card).toMatchObject({
-      state: "pending",
-      actionLabel: "Adopt the office rule",
-      staffMayConfirm: false,
-      summary:
-        "The office rule of the receipt photos (事務処理規程) for Boulangerie Kiji: Aiko Tanaka checks each photo, and Ren Sato takes the photos.",
+      operation: "ledger_office_rule.adopt",
+      level: 2,
+      title: { en: "Adopt the office rule of the receipt photos" },
+      facts: [
+        { label: { en: "Office rule" }, after: { en: "The first version" } },
+        { label: { en: "Business" }, after: NAMES.business, written: true },
+        { label: { en: "Manager" }, after: NAMES.manager, written: true },
+        {
+          label: { en: "Takes the photos" },
+          after: NAMES.operator,
+          written: true,
+        },
+      ],
     });
     expect(await ruleOf(fixture, owner)).toBeNull();
-    const cardByOperator = await draftAction(
+    const cardByOperator = await decideOperation(
       fixture,
       operator,
-      chat,
       card,
-      "confirm",
+      "allow",
     );
-    expect(cardByOperator.status).not.toBe(200);
+    expect(cardByOperator.status).toBe(404);
     expect(await ruleOf(fixture, owner)).toBeNull();
-    const cardConfirmed = await draftAction(
-      fixture,
-      owner,
-      chat,
-      card,
-      "confirm",
-    );
-    expect(cardConfirmed.status, await cardConfirmed.clone().text()).toBe(200);
-    expect(await cardConfirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
-    });
+    const cardConfirmed = await decideOperation(fixture, owner, card, "allow");
+    expect(cardConfirmed.status, JSON.stringify(cardConfirmed.body)).toBe(200);
+    expect(cardConfirmed.body).toMatchObject({ outcome: { changed: true } });
+    await agentKnowsTheEnd(owner, chat);
 
     // 4. The rule is a document of the books from today in Tokyo. Its text
     //    names the business and the two people, and the input period of
@@ -209,24 +214,25 @@ it(
       newNames,
     );
     expect(revised.status, JSON.stringify(revised.body)).toBe(200);
-    const revisedRule = parseBooksOfficeRuleView(revised.body);
-    if (!revisedRule.ok) throw new Error(JSON.stringify(revised.body));
-    expect(revisedRule.value.officeRule?.fromDate).toBe(today);
-    expect(revisedRule.value.officeRule?.documentId).not.toBe(
-      adopted?.documentId,
-    );
-    const secondText = await ruleText(
-      fixture,
-      owner,
-      revisedRule.value.officeRule?.documentId,
-    );
+    expect(revised.body).toMatchObject({
+      fromDate: today,
+      changed: true,
+      replacedDocumentId: adopted?.documentId,
+    });
+    const revisedRule = await ruleOf(fixture, owner);
+    expect(revisedRule?.fromDate).toBe(today);
+    expect(revisedRule?.documentId).not.toBe(adopted?.documentId);
+    const secondText = await ruleText(fixture, owner, revisedRule?.documentId);
     expect(secondText).toContain("二　作業担当者　Mio Kato");
     expect(secondText).toContain(startLine);
     expect(secondText).toContain(
       `この規程は、${year}年${month}月${day}日に改定した。`,
     );
     const again = await books(fixture, owner, "POST", "/office-rule", newNames);
-    expect(again.body).toEqual(revised.body);
+    expect(again.body).toMatchObject({
+      documentId: revisedRule?.documentId,
+      changed: false,
+    });
     const listed = await books(fixture, owner, "GET", "/documents");
     const documents = parseLedgerDocumentList(listed.body);
     if (!documents.ok) throw new Error(JSON.stringify(listed.body));
@@ -234,21 +240,21 @@ it(
       .filter((each) => each.document.kind === "office_rule")
       .map((each) => each.document.documentId);
     expect(versions.sort()).toEqual(
-      [adopted?.documentId, revisedRule.value.officeRule?.documentId].sort(),
+      [adopted?.documentId, revisedRule?.documentId].sort(),
     );
 
     await writeArtifact("plan-110/books-office-rule.json", {
       today,
       marksWithoutRule,
       operatorAdopt: byOperator.status,
-      card: { summary: card.summary, actionLabel: card.actionLabel },
+      card: { title: card.title, facts: card.facts },
       cardByOperator: cardByOperator.status,
       officeRule: adopted,
       marksAfterRule: {
         threeWeeksAgo: await markOf(fixture, owner, oldPhoto),
         today: await markOf(fixture, owner, todayPhoto),
       },
-      newVersion: revisedRule.value.officeRule,
+      newVersion: revisedRule,
       versions: versions.length,
       firstText,
       secondText,

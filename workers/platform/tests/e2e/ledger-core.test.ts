@@ -34,8 +34,12 @@ import {
   toolValue,
   view,
 } from "./books-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { archiveAsOwner, deleteAndRunPurge } from "./purge-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
@@ -173,7 +177,7 @@ it(
     );
     expect(conflict).toMatchObject({
       status: 409,
-      body: { error: "source_conflict" },
+      body: { error: "idempotency_key_conflict" },
     });
     const november = await month(fixture, owner, "2026-11");
     expect(november.entries.map((entry) => entry.entryId)).toEqual([
@@ -210,26 +214,33 @@ it(
     });
     const chat = await scriptedChat(fixture, owner, "REVERSERENT");
     expect(lastScriptedOutput(journey, "REVERSERENT")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const card = await onlyDraft(fixture, owner, chat);
+    const [card, ...otherCards] = await waitingOperations(fixture, owner);
+    if (card === undefined) throw new Error("No card waits for the owner");
+    expect(otherCards).toEqual([]);
     expect(card).toMatchObject({
-      state: "pending",
-      actionLabel: "Reverse the entry",
-      staffMayConfirm: false,
+      operation: "ledger_entry.reverse",
+      level: 2,
+      title: { en: "Reverse an entry of the books", ja: "仕訳を取り消す" },
+      facts: [
+        { label: { en: "Date" }, after: "2026-11-25" },
+        { label: { en: "Memo" }, after: "Rent of December", written: true },
+        { label: { en: "Total" }, after: "¥150,000" },
+        {
+          label: { en: "Reason" },
+          after: "Paid twice by mistake",
+          written: true,
+        },
+      ],
     });
-    expect(card.summary).toBe(
-      `Reverse the entry of 2026-11-25, "Rent of December" (¥150,000). Reason: Paid twice by mistake`,
-    );
     expect((await month(fixture, owner, "2026-11")).entries).toHaveLength(1);
-    const byStaff = await draftAction(fixture, operator, chat, card, "confirm");
-    expect(byStaff.status).not.toBe(200);
+    const byStaff = await decideOperation(fixture, operator, card, "allow");
+    expect(byStaff.status).toBe(404);
     expect((await month(fixture, owner, "2026-11")).entries).toHaveLength(1);
-    const confirmed = await draftAction(fixture, owner, chat, card, "confirm");
-    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
-    expect(await confirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
-    });
+    const confirmed = await decideOperation(fixture, owner, card, "allow");
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    await agentKnowsTheEnd(owner, chat);
 
     // 6. The month keeps the rent and its reversal; the bank is whole again.
     const after = await month(fixture, owner, "2026-11");
@@ -238,7 +249,9 @@ it(
     );
     expect(reversal).toMatchObject({
       memo: "Paid twice by mistake",
-      source: { kind: "manual", id: key },
+      // A reversal has the source of its entry.
+      source: after.entries.find((entry) => entry.entryId === rentEntryId)
+        ?.source,
       actor: { kind: "person", id: owner.userId },
     });
     expect(row(after, "ordinary_deposits")).toMatchObject({
@@ -271,7 +284,7 @@ it(
     expect([
       [reverseAgain.status, reverseAgain.body],
       [reverseReversal.status, reverseReversal.body],
-    ]).toEqual([
+    ]).toMatchObject([
       [409, { ok: false, error: "entry_already_reversed" }],
       [409, { ok: false, error: "entry_is_reversal" }],
     ]);
@@ -293,16 +306,16 @@ it(
         args: {
           entryId: waterEntryId,
           reason: "The bill was for another shop",
-          correction: null,
         },
         ask: [],
       },
     });
     const waterChat = await scriptedChat(fixture, owner, "REVERSEWATER");
     expect(lastScriptedOutput(waterJourney, "REVERSEWATER")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const waterCard = await onlyDraft(fixture, owner, waterChat);
+    const [waterCard] = await waitingOperations(fixture, owner);
+    if (waterCard === undefined) throw new Error("No card waits");
     const pageKey = `books-water-${crypto.randomUUID()}`;
     const onPage = await books(
       fixture,
@@ -322,15 +335,16 @@ it(
     );
     expect(onPage.status, JSON.stringify(onPage.body)).toBe(200);
     expect(entryId(onPageAgain.body)).toBe(entryId(onPage.body));
-    const staleConfirm = await draftAction(
+    const staleConfirm = await decideOperation(
       fixture,
       owner,
-      waterChat,
       waterCard,
-      "confirm",
+      "allow",
     );
-    const staleAnswer = await staleConfirm.text();
-    expect(staleAnswer).toContain("ledger_entry_already_reversed");
+    const staleAnswer = JSON.stringify(staleConfirm.body);
+    expect(staleConfirm.status, staleAnswer).toBe(409);
+    expect(staleAnswer).toContain("entry_already_reversed");
+    await agentKnowsTheEnd(owner, waterChat);
     expect(
       (await month(fixture, owner, "2026-11")).entries.filter(
         (entry) => entry.reversesEntryId === waterEntryId,
@@ -395,7 +409,7 @@ it(
       correction,
       `books-fix-${crypto.randomUUID()}`,
     );
-    expect([savedTwice.status, savedTwice.body]).toEqual([
+    expect([savedTwice.status, savedTwice.body]).toMatchObject([
       409,
       { ok: false, error: "entry_already_reversed" },
     ]);
@@ -437,58 +451,59 @@ it(
     const correctedId = entryId(saved.body);
     const fixJourney = installScriptedModel({
       CORRECTPOWER: {
-        tool: "ledger_entry_reverse",
+        tool: "ledger_entry_correct",
         args: {
           entryId: correctedId,
           reason: "The bill was 8,205",
-          correction: {
-            bookDate: "2026-11-28",
-            memo: "Electricity of November",
-            lines: [
-              {
-                accountCode: "utilities",
-                subAccountCode: null,
-                side: "debit",
-                amount: 8_205,
-              },
-              {
-                accountCode: "ordinary_deposits",
-                subAccountCode: null,
-                side: "credit",
-                amount: 8_205,
-              },
-            ],
-          },
+          bookDate: "2026-11-28",
+          memo: "Electricity of November",
+          registrationNumber: "keep",
+          lines: [
+            agentLine("utilities", "debit", 8_205),
+            agentLine("ordinary_deposits", "credit", 8_205),
+          ],
+          keepEntryTax: true,
         },
         ask: [],
       },
     });
     const fixChat = await scriptedChat(fixture, owner, "CORRECTPOWER");
     expect(lastScriptedOutput(fixJourney, "CORRECTPOWER")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const fixCard = await onlyDraft(fixture, owner, fixChat);
+    const [fixCard] = await waitingOperations(fixture, owner);
+    if (fixCard === undefined) throw new Error("No card waits");
     expect(fixCard).toMatchObject({
-      state: "pending",
-      actionLabel: "Correct the entry",
+      operation: "ledger_entry.correct",
+      level: 2,
+      title: { en: "Correct an entry of the books" },
+      facts: [
+        { label: { en: "Date" }, before: "2026-11-28", after: "2026-11-28" },
+        { label: { en: "Memo" }, written: true },
+        { label: { en: "Total of the entry before" }, after: "¥8,250" },
+        { label: { en: "Reason" }, after: "The bill was 8,205", written: true },
+        { label: { en: "Debit" }, after: { en: "Utilities · ¥8,205" } },
+        {
+          label: { en: "Credit" },
+          after: { en: "Ordinary deposits · ¥8,205" },
+        },
+        { label: { en: "Total" }, after: "¥8,205" },
+      ],
     });
-    expect(fixCard.summary).toBe(
-      `Correct the entry of 2026-11-28, "Electricity of November" (¥8,250): post "Electricity of November" on 2026-11-28 with Utilities debit ¥8,205; Ordinary deposits credit ¥8,205. Reason: The bill was 8,205`,
-    );
     const beforeConfirm = await month(fixture, owner, "2026-11");
     expect(
       beforeConfirm.entries.some(
         (entry) => entry.replacesEntryId === correctedId,
       ),
     ).toBe(false);
-    const fixConfirmed = await draftAction(
+    const fixConfirmed = await decideOperation(
       fixture,
       owner,
-      fixChat,
       fixCard,
-      "confirm",
+      "allow",
     );
-    expect(fixConfirmed.status, await fixConfirmed.clone().text()).toBe(200);
+    expect(fixConfirmed.status, JSON.stringify(fixConfirmed.body)).toBe(200);
+    await agentKnowsTheEnd(owner, fixChat);
     const afterFix = await month(fixture, owner, "2026-11");
     const agentReplacement = afterFix.entries.find(
       (entry) => entry.replacesEntryId === correctedId,
@@ -822,10 +837,7 @@ it(
         replacement: replacement?.entryId,
         statusOfFirst: first === undefined ? null : ledgerEntryStatus(first),
         utilitiesClosing: row(corrected, "utilities")?.closing,
-        agentCard: {
-          summary: fixCard.summary,
-          actionLabel: fixCard.actionLabel,
-        },
+        agentCard: { title: fixCard.title, facts: fixCard.facts },
         agentReplacement: agentReplacement?.entryId,
         utilitiesClosingAfterAgent: row(afterFix, "utilities")?.closing,
       },
@@ -840,7 +852,7 @@ it(
         setAside: dismissed.body,
         confirmSetAside: confirmSetAside.body,
       },
-      card: { summary: card.summary, actionLabel: card.actionLabel },
+      card: { title: card.title, facts: card.facts },
       trialBalanceAfterReversal: after.trialBalance,
       entries: after.entries.map((entry) => ({
         entryId: entry.entryId,
@@ -860,6 +872,20 @@ const RECEIPT_PNG = Uint8Array.from(
   (char) => char.charCodeAt(0),
 );
 const OTHER_RECEIPT_PNG = Uint8Array.from([...RECEIPT_PNG, 0]);
+
+/** One line as the agent gives it: the books fill in the tax. */
+function agentLine(accountCode: string, side: string, amount: number) {
+  return {
+    accountCode,
+    subAccountCode: null,
+    side,
+    amount,
+    taxCategory: null,
+    taxAmount: null,
+    invoiceState: null,
+    memo: null,
+  };
+}
 
 function setup() {
   return {
@@ -892,20 +918,12 @@ function scripts(rentEntryId: string): ScriptedTools {
     },
     REVERSERENT: {
       tool: "ledger_entry_reverse",
-      args: {
-        entryId: rentEntryId,
-        reason: "Paid twice by mistake",
-        correction: null,
-      },
+      args: { entryId: rentEntryId, reason: "Paid twice by mistake" },
       ask: ["books.entry.reverse"],
     },
     REVERSEAGAIN: {
       tool: "ledger_entry_reverse",
-      args: {
-        entryId: rentEntryId,
-        reason: "Paid twice by mistake",
-        correction: null,
-      },
+      args: { entryId: rentEntryId, reason: "Paid twice by mistake" },
       ask: [],
     },
   };

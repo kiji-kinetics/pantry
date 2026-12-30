@@ -10,6 +10,7 @@ import type { BooksWriteOffResult } from "@kiji-kinetics/area-books-contract/ui/
 import type { BOOKS_TAX_DATES } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
 import type { BooksReturnView } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import type { BooksYearCheck } from "@kiji-kinetics/area-books-contract/ui/year-end";
+import { booksRefusalText } from "@kiji-kinetics/area-books-contract/ui/refusals";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
 /**
@@ -45,78 +46,7 @@ export const BOOKS_MESSAGES = defineMessages({
     adminOnly: "Only an admin or the owner can see the books.",
     unavailable:
       "The books do not answer now. Nothing changed. Try again in a minute.",
-    refused: {
-      entry_unbalanced:
-        "The debits and the credits differ. Nothing was posted.",
-      period_closed: "That month is closed. Use a date in an open month.",
-      period_closing:
-        "That month is closing now. Wait a few minutes, then try again. Nothing was posted.",
-      period_before_books:
-        "The date is before the first month of the books. Nothing was posted.",
-      entry_already_reversed:
-        "This entry is already reversed. Nothing changed.",
-      entry_already_replaced:
-        "This entry already has a correction. Nothing changed.",
-      entry_is_reversal:
-        "This entry is a reversal, and a reversal cannot be changed. Post a new entry instead.",
-      books_already_set_up: "The books are already set up. Nothing changed.",
-      draft_not_waiting:
-        "This row no longer waits: somebody confirmed it or set it aside. Nothing changed.",
-      decision_stale:
-        "This row changed since the page showed it. Look at it again, then confirm.",
-      receipt_already_added:
-        "This file is already in the books. Nothing changed.",
-      books_receipt_invalid:
-        "Pantry takes a photo (JPEG, PNG or WebP) or a PDF of at most 10 MB. Nothing was added.",
-      document_not_found: "The file is not in the books.",
-      stock_month_not_ended:
-        "The month has not ended. Post its stock after its last day.",
-      stock_later_month_posted:
-        "A later month has its stock in the books already. Nothing was posted.",
-      books_account_missing:
-        "The chart of the books has no account that this needs. Nothing changed.",
-      books_bank_needed:
-        "The shop has more than one bank account. Choose the one that pays. Nothing was added.",
-      books_schedule_invalid:
-        "The schedule does not add up: each row needs a date, the principal, the interest and the balance after it, and the principal must sum to the drop of the balance. Nothing was added.",
-      fixed_entry_posted:
-        "A month from that month on has the entry of this contract. Reverse that entry first, or end it from a later month.",
-      fixed_entry_ended: "This contract has ended already. Nothing changed.",
-      period_not_ended:
-        "That month or business year has not ended. Try again after its last day.",
-      books_asset_rule_invalid:
-        "The law does not allow this write-off rule for this asset now. Choose a rule from the list. Nothing was added.",
-      fixed_asset_written_off:
-        "This asset has a write-off in the business year of that date or a later one. Reverse that entry in the journal first. Nothing changed.",
-      fixed_asset_retired:
-        "This asset is out of use from another date already. Nothing changed.",
-      depreciation_over_limit:
-        "An amount is above the limit of the write-off of the year. Nothing was posted.",
-      year_months_open:
-        "A month of this business year or an earlier year is not closed. Close each month first. The year is not closed.",
-      year_drafts_waiting:
-        "Rows wait in the journal of this business year. Confirm each one or set it aside. The year is not closed.",
-      year_checks_open:
-        "A check of the year end is open. Look at the list again. The year is not closed.",
-      close_proof_mismatch:
-        "The books changed since the page showed them. Look at the figures again, then close. Nothing is closed.",
-      close_running:
-        "Another close of this month runs now. Wait for it, then look at the month again. Nothing changed.",
-      books_close_unconfirmed:
-        "The close stopped before its end. Entries of the close are possibly in the books, and the month is possibly closed. Look at the month. If it is open, close it again.",
-      year_closed:
-        "This business year is closed. It takes no write-off and no change.",
-      year_not_found:
-        "The books have no business year for that month. Nothing changed.",
-      books_request_invalid:
-        "A value of the request does not fit. Check each field. Nothing changed.",
-      books_bill_not_open:
-        "This bill is paid already, or the books do not have it. Nothing was posted.",
-      books_supplier_unchecked:
-        "The sender of this bill is not linked to the supplier. Check the supplier in the document, tick the box, then confirm. Nothing was posted.",
-      books_paper_changed:
-        "The tax office changed the blank PDF of this form, so Pantry filled nothing: the boxes can be in other places now. Use Print, and copy the boxes onto the form by hand.",
-    },
+    refused: booksRefusalText("en"),
     setUp: {
       title: "Set up the books",
       detail:
@@ -1357,79 +1287,7 @@ export const BOOKS_MESSAGES = defineMessages({
     adminOnly: "帳簿を見られるのは管理者とオーナーだけです。",
     unavailable:
       "帳簿が今は応答しません。何も変わっていません。1分後にもう一度試してください。",
-    refused: {
-      entry_unbalanced: "借方と貸方が一致しません。仕訳は記帳されていません。",
-      period_closed:
-        "その月は締められています。開いている月の日付にしてください。",
-      period_closing:
-        "その月は締め処理中です。数分待ってから、もう一度してください。仕訳は記帳されていません。",
-      period_before_books:
-        "日付が帳簿の最初の月より前です。仕訳は記帳されていません。",
-      entry_already_reversed:
-        "この仕訳はすでに取り消されています。何も変わっていません。",
-      entry_already_replaced:
-        "この仕訳はすでに訂正されています。何も変わっていません。",
-      entry_is_reversal:
-        "この仕訳は取消の仕訳なので、変更できません。新しい仕訳を記帳してください。",
-      books_already_set_up:
-        "帳簿はすでに始まっています。何も変わっていません。",
-      draft_not_waiting:
-        "この行はもう確認待ちではありません。誰かが確認したか、除外しました。何も変わっていません。",
-      decision_stale:
-        "この行は表示した後に変わりました。もう一度見てから確認してください。",
-      receipt_already_added:
-        "このファイルはすでに帳簿にあります。何も変わっていません。",
-      books_receipt_invalid:
-        "写真（JPEG、PNG、WebP）または PDF で、10 MB までのファイルを使えます。何も追加していません。",
-      document_not_found: "そのファイルは帳簿にありません。",
-      stock_month_not_ended:
-        "その月はまだ終わっていません。月末の後に棚卸を記帳してください。",
-      stock_later_month_posted:
-        "後の月の棚卸がすでに記帳されています。何も記帳していません。",
-      books_account_missing:
-        "帳簿の勘定科目表に、必要な科目がありません。何も変わっていません。",
-      books_bank_needed:
-        "銀行口座が複数あります。支払元の口座を選んでください。何も追加していません。",
-      books_schedule_invalid:
-        "返済予定表が合いません。各行に日付、元金、利息、返済後の残高が必要で、元金の合計が残高の減少と一致する必要があります。何も追加していません。",
-      fixed_entry_posted:
-        "その月以降に、この契約の仕訳があります。先にその仕訳を取り消すか、より後の月から終了してください。",
-      fixed_entry_ended:
-        "この契約はすでに終了しています。何も変わっていません。",
-      period_not_ended:
-        "その月または事業年度はまだ終わっていません。最終日の後にもう一度お試しください。",
-      books_asset_rule_invalid:
-        "この資産には、その償却方法を今は使えません。一覧から方法を選んでください。何も追加していません。",
-      fixed_asset_written_off:
-        "その日付の事業年度以降に、この資産の減価償却の仕訳があります。先に仕訳帳でその仕訳を取り消してください。何も変わっていません。",
-      fixed_asset_retired:
-        "この資産はすでに別の日付で除却されています。何も変わっていません。",
-      depreciation_over_limit:
-        "当期の償却限度額を超える金額があります。何も記帳していません。",
-      year_months_open:
-        "この事業年度の月、または前の事業年度がまだ締められていません。先に各月を締めてください。年度は締められていません。",
-      year_drafts_waiting:
-        "この事業年度の仕訳帳に確認待ちの行があります。確定するか、対象外にしてください。年度は締められていません。",
-      year_checks_open:
-        "決算の確認に、まだ通っていない項目があります。一覧をもう一度見てください。年度は締められていません。",
-      close_proof_mismatch:
-        "表示した後に帳簿が変わりました。金額をもう一度見てから締めてください。何も締めていません。",
-      close_running:
-        "この月の締めを、ほかの人がいま実行しています。終わるのを待ってから、もう一度月を見てください。何も変わっていません。",
-      books_close_unconfirmed:
-        "締めは最後まで進む前に止まりました。締めの仕訳が帳簿に入っている可能性があり、月が締められている可能性もあります。月を確認してください。開いている場合は、もう一度締めてください。",
-      year_closed: "この事業年度は締め済みです。減価償却も変更も入りません。",
-      year_not_found:
-        "その月の事業年度は帳簿にありません。何も変わっていません。",
-      books_request_invalid:
-        "入力できない値があります。各項目を確かめてください。何も変わっていません。",
-      books_bill_not_open:
-        "この請求書は支払済みか、帳簿にありません。記帳されていません。",
-      books_supplier_unchecked:
-        "この請求書の送信者は仕入先に紐付いていません。書類で仕入先を確認し、チェックを入れてから確認してください。記帳されていません。",
-      books_paper_changed:
-        "この様式のPDFが差し替えられたため、Pantryは記入していません。欄の位置が変わっている可能性があります。「印刷」で各欄を出力し、様式に手書きで写してください。",
-    },
+    refused: booksRefusalText("ja"),
     setUp: {
       title: "帳簿を始める",
       detail:

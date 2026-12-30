@@ -34,7 +34,11 @@ import {
   photo,
   view,
 } from "./books-support";
-import { draftAction, onlyDraft } from "./chat-journey-support";
+import {
+  agentKnowsTheEnd,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -945,7 +949,7 @@ it(
       receiptPostLimit: 0,
     });
     expect(never.status, JSON.stringify(never.body)).toBe(200);
-    expect(never.body).toEqual({ receiptPostLimit: 0 });
+    expect(never.body).toMatchObject({ receiptPostLimit: 0 });
     const heldRow = await readRow(fixture, admin, photos.held, today, "drawer");
     expect(heldRow).toMatchObject({
       state: "waiting",
@@ -977,37 +981,37 @@ it(
     });
     const chat = await scriptedChat(fixture, owner, "LIMITFIVE");
     expect(lastScriptedOutput(journey, "LIMITFIVE")).toContain(
-      "configuration_drafted",
+      "operation_staged",
     );
-    const card = await onlyDraft(fixture, owner, chat);
+    const [card, ...otherCards] = await waitingOperations(fixture, owner);
+    if (card === undefined) throw new Error("No card waits for the owner");
+    expect(otherCards).toEqual([]);
     expect(card).toMatchObject({
-      state: "pending",
-      actionLabel: "Change the limit",
-      staffMayConfirm: false,
-      summary:
-        "A receipt that a member adds posts by itself under ¥5,000, not never.",
+      operation: "ledger_receipt_limit.set",
+      level: 2,
+      facts: [
+        {
+          label: { en: "A receipt posts by itself under" },
+          before: "¥0",
+          after: "¥5,000",
+        },
+      ],
     });
     expect(await limitOf(fixture, owner)).toBe(0);
-    const cardByOperator = await draftAction(
+    const cardByOperator = await decideOperation(
       fixture,
       operator,
-      chat,
       card,
-      "confirm",
+      "allow",
     );
-    expect(cardByOperator.status).not.toBe(200);
+    expect(cardByOperator.status).toBe(404);
     expect(await limitOf(fixture, owner)).toBe(0);
-    const cardConfirmed = await draftAction(
-      fixture,
-      owner,
-      chat,
-      card,
-      "confirm",
-    );
-    expect(cardConfirmed.status, await cardConfirmed.clone().text()).toBe(200);
-    expect(await cardConfirmed.json()).toMatchObject({
-      draft: { state: "settled", receiptCode: "accepted" },
+    const cardConfirmed = await decideOperation(fixture, owner, card, "allow");
+    expect(cardConfirmed.status, JSON.stringify(cardConfirmed.body)).toBe(200);
+    expect(cardConfirmed.body).toMatchObject({
+      outcome: { receiptPostLimit: 5_000, previousLimit: 0 },
     });
+    await agentKnowsTheEnd(owner, chat);
     const limitAfterCard = await limitOf(fixture, owner);
     expect(limitAfterCard).toBe(5_000);
 
@@ -1039,7 +1043,7 @@ it(
       keptReads: { noSuchDay: noSuchDayRow, beforeBooks: beforeBooksRow },
       unread: unreadRow,
       heldUnderNever: heldRow,
-      limitCard: { summary: card.summary, actionLabel: card.actionLabel },
+      limitCard: { title: card.title, facts: card.facts },
       limitAfterCard,
       modelCalls: model.reads,
     });

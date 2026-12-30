@@ -102,9 +102,20 @@ it(
     });
     expect(noted.text).toContain("operation_staged");
     const proposed = await agent.ask(fixture, author, {
-      question: "Let a receipt up to 1,234 yen post by itself.",
-      tool: "ledger_receipt_limit_set",
-      input: { receiptPostLimit: 1_234 },
+      question: "Add the rent of the shop to the books as a fixed entry.",
+      tool: "books_fixed_entry_propose",
+      input: {
+        kind: "rent",
+        memo: "Rent of the shop",
+        counterparty: null,
+        registrationNumber: null,
+        amount: 123_400,
+        dayOfMonth: 25,
+        firstMonth: "2026-12",
+        endMonth: null,
+        scheduleCsv: null,
+        bankSubAccountCode: null,
+      },
     });
     const card = await onlyDraft(fixture, author, proposed.conversationId);
 

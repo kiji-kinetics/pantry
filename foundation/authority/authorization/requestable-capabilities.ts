@@ -149,8 +149,11 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.booksLedgerRead]: {
     when: "When the work reads the books, a balance or an entry",
   },
+  [CAPABILITY_KEYS.booksEntryPost]: {
+    when: "When the work posts an entry, an expense with no receipt or a bill to the books",
+  },
   [CAPABILITY_KEYS.booksEntryReverse]: {
-    when: "When the work reverses an entry of the books",
+    when: "When the work reverses or corrects an entry of the books",
   },
   [CAPABILITY_KEYS.booksEntryPropose]: {
     when: "When the work puts an expense in the books",

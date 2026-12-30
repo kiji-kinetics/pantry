@@ -95,6 +95,7 @@ import {
   correctEntry,
   dismissDraft,
   postManualEntry,
+  type BooksPostedEntry,
   postMonthStock,
   postNoReceipt,
   postFixedEntries,
@@ -321,7 +322,7 @@ export function Workbook(
   const monthRead = useLatestRead(reader, { reloadOn: changes });
   const write = useMutation(
     async (change: BooksChange, idempotencyKey: string): Promise<Changed> => {
-      const entryMonth = (entry: LedgerEntry): Changed => ({
+      const entryMonth = (entry: BooksPostedEntry): Changed => ({
         month: entry.period,
         draft: null,
       });
@@ -399,9 +400,11 @@ export function Workbook(
           };
         case "stock":
           return {
-            month: (
-              await postMonthStock(organisationId, change.month, idempotencyKey)
-            ).month,
+            month: await postMonthStock(
+              organisationId,
+              change.month,
+              idempotencyKey,
+            ),
             draft: null,
           };
         case "fixed":

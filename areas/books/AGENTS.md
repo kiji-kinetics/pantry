@@ -10,17 +10,22 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
 - **Packages:** `@kiji-kinetics/area-books` (`server/` for the Worker, `ui/` for the Portal) and
   `@kiji-kinetics/area-books-contract` (`contract/`). The engine is `services/ledger` (the Worker
   `pantry-ledger`) with `@kiji-kinetics/ledger-contracts` and `@kiji-kinetics/ledger-client`.
-- **Agent tool family** (`server/agent-tools/books/`): `ledger_read`, `ledger_entry_reverse`,
+- **Operations** (`server/operations/`, FND-12): the postings of each day. The Books page
+  and the agent run the same definition: `ledger_entry.post`, `ledger_entry.reverse`,
+  `ledger_entry.correct`, `no_receipt_expense.post`, `books_bill.post`, `books_bill.pay`,
+  `provider_fee.post`, `books_payouts.post`, `month_stock.post`,
+  `ledger_receipt_limit.set` and `ledger_office_rule.adopt`. Each one is level 2: the
+  admin or the owner who asked answers one card, and nothing posts before the answer.
+  `parts.ts` holds what they share: the books of a step, the refusals with the words of
+  `contract/ui/refusals.ts`, the lines of an entry, the facts of a card and the key of
+  an engine command. A new posting is an operation there, with its sentence for each
+  refusal in both languages. BKS-01, "The operations of the postings", has the rules.
+- **Agent tool family** (`server/agent-tools/books/`): `ledger_read`,
   `ledger_draft_propose` (an expense from a person's words, with the photo or the PDF of the
   message when one is the receipt, as a row that waits; capability
-  `books.entry.propose`, operator and up), `ledger_receipt_limit_set` (a new limit of D4
-  on a card; capability `books.settings.change`, admin and owner) and
-  `ledger_office_rule_adopt` (the office rule of the receipt photos on a card, with the same
-  capability). A card's change reaches
+  `books.entry.propose`, operator and up). A card's change reaches
   Books through the port `booksEntries` of the contract, which the Worker wires. A new capability needs
   `node scripts/capability-policy-backfill-sql.mjs` on each regional database before the release.
-  With `correction`, the reversal card also posts the corrected entry, as an edit on the page does;
-  each line keeps the tax category and the invoice state of the entry's line in the same place.
   `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page.
   View `open_lines` lists the bank and card lines with no entry; an operator (granted
   `books.ledger.read`) reads only the lines that Sous Chef asked them about, and stages
@@ -28,13 +33,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `documents` searches the receipts and bills by date, amount and counterparty.
   `books_month_export` (phase 4) answers what the pack of a month holds, with the capability of
   `ledger_read`; it sends no file, and the pack downloads on the Books page only.
-  `books_payouts_post` (phase 3) stages the post of a month's payouts on a card
-  (capability `books.payouts.post`, admin and owner), through `booksEntries.postPayouts`.
   `books_fixed_entry_propose` (phase 6) stages a new fixed entry on a card (capability
   `books.settings.change`), through `booksEntries.addFixedEntry`; `ledger_read` view
-  `fixed_entries` lists them. `books_bill_pay` (phase 3) stages **Pay** of open bills
-  of one supplier on a card (capability `books.bills.pay`, admin and owner), through
-  `booksEntries.payBills`. `books_month_close` (phase 7, effect `receipt`, capability
+  `fixed_entries` lists them. `books_month_close` (phase 7, effect `receipt`, capability
   `books.month.close`, admin and owner) runs the month close with the person's count of
   the safe; its answer names the checks and no amount.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
@@ -46,7 +47,7 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `server/bills.ts` keeps the suppliers' bills on account (phase 3): 買掛金 of
   `supplier-<id>`, the bill with no file, the lots through the port `booksBillLots`
   (Kitchen's `writeBillLotCosts`), the suppliers through the port `booksSuppliers`, and
-  the open items, and **Pay** (`payBills`, `POST …/books/bills/pay`), whose 買掛金 line
+  the open items, and **Pay** (`payBills`, the operation `books_bill.pay`), whose 買掛金 line
   clears each bill. `server/inbox-bills.ts` stages a supplier's bill from the Inbox
   (電子取引) as a row that waits: the Inbox reaches it only through the port
   `booksInboxBills` of `contract/server/inbox-bills.ts`, which the Worker wires. A
@@ -105,7 +106,7 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   the stock of a month that has ended (phase 3): the port `booksStockValue` (Kitchen's
   `readKitchenStockValue`) gives the stock at the month end, Books keeps it as a document
   of the kind `stock_list` and posts the steps `opening`, `take_out` and `closing` with the
-  source `pantry.stock` (`POST …/books/months/<month>/stock`, the button of the month on
+  source `pantry.stock` (the operation `month_stock.post`, the button of the month on
   the page, `ledger_read` view `stock`). `server/pack-labels.ts` holds the words that the
   waste list and the stock list share. `server/archive.ts` is the archive for the owner of an archived Organisation
   and the owner's answer (`books_binding.archive_release`), which releases the purge and the
@@ -202,8 +203,10 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   that compares Pantry with the engine: one read derives that each time (Plan 110, 1A).
 - **The token.** Pantry's app token on a set of books comes from the operator token
   `LEDGER_SERVICE_TOKEN` and the Organisation (`organisationLedger`); Pantry stores no token.
-- **Each change has a key.** A manual entry takes the idempotency key of its request as its
-  source; a reversal sends `form:<key>` from the page and `card:<draft id>` from a card. The
+- **Each change has a key.** An operation makes the key of its engine command from the
+  key of its call (`ledgerKey` of `server/operations/parts.ts`): the source of a manual
+  entry, the request key of a reversal. A card from before the operations sends
+  `card:<draft id>`. The
   engine answers a repeat with the first result and refuses a different request under the key
   (Plan 110, 1A point 7), so Books needs no second read after a refusal. A receipt's file is the
   source of its row (`receipt`/document id), and a confirm carries the version of the row that the

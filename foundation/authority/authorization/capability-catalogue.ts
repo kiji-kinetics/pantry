@@ -87,6 +87,7 @@ export const CAPABILITY_KEYS = {
   booksLedgerRead: "books.ledger.read",
   booksEntryReverse: "books.entry.reverse",
   booksEntryPropose: "books.entry.propose",
+  booksEntryPost: "books.entry.post",
   booksSettingsChange: "books.settings.change",
   booksPayoutsPost: "books.payouts.post",
   booksBillsPay: "books.bills.pay",
@@ -701,6 +702,17 @@ const CAPABILITY_SEEDS = {
     providerDependency: NONE,
     policyModes: "enabled_disabled",
   },
+  [CAPABILITY_KEYS.booksEntryPost]: {
+    label: capabilityText("Propose an entry of the books"),
+    description: capabilityText(
+      "Propose an entry of the books, as on the Books page: a manual entry, an expense with no receipt, a supplier's bill with no file, the fee of a provider's payout or the stock of a month end. An admin or the owner who asked confirms it on a card; then the entry posts. A posted entry never changes: a reversal corrects it.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
   [CAPABILITY_KEYS.booksEntryReverse]: {
     label: capabilityText("Propose the reversal of an entry of the books"),
     description: capabilityText(
@@ -710,7 +722,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.booksSettingsChange]: {
     label: capabilityText("Propose a change of a setting of the books"),
@@ -721,7 +733,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.booksPayoutsPost]: {
     label: capabilityText("Propose the post of the payouts of a month"),
@@ -732,7 +744,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.booksBillsPay]: {
     label: capabilityText("Propose the payment of supplier bills"),
@@ -743,7 +755,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.booksMonthClose]: {
     label: capabilityText("Close a month of the books"),
