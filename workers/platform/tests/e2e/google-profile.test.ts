@@ -618,6 +618,26 @@ it(
       "GET mybusinessplaceactions.googleapis.com/v1/locations/222/placeActionLinks",
     ]);
 
+    await anHourPasses();
+    const olderAnswer = Promise.withResolvers<void>();
+    google.approved = false;
+    google.accountsWait = olderAnswer.promise;
+    const requestsBeforeOlderRead = google.requests.length;
+    const olderRead = readPage(staff);
+    await expect
+      .poll(() => google.requests.length, { timeout: 20_000 })
+      .toBe(requestsBeforeOlderRead + 2);
+    google.approved = true;
+    google.accountsWait = null;
+    const newerRead = await readPage(owner);
+    expect(newerRead).toMatchObject({ state: "connected", differences: [] });
+    olderAnswer.resolve();
+    expect(await olderRead).toMatchObject({
+      state: "connected",
+      readAt: newerRead.readAt,
+    });
+    expect(await readPage(owner)).toEqual(newerRead);
+
     // 11. Google stops the sign-in. The page asks for a new one and reads no
     //     profile until then.
     google.signInAccepted = false;

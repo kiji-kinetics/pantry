@@ -320,11 +320,13 @@ export async function saveGoogleProfileRead(
     asked.answer.locationName !== answer.locationName ||
     before !== JSON.stringify(saved);
   const askedLink = `organisation_id = ? AND credential_ref = ?
-         AND location_name IS ?`;
+         AND location_name IS ?
+         AND (profile_read_at IS NULL OR profile_read_at < ?)`;
   const askedBindings = [
     organisationId,
     asked.credentialRef,
     asked.answer.locationName,
+    readAt,
   ];
   const statement = changed
     ? db
