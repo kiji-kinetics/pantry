@@ -164,12 +164,12 @@ const shadowMatchSchema = Type.Object({
 });
 export type BakeShadowMatch = Static<typeof shadowMatchSchema>;
 
-const modeSchema = Type.Union([
+export const bakeRunModeSchema = Type.Union([
   Type.Literal("shadow"),
   Type.Literal("approval"),
 ]);
 
-const holdSchema = Type.Object({
+export const bakeRunHoldSchema = Type.Object({
   code: Type.Union([
     Type.Literal("failed_attempt"),
     Type.Literal("result_unknown"),
@@ -188,7 +188,7 @@ const holdSchema = Type.Object({
   sourceKey: nullable(text),
   at: time,
 });
-export type BakeRunHold = Static<typeof holdSchema>;
+export type BakeRunHold = Static<typeof bakeRunHoldSchema>;
 
 /** Where a person saw the mould group of a held task. */
 const seenSchema = Type.Union([
@@ -199,21 +199,28 @@ const seenSchema = Type.Union([
 ]);
 export type BakeRunSeen = Static<typeof seenSchema>;
 
-const settlementSchema = Type.Object({
-  holdCode: holdSchema.properties.code,
+export const bakeRunSettlementSchema = Type.Object({
+  holdCode: bakeRunHoldSchema.properties.code,
   step: nullable(text),
   decision: Type.Union([Type.Literal("continue"), Type.Literal("stop")]),
   seen: nullable(seenSchema),
   by: text,
   at: time,
 });
-export type BakeRunSettlement = Static<typeof settlementSchema>;
+export type BakeRunSettlement = Static<typeof bakeRunSettlementSchema>;
 
 const role = Type.Union([
   Type.Literal("owner"),
   Type.Literal("admin"),
   Type.Literal("operator"),
 ]);
+
+export const bakeRunApprovalSchema = Type.Object({
+  by: text,
+  role,
+  via: Type.Union([Type.Literal("portal"), Type.Literal("slack")]),
+  at: time,
+});
 
 const runStateSchema = Type.Union([
   Type.Literal("not_started"),
@@ -231,19 +238,12 @@ const runSchema = Type.Object({
   proposalId: Type.String({ pattern: "^bake_[a-f0-9]{24}$" }),
   productName: text,
   /** `shadow`: the run watches and sends nothing (S5). */
-  mode: modeSchema,
+  mode: bakeRunModeSchema,
   state: runStateSchema,
   /** Why the run did not start, while it has not started. */
   problem: nullable(Type.Object({ code: text, message: text })),
-  hold: nullable(holdSchema),
-  approval: nullable(
-    Type.Object({
-      by: text,
-      role,
-      via: Type.Union([Type.Literal("portal"), Type.Literal("slack")]),
-      at: time,
-    }),
-  ),
+  hold: nullable(bakeRunHoldSchema),
+  approval: nullable(bakeRunApprovalSchema),
   devices: Type.Array(
     Type.Object({
       deviceId: text,
@@ -306,7 +306,7 @@ const runSchema = Type.Object({
     }),
   ),
   /** Each hold that a person settled, oldest first. */
-  settlements: Type.Array(settlementSchema),
+  settlements: Type.Array(bakeRunSettlementSchema),
   view: nullable(viewSchema),
   /** A shadow run's observed moves, each matched to its planned task. */
   shadow: nullable(

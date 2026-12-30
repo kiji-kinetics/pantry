@@ -313,6 +313,7 @@ export {
 } from "./devices.ts";
 export {
   type CobotClockEntry,
+  cobotObservedMessageSchema,
   type CobotObserved,
   type CobotReport,
   type CobotRunSignal,

@@ -10,13 +10,14 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { isRecord } from "@kiji-kinetics/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   readBillingAccount,
   readBillingAccountOfStripeCustomer,
   updateBillingAccountFromStripeEvent,
   type BillingAccount,
+  type BillingPayment,
 } from "../account/billing-account";
 import { jevBilling } from "../jev-billing-port";
 import {
@@ -72,7 +73,7 @@ type BillingEvent = Readonly<{ created: number; customerId: string }> &
     | Readonly<{
         kind: "subscription";
         subscriptionId: string;
-        paymentState: BillingPaymentState;
+        paymentState: Exclude<BillingPaymentState, "none">;
       }>
     | Readonly<{
         kind: "invoice_paid" | "invoice_payment_failed";
@@ -140,8 +141,7 @@ export async function applyStripeBillingEvent(
     await syncJev(account, next.paymentState);
     const stored = await updateBillingAccountFromStripeEvent(scope.database, {
       organisationId: account.organisationId,
-      stripeSubscriptionId: next.stripeSubscriptionId,
-      paymentState: next.paymentState,
+      payment: next,
       eventCreated: event.created,
       now: input.now,
     });
@@ -247,11 +247,7 @@ async function locateBillingAccount(
 function accountAfterEvent(
   account: BillingAccount,
   event: BillingEvent,
-): Pick<BillingAccount, "paymentState" | "stripeSubscriptionId"> {
-  const unchanged = {
-    paymentState: account.paymentState,
-    stripeSubscriptionId: account.stripeSubscriptionId,
-  };
+): BillingPayment {
   switch (event.kind) {
     case "checkout_completed":
       // A completed Checkout starts the subscription, also after a cancel.
@@ -263,21 +259,23 @@ function accountAfterEvent(
       // An event of an earlier subscription says nothing about this one.
       return account.stripeSubscriptionId !== null &&
         account.stripeSubscriptionId !== event.subscriptionId
-        ? unchanged
+        ? account
         : {
             paymentState: event.paymentState,
             stripeSubscriptionId: event.subscriptionId,
           };
     case "invoice_payment_failed":
       return account.paymentState === "active" && ofAccount(account, event)
-        ? { ...unchanged, paymentState: "past_due" }
-        : unchanged;
+        ? { ...account, paymentState: "past_due" }
+        : account;
     case "invoice_paid":
       // A paid invoice repairs a failed payment. It does not start a
       // subscription and does not bring back a canceled one.
       return account.paymentState === "past_due" && ofAccount(account, event)
-        ? { ...unchanged, paymentState: "active" }
-        : unchanged;
+        ? { ...account, paymentState: "active" }
+        : account;
+    default:
+      return assertNever(event);
   }
 }
 

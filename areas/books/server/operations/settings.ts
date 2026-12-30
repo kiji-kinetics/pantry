@@ -228,7 +228,7 @@ export const ledgerOfficeRuleAdopt = defineOperation({
     const adopted = await adoptOfficeRule(booksScope(context), {
       userId: context.actor.member.userId,
       request: input,
-      now: context.now,
+      confirmedAt: context.now,
     });
     if (!adopted.ok) return afterChange(adopted.error);
     const rule = adopted.value.officeRule;

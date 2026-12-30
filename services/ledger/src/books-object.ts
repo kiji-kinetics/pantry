@@ -38,6 +38,7 @@ import {
   parseSetLedgerStatementAccount,
   parseAddLedgerStatementLines,
   parseLinkLedgerStatementMatch,
+  ledgerDocumentId,
   type LedgerActor,
   type LedgerDocumentKind,
   type LedgerDocumentQuery,
@@ -706,7 +707,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     // erase while the file went up; then the file goes again.
     await this.bucket().put(r2Key, bytes, { httpMetadata: { contentType } });
     const actor: LedgerActor = { kind: actorKind, id: actorId };
-    const documentId = `doc_${sha256.slice(0, 32)}`;
+    const documentId = ledgerDocumentId(sha256);
     const closed = this.ctx.storage.transactionSync(() => {
       const closed = store.lifeRefusal();
       if (closed !== undefined) return closed;

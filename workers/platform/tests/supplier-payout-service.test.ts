@@ -415,7 +415,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       executionDeadline: "2026-09-07T00:00:00Z",
       now: 20,
       validate: VALID,
-      readDestinationProposer: async () => "operator_maker",
     });
     expect(approved.ok).toBe(true);
     const payout = await readSupplierPayout(
@@ -440,7 +439,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       executionDeadline: "2026-09-07T00:00:00Z",
       now: 20,
       validate: VALID,
-      readDestinationProposer: async () => "operator_maker",
     });
     expect(approved).toEqual({ ok: false, error: "approver_is_proposer" });
     expect(
@@ -464,7 +462,6 @@ describe("supplier payout service", function payoutServiceSuite() {
         ok: true,
         value: { economicsDigest: DIGEST, matchesApproval: false },
       }),
-      readDestinationProposer: async () => "operator_maker",
     });
     expect(approved).toEqual({ ok: false, error: "economics_changed" });
   });
@@ -482,7 +479,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       executionDeadline: "2026-09-07T00:00:00Z",
       now: 20,
       validate: VALID,
-      readDestinationProposer: async () => "operator_maker",
     });
     let stateAtCallTime: string | undefined;
     const provider: SupplierPayoutProvider = {
@@ -577,7 +573,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       executionDeadline: "2026-09-07T00:00:00Z",
       now: 20,
       validate: VALID,
-      readDestinationProposer: async () => "operator_maker",
     });
     const submitted = await submitSupplierPayout({
       db,
@@ -630,7 +625,6 @@ describe("supplier payout service", function payoutServiceSuite() {
       executionDeadline: "2026-09-07T00:00:00Z",
       now: 20,
       validate: VALID,
-      readDestinationProposer: async () => "operator_maker",
     });
     const submitted = await submitSupplierPayout({
       db,

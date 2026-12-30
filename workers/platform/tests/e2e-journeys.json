@@ -221,6 +221,7 @@
         "shop-discounts",
         "pi-payment-routes",
         "portal-supplier-payout-read",
+        "supplier-account-change",
         "slack-supplier-payout-audience",
         "description-draft-reconnect",
         "description-draft-publish",

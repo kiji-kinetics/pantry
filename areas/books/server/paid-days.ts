@@ -124,15 +124,12 @@ function payoutOf(entry: LedgerEntry): PayoutLine | null {
 export async function clearPostedPayout(
   books: Books,
   posted: Readonly<{
-    entryId: string | null;
+    entryId: string;
     source: LedgerEntry["source"];
     lines: readonly AnyLine[];
   }>,
 ): Promise<BooksResult<null>> {
-  if (
-    posted.entryId === null ||
-    payoutReceivable(posted.source, posted.lines) === null
-  )
+  if (payoutReceivable(posted.source, posted.lines) === null)
     return { ok: true, value: null };
   const entry = await books.ledger.readEntry(books.booksId, posted.entryId);
   if (!entry.ok) return { ok: false, error: failure(entry) };

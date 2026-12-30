@@ -7,7 +7,6 @@ import type {
 import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
 import type {
   BakeAuthorityMode,
-  BakeRunHold,
   BakeRunRecord,
   BakeRunSeen,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -29,6 +28,23 @@ import {
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
+import {
+  completedRun,
+  continuedRun,
+  heldRun,
+  isActiveRun,
+  pausedRun,
+  resumedRun,
+  startedRun,
+  stoppedRun,
+  type ActiveBakeRun,
+  type BakeRunApproval,
+  type BakeRunDevice,
+  type HeldBakeRun,
+  type RunningBakeRun,
+  type StoredBakeRun,
+} from "./run-lifecycle";
 import { writeBakeRunStarted, writeBakeRunState } from "./run-records";
 import {
   listBakeRunActions,
@@ -37,9 +53,7 @@ import {
   saveBakeRun,
   setBakeRunActionState,
   writeBakeRunAction,
-  type BakeRunApproval,
-  type BakeRunDevice,
-  type StoredBakeRun,
+  type BakeRunAction,
 } from "./run-store";
 
 /**
@@ -190,16 +204,6 @@ function deviceOf(run: StoredBakeRun, sourceKey: string): BakeRunDevice {
   return device;
 }
 
-function held(
-  run: StoredBakeRun,
-  hold: Omit<BakeRunHold, "at">,
-  now: number,
-): StoredBakeRun {
-  if (run.hold !== null || run.state === "completed" || run.state === "stopped")
-    return run;
-  return { ...run, state: "held", hold: { ...hold, at: now } };
-}
-
 /**
  * Saves the run. Its summary row, its alarm and its Slack card change only
  * when its state or its hold changes, and Slack hears of an over-bake risk
@@ -214,18 +218,11 @@ async function persist(
   saveBakeRun(ctx.sql, after, now);
   const changed =
     before?.state !== after.state || before.hold?.code !== after.hold?.code;
-  if (changed)
-    await writeBakeRunState(ctx.db, ctx.organisationId, {
-      runId: after.runId,
-      state: after.state,
-      holdCode: after.hold?.code ?? null,
-      endedAt: after.endedAt,
-      now,
-    });
+  if (changed) await writeBakeRunState(ctx.db, ctx.organisationId, after, now);
   if (changed || (before !== null && wantsAlarm(before) !== wantsAlarm(after)))
     if (wantsAlarm(after)) await ctx.alarm.at(now + WATCH_MS);
     else await ctx.alarm.clear();
-  if (changed && (after.state === "completed" || after.state === "stopped"))
+  if (changed && !isActiveRun(after))
     await ctx.devices.unwatch(ctx.actorId, after.devices);
   const risk = before?.overBake === null && after.overBake !== null;
   if (!changed && !risk) return;
@@ -305,19 +302,16 @@ export async function startBakeRun(
         code: physical.error.code,
       }),
     );
-  const run: StoredBakeRun = {
+  const run = startedRun({
     organisationId: ctx.organisationId,
     runId: start.runId,
     proposalId: start.proposalId,
     productName: start.productName,
     mode: start.mode,
-    state: "running",
     input: start.input,
     devices: start.devices,
     approval: start.approval,
     physical: physical.value,
-    hold: null,
-    pausedDevices: [],
     lastEvidenceAt: now,
     observed: [],
     unloadGraceSeconds: start.unloadGraceSeconds,
@@ -325,8 +319,7 @@ export async function startBakeRun(
     overBake: null,
     settlements: [],
     startedAt: now,
-    endedAt: null,
-  };
+  });
   await ctx.devices.watch(ctx.actorId, run.devices);
   saveBakeRun(ctx.sql, run, now);
   await writeBakeRunStarted(ctx.db, ctx.organisationId, {
@@ -349,11 +342,13 @@ export async function startBakeRun(
  */
 async function advance(
   ctx: BakeRunContext,
-  start: StoredBakeRun,
+  start: ActiveBakeRun,
   evidence: readonly PhysicalEvidence[],
   now: number,
 ): Promise<StoredBakeRun> {
-  let run = await resendWritten(ctx, start, now);
+  let run: ActiveBakeRun =
+    start.state === "running" ? await resendWritten(ctx, start, now) : start;
+  let ended: StoredBakeRun | null = null;
   let driven: PhysicalStop = drivePhysicalRun(run.physical, evidence, HORIZON);
   for (let turn = 0; turn < 256; turn += 1) {
     run = { ...run, physical: driven.run };
@@ -361,7 +356,7 @@ async function advance(
       (item) => item.outcome === "refused",
     );
     if (refused !== undefined)
-      run = held(
+      run = heldRun(
         run,
         {
           code: "stale_evidence",
@@ -382,12 +377,11 @@ async function advance(
     const stop = driven.stop;
     if (stop.kind === "evidence") break;
     if (stop.kind === "completed") {
-      if (run.state === "running")
-        run = { ...run, state: "completed", endedAt: now };
+      if (run.state === "running") ended = completedRun(run, now);
       break;
     }
     if (stop.kind === "disposition") {
-      run = held(
+      run = heldRun(
         run,
         {
           code: "failed_attempt",
@@ -409,7 +403,7 @@ async function advance(
       break;
     }
     if (stop.kind !== "dispatch") {
-      run = held(
+      run = heldRun(
         run,
         {
           code: "engine_stop",
@@ -430,17 +424,17 @@ async function advance(
     run = sent.run;
     driven = sent.driven;
   }
-  run = withOverBake(
-    withProgress(run, now),
+  const after = withOverBake(
+    withProgress(ended ?? run, now),
     latestSeconds(run.physical, null),
     now,
   );
-  await persist(ctx, start, run, now);
-  return run;
+  await persist(ctx, start, after, now);
+  return after;
 }
 
 /** The run with the time when each device's sequence last rose. */
-function withProgress(run: StoredBakeRun, now: number): StoredBakeRun {
+function withProgress<Run extends StoredBakeRun>(run: Run, now: number): Run {
   let progress = run.progress;
   for (const [sourceKey, device] of Object.entries(run.physical.ledger.devices))
     if (device.sequence > (progress[sourceKey]?.sequence ?? -1))
@@ -457,11 +451,11 @@ function withProgress(run: StoredBakeRun, now: number): StoredBakeRun {
  */
 async function dispatchStep(
   ctx: BakeRunContext,
-  start: StoredBakeRun,
+  start: RunningBakeRun,
   step: string,
   message: CobotTaskMessage,
   now: number,
-): Promise<Readonly<{ run: StoredBakeRun; driven: PhysicalStop }>> {
+): Promise<Readonly<{ run: ActiveBakeRun; driven: PhysicalStop }>> {
   const device = deviceOf(start, message.sourceKey);
   writeBakeRunAction(ctx.sql, {
     requestId: message.requestId,
@@ -479,7 +473,7 @@ async function dispatchStep(
   });
   if (!reserved) {
     setBakeRunActionState(ctx.sql, message.requestId, "refused", now);
-    const run = held(
+    const run = heldRun(
       start,
       {
         code: "device_not_ready",
@@ -499,54 +493,86 @@ async function dispatchStep(
     };
   }
   const driven = drivePhysicalRun(start.physical, [message], HORIZON);
-  let run: StoredBakeRun = {
+  const run: RunningBakeRun = {
     ...start,
     physical: driven.run,
     lastEvidenceAt: now,
   };
   saveBakeRun(ctx.sql, run, now);
-  const sent = await ctx.devices.dispatch(device, {
+  return { run: await send(ctx, run, step, message, now), driven };
+}
+
+async function send(
+  ctx: BakeRunContext,
+  run: RunningBakeRun,
+  step: string,
+  message: CobotTaskMessage,
+  now: number,
+): Promise<ActiveBakeRun> {
+  const { requestId, sourceKey } = message;
+  const device = deviceOf(run, sourceKey);
+  const answer = await ctx.devices.dispatch(device, {
     message,
     runActorId: ctx.actorId,
     approval: run.approval,
   });
-  setBakeRunActionState(
-    ctx.sql,
-    message.requestId,
-    sent === "known" ? "sent" : sent,
-    now,
-  );
-  if (sent === "refused")
-    run = held(
-      run,
-      {
-        code: "dispatch_refused",
-        message: bakeText(
-          "The device fleet refused {step} for {device}: the run did not watch the device. Nothing was sent. Settle the run to send it again, or stop it.",
-          { step, device: device.name },
-        ),
-        step,
-        requestId: message.requestId,
-        sourceKey: device.sourceKey,
-      },
-      now,
-    );
-  if (sent === "unsent")
-    run = held(
-      run,
-      {
-        code: "dispatch_unsent",
-        message: bakeText(
-          "The gateway of {device} was not connected, so {step} was not sent. Settle the run to send it when the gateway is back.",
-          { device: device.name, step },
-        ),
-        step,
-        requestId: message.requestId,
-        sourceKey: device.sourceKey,
-      },
-      now,
-    );
-  return { run, driven };
+  switch (answer) {
+    case "sent":
+    case "known":
+      setBakeRunActionState(ctx.sql, requestId, "sent", now);
+      return run;
+    case "refused":
+      setBakeRunActionState(ctx.sql, requestId, "refused", now);
+      return heldRun(
+        run,
+        {
+          code: "dispatch_refused",
+          message: bakeText(
+            "The device fleet refused {step} for {device}: the run did not watch the device. Nothing was sent. Settle the run to send it again, or stop it.",
+            { step, device: device.name },
+          ),
+          step,
+          requestId,
+          sourceKey,
+        },
+        now,
+      );
+    case "unsent":
+      setBakeRunActionState(ctx.sql, requestId, "unsent", now);
+      return heldRun(
+        run,
+        {
+          code: "dispatch_unsent",
+          message: bakeText(
+            "The gateway of {device} was not connected, so {step} was not sent. Settle the run to send it when the gateway is back.",
+            { device: device.name, step },
+          ),
+          step,
+          requestId,
+          sourceKey,
+        },
+        now,
+      );
+    default:
+      return assertNever(answer);
+  }
+}
+
+function messageOf(
+  run: StoredBakeRun,
+  { requestId, sourceKey, task }: BakeRunAction,
+): CobotTaskMessage | null {
+  const record = run.physical.ledger.dispatches[requestId];
+  return record === undefined
+    ? null
+    : {
+        type: "cobot_task",
+        requestId,
+        sourceKey,
+        runId: run.physical.bake.runId,
+        taskId: record.engineTask,
+        task,
+      };
 }
 
 /**
@@ -556,35 +582,28 @@ async function dispatchStep(
  */
 async function resendWritten(
   ctx: BakeRunContext,
-  run: StoredBakeRun,
+  start: RunningBakeRun,
   now: number,
-): Promise<StoredBakeRun> {
-  if (run.state !== "running") return run;
+): Promise<ActiveBakeRun> {
+  let run: ActiveBakeRun = start;
   for (const action of listBakeRunActions(ctx.sql)) {
+    if (run.state !== "running") break;
     if (action.state !== "written") continue;
-    const record = run.physical.ledger.dispatches[action.requestId];
-    if (record === undefined) continue;
-    const device = deviceOf(run, action.sourceKey);
-    const sent = await ctx.devices.dispatch(device, {
-      message: {
-        type: "cobot_task",
-        requestId: action.requestId,
-        sourceKey: action.sourceKey,
-        runId: run.physical.bake.runId,
-        taskId: record.engineTask,
-        task: action.task,
-      },
-      runActorId: ctx.actorId,
-      approval: run.approval,
-    });
-    setBakeRunActionState(
-      ctx.sql,
-      action.requestId,
-      sent === "known" ? "sent" : sent,
-      now,
-    );
+    const message = messageOf(run, action);
+    if (message !== null) run = await send(ctx, run, action.step, message, now);
   }
   return run;
+}
+
+type DispatchRecord = PhysicalRun["ledger"]["dispatches"][string];
+
+function endReport({ reports }: DispatchRecord) {
+  return reports.find(
+    (report) =>
+      report.state === "completed" ||
+      report.state === "rejected" ||
+      report.state === "indeterminate",
+  );
 }
 
 /** A report, clock, observed move or fault of one of the run's devices. */
@@ -594,14 +613,14 @@ export async function receiveBakeRunSignal(
   now: number,
 ): Promise<void> {
   const stored = loadBakeRun(ctx.sql);
-  if (stored === null || stored.state === "stopped") return;
+  if (stored === null || !isActiveRun(stored)) return;
   if (stored.mode === "shadow") {
     if (signal.kind === "observed")
       await observeShadowMove(ctx, stored, signal.observed, now);
     return;
   }
   const keys = new Set(stored.devices.map((device) => device.sourceKey));
-  let run: StoredBakeRun = stored;
+  let run: ActiveBakeRun = stored;
   const evidence: PhysicalEvidence[] = [];
   switch (signal.kind) {
     case "report":
@@ -621,7 +640,7 @@ export async function receiveBakeRunSignal(
       return;
     case "fault":
       if (!keys.has(signal.sourceKey)) return;
-      run = held(
+      run = heldRun(
         run,
         {
           code: "device_fault",
@@ -641,7 +660,7 @@ export async function receiveBakeRunSignal(
       break;
     case "device_revoked":
       if (!keys.has(signal.sourceKey)) return;
-      run = held(
+      run = heldRun(
         run,
         {
           code: "device_revoked",
@@ -657,7 +676,7 @@ export async function receiveBakeRunSignal(
       );
       break;
     case "connection_lost":
-      run = held(
+      run = heldRun(
         run,
         {
           code: "result_unknown",
@@ -672,8 +691,6 @@ export async function receiveBakeRunSignal(
       );
       break;
   }
-  // A late report after the end changes nothing.
-  if (run.state === "completed") return;
   await advanceSaved(ctx, stored, run, evidence, now);
 }
 
@@ -691,7 +708,7 @@ function shadowOf(run: StoredBakeRun) {
  */
 async function observeShadowMove(
   ctx: BakeRunContext,
-  run: StoredBakeRun,
+  run: ActiveBakeRun,
   observed: CobotObserved,
   now: number,
 ): Promise<void> {
@@ -706,12 +723,12 @@ async function observeShadowMove(
     )
   )
     return;
-  let after: StoredBakeRun = {
+  const seen: RunningBakeRun = {
     ...run,
     observed: [...run.observed, observed],
     lastEvidenceAt: now,
   };
-  const shadow = shadowOf(after);
+  const shadow = shadowOf(seen);
   const done =
     shadow.unobserved.length === 0 &&
     run.physical.bake.plan.steps.every((step) =>
@@ -720,8 +737,7 @@ async function observeShadowMove(
           match.planned?.key === step.key && match.state === "completed",
       ),
     );
-  if (done) after = { ...after, state: "completed", endedAt: now };
-  await persist(ctx, run, after, now);
+  await persist(ctx, run, done ? completedRun(seen, now) : seen, now);
   if (done) {
     const steps = run.physical.bake.plan.steps.length;
     await ctx.endProposal(
@@ -742,8 +758,8 @@ function refuseShadow(): Result<never, BakeRunError> {
 /** Saves a change that `advance` does not see, then advances. */
 async function advanceSaved(
   ctx: BakeRunContext,
-  before: StoredBakeRun,
-  run: StoredBakeRun,
+  before: ActiveBakeRun,
+  run: ActiveBakeRun,
   evidence: readonly PhysicalEvidence[],
   now: number,
 ): Promise<StoredBakeRun> {
@@ -763,19 +779,12 @@ export async function watchBakeRun(
   now: number,
 ): Promise<void> {
   const run = loadBakeRun(ctx.sql);
-  if (run === null || !wantsAlarm(run)) {
+  if (run === null || !isActiveRun(run) || !wantsAlarm(run)) {
     await ctx.alarm.clear();
     return;
   }
   const open = Object.values(run.physical.ledger.dispatches).find(
-    (record) =>
-      record.lost === null &&
-      !record.reports.some(
-        (report) =>
-          report.state === "completed" ||
-          report.state === "rejected" ||
-          report.state === "indeterminate",
-      ),
+    (record) => record.lost === null && endReport(record) === undefined,
   );
   // A device is silent when no new line of it came: a repeated or stale
   // clock of a frozen device is no sign of life.
@@ -788,7 +797,7 @@ export async function watchBakeRun(
     open !== undefined &&
     now - heard > EVIDENCE_LOST_MS
   ) {
-    const after = held(
+    const after = heldRun(
       run,
       {
         code: "evidence_lost",
@@ -808,7 +817,7 @@ export async function watchBakeRun(
     await persist(ctx, run, after, now);
     return;
   }
-  let after = run;
+  let after: ActiveBakeRun = run;
   if (unloadWindow(observeBakeRun(run.physical)) !== null) {
     const oven =
       run.devices.find((device) => device.role === "oven") ?? run.devices[0];
@@ -837,13 +846,16 @@ export type BakeRunPauseCount = Readonly<{
   pausedByRun: number;
 }>;
 
+function holdsBack(run: StoredBakeRun, { deviceId }: BakeRunDevice): boolean {
+  const paused: readonly string[] = run.pausedDevices;
+  return paused.includes(deviceId);
+}
+
 export function bakeRunPauseCount(run: StoredBakeRun): BakeRunPauseCount {
   const cobots = run.devices.filter((device) => device.role === "cobot");
   return {
     cobots: cobots.length,
-    pausedByRun: cobots.filter((device) =>
-      run.pausedDevices.includes(device.deviceId),
-    ).length,
+    pausedByRun: cobots.filter((device) => holdsBack(run, device)).length,
   };
 }
 
@@ -862,7 +874,7 @@ export async function pauseBakeRun(
   const run = found.value;
   if (run.mode === "shadow") return refuseShadow();
   if (run.state === "paused") return { ok: true, value: run };
-  if (run.state !== "running" && run.state !== "held")
+  if (!isActiveRun(run))
     return refuse(
       "bake_run_not_running",
       run.state === "completed"
@@ -877,11 +889,7 @@ export async function pauseBakeRun(
       (await ctx.devices.pause(device, actor))
     )
       paused.push(device.deviceId);
-  const after: StoredBakeRun = {
-    ...run,
-    state: run.state === "held" ? "held" : "paused",
-    pausedDevices: paused,
-  };
+  const after = pausedRun(run, paused);
   await persist(ctx, run, after, now);
   return { ok: true, value: after };
 }
@@ -898,14 +906,8 @@ export async function resumeBakeRun(
   if (run.state !== "paused")
     return refuse("bake_run_not_paused", bakeText("The run is not paused."));
   for (const device of run.devices)
-    if (run.pausedDevices.includes(device.deviceId))
-      await ctx.devices.resume(device, actor);
-  const after: StoredBakeRun = {
-    ...run,
-    state: "running",
-    pausedDevices: [],
-    lastEvidenceAt: now,
-  };
+    if (holdsBack(run, device)) await ctx.devices.resume(device, actor);
+  const after = resumedRun(run, now);
   return { ok: true, value: await advanceSaved(ctx, run, after, [], now) };
 }
 
@@ -931,19 +933,13 @@ export async function stopBakeRun(
     const record = ledger[action.requestId];
     const ended =
       record !== undefined &&
-      (record.lost !== null ||
-        record.reports.some(
-          (report) =>
-            report.state === "completed" ||
-            report.state === "rejected" ||
-            report.state === "indeterminate",
-        ));
+      (record.lost !== null || endReport(record) !== undefined);
     if (action.state === "sent" && !ended)
       await ctx.devices.stop(device, `stop_${action.requestId.slice(4)}`);
     else if (action.state !== "sent")
       await ctx.devices.release(device, action.requestId);
   }
-  const after: StoredBakeRun = { ...run, state: "stopped", endedAt: now };
+  const after = stoppedRun(run, now);
   await persist(ctx, run, after, now);
   await ctx.endProposal(
     `The ${run.mode === "shadow" ? "shadow run" : "run"} was stopped by ${actor.kind === "agent" ? "the agent for " : ""}${actor.id}. Nothing was added to the stock.`,
@@ -970,12 +966,12 @@ export async function settleBakeRun(
   if (!found.ok) return found;
   const run = found.value;
   if (run.mode === "shadow") return refuseShadow();
-  const hold = run.hold;
-  if (hold === null)
+  if (run.state !== "held")
     return refuse(
       "bake_run_not_held",
       bakeText("The run has nothing to settle."),
     );
+  const { hold } = run;
   const failed = openDisposition(run.physical) !== null;
   if (failed && input.decision === "continue")
     return refuse(
@@ -991,7 +987,7 @@ export async function settleBakeRun(
         "Say where you saw the mould group: on its source shelf, on the cobot's tool, on its destination shelf, or lost.",
       ),
     );
-  const settled: StoredBakeRun = {
+  const settled: HeldBakeRun = {
     ...run,
     settlements: [
       ...run.settlements,
@@ -1014,13 +1010,7 @@ export async function settleBakeRun(
     for (const action of actions) {
       const record = run.physical.ledger.dispatches[action.requestId];
       if (action.state !== "sent" || record === undefined) continue;
-      const end = record.reports.find(
-        (report) =>
-          report.state === "completed" ||
-          report.state === "rejected" ||
-          report.state === "indeterminate",
-      );
-      if (end === undefined)
+      if (endReport(record) === undefined)
         return refuse(
           "bake_run_result_open",
           bakeText(
@@ -1037,17 +1027,10 @@ export async function settleBakeRun(
     const left = hold.code === "dispatch_refused" ? "refused" : "unsent";
     for (const action of actions) {
       if (action.state !== left) continue;
-      const record = run.physical.ledger.dispatches[action.requestId];
-      if (record === undefined) continue;
+      const message = messageOf(run, action);
+      if (message === null) continue;
       const sent = await ctx.devices.dispatch(deviceOf(run, action.sourceKey), {
-        message: {
-          type: "cobot_task",
-          requestId: action.requestId,
-          sourceKey: action.sourceKey,
-          runId: run.physical.bake.runId,
-          taskId: record.engineTask,
-          task: action.task,
-        },
+        message,
         runActorId: ctx.actorId,
         approval: run.approval,
       });
@@ -1061,12 +1044,7 @@ export async function settleBakeRun(
       setBakeRunActionState(ctx.sql, action.requestId, "sent", now);
     }
   }
-  const after: StoredBakeRun = {
-    ...settled,
-    hold: null,
-    state: run.pausedDevices.length > 0 ? "paused" : "running",
-    lastEvidenceAt: now,
-  };
+  const after = continuedRun(settled, now);
   return { ok: true, value: await advanceSaved(ctx, run, after, [], now) };
 }
 
@@ -1134,11 +1112,11 @@ function lateUnload(
 }
 
 /** The run with the over-bake risk that it found now, once. */
-function withOverBake(
-  run: StoredBakeRun,
+function withOverBake<Run extends StoredBakeRun>(
+  run: Run,
   nowSeconds: number,
   now: number,
-): StoredBakeRun {
+): Run {
   if (run.mode === "shadow" || run.overBake !== null) return run;
   const late = lateUnload(run, nowSeconds);
   return late === null
@@ -1183,7 +1161,7 @@ function recordOf(ctx: BakeRunContext, run: StoredBakeRun): BakeRunRunRecord {
       sourceKey: device.sourceKey,
       name: device.name,
       role: device.role,
-      pausedByRun: run.pausedDevices.includes(device.deviceId),
+      pausedByRun: holdsBack(run, device),
     })),
     oven: run.input.oven,
     startedAt: run.startedAt,

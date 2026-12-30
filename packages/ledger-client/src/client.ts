@@ -23,6 +23,7 @@ import {
   parseLedgerDocument,
   parseLedgerDocumentList,
   parseLedgerDraft,
+  parsePostedLedgerDraft,
   parseLedgerDraftList,
   parseLedgerEntry,
   parseLedgerEntryList,
@@ -47,6 +48,7 @@ import {
   type DismissLedgerDraft,
   type ReviseLedgerDraft,
   type LedgerDraft,
+  type PostedLedgerDraft,
   type LedgerDraftList,
   type LedgerDraftQuery,
   type LedgerAccountLedger,
@@ -650,13 +652,13 @@ export class LedgerClient {
     booksId: string,
     draftId: string,
     body: ConfirmLedgerDraft,
-  ): Promise<LedgerResult<LedgerDraft>> {
+  ): Promise<LedgerResult<PostedLedgerDraft>> {
     return this.#call(
       "confirm_draft",
       booksId,
       { draftId },
       body,
-      parseLedgerDraft,
+      parsePostedLedgerDraft,
     );
   }
 

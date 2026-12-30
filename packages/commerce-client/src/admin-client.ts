@@ -1473,9 +1473,7 @@ export class CommerceAdminClient {
       from,
       to,
       limit: String(limit),
-      ...(resource === undefined
-        ? {}
-        : { resourceKind: resource.kind }),
+      ...(resource === undefined ? {} : { resourceKind: resource.kind }),
       ...(resource === undefined || resource.id === null
         ? {}
         : { resourceId: resource.id }),
@@ -2670,6 +2668,7 @@ export class CommerceAdminClient {
       path,
       command === null ? { method } : { method, body: JSON.stringify(command) },
       parseOfferPriceResult,
+      parseOfferPriceRefusal,
     );
   }
 
@@ -2716,6 +2715,7 @@ export class CommerceAdminClient {
       idempotencyKey?: string;
     }>,
     parse: (value: unknown) => T,
+    parseRefusal?: (status: number, body: unknown) => T | undefined,
   ): Promise<CommerceClientResult<T>> {
     let response: Response;
     try {
@@ -2750,6 +2750,8 @@ export class CommerceAdminClient {
     }
     const body = await readJsonResponse(response);
     if (!response.ok) {
+      const refused = parseRefusal?.(response.status, body);
+      if (refused !== undefined) return { ok: true, value: refused };
       const rejection = parseRejectedMutation(response.status, body);
       if (rejection !== undefined) return { ok: false, error: rejection };
       const code = responseCode(body);
@@ -2803,4 +2805,15 @@ function parseInPersonCheckoutPaymentCollection(
  */
 function parseOfferPriceResult(body: unknown): CommerceOfferPriceResultV1 {
   return decodeRecord(parseOfferPriceResultRecord, body);
+}
+
+function parseOfferPriceRefusal(
+  status: number,
+  body: unknown,
+): CommerceOfferPriceResultV1 | undefined {
+  if (status !== 404 && status !== 409) return undefined;
+  const parsed = parseOfferPriceResultRecord(body);
+  return parsed.ok && parsed.value.outcome === "rejected"
+    ? parsed.value
+    : undefined;
 }

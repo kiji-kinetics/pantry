@@ -36,4 +36,4 @@ mod sensors;
 pub mod uplink;
 
 pub use payload::Model;
-pub use sensors::{Event, Health, HealthState, Limit, SensorInfo, SensorLimits, Sensors};
+pub use sensors::{Event, Health, Limit, Problem, ProblemCode, SensorInfo, SensorLimits, Sensors};

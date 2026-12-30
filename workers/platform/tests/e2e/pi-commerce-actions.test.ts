@@ -771,6 +771,48 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
           { request: unreadPriceProposal(offer.id) },
           "pi_refused_price",
         );
+      case 11:
+        return toolCall(
+          "tool_search",
+          { query: "configuration_propose", limit: 1 },
+          "pi_allowance_discover_third",
+        );
+      case 12:
+        return toolCall(
+          "configuration_propose",
+          {
+            request: {
+              command: {
+                kind: "set_offer_price_allowance",
+                offerId: offer.id,
+                expectedRevision: null,
+                maxMovementBps: 900,
+              },
+            },
+          },
+          "pi_allowance_third",
+        );
+      case 14:
+        return toolCall(
+          "tool_search",
+          { query: "configuration_propose", limit: 1 },
+          "pi_allowance_discover_fourth",
+        );
+      case 15:
+        return toolCall(
+          "configuration_propose",
+          {
+            request: {
+              command: {
+                kind: "set_offer_price_allowance",
+                offerId: offer.id,
+                expectedRevision: 1,
+                maxMovementBps: 900,
+              },
+            },
+          },
+          "pi_allowance_fourth",
+        );
       default:
         return textAnswer(
           JSON.stringify({ kind: "reply", text: "Check the new card." }),
@@ -855,7 +897,55 @@ it("stages a price allowance in a Portal chat and applies it only from the asker
   ]);
   expect(await readDrafts(session)).toHaveLength(drafts);
   expect(await allowance(owner, offer.id)).toEqual(set);
+
+  expect((await chat(session, 4)).status).toBe(200);
+  await expect
+    .poll(readWork.bind(null, session), { timeout: 20_000 })
+    .toBe("ready");
+  const third = (await readDrafts(session)).at(-1);
+  expect(third).toMatchObject({ state: "pending" });
+  await expectEndedCard(
+    session,
+    String(third?.draftId),
+    "agent_operation_conflict",
+  );
+  expect(await allowance(owner, offer.id)).toEqual(set);
+
+  expect((await chat(session, 5)).status).toBe(200);
+  await expect
+    .poll(readWork.bind(null, session), { timeout: 20_000 })
+    .toBe("ready");
+  const fourth = (await readDrafts(session)).at(-1);
+  expect(fourth).toMatchObject({ state: "pending" });
+  await fixtureDatabase().batch(
+    ["organisation_commerce_system", "commerce_merchant_binding"].map((table) =>
+      fixtureDatabase()
+        .prepare(`DELETE FROM ${table} WHERE organisation_id = ?`)
+        .bind(ORGANISATION_ID),
+    ),
+  );
+  await expectEndedCard(
+    session,
+    String(fourth?.draftId),
+    "commerce_not_connected",
+  );
 }, 120_000);
+
+async function expectEndedCard(
+  session: Parameters<typeof decide>[0],
+  draftId: string,
+  code: string,
+): Promise<void> {
+  for (let press = 0; press < 2; press += 1) {
+    const ended = await decide(session, draftId, "confirm");
+    expect(await ended.json()).toMatchObject({ error: code });
+    expect((await readDrafts(session)).at(-1)).toMatchObject({
+      draftId,
+      state: "settled",
+      receiptCode: code,
+    });
+  }
+}
 
 function toolCall(
   name: string,

@@ -664,11 +664,9 @@ async function handleCommerceActionApproval(
       authorized.organisationId,
       payout.destinationRevisionId,
     );
-    if (
-      destination === undefined ||
-      destination.state !== "active" ||
-      destination.proposedBy === identity.userId
-    ) {
+    if (destination?.state !== "active" && destination?.state !== "retired")
+      return controlError("supplier_payout_destination_not_active", 409);
+    if (destination.proposedBy === identity.userId) {
       return controlError("supplier_payout_approver_forbidden", 403);
     }
   }

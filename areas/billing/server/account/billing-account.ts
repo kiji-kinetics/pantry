@@ -12,6 +12,13 @@ import {
 } from "@kiji-kinetics/tenancy/plans";
 import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
+export type BillingPayment =
+  | Readonly<{ paymentState: "none"; stripeSubscriptionId: null }>
+  | Readonly<{
+      paymentState: Exclude<BillingPaymentState, "none">;
+      stripeSubscriptionId: string;
+    }>;
+
 /**
  * The organisation_billing_account row (Plan 95, "Billing"): the Stripe
  * customer and subscription of one Organisation in Pantry's own Stripe
@@ -19,14 +26,13 @@ import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-
  * starts payment setup. An Organisation with no paid use has no row. Pantry
  * keeps no card data: Stripe holds each card.
  */
-export type BillingAccount = Readonly<{
-  organisationId: OrganisationId;
-  stripeCustomerId: string;
-  stripeSubscriptionId: string | null;
-  paymentState: BillingPaymentState;
-  /** The `created` time, in seconds, of the last Stripe event that changed the row. */
-  lastStripeEventCreated: number;
-}>;
+export type BillingAccount = BillingPayment &
+  Readonly<{
+    organisationId: OrganisationId;
+    stripeCustomerId: string;
+    /** The `created` time, in seconds, of the last Stripe event that changed the row. */
+    lastStripeEventCreated: number;
+  }>;
 
 type BillingAccountRow = Readonly<{
   organisation_id: unknown;
@@ -96,8 +102,7 @@ export async function updateBillingAccountFromStripeEvent(
   db: OrganisationQuerySource,
   input: Readonly<{
     organisationId: OrganisationId;
-    stripeSubscriptionId: string | null;
-    paymentState: BillingPaymentState;
+    payment: BillingPayment;
     eventCreated: number;
     now: number;
   }>,
@@ -109,8 +114,8 @@ export async function updateBillingAccountFromStripeEvent(
        WHERE organisation_id = ? AND last_stripe_event_created <= ?`,
     )
     .bind(
-      input.stripeSubscriptionId,
-      input.paymentState,
+      input.payment.stripeSubscriptionId,
+      input.payment.paymentState,
       input.eventCreated,
       input.now,
       input.organisationId,
@@ -129,19 +134,28 @@ function billingAccountFromRow(row: BillingAccountRow): BillingAccount {
     organisationId === null ||
     !organisationId.ok ||
     typeof row.stripe_customer_id !== "string" ||
-    (row.stripe_subscription_id !== null &&
-      typeof row.stripe_subscription_id !== "string") ||
-    !isBillingPaymentState(row.payment_state) ||
     typeof row.last_stripe_event_created !== "number"
   )
     throw new Error("organisation_billing_account_invalid");
   return {
+    ...paymentFromRow(row),
     organisationId: organisationId.value,
     stripeCustomerId: row.stripe_customer_id,
-    stripeSubscriptionId: row.stripe_subscription_id,
-    paymentState: row.payment_state,
     lastStripeEventCreated: row.last_stripe_event_created,
   };
+}
+
+function paymentFromRow({
+  payment_state: paymentState,
+  stripe_subscription_id: stripeSubscriptionId,
+}: BillingAccountRow): BillingPayment {
+  if (isBillingPaymentState(paymentState)) {
+    if (paymentState !== "none" && typeof stripeSubscriptionId === "string")
+      return { paymentState, stripeSubscriptionId };
+    if (paymentState === "none" && stripeSubscriptionId === null)
+      return { paymentState, stripeSubscriptionId };
+  }
+  throw new Error("organisation_billing_account_invalid");
 }
 
 /**

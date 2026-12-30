@@ -3,6 +3,8 @@ import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import { assertNever } from "@kiji-kinetics/std";
+import type { CommerceClientError } from "@kiji-kinetics/commerce-client";
 import { createCommerceClient } from "./client";
 import { readMerchantBinding } from "./merchant-binding";
 import { commerceProviderResourceId } from "./resource-ids";
@@ -47,6 +49,7 @@ export type OfferPriceAllowanceError = Readonly<{
     | "offer_price_allowance_stale"
     /** The Offer's price moved after the operator was shown it. */
     | "offer_price_allowance_price_moved"
+    | "offer_price_allowance_not_connected"
     | "offer_price_allowance_unavailable";
 }>;
 
@@ -116,17 +119,8 @@ export async function applyOfferPriceAllowance(
   command: OfferPriceAllowanceCommand,
   now: number,
 ): Promise<Result<unknown, OfferPriceAllowanceError>> {
-  const execution = await OrganisationExecutionScope.resolve(
+  const context = await openAllowanceContext(
     env,
-    organisationId,
-  );
-  if (!execution.ok) return unavailable();
-  const context = await resolveAllowanceContext(
-    execution.value.database,
-    createCommerceClient(env, undefined, {
-      kind: "organisation",
-      organisationId: String(organisationId),
-    }),
     organisationId,
     command.offerId,
   );
@@ -136,8 +130,8 @@ export async function applyOfferPriceAllowance(
     command.expectedOfferRevision !== undefined
   ) {
     const view = await readViewIn(context.value);
-    if (view === null) return unavailable();
-    if (view.currentOfferRevision !== command.expectedOfferRevision) {
+    if (!view.ok) return view;
+    if (view.value.currentOfferRevision !== command.expectedOfferRevision) {
       return {
         ok: false,
         error: { code: "offer_price_allowance_price_moved" },
@@ -160,8 +154,7 @@ export async function applyOfferPriceAllowance(
           maxMovementBps: command.maxMovementBps,
           occurredAt,
         });
-  if (!result.ok)
-    return { ok: false, error: { code: "offer_price_allowance_unavailable" } };
+  if (!result.ok) return engineFailure(result.error);
   if (result.value.outcome === "rejected") {
     return {
       ok: false,
@@ -190,33 +183,49 @@ export async function offerPriceAllowanceAlreadyApplied(
   env: Env,
   organisationId: OrganisationId,
   command: OfferPriceAllowanceCommand,
-): Promise<boolean> {
+): Promise<Result<boolean, OfferPriceAllowanceError>> {
+  const context = await openAllowanceContext(
+    env,
+    organisationId,
+    command.offerId,
+  );
+  if (!context.ok) return context;
+  const view = await readViewIn(context.value);
+  if (!view.ok) return view;
+  const policy = view.value.policy;
+  // The command named the revision it expected to replace, so the write it
+  // asked for lands at exactly one revision higher.
+  const expected = (command.expectedRevision ?? 0) + 1;
+  return {
+    ok: true,
+    value:
+      policy.revision === expected &&
+      (command.kind === "withdraw_offer_price_allowance"
+        ? policy.kind === "disabled"
+        : policy.kind === "enabled" &&
+          policy.maxMovementBps === command.maxMovementBps),
+  };
+}
+
+async function openAllowanceContext(
+  env: Env,
+  organisationId: OrganisationId,
+  canonicalOfferId: string,
+): Promise<Result<AllowanceContext, OfferPriceAllowanceError>> {
   const execution = await OrganisationExecutionScope.resolve(
     env,
     organisationId,
   );
-  if (!execution.ok) return false;
-  const context = await resolveAllowanceContext(
+  if (!execution.ok) return unavailable();
+  return resolveAllowanceContext(
     execution.value.database,
     createCommerceClient(env, undefined, {
       kind: "organisation",
       organisationId: String(organisationId),
     }),
     organisationId,
-    command.offerId,
+    canonicalOfferId,
   );
-  if (!context.ok) return false;
-  const view = await readViewIn(context.value);
-  if (view === null) return false;
-  const policy = view.policy;
-  // The command named the revision it expected to replace, so the write it
-  // asked for lands at exactly one revision higher.
-  const expected = (command.expectedRevision ?? 0) + 1;
-  if (policy.revision !== expected) return false;
-  return command.kind === "withdraw_offer_price_allowance"
-    ? policy.kind === "disabled"
-    : policy.kind === "enabled" &&
-        policy.maxMovementBps === command.maxMovementBps;
 }
 
 async function resolveAllowanceContext(
@@ -226,8 +235,7 @@ async function resolveAllowanceContext(
   canonicalOfferId: string,
 ): Promise<Result<AllowanceContext, OfferPriceAllowanceError>> {
   const binding = await readMerchantBinding(db, organisationId);
-  if (!binding.ok) return unavailable();
-  if (client === null) return unavailable();
+  if (!binding.ok || client === null) return notConnected();
   const offerId = commerceProviderResourceId(
     binding.value.merchantId,
     canonicalOfferId,
@@ -302,24 +310,25 @@ export async function readOfferPriceAllowanceView(
     canonicalOfferId,
   );
   await authorizeRead();
-  const view = context.ok ? await readViewIn(context.value) : null;
+  const view = context.ok ? await readViewIn(context.value) : context;
   await authorizeRead();
-  return view;
+  return view.ok ? view.value : null;
 }
 
 async function readViewIn(
   context: AllowanceContext,
-): Promise<OfferPriceAllowanceState | null> {
+): Promise<Result<OfferPriceAllowanceState, OfferPriceAllowanceError>> {
   const current = await context.client.readOfferPricePolicy(
     context.merchantId,
     context.offerId,
   );
-  if (!current.ok || current.value.outcome !== "accepted") return null;
+  if (!current.ok) return engineFailure(current.error);
+  if (current.value.outcome !== "accepted") return invalid();
   const value = current.value.value;
-  if (typeof value !== "object" || value === null) return null;
+  if (typeof value !== "object" || value === null) return unavailable();
   const view = value as Readonly<Record<string, unknown>>;
   const policy = view.policy;
-  if (typeof policy !== "object" || policy === null) return null;
+  if (typeof policy !== "object" || policy === null) return unavailable();
   const record = policy as Readonly<Record<string, unknown>>;
   if (
     typeof record.kind !== "string" ||
@@ -328,20 +337,23 @@ async function readViewIn(
     typeof view.currentPriceMinor !== "number" ||
     typeof view.currency !== "string"
   ) {
-    return null;
+    return unavailable();
   }
   return {
-    policy: {
-      kind: record.kind,
-      revision: record.revision,
-      ...(typeof record.maxMovementBps === "number"
-        ? { maxMovementBps: record.maxMovementBps }
-        : {}),
+    ok: true,
+    value: {
+      policy: {
+        kind: record.kind,
+        revision: record.revision,
+        ...(typeof record.maxMovementBps === "number"
+          ? { maxMovementBps: record.maxMovementBps }
+          : {}),
+      },
+      allowedRange: parseAllowedRange(view.allowedRange),
+      currentOfferRevision: view.currentOfferRevision,
+      currentPriceMinor: view.currentPriceMinor,
+      currency: view.currency,
     },
-    allowedRange: parseAllowedRange(view.allowedRange),
-    currentOfferRevision: view.currentOfferRevision,
-    currentPriceMinor: view.currentPriceMinor,
-    currency: view.currency,
   };
 }
 
@@ -395,4 +407,28 @@ function invalid(): Result<never, OfferPriceAllowanceError> {
 
 function unavailable(): Result<never, OfferPriceAllowanceError> {
   return { ok: false, error: { code: "offer_price_allowance_unavailable" } };
+}
+
+function notConnected(): Result<never, OfferPriceAllowanceError> {
+  return { ok: false, error: { code: "offer_price_allowance_not_connected" } };
+}
+
+function engineFailure(
+  error: CommerceClientError,
+): Result<never, OfferPriceAllowanceError> {
+  switch (error.kind) {
+    case "rejected":
+      return invalid();
+    case "http":
+      return error.status >= 400 &&
+        error.status < 500 &&
+        ![401, 403, 408, 429].includes(error.status)
+        ? invalid()
+        : unavailable();
+    case "network":
+    case "invalid_response":
+      return unavailable();
+    default:
+      return assertNever(error);
+  }
 }

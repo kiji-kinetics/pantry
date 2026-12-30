@@ -137,7 +137,14 @@ the same approval and `execute` routes.
 3. **Decide.** An owner or an admin approves, and the entry is `signed` (FND-06). A
    rejection (`{ "reason": "merchant_declined" }`) makes it `rejected`. The person who
    proposed a payout destination may not approve a payout to it
-   (`supplier_payout_approver_forbidden`).
+   (`supplier_payout_approver_forbidden`). When a new account of a supplier becomes
+   active, the old account retires. A payout to the old account that still waits for
+   approval becomes `cancelled`, its money goes back to the payable, and the answer
+   names it in `cancelledPayoutIds`. If that release fails, the account does not change
+   (409 `supplier_destination_payout_not_released`), and a new try continues. A payout
+   that was approved while the old account was active still goes to that account. A
+   payout to an account that was never active is refused (409
+   `supplier_payout_destination_not_active`).
 4. **Run.** The Portal calls `POST …/execute`. A Slack Approve signs and runs in one
    click. A changed record gives 409 `commerce_action_revision_stale` or
    `commerce_action_authority_rebase_required`, and the person proposes again. For an
@@ -325,7 +332,15 @@ A Case holds one draft that waits. A new draft cancels the draft that waited, so
 an earlier reading of a request cannot be confirmed. The result of the tool names the
 draft that it replaced (`replaced`: its id, and its summary when the same person asked
 for it), so that the agent does not tell the person that two cards wait. The same change
-a second time returns the draft that waits, with its own id, and replaces nothing.
+a second time returns the draft that waits, with its own id, and replaces nothing. A
+draft that timed out is not one that waits: the same change then gets a new draft.
+
+A confirmed draft settles only when its outcome is known. If the ledger
+(`books_unavailable`) or the commerce engine (`commerce_unavailable`) does not answer,
+the draft stays `confirmed`, and the next confirmation finishes the same change one time.
+A price allowance ends as a refusal when the shop has no connection to Commerce
+(`commerce_not_connected`) or when Commerce answers that it does not take the change, for
+example for an offer that is gone.
 
 ### Sous Chef, the merchant agent
 
@@ -704,7 +719,7 @@ Neighbours:
     [mock shop](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-39-mock-shop-2026-10-01.md).
 - E2E journeys in `workers/platform/tests/e2e/` (`.test.ts`):
   - Actions: `slack-commerce-approval`, `pi-commerce-actions`, `portal-order-cancel`,
-    `counter-sale-cancel`,
+    `counter-sale-cancel`, `supplier-account-change`,
     `slack-offer-price-change`, `pi-cafe-menu-publication`,
     `pi-commerce-description`, `commerce-propose-permission`,
     `commerce-propose-switch-on`, `commerce-write-permission` and

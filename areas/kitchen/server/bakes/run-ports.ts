@@ -20,7 +20,7 @@ import type {
   RunActor,
 } from "./run";
 import type { BakeRunLaunchPorts } from "./run-start";
-import type { BakeRunDevice } from "./run-store";
+import type { BakeRunDevice } from "./run-lifecycle";
 
 /**
  * The ports of a bake run (Plan 24 S4). Kitchen owns the run; the devices

@@ -771,7 +771,7 @@ async function controlBakeRun(
     organisationId,
     bakeRunIdOf(proposal.value.proposalId),
   );
-  if (run === null || run.actorId === null)
+  if (run === null || run.state === "not_started")
     return refuse(
       "bake_run_missing",
       bakeText("This proposal's bake run has not started."),
@@ -823,7 +823,7 @@ async function checkBakeRun(
   if (!proposal.ok) return proposal;
   const runId = bakeRunIdOf(proposal.value.proposalId);
   const run = await readBakeRun(db, organisationId, runId);
-  if (run?.state === "checked" && run.check !== null)
+  if (run?.state === "checked")
     return {
       ok: true,
       value: {

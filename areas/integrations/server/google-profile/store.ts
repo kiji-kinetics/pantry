@@ -5,6 +5,7 @@
 import {
   parseGoogleProfileSaved,
   type GoogleProfileSaved,
+  type GoogleProfileSnapshot,
 } from "@kiji-kinetics/control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
@@ -12,18 +13,31 @@ import {
   type OrganisationId,
   type VaultHandle,
 } from "@kiji-kinetics/kernel/ids";
+import { assertNever } from "@kiji-kinetics/std";
 
-/** The states that a connection with a saved sign-in can have. */
-export type GoogleProfileLinkState =
-  "waiting_for_google" | "reconnect" | "choose_location" | "connected";
+export type GoogleProfileAnswer =
+  | Readonly<{
+      state: "waiting_for_google" | "reconnect";
+      accountName: string | null;
+      locationName: string | null;
+    }>
+  | Readonly<{
+      state: "choose_location";
+      accountName: string | null;
+      locationName: string | null;
+      locations: GoogleProfileSaved["locations"];
+    }>
+  | Readonly<{
+      state: "connected";
+      accountName: string | null;
+      locationName: string;
+      profile: GoogleProfileSnapshot;
+    }>;
 
 export type GoogleProfileLink = Readonly<{
   credentialRef: VaultHandle;
-  state: GoogleProfileLinkState;
-  accountName: string | null;
-  locationName: string | null;
-  saved: GoogleProfileSaved | null;
   readAt: number | null;
+  answer: GoogleProfileAnswer;
 }>;
 
 type LinkRow = Readonly<{
@@ -36,21 +50,86 @@ type LinkRow = Readonly<{
   profileReadAt: unknown;
 }>;
 
-function isLinkState(value: unknown): value is GoogleProfileLinkState {
-  return (
-    value === "waiting_for_google" ||
-    value === "reconnect" ||
-    value === "choose_location" ||
-    value === "connected"
-  );
-}
-
 function parseSaved(raw: unknown): GoogleProfileSaved | null {
   if (typeof raw !== "string") return null;
   try {
     return parseGoogleProfileSaved(JSON.parse(raw));
   } catch {
     return null;
+  }
+}
+
+function parseLink(row: LinkRow): GoogleProfileLink | null {
+  const handle =
+    typeof row.credentialRef === "string"
+      ? parseVaultHandle(row.credentialRef)
+      : null;
+  if (handle === null || !handle.ok) return null;
+  const accountName =
+    typeof row.accountName === "string" ? row.accountName : null;
+  const locationName =
+    typeof row.locationName === "string" ? row.locationName : null;
+  const readAt =
+    typeof row.profileReadAt === "number" ? row.profileReadAt : null;
+  const credentialRef = handle.value;
+  const saved = parseSaved(row.profileJson);
+  switch (row.linkState) {
+    case "waiting_for_google":
+    case "reconnect":
+      return {
+        credentialRef,
+        readAt,
+        answer: { state: row.linkState, accountName, locationName },
+      };
+    case "choose_location":
+      return {
+        credentialRef,
+        readAt,
+        answer: {
+          state: "choose_location",
+          accountName,
+          locationName,
+          locations: saved?.locations ?? [],
+        },
+      };
+    case "connected":
+      return locationName === null || saved === null || saved.profile === null
+        ? {
+            credentialRef,
+            readAt: null,
+            answer: {
+              state: "choose_location",
+              accountName,
+              locationName,
+              locations: [],
+            },
+          }
+        : {
+            credentialRef,
+            readAt,
+            answer: {
+              state: "connected",
+              accountName,
+              locationName,
+              profile: saved.profile,
+            },
+          };
+    default:
+      return null;
+  }
+}
+
+function savedOf(answer: GoogleProfileAnswer): GoogleProfileSaved | null {
+  switch (answer.state) {
+    case "waiting_for_google":
+    case "reconnect":
+      return null;
+    case "choose_location":
+      return { locations: answer.locations, profile: null };
+    case "connected":
+      return { locations: [], profile: answer.profile };
+    default:
+      return assertNever(answer);
   }
 }
 
@@ -82,27 +161,7 @@ export async function readGoogleProfileLink(
     .bind(organisationId)
     .first<LinkRow>();
   if (row === null || typeof row.organisationName !== "string") return null;
-  const handle =
-    typeof row.credentialRef === "string"
-      ? parseVaultHandle(row.credentialRef)
-      : null;
-  return {
-    organisationName: row.organisationName,
-    link:
-      handle === null || !handle.ok || !isLinkState(row.linkState)
-        ? null
-        : {
-            credentialRef: handle.value,
-            state: row.linkState,
-            accountName:
-              typeof row.accountName === "string" ? row.accountName : null,
-            locationName:
-              typeof row.locationName === "string" ? row.locationName : null,
-            saved: parseSaved(row.profileJson),
-            readAt:
-              typeof row.profileReadAt === "number" ? row.profileReadAt : null,
-          },
-  };
+  return { organisationName: row.organisationName, link: parseLink(row) };
 }
 
 /** Starts a sign-in. A second start replaces the first; a connection stays. */
@@ -243,50 +302,56 @@ export async function finishGoogleProfileSignIn(
   return (await statement.run()).meta.changes === 1;
 }
 
-/** What one read of Google gave. `saved` undefined keeps the saved profile. */
 export async function saveGoogleProfileRead(
   db: OrganisationDatabase,
   input: Readonly<{
     organisationId: OrganisationId;
-    state: GoogleProfileLinkState;
-    accountName: string | null;
-    locationName: string | null;
-    saved: GoogleProfileSaved | null;
+    asked: GoogleProfileLink;
+    answer: GoogleProfileAnswer;
     readAt: number;
   }>,
-): Promise<void> {
-  await db
-    .prepare(
-      `UPDATE google_profile_link
+): Promise<boolean> {
+  const { organisationId, asked, answer, readAt } = input;
+  const before = JSON.stringify(savedOf(asked.answer));
+  const saved = savedOf(answer);
+  const changed =
+    asked.answer.state !== answer.state ||
+    asked.answer.accountName !== answer.accountName ||
+    asked.answer.locationName !== answer.locationName ||
+    before !== JSON.stringify(saved);
+  const askedLink = `organisation_id = ? AND credential_ref = ?
+         AND location_name IS ?
+         AND (profile_read_at IS NULL OR profile_read_at < ?)`;
+  const askedBindings = [
+    organisationId,
+    asked.credentialRef,
+    asked.answer.locationName,
+    readAt,
+  ];
+  const statement = changed
+    ? db
+        .prepare(
+          `UPDATE google_profile_link
        SET link_state = ?, account_name = ?, location_name = ?,
            profile_json = ?, profile_read_at = ?, updated_at = ?
-       WHERE organisation_id = ? AND credential_ref IS NOT NULL`,
-    )
-    .bind(
-      input.state,
-      input.accountName,
-      input.locationName,
-      input.saved === null ? null : JSON.stringify(input.saved),
-      input.readAt,
-      input.readAt,
-      input.organisationId,
-    )
-    .run();
-}
-
-/** A read that found the same profile moves only the time of the read. */
-export async function touchGoogleProfileRead(
-  db: OrganisationDatabase,
-  organisationId: OrganisationId,
-  readAt: number,
-): Promise<void> {
-  await db
-    .prepare(
-      `UPDATE google_profile_link SET profile_read_at = ?
-       WHERE organisation_id = ? AND credential_ref IS NOT NULL`,
-    )
-    .bind(readAt, organisationId)
-    .run();
+       WHERE ${askedLink}`,
+        )
+        .bind(
+          answer.state,
+          answer.accountName,
+          answer.locationName,
+          saved === null ? null : JSON.stringify(saved),
+          readAt,
+          readAt,
+          ...askedBindings,
+        )
+    : db
+        .prepare(
+          `UPDATE google_profile_link SET profile_read_at = ?
+       WHERE ${askedLink}`,
+        )
+        .bind(readAt, ...askedBindings);
+  return (await statement.run()).meta.changes === 1;
 }
 
 /**
@@ -297,18 +362,26 @@ export async function saveGoogleProfileLocation(
   db: OrganisationDatabase,
   input: Readonly<{
     organisationId: OrganisationId;
+    credentialRef: VaultHandle;
     locationName: string;
     now: number;
   }>,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const result = await db
     .prepare(
       `UPDATE google_profile_link
        SET location_name = ?, profile_read_at = NULL, updated_at = ?
-       WHERE organisation_id = ? AND credential_ref IS NOT NULL`,
+       WHERE organisation_id = ? AND credential_ref = ?
+         AND link_state = 'choose_location'`,
     )
-    .bind(input.locationName, input.now, input.organisationId)
+    .bind(
+      input.locationName,
+      input.now,
+      input.organisationId,
+      input.credentialRef,
+    )
     .run();
+  return result.meta.changes === 1;
 }
 
 export async function deleteGoogleProfileLink(

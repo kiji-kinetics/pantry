@@ -17,11 +17,19 @@ type SupplierPayoutAttemptRecord = Readonly<{
   attemptId: string;
   approvalDigest: string;
   requestIdentity: string;
-  /** Absent until the provider names a transfer. Absence is the evidence. */
-  providerTransferId: string | null;
-  fundingOperationId: string | null;
   dispatchedAt: number;
-}>;
+}> &
+  (
+    | Readonly<{
+        /** Absent until the provider names a transfer. Absence is the evidence. */
+        providerTransferId: null;
+        fundingOperationId: null;
+      }>
+    | Readonly<{
+        providerTransferId: string;
+        fundingOperationId: string | null;
+      }>
+  );
 
 export function createSupplierPayoutAttemptStore(
   input: Readonly<{

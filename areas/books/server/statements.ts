@@ -22,6 +22,7 @@ import {
   type AddLedgerSubAccount,
   type LedgerActor,
   type LedgerDraft,
+  type PostedLedgerDraft,
   type ReviseLedgerDraft,
   type LedgerStatementAccount,
   type LedgerStatementLineView,
@@ -877,10 +878,9 @@ export async function postProviderFee(
  */
 export async function afterRowPost(
   scope: BooksScope,
-  input: Readonly<{ userId: string; draft: LedgerDraft }>,
-): Promise<BooksResult<LedgerDraft>> {
+  input: Readonly<{ userId: string; draft: PostedLedgerDraft }>,
+): Promise<BooksResult<PostedLedgerDraft>> {
   const { draft } = input;
-  if (draft.entryId === null) return { ok: true, value: draft };
   if (draft.source.kind === LEDGER_STATEMENT_LINE_SOURCE) {
     const own = draft.lines[0];
     if (own?.amount === null || own === undefined)
@@ -905,10 +905,9 @@ export async function afterRowPost(
 async function afterLinePost(
   bound: Bound,
   userId: string,
-  draft: LedgerDraft,
+  draft: PostedLedgerDraft,
   line: Pick<LedgerStatementLineView, "lineId" | "amount">,
-): Promise<BooksResult<LedgerDraft>> {
-  if (draft.entryId === null) return { ok: true, value: draft };
+): Promise<BooksResult<PostedLedgerDraft>> {
   const linked = await linkLineToEntry(
     matchContext(bound, userId),
     line,
@@ -925,8 +924,8 @@ async function afterLinePost(
  */
 async function clearAfterPost(
   bound: Bound,
-  draft: LedgerDraft,
-): Promise<BooksResult<LedgerDraft>> {
+  draft: PostedLedgerDraft,
+): Promise<BooksResult<PostedLedgerDraft>> {
   const cleared = await clearPostedPayout(
     { ledger: bound.ledger, booksId: bound.booksId },
     draft,

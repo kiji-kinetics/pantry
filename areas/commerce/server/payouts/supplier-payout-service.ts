@@ -20,6 +20,7 @@ import {
 import { payoutIsCertified } from "../data/supplier-payout-certification";
 import {
   readActiveSupplierDestination,
+  readSupplierDestinationRevision,
   readSupplierPayable,
   type SupplierDestinationRow,
   type SupplierPayableRow,
@@ -230,6 +231,7 @@ async function persistSupplierPayoutProposal(persistence: {
       fee_ceiling_minor, idempotency_key, state_kind, approval_digest, payout_json, revision, created_at, updated_at
     ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approval_pending', NULL, ?, 1, ?, ?
       WHERE EXISTS (SELECT 1 FROM supplier_payable WHERE organisation_id = ? AND payable_id = ? AND revision = ?)
+      AND EXISTS (SELECT 1 FROM supplier_destination_revision WHERE organisation_id = ? AND revision_id = ? AND state = 'active')
       AND NOT EXISTS (${PAYABLE_CONFLICT_QUERY})
       ON CONFLICT DO NOTHING`,
       )
@@ -252,6 +254,8 @@ async function persistSupplierPayoutProposal(persistence: {
         proposal.organisationId,
         payable.payableId,
         payable.revision,
+        proposal.organisationId,
+        destination.revisionId,
         proposal.organisationId,
         proposal.payableId,
       ),
@@ -282,6 +286,7 @@ type PayoutApprovalError =
   | "not_awaiting_approval"
   | "plan_invalid"
   | "economics_changed"
+  | "destination_not_active"
   | "approver_is_proposer"
   | "revision_conflict";
 
@@ -304,8 +309,6 @@ export async function approveSupplierPayout(
     executionDeadline: string;
     now: number;
     validate: SupplierPayoutPlanValidator;
-    /** Who proposed the destination this payout pays to. */
-    readDestinationProposer: (revisionId: string) => Promise<string | null>;
   }>,
 ): Promise<
   | Readonly<{ ok: true; payout: SupplierPayoutRow }>
@@ -326,10 +329,15 @@ export async function approveSupplierPayout(
   // Whoever wrote a supplier's bank details must not be the one who authorizes
   // money to them. The schema enforces this for activation; it has to hold here
   // too, or the separation is only as strong as its weakest gate.
-  const proposer = await input.readDestinationProposer(
+  const destination = await readSupplierDestinationRevision(
+    input.db,
+    input.organisationId,
     payout.destinationRevisionId,
   );
-  if (proposer === null || proposer === input.approverId) {
+  if (destination?.state !== "active") {
+    return { ok: false, error: "destination_not_active" };
+  }
+  if (destination.proposedBy === input.approverId) {
     return { ok: false, error: "approver_is_proposer" };
   }
 

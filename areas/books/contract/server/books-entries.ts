@@ -340,7 +340,11 @@ export type BooksEntriesPort = Readonly<{
    */
   adoptOfficeRule: (
     input: BooksPortScope &
-      Readonly<{ userId: string; request: BooksOfficeRuleRequest }>,
+      Readonly<{
+        userId: string;
+        request: BooksOfficeRuleRequest;
+        confirmedAt: number;
+      }>,
   ) => Promise<Result<true, string>>;
   /**
    * Posts the payouts that arrived in the month for the person who asked,

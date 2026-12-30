@@ -252,9 +252,72 @@ impl SensorLimits {
 #[derive(Clone)]
 enum Source {
     /// The DevEUI in lower-case hexadecimal.
-    Lorawan { dev_eui: String, model: Model },
-    /// The node name, and the measures in their order of importance.
-    Esphome { node: String, measures: Vec<String> },
+    Lorawan {
+        dev_eui: String,
+        model: Model,
+    },
+    Esphome(Node),
+}
+
+#[derive(Clone)]
+struct Node {
+    name: String,
+    origin: Origin,
+    measures: Vec<String>,
+    offline: bool,
+    update: Option<NodeUpdate>,
+}
+
+impl Node {
+    fn new(name: String, origin: Origin, measures: Vec<String>) -> Self {
+        Self {
+            name,
+            origin,
+            measures,
+            offline: false,
+            update: None,
+        }
+    }
+
+    fn learn(&mut self, measure: &str) -> Result<Option<Vec<String>>, String> {
+        if self.measures.iter().any(|known| known == measure) {
+            return Ok(None);
+        }
+        let name = &self.name;
+        match self.origin {
+            Origin::Listed => {
+                return Err(format!(
+                    "the node {name} sends {measure}, which sensors.json does not name"
+                ));
+            }
+            Origin::Found => {}
+        }
+        if self.measures.len() >= MOST_MEASURES {
+            return Err(format!(
+                "the node {name} sends {measure}, and a found sensor has at most {MOST_MEASURES} measures"
+            ));
+        }
+        let mut measures = self.measures.clone();
+        measures.push(measure.to_string());
+        if let Some(fault) = found_fault(name, &measures) {
+            return Err(fault);
+        }
+        self.measures = measures.clone();
+        Ok(Some(measures))
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Origin {
+    Listed,
+    Found,
+}
+
+#[derive(Clone)]
+struct NodeUpdate {
+    since: Instant,
+    values: BTreeMap<String, f64>,
+    grew: bool,
 }
 
 impl Source {
@@ -305,10 +368,11 @@ impl Source {
                 }) {
                     return Err(format!("{name} names {twice} twice"));
                 }
-                Ok(Self::Esphome {
-                    node: node.clone(),
+                Ok(Self::Esphome(Node::new(
+                    node.clone(),
+                    Origin::Listed,
                     measures,
-                })
+                )))
             }
             _ => Err(format!(
                 "{name} needs either devEui and model (LoRaWAN) or esphome (Wi-Fi)"
@@ -320,7 +384,7 @@ impl Source {
     fn id(&self) -> String {
         match self {
             Self::Lorawan { dev_eui, .. } => format!("lorawan:{dev_eui}"),
-            Self::Esphome { node, .. } => format!("esphome:{node}"),
+            Self::Esphome(node) => format!("esphome:{}", node.name),
         }
     }
 }
@@ -338,33 +402,42 @@ pub struct SensorInfo {
     pub serial: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum HealthState {
-    Ok,
-    Warning,
-    Fault,
+#[derive(Clone, Debug, PartialEq)]
+pub enum Health {
     /// No uplink yet.
     NotReported,
-}
-
-impl HealthState {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Ok => "ok",
-            Self::Warning => "warning",
-            Self::Fault => "fault",
-            Self::NotReported => "not_reported",
-        }
-    }
+    Ok,
+    Warning(Problem),
+    Fault(Problem),
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Health {
-    pub state: HealthState,
-    /// `ABOVE_LIMIT`, `BELOW_LIMIT`, `DOOR_OPEN`, `OFFLINE`, `SILENT` or
-    /// `BATTERY_LOW`.
-    pub code: Option<&'static str>,
-    pub text: Option<String>,
+pub struct Problem {
+    pub code: ProblemCode,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ProblemCode {
+    AboveLimit,
+    BelowLimit,
+    DoorOpen,
+    Offline,
+    Silent,
+    BatteryLow,
+}
+
+impl ProblemCode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::AboveLimit => "ABOVE_LIMIT",
+            Self::BelowLimit => "BELOW_LIMIT",
+            Self::DoorOpen => "DOOR_OPEN",
+            Self::Offline => "OFFLINE",
+            Self::Silent => "SILENT",
+            Self::BatteryLow => "BATTERY_LOW",
+        }
+    }
 }
 
 /// The reading of a door contact: 1 while the door is open, 0 when it is closed.
@@ -430,23 +503,12 @@ struct Sensor {
     /// The uplinks since when the door has been open.
     open: Option<Span>,
     battery: Option<f64>,
-    /// A Wi-Fi sensor that shut down or lost its connection.
-    offline: bool,
-    /// A Wi-Fi sensor's measures of its current update, and when the first came.
-    pending: BTreeMap<String, f64>,
-    pending_since: Option<Instant>,
     /// The health of the last event.
     told: Option<Health>,
-    /// The broker found this Wi-Fi sensor: no file names it, and it learns its
-    /// measures from the node.
-    found: bool,
-    /// A found sensor's current update brought a measure that is new, so the
-    /// update may hold more of them.
-    grew: bool,
 }
 
 impl Sensor {
-    fn new(file: SensorFile, source: Source, limits: SensorLimits, found: bool) -> Self {
+    fn new(file: SensorFile, source: Source, limits: SensorLimits) -> Self {
         Self {
             id: source.id(),
             file,
@@ -456,12 +518,7 @@ impl Sensor {
             past: BTreeMap::new(),
             open: None,
             battery: None,
-            offline: false,
-            pending: BTreeMap::new(),
-            pending_since: None,
             told: None,
-            found,
-            grew: false,
         }
     }
 
@@ -469,13 +526,23 @@ impl Sensor {
     fn found(node: &str, measures: Vec<String>) -> Self {
         Self::new(
             SensorFile::found(node),
-            Source::Esphome {
-                node: node.to_string(),
-                measures,
-            },
+            Source::Esphome(Node::new(node.to_string(), Origin::Found, measures)),
             SensorLimits::default(),
-            true,
         )
+    }
+
+    fn node_mut(&mut self) -> Option<(&mut Node, &mut Option<Instant>)> {
+        match &mut self.source {
+            Source::Esphome(node) => Some((node, &mut self.last_heard)),
+            Source::Lorawan { .. } => None,
+        }
+    }
+
+    fn found_by_broker(&self) -> bool {
+        match &self.source {
+            Source::Esphome(node) => node.origin == Origin::Found,
+            Source::Lorawan { .. } => false,
+        }
     }
 }
 
@@ -543,8 +610,8 @@ impl Sensors {
             if sensors.iter().any(|known| known.id == id) {
                 return Err(format!("{id} is in the file twice"));
             }
-            if let (Source::Esphome { node, .. }, false) = (&source, discover) {
-                topics.extend(esphome::topics(node));
+            if let (Source::Esphome(node), false) = (&source, discover) {
+                topics.extend(esphome::topics(&node.name));
             }
             let limits = SensorLimits {
                 limits: sensor.limits.clone(),
@@ -553,7 +620,7 @@ impl Sensors {
             if let Some(fault) = limits.fault() {
                 return Err(format!("{}: {fault}", sensor.name));
             }
-            sensors.push(Sensor::new(sensor, source, limits, false));
+            sensors.push(Sensor::new(sensor, source, limits));
         }
         if file.listen.username.is_none() {
             eprintln!(
@@ -621,12 +688,15 @@ impl Sensors {
         Ok(())
     }
 
-    /// Takes a Wi-Fi sensor that no file names, and returns its place.
-    fn find(&mut self, node: &str, events: &mut Vec<Event>) -> Result<usize, String> {
+    fn find(&mut self, node: &str, events: &mut Vec<Event>) -> Result<(), String> {
         if let Some(fault) = found_fault(node, &[]) {
             return Err(fault);
         }
-        let read = self.sensors.iter().filter(|sensor| sensor.found).count();
+        let read = self
+            .sensors
+            .iter()
+            .filter(|sensor| sensor.found_by_broker())
+            .count();
         if read >= MOST_FOUND {
             return Err(format!(
                 "the esphome node {node} is new, and the broker reads {MOST_FOUND} found sensors already"
@@ -638,7 +708,7 @@ impl Sensors {
             sensor: sensor.id.clone(),
         });
         self.sensors.push(sensor);
-        Ok(self.sensors.len() - 1)
+        Ok(())
     }
 
     /// Forgets a Wi-Fi sensor that the broker found: its readings stop, and
@@ -649,16 +719,18 @@ impl Sensors {
         let Some(index) = self.sensors.iter().position(|known| known.id == sensor) else {
             return Ok(false);
         };
-        let (true, Source::Esphome { node, measures }) = (
-            self.sensors[index].found,
-            self.sensors[index].source.clone(),
-        ) else {
-            return Err(format!(
-                "the sensor {sensor} is in sensors.json: take it out of the file"
-            ));
+        let (name, measures) = match &self.sensors[index].source {
+            Source::Esphome(node) if node.origin == Origin::Found => {
+                (node.name.clone(), node.measures.clone())
+            }
+            Source::Esphome(_) | Source::Lorawan { .. } => {
+                return Err(format!(
+                    "the sensor {sensor} is in sensors.json: take it out of the file"
+                ));
+            }
         };
         self.keep_found(
-            &node,
+            &name,
             FoundNode {
                 measures,
                 forgotten: true,
@@ -723,7 +795,7 @@ impl Sensors {
                     Source::Lorawan { dev_eui, model } => {
                         (model.label(), dev_eui.to_ascii_uppercase())
                     }
-                    Source::Esphome { node, .. } => ("ESPHome (Wi-Fi)", node.clone()),
+                    Source::Esphome(node) => ("ESPHome (Wi-Fi)", node.name.clone()),
                 };
                 SensorInfo {
                     id: sensor.id.clone(),
@@ -790,71 +862,65 @@ impl Sensors {
         }
     }
 
-    /// The place of the Wi-Fi sensor of a node.
-    fn place_of(&self, node: &str) -> Option<usize> {
-        self.sensors.iter().position(
-            |sensor| matches!(&sensor.source, Source::Esphome { node: known, .. } if known == node),
-        )
+    fn has_node(&self, name: &str) -> bool {
+        self.sensors
+            .iter()
+            .any(|sensor| matches!(&sensor.source, Source::Esphome(node) if node.name == name))
     }
 
     /// True for the node of a forgotten sensor. An entry of `sensors.json`
     /// for the node brings it back.
     fn forgot(&self, node: &str) -> bool {
-        self.found.get(node).is_some_and(|entry| entry.forgotten) && self.place_of(node).is_none()
+        self.found.get(node).is_some_and(|entry| entry.forgotten) && !self.has_node(node)
     }
 
     /// A node's state waits in its update until the update settles. A broker
     /// that finds sensors takes a node that no file names at its first state.
     fn apply_node(
         &mut self,
-        node: &str,
+        name: &str,
         message: Message,
         events: &mut Vec<Event>,
     ) -> Result<(), String> {
-        let index = match (self.place_of(node), &message) {
-            (Some(index), _) => index,
-            (None, Message::State { .. }) if self.discover => self.find(node, events)?,
-            // It says that it is online before its first state.
-            (None, Message::Status(_)) if self.discover => return Ok(()),
-            (None, _) => return Err(format!("the esphome node {node} is not in sensors.json")),
-        };
-        let sensor = &mut self.sensors[index];
-        let mut learned = None;
-        match message {
-            Message::Status(online) => sensor.offline = !online,
-            Message::State { measure, value } => {
-                let Source::Esphome { measures, .. } = &mut sensor.source else {
-                    unreachable!("found by its node")
-                };
-                if !measures.contains(&measure) {
-                    if !sensor.found {
-                        return Err(format!(
-                            "the node {node} sends {measure}, which sensors.json does not name"
-                        ));
-                    }
-                    if measures.len() >= MOST_MEASURES {
-                        return Err(format!(
-                            "the node {node} sends {measure}, and a found sensor has at most {MOST_MEASURES} measures"
-                        ));
-                    }
-                    measures.push(measure.clone());
-                    if let Some(fault) = found_fault(node, measures) {
-                        measures.pop();
-                        return Err(fault);
-                    }
-                    sensor.grew = true;
-                    learned = Some(measures.clone());
+        let known = self
+            .sensors
+            .iter_mut()
+            .filter_map(Sensor::node_mut)
+            .find(|(node, _)| node.name == name);
+        let Some((node, last_heard)) = known else {
+            return match (&message, self.discover) {
+                (Message::State { .. }, true) => {
+                    self.find(name, events)?;
+                    self.apply_node(name, message, events)
                 }
-                let now = Instant::now();
-                sensor.pending.insert(measure, value);
-                sensor.pending_since.get_or_insert(now);
-                sensor.last_heard = Some(now);
-                sensor.offline = false;
+                // It says that it is online before its first state.
+                (Message::Status(_), true) => Ok(()),
+                (Message::State { .. } | Message::Status(_), false) => {
+                    Err(format!("the esphome node {name} is not in sensors.json"))
+                }
+            };
+        };
+        let (measure, value) = match message {
+            Message::Status(online) => {
+                node.offline = !online;
+                return Ok(());
             }
-        }
+            Message::State { measure, value } => (measure, value),
+        };
+        let learned = node.learn(&measure)?;
+        let now = Instant::now();
+        let update = node.update.get_or_insert_with(|| NodeUpdate {
+            since: now,
+            values: BTreeMap::new(),
+            grew: false,
+        });
+        update.values.insert(measure, value);
+        update.grew |= learned.is_some();
+        node.offline = false;
+        *last_heard = Some(now);
         match learned {
             Some(measures) => self.keep_found(
-                node,
+                name,
                 FoundNode {
                     measures,
                     forgotten: false,
@@ -940,27 +1006,26 @@ impl Sensor {
     /// A Wi-Fi sensor's update as readings, in the order of its measures, once
     /// all its measures came or the update settled.
     fn settle(&mut self, now: Instant, events: &mut Vec<Event>) {
-        let Source::Esphome { measures, .. } = &self.source else {
+        let Source::Esphome(node) = &mut self.source else {
             return;
         };
-        let Some(since) = self.pending_since else {
+        let whole = node.measures.len();
+        let settled = node.update.take_if(|update| {
+            // An update that brought a new measure of a found sensor may hold more.
+            (!update.grew && update.values.len() >= whole)
+                || now.duration_since(update.since) >= SETTLE
+        });
+        let Some(update) = settled else {
             return;
         };
-        // An update that brought a new measure of a found sensor may hold more.
-        if (self.grew || self.pending.len() < measures.len()) && now.duration_since(since) < SETTLE
-        {
-            return;
-        }
-        self.grew = false;
+        let readings: Vec<(String, f64)> = node
+            .measures
+            .iter()
+            .filter_map(|measure| Some((measure.clone(), *update.values.get(measure)?)))
+            .collect();
         let at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0.0, |elapsed| elapsed.as_secs_f64());
-        let readings: Vec<(String, f64)> = measures
-            .iter()
-            .filter_map(|measure| Some((measure.clone(), *self.pending.get(measure)?)))
-            .collect();
-        self.pending.clear();
-        self.pending_since = None;
         for (measure, value) in readings {
             self.judge(&measure, value, at);
             events.push(Event::Reading {
@@ -982,8 +1047,8 @@ impl Sensor {
             }
             let unit = unit_of(&limit.measure);
             let (code, side, bound) = match (limit.above, limit.below) {
-                (Some(above), _) => ("ABOVE_LIMIT", "above", above),
-                (None, Some(below)) => ("BELOW_LIMIT", "below", below),
+                (Some(above), _) => (ProblemCode::AboveLimit, "above", above),
+                (None, Some(below)) => (ProblemCode::BelowLimit, "below", below),
                 (None, None) => continue,
             };
             return fault(
@@ -1000,15 +1065,19 @@ impl Sensor {
             && span.minutes() + 1e-9 >= minutes
         {
             return fault(
-                "DOOR_OPEN",
+                ProblemCode::DoorOpen,
                 format!(
                     "The door is open for {} minutes or more.",
                     round_tenth(minutes)
                 ),
             );
         }
-        if self.offline {
-            return warning("OFFLINE", "The sensor is offline.".to_string());
+        let offline = match &self.source {
+            Source::Esphome(node) => node.offline,
+            Source::Lorawan { .. } => false,
+        };
+        if offline {
+            return warning(ProblemCode::Offline, "The sensor is offline.".to_string());
         }
         let silent_minutes =
             self.file
@@ -1016,12 +1085,12 @@ impl Sensor {
                 .or(silent_minutes)
                 .unwrap_or(match self.source {
                     Source::Lorawan { .. } => DEFAULT_SILENT_MINUTES,
-                    Source::Esphome { .. } => DEFAULT_WIFI_SILENT_MINUTES,
+                    Source::Esphome(_) => DEFAULT_WIFI_SILENT_MINUTES,
                 });
         let quiet = now.duration_since(self.last_heard.unwrap_or(started));
         if quiet.as_secs_f64() >= silent_minutes * 60.0 {
             return warning(
-                "SILENT",
+                ProblemCode::Silent,
                 format!(
                     "No reading for {} minutes or more.",
                     round_tenth(silent_minutes)
@@ -1033,18 +1102,13 @@ impl Sensor {
             .is_some_and(|battery| battery < LOW_BATTERY_PERCENT)
         {
             return warning(
-                "BATTERY_LOW",
+                ProblemCode::BatteryLow,
                 format!("The battery is under {LOW_BATTERY_PERCENT}%."),
             );
         }
-        Health {
-            state: if self.last_heard.is_none() {
-                HealthState::NotReported
-            } else {
-                HealthState::Ok
-            },
-            code: None,
-            text: None,
+        match self.last_heard {
+            None => Health::NotReported,
+            Some(_) => Health::Ok,
         }
     }
 }
@@ -1097,20 +1161,12 @@ fn unit_of(measure: &str) -> &'static str {
     }
 }
 
-fn fault(code: &'static str, text: String) -> Health {
-    Health {
-        state: HealthState::Fault,
-        code: Some(code),
-        text: Some(text),
-    }
+fn fault(code: ProblemCode, text: String) -> Health {
+    Health::Fault(Problem { code, text })
 }
 
-fn warning(code: &'static str, text: String) -> Health {
-    Health {
-        state: HealthState::Warning,
-        code: Some(code),
-        text: Some(text),
-    }
+fn warning(code: ProblemCode, text: String) -> Health {
+    Health::Warning(Problem { code, text })
 }
 
 fn capitalised(text: &str) -> String {

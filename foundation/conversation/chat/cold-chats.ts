@@ -141,7 +141,7 @@ async function listDailyChatCandidates(
   return rows.results.map(dailyChatCandidate);
 }
 
-type ColdMove = Readonly<{
+type ColdMoveFacts = Readonly<{
   conversationId: ConversationId;
   /** The Case that inherits the history, and its Actor address. */
   caseId: string;
@@ -149,10 +149,18 @@ type ColdMove = Readonly<{
   /** The Case whose Actors the move removes. */
   sourceCaseId: string;
   expectedRevision: number;
-  status: "preparing" | "erasing";
-  objectKey: string | null;
-  cleanup: readonly SessionCleanup[] | null;
 }>;
+
+type PreparingColdMove = ColdMoveFacts & Readonly<{ status: "preparing" }>;
+
+type ErasingColdMove = ColdMoveFacts &
+  Readonly<{
+    status: "erasing";
+    objectKey: string;
+    cleanup: readonly SessionCleanup[];
+  }>;
+
+type ColdMove = PreparingColdMove | ErasingColdMove;
 
 /**
  * Moves one chat, or finishes its move. The admission repeats the rule in
@@ -165,32 +173,38 @@ async function moveChatCold(
   cutoff: number,
   now: number,
 ): Promise<keyof ColdChatPass> {
-  let move = await readUnfinishedColdMove(
+  let started = await readUnfinishedColdMove(
     execution.database,
     execution.organisationId,
     candidate.conversationId,
   );
-  if (move === null) {
+  if (started === null) {
     const waits = await chatCaseWaitsForApproval(
       env,
       execution,
       candidate.caseId,
     );
     if (!waits.ok || waits.value) return "kept";
-    move = await admitColdMove(env, execution, candidate, cutoff, now);
-    if (move === null) return "kept";
+    started = await admitColdMove(env, execution, candidate, cutoff, now);
+    if (started === null) return "kept";
   }
-  if (move.status === "preparing") {
-    let prepared: ChatErasureStep<ColdMove | null>;
+  let move: ErasingColdMove;
+  if (started.status === "preparing") {
+    let prepared: ChatErasureStep<ErasingColdMove | null>;
     try {
-      prepared = await prepareColdMove(env, execution, candidate.userId, move);
+      prepared = await prepareColdMove(
+        env,
+        execution,
+        candidate.userId,
+        started,
+      );
     } catch {
-      await failColdMove(execution, move);
+      await failColdMove(execution, started);
       return "failed";
     }
     if (!prepared.ok || prepared.value === null) return "kept";
     move = prepared.value;
-  }
+  } else move = started;
   try {
     const finished = await finishColdMove(env, execution, move);
     return finished.ok ? "moved" : "kept";
@@ -279,8 +293,8 @@ async function prepareColdMove(
   env: Env,
   execution: OrganisationExecutionScope,
   ownerId: UserId,
-  move: ColdMove,
-): Promise<ChatErasureStep<ColdMove | null>> {
+  move: PreparingColdMove,
+): Promise<ChatErasureStep<ErasingColdMove | null>> {
   const db = execution.database;
   const organisationId = execution.organisationId;
   const scope = { organisationId, userId: ownerId };
@@ -419,7 +433,7 @@ async function prepareColdMove(
 async function finishColdMove(
   env: Env,
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: ErasingColdMove,
 ): Promise<ChatErasureStep<void>> {
   const erased = await eraseColdMoveSource(env, execution, move);
   if (!erased.ok) return erased;
@@ -464,10 +478,10 @@ async function finishColdMove(
 async function eraseColdMoveSource(
   env: Env,
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: ErasingColdMove,
 ): Promise<ChatErasureStep<void>> {
   await prepareChatCaseProjectionErasure(execution, move.sourceCaseId).run();
-  for (const session of move.cleanup ?? []) {
+  for (const session of move.cleanup) {
     const erased = await eraseChatSession(env, execution, session);
     if (!erased.ok) return erased;
   }
@@ -482,7 +496,7 @@ async function eraseColdMoveSource(
 async function abandonColdMove(
   env: Env,
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: PreparingColdMove,
   objectKey: string | null,
 ): Promise<void> {
   const db = execution.database;
@@ -533,7 +547,7 @@ function retryBefore(now: number): number {
  */
 async function failColdMove(
   execution: OrganisationExecutionScope,
-  move: ColdMove,
+  move: PreparingColdMove,
 ): Promise<void> {
   await execution.database
     .prepare(
@@ -567,12 +581,11 @@ export async function eraseColdChatHistories(
     .all<Record<string, unknown>>();
   for (const raw of rows.results) {
     if (raw.status === "erasing") {
-      const erased = await eraseColdMoveSource(
-        env,
-        execution,
-        parseColdMove(raw),
-      );
-      if (!erased.ok) return erased;
+      const move = parseColdMove(raw);
+      if (move.status === "erasing") {
+        const erased = await eraseColdMoveSource(env, execution, move);
+        if (!erased.ok) return erased;
+      }
     }
     if (typeof raw.object_key === "string")
       await env.ARCHIVE.delete(raw.object_key);
@@ -596,30 +609,35 @@ async function readUnfinishedColdMove(
 }
 
 function parseColdMove(raw: Record<string, unknown>): ColdMove {
-  const status = raw.status;
   if (
     !isConversationId(raw.conversation_id) ||
     typeof raw.case_id !== "string" ||
     typeof raw.actor_identity !== "string" ||
     typeof raw.source_case_id !== "string" ||
-    !isPositiveInteger(raw.expected_revision) ||
-    (raw.object_key !== null && typeof raw.object_key !== "string") ||
-    typeof raw.cleanup_json !== "string"
+    !isPositiveInteger(raw.expected_revision)
   )
     throw new Error("chat_cold_history_invalid");
-  const cleanup: unknown = JSON.parse(raw.cleanup_json);
-  switch (status) {
+  const facts = {
+    conversationId: raw.conversation_id,
+    caseId: raw.case_id,
+    actorIdentity: raw.actor_identity,
+    sourceCaseId: raw.source_case_id,
+    expectedRevision: raw.expected_revision,
+  };
+  switch (raw.status) {
     case "preparing":
+      return { ...facts, status: raw.status };
     case "erasing":
+      if (
+        typeof raw.object_key !== "string" ||
+        typeof raw.cleanup_json !== "string"
+      )
+        throw new Error("chat_cold_history_invalid");
       return {
-        conversationId: raw.conversation_id,
-        caseId: raw.case_id,
-        actorIdentity: raw.actor_identity,
-        sourceCaseId: raw.source_case_id,
-        expectedRevision: raw.expected_revision,
-        status,
+        ...facts,
+        status: raw.status,
         objectKey: raw.object_key,
-        cleanup: cleanup === null ? null : parseCleanupInventory(cleanup),
+        cleanup: parseCleanupInventory(JSON.parse(raw.cleanup_json)),
       };
     default:
       throw new Error("chat_cold_history_invalid");

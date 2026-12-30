@@ -20,9 +20,13 @@ import {
   books,
   booksDate,
   confirm,
+  confirmOlderCard,
   documentFile,
   draftOf,
+  month,
   photo,
+  postedEntry,
+  setUpBooks,
   view,
 } from "./books-support";
 import {
@@ -187,6 +191,17 @@ it(
     //    the business cycle. The rule does not reach back.
     const adopted = await ruleOf(fixture, owner);
     expect(adopted?.fromDate).toBe(today);
+    const sameNames = await books(
+      fixture,
+      owner,
+      "POST",
+      "/office-rule",
+      NAMES,
+    );
+    expect(sameNames.body).toMatchObject({
+      documentId: adopted?.documentId,
+      changed: false,
+    });
     const firstText = await ruleText(fixture, owner, adopted?.documentId);
     const startLine = `この規程は、${year}年${month}月${day}日から施行する。`;
     for (const line of [
@@ -297,3 +312,62 @@ async function ruleText(
     await file.arrayBuffer(),
   );
 }
+
+it(
+  "finishes a card from before the operations one time when the first answer of the books is lost",
+  { timeout: 120_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const owner = fixture.author;
+    await setUpBooks({ ...fixture, owner });
+    const today = booksDate();
+    const posted = await books(fixture, owner, "POST", "/entries", {
+      bookDate: today,
+      memo: "Rent",
+      counterparty: "Tsubame Estate",
+      lines: [
+        { accountCode: "rent", side: "debit", amount: 150_000 },
+        { accountCode: "ordinary_deposits", side: "credit", amount: 150_000 },
+      ],
+    });
+    expect(posted.status, JSON.stringify(posted.body)).toBe(200);
+    const entry = await postedEntry(fixture, owner, posted.body);
+
+    const settled = {
+      ok: true,
+      value: { draft: { state: "settled", receiptCode: "accepted" } },
+    };
+    const entries = async () =>
+      (await month(fixture, owner, today.slice(0, 7))).entries.length;
+    const before = await entries();
+    const reverseAgain = await confirmOlderCard(
+      fixture,
+      owner,
+      {
+        family: "ledger_entry_reverse",
+        reversal: {
+          entryId: entry.entryId,
+          entryBookDate: today,
+          entryMemo: "Rent",
+          entryTotalText: "¥150,000",
+          reason: "Paid twice by mistake",
+        },
+      },
+      "/reverse",
+    );
+    expect(await entries()).toBe(before + 1);
+    expect(await reverseAgain()).toMatchObject(settled);
+    expect(await entries()).toBe(before + 1);
+
+    const adoptAgain = await confirmOlderCard(
+      fixture,
+      owner,
+      { family: "books_office_rule", change: { ...NAMES, revision: false } },
+      "/documents",
+    );
+    const adopted = await ruleOf(fixture, owner);
+    expect(adopted?.fromDate).toBe(today);
+    expect(await adoptAgain()).toMatchObject(settled);
+    expect(await ruleOf(fixture, owner)).toEqual(adopted);
+  },
+);

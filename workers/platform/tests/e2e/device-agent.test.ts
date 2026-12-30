@@ -159,6 +159,7 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       args: newLimits,
       ask: ["device.change"],
     },
+    LIMITSAGAIN: { tool: "device_limits_set", args: newLimits },
     SETLIMITS: { tool: "device_limits_set", args: newLimits },
     COBOTLIMITS: {
       tool: "device_limits_set",
@@ -572,7 +573,7 @@ it(
       "device-agent-baker",
       "operator",
     );
-    await chatAtRegister(fixture, baker, "SETLIMITS");
+    const bakerChat = await chatAtRegister(fixture, baker, "SETLIMITS");
     expect(lastOutput(journey, "SETLIMITS")).toContain(
       "the person who asked, and then a person with the admin role or higher",
     );
@@ -587,6 +588,11 @@ it(
     expect(bakerAllow.status, JSON.stringify(bakerAllow.body)).toBe(202);
     expect((await sensor()).limits).toEqual(FILE_LIMITS);
     expect(sets()).toHaveLength(0);
+    expect(await waitingOperations(fixture, baker)).toEqual([]);
+    await chatAtRegister(fixture, baker, "LIMITSAGAIN", bakerChat);
+    const askedAgain = lastOutput(journey, "LIMITSAGAIN");
+    expect(askedAgain).toContain(bakerCard.id);
+    expect(askedAgain).not.toContain("the person who asked, and then");
     expect(await waitingOperations(fixture, baker)).toEqual([]);
     const limitsCard = await onlyCard(fixture, author);
     expect(limitsCard).toMatchObject({

@@ -28,8 +28,9 @@ import {
 } from "../../data/supplier-payout-store";
 import {
   readSupplierDestinationRevision,
-  writeSupplierDestinationRevision,
+  proposeSupplierDestinationRevision,
 } from "../../data/supplier-payable-store";
+import { changeSupplierDestination } from "../../payouts/supplier-destination-change";
 import { proposeSupplierPayout } from "../../payouts/supplier-payout-service";
 import { applySupplierPayableCommandWithLexicon } from "../../commerce-wasm";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
@@ -410,7 +411,7 @@ async function handleDestinationProposal(
   if (destination === null)
     return controlError("supplier_destination_request_invalid", 422);
 
-  const written = await writeSupplierDestinationRevision({
+  const written = await proposeSupplierDestinationRevision({
     db: started.authorized.executionScope.database,
     organisationId: started.authorized.organisationId,
     destination: {
@@ -422,9 +423,7 @@ async function handleDestinationProposal(
       configurationRef: destination.configurationRef,
       // Proposed, never active. Activation is a separate act by a separate
       // person, and that is the whole point of recording who proposed it.
-      state: "draft",
       proposedBy: started.identity.userId,
-      activatedBy: null,
       revision: 1,
       destinationJson: JSON.stringify({
         destinationId: destination.destinationId,
@@ -489,17 +488,14 @@ async function handleDestinationActivation(
     return controlJson({ ok: false, error: "activator_is_proposer" }, 409);
   }
 
-  const activated = await writeSupplierDestinationRevision({
+  const activated = await changeSupplierDestination({
     db: started.authorized.executionScope.database,
     organisationId: started.authorized.organisationId,
-    destination: {
-      ...existing,
-      state: "active",
-      activatedBy: started.identity.userId,
-    },
+    destination: existing,
+    activatedBy: started.identity.userId,
     now: started.now,
   });
-  if (!activated) return controlError("supplier_destination_conflict", 409);
+  if (!activated.ok) return controlError(activated.error, 409);
   const responseBody = {
     ok: true,
     supplierDestination: {
@@ -507,6 +503,7 @@ async function handleDestinationActivation(
       state: "active",
       maskedSummary: existing.maskedSummary,
     },
+    cancelledPayoutIds: activated.value.cancelledPayoutIds,
   };
   const recordedMutationReceipt = await completeMutation(
     request,

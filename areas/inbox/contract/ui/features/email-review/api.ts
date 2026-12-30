@@ -1,5 +1,8 @@
 import { CONTROL_ERROR_TEXTS } from "@kiji-kinetics/control-api/portal/errors";
-import type { EmailOperationalPreviewResult, EmailReplyPreviewResult } from "@kiji-kinetics/control-api/portal/agent-mailbox";
+import type {
+  EmailOperationalPreviewResult,
+  EmailReplyPreviewResult,
+} from "@kiji-kinetics/control-api/portal/agent-mailbox";
 import type { MailReplyEdit } from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
@@ -314,6 +317,8 @@ const REVIEW_PROBLEM_TEXT = defineMessages({
       "The shared draft is not available now. Try again in a moment.",
     saveUnconfirmed:
       "Gmail did not confirm this save. Reload the draft to check its current text before editing again.",
+    sendStarted:
+      "Pantry already sent this reply, or tried to send it, so it cannot be rejected. Look in the Sent folder of Gmail.",
     notEditable:
       "This reply cannot be edited in its current state. Refresh conversation work.",
     notAvailable:
@@ -344,6 +349,8 @@ const REVIEW_PROBLEM_TEXT = defineMessages({
       "共有の下書きは今は使えません。少し待ってから、もう一度お試しください。",
     saveUnconfirmed:
       "Gmail はこの保存を確認できませんでした。もう一度編集する前に、下書きを読み込み直して現在のテキストを確認してください。",
+    sendStarted:
+      "この返信はすでに送信されたか、送信が試みられたため、却下できません。Gmail の送信済みフォルダを確認してください。",
     notEditable:
       "この返信は、今の状態では編集できません。会話の作業を更新してください。",
     notAvailable: "この返信はもう使えません。会話の作業を更新してください。",
@@ -401,6 +408,8 @@ async function emailReviewResult(
       throw new Error(text.draftUnavailable);
     if (raw.error === "email_reply_edit_unconfirmed")
       throw new Error(text.saveUnconfirmed);
+    if (raw.error === "email_reply_send_started")
+      throw new Error(text.sendStarted);
     if (raw.error === "email_reply_edit_unavailable")
       throw new Error(text.notEditable);
     if (
@@ -437,4 +446,3 @@ function emailOperationalPath(
 ): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/email-operational/${encodeURIComponent(proposalId)}`;
 }
-

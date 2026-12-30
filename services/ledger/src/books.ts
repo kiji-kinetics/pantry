@@ -41,6 +41,7 @@ import {
   type RenameLedgerAccount,
   type ReverseLedgerEntry,
   type CorrectLedgerEntry,
+  type PostedLedgerDraft,
   type ReviseLedgerDraft,
   type SetUpLedgerBooks,
   type AddLedgerStatementLines,
@@ -91,7 +92,8 @@ import {
   draftOfSource,
   insertDraft,
   readDraft,
-  writeDraftDecision,
+  writeDraftDismissed,
+  writeDraftPosted,
   writeDraftRevision,
 } from "./drafts.ts";
 import {
@@ -811,13 +813,13 @@ export class LedgerBooksStore {
     draftId: string,
     input: ConfirmLedgerDraft,
     digest: string,
-  ): LedgerOutcome<LedgerDraft> {
+  ): LedgerOutcome<PostedLedgerDraft> {
     return this.#change(() => {
       if (this.#books() === undefined) return notSetUp();
       const draft = readDraft(this.#sql, draftId);
       if (draft === undefined)
         return refused("draft_not_found", `No draft ${draftId}`);
-      if (draft.state === "posted" && draft.entryId !== null) {
+      if (draft.state === "posted") {
         const posted = sqlRows(
           this.#sql,
           "SELECT request_digest FROM ledger_entry WHERE entry_id = ?",
@@ -852,11 +854,10 @@ export class LedgerBooksStore {
       );
       if (!entry.ok) return entry;
       return done(
-        writeDraftDecision(this.#sql, draft, {
-          to: move.to,
+        writeDraftPosted(this.#sql, move.draft, {
+          entryId: entry.value.entryId,
           actor: input.actor,
           at: this.#clock.now(),
-          entryId: entry.value.entryId,
         }),
       );
     });
@@ -884,7 +885,7 @@ export class LedgerBooksStore {
       for (const documentId of input.documentIds ?? [])
         if (!this.#documentExists(documentId))
           return refused("document_not_found", `No document ${documentId}`);
-      return done(writeDraftRevision(this.#sql, draft, input));
+      return done(writeDraftRevision(this.#sql, move.draft, input));
     });
   }
 
@@ -933,11 +934,10 @@ export class LedgerBooksStore {
       const move = draftMove(draft, "dismiss", input.version);
       if (!move.ok) return move;
       return done(
-        writeDraftDecision(this.#sql, draft, {
-          to: move.to,
+        writeDraftDismissed(this.#sql, move.draft, {
+          reason: input.reason,
           actor: input.actor,
           at: this.#clock.now(),
-          dismissReason: input.reason,
         }),
       );
     });

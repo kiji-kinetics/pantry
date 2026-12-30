@@ -15,6 +15,7 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 import type {
   ConfirmOperatorDraftInput,
   OperatorConfigurationDraft,
+  OperatorConfigurationDraftIn,
   OperatorDraftError,
   OperatorDraftReceipt,
 } from "./operator-drafts";
@@ -61,7 +62,7 @@ type ReadPendingOperatorDraft = (
     caseId: string;
     now: number;
   }>,
-) => Promise<OperatorConfigurationDraft | null>;
+) => Promise<OperatorConfigurationDraftIn<"pending" | "expired"> | null>;
 
 /** The drafts of a Case that its Portal chat shows. */
 type ListOperatorDraftsForCase = (
@@ -80,7 +81,7 @@ type ReadLatestDecidedOperatorDraft = (
     organisationId: OrganisationId;
     caseId: string;
   }>,
-) => Promise<OperatorConfigurationDraft | null>;
+) => Promise<OperatorConfigurationDraftIn<"confirmed" | "settled"> | null>;
 
 type CancelOperatorConfigurationDraft = (
   input: Readonly<{

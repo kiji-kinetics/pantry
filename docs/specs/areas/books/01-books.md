@@ -484,6 +484,8 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   business cycle (about 2 months) and then about 7 business days (ロ, NTA Q&A Q53); the
   rule does not reach back. **Change the names** keeps a new version, with the day of
   the change in the text; the first day stays, and the same names again keep nothing.
+  A card that is confirmed again after a lost answer finds the version of its first
+  confirmation by the text of that day, and keeps no second one.
   **Show the rule** opens the version now in the band; each version is a row of the
   sheet.
 - **A receipt in the chat or Slack.** A member sends a photo or a PDF in the Portal

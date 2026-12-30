@@ -632,7 +632,6 @@ export async function passOrAskForExitApproval(
   const asked = {
     requestId,
     subject: "effect" as const,
-    outputId: null,
     effect: held,
     reason: input.reason,
     requesterPersonId: String(authority.requesterPersonId),

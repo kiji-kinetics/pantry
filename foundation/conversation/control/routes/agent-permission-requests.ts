@@ -359,7 +359,7 @@ async function permissionRequestView(
       stored.status === "pending" &&
       stored.createdAt + AGENT_PERMISSION_REQUEST_LIFETIME_MS < now,
     createdAt: stored.createdAt,
-    decidedAt: stored.decidedAt,
+    decidedAt: stored.status === "pending" ? null : stored.decidedAt,
     requesterRole: stored.requesterRole,
     origin: stored.origin.kind,
     threadUrl: slackThreadUrl(stored),

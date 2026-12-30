@@ -440,9 +440,11 @@ export async function chatAtRegister(
   fixture: MemoryFixture,
   person: Member,
   word: string,
+  conversation?: ConversationId,
 ): Promise<ConversationId> {
-  const conversationId = newConversationId();
-  await createConversation(person, conversationId, fixture.route);
+  const conversationId = conversation ?? newConversationId();
+  if (conversation === undefined)
+    await createConversation(person, conversationId, fixture.route);
   await ask(
     person,
     fixture.paths.chat,

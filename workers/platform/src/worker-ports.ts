@@ -691,10 +691,17 @@ booksEntries.register({
       ? { ok: true, value: true }
       : { ok: false, error: set.error.code };
   },
-  adoptOfficeRule: async ({ env, db, organisationId, userId, request }) => {
+  adoptOfficeRule: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    request,
+    confirmedAt,
+  }) => {
     const adopted = await adoptOfficeRule(
       booksPortScope({ env, db, organisationId }),
-      { userId, request, now: Date.now() },
+      { userId, request, confirmedAt },
     );
     return adopted.ok
       ? { ok: true, value: true }

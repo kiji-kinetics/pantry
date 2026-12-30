@@ -352,9 +352,12 @@ async function decisionStates(
                 store: "decision" as const,
                 state: decision.state,
                 meaning: DECISION_MEANING[decision.state],
-                code: decision.refusalCode,
+                code:
+                  decision.state === "refused" ? decision.refusalCode : null,
                 updatedAt: new Date(
-                  decision.decidedAt ?? decision.createdAt,
+                  decision.state === "waiting" || decision.state === "expired"
+                    ? decision.createdAt
+                    : decision.decidedAt,
                 ).toISOString(),
               },
             ],
