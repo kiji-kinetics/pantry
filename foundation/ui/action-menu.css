@@ -1,5 +1,8 @@
-.action-menu {
+.action-menu-positioner {
   z-index: 1000;
+  outline: 0;
+}
+.action-menu {
   min-inline-size: 160px;
   max-inline-size: calc(100vw - 24px);
   padding: 5px;
@@ -8,7 +11,8 @@
   color: var(--ink);
   box-shadow: var(--shadow-card);
   font-size: 13px;
-  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  outline: none;
+  transform-origin: var(--transform-origin);
   --glide-highlight-radius: 6px;
 }
 .action-menu-section + .action-menu-section {

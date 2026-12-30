@@ -51,7 +51,7 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
       childList: true,
       attributeFilter: [
         "data-highlighted",
-        "data-state",
+        "data-closed",
         "aria-current",
         "class",
       ],
@@ -87,7 +87,7 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
     const highlight = this.highlight.current;
     if (container === null || highlight === null) return;
     // The chosen item keeps the highlight only while its menu is closing.
-    if (this.chosen !== null && container.dataset.state !== "closed") {
+    if (this.chosen !== null && container.dataset.closed === undefined) {
       this.chosen = null;
       delete highlight.dataset.blink;
     }
@@ -131,7 +131,7 @@ export class GlideHighlight extends React.Component<GlideHighlightProps> {
         ? event.target.closest<HTMLElement>(menuItem)
         : null;
     if (container === null || highlight === null || item === null) return;
-    if (container.dataset.state === "closed") {
+    if (container.dataset.closed !== undefined) {
       event.preventDefault();
       event.stopPropagation();
       return;

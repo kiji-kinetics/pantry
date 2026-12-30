@@ -1117,12 +1117,12 @@ transitions get the change at once.
 
 `GlideHighlight` draws one highlight for a whole menu or list. Render it as the
 first child of the container with a `target` selector, such as
-`[data-highlighted]` for Radix menu items or `[aria-current="page"]` for
+`[data-highlighted]` for menu items or `[aria-current="page"]` for
 navigation. It follows keyboard and pointer changes and layout resizes; its
 leading edge rides a stiffer spring than its trailing edge, so it stretches
 toward the next item. Theme it with `--glide-highlight-background`,
 `--glide-highlight-radius`, and `--glide-highlight-shadow` on the container.
-Under reduced motion it jumps. A Radix menu
+Under reduced motion it jumps. A menu
 that holds one fades out as it closes. When the close came from choosing an
 item, that item's highlight first dips off and back on over 140 ms, then the
 menu fades; the item's action runs on the click, without waiting. Under reduced
@@ -1138,9 +1138,13 @@ menu does not bind the key), `tone: "danger"`, and `disabled`. `side` and `align
 place the menu against its trigger, and `onOpenChange` runs when it opens or
 closes.
 
-A menu that needs its own Radix items, such as a menu with links or a focus
-step after it closes, puts `ActionMenuContent` in its `Menu.Portal`. It gives
-the same popup: the `action-menu` style and the gliding highlight.
+A menu that needs its own items, such as a menu with links, a check or a focus
+step after it closes, uses the parts of `Menu` from the same entrypoint. They
+keep the names and props of the Base UI Menu parts and have the `action-menu`
+style. `Menu.Popup` adds the Portal, the Positioner and the gliding highlight.
+`Menu.CheckboxItem` and `Menu.RadioItem` draw their check. Each item closes the
+menu when a person chooses it, unless `closeOnClick` is false. Do not import
+`@base-ui/react/menu` on a page.
 
 A section with `choice` is a set of choices, such as a playback speed: each
 item's `id` is a value, the item whose `id` equals `choice` has a check, and a
@@ -1182,7 +1186,7 @@ items, such as the keys of the menu.
 />
 ```
 
-It is built on Radix's dropdown menu, so arrow keys, typeahead, Escape, and
+It is built on the Base UI menu, so arrow keys, typeahead, Escape, and
 focus return work as usual. One `GlideHighlight` follows the active item.
 Choosing an item runs `onSelect` on the click, blinks that item's highlight, and
 fades the menu out. `CrmTable` uses it for row actions and footer calculations.

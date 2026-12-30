@@ -2,8 +2,7 @@ import { floorPlanWorkspace } from "../floor-plan-workspace";
 import type { BakeryStoreInteriorAction } from "@kiji-kinetics/bakery-model/bakery-surface";
 import { applyFloorPlanCommand } from "../floor-plan-commands";
 import React from "react";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Armchair, Check, RotateCcw } from "lucide-react";
+import { Armchair, RotateCcw } from "lucide-react";
 import {
   FIXTURE_FINISH_CHOICES,
   FLOOR_MATERIAL_CHOICES,
@@ -22,7 +21,7 @@ import {
   type WallHeightMode,
   type WallMaterialId,
 } from "../store-interior-design";
-import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
+import { Menu } from "@kiji-kinetics/ui/action-menu";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
@@ -98,22 +97,17 @@ function renderChoiceItem<T extends string>(
   choice: InteriorChoice<T>,
 ): React.ReactNode {
   return (
-    <DropdownMenu.RadioItem
+    <Menu.RadioItem
       key={choice.id}
       value={choice.id}
-      onSelect={() => onSelect(choice.id)}
+      onClick={() => onSelect(choice.id)}
     >
-      <span className="workflow-speed-indicator">
-        <DropdownMenu.ItemIndicator>
-          <Check size={15} aria-hidden="true" />
-        </DropdownMenu.ItemIndicator>
-      </span>
       <Swatch hex={choice.swatchHex} />
       <span className="workflow-labels-choice">
         <span>{interiorText(choice).label}</span>
         <small>{interiorText(choice).detail}</small>
       </span>
-    </DropdownMenu.RadioItem>
+    </Menu.RadioItem>
   );
 }
 
@@ -126,10 +120,10 @@ function FujiiControls() {
   );
   const { offsetMm, showRack, showTerrace } = options;
   return (
-    <>
-      <DropdownMenu.Label className="preference-appearance-label">
+    <Menu.Group>
+      <Menu.GroupLabel>
         {messages.oven} · {messages.position(offsetMm)}
-      </DropdownMenu.Label>
+      </Menu.GroupLabel>
       <input
         type="range"
         aria-label={messages.oven}
@@ -151,56 +145,43 @@ function FujiiControls() {
           )
         }
       />
-      <DropdownMenu.CheckboxItem
+      <Menu.CheckboxItem
         checked={showRack}
-        onSelect={keepMenuOpen}
+        closeOnClick={false}
         onCheckedChange={(checked) =>
           floorPlanWorkspace.setFujiiOptions(
-            { offsetMm, showRack: checked === true, showTerrace },
+            { offsetMm, showRack: checked, showTerrace },
             messages.rack,
           )
         }
       >
-        <span className="workflow-speed-indicator">
-          <DropdownMenu.ItemIndicator>
-            <Check size={15} />
-          </DropdownMenu.ItemIndicator>
-        </span>
         <span className="workflow-labels-choice">
           <span>{messages.rack}</span>
           {showRack && Math.abs(offsetMm) < 160 && (
             <small>{messages.rackHint}</small>
           )}
         </span>
-      </DropdownMenu.CheckboxItem>
-      <DropdownMenu.CheckboxItem
+      </Menu.CheckboxItem>
+      <Menu.CheckboxItem
         checked={showTerrace}
-        onSelect={keepMenuOpen}
+        closeOnClick={false}
         onCheckedChange={(checked) =>
           floorPlanWorkspace.setFujiiOptions(
-            { offsetMm, showRack, showTerrace: checked === true },
+            { offsetMm, showRack, showTerrace: checked },
             messages.terrace,
           )
         }
       >
-        <span className="workflow-speed-indicator">
-          <DropdownMenu.ItemIndicator>
-            <Check size={15} />
-          </DropdownMenu.ItemIndicator>
-        </span>
         {messages.terrace}
-      </DropdownMenu.CheckboxItem>
-      <DropdownMenu.Separator />
-    </>
+      </Menu.CheckboxItem>
+      <Menu.Separator />
+    </Menu.Group>
   );
 }
 function toggleGantry(checked: boolean) {
   interior({ kind: "set_gantry", showGantry: checked });
 }
 
-function keepMenuOpen(event: Event) {
-  event.preventDefault();
-}
 function preserveSliderKeys(event: React.KeyboardEvent<HTMLInputElement>) {
   if (
     event.key.startsWith("Arrow") ||
@@ -226,190 +207,160 @@ export function StoreInteriorDesignControl(
   const messages = useMessages(MESSAGES);
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="workflow-labels-trigger"
-          disabled={props.disabled}
-          aria-label={messages.trigger}
-          data-tooltip={messages.tooltip}
-        >
-          <Armchair aria-hidden="true" />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="workflow-more-menu workflow-labels-menu"
-          side="top"
-          align="end"
-          sideOffset={8}
-          collisionPadding={12}
-          aria-label={messages.tooltip}
-          style={{
-            maxHeight: "min(78vh, 560px)",
-            overflowY: "auto",
-            minWidth: 300,
-          }}
-        >
-          <GlideHighlight target="[data-highlighted]" />
-          {room === "nihonbashi-duke-scala" && (
-            <>
-              <DropdownMenu.CheckboxItem
-                checked={design.showGantry}
-                onCheckedChange={toggleGantry}
+    <Menu.Root>
+      <Menu.Trigger
+        render={
+          <button
+            type="button"
+            className="workflow-labels-trigger"
+            disabled={props.disabled}
+            aria-label={messages.trigger}
+            data-tooltip={messages.tooltip}
+          >
+            <Armchair aria-hidden="true" />
+          </button>
+        }
+      />
+      <Menu.Popup
+        className="workflow-more-menu workflow-labels-menu"
+        side="top"
+        align="end"
+        aria-label={messages.tooltip}
+        style={{
+          maxHeight: "min(78vh, 560px)",
+          overflowY: "auto",
+          minWidth: 300,
+        }}
+      >
+        {room === "nihonbashi-duke-scala" && (
+          <>
+            <Menu.CheckboxItem
+              checked={design.showGantry}
+              onCheckedChange={toggleGantry}
+            >
+              <span className="workflow-labels-choice">
+                <span>{messages.gantry}</span>
+                <small>{messages.gantryHint}</small>
+              </span>
+            </Menu.CheckboxItem>
+            <Menu.Separator />
+          </>
+        )}
+        {room === "mukojima-fujii-102" && <FujiiControls />}
+        <Menu.RadioGroup value={design.preset}>
+          <Menu.GroupLabel>{messages.theme}</Menu.GroupLabel>
+          {STORE_INTERIOR_PRESET_ORDER.map((presetId) => {
+            const preset = STORE_INTERIOR_PRESETS[presetId];
+            return (
+              <Menu.RadioItem
+                key={presetId}
+                value={presetId}
+                onClick={() =>
+                  interior({ kind: "apply_preset", preset: presetId })
+                }
               >
-                <span className="workflow-speed-indicator">
-                  <DropdownMenu.ItemIndicator>
-                    <Check size={15} />
-                  </DropdownMenu.ItemIndicator>
-                </span>
                 <span className="workflow-labels-choice">
-                  <span>{messages.gantry}</span>
-                  <small>{messages.gantryHint}</small>
+                  <span>{interiorText(preset).label}</span>
+                  <small>{interiorText(preset).detail}</small>
                 </span>
-              </DropdownMenu.CheckboxItem>
-              <DropdownMenu.Separator />
-            </>
+              </Menu.RadioItem>
+            );
+          })}
+        </Menu.RadioGroup>
+
+        <Menu.Separator />
+        <Menu.RadioGroup value={design.floorMaterial}>
+          <Menu.GroupLabel>{messages.floor}</Menu.GroupLabel>
+          {FLOOR_MATERIAL_CHOICES.map((choice) =>
+            renderChoiceItem(
+              (floorMaterial: FloorMaterialId) =>
+                interior({ kind: "set_floor_material", floorMaterial }),
+              choice,
+            ),
           )}
-          {room === "mukojima-fujii-102" && <FujiiControls />}
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.theme}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={design.preset}>
-            {STORE_INTERIOR_PRESET_ORDER.map((presetId) => {
-              const preset = STORE_INTERIOR_PRESETS[presetId];
-              return (
-                <DropdownMenu.RadioItem
-                  key={presetId}
-                  value={presetId}
-                  onSelect={() =>
-                    interior({ kind: "apply_preset", preset: presetId })
-                  }
-                >
-                  <span className="workflow-speed-indicator">
-                    <DropdownMenu.ItemIndicator>
-                      <Check size={15} aria-hidden="true" />
-                    </DropdownMenu.ItemIndicator>
-                  </span>
-                  <span className="workflow-labels-choice">
-                    <span>{interiorText(preset).label}</span>
-                    <small>{interiorText(preset).detail}</small>
-                  </span>
-                </DropdownMenu.RadioItem>
-              );
-            })}
-          </DropdownMenu.RadioGroup>
+        </Menu.RadioGroup>
 
-          <DropdownMenu.Separator />
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.floor}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={design.floorMaterial}>
-            {FLOOR_MATERIAL_CHOICES.map((choice) =>
-              renderChoiceItem(
-                (floorMaterial: FloorMaterialId) =>
-                  interior({ kind: "set_floor_material", floorMaterial }),
-                choice,
-              ),
-            )}
-          </DropdownMenu.RadioGroup>
+        <Menu.Separator />
+        <Menu.RadioGroup value={design.wallMaterial}>
+          <Menu.GroupLabel>{messages.wall}</Menu.GroupLabel>
+          {WALL_MATERIAL_CHOICES.map((choice) =>
+            renderChoiceItem(
+              (wallMaterial: WallMaterialId) =>
+                interior({ kind: "set_wall_material", wallMaterial }),
+              choice,
+            ),
+          )}
+        </Menu.RadioGroup>
 
-          <DropdownMenu.Separator />
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.wall}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={design.wallMaterial}>
-            {WALL_MATERIAL_CHOICES.map((choice) =>
-              renderChoiceItem(
-                (wallMaterial: WallMaterialId) =>
-                  interior({ kind: "set_wall_material", wallMaterial }),
-                choice,
-              ),
-            )}
-          </DropdownMenu.RadioGroup>
+        <Menu.Separator />
+        <Menu.RadioGroup value={design.fixtureFinish}>
+          <Menu.GroupLabel>{messages.fixture}</Menu.GroupLabel>
+          {FIXTURE_FINISH_CHOICES.map((choice) =>
+            renderChoiceItem(
+              (fixtureFinish: FixtureFinishId) =>
+                interior({ kind: "set_fixture_finish", fixtureFinish }),
+              choice,
+            ),
+          )}
+        </Menu.RadioGroup>
 
-          <DropdownMenu.Separator />
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.fixture}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={design.fixtureFinish}>
-            {FIXTURE_FINISH_CHOICES.map((choice) =>
-              renderChoiceItem(
-                (fixtureFinish: FixtureFinishId) =>
-                  interior({ kind: "set_fixture_finish", fixtureFinish }),
-                choice,
-              ),
-            )}
-          </DropdownMenu.RadioGroup>
+        <Menu.Separator />
+        <Menu.RadioGroup value={design.lightingStyle}>
+          <Menu.GroupLabel>{messages.lighting}</Menu.GroupLabel>
+          {LIGHTING_STYLE_CHOICES.map((choice) =>
+            renderChoiceItem(
+              (lightingStyle: LightingStyleId) =>
+                interior({ kind: "set_lighting_style", lightingStyle }),
+              choice,
+            ),
+          )}
+        </Menu.RadioGroup>
 
-          <DropdownMenu.Separator />
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.lighting}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={design.lightingStyle}>
-            {LIGHTING_STYLE_CHOICES.map((choice) =>
-              renderChoiceItem(
-                (lightingStyle: LightingStyleId) =>
-                  interior({ kind: "set_lighting_style", lightingStyle }),
-                choice,
-              ),
-            )}
-          </DropdownMenu.RadioGroup>
+        <Menu.Separator />
+        <Menu.RadioGroup value={design.wallHeightMode}>
+          <Menu.GroupLabel>{messages.wallHeight}</Menu.GroupLabel>
+          {WALL_HEIGHT_CHOICES.map((choice) =>
+            renderChoiceItem(
+              (wallHeightMode: WallHeightMode) =>
+                interior({ kind: "set_wall_height", wallHeightMode }),
+              choice,
+            ),
+          )}
+        </Menu.RadioGroup>
 
-          <DropdownMenu.Separator />
-          <DropdownMenu.Label className="preference-appearance-label">
-            {messages.wallHeight}
-          </DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={design.wallHeightMode}>
-            {WALL_HEIGHT_CHOICES.map((choice) =>
-              renderChoiceItem(
-                (wallHeightMode: WallHeightMode) =>
-                  interior({ kind: "set_wall_height", wallHeightMode }),
-                choice,
-              ),
-            )}
-          </DropdownMenu.RadioGroup>
-
-          <DropdownMenu.Separator />
-          <DropdownMenu.CheckboxItem
-            checked={design.showFurnishings}
-            onCheckedChange={(checked) =>
-              interior({
-                kind: "set_furnishings",
-                showFurnishings: Boolean(checked),
-              })
-            }
-          >
-            <span className="workflow-speed-indicator">
-              <DropdownMenu.ItemIndicator>
-                <Check size={15} aria-hidden="true" />
-              </DropdownMenu.ItemIndicator>
-            </span>
-            <span className="workflow-labels-choice">
-              <span>{messages.furnishings}</span>
-              <small>{messages.furnishingsHint}</small>
-            </span>
-          </DropdownMenu.CheckboxItem>
-          <DropdownMenu.Item
-            onSelect={() =>
-              applyFloorPlanCommand({
-                kind: "reset",
-                action: "reset_appliances",
-              })
-            }
-          >
-            <span className="workflow-speed-indicator">
-              <RotateCcw size={15} aria-hidden="true" />
-            </span>
-            <span className="workflow-labels-choice">
-              <span>{messages.resetRoom}</span>
-              <small>{messages.resetRoomHint}</small>
-            </span>
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+        <Menu.Separator />
+        <Menu.CheckboxItem
+          checked={design.showFurnishings}
+          onCheckedChange={(checked) =>
+            interior({
+              kind: "set_furnishings",
+              showFurnishings: checked,
+            })
+          }
+        >
+          <span className="workflow-labels-choice">
+            <span>{messages.furnishings}</span>
+            <small>{messages.furnishingsHint}</small>
+          </span>
+        </Menu.CheckboxItem>
+        <Menu.Item
+          onClick={() =>
+            applyFloorPlanCommand({
+              kind: "reset",
+              action: "reset_appliances",
+            })
+          }
+        >
+          <span className="workflow-speed-indicator">
+            <RotateCcw size={15} aria-hidden="true" />
+          </span>
+          <span className="workflow-labels-choice">
+            <span>{messages.resetRoom}</span>
+            <small>{messages.resetRoomHint}</small>
+          </span>
+        </Menu.Item>
+      </Menu.Popup>
+    </Menu.Root>
   );
 }
 

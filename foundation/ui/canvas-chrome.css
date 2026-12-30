@@ -38,7 +38,7 @@
 }
 
 .canvas-menu
-  button.canvas-menu-trigger:is(:hover, :focus-visible, [data-state="open"]) {
+  button.canvas-menu-trigger:is(:hover, :focus-visible, [data-popup-open]) {
   background: var(--surface);
 }
 

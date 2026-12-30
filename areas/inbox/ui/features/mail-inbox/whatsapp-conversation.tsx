@@ -1,5 +1,4 @@
 import React from "react";
-import * as Menu from "@radix-ui/react-dropdown-menu";
 import type { InboxWhatsAppConversation } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -27,7 +26,7 @@ import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
-import { ActionMenuContent } from "@kiji-kinetics/ui/action-menu";
+import { Menu } from "@kiji-kinetics/ui/action-menu";
 import {
   closeItem,
   navigationItems,
@@ -316,85 +315,82 @@ export function WhatsAppConversation(props: Props): React.ReactNode {
                     label: words.conversationOptions,
                     node: (overflow: readonly ToolbarMenuEntry[]) => (
                       <Menu.Root>
-                        <Menu.Trigger asChild>
-                          <button
-                            type="button"
-                            className="mail-icon-button"
-                            aria-label={words.conversationOptions}
-                          >
-                            <MoreHorizontal size={18} aria-hidden="true" />
-                          </button>
-                        </Menu.Trigger>
-                        <Menu.Portal>
-                          <ActionMenuContent
-                            className="mail-case-menu"
-                            aria-label={words.conversationOptions}
-                            align="end"
-                          >
-                            {renderOverflowEntries(overflow)}
-                            {humanOwned ? (
-                              <Menu.Item
-                                className="action-menu-item"
-                                disabled={busy}
-                                onSelect={() =>
-                                  void run(
-                                    `${casePath}/return-to-agent`,
-                                    {},
-                                    false,
-                                  )
-                                }
-                              >
-                                <span
-                                  className="action-menu-icon"
-                                  aria-hidden="true"
-                                >
-                                  <Bot size={16} />
-                                </span>
-                                <span className="action-menu-copy">
-                                  <span>{text.returnToAgent}</span>
-                                  <small>{text.returnDetail}</small>
-                                </span>
-                              </Menu.Item>
-                            ) : (
-                              <Menu.Item
-                                className="action-menu-item"
-                                disabled={busy}
-                                onSelect={() =>
-                                  void run(`${casePath}/take-over`, {}, false)
-                                }
-                              >
-                                <span
-                                  className="action-menu-icon"
-                                  aria-hidden="true"
-                                >
-                                  <UserRound size={16} />
-                                </span>
-                                <span className="action-menu-copy">
-                                  <span>{text.takeOver}</span>
-                                  <small>{text.takeOverDetail}</small>
-                                </span>
-                              </Menu.Item>
-                            )}
+                        <Menu.Trigger
+                          render={
+                            <button
+                              type="button"
+                              className="mail-icon-button"
+                              aria-label={words.conversationOptions}
+                            >
+                              <MoreHorizontal size={18} aria-hidden="true" />
+                            </button>
+                          }
+                        />
+                        <Menu.Popup
+                          className="mail-case-menu"
+                          aria-label={words.conversationOptions}
+                          align="end"
+                        >
+                          {renderOverflowEntries(overflow)}
+                          {humanOwned ? (
                             <Menu.Item
-                              className="action-menu-item"
                               disabled={busy}
-                              onSelect={() =>
-                                void run(`${casePath}/close`, {}, false)
+                              onClick={() =>
+                                void run(
+                                  `${casePath}/return-to-agent`,
+                                  {},
+                                  false,
+                                )
                               }
                             >
                               <span
                                 className="action-menu-icon"
                                 aria-hidden="true"
                               >
-                                <Archive size={16} />
+                                <Bot size={16} />
                               </span>
                               <span className="action-menu-copy">
-                                <span>{text.closeCase}</span>
-                                <small>{text.closeCaseDetail}</small>
+                                <span>{text.returnToAgent}</span>
+                                <small>{text.returnDetail}</small>
                               </span>
                             </Menu.Item>
-                          </ActionMenuContent>
-                        </Menu.Portal>
+                          ) : (
+                            <Menu.Item
+                              disabled={busy}
+                              onClick={() =>
+                                void run(`${casePath}/take-over`, {}, false)
+                              }
+                            >
+                              <span
+                                className="action-menu-icon"
+                                aria-hidden="true"
+                              >
+                                <UserRound size={16} />
+                              </span>
+                              <span className="action-menu-copy">
+                                <span>{text.takeOver}</span>
+                                <small>{text.takeOverDetail}</small>
+                              </span>
+                            </Menu.Item>
+                          )}
+                          <Menu.Item
+                            disabled={busy}
+                            onClick={() =>
+                              void run(`${casePath}/close`, {}, false)
+                            }
+                          >
+                            <span
+                              className="action-menu-icon"
+                              aria-hidden="true"
+                            >
+                              <Archive size={16} />
+                            </span>
+                            <span className="action-menu-copy">
+                              <span>{text.closeCase}</span>
+                              <small>{text.closeCaseDetail}</small>
+                            </span>
+                          </Menu.Item>
+                        </Menu.Popup>
                       </Menu.Root>
                     ),
                   },

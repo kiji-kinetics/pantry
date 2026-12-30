@@ -279,9 +279,6 @@
   padding: 4px 10px 8px;
   font-size: 13px;
 }
-.mail-status-check {
-  inline-size: 16px;
-}
 /* The check is read out; the header's busy mark shows it, so that the
    header keeps its height. */
 .mail-agent-check {
@@ -1090,9 +1087,6 @@
 .mail-processing-menu .action-menu-heading {
   white-space: normal;
   line-height: 1.5;
-}
-.mail-processing-check {
-  inline-size: 16px;
 }
 .mail-processing-state {
   color: var(--ink-2);
@@ -2032,7 +2026,7 @@
 .mail-inbox .mail-reply-tool[data-wide] {
   padding-inline: 10px 6px;
 }
-.mail-inbox .mail-reply-tool:is(:hover, :focus-visible, [data-state="open"]) {
+.mail-inbox .mail-reply-tool:is(:hover, :focus-visible, [data-popup-open]) {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .mail-inbox .mail-reply-tool[aria-pressed="true"] {

@@ -247,7 +247,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
         data-tooltip={messages.editHistory}
         aria-haspopup="dialog"
         aria-expanded={open}
-        data-state={open ? "open" : "closed"}
+        data-popup-open={open ? "" : undefined}
         disabled={!canOpenPopover}
         onClick={togglePopover}
       >
