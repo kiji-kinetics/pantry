@@ -313,7 +313,13 @@ it(
         /billing|payment|checkout|paid_use|spending/u.test(name),
       ),
     );
-    expect([...named]).toEqual(["billing_account_read"]);
+    // No tool of these names changes anything: each is a read. The checkout
+    // profiles of the shop are how the shop takes money from buyers, and they
+    // are not the bill that the shop pays to Pantry.
+    expect([...named].filter((name) => !name.endsWith("_read"))).toEqual([]);
+    expect(
+      [...named].filter((name) => /billing|paid_use|spending/u.test(name)),
+    ).toEqual(["billing_account_read"]);
   },
 );
 
