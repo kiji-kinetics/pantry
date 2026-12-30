@@ -6,7 +6,6 @@ import {
   readRelatedCases,
   type CaseContextSelectionVerification,
 } from "../../case-context-discovery/metadata";
-import { parseCaseContextCollectionReviewCommand } from "@kiji-kinetics/agent/case-context-discovery/relationships";
 import type {
   CaseContextCollectionMetadataView,
   UserId,
@@ -43,10 +42,6 @@ export type CaseContextDiscoveryRoute = Readonly<{
     | Readonly<{ operation: "case_relationships"; caseId: CaseId }>
     | Readonly<{
         operation: "caseContextCollection";
-        caseContextCollectionId: string;
-      }>
-    | Readonly<{
-        operation: "case_context_collection_review";
         caseContextCollectionId: string;
       }>
   );
@@ -93,20 +88,19 @@ function parseCaseContextCollectionOperation(
       ? { ...base, operation: "case_relationships", caseId: caseId.value }
       : null;
   }
-  const caseContextCollectionMatch =
-    /^caseContextCollections\/([^/]+)(?:\/(review))?$/.exec(suffix);
+  const caseContextCollectionMatch = /^caseContextCollections\/([^/]+)$/.exec(
+    suffix,
+  );
   if (caseContextCollectionMatch === null) return null;
   const caseContextCollectionId = decodeURIComponent(
     caseContextCollectionMatch[1] ?? "",
   );
   if (!identifier(caseContextCollectionId)) return null;
-  return caseContextCollectionMatch[2] === "review"
-    ? {
-        ...base,
-        operation: "case_context_collection_review",
-        caseContextCollectionId,
-      }
-    : { ...base, operation: "caseContextCollection", caseContextCollectionId };
+  return {
+    ...base,
+    operation: "caseContextCollection",
+    caseContextCollectionId,
+  };
 }
 
 /**
@@ -149,7 +143,6 @@ export async function handleCaseContextDiscoveryRoute(
       case "inspector":
       case "case_relationships":
       case "caseContextCollection":
-      case "case_context_collection_review":
         if (authorized.identity.kind !== "user")
           return controlError(
             "case_context_collection_relationship_unavailable",
@@ -256,27 +249,6 @@ async function handleCaseContextDiscoveryMetadataRoute(
         ? controlJson({ ok: true, caseContextCollections: [result.value] })
         : caseContextCollectionResult(result);
     }
-    case "case_context_collection_review": {
-      const body = await readCaseContextCollectionBody(request);
-      if (body === null) return invalidRequest();
-      const command = parseCaseContextCollectionReviewCommand(body);
-      if (command === null) return invalidRequest();
-      const current = await readAuthorizedCaseContextCollection(
-        actor,
-        env,
-        scope,
-        route.caseContextCollectionId,
-        verifySelection,
-      );
-      if (!current.ok) return caseContextCollectionResult(current);
-      const result = await actor.reviewCaseContextCollectionRelationship({
-        organisationId: scope.organisationId,
-        actorId: scope.userId,
-        caseContextCollectionId: route.caseContextCollectionId,
-        body: command,
-      });
-      return caseContextCollectionResult(result);
-    }
     default:
       return assertNever(route);
   }
@@ -365,8 +337,6 @@ function caseContextCollectionMutation(
     case "configuration":
       if (method === "GET") return false;
       return method === "PUT" ? true : null;
-    case "case_context_collection_review":
-      return method === "POST" ? true : null;
     case "case_relationships":
     case "inspector":
     case "screen_observations":
@@ -412,7 +382,6 @@ function unavailableCode(route: CaseContextDiscoveryRoute): string {
     case "case_relationships":
     case "inspector":
     case "caseContextCollection":
-    case "case_context_collection_review":
       return "case_context_collection_relationship_unavailable";
     case "screen_observations":
       return "case_screen_observations_unavailable";

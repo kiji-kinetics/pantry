@@ -7,7 +7,7 @@ one passes the same gate. A **read** (level 0) gives an answer and changes nothi
 **change** (levels 1 to 4) checks the input, the role, the information flow and the
 decision of a person. It then runs and records one line of the activity. The route, the
 agent tool, the decision card, the activity line and the spoken sentence come from the one
-definition. 128 changes are operations. Each other change of Pantry still has its own
+definition. 143 changes are operations. Each other change of Pantry still has its own
 route and its own tool.
 
 ## What it does
@@ -140,7 +140,7 @@ stock, purchases to order, device faults and failed connections.
 - An area that is not set up has no entry. A kind whose store did not answer is in
   `notRead`, so the agent does not say that nothing waits there.
 
-### The 128 changes
+### The 143 changes
 
 | Id                                    | Capability                                | Lowest role                | Level | Undo                                  | Repeat  | The caller before                                  |
 | ------------------------------------- | ----------------------------------------- | -------------------------- | ----: | ------------------------------------- | ------- | -------------------------------------------------- |
@@ -270,6 +270,21 @@ stock, purchases to order, device faults and failed connections.
 | `whatsapp_case.take_over`             | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Take over (INB-01)                          |
 | `whatsapp_case.return_to_agent`       | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Return to agent (INB-01)                    |
 | `whatsapp_case.close`                 | `inbox.conversation.handle`               | Admin                      |     2 | Final                                 | `value` | Inbox: Close Case (INB-01)                         |
+| `books_fixed_entry.add`               | `books.settings.change`                   | Admin                      |     2 | Final                                 | `key`   | Books: Add a fixed entry, older tool               |
+| `books_fixed_entry.end`               | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: End (BKS-01)                                |
+| `month_fixed_entries.post`            | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: Post the fixed entries                      |
+| `books_month.close`                   | `books.month.close`                       | Admin                      |     3 | Final                                 | `value` | Books: Close sheet, older tool                     |
+| `books_asset.add`                     | `books.settings.change`                   | Admin                      |     2 | Final                                 | `key`   | Books: Add an asset, older tool                    |
+| `books_asset.retire`                  | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: Retire (BKS-01)                             |
+| `year_write_off.post`                 | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: Post the write-off                          |
+| `year_tax_entries.post`               | `books.entry.post`                        | Admin                      |     2 | Final                                 | `value` | Books: Post the tax entries                        |
+| `books_year.close`                    | `books.year.close`                        | Admin                      |     3 | Final                                 | `value` | Books: Year sheet, older tool                      |
+| `statement_account.add`               | `books.settings.change`                   | Admin                      |     2 | Final                                 | `value` | Books: Close sheet (BKS-01)                        |
+| `card_holder.set`                     | `books.settings.change`                   | Admin                      |     2 | Itself, with the holder before        | `value` | Books: Close sheet (BKS-01)                        |
+| `payout_bank.set`                     | `books.settings.change`                   | Admin                      |     2 | Itself, with the bank before          | `value` | Books: Close sheet (BKS-01)                        |
+| `agent_test_run.start`                | `brain.agent_test.run`                    | Admin                      |     2 | Final                                 | `key`   | Tests: Run (BRN-01)                                |
+| `agent_test_run.cancel`               | `brain.agent_test.run`                    | Admin                      |     2 | Final                                 | `value` | Tests: Cancel (BRN-01)                             |
+| `related_case.review`                 | `context.related_case.review`             | Admin                      |     2 | Final                                 | `value` | Access and data flow: Related Cases (BRN-01)       |
 | `outside_apps.allow`                  | None: `humanOnly`                         | Admin                      |     3 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 | `outside_app.disconnect`              | None: `humanOnly`                         | Viewer                     |     2 | Final                                 | `value` | Settings › Connected apps (MCP-01)                 |
 
@@ -287,6 +302,14 @@ again. A take over withdraws a reply draft that waits, after a return the agent 
 answer a customer, and a close deletes the text of the conversation. A correction of a
 result names a person as its source from then on. No operation of them sends a message,
 publishes a rule or reads mail for the agent (INB-01).
+
+A run of a test of the agents is level 2 (BRN-01): it uses tokens of the mailbox's
+budget, and a cancel gives none back. A decision on a related Case is level 2 too: it
+changes what the mail agent reads for a matter, and no step gives a Case the state
+"suggested" back. Only the press of a person on the page confirms a related Case,
+because a confirm gives the mail agent more to read: the agent asks for a reject or a
+detach, and a confirm through the agent is refused before a card. Both read their records for the person who asked, with the labels of
+each record, so a record that this person may not read is absent.
 
 The step of an order has no undo: the buyer sees it on the pickup board, and the engine
 takes no step back. So it is level 2, and not level 1 as Plan 200 first said. A press on
@@ -374,6 +397,16 @@ The engine knows the key of each posting, so a second run answers the first entr
 payouts and the stock of a month post only what the books do not have. The limit of the
 receipts has the value of before in its answer, and the same operation with that value
 takes the change back; the entries that posted in between stay.
+
+A close of the books is level 3 (BKS-01). A closed month and a closed year never open
+again, so a phrase does not decide a close: an admin or the owner answers the card with
+a press. A month close reads its checks for the card with the count of the safe, and a
+check that fails refuses the step before a card. A year close reads its two figures for
+the card, and the close runs only while they stand. A new fixed entry, a new asset, the
+end of each, the write-off and the tax entries of a year, and a new bank account or card
+are level 2: each stays in the books. The holder of a card and the bank of a provider's
+payouts have the value of before in their answer, and the same operation with that value
+takes the change back.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
 value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first
@@ -762,7 +795,7 @@ leaves out the generated layers map and the spec.
 
 `pnpm lint:operations` counts the changes that are not an operation yet and have a route and
 checks of their own: the direct control writes of the Portal and the server routes that
-authorize a change. The baseline is 235 in
+authorize a change. The baseline is 234 in
 121 files, and a count may only fall (ENG-02). It does not count a page that sends its
 change through a transport prop or through the inventory access helper.
 
@@ -834,6 +867,7 @@ change through a transport prop or through the inventory access helper.
   `product-description-draft-operation.test.ts`, `delivery-schedule.test.ts`, `shop-location.test.ts`,
   `bake-level.test.ts`, `stock-operations.test.ts`, `inventory-operations.test.ts` (a second
   run of a call after a lost answer), `menu-board-screen.test.ts` and
-  `books-operations.test.ts`, `agent-action-record.test.ts`. The artifacts are in
+  `books-operations.test.ts`, `books-month-agent.test.ts`,
+  `agent-action-record.test.ts`. The artifacts are in
   `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
   message for each kind of event (`output/plan-200/event-watch*.json`).

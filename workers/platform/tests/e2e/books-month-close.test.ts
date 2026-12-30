@@ -42,6 +42,7 @@
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
+import { waitingOperations } from "./operation-support";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { closeMonth as closeMonthWith } from "@kiji-kinetics/area-books/server/month-close";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
@@ -545,7 +546,7 @@ it(
       });
 
       // 13. The owner asks the agent to close the next month with a count
-      //     that is wrong: the tool answers the check that fails, and the
+      //     that is wrong: the step is refused with the check that fails, and the
       //     month stays open with no entry of its close.
       const journey = installScriptedModel({
         CLOSENEXT: {
@@ -556,9 +557,12 @@ it(
       });
       await scriptedChat(fixture, owner, "CLOSENEXT");
       const agentAnswer = lastScriptedOutput(journey, "CLOSENEXT");
-      expect(agentAnswer).toContain(`${next} is not closed`);
-      expect(agentAnswer).toContain("Nothing changed in the books.");
+      expect(agentAnswer).toContain("The month cannot close yet");
+      expect(agentAnswer).toContain("Nothing changed.");
       expect(agentAnswer).toContain("現金 (金庫)");
+      // A check that fails gets no card: nobody is asked to close.
+      expect(agentAnswer).not.toContain("operation_staged");
+      expect(await waitingOperations(fixture, owner)).toEqual([]);
       expect(await stateOfMonth(shop, owner, next)).toBe("open");
       expect(
         (await entriesOf(shop, owner, next)).filter(

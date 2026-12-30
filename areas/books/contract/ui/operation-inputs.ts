@@ -1,3 +1,4 @@
+import type { BooksAssetRequest } from "./assets.ts";
 import type {
   BooksBillPayRequest,
   BooksBillRequest,
@@ -5,6 +6,7 @@ import type {
   BooksManualEntryRequest,
   BooksNoReceiptRequest,
 } from "./books-view.ts";
+import type { BooksFixedEntryRequest } from "./fixed-entries.ts";
 
 /**
  * The input of each operation of the books (FND-12) from the request of the
@@ -90,4 +92,29 @@ export function noReceiptInput(request: BooksNoReceiptRequest) {
 /** `books_bill.post`: a supplier's bill with no file. */
 export function billInput(request: BooksBillRequest) {
   return { ...request, lots: request.lots ?? null };
+}
+
+/** `books_fixed_entry.add`: a new fixed entry with no contract file. */
+export function fixedEntryInput(request: BooksFixedEntryRequest) {
+  return {
+    kind: request.kind,
+    memo: request.memo,
+    counterparty: request.counterparty ?? null,
+    registrationNumber: request.registrationNumber ?? null,
+    amount: request.amount ?? null,
+    dayOfMonth: request.dayOfMonth ?? null,
+    firstMonth: request.firstMonth,
+    endMonth: request.endMonth ?? null,
+    scheduleCsv: request.scheduleCsv ?? null,
+    bankSubAccountCode: request.bankSubAccountCode ?? null,
+  };
+}
+
+/** `books_asset.add`: a new fixed asset with the rule that the person chose. */
+export function assetInput(request: BooksAssetRequest) {
+  return {
+    ...request,
+    sourceEntryId: request.sourceEntryId ?? null,
+    fromAccountCode: request.fromAccountCode ?? null,
+  };
 }

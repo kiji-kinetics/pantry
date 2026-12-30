@@ -2,7 +2,6 @@ import type {
   EvalAuthor,
   EvalCommand,
   EvalCriterion,
-  EvalRunCommand,
   EvalRunResult,
   EvalTaskOutcome,
 } from "./evals.ts";
@@ -69,10 +68,3 @@ export const failedUnknown: EvalTaskOutcome = withVerdict;
 declare const settled: EvalRunResult;
 // @ts-expect-error A settled result is never a run in progress.
 export const runningResult: EvalRunResult = { ...settled, state: "running" };
-
-// @ts-expect-error Cancelling names the Eval the run belongs to.
-export const unplacedCancel: EvalRunCommand = {
-  commandId: "command_cancel",
-  kind: "cancel",
-  runId: "evalrun_a",
-};

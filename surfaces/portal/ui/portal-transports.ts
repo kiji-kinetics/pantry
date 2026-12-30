@@ -5,6 +5,7 @@ import {
   controlSignal,
   controlMutation,
 } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import { readMailboxSetup } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/run";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -108,6 +109,7 @@ export const WORKSPACE_SETTINGS_ROUTE_TRANSPORT: WorkspaceSettingsRouteTransport
 export const BRAIN_TRANSPORT: BrainTransport = {
   read: controlRead,
   mutate: controlMutation,
+  operate: requestOperation,
 };
 
 export const ACCESS_ROUTE_TRANSPORT = createAccessRouteTransport(

@@ -3,16 +3,10 @@ import { Type } from "typebox";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import { BOOKS_SMALL_AMOUNT_LIMIT } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import {
-  BOOKS_FIXED_ENTRY_KINDS,
-  parseBooksFixedEntryRequest,
-} from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 
 import {
   defineBooksTool,
   type LedgerDraftProposeRequest,
-  type LedgerFixedEntryRequest,
-  type LedgerMonthCloseRequest,
   type LedgerReadRequest,
 } from "./services";
 
@@ -36,6 +30,7 @@ export const ledgerRead = defineBooksTool({
     "view open_items: the lines that are not paid or cleared yet, with the amount that stays open; by default the suppliers' bills (買掛金, accounts_payable) with the sub-account of each supplier. Give accountCode for another account, such as other_payables, and subAccountCode for one supplier or card, such as supplier-<supplier id>; else null. " +
     "view stock: the month-end stock of month as the books keep it: the stock list (each item, its kind, quantity, unit cost at the last purchase cost, value and cost basis; CSV text) and the stock entries; stockList null when an admin has not posted the stock of that month on the Books page. " +
     "view statement: the bank or card statement of subAccountCode (a bank account or a card, such as bank-1 or card-1; view overview lists the sub-accounts of ordinary_deposits and other_payables) for month: its period, its files, its closing balance and each line with its state (matched, at_close: a fixed entry posts at the month close, waiting: a row waits for a receipt or No receipt, fee: a KOMOJU or GMO payout waits for its fee, open) and the entries that it matches. " +
+    "view statement_accounts: the bank accounts and the cards of the shop with statements, each with its subAccountCode, its kind, its name, the closing day of a card and the holder of a card; members, the people who may hold a card (userId and name); and payoutBanks, the bank account that the payouts of each provider reach, or null. " +
     "view open_lines: each bank or card line that no entry proves yet, the oldest first, with its row (draftId) when one waits, and askedOf: whom Sous Chef asked for its receipt, or null. An operator reads this view only, and only the lines that Sous Chef asked them about. With the person's answer, stage the expense on the line's row with ledger_draft_propose and statementLineId. " +
     "Amounts are yen, with tax. Answer where the person asks: Pantry itself holds an answer that would reach a person who may not read the books, until a person who may read them allows it.",
   input: Type.Object(
@@ -52,6 +47,7 @@ export const ledgerRead = defineBooksTool({
         Type.Literal("stock"),
         Type.Literal("fixed_entries"),
         Type.Literal("statement"),
+        Type.Literal("statement_accounts"),
         Type.Literal("open_lines"),
       ]),
       month: Type.Union([
@@ -104,6 +100,8 @@ export const ledgerRead = defineBooksTool({
         return { view: "fixed_entries" };
       case "open_lines":
         return { view: "open_lines" };
+      case "statement_accounts":
+        return { view: "statement_accounts" };
       case "statement": {
         const sub = input.subAccountCode ?? null;
         if (sub === null || !CODE.test(sub))
@@ -284,94 +282,6 @@ export const ledgerDraftPropose = defineBooksTool({
       : (request, call) => proposeDraft(request, call.operationId),
 });
 
-export const booksFixedEntryPropose = defineBooksTool({
-  name: "books_fixed_entry_propose",
-  description:
-    "Propose a new fixed entry of the books: a contract that the books post each month, paid from the bank (普通預金). kind rent posts 地代家賃, insurance 保険料, subscription 通信費 (a phone line, a software plan), each with amount (yen with tax) on dayOfMonth (the last day of a shorter month). kind loan posts each payment of the bank's repayment schedule (返済予定表) split into 借入金 (the principal) and 支払利息 (the interest): give scheduleCsv, one row for each payment with date (YYYY-MM-DD), principal, interest and the balance after it, and amount and dayOfMonth null. " +
-    "Give memo (the name of the contract), counterparty (the landlord, the insurer, the bank) and registrationNumber (T and 13 digits) when the contract prints it, firstMonth and endMonth (the last month that posts; null for no end) as YYYY-MM, and bankSubAccountCode: the bank account that pays (a sub-account of ordinary_deposits, such as bank-2; view overview lists them), needed when the shop has two or more, else null. ledger_read view fixed_entries lists the fixed entries. It changes nothing: an admin or the owner who asked confirms on a card. Nothing posts until Post the fixed entries on the Books page posts a month that has ended. A contract file is added on the Books page only.",
-  input: Type.Object(
-    {
-      kind: Type.Union(
-        BOOKS_FIXED_ENTRY_KINDS.map((kind) => Type.Literal(kind)),
-      ),
-      memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
-      counterparty: Type.Union([
-        textLimit(Type.String({ maxLength: 120 })),
-        Type.Null(),
-      ]),
-      registrationNumber: Type.Union([
-        textLimit(Type.String({ maxLength: 14 })),
-        Type.Null(),
-      ]),
-      amount: Type.Union([Type.Integer({ minimum: 1 }), Type.Null()]),
-      dayOfMonth: Type.Union([
-        Type.Integer({ minimum: 1, maximum: 31 }),
-        Type.Null(),
-      ]),
-      firstMonth: textLimit(Type.String({ minLength: 7, maxLength: 7 })),
-      endMonth: Type.Union([
-        textLimit(Type.String({ minLength: 7, maxLength: 7 })),
-        Type.Null(),
-      ]),
-      scheduleCsv: Type.Union([
-        textLimit(Type.String({ minLength: 1, maxLength: 60_000 })),
-        Type.Null(),
-      ]),
-      bankSubAccountCode: Type.Union([
-        textLimit(Type.String({ minLength: 1, maxLength: 64 })),
-        Type.Null(),
-      ]),
-    },
-    { additionalProperties: false },
-  ),
-  decode: (input): LedgerFixedEntryRequest => {
-    const optional = <Name extends string, Value>(
-      name: Name,
-      value: Value | null,
-    ) => (value === null ? {} : ({ [name]: value } as Record<Name, Value>));
-    const parsed = parseBooksFixedEntryRequest({
-      kind: input.kind,
-      memo: input.memo,
-      firstMonth: input.firstMonth,
-      ...optional("counterparty", input.counterparty),
-      ...optional("registrationNumber", input.registrationNumber),
-      ...optional("amount", input.amount),
-      ...optional("dayOfMonth", input.dayOfMonth),
-      ...optional("endMonth", input.endMonth),
-      ...optional("scheduleCsv", input.scheduleCsv),
-      ...optional("bankSubAccountCode", input.bankSubAccountCode),
-    });
-    if (!parsed.ok)
-      throw new ProposalArgumentError(
-        "books_fixed_entry_propose needs firstMonth and endMonth as YYYY-MM, registrationNumber as T and 13 digits or null, and a whole amount. Nothing changed.",
-      );
-    const loan = input.kind === "loan";
-    if (
-      loan
-        ? input.scheduleCsv === null || input.amount !== null
-        : input.amount === null || input.dayOfMonth === null
-    )
-      throw new ProposalArgumentError(
-        loan
-          ? "A loan needs scheduleCsv, the rows of the bank's repayment schedule, and amount null. Ask the person for the schedule."
-          : "A fixed entry needs amount (yen with tax) and dayOfMonth. Ask the person.",
-      );
-    return parsed.value;
-  },
-  effect: "proposal",
-  rerun: { kind: "none" },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.booksSettingsChange,
-  },
-  directOnly: true,
-  unavailable: "a new fixed entry is unavailable",
-  handler: ({ proposeFixedEntry }) =>
-    proposeFixedEntry === undefined
-      ? undefined
-      : (request) => proposeFixedEntry(request),
-});
-
 export const booksMonthExport = defineBooksTool({
   name: "books_month_export",
   description:
@@ -397,41 +307,6 @@ export const booksMonthExport = defineBooksTool({
   unavailable: "the pack of the books is unavailable",
   handler: ({ readLedger }) =>
     readLedger === undefined ? undefined : (request) => readLedger(request),
-});
-
-export const booksMonthClose = defineBooksTool({
-  name: "books_month_close",
-  description:
-    "Close a month of the books that has ended, as the Close sheet of the Books page does. Give month as YYYY-MM, and safeCount: the cash in the safe in yen that the person counted. Ask the person for the count; do not guess it. Give postSafeDifference true only when the person said to post a difference of the safe to 現金過不足. " +
-    "The close runs its checks: the months before are closed, the opening entry, a close of each day with sales, no row that waits, the drawer holds the next float of the last close, and the safe holds the count. When each passes, it posts the entries of the close (the days with no entry, the payouts, the fixed entries, the month-end stock, a difference of the safe) and closes the month; a closed month never opens again. When a check fails, nothing changes, and it answers the checks that fail. The bank and the cards are not checked yet. Only an admin or the owner may ask.",
-  input: Type.Object(
-    {
-      month: textLimit(Type.String({ minLength: 7, maxLength: 7 })),
-      safeCount: Type.Integer({ minimum: 0, maximum: 100_000_000_000 }),
-      postSafeDifference: Type.Boolean(),
-    },
-    { additionalProperties: false },
-  ),
-  decode: (input): LedgerMonthCloseRequest => {
-    if (!MONTH.test(input.month))
-      throw new ProposalArgumentError(
-        "books_month_close needs month as YYYY-MM, such as 2026-11.",
-      );
-    return input;
-  },
-  effect: "receipt",
-  rerun: {
-    kind: "any_caller",
-    reason:
-      "A closed month answers its close, and a refused close changed nothing.",
-  },
-  selection: {
-    kind: "capability",
-    capability: CAPABILITY_KEYS.booksMonthClose,
-  },
-  unavailable: "the month close of the books is unavailable",
-  prepare: ({ closeMonth }) =>
-    closeMonth === undefined ? undefined : (request) => closeMonth(request),
 });
 
 /** Who paid, with the supplier of a bill on account. */

@@ -15,14 +15,15 @@ import { personActor } from "../ledger-scope";
 import { postMonthStock } from "../month-stock";
 import { postMonthPayouts } from "../payouts";
 import {
-  BOOKS_REFUSALS,
   BOOK_MONTH,
+  ENTRIES_POST_STEP,
   ENTRY_ID,
   LABELS,
   afterChange,
   booksScope,
   cardBooks,
   fact,
+  monthCard,
   setUpBooksOf,
 } from "./parts";
 
@@ -41,23 +42,6 @@ const monthInput = Type.Object(
 );
 
 const COUNT = Type.Integer({ minimum: 0 });
-
-/** Only a month: the input holds no text. */
-const MONTH_CONTENT = {
-  scope: "books:journal",
-  reaches: "organisation",
-  readers: "asker",
-} as const;
-
-/** The card of a step of one month: the month, when the books are set up. */
-async function monthCard(
-  context: Step,
-  month: string,
-): Promise<OperationCard<BooksRefusalCode>> {
-  const books = await cardBooks(context);
-  if ("kind" in books) return books;
-  return { kind: "card", facts: [fact(LABELS.month, month)] };
-}
 
 const payoutsOutcome = Type.Object(
   {
@@ -79,19 +63,14 @@ export const booksPayoutsPost = defineOperation({
     "Give month as YYYY-MM. A payout in the books already does not post again, and a payout with an entry type that the books do not know waits on the Books page for a person to choose its account. KOMOJU and GMO payouts are not read: provider_fee_post posts each of them from its bank line.",
   input: monthInput,
   outcome: payoutsOutcome,
-  refusals: BOOKS_REFUSALS,
+  // Each payout becomes an entry, and a payout is its own key in the books.
+  ...ENTRIES_POST_STEP,
   subject: ({ month }) => ({ type: "books_month", id: month }),
   authority: {
     capability: CAPABILITY_KEYS.booksPayoutsPost,
     role: "admin",
     readRole: "admin",
   },
-  content: MONTH_CONTENT,
-  // Each payout becomes an entry, which stays in the journal.
-  level: 2,
-  // A payout is its own key in the books: a second post writes nothing.
-  repeat: "value",
-  undo: { kind: "final" },
   readBack: "ledger_read",
   card: (context: Step, { month }) => monthCard(context, month),
   say: {
@@ -141,18 +120,14 @@ export const monthStockPost = defineOperation({
     "Give month as YYYY-MM, a month that has ended. The values come from the stock of the shop: count the stock first when it is not right. A second post of the month writes nothing. The month close posts the stock too. ledger_read view stock shows the list.",
   input: monthInput,
   outcome: stockOutcome,
-  refusals: BOOKS_REFUSALS,
+  // The stock entries stay in the journal, and a later month builds on them.
+  ...ENTRIES_POST_STEP,
   subject: ({ month }) => ({ type: "books_month", id: month }),
   authority: {
     capability: CAPABILITY_KEYS.booksEntryPost,
     role: "admin",
     readRole: "admin",
   },
-  content: MONTH_CONTENT,
-  // The stock entries stay in the journal, and a later month builds on them.
-  level: 2,
-  repeat: "value",
-  undo: { kind: "final" },
   readBack: "ledger_read",
   card: async (
     context: Step,

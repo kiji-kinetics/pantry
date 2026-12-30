@@ -353,36 +353,6 @@ export const parseBooksAssetRequest = recordParser(
   "books.asset_request",
 );
 
-/** The end of the use of an asset: the rest of its value is a loss. */
-const booksAssetRetireRequestSchema = StrictObject({
-  date: ledgerDateSchema,
-});
-export const parseBooksAssetRetireRequest = recordParser(
-  booksAssetRetireRequestSchema,
-  "books.asset_retire_request",
-);
-
-/**
- * The write-off of a business year. With no amount, each asset takes its
- * limit; an amount under the limit posts less, for a rule that lets the
- * shop choose.
- */
-const booksWriteOffRequestSchema = StrictObject({
-  amounts: Type.Optional(
-    Type.Array(
-      StrictObject({
-        assetId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
-        amount: Type.Integer({ minimum: 0 }),
-      }),
-      { maxItems: 500 },
-    ),
-  ),
-});
-export const parseBooksWriteOffRequest = recordParser(
-  booksWriteOffRequestSchema,
-  "books.write_off_request",
-);
-
 const booksWriteOffResultSchema = StrictObject({
   year: ledgerMonthSchema,
   /** The entries that this post wrote, and those in the books already. */

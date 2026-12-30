@@ -218,33 +218,6 @@ export type EvalConfiguration =
   | Readonly<{ kind: "current"; memory?: never }>
   | Readonly<{ kind: "candidate"; memory: MemoryRevisionRef }>;
 
-/** One idempotent command about a run. A run tries one accepted revision. */
-export type EvalRunCommand = Readonly<{ commandId: string }> &
-  (
-    | Readonly<{
-        kind: "start";
-        eval: EvalRevisionRef;
-        routes: readonly EvalRoute[];
-        configurations: readonly EvalConfiguration[];
-        evalId?: never;
-        runId?: never;
-      }>
-    | Readonly<{
-        kind: "cancel";
-        evalId: string;
-        runId: string;
-        eval?: never;
-        routes?: never;
-        configurations?: never;
-      }>
-  );
-
-export type EvalRunCommandReceipt = Readonly<{
-  commandId: string;
-  runId: string;
-  caseId: string;
-}>;
-
 export type EvalCriterionOutcome = Readonly<{
   criterionId: string;
   met: boolean;
@@ -392,7 +365,7 @@ type EvalComparisonRow = Readonly<{
 const MAX_EVAL_ROUTES = 3;
 export const MAX_EVAL_REPLY_LENGTH = 2_000;
 
-const EVAL_ROUTES: readonly EvalRoute[] = [
+export const EVAL_ROUTES: readonly EvalRoute[] = [
   "claude_oauth",
   "codex_subscription",
   "organisation_openai_api_key",
@@ -839,56 +812,6 @@ export function evalConfigurationVerdict(
   return tasks.every((task) => task.outcome.verdict === "passed")
     ? "passed"
     : "failed";
-}
-
-export function parseEvalRunCommand(raw: unknown): EvalRunCommand | null {
-  if (!isRecord(raw) || !isReviewedRecordId(raw.commandId)) return null;
-  if (raw.kind === "cancel")
-    return hasExactKeys(raw, ["commandId", "kind", "evalId", "runId"]) &&
-      isReviewedRecordId(raw.evalId) &&
-      isReviewedRecordId(raw.runId)
-      ? {
-          commandId: raw.commandId,
-          kind: "cancel",
-          evalId: raw.evalId,
-          runId: raw.runId,
-        }
-      : null;
-  if (
-    raw.kind !== "start" ||
-    !hasExactKeys(raw, [
-      "commandId",
-      "kind",
-      "eval",
-      "routes",
-      "configurations",
-    ])
-  )
-    return null;
-  const target = parseEvalRevisionRef(raw.eval);
-  const routes = parseEvalRoutes(raw.routes);
-  const configurations = parseEvalConfigurations(raw.configurations);
-  return target === null || routes === null || configurations === null
-    ? null
-    : {
-        commandId: raw.commandId,
-        kind: "start",
-        eval: target,
-        routes,
-        configurations,
-      };
-}
-
-export function parseEvalRunCommandReceipt(
-  raw: unknown,
-): EvalRunCommandReceipt | null {
-  return isRecord(raw) &&
-    hasExactKeys(raw, ["commandId", "runId", "caseId"]) &&
-    isReviewedRecordId(raw.commandId) &&
-    isReviewedRecordId(raw.runId) &&
-    isReviewedRecordId(raw.caseId)
-    ? { commandId: raw.commandId, runId: raw.runId, caseId: raw.caseId }
-    : null;
 }
 
 export function parseEvalRunListResponse(raw: unknown): readonly EvalRunView[] {

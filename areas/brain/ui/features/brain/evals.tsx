@@ -13,7 +13,6 @@ import {
   type EvalConfiguration,
   type EvalRevisionView,
   type EvalRoute,
-  type EvalRunCommand,
   type EvalRunResult,
   type EvalRunView,
   type EvalScenario,
@@ -39,8 +38,10 @@ import {
   readEvalRuns,
   readEvalSenderChoices,
   readEvals,
+  cancelEvalRun,
   sendEvalCommand,
-  sendEvalRunCommand,
+  startEvalRun,
+  type EvalRunRequest,
   sendMemoryCommand,
   type BrainTransport,
 } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
@@ -71,6 +72,7 @@ import { evalRow, rowsForReview, type KnowledgeRow } from "./knowledge-model";
 import { RecordClose } from "./record-close";
 import type { SeenRecords } from "./seen";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { operationRefusalWords } from "@kiji-kinetics/control/portal/operation-client";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -571,29 +573,26 @@ export function EvalsPanel(props: {
         setChoices((earlier) => ({ ...earlier, [evalId]: choice }))
       }
       onStart={(target) => {
-        const command = startCommand(
+        const request = runRequest(
           target,
           choices[target.evalId] ?? DEFAULT_CHOICE,
           props.memories,
         );
-        if (command !== null)
+        if (request !== null)
           void act(
-            () => sendEvalRunCommand(transport, organisationId, command),
+            () => startEvalRun(transport, organisationId, request),
             evalsMessages().runStarted,
             () => loadRuns(target.evalId),
+            runErrorMessage,
           );
       }}
       onCancel={(target, run) =>
         void act(
           () =>
-            sendEvalRunCommand(transport, organisationId, {
-              commandId: commandId("evalrun_cancel"),
-              kind: "cancel",
-              evalId: target.evalId,
-              runId: run.runId,
-            }),
+            cancelEvalRun(transport, organisationId, target.evalId, run.runId),
           evalsMessages().runCancelled,
           () => loadRuns(target.evalId),
+          runErrorMessage,
         )
       }
       onAcceptMemory={(run) => {
@@ -620,6 +619,14 @@ export function EvalsPanel(props: {
   );
 }
 
+/** A run is an operation: when it refuses, it says why in its own words. */
+function runErrorMessage(error: unknown, language: Language): string {
+  return (
+    operationRefusalWords(error)?.[language] ??
+    evalErrorMessage(error, language)
+  );
+}
+
 function commandId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID()}`;
 }
@@ -640,29 +647,25 @@ function decisionCommand(
   };
 }
 
-function startCommand(
+function runRequest(
   target: EvalView,
   choice: EvalRunChoice,
   memories: readonly MemoryView[],
-): EvalRunCommand | null {
+): EvalRunRequest | null {
   const accepted = acceptedRevision(target);
   if (accepted === null || choice.routes.length === 0) return null;
   const memory = memories.find(
     (entry) => entry.memoryId === choice.candidateMemoryId,
   );
   const proposed = memory === undefined ? null : openCandidate(memory);
-  const configurations: EvalConfiguration[] = [{ kind: "current" }];
-  if (memory !== undefined && proposed !== null)
-    configurations.push({
-      kind: "candidate",
-      memory: { memoryId: memory.memoryId, revision: proposed.revision },
-    });
   return {
-    commandId: commandId("evalrun"),
-    kind: "start",
-    eval: { evalId: target.evalId, revision: accepted.revision },
+    evalId: target.evalId,
+    revision: accepted.revision,
     routes: choice.routes,
-    configurations,
+    candidate:
+      memory !== undefined && proposed !== null
+        ? { memoryId: memory.memoryId, revision: proposed.revision }
+        : null,
   };
 }
 

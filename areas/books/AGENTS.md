@@ -20,6 +20,13 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `contract/ui/refusals.ts`, the lines of an entry, the facts of a card and the key of
   an engine command. A new posting is an operation there, with its sentence for each
   refusal in both languages. BKS-01, "The operations of the postings", has the rules.
+  The periods, the assets and the accounts are operations too (`fixed-entries.ts`,
+  `month-close.ts`, `assets.ts`, `year.ts`, `accounts.ts`): `books_fixed_entry.add` and
+  `.end`, `month_fixed_entries.post`, `books_month.close`, `books_asset.add` and
+  `.retire`, `year_write_off.post`, `year_tax_entries.post`, `books_year.close`,
+  `statement_account.add`, `card_holder.set` and `payout_bank.set`. The two closes are
+  level 3: an admin or the owner answers the card with a press. BKS-01, "The operations
+  of the periods, the assets and the accounts", has the rules.
 - **Agent tool family** (`server/agent-tools/books/`): `ledger_read`,
   `ledger_draft_propose` (an expense from a person's words, with the photo or the PDF of the
   message when one is the receipt, as a row that waits; capability
@@ -33,11 +40,8 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `documents` searches the receipts and bills by date, amount and counterparty.
   `books_month_export` (phase 4) answers what the pack of a month holds, with the capability of
   `ledger_read`; it sends no file, and the pack downloads on the Books page only.
-  `books_fixed_entry_propose` (phase 6) stages a new fixed entry on a card (capability
-  `books.settings.change`), through `booksEntries.addFixedEntry`; `ledger_read` view
-  `fixed_entries` lists them. `books_month_close` (phase 7, effect `receipt`, capability
-  `books.month.close`, admin and owner) runs the month close with the person's count of
-  the safe; its answer names the checks and no amount.
+  `ledger_read` view `fixed_entries` lists the fixed entries, and view
+  `statement_accounts` the bank accounts and cards with the members who may hold a card.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
@@ -155,9 +159,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `books_year_facts`) are phases 3 and 4. A return is a calculation on read: forms with
   boxes (`contract/ui/tax-return.ts`), each with its number on the form of the tax office.
   The expected numbers of a return journey come from a worked example of the tax agency.
-  The agent tools of the year end are in `server/agent-tools/books/year-end.ts`
-  (`books_year_read`, `books_asset_propose`, `books_year_close`), with their handlers in
-  `year-end-turn-services.ts`; the capability `books.year.close` needs the backfill.
+  The agent's read of the year end is `books_year_read`
+  (`server/agent-tools/books/year-end.ts`, with its handler in
+  `year-end-turn-services.ts`); a new asset and the year close are operations.
   The Portal sheets are `ui/features/books/assets-sheet.tsx` and `year-sheet.tsx`.
 - **The returns** (Plan 113, phases 5 to 9): the corporate and Tokyo returns
   (`contract/ui/company-return.ts`, `server/company-returns.ts`, with the tax entries of the

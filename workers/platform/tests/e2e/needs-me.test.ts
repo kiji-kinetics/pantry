@@ -84,7 +84,7 @@ it(
     await allowInChat(
       author,
       CAPABILITY_KEYS.commerceMenuDraftEdit,
-      CAPABILITY_KEYS.booksSettingsChange,
+      CAPABILITY_KEYS.jevFeaturesManage,
     );
     // A comment on a board is an operation (FND-12). Its words go beside a
     // board that each member reads, so in the owner's own chat it waits on
@@ -102,20 +102,9 @@ it(
     });
     expect(noted.text).toContain("operation_staged");
     const proposed = await agent.ask(fixture, author, {
-      question: "Add the rent of the shop to the books as a fixed entry.",
-      tool: "books_fixed_entry_propose",
-      input: {
-        kind: "rent",
-        memo: "Rent of the shop",
-        counterparty: null,
-        registrationNumber: null,
-        amount: 123_400,
-        dayOfMonth: 25,
-        firstMonth: "2026-12",
-        endMonth: null,
-        scheduleCsv: null,
-        bankSubAccountCode: null,
-      },
+      question: "Turn the screen relevance of Jev off.",
+      tool: "jev_features_manage",
+      input: { feature: "screen_relevance", enabled: false, mode: null },
     });
     const card = await onlyDraft(fixture, author, proposed.conversationId);
 
