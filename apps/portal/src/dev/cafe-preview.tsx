@@ -142,8 +142,10 @@ function boardTitle(boardId: string): string {
 }
 
 /** The gallery's Delete (an archive) or Restore, as the Worker answers it. */
-function setBoardArchived(boardId: string, body: unknown): Promise<Response> {
-  const archived = typeof body === "string" && body.includes('"archived":true');
+function setBoardArchived(body: unknown): Promise<Response> {
+  const text = typeof body === "string" ? body : "";
+  const archived = text.includes('"archived":true');
+  const boardId = /"boardId":"([^"]+)"/u.exec(text)?.[1] ?? "";
   const board = BOARDS.find((candidate) => candidate.boardId === boardId);
   const gone = ARCHIVED.find((candidate) => candidate.boardId === boardId);
   if (archived && board !== undefined) {
@@ -168,7 +170,10 @@ function setBoardArchived(boardId: string, body: unknown): Promise<Response> {
       },
     ];
   }
-  return json({ ok: true, boardId, archived });
+  return json({
+    ok: true,
+    outcome: { boardId, archived, changed: true, boards: BOARDS.length },
+  });
 }
 
 function facts(): unknown {
@@ -590,16 +595,18 @@ window.fetch = function previewFetch(
   const sale = /\/commerce\/counter-sales\/([^/]+)$/u.exec(url.pathname)?.[1];
   if (sale !== undefined && (init?.method ?? "GET") === "GET")
     return json(counterSale(decodeURIComponent(sale)));
-  const board = /\/menu-boards\/([^/]+)\/(picture|archive)$/u.exec(
-    url.pathname,
-  );
-  if (board?.[2] === "picture")
+  const board = /\/menu-boards\/([^/]+)\/picture$/u.exec(url.pathname)?.[1];
+  if (board !== undefined)
     return json({
       ok: true,
-      picture: previewBoardPicture(board[1] ?? "", boardTitle(board[1] ?? "")),
+      picture: previewBoardPicture(board, boardTitle(board)),
     });
-  if (board?.[2] === "archive" && init?.method === "POST")
-    return setBoardArchived(board[1] ?? "", init.body);
+  // The gallery archives a board with the operation `menu_board.archive`.
+  if (
+    url.pathname.endsWith("/operations/menu_board.archive") &&
+    init?.method === "POST"
+  )
+    return setBoardArchived(init.body);
   const terminals = terminalPreviewRead(url.pathname);
   if (terminals !== undefined && (init?.method ?? "GET") === "GET")
     return json(terminals);

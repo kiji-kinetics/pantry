@@ -6,11 +6,11 @@ import {
 import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { parseMenuSnapshot } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
 import {
-  controlMutation,
   controlRead,
   controlRefusal,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 /**
  * The calls of the board gallery. A read for `useLatestRead` and a write for
@@ -45,15 +45,11 @@ export async function setBoardArchived(
   archived: boolean,
   idempotencyKey: string,
 ): Promise<void> {
-  await controlMutation(
-    controlPath(
-      organisationId,
-      `menu-boards/${encodeURIComponent(boardId)}/archive`,
-    ),
-    "POST",
-    { archived },
-    undefined,
-    { kind: "prepared", idempotencyKey },
+  await requestOperation(
+    organisationId,
+    "menu_board.archive",
+    { boardId, archived },
+    idempotencyKey,
   );
 }
 
@@ -68,6 +64,146 @@ export function boardArchiveRefusal(
     code: typeof code === "string" ? code : null,
     status: refused?.status ?? null,
   };
+}
+
+/**
+ * The end of one change of a board or a screen for its panel: the facts after
+ * it, or the code of the refusal. `code` is null when no answer came.
+ */
+export type BoardChangeEnd =
+  | Readonly<{ ok: true; outcome: Readonly<Record<string, unknown>> }>
+  | Readonly<{ ok: false; code: string | null }>;
+
+/** One operation of a board or a screen (FND-12), for a panel that shows its end. */
+async function changeBoardRecord(
+  organisationId: string,
+  operation: string,
+  input: unknown,
+): Promise<BoardChangeEnd> {
+  try {
+    const outcome = await requestOperation(
+      organisationId,
+      operation,
+      input,
+      `portal-${crypto.randomUUID()}`,
+    );
+    return { ok: true, outcome };
+  } catch (error) {
+    return { ok: false, code: boardArchiveRefusal(error).code };
+  }
+}
+
+/** Makes a board from a layout or a design: `menu_board.create`. */
+export function createBoard(
+  organisationId: string,
+  board: Readonly<{ title: string; layout: string; start: string }>,
+): Promise<BoardChangeEnd> {
+  return changeBoardRecord(organisationId, "menu_board.create", board);
+}
+
+/** Keeps the draft of a board under a name: `menu_board_version.save`. */
+export function saveBoardVersion(
+  organisationId: string,
+  boardId: string,
+  name: string,
+): Promise<BoardChangeEnd> {
+  return changeBoardRecord(organisationId, "menu_board_version.save", {
+    boardId,
+    name,
+  });
+}
+
+/** Makes the draft equal to a saved version: `menu_board_version.restore`. */
+export function restoreBoardVersion(
+  organisationId: string,
+  boardId: string,
+  versionId: string,
+): Promise<BoardChangeEnd> {
+  return changeBoardRecord(organisationId, "menu_board_version.restore", {
+    boardId,
+    versionId,
+  });
+}
+
+/** A comment on an element, or a reply to a thread: `menu_board_comment.add`. */
+export function addBoardComment(
+  organisationId: string,
+  boardId: string,
+  target: Readonly<{ elementId: string } | { threadId: string }>,
+  text: string,
+): Promise<BoardChangeEnd> {
+  return changeBoardRecord(organisationId, "menu_board_comment.add", {
+    boardId,
+    elementId: "elementId" in target ? target.elementId : null,
+    commentId: "threadId" in target ? target.threadId : null,
+    text,
+    // One key for one press of Send: the same words a second time are a second comment.
+    commentKey: crypto.randomUUID().replaceAll("-", ""),
+  });
+}
+
+/** Resolves a thread, or opens it again: `menu_board_comment.resolve`. */
+export function resolveBoardComment(
+  organisationId: string,
+  boardId: string,
+  threadId: string,
+  resolved: boolean,
+): Promise<BoardChangeEnd> {
+  return changeBoardRecord(organisationId, "menu_board_comment.resolve", {
+    boardId,
+    commentId: threadId,
+    resolved,
+  });
+}
+
+/** Deletes the person's own comment: `menu_board_comment.delete`. */
+export function deleteBoardComment(
+  organisationId: string,
+  boardId: string,
+  commentId: string,
+): Promise<BoardChangeEnd> {
+  return changeBoardRecord(organisationId, "menu_board_comment.delete", {
+    boardId,
+    commentId,
+  });
+}
+
+/** What a person changes on one screen of the shop. */
+export type ScreenChange =
+  | Readonly<{ kind: "board"; boardId: string }>
+  | Readonly<{ kind: "languages"; languages: readonly string[] }>
+  | Readonly<{ kind: "remove" }>;
+
+/** Another board, other languages, or the end of the pairing of a screen. */
+export function changeScreen(
+  organisationId: string,
+  screenId: string,
+  change: ScreenChange,
+): Promise<BoardChangeEnd> {
+  switch (change.kind) {
+    case "board":
+      return changeBoardRecord(organisationId, "menu_screen.assign", {
+        screenId,
+        boardId: change.boardId,
+      });
+    case "languages":
+      return changeBoardRecord(organisationId, "menu_screen.languages_set", {
+        screenId,
+        languages: change.languages,
+      });
+    default:
+      return changeBoardRecord(organisationId, "menu_screen.remove", {
+        screenId,
+      });
+  }
+}
+
+/** Pairs the screen that shows `code` with a board: `menu_screen.pair`. */
+export function pairScreen(
+  organisationId: string,
+  screen: Readonly<{ code: string; name: string; boardId: string }>,
+): Promise<BoardChangeEnd> {
+  return changeBoardRecord(organisationId, "menu_screen.pair", screen);
 }
 
 /**

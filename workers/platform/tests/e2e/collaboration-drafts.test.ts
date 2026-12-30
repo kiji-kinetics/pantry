@@ -1,6 +1,5 @@
 import { requireOrganisationBootstrap } from "../organisation-execution-fixture";
 import { fixtureDatabase } from "./organisation-database";
-import { admitOperatorControlTurnFixture } from "../organisation-execution-fixture";
 import { env, exports } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { expect, it, type TestContext } from "vitest";
@@ -116,12 +115,6 @@ async function storedAfterAccessEndedJourney({
     )
     .bind(Date.now(), scenario.organisationId)
     .run();
-  const execution = await admitOperatorControlTurnFixture(
-    env,
-    scenario.organisationId,
-    scenario.editor.identity.userId,
-    scenario.editor.session.session.controlSessionId,
-  );
   const sockets: WebSocket[] = [];
   try {
     for (let tab = 0; tab < OWNER_TABS; tab++) {
@@ -142,16 +135,19 @@ async function storedAfterAccessEndedJourney({
         scenario.editor.identity.userId,
       ),
     );
+    // The change of the operation `menu_draft.edit`, as its step sends it.
     const edit = {
-      agent: { sessionId: execution.sessionId, displayName: "Menu editor" },
-      execution,
       organisationId: scenario.organisationId,
-      edit: { kind: "rename_menu" as const, title: "Harvest menu" },
-      operationId: "menu-agent-stored",
+      change: {
+        kind: "edit" as const,
+        edits: [{ kind: "rename_menu" as const, title: "Harvest menu" }],
+      },
+      key: "menu-agent-stored",
       userId: scenario.editor.identity.userId,
-      deadlineAt: Date.now() + 60_000,
+      through: "agent" as const,
+      agent: { sessionId: "session-menu-stored", displayName: "Menu editor" },
     };
-    const result = await scenario.organisation.editMenuDraft(edit);
+    const result = await scenario.organisation.changeMenuDraft(edit);
     await revoked;
     const received = await Promise.all(broadcasts);
     expect(result).toEqual({
@@ -168,7 +164,7 @@ async function storedAfterAccessEndedJourney({
       ok: true,
       value: { draft: { title: "Harvest menu" } },
     });
-    await expect(scenario.organisation.editMenuDraft(edit)).resolves.toEqual({
+    await expect(scenario.organisation.changeMenuDraft(edit)).resolves.toEqual({
       ok: false,
       error: { code: "access_revoked" },
     });

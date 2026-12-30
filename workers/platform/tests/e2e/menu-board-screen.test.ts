@@ -50,6 +50,8 @@ import {
   nextSignal,
   openScreenSocket,
   openScreenSocketResponse,
+  createBoard,
+  boardOperation,
 } from "./menu-board-journey-support";
 import { WriteMeter } from "./write-meter";
 import { operate } from "./operation-support";
@@ -213,23 +215,18 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
 
   // 2. Staff make a drinks board from the three-column layout. A viewer may
   //    see the boards but not make one.
-  const viewerBoard = await send(
-    `${base}/menu-boards`,
-    viewer.session,
-    "POST",
-    {
-      title: "Drinks",
-      layout: "three_columns",
-    },
-  );
-  expect(viewerBoard.body).toMatchObject({
-    error: "organisation_role_insufficient",
-  });
-  const created = await send(`${base}/menu-boards`, staff.session, "POST", {
+  const viewerBoard = await createBoard(base, viewer.session, {
     title: "Drinks",
     layout: "three_columns",
   });
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  expect(viewerBoard.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
+  const created = await createBoard(base, staff.session, {
+    title: "Drinks",
+    layout: "three_columns",
+  });
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
   const boardId = boardIdOf(created.body);
 
   // 3. In the shared draft, staff drop the empty "Menu" section, move the
@@ -343,23 +340,23 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
     name: "Counter TV",
     boardId,
   };
-  const viewerPair = await send(
-    `${base}/menu-screens`,
+  const viewerPair = await boardOperation(
+    base,
     viewer.session,
-    "POST",
+    "menu_screen.pair",
     pairBody,
   );
   expect(viewerPair.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
-  const paired = await send(
-    `${base}/menu-screens`,
+  const paired = await boardOperation(
+    base,
     staff.session,
-    "POST",
+    "menu_screen.pair",
     pairBody,
   );
-  expect(paired.status, JSON.stringify(paired.body)).toBe(201);
-  const second = await send(`${base}/menu-screens`, staff.session, "POST", {
+  expect(paired.status, JSON.stringify(paired.body)).toBe(200);
+  const second = await boardOperation(base, staff.session, "menu_screen.pair", {
     ...pairBody,
     name: "Second TV",
   });
@@ -509,12 +506,16 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
   const reopened = await openScreenSocket(token);
   await expectPong(reopened);
   const closed = nextCloseCode(reopened);
-  const removed = await send(
-    `${base}/menu-screens/${screenId}`,
+  const removed = await boardOperation(
+    base,
     staff.session,
-    "DELETE",
+    "menu_screen.remove",
+    { screenId },
   );
-  expect(removed.status).toBe(200);
+  expect([removed.status, removed.body]).toMatchObject([
+    200,
+    { outcome: { removed: true } },
+  ]);
   expect(await closed).toBe(4403);
   expect((await screenFeed(token)).status).toBe(401);
   expect((await openScreenSocketResponse(token)).status).toBe(401);

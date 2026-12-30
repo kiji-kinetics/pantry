@@ -193,8 +193,21 @@ stock, purchases to order, device faults and failed connections.
 | `device_alert_settings.set`         | `device.change`                   | Admin       |     2 | Final                               | `value` | Devices: Alert times (DEV-01)       |
 | `device_camera_policy.set`          | `device.change`                   | Admin       |     3 | Final                               | `value` | Devices: the camera (DEV-01)        |
 | `device_snapshot.take`              | `device.camera.capture`           | Operator    |     2 | Final                               | `key`   | Devices: the camera (DEV-01)        |
+| `menu_board.create`                 | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `key`   | Menu Designer: New menu (CAFE-01)   |
+| `menu_board.archive`                | `commerce.menu_draft.edit`        | Admin       |     2 | Itself, with the other state        | `value` | Menu Designer: All menus (CAFE-01)  |
+| `menu_board_comment.add`            | `commerce.menu_draft.edit`        | Operator    |     1 | `menu_board_comment.delete`         | `value` | The board editor (CAFE-01)          |
+| `menu_board_comment.resolve`        | `commerce.menu_draft.edit`        | Operator    |     1 | Itself, with the other state        | `value` | The board editor (CAFE-01)          |
+| `menu_board_comment.delete`         | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)          |
+| `menu_board_version.save`           | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `key`   | The board history (CAFE-01)         |
+| `menu_board_version.restore`        | `commerce.menu_draft.edit`        | Operator    |     1 | `menu_board.edit_undo`              | `value` | The board history (CAFE-01)         |
+| `menu_translation.write`            | `commerce.menu_draft.edit`        | Operator    |     1 | `menu_draft.edit_undo`              | `value` | The agent (CAFE-01)                 |
+| `menu_board_translation.write`      | `commerce.menu_draft.edit`        | Operator    |     1 | `menu_board.edit_undo`              | `value` | The agent (CAFE-01)                 |
+| `menu_screen.assign`                | `commerce.menu_draft.edit`        | Operator    |     2 | Itself, with the board before       | `value` | Screens (CAFE-01)                   |
+| `menu_screen.languages_set`         | `commerce.menu_draft.edit`        | Operator    |     2 | Itself, with the languages before   | `value` | Screens (CAFE-01)                   |
+| `menu_screen.remove`                | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | Screens (CAFE-01)                   |
 | `outside_apps.allow`                | None: `humanOnly`                 | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                 | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
+| `menu_screen.pair`                  | None: `humanOnly`                 | Operator    |     2 | `menu_screen.remove`                | `key`   | Screens: Add a screen (CAFE-01)     |
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
 
@@ -214,7 +227,9 @@ its key.
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
 that an operation made, and the `edit_undo` operation of the draft takes one change back
 from its record: `menu_draft`, `menu_board`, `production_plan`, `costs_sheet` and
-`email_draft` have one.
+`email_draft` have one. The translations of the menu and of a board, and the restore of
+a saved version of a board, are such changes too: each has a record, and the
+`edit_undo` of its draft takes it back.
 One call of the `edit` operation of a draft holds all changes of one request, as a list:
 either each change is made, or none, with one card, one record and one undo.
 Each later change of a person stays. The undo of an undo is the change again. People
@@ -222,6 +237,15 @@ change a draft through the socket of its room: those changes are not operations.
 of a change goes into a draft that each member reads, so in a private chat the person who
 asked allows one card, and the server then makes the change. An undo holds no text and
 asks nobody.
+
+A comment beside a board is level 1: the delete of that comment takes it away, and the
+other state takes a resolved thread back. The other steps of a board as a record are
+level 2, because no step restores the state before: a new board and a named version stay
+(an archive keeps a board among the deleted ones), a deleted first comment takes the
+replies of its thread with it, and an archive ends the room of the board and makes its
+images private. Guests see a screen, so another board on it, other languages and the end
+of its pairing are level 2. A screen is paired by a person only (`humanOnly: secret`):
+the code is in the room in which the screen stands, and no chat gets it.
 
 The three saves of Costs & margins have no exact undo, because a record with no saved
 value cannot get back to none. So they are level 2, and not level 1 as Plan 200 first
@@ -623,8 +647,8 @@ change through a transport prop or through the inventory access helper.
   a person whose device listens for Japanese, answers with a press.
 - **An old page.** A page that was open before the release of an operation sends its
   change to the route that the operation replaced, and gets `method_not_allowed`: the
-  Hours & roster page, the order queue page, the Register and the Menu items sheet. A
-  reload corrects it.
+  Hours & roster page, the order queue page, the Register, the Menu items sheet and
+  Menu Designer. A reload corrects it.
 
 ### Boundaries
 

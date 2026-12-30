@@ -36,6 +36,7 @@ import {
   installAnsweringVoiceDns,
   voiceMacRequest,
 } from "./voice-mac-support";
+import { createBoard, boardOperation } from "./menu-board-journey-support";
 
 /**
  * Plan 85 Phase 1, journey J1. A shop has a menu screen, a shop Mac and a Square
@@ -98,11 +99,11 @@ async function devicesJourney(): Promise<void> {
   expect(empty.unavailableKinds).toEqual([]);
 
   // 2. The owner pairs a screen. It has never connected, so it needs attention.
-  const board = await send(`${base}/menu-boards`, owner.session, "POST", {
+  const board = await createBoard(base, owner.session, {
     title: "Drinks",
     layout: "three_columns",
   });
-  expect(board.status, JSON.stringify(board.body)).toBe(201);
+  expect(board.status, JSON.stringify(board.body)).toBe(200);
   const boards = await send(`${base}/menu-boards`, owner.session, "GET");
   const boardId = isRecord(boards.body)
     ? parseMenuBoardSummaries(boards.body.boards)?.[0]?.boardId
@@ -114,12 +115,12 @@ async function devicesJourney(): Promise<void> {
   );
   const pairing = parseMenuScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
-  const paired = await send(`${base}/menu-screens`, owner.session, "POST", {
+  const paired = await boardOperation(base, owner.session, "menu_screen.pair", {
     code: pairing.code,
     name: "Counter TV",
     boardId,
   });
-  expect(paired.status, JSON.stringify(paired.body)).toBe(201);
+  expect(paired.status, JSON.stringify(paired.body)).toBe(200);
 
   // 3. The owner starts a Mac. Until it enrolls, it does not need attention.
   const macStart = await send(`${base}/voice/macs`, owner.session, "POST", {});

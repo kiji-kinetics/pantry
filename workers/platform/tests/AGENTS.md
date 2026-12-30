@@ -304,7 +304,10 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/pi-menu-languages.test.ts` and `e2e/pi-menu-board-languages.test.ts` are the
   journeys of Plan 103 phases 1 and 2. In phase 2, Sous Chef translates a board heading
   in one call after a refused write in the source language, and two paired TVs show the
-  board in English and in 日本語 + English, as the TV player localizes the feed.
+  board in English and in 日本語 + English, as the TV player localizes the feed. Sous
+  Chef then asks for another board on one TV (`menu_screen.assign`): the step waits on
+  one card for the owner, a viewer is refused, and the owner puts the first board back
+  with the undo of the step. `menu_board.edit_undo` takes the translation back.
 - `e2e/cafe-modifier-languages.test.ts` is the journey of Plan 103 phase 3: a modifier
   group in Japanese with English names, on a menu in Japanese with English. An English
   guest reads "Oat milk" and the source name of an untranslated option, orders oat

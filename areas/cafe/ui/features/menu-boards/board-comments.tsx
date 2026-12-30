@@ -5,11 +5,12 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { MenuBoardElement } from "@kiji-kinetics/menu-board-crdt/board";
 import { isRecord } from "@kiji-kinetics/std";
-import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlAnswer, controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
+import { addBoardComment, deleteBoardComment, resolveBoardComment, type BoardChangeEnd } from "./menu-board-requests";
 import { CAFE_MESSAGES } from "../cafe-messages";
 import "./board-comments.css";
 
@@ -101,7 +102,7 @@ export function useBoardComments(organisationId: string, boardId: string): Board
     let current = true;
     const load = async (): Promise<void> => {
       const started = generation.current;
-      const read = await commentRequest(path, "GET");
+      const read = await readComments(path);
       if (current && read.ok && started === generation.current) setThreads(read.threads);
     };
     void load();
@@ -111,32 +112,25 @@ export function useBoardComments(organisationId: string, boardId: string): Board
       clearInterval(timer);
     };
   }, [path]);
-  const apply = async (result: Promise<CommentResponse>): Promise<boolean> => {
+  const apply = async (change: Promise<BoardChangeEnd>): Promise<boolean> => {
     generation.current += 1;
-    const answered = await result;
+    const changed = await change;
+    // The threads after the change, as this person reads them.
+    const read = changed.ok ? await readComments(path) : null;
     generation.current += 1;
-    if (answered.ok) {
-      setThreads(answered.threads);
-      setError(null);
-      return true;
-    }
-    setError(answered.failure);
-    return false;
+    if (read?.ok === true) setThreads(read.threads);
+    setError(changed.ok ? null : commentFailure(changed.code));
+    return changed.ok;
   };
   return {
     threads,
     error: error === null ? null : messages.failure[error],
-    add: (target, body) => apply(commentRequest(path, "POST", {
-      elementId: "elementId" in target ? target.elementId : null,
-      threadId: "threadId" in target ? target.threadId : null,
-      body,
-      operationId: crypto.randomUUID().replaceAll("-", ""),
-    })),
+    add: (target, body) => apply(addBoardComment(organisationId, boardId, target, body)),
     resolve: async (threadId, resolved) => {
-      await apply(commentRequest(`${path}/${encodeURIComponent(threadId)}`, "PATCH", { resolved }));
+      await apply(resolveBoardComment(organisationId, boardId, threadId, resolved));
     },
     remove: async (commentId) => {
-      await apply(commentRequest(`${path}/${encodeURIComponent(commentId)}`, "DELETE"));
+      await apply(deleteBoardComment(organisationId, boardId, commentId));
     },
   };
 }
@@ -145,12 +139,8 @@ type CommentResponse =
   | Readonly<{ ok: true; threads: readonly MenuBoardCommentThread[] }>
   | Readonly<{ ok: false; failure: CommentFailure }>;
 
-async function commentRequest(
-  path: string,
-  method: "GET" | "POST" | "PATCH" | "DELETE",
-  body?: unknown,
-): Promise<CommentResponse> {
-  const answer = await controlAnswer(method === "GET" ? controlRead(path) : controlWrite(path, method, body));
+async function readComments(path: string): Promise<CommentResponse> {
+  const answer = await controlAnswer(controlRead(path));
   const raw = answer.body;
   const threads = answer.ok && isRecord(raw) ? parseMenuBoardCommentThreads(raw.threads) : null;
   if (threads !== null) return { ok: true, threads };

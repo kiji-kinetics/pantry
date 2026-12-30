@@ -276,9 +276,10 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - Comments: a thread starts on one element. Every member reads comments, and staff and
   above write them. The Portal reads the threads again every 5 s (`COMMENT_POLL_MS`).
   Only the author deletes a comment. A delete of the first comment of a thread deletes
-  the whole thread, with the replies of other people and of agents. An agent's comment
-  has no author who can delete it; a person resolves its thread instead. A thread whose
-  element is gone stays, marked "Not on the board now".
+  the whole thread, with the replies of other people and of agents. An agent writes for a
+  person: that person deletes the agent's comment as their own, so a comment of the
+  agent can be taken back. A thread whose element is gone stays, marked "Not on the
+  board now".
 - Versions: a board keeps a version when it is made, when a person names one, at each
   release and before each restore. Before an edit, it also saves an `auto` version when
   the newest version of any kind is 10 minutes old or older
@@ -730,13 +731,20 @@ or restore a person.
 | `commerce_propose_menu_publication` | `commerce.action.propose`         | Proposal  | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`; the action carries the option group writes, and the result and the card name each option price change                                                                                                                                                                                                                                                                                                                                                 |
 | `menu_board_read`                   | `commerce.menu_draft.read`        | Read      | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                                                                                                                                                                         |
 | `menu_board_screenshot`             | `commerce.menu_draft.read`        | Read      | A picture of the draft of one board, as a screen shows it, and the faults that the page measured. Only the model calls it: a script cannot look at a picture                                                                                                                                                                                                                                                                                                                                                                           |
-| `menu_translation_write`            | `commerce.menu_draft.edit`        | Draft     | Up to 200 translations of one document in one change: the menu (`boardId` null, with `option_group_name` and `option_name` targets; an option's id is `groupId/optionId`) or one board (`board_text` targets with an element and a text prop); never a source text                                                                                                                                                                                                                                                                     |
+| `menu_translation_write`            | `commerce.menu_draft.edit`        | Operation | Up to 200 translations of the texts of the menu in one change, with `option_group_name` and `option_name` targets (an option's id is `groupId/optionId`); never a source text. Level 1: `menu_draft_edit_undo` takes the call back |
+| `menu_board_translation_write`      | `commerce.menu_draft.edit`        | Operation | Up to 200 translations of the texts of one board in one change: each names an element and a text prop; never a source text. Level 1: `menu_board_edit_undo` takes the call back |
 | `menu_board_edit`                   | `commerce.menu_draft.edit`        | Operation | The changes of one request in one board's draft, as a list of 1 to 20: the 15 kinds from `rename_board` and `set_text` to `set_image_style` and `set_layer`, and the stack kinds `stack_elements` (2 to 12), `set_stack`, `move_in_stack` and `unstack`. Either each change is made, or none. The answer names the edit and the element of each change. Level 1                                                                                                                                                                        |
 | `menu_board_edit_undo`              | `commerce.menu_draft.edit`        | Operation | Takes back one call of `menu_board_edit` by its id, with each change of its list. Each later change of a person stays. Level 1                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `menu_board_comment`                | `commerce.menu_draft.edit`        | Draft     | Add, reply, resolve and reopen a thread                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `menu_board_history`                | `commerce.menu_draft.edit`        | Draft     | Save a named version or restore one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `menu_board_create`                 | `commerce.menu_draft.edit`        | Draft     | A new board from a layout and a start                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `menu_board_archive`                | `commerce.menu_draft.edit`        | Draft     | Archive or restore; the person who asked must be an owner or admin                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `menu_board_comment_add`            | `commerce.menu_draft.edit`        | Operation | A comment on an element, or a reply to a thread. Level 1: `menu_board_comment_delete` takes it away |
+| `menu_board_comment_resolve`        | `commerce.menu_draft.edit`        | Operation | Resolves a thread, or opens it again. Level 1: the other state is the undo |
+| `menu_board_comment_delete`         | `commerce.menu_draft.edit`        | Operation | Deletes a comment of the person, or one that the agent wrote for that person. A first comment takes its thread with it. Level 2 |
+| `menu_board_version_save`           | `commerce.menu_draft.edit`        | Operation | Keeps the draft of now as a named version. Level 2: no step takes a version away |
+| `menu_board_version_restore`        | `commerce.menu_draft.edit`        | Operation | Makes the draft equal to a saved version, as one change with a record. Level 1: `menu_board_edit_undo` takes it back |
+| `menu_board_create`                 | `commerce.menu_draft.edit`        | Operation | A new board from a layout and a start. Level 2: an archive keeps a board among the deleted ones |
+| `menu_board_archive`                | `commerce.menu_draft.edit`        | Operation | Archive or restore. Only an owner or an admin asks. Level 2: the other state is the undo |
+| `menu_screen_assign`                | `commerce.menu_draft.edit`        | Operation | Another board on one screen. Level 2: guests see it at once; the board before is the undo |
+| `menu_screen_languages_set`         | `commerce.menu_draft.edit`        | Operation | The one or two languages of a screen. Level 2; the languages before are the undo |
+| `menu_screen_remove`                | `commerce.menu_draft.edit`        | Operation | Ends the pairing of a screen. Level 2, final |
 | `menu_board_propose_price`          | `commerce.action.propose`         | Proposal  | A `change_menu_price` proposal for one item                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `sold_out_read`                     | `commerce.entity_plane.context`   | Read      | The menu items and their marks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `sold_out_mark`                     | `commerce.sold_out.mark`          | Operation | Marks or clears one item. The agent gives the item and the state, and the server finds the shop's clock. Level 1: the other state is the undo                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -886,14 +894,13 @@ Control routes under `/v1/control/organisations/:id/`:
 
 | Route                                                                             | Role                           | Purpose                                                                                               |
 | --------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `GET`, `POST` `menu-boards`                                                       | Viewer, operator               | List boards; make a board (`title`, `layout`, `start`)                                                |
+| `GET menu-boards`                                                                 | Viewer                         | The boards and the archived boards                                                                    |
 | `GET menu-boards/facts`                                                           | Viewer                         | The live facts, as a screen reads them                                                                |
 | `GET menu-boards/:boardId/socket`                                                 | Viewer (read), operator (edit) | The board's room                                                                                      |
-| `POST menu-boards/:boardId/archive`                                               | Admin                          | `archived: true` or `false`                                                                           |
 | `GET menu-boards/:boardId/picture`                                                | Viewer                         | The draft of a board, also archived, for the gallery                                                  |
-| `GET`, `POST` `menu-boards/:boardId/comments`; `PATCH`, `DELETE` `…/comments/:id` | Viewer, operator               | Threads; add; resolve; delete an own comment                                                          |
-| `GET`, `POST` `menu-boards/:boardId/versions`; `POST …/versions/:id/restore`      | Viewer, operator               | List, name and restore versions                                                                       |
-| `GET`, `POST` `menu-screens`; `PUT`, `DELETE` `menu-screens/:screenId`            | Viewer, operator               | List; pair by code; show another board; end the pairing                                               |
+| `GET menu-boards/:boardId/comments`                                               | Viewer                         | The threads, with the comments that the reader may delete                                             |
+| `GET menu-boards/:boardId/versions`                                               | Viewer                         | The saved versions                                                                                    |
+| `GET menu-screens`                                                                | Viewer                         | The paired screens                                                                                    |
 | `GET collaboration/menu-draft`, `…/socket`; `POST …/review`                       | Viewer, operator               | The draft snapshot, its room, a review snapshot                                                       |
 | `GET`, `POST` `commerce/menu-publication`                                         | Viewer, admin                  | Products, address and hours; publish the draft                                                        |
 | `PUT commerce/shop-name`                                                          | Admin                          | The shop name of the order page                                                                       |
@@ -924,17 +931,27 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 `commerce.entity_plane.context`, `organisation.shop_hours.propose` and
 `cafe.roster.save`. The reads of FND-12 use `portal.pages.read`.
 
+Each change of a board, a comment, a version or a screen is an operation (FND-12): the
+page sends it to `POST operations/:operation`, and the agent has the same step as a tool.
+`menu_board.create`, `menu_board.archive`, `menu_board_comment.add`, `.resolve` and
+`.delete`, `menu_board_version.save` and `.restore`, `menu_translation.write`,
+`menu_board_translation.write`, `menu_screen.assign`, `.languages_set` and `.remove` are
+in the list of FND-12. `menu_screen.pair` is for people only: a person reads the code
+from the screen and types it on the Screens page, so no chat and no agent gets a code.
+
 ## Rules and limits
 
 | Action                                                        | Viewer | Operator | Admin and owner   | Agent                                                                                           |
 | ------------------------------------------------------------- | ------ | -------- | ----------------- | ----------------------------------------------------------------------------------------------- |
 | Read boards, facts, screens, comments, versions               | Yes    | Yes      | Yes               | `menu_board_read`, `menu_board_screenshot`                                                      |
-| Edit the draft or a board, comment, save or restore a version | No     | Yes      | Yes               | Draft tools, as an operator or higher                                                           |
+| Edit the draft or a board, comment, save or restore a version | No     | Yes      | Yes               | The operations of the draft, as an operator or higher. A named version waits on a card          |
+| Make a board                                                  | No     | Yes      | Yes               | `menu_board_create`, which the person who asked confirms                                        |
 | Publish a board                                               | No     | Yes      | Yes               | `menu_board_publish`, which the person who asked confirms                                       |
-| Pair or change a screen                                       | No     | Yes      | Yes               | No                                                                                              |
+| Pair a screen                                                 | No     | Yes      | Yes               | No: a person types the code of the screen                                                       |
+| Show another board on a screen, set its languages, remove it  | No     | Yes      | Yes               | `menu_screen_assign`, `menu_screen_languages_set`, `menu_screen_remove`, each on a card         |
 | Publish the menu                                              | No     | No       | Yes               | `commerce_propose_menu_publication`, which an owner or admin approves; the menu keeps its hours |
 | Set the serving hours or the shop name                        | No     | No       | Yes               | No                                                                                              |
-| Archive or restore a board                                    | No     | No       | Yes               | `menu_board_archive`, if the person is an admin or owner                                        |
+| Archive or restore a board                                    | No     | No       | Yes               | `menu_board_archive`, on a card, if the person is an admin or owner                             |
 | Add a library image                                           | No     | Yes      | Yes               | No; `add_image` places a library image                                                          |
 | Delete a library image                                        | No     | No       | Yes               | No                                                                                              |
 | Move an order, mark sold out                                  | No     | Yes      | Yes               | `order_queue_advance`, on a card; `sold_out_mark`, at once; as an operator or higher            |
@@ -971,17 +988,11 @@ The records of the changes that operations made in the menu draft and in the boa
 in `collaboration_draft_edit`, the table of the room module (FND-10).
 
 - **Information flow.** Every member reads a draft, so an agent edit is an exit into a
-  shared draft. A change of the menu draft or of a board's draft is an operation: its gate
-  makes the check, the person who asked allows one card, and the server then makes the
-  change (FND-12). For a translation, a comment, a version and a new board,
-  `passSharedDraftExit` checks the turn's flow binding with the scope
-  `menu-draft:cafe-menu`, `menu-board:<boardId>` or `menu-board:new`. If an edit carries
-  content that a member may not read, the check stops the step and stores a permission
-  request (`ExitApprovalRequestedError`). The agent tells the person, and the person
-  allows it and asks again. For these board tools, the turn that uses the Allow keeps it
-  for its later calls (`held_output_request.consumed_turn_id`), while each edit keeps the
-  allowed label's digest. The draft preview uses the same check and asks nobody.
-  `menu_board_archive` has no exit check (Refactor 17, Appendix C).
+  shared draft. A change of the menu draft or of a board's draft, a translation, a
+  comment, a version and a new board are operations: the gate makes the check, the
+  person who asked allows one card, and the server then makes the change (FND-12). The
+  draft preview uses `passSharedDraftExit` with the scope `menu-board:<boardId>` and
+  asks nobody.
 - **Screens show only releases.** A draft edit, a restore, a drag, a draft preview and a
   comment never reach a screen. Pickup codes name no buyer, so any paired screen of the
   shop reads them.

@@ -29,6 +29,7 @@ import {
   toolOutput,
   boardEditElements,
   menuBoardEditArgs,
+  createBoard,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID, ROOT_TS, openRouterText, openRouterToolCall } from "./slack-journey-support";
@@ -78,12 +79,12 @@ it(
     expect(library.map((image) => image.altText)).toContain(ALT);
 
     // The owner makes a blank board and pairs a TV.
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const created = await createBoard(BASE, journey.owner, {
       title: "Window",
       layout: "canvas_landscape",
       start: "blank",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
     const token = await pairScreen(journey.owner, script.boardId);
     const ownerPeer = await BoardPeer.open(`${BASE}/menu-boards/${script.boardId}/socket`, journey.owner);

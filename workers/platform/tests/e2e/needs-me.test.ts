@@ -1,7 +1,7 @@
 // "What needs me?" (FND-12). A person asks the Portal chat agent, and the
 // agent answers from one read over the whole shop: an order to pack, a
 // declined payment, a device fault, a stock item below its reorder point, a
-// receipt for the books, a held step and a card of the person's own chats.
+// receipt for the books, a step of an operation and a card of the person's own chats.
 // The devices are the ones that the Devices page marks, of each kind: here a
 // cobot with a fault and a menu screen that never connected.
 // The answer is what the person's own pages show: staff get no books and
@@ -49,6 +49,7 @@ import {
 } from "./memory-support";
 import { onlyDraft } from "./chat-journey-support";
 import { openReadShop, ReadAgent } from "./read-journey-support";
+import { createBoard, boardOperation } from "./menu-board-journey-support";
 
 const QUESTION = "What needs me today?";
 const TOOL = "needs_me_read";
@@ -68,7 +69,7 @@ it(
     const declined = await declineCafeOrder(shop.merchantId);
     await shop.countOatMilk(7_000);
     const cobot = await faultyCobot(author);
-    await pairCounterScreen(author);
+    const board = await pairCounterScreen(author);
     await setUpBooks({ organisationId, owner: author });
     const receipt = await addReceipt(
       fixture,
@@ -85,20 +86,21 @@ it(
       CAPABILITY_KEYS.commerceMenuDraftEdit,
       CAPABILITY_KEYS.booksSettingsChange,
     );
-    // A comment on a board is a tool that the information flow holds. An
-    // edit of the board is an operation, and it waits on a card instead.
-    const held = await agent.ask(fixture, author, {
+    // A comment on a board is an operation (FND-12). Its words go beside a
+    // board that each member reads, so in the owner's own chat it waits on
+    // one card for the owner.
+    const noted = await agent.ask(fixture, author, {
       question: "Leave a comment on the board: Secret note.",
-      tool: "menu_board_comment",
+      tool: "menu_board_comment_add",
       input: {
-        kind: "add_comment",
-        boardId: "board_secret",
-        elementId: "element_secret",
+        boardId: board.boardId,
+        elementId: board.elementId,
         commentId: null,
         text: "Secret note",
+        commentKey: null,
       },
     });
-    expect(held.text).toContain("Kiji Pantry stopped this step");
+    expect(noted.text).toContain("operation_staged");
     const proposed = await agent.ask(fixture, author, {
       question: "Let a receipt up to 1,234 yen post by itself.",
       tool: "ledger_receipt_limit_set",
@@ -116,7 +118,7 @@ it(
     expect(owner.found[0]).toBe(TOOL);
     const ownerKinds = waiting(owner.answer);
     expect(Object.keys(ownerKinds)).toEqual([
-      "held_step",
+      "operation",
       "card_draft",
       "device_fault",
       "order_to_pack",
@@ -192,8 +194,9 @@ it(
       staff: todayRows(staffPage.view),
       viewer: todayRows(viewerPage.view),
     };
+    // The card of the comment is in "Waiting for your answer" of Today, with
+    // its own buttons, and has no row here.
     expect(today.owner).toEqual([
-      "Approve | Agent steps to allow or deny | 1 | /portal/shop/main/access",
       "Approve | Cards to confirm in your chats | 1 | /portal/shop/main/chat",
       "Check | Entries of the books to check | 1 | /portal/shop/main/books",
       "Problem | Devices that need attention | 2 | /portal/shop/main/devices",
@@ -263,13 +266,16 @@ it(
 );
 
 /** A menu screen that the owner pairs. It never connects. */
-async function pairCounterScreen(owner: Member): Promise<void> {
+/** A board with a paired screen that never connected: the board and one of its elements. */
+async function pairCounterScreen(
+  owner: Member,
+): Promise<Readonly<{ boardId: string; elementId: string }>> {
   const base = controlBase(owner.organisationId);
-  const board = await send(`${base}/menu-boards`, owner.session, "POST", {
+  const board = await createBoard(base, owner.session, {
     title: "Drinks",
     layout: "three_columns",
   });
-  expect(board.status, JSON.stringify(board.body)).toBe(201);
+  expect(board.status, JSON.stringify(board.body)).toBe(200);
   const boards = await send(`${base}/menu-boards`, owner.session, "GET");
   const boardId = isRecord(boards.body)
     ? parseMenuBoardSummaries(boards.body.boards)?.[0]?.boardId
@@ -281,12 +287,27 @@ async function pairCounterScreen(owner: Member): Promise<void> {
   );
   const pairing = parseMenuScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
-  const paired = await send(`${base}/menu-screens`, owner.session, "POST", {
+  const paired = await boardOperation(base, owner.session, "menu_screen.pair", {
     code: pairing.code,
     name: "Counter TV",
     boardId,
   });
-  expect(paired.status, JSON.stringify(paired.body)).toBe(201);
+  expect(paired.status, JSON.stringify(paired.body)).toBe(200);
+  const picture = await send(
+    `${base}/menu-boards/${boardId}/picture`,
+    owner.session,
+    "GET",
+  );
+  const elements =
+    isRecord(picture.body) &&
+    isRecord(picture.body.picture) &&
+    Array.isArray(picture.body.picture.elements)
+      ? picture.body.picture.elements
+      : [];
+  const [first] = elements;
+  if (!isRecord(first) || typeof first.id !== "string")
+    throw new Error("The board has no element");
+  return { boardId, elementId: first.id };
 }
 
 /** A confirmed cobot that reports a fault, with an order for the agent in it. */

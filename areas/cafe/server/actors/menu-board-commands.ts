@@ -4,6 +4,7 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import { sha256Hex } from "@kiji-kinetics/std";
 import type { MenuBoardRooms } from "./menu-boards";
 import type { MenuDraftRooms } from "./menu-draft";
 import type { MenuScreens } from "./menu-screens";
@@ -94,6 +95,7 @@ async function runCommand(
         title: command.title,
         layout: command.layout,
         ...(command.start === undefined ? {} : { start: command.start }),
+        boardId: `board_${(await sha256Hex(command.key)).slice(0, 20)}`,
         menu: parts.drafts.currentDraft(),
         userId: command.userId,
         now,
@@ -179,6 +181,7 @@ async function runCommand(
           body: command.body,
           operationId: command.operationId,
           userId: command.userId,
+          agentName: command.agentName,
           now,
         }),
       );
@@ -189,6 +192,7 @@ async function runCommand(
           threadId: command.threadId,
           resolved: command.resolved,
           userId: command.userId,
+          agentName: command.agentName,
           now,
         }),
       );
@@ -202,20 +206,6 @@ async function runCommand(
       );
     case "list_versions":
       return versions(parts.boards.versions(command.boardId));
-    case "save_version":
-    case "restore_version":
-      return versions(
-        await parts.boards.personHistoryEdit(scope.organisationId, scope, {
-          boardId: command.boardId,
-          edit:
-            command.kind === "save_version"
-              ? { kind: "save_version", label: command.value }
-              : { kind: "restore_version", versionId: command.value },
-          operationId: command.operationId,
-          userId: command.userId,
-          controlSessionId: command.controlSessionId,
-        }),
-      );
     default:
       return command satisfies never;
   }

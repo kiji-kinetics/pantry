@@ -28,7 +28,7 @@ import { writeArtifact } from "./bake-support";
 import { ChatSteps } from "./chat-steps-support";
 import { controlBase, send } from "./device-fleet-support";
 import { closeSocket } from "./hibernatable-socket-support";
-import { BoardPeer, boardIdOf } from "./menu-board-journey-support";
+import { BoardPeer, boardIdOf, createBoard } from "./menu-board-journey-support";
 import {
   createConversation,
   installMemoryFixture,
@@ -77,11 +77,11 @@ it(
     const model = new ChatSteps();
     model.install();
     const base = controlBase(organisationId);
-    const created = await send(`${base}/menu-boards`, owner.session, "POST", {
+    const created = await createBoard(base, owner.session, {
       title: "Drinks",
       layout: "canvas_landscape",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     const boardId = boardIdOf(created.body);
     const results: Record<string, unknown> = {};
 

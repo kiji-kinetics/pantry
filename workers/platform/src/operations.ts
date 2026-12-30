@@ -2,11 +2,30 @@ import {
   menuBoardEdit,
   menuBoardEditUndo,
 } from "@kiji-kinetics/area-cafe/server/operations/menu-board-edits";
+import {
+  menuBoardTranslationWrite,
+  menuBoardVersionRestore,
+  menuBoardVersionSave,
+} from "@kiji-kinetics/area-cafe/server/operations/menu-board-history";
+import {
+  menuBoardArchive,
+  menuBoardCommentAdd,
+  menuBoardCommentDelete,
+  menuBoardCommentResolve,
+  menuBoardCreate,
+} from "@kiji-kinetics/area-cafe/server/operations/menu-board-records";
 import { menuBoardPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-boards";
 import {
   menuDraftEdit,
   menuDraftEditUndo,
 } from "@kiji-kinetics/area-cafe/server/operations/menu-draft";
+import {
+  menuScreenAssign,
+  menuScreenLanguagesSet,
+  menuScreenPair,
+  menuScreenRemove,
+} from "@kiji-kinetics/area-cafe/server/operations/menu-screens";
+import { menuTranslationWrite } from "@kiji-kinetics/area-cafe/server/operations/menu-translations";
 import {
   orderAheadPause,
   orderAheadSet,
@@ -118,6 +137,18 @@ export const AGENT_OPERATIONS = [
   menuDraftEditUndo,
   menuBoardEdit,
   menuBoardEditUndo,
+  menuBoardCreate,
+  menuBoardArchive,
+  menuBoardCommentAdd,
+  menuBoardCommentResolve,
+  menuBoardCommentDelete,
+  menuBoardVersionSave,
+  menuBoardVersionRestore,
+  menuTranslationWrite,
+  menuBoardTranslationWrite,
+  menuScreenAssign,
+  menuScreenLanguagesSet,
+  menuScreenRemove,
   soldOutMark,
   sellOutAskRecord,
   sellOutAskWithdraw,
@@ -144,7 +175,8 @@ export const AGENT_OPERATIONS = [
 /** The one list for the control route, the activity and the decisions. */
 export const OPERATION_REGISTRY = createOperationRegistry<Env>([
   ...AGENT_OPERATIONS,
-  // These two are for people only.
+  // These are for people only.
   outsideAppsAllow,
   outsideAppDisconnect,
+  menuScreenPair,
 ]);

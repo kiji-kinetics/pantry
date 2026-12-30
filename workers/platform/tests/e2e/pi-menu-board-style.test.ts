@@ -18,8 +18,8 @@ import {
   menuBoardEditArgs,
   pairScreen,
   publishBoard,
-  send,
   toolOutput,
+  createBoard,
 } from "./menu-board-journey-support";
 import {
   ROOT_TS,
@@ -56,11 +56,11 @@ it(
     const journey = await installBoardJourney("style", (body) =>
       respond(script, body),
     );
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const created = await createBoard(BASE, journey.owner, {
       title: "Drinks",
       layout: "two_columns",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
 
     const token = await pairScreen(journey.owner, script.boardId);

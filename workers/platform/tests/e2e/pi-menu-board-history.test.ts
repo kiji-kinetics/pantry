@@ -7,7 +7,10 @@
 // board again, and a repeated restore changes nothing. The TV keeps its
 // release. Sous Chef reads the history, an unknown version is refused in words
 // that it can act on, and it undoes the owner's restore by restoring the
-// version that the restore saved. The next release carries the result.
+// version that the restore saved. That restore runs at once and has a record:
+// its undo gives the morning look back. The name that Sous Chef gives the
+// version waits on one card for the owner. The next release carries the
+// result.
 import { expect, it, type TestContext } from "vitest";
 import type {
   MenuBoardCommentThread,
@@ -32,8 +35,15 @@ import {
   redactIds,
   send,
   toolOutput,
+  createBoard,
+  boardOperation,
+  BOARD_SHOP,
 } from "./menu-board-journey-support";
-import { sendListingMessage } from "./pi-sdk-effect-support";
+import { decideOperation, waitingOperations } from "./operation-support";
+import {
+  LISTING_OUTCOME_REPLY,
+  sendListingMessage,
+} from "./pi-sdk-effect-support";
 import {
   ROOT_TS,
   openRouterText,
@@ -56,6 +66,8 @@ const MORNING_QR: MenuBoardPlacement = {
 type Script = {
   boardId: string;
   beforeRestoreId: string;
+  /** The record of the restore that the agent made. */
+  restoreEdit: string;
   outputs: string[];
   steps: number;
 };
@@ -67,17 +79,18 @@ it(
     const script: Script = {
       boardId: "",
       beforeRestoreId: "",
+      restoreEdit: "",
       outputs: [],
       steps: 0,
     };
     const journey = await installBoardJourney("history", (body) =>
       respond(script, body),
     );
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const created = await createBoard(BASE, journey.owner, {
       title: "Counter",
       layout: "canvas_landscape",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
     const versionsPath = `${BASE}/menu-boards/${script.boardId}/versions`;
     const commentsPath = `${BASE}/menu-boards/${script.boardId}/comments`;
@@ -97,12 +110,14 @@ it(
       await ownerPeer.submit("morning-qr", ownerPeer.doc.moveElement(qr.id, MORNING_QR));
       await expect.poll(() => staffPeer.read(), { timeout: 10_000 }).toEqual(ownerPeer.read());
       const morning = ownerPeer.read();
-      const named = await send(versionsPath, journey.owner, "POST", {
-        label: "Morning look",
-        operationId: "morning-look",
+      const named = await boardOperation(BASE, journey.owner, "menu_board_version.save", {
+        boardId: script.boardId,
+        name: "Morning look",
       });
-      expect(named.status, JSON.stringify(named.body)).toBe(201);
-      const morningId = versionsOf(named.body).find((version) => version.label === "Morning look")?.versionId ?? "";
+      expect(named.status, JSON.stringify(named.body)).toBe(200);
+      expect(named.body).toMatchObject({ outcome: { saved: true } });
+      const morningId = versionsOf((await send(versionsPath, journey.owner, "GET")).body)
+        .find((version) => version.label === "Morning look")?.versionId ?? "";
 
       // Later changes: a new title, a text from staff, a comment on the
       // heading, and staff remove the heading.
@@ -121,13 +136,14 @@ it(
           text: "Soup of the day",
         }),
       );
-      const note = await send(commentsPath, journey.owner, "POST", {
+      const note = await boardOperation(BASE, journey.owner, "menu_board_comment.add", {
+        boardId: script.boardId,
         elementId: heading.id,
-        threadId: null,
-        body: "Keep the morning title?",
-        operationId: "heading-note",
+        commentId: null,
+        text: "Keep the morning title?",
+        commentKey: "heading-note",
       });
-      expect(note.status).toBe(201);
+      expect(note.status).toBe(200);
       await staffPeer.submit("staff-remove", staffPeer.doc.removeElement(heading.id));
       await expect.poll(() => ownerPeer.read(), { timeout: 10_000 }).toEqual(staffPeer.read());
       const lunch = ownerPeer.read();
@@ -146,30 +162,21 @@ it(
       // A viewer reads the history but cannot restore.
       const viewerRead = await send(versionsPath, journey.viewer, "GET");
       expect(viewerRead.status).toBe(200);
-      const viewerRestore = await send(
-        `${versionsPath}/${morningId}/restore`,
-        journey.viewer,
-        "POST",
-        { operationId: "viewer-restore" },
-      );
+      const viewerRestore = await restore(journey.viewer, script.boardId, morningId);
       expect(viewerRestore.status).toBe(404);
       expect(viewerRestore.body).toMatchObject({ error: "organisation_role_insufficient" });
 
       // The owner restores the morning look into both open editors.
-      const restored = await send(
-        `${versionsPath}/${morningId}/restore`,
-        journey.owner,
-        "POST",
-        { operationId: "owner-restore" },
-      );
+      const restored = await restore(journey.owner, script.boardId, morningId);
       expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+      expect(restored.body).toMatchObject({ outcome: { changed: true } });
       await expect.poll(() => staffPeer.read(), { timeout: 10_000 }).toEqual(morning);
       await expect.poll(() => ownerPeer.read(), { timeout: 10_000 }).toEqual(morning);
       const stored = await BoardPeer.open(socket, journey.owner);
       expect(stored.read()).toEqual(morning);
       await closeSocket(stored.socket);
       expect(onBoard(await send(commentsPath, journey.owner, "GET"))).toEqual([true]);
-      const afterRestore = versionsOf(restored.body);
+      const afterRestore = versionsOf((await send(versionsPath, journey.owner, "GET")).body);
       expect(afterRestore.map((version) => version.kind)).toEqual([
         "before_restore",
         "published",
@@ -177,13 +184,10 @@ it(
         "created",
       ]);
       script.beforeRestoreId = afterRestore[0]?.versionId ?? "";
-      const again = await send(
-        `${versionsPath}/${morningId}/restore`,
-        journey.owner,
-        "POST",
-        { operationId: "owner-restore" },
-      );
-      expect(versionsOf(again.body)).toHaveLength(4);
+      // The same restore again: the draft is that version, and nothing is kept.
+      const again = await restore(journey.owner, script.boardId, morningId);
+      expect(again.body).toMatchObject({ outcome: { changed: false } });
+      expect(versionsOf((await send(versionsPath, journey.owner, "GET")).body)).toHaveLength(4);
       expect(staffPeer.read()).toEqual(morning);
       // The TV keeps the lunch release until a person publishes.
       expect((await feed(token)).release?.releaseRevision).toBe(first);
@@ -203,6 +207,42 @@ it(
         .toContain("HS_DONE");
       await expect.poll(() => staffPeer.read(), { timeout: 10_000 }).toEqual(lunch);
       expect(ownerPeer.read()).toEqual(lunch);
+      // The restore of Sous Chef ran at once: its undo takes it back. The
+      // name of a version waits for the owner, who asked.
+      const owner = { session: journey.owner };
+      const [card, ...others] = await waitingOperations(BOARD_SHOP, owner);
+      expect(others).toEqual([]);
+      expect(card).toMatchObject({
+        operation: "menu_board_version.save",
+        level: 2,
+        facts: [
+          { label: { en: "Menu board" }, after: "Counter", written: true },
+          { label: { en: "Name of the version" }, after: "Lunch plan", written: true },
+          { label: { en: "Draft" } },
+        ],
+      });
+      if (card === undefined) throw new Error("No card waits");
+      const allowed = await decideOperation(BOARD_SHOP, owner, card, "allow");
+      expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+      await expect
+        .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
+        .toContain(LISTING_OUTCOME_REPLY);
+
+      // The undo of the agent's restore gives the morning look back to both
+      // editors, and the undo of that undo is the lunch board again.
+      const undone = await boardOperation(BASE, journey.owner, "menu_board.edit_undo", {
+        boardId: script.boardId,
+        edit: script.restoreEdit,
+      });
+      expect(undone.status, JSON.stringify(undone.body)).toBe(200);
+      await expect.poll(() => staffPeer.read(), { timeout: 10_000 }).toEqual(morning);
+      const redone = await boardOperation(BASE, journey.owner, "menu_board.edit_undo", {
+        boardId: script.boardId,
+        edit: isRecord(undone.body) && isRecord(undone.body.outcome) ? undone.body.outcome.edit : "",
+      });
+      expect(redone.status, JSON.stringify(redone.body)).toBe(200);
+      await expect.poll(() => staffPeer.read(), { timeout: 10_000 }).toEqual(lunch);
+      await expect.poll(() => ownerPeer.read(), { timeout: 10_000 }).toEqual(lunch);
       const history = versionsOf((await send(versionsPath, journey.owner, "GET")).body);
       expect(history.map((version) => [version.kind, version.label])).toEqual([
         ["named", "Lunch plan"],
@@ -237,6 +277,8 @@ it(
           repeatedRestoreAddedVersions: 0,
         },
         viewerRestore: [viewerRestore.status, viewerRestore.body],
+        nameOfVersionWaitedFor: "the owner, on one card",
+        undoOfRestore: { undone: undone.body, redone: redone.body },
         releases: { first, second },
         toolOutputs: script.outputs.map(redactIds).map(redactVersions),
       };
@@ -256,7 +298,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 1:
       return openRouterToolCall(
         "tool_search",
-        { query: "menu_board_read menu_board_history", limit: 8 },
+        { query: "menu_board_read menu_board_version_restore menu_board_version_save", limit: 8 },
         "hs_discover",
       );
     case 2:
@@ -276,46 +318,55 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         versionId: script.beforeRestoreId,
       });
       return openRouterToolCall(
-        "menu_board_history",
-        history(script, "restore_version", { versionId: "version_unknown" }),
+        "menu_board_version_restore",
+        { boardId: script.boardId, versionId: "version_unknown" },
         "hs_bad",
       );
     }
     case 4:
-      expect(last).toContain("not in the board's history");
+      expect(last).toContain("no such version");
       return openRouterToolCall(
-        "menu_board_history",
-        history(script, "restore_version", { versionId: script.beforeRestoreId }),
+        "menu_board_version_restore",
+        { boardId: script.boardId, versionId: script.beforeRestoreId },
         "hs_undo",
       );
-    case 5:
-      expect(JSON.parse(last)).toMatchObject({
-        change: {
-          before: { kind: "version", version: { kind: "before_restore" } },
-          after: { kind: "version", version: { versionId: script.beforeRestoreId } },
-        },
+    case 5: {
+      // The restore ran at once, and its answer names the record of the change.
+      const answer: unknown = JSON.parse(last);
+      expect(answer).toMatchObject({
+        kind: "operation_done",
+        outcome: { changed: true, edit: expect.stringMatching(/^edit_[0-9a-f]{32}$/u) },
+        undo: { tool: "menu_board_edit_undo" },
       });
+      script.restoreEdit =
+        isRecord(answer) && isRecord(answer.outcome) && typeof answer.outcome.edit === "string"
+          ? answer.outcome.edit
+          : "";
       return openRouterToolCall(
-        "menu_board_history",
-        history(script, "save_version", { text: "Lunch plan" }),
+        "menu_board_version_save",
+        { boardId: script.boardId, name: "Lunch plan" },
         "hs_save",
       );
+    }
     case 6:
-      expect(JSON.parse(last)).toMatchObject({
-        change: { after: { kind: "version", version: { kind: "named", label: "Lunch plan" } } },
-      });
+      // A name of a version waits for the person who asked.
+      expect(JSON.parse(last)).toMatchObject({ kind: "operation_staged" });
       return openRouterText("HS_DONE", "hs_done");
     default:
       throw new Error(`Unexpected history model request ${script.steps}`);
   }
 }
 
-function history(
-  script: Script,
-  kind: string,
-  fields: Readonly<Record<string, unknown>>,
-): Record<string, unknown> {
-  return { kind, boardId: script.boardId, versionId: null, text: null, ...fields };
+/** A restore of a version, as the history panel sends it. */
+function restore(
+  session: Parameters<typeof send>[1],
+  boardId: string,
+  versionId: string,
+) {
+  return boardOperation(BASE, session, "menu_board_version.restore", {
+    boardId,
+    versionId,
+  });
 }
 
 function versionsOf(body: unknown): readonly MenuBoardVersionSummary[] {

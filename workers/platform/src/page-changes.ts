@@ -142,10 +142,6 @@ export const PAGE_CHANGES: PageChanges = {
   "commerce-capabilities/:commerce_capability/*": "admin",
   "commerce-system/*": "viewer",
   "cues/*": "none",
-  "menu-boards/:menu_board/*": "viewer",
-  "menu-boards": "viewer",
-  "menu-screens/:menu_screen/*": "viewer",
-  "menu-screens": "viewer",
   "shop-hours": "viewer",
 
   // The kitchen.

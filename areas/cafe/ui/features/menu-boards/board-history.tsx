@@ -4,11 +4,12 @@ import {
   type MenuBoardVersionSummary,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlAnswer, controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
+import { restoreBoardVersion, saveBoardVersion, type BoardChangeEnd } from "./menu-board-requests";
 import "./board-history.css";
 
 /**
@@ -89,23 +90,25 @@ export function BoardHistoryPanel(props: Readonly<{
   const [message, setMessage] = React.useState<Readonly<{ kind: "done" | "failed"; text: string }> | null>(null);
   React.useEffect(() => {
     let current = true;
-    void versionRequest(path, "GET").then((read) => {
+    void readVersions(path).then((read) => {
       if (current) setHistory(read.ok ? { kind: "ready", versions: read.versions } : { kind: "failed" });
     });
     return () => {
       current = false;
     };
   }, [path, props.documentRevision]);
-  const run = async (key: string, target: string, body: Readonly<Record<string, unknown>>, done: string): Promise<boolean> => {
+  const run = async (key: string, change: Promise<BoardChangeEnd>, done: string): Promise<boolean> => {
     setBusy(key);
-    const answered = await versionRequest(target, "POST", { ...body, operationId: crypto.randomUUID().replaceAll("-", "") });
+    const changed = await change;
+    // The list after the change, with the version that the board kept.
+    const read = changed.ok ? await readVersions(path) : null;
     setBusy(null);
-    if (answered.ok) {
-      setHistory({ kind: "ready", versions: answered.versions });
+    if (changed.ok) {
+      if (read?.ok === true) setHistory({ kind: "ready", versions: read.versions });
       setMessage({ kind: "done", text: done });
       return true;
     }
-    setMessage({ kind: "failed", text: messages.failure[answered.failure] });
+    setMessage({ kind: "failed", text: messages.failure[versionFailure(changed.code)] });
     return false;
   };
   const versions = history.kind === "ready" ? history.versions : [];
@@ -121,7 +124,7 @@ export function BoardHistoryPanel(props: Readonly<{
       className="menu-board-history-save"
       onSubmit={(event) => {
         event.preventDefault();
-        void run("save", path, { label: label.trim() }, messages.versionSaved).then((saved) => {
+        void run("save", saveBoardVersion(props.organisationId, props.boardId, label.trim()), messages.versionSaved).then((saved) => {
           if (saved) setLabel("");
         });
       }}
@@ -152,8 +155,7 @@ export function BoardHistoryPanel(props: Readonly<{
           aria-label={shared.restoreNamed(versionName(version, messages))}
           onClick={() => void run(
             version.versionId,
-            `${path}/${encodeURIComponent(version.versionId)}/restore`,
-            {},
+            restoreBoardVersion(props.organisationId, props.boardId, version.versionId),
             messages.restored(versionName(version, messages), messages.beforeRestore),
           )}
         >
@@ -185,16 +187,16 @@ type VersionResponse =
   | Readonly<{ ok: true; versions: readonly MenuBoardVersionSummary[] }>
   | Readonly<{ ok: false; failure: keyof Messages["failure"] }>;
 
-async function versionRequest(path: string, method: "GET" | "POST", body?: unknown): Promise<VersionResponse> {
-  const answer = await controlAnswer(method === "GET" ? controlRead(path) : controlWrite(path, method, body));
+async function readVersions(path: string): Promise<VersionResponse> {
+  const answer = await controlAnswer(controlRead(path));
   const raw = answer.body;
   const versions = answer.ok && isRecord(raw) ? parseMenuBoardVersions(raw.versions) : null;
   if (versions !== null) return { ok: true, versions };
-  const code = isRecord(raw) ? raw.error : undefined;
-  return {
-    ok: false,
-    failure: code === "organisation_role_insufficient"
-      ? "role"
-      : code === "menu_board_version_missing" ? "missing" : "failed",
-  };
+  return { ok: false, failure: versionFailure(isRecord(raw) ? raw.error : null) };
+}
+
+function versionFailure(code: unknown): keyof Messages["failure"] {
+  return code === "organisation_role_insufficient"
+    ? "role"
+    : code === "menu_board_version_missing" ? "missing" : "failed";
 }

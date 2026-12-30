@@ -35,6 +35,7 @@ import {
   send,
   toolOutput,
   menuBoardEditArgs,
+  createBoard,
 } from "./menu-board-journey-support";
 import {
   OWNER,
@@ -110,11 +111,11 @@ it(
       { documentRevision: await menuRevision(owner) },
     );
     expect(menuPublished.status, JSON.stringify(menuPublished.body)).toBe(200);
-    const created = await send(`${BASE}/menu-boards`, owner, "POST", {
+    const created = await createBoard(BASE, owner, {
       title: "Drinks",
       layout: "two_columns",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
     const firstRelease = await publishBoard(owner, script.boardId, null);
     const token = await pairScreen(owner, script.boardId);

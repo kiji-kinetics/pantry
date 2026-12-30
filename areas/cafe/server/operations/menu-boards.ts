@@ -282,7 +282,7 @@ async function cutText(
 }
 
 /** One board command at the Organisation Actor, which owns the boards. */
-async function boardCommand<C extends MenuBoardCommand>(
+export async function boardCommand<C extends MenuBoardCommand>(
   { env, scope }: OperationCardContext<Env>,
   command: C,
 ): Promise<MenuBoardCommandReply<C>> {

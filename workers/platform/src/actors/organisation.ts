@@ -110,7 +110,6 @@ import {
 } from "@kiji-kinetics/area-inbox/server/actors/mail-reply-draft";
 import {
   MenuDraftRooms,
-  type MenuDraftAgentEdit,
   type MenuDraftChange,
 } from "@kiji-kinetics/area-cafe/server/actors/menu-draft";
 import {
@@ -119,10 +118,8 @@ import {
 } from "@kiji-kinetics/area-cafe/server/actors/draft-plan";
 import {
   MenuBoardRooms,
-  type MenuBoardAgentEdit,
   type MenuBoardChangeRequest,
   type MenuBoardAgentPreview,
-  type MenuBoardAgentTranslation,
   type OrganisationMenuBoardPreviewRpc,
 } from "@kiji-kinetics/area-cafe/server/actors/menu-boards";
 import {
@@ -2344,20 +2341,6 @@ export class OrganisationDO
     });
   }
 
-  /** Plan 40B phase 4: an agent's change of one board's draft. */
-  async editMenuBoard(
-    input: MenuBoardAgentEdit & Readonly<{ organisationId: OrganisationId }>,
-  ) {
-    return this.#roomCommand(input.organisationId, (scope) =>
-      this.#menuBoards.edit(
-        input.organisationId,
-        input,
-        this.#menuDrafts.currentDraft(),
-        scope,
-      ),
-    );
-  }
-
   /** FND-12: the edits of an operation in one board's draft, or their undo. */
   async changeMenuBoard(
     input: MenuBoardChangeRequest &
@@ -2373,36 +2356,12 @@ export class OrganisationDO
     );
   }
 
-  /** Plan 103 D10: an agent's translations of one board's text props. */
-  async translateMenuBoard(
-    input: MenuBoardAgentTranslation &
-      Readonly<{ organisationId: OrganisationId }>,
-  ) {
-    return this.#roomCommand(input.organisationId, (scope) =>
-      this.#menuBoards.translate(
-        input.organisationId,
-        input,
-        this.#menuDrafts.currentDraft(),
-        scope,
-      ),
-    );
-  }
-
   /** Plan 40B phase 7: an agent's board edit while its model writes it. */
   async previewMenuBoardEdit(
     input: MenuBoardAgentPreview & Readonly<{ organisationId: OrganisationId }>,
   ) {
     return this.#roomCommand(input.organisationId, (scope) =>
       this.#menuBoards.preview(input.organisationId, input, scope),
-    );
-  }
-
-  /** Plan 81: an agent's change of the shared menu. */
-  async editMenuDraft(
-    input: MenuDraftAgentEdit & Readonly<{ organisationId: OrganisationId }>,
-  ) {
-    return this.#roomCommand(input.organisationId, (scope) =>
-      this.#menuDrafts.edit(input.organisationId, input, scope),
     );
   }
 

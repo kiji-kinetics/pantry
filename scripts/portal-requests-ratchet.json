@@ -1,13 +1,12 @@
 {
   "files": {
     "areas/cafe/ui/features/content-studio/route.tsx": 5,
-    "areas/cafe/ui/features/menu-boards/board-comments.tsx": 2,
-    "areas/cafe/ui/features/menu-boards/board-history.tsx": 2,
+    "areas/cafe/ui/features/menu-boards/board-comments.tsx": 1,
+    "areas/cafe/ui/features/menu-boards/board-history.tsx": 1,
     "areas/cafe/ui/features/menu-boards/boards-panel.tsx": 2,
     "areas/cafe/ui/features/menu-boards/images-panel.tsx": 3,
     "areas/cafe/ui/features/menu-boards/prompt-edit.tsx": 2,
-    "areas/cafe/ui/features/menu-boards/screens-panel.tsx": 4,
-    "areas/cafe/ui/features/menu-boards/start-board.tsx": 1,
+    "areas/cafe/ui/features/menu-boards/screens-panel.tsx": 2,
     "areas/commerce/ui/features/commerce/description-draft/control.tsx": 1,
     "areas/commerce/ui/features/commerce/entity-plane/product-sale-details.tsx": 3,
     "areas/commerce/ui/features/governed-actions/chat-commerce-action-card.tsx": 4,

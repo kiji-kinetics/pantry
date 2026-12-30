@@ -256,19 +256,16 @@ async function respond(
       return openRouterToolCall(
         "menu_translation_write",
         {
-          boardId: null,
           translations: [
             {
               target: "menu_title",
               id: null,
-              prop: null,
               language: "en",
               text: "Autumn menu",
             },
             {
               target: "section_title",
               id: SECTION,
-              prop: null,
               language: "en",
               text: "Menu",
             },
@@ -276,7 +273,6 @@ async function respond(
               {
                 target: "item_name",
                 id: item.id,
-                prop: null,
                 language: "en",
                 text: item.en,
               },
@@ -286,7 +282,6 @@ async function respond(
                     {
                       target: "item_description",
                       id: item.id,
-                      prop: null,
                       language: "en",
                       text: item.enDescription,
                     },

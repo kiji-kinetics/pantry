@@ -53,6 +53,8 @@ import {
   boardIdOf,
   nextSignal,
   openScreenSocket,
+  createBoard,
+  boardOperation,
 } from "./menu-board-journey-support";
 import { operate } from "./operation-support";
 
@@ -141,11 +143,11 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   const soldOutPath = `${base}/commerce/sold-out`;
   await publishMenu(base, owner.session, admin, merchantId);
 
-  const created = await send(`${base}/menu-boards`, staff.session, "POST", {
+  const created = await createBoard(base, staff.session, {
     title: "Drinks",
     layout: "three_columns",
   });
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
   const boardId = boardIdOf(created.body);
   const release = await operate(
     { organisationId },
@@ -414,11 +416,11 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   await publishMenu(base, owner.session, admin, merchantId);
 
   // 2. Staff make a pickup board, publish it, and pair a TV with it.
-  const created = await send(`${base}/menu-boards`, staff.session, "POST", {
+  const created = await createBoard(base, staff.session, {
     title: "Pickup",
     layout: "pickup_board",
   });
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
   const boardId = boardIdOf(created.body);
   const release = await operate(
     { organisationId },
@@ -1029,12 +1031,12 @@ async function pairedScreen(
   );
   const pairing = parseMenuScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
-  const paired = await send(`${base}/menu-screens`, session, "POST", {
+  const paired = await boardOperation(base, session, "menu_screen.pair", {
     code: pairing.code,
     name: "Pickup TV",
     boardId,
   });
-  expect(paired.status, JSON.stringify(paired.body)).toBe(201);
+  expect(paired.status, JSON.stringify(paired.body)).toBe(200);
   const response = await exports.default.fetch(
     `${PUBLIC_ORIGIN}/v1/screens/pairings/${pairing.pairingId}`,
     { headers: { Authorization: `Bearer ${pairing.secret}` } },

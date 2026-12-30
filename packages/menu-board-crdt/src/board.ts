@@ -1320,10 +1320,6 @@ export const MENU_BOARD_STARTS = [
 export type MenuBoardStart = (typeof MENU_BOARD_STARTS)[number];
 export type MenuBoardDesign = Exclude<MenuBoardStart, "template" | "blank">;
 
-export function isMenuBoardStart(value: unknown): value is MenuBoardStart {
-  return typeof value === "string" && (MENU_BOARD_STARTS as readonly string[]).includes(value);
-}
-
 export const MENU_BOARD_DESIGNS: Readonly<
   Record<
     MenuBoardDesign,

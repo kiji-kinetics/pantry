@@ -24,6 +24,8 @@ import {
   send,
   toolOutput,
   menuBoardEditArgs,
+  createBoard,
+  boardOperation,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -65,11 +67,11 @@ it(
     const journey = await installBoardJourney("comments", (body) =>
       respond(script, body),
     );
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const created = await createBoard(BASE, journey.owner, {
       title: "Counter",
       layout: "canvas_landscape",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
     const comments = `${BASE}/menu-boards/${script.boardId}/comments`;
     const socket = `${BASE}/menu-boards/${script.boardId}/socket`;
@@ -82,14 +84,16 @@ it(
 
       // The owner pins a thread to the QR code; staff reply twice with one
       // operation, which adds one comment.
-      const pinned = await send(comments, journey.owner, "POST", {
+      const pinned = await addComment(journey.owner, script.boardId, {
         elementId: qr.id,
-        threadId: null,
-        body: OWNER_ASK,
-        operationId: "owner-ask",
+        commentId: null,
+        text: OWNER_ASK,
+        commentKey: "owner-ask",
       });
-      expect(pinned.status, JSON.stringify(pinned.body)).toBe(201);
-      const thread = threadsOf(pinned.body)[0];
+      expect(pinned.status, JSON.stringify(pinned.body)).toBe(200);
+      const thread = threadsOf(
+        (await send(comments, journey.owner, "GET")).body,
+      )[0];
       if (thread === undefined) throw new Error("No thread");
       script.threadId = thread.threadId;
       expect(thread).toMatchObject({
@@ -99,13 +103,15 @@ it(
         comments: [{ body: OWNER_ASK, author: { kind: "person" }, mine: true }],
       });
       for (const attempt of [1, 2]) {
-        const reply = await send(comments, journey.staff, "POST", {
+        const reply = await addComment(journey.staff, script.boardId, {
           elementId: null,
-          threadId: thread.threadId,
-          body: STAFF_REPLY,
-          operationId: "staff-reply",
+          commentId: thread.threadId,
+          text: STAFF_REPLY,
+          commentKey: "staff-reply",
         });
-        expect(reply.status, `reply ${attempt}`).toBe(201);
+        expect(reply.status, `reply ${attempt}`).toBe(200);
+        // The second request finds the comment of the first one.
+        expect(reply.body).toMatchObject({ outcome: { added: attempt === 1 } });
       }
       const staffRead = threadsOf(
         (await send(comments, journey.staff, "GET")).body,
@@ -120,26 +126,26 @@ it(
       const viewerRead = await send(comments, journey.viewer, "GET");
       expect(viewerRead.status).toBe(200);
       expect(threadsOf(viewerRead.body)[0]?.comments).toHaveLength(2);
-      const viewerWrite = await send(comments, journey.viewer, "POST", {
+      const viewerWrite = await addComment(journey.viewer, script.boardId, {
         elementId: qr.id,
-        threadId: null,
-        body: "Viewer note",
-        operationId: "viewer-note",
+        commentId: null,
+        text: "Viewer note",
+        commentKey: "viewer-note",
       });
-      const viewerResolve = await send(
-        `${comments}/${thread.threadId}`,
+      const viewerResolve = await boardOperation(
+        BASE,
         journey.viewer,
-        "PATCH",
-        { resolved: true },
+        "menu_board_comment.resolve",
+        { boardId: script.boardId, commentId: thread.threadId, resolved: true },
       );
-      const staffDelete = await send(
-        `${comments}/${thread.threadId}`,
+      const staffDelete = await deleteComment(
         journey.staff,
-        "DELETE",
+        script.boardId,
+        thread.threadId,
       );
       // A role refusal answers 404 with its code, as every control route does.
       expect([viewerWrite.status, viewerResolve.status, staffDelete.status]).toEqual(
-        [404, 404, 403],
+        [404, 404, 409],
       );
       expect([viewerWrite.body, viewerResolve.body]).toEqual([
         expect.objectContaining({ error: "organisation_role_insufficient" }),
@@ -176,27 +182,61 @@ it(
 
       // A thread on the heading, which staff then remove, stays readable as
       // off the board; its author deletes it.
-      const headingNote = await send(comments, journey.owner, "POST", {
+      const headingNote = await addComment(journey.owner, script.boardId, {
         elementId: heading.id,
-        threadId: null,
-        body: "Shorter title?",
-        operationId: "owner-heading",
+        commentId: null,
+        text: "Shorter title?",
+        commentKey: "owner-heading",
       });
-      expect(headingNote.status).toBe(201);
+      expect(headingNote.status).toBe(200);
       await staffPeer.submit("staff-remove", staffPeer.doc.removeElement(heading.id));
       const orphan = threadsOf((await send(comments, journey.owner, "GET")).body).find(
         (candidate) => candidate.elementId === heading.id,
       );
       expect(orphan).toMatchObject({ onBoard: false });
-      const removed = await send(
-        `${comments}/${orphan?.threadId ?? ""}`,
+      const removed = await deleteComment(
         journey.owner,
-        "DELETE",
+        script.boardId,
+        orphan?.threadId ?? "",
       );
-      expect(removed.status).toBe(200);
-      expect(threadsOf(removed.body).map((candidate) => candidate.threadId)).toEqual([
+      expect([removed.status, removed.body]).toMatchObject([
+        200,
+        { outcome: { deleted: true } },
+      ]);
+      const left = threadsOf((await send(comments, journey.owner, "GET")).body);
+      expect(left.map((candidate) => candidate.threadId)).toEqual([
         thread.threadId,
       ]);
+
+      // Sous Chef wrote its reply for the owner, who asked in the channel.
+      // So the reply is the owner's to delete, and staff cannot delete it.
+      const agentReply = left[0]?.comments[2];
+      expect(agentReply).toMatchObject({ author: { kind: "agent" }, mine: true });
+      const replyId = agentReply?.commentId ?? "";
+      const staffDeletesReply = await deleteComment(
+        journey.staff,
+        script.boardId,
+        replyId,
+      );
+      expect(staffDeletesReply.body).toMatchObject({
+        error: "menu_board_comment_not_author",
+      });
+      const ownerDeletesReply = await deleteComment(
+        journey.owner,
+        script.boardId,
+        replyId,
+      );
+      expect(ownerDeletesReply.body).toMatchObject({
+        outcome: { deleted: true },
+      });
+      // The same delete again finds nothing, and changes nothing.
+      expect(
+        (await deleteComment(journey.owner, script.boardId, replyId)).body,
+      ).toMatchObject({ outcome: { deleted: false } });
+      expect(
+        threadsOf((await send(comments, journey.owner, "GET")).body)[0]
+          ?.comments,
+      ).toHaveLength(2);
 
       // A release carries the board and no comment.
       const token = await pairScreen(journey.owner, script.boardId);
@@ -230,6 +270,10 @@ it(
           staffDeletesOwners: [staffDelete.status, staffDelete.body],
         },
         removedElementThread: { onBoard: orphan?.onBoard, deletedByAuthor: true },
+        agentReply: {
+          staffDeletes: staffDeletesReply.body,
+          ownerDeletes: ownerDeletesReply.body,
+        },
         qrRect: rectOf(ownerPeer, qr.id),
         releaseHasComments: false,
         toolOutputs: script.outputs.map(redactIds),
@@ -251,7 +295,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       return openRouterToolCall(
         "tool_search",
         {
-          query: "menu_board_read menu_board_edit menu_board_comment",
+          query: "menu_board_read menu_board_edit menu_board_comment_add",
           limit: 8,
         },
         "cm_discover",
@@ -288,32 +332,33 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     }
     case 4:
       return openRouterToolCall(
-        "menu_board_comment",
-        comment(script, "add_comment", { elementId: "element_not_here", text: "?" }),
+        "menu_board_comment_add",
+        comment(script, { elementId: "element_not_here", text: "?" }),
         "cm_bad",
       );
     case 5:
       expect(last).toContain("not on the board now");
       return openRouterToolCall(
-        "menu_board_comment",
-        comment(script, "reply_comment", { commentId: script.threadId, text: MERCHANT_AGENT_REPLY }),
+        "menu_board_comment_add",
+        comment(script, { commentId: script.threadId, text: MERCHANT_AGENT_REPLY }),
         "cm_reply",
       );
     case 6:
+      // The answer names the comment and holds no text of the thread.
       expect(JSON.parse(last)).toMatchObject({
-        change: { after: { kind: "comment_thread" } },
+        kind: "operation_done",
+        outcome: { threadId: script.threadId, added: true },
       });
+      expect(last).not.toContain(OWNER_ASK);
       return openRouterToolCall(
-        "menu_board_comment",
-        comment(script, "resolve_comment", { commentId: script.threadId }),
+        "menu_board_comment_resolve",
+        { boardId: script.boardId, commentId: script.threadId, resolved: true },
         "cm_resolve",
       );
     case 7:
       expect(JSON.parse(last)).toMatchObject({
-        change: {
-          before: { thread: { resolvedAt: null } },
-          after: { thread: { resolvedAt: expect.any(Number) } },
-        },
+        kind: "operation_done",
+        outcome: { threadId: script.threadId, resolved: true, changed: true },
       });
       return openRouterText("CM_DONE", "cm_done");
     default:
@@ -321,19 +366,39 @@ function respond(script: Script, body: Record<string, unknown>): Response {
   }
 }
 
+/** A comment as the model writes it: on an element, or as a reply. */
 function comment(
   script: Script,
-  kind: string,
   fields: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   return {
-    kind,
     boardId: script.boardId,
     elementId: null,
     commentId: null,
-    text: null,
+    commentKey: null,
     ...fields,
   };
+}
+
+type Session = Parameters<typeof send>[1];
+
+/** A comment of a person, as the Comments panel sends it. */
+function addComment(
+  session: Session,
+  boardId: string,
+  comment: Readonly<Record<string, unknown>>,
+) {
+  return boardOperation(BASE, session, "menu_board_comment.add", {
+    boardId,
+    ...comment,
+  });
+}
+
+function deleteComment(session: Session, boardId: string, commentId: string) {
+  return boardOperation(BASE, session, "menu_board_comment.delete", {
+    boardId,
+    commentId,
+  });
 }
 
 function threadsOf(body: unknown): readonly MenuBoardCommentThread[] {

@@ -1,6 +1,7 @@
 // Plan 40B, board removal: an owner or admin archives a board and deletes a
-// library image, and Sous Chef archives and restores a board with the person's own
-// checks. A board that a screen shows cannot be archived, by Sous Chef or by a
+// library image, and Sous Chef asks for the archive of a board with the
+// person's own checks: the archive waits on one card for the owner who asked.
+// A board that a screen shows cannot be archived, by Sous Chef or by a
 // person. An image that a board shows cannot be deleted, also while that
 // board is archived, and the answer names the board. Staff and viewers are
 // refused. An archived board leaves the board list and its published image
@@ -23,8 +24,15 @@ import {
   send,
   toolOutput,
   menuBoardEditArgs,
+  createBoard,
+  boardOperation,
+  BOARD_SHOP,
 } from "./menu-board-journey-support";
-import { sendListingMessage } from "./pi-sdk-effect-support";
+import { decideOperation, waitingOperations } from "./operation-support";
+import {
+  LISTING_OUTCOME_REPLY,
+  sendListingMessage,
+} from "./pi-sdk-effect-support";
 import { ORGANISATION_ID, ROOT_TS, openRouterText, openRouterToolCall } from "./slack-journey-support";
 
 declare module "vitest" {
@@ -60,12 +68,12 @@ it(
     const library = await images(journey.owner);
     const spareId = library.find((image) => image.altText === SPARE)?.mediaId ?? "";
     expect(spareId).toMatch(/^media_[0-9a-f]{32}$/u);
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const created = await createBoard(BASE, journey.owner, {
       title: "Window",
       layout: "canvas_landscape",
       start: "blank",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
     await pairScreen(journey.owner, script.boardId);
 
@@ -99,11 +107,33 @@ it(
     const screenId = isRecord(screens.body) && Array.isArray(screens.body.screens) && isRecord(screens.body.screens[0])
       ? String(screens.body.screens[0].screenId)
       : "";
-    expect((await send(`${BASE}/menu-screens/${screenId}`, journey.owner, "DELETE")).status).toBe(200);
+    const unpaired = await boardOperation(BASE, journey.owner, "menu_screen.remove", { screenId });
+    expect([unpaired.status, unpaired.body]).toMatchObject([200, { outcome: { removed: true } }]);
 
-    // Turn 2: Sous Chef archives the board and lists it as archived.
+    // Turn 2: Sous Chef asks for the archive. It waits on one card for the
+    // owner, who asked, and the board stays until the owner allows it.
     await sendListingMessage("message", "EvArchiveTwo", "1710000300.000100", "Now archive the Window board.", ROOT_TS);
-    await expect.poll(delivered.bind(null, journey.slack), { timeout: 45_000 }).toContain("IA_ARCHIVED");
+    await expect.poll(delivered.bind(null, journey.slack), { timeout: 45_000 }).toContain("IA_WAITS");
+    expect((await boardList(journey.owner)).boards).toEqual(["Window"]);
+    const owner = { session: journey.owner };
+    const [card, ...others] = await waitingOperations(BOARD_SHOP, owner);
+    expect(others).toEqual([]);
+    expect(card).toMatchObject({
+      operation: "menu_board.archive",
+      level: 2,
+      facts: [
+        { label: { en: "Menu board" }, after: "Window", written: true },
+        { label: { en: "Deleted" }, before: { en: "no" }, after: { en: "yes" } },
+      ],
+    });
+    if (card === undefined) throw new Error("No card waits");
+    const allowed = await decideOperation(BOARD_SHOP, owner, card, "allow");
+    expect([allowed.status, allowed.body]).toMatchObject([
+      200,
+      { outcome: { archived: true, changed: true, boards: 0 } },
+    ]);
+    // Sous Chef learns the end of the card in a turn of its own.
+    await expect.poll(delivered.bind(null, journey.slack), { timeout: 45_000 }).toContain(LISTING_OUTCOME_REPLY);
     const afterArchive = await boardList(journey.owner);
     expect(afterArchive).toEqual({ boards: [], archived: ["Window"] });
     // The archived board's image is private again, and it still keeps the
@@ -116,7 +146,7 @@ it(
     const pairingStarted = await exports.default.fetch(`${ORIGIN}/v1/screens/pairings`, { method: "POST" });
     const pairing: unknown = await pairingStarted.json();
     const code = isRecord(pairing) && typeof pairing.code === "string" ? pairing.code : "";
-    const repaired = await send(`${BASE}/menu-screens`, journey.owner, "POST", { code, name: "Counter TV", boardId: script.boardId });
+    const repaired = await boardOperation(BASE, journey.owner, "menu_screen.pair", { code, name: "Counter TV", boardId: script.boardId });
     expect(repaired.status, JSON.stringify(repaired.body)).toBe(404);
 
     // The owner restores it: the board, its release and the public image
@@ -144,8 +174,7 @@ it(
       substituted: ["model provider (deterministic OpenRouter transport)", "Slack (signed events)"],
       real: ["Pantry Worker, the Organisation Actor's boards and screens, the media routes", "Commerce fixture Worker with its R2 store"],
       agentOnScreen: redactIds(script.outputs.find((text) => text.includes("A screen shows this board")) ?? ""),
-      agentArchived: redactIds(script.outputs.find((text) => text.includes('"archived":true')) ?? "")
-        .replace(/"archivedAt":\d+/gu, '"archivedAt":…'),
+      agentArchive: { card: { operation: card.operation, level: card.level, facts: card.facts }, allowed: allowed.body },
       personOnScreen: onScreen.body,
       staffArchive: 404,
       viewerArchive: 404,
@@ -161,7 +190,7 @@ it(
 );
 
 async function archive(session: IssuedControlSession, boardId: string, archived: boolean) {
-  return send(`${BASE}/menu-boards/${boardId}/archive`, session, "POST", { archived });
+  return boardOperation(BASE, session, "menu_board.archive", { boardId, archived });
 }
 
 function deleteImage(session: IssuedControlSession, mediaId: string) {
@@ -226,13 +255,9 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 6:
       return openRouterToolCall("menu_board_archive", { boardId: script.boardId, archived: true }, "ia_archive");
     case 7:
-      return openRouterToolCall("menu_board_read", { boardId: null }, "ia_list");
-    case 8: {
-      const read: unknown = JSON.parse(last);
-      expect(isRecord(read) && Array.isArray(read.boards) ? read.boards : null).toEqual([]);
-      expect(JSON.stringify(isRecord(read) ? read.archivedBoards : null)).toContain("Window");
-      return openRouterText("IA_ARCHIVED", "ia_archived");
-    }
+      // The archive waits for the person who asked.
+      expect(JSON.parse(last)).toMatchObject({ kind: "operation_staged" });
+      return openRouterText("IA_WAITS", "ia_waits");
     default:
       throw new Error(`Unexpected archive model request ${script.steps}`);
   }

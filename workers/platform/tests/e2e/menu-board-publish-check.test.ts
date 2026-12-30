@@ -44,7 +44,7 @@ import {
 } from "./cafe-menu-journey-support";
 import { ChatSteps } from "./chat-steps-support";
 import { controlBase, send } from "./device-fleet-support";
-import { boardIdOf, feed, pairScreen } from "./menu-board-journey-support";
+import { boardIdOf, feed, pairScreen, createBoard } from "./menu-board-journey-support";
 import { createConversation, installMemoryFixture } from "./memory-support";
 import {
   activityCounts,
@@ -363,11 +363,11 @@ async function makeBoard(
   title: string,
   layout: MenuBoardLayout,
 ): Promise<string> {
-  const created = await send(`${base}/menu-boards`, owner.session, "POST", {
+  const created = await createBoard(base, owner.session, {
     title,
     layout,
   });
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
   return boardIdOf(created.body);
 }
 
