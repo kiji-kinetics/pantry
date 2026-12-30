@@ -7,6 +7,7 @@ import {
 
 import {
   controlBase,
+  deviceCommand,
   deviceShop,
   readDeviceList,
   send,
@@ -100,13 +101,11 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
         node: string,
       ): Promise<KitchenDeviceView | undefined> =>
         (await sensors()).find((device) => device.serial === node);
-      const command = (deviceId: string, name: string, body: unknown = {}) =>
-        send(
-          `${base}/devices/${deviceId}/${name}`,
-          owner.session,
-          "POST",
-          body,
-        );
+      const command = (
+        deviceId: string,
+        name: Parameters<typeof deviceCommand>[3],
+        fields?: Readonly<Record<string, unknown>>,
+      ) => deviceCommand(base, owner.session, deviceId, name, fields);
 
       // 1. The gateway's sensors.json names no sensor: it holds only the
       //    broker's user name and password. The page has no device.
@@ -154,10 +153,11 @@ describe("A Wi-Fi sensor with no entry in sensors.json", () => {
       // 4. A member of staff cannot confirm it. The owner confirms it under
       //    the shop's own name, and sets its limit on the page. The gateway
       //    takes the limit and reports it in force.
-      const staffConfirm = await send(
-        `${base}/devices/${fridgeId}/confirm`,
+      const staffConfirm = await deviceCommand(
+        base,
         staff.session,
-        "POST",
+        fridgeId,
+        "confirm",
         { name: "Walk-in fridge", stationId: "station_bakery" },
       );
       expect(staffConfirm.status).toBeGreaterThanOrEqual(403);

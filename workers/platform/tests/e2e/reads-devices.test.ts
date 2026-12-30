@@ -145,12 +145,16 @@ it(
       cameraPictures: false,
     });
     expect(await savedSettings(organisationId)).toBe(0);
-    const base = `${controlBase(organisationId)}/devices`;
-    for (const [path, body] of [
-      ["alert-settings", { offlineDelayMinutes: 20 }],
-      ["camera-policy", { enabled: true }],
+    for (const [operation, input] of [
+      ["device_alert_settings.set", { offlineDelayMinutes: 20 }],
+      ["device_camera_policy.set", { enabled: true }],
     ] as const) {
-      const saved = await send(`${base}/${path}`, owner.session, "PUT", body);
+      const saved = await send(
+        `${controlBase(organisationId)}/operations/${operation}`,
+        owner.session,
+        "POST",
+        { input },
+      );
       expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     }
     const after = await readOnPage(viewer, "device_alert_settings.read", {});

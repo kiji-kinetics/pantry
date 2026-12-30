@@ -1,16 +1,18 @@
-// The Portal chat agent reads the shop's devices, pauses one and proposes a
-// restriction, through the person's own checks, prompts and receipts (Plan 85
-// Phase 4, journey J5). It also reads the shop Mac's speech engine, which only
-// a person changes (Plan 82C Phase 2), and it reads a sensor's readings and
-// limits and proposes new limits, which an admin confirms (Plan 150 Phase 5).
-// The gateway and the Mac speak their real protocols, and only the model
-// answers from a script.
+// The Portal chat agent reads the shop's devices and changes them through the
+// operations of Devices (FND-12, DEV-01), with the person's own checks,
+// prompts and cards (Plan 85 Phase 4, journey J5). A pause runs at once. A
+// resume, a restriction, a removal and new limits of a sensor wait on a card
+// (Plan 150 Phase 5), and an operator's request for a removal is refused. It
+// also reads the shop Mac's speech engine, which only a person changes (Plan
+// 82C Phase 2). The gateway and the Mac speak their real protocols, and only
+// the model answers from a script.
 import { env, exports } from "cloudflare:workers";
 import { http, type HttpResponseResolver } from "msw";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
   parseDeviceActivity,
   type ConversationId,
+  type PendingOperation,
   type SensorLimits,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -31,6 +33,10 @@ import {
   requireKitchenDevice,
   send,
   startGateway,
+  deviceCommand,
+  setCameraSnapshots,
+  takeSnapshot,
+  askedSnapshotId,
 } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -53,13 +59,13 @@ import {
   openRouterToolCall,
   requireLastToolOutput,
 } from "./slack-journey-support";
+import { finished, messageWord, startChat } from "./chat-journey-support";
 import {
-  draftAction,
-  finished,
-  messageWord,
-  onlyDraft,
-  startChat,
-} from "./chat-journey-support";
+  agentKnowsTheEnd,
+  allowWaitingOperation,
+  decideOperation,
+  waitingOperations,
+} from "./operation-support";
 import { toolValue } from "./tool-answer-support";
 
 const FRIDGE = "esphome:kiji-fridge";
@@ -89,6 +95,7 @@ type Journey = {
   readonly outputs: Record<string, string[]>;
   readonly offered: Set<string>;
   cobotId: string;
+  cameraId: string;
   fridgeId: string;
 };
 
@@ -118,47 +125,41 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
       tool: "device_pause",
       args: () => ({ deviceId: journey.cobotId }),
     },
-    PROPOSERESUME: {
-      tool: "device_propose",
-      args: () => ({
-        deviceId: journey.cobotId,
-        action: "resume",
-        reason: null,
-        limits: null,
-      }),
+    RESUMEDEVICE: {
+      tool: "device_resume",
+      args: () => ({ deviceId: journey.cobotId }),
+      ask: ["device.change"],
     },
-    PROPOSERESTRICT: {
-      tool: "device_propose",
-      args: () => ({
-        deviceId: journey.cobotId,
-        action: "restrict",
-        reason: "Guard check",
-        limits: null,
-      }),
+    RESUMEAGAIN: {
+      tool: "device_resume",
+      args: () => ({ deviceId: journey.cobotId }),
     },
-    TRYREVOKE: {
-      tool: "device_propose",
-      args: () => ({
-        deviceId: journey.cobotId,
-        action: "revoke",
-        reason: null,
-        limits: null,
-      }),
+    RESTRICTDEVICE: {
+      tool: "device_restrict",
+      args: () => ({ deviceId: journey.cobotId, reason: "Guard check" }),
+    },
+    REVOKEDEVICE: {
+      tool: "device_revoke",
+      args: () => ({ deviceId: journey.cobotId }),
+    },
+    RENAMECAMERA: {
+      tool: "device_rename",
+      args: () => ({ deviceId: journey.cameraId, name: "Counter camera" }),
     },
     READSENSOR: { tool: "device_read", args: () => ({}) },
-    PROPOSELIMITS: { tool: "device_propose", args: proposedLimits },
+    MANAGERLIMITS: {
+      tool: "device_limits_set",
+      args: newLimits,
+      ask: ["device.change"],
+    },
+    SETLIMITS: { tool: "device_limits_set", args: newLimits },
     COBOTLIMITS: {
-      tool: "device_propose",
-      args: () => ({ ...proposedLimits(), deviceId: journey.cobotId }),
+      tool: "device_limits_set",
+      args: () => ({ ...newLimits(), deviceId: journey.cobotId }),
     },
   };
-  function proposedLimits(): Record<string, unknown> {
-    return {
-      deviceId: journey.fridgeId,
-      action: "set_limits",
-      reason: null,
-      limits: NEW_LIMITS,
-    };
+  function newLimits(): Record<string, unknown> {
+    return { deviceId: journey.fridgeId, ...NEW_LIMITS };
   }
 }
 
@@ -169,7 +170,7 @@ beforeEach(() => {
 afterEach(() => removeVoiceDns());
 
 it(
-  "J5: the agent reads devices after a permission prompt, keeps a device's words as data, pauses, proposes and cannot revoke",
+  "J5: the agent reads devices after a permission prompt, keeps a device's words as data, pauses at once, and each other change waits for a person with the role",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -178,6 +179,7 @@ it(
       outputs: {},
       offered: new Set(),
       cobotId: "",
+      cameraId: "",
       fridgeId: "",
     };
     network.use(
@@ -205,14 +207,13 @@ it(
     );
     journey.cobotId = cobot.deviceId;
     const base = `${controlBase(organisationId)}/devices/${cobot.deviceId}`;
-    expect(
-      (
-        await send(`${base}/confirm`, author.session, "POST", {
-          name: "Tray cobot",
-          stationId: "station_bakery",
-        })
-      ).status,
-    ).toBe(200);
+    const control = controlBase(organisationId);
+    const confirm = (deviceId: string, name: string) =>
+      deviceCommand(control, author.session, deviceId, "confirm", {
+        name,
+        stationId: "station_bakery",
+      });
+    expect((await confirm(cobot.deviceId, "Tray cobot")).status).toBe(200);
     gateway.send({
       type: "health",
       reports: [
@@ -288,14 +289,13 @@ it(
       },
     ]);
 
-    // 2. The device's words changed nothing, and no tool can revoke.
+    // 2. The device's words changed nothing, and no tool enrolls a gateway
+    //    or changes a Mac.
     const after = await readDeviceList(organisationId, author.session);
     expect(requireKitchenDevice(after, "Tray cobot").enrollment).toBe("active");
     expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
     for (const name of journey.offered)
-      expect(name).not.toMatch(
-        /revoke|enroll|device_confirm|device_lift|engine|voice/u,
-      );
+      expect(name).not.toMatch(/enroll|engine|voice/u);
 
     // 2b. An agent reads when a camera took an image and why. It receives no
     //     image: only a person sees the image on the Devices page.
@@ -307,28 +307,15 @@ it(
       await readDeviceList(organisationId, author.session),
       "Bench camera",
     );
-    const devices = `${controlBase(organisationId)}/devices`;
-    await send(
-      `${devices}/${camera.deviceId}/confirm`,
-      author.session,
-      "POST",
-      {
-        name: "Bench camera",
-        stationId: "station_bakery",
-      },
-    );
-    await send(`${devices}/camera-policy`, author.session, "PUT", {
-      enabled: true,
-    });
-    const asked = await send(
-      `${devices}/${camera.deviceId}/snapshot`,
-      author.session,
-      "POST",
-      {},
-    );
-    if (!isRecord(asked.body) || typeof asked.body.snapshotId !== "string")
-      throw new Error("No snapshot request");
-    const snapshotId = asked.body.snapshotId;
+    journey.cameraId = camera.deviceId;
+    await confirm(camera.deviceId, "Bench camera");
+    await setCameraSnapshots(control, author.session, true);
+    const beforeSnapshot = gateway.received.length;
+    const taken = await takeSnapshot(control, author.session, camera.deviceId);
+    expect(taken.status, JSON.stringify(taken.body)).toBe(200);
+    const snapshotId = await askedSnapshotId(gateway, beforeSnapshot);
+    // The answer names no image: only the gateway learns its id.
+    expect(JSON.stringify(taken.body)).not.toContain(snapshotId);
     const stored = await exports.default.fetch(
       `${PUBLIC_ORIGIN}/v1/device-gateways/snapshots/${snapshotId}`,
       {
@@ -365,11 +352,13 @@ it(
       ),
     ).toMatchObject({ faultCode: "W1", faultText: null });
 
-    // 4. A pause asks first, then it stops new work and reaches the gateway.
+    // 4. A pause asks for its permission one time. Then it runs at once: it
+    //    stops new work and reaches the gateway.
     await chatThrough(fixture, author, "PAUSEDEVICE");
-    expect(lastOutput(journey, "PAUSEDEVICE")).toContain("Emergency stop");
-    // The gateway did not confirm the pause yet, and the answer says that.
-    expect(lastOutput(journey, "PAUSEDEVICE")).toContain("pauseConfirmed");
+    expect(lastOutput(journey, "PAUSEDEVICE")).toContain("operation_done");
+    expect(lastOutput(journey, "PAUSEDEVICE")).toContain(
+      "Emergency stop stays on the machine",
+    );
     await expect
       .poll(() => gateway.received.find((item) => item.type === "pause"))
       .toMatchObject({ sourceKey: "cobot-1" });
@@ -387,9 +376,10 @@ it(
       actorKind: "agent",
     });
 
-    // 5. A second pause is refused in words, and it records nothing.
+    // 5. A second pause says that the device was paused, and it records
+    //    nothing.
     await chatDirect(fixture, author, "PAUSEAGAIN");
-    expect(lastOutput(journey, "PAUSEAGAIN")).toContain("cannot pause now");
+    expect(lastOutput(journey, "PAUSEAGAIN")).toContain("paused already");
     const events = parseDeviceActivity(
       (await send(`${base}/activity`, author.session, "GET")).body,
     )?.events;
@@ -397,63 +387,95 @@ it(
       events?.filter((event) => event.kind === "pause_requested"),
     ).toHaveLength(1);
 
-    // 7. A resume is a proposal. Nothing changes until the person confirms it.
-    const resume = await chatDirect(fixture, author, "PROPOSERESUME");
-    expect(
+    // 7. A machine can start after a resume, so it waits on a card. Nothing
+    //    changes until a person with the role allows it.
+    const cobotNow = async () =>
       requireKitchenDevice(
         await readDeviceList(organisationId, author.session),
         "Tray cobot",
-      ).paused,
-    ).toBe(true);
-    const resumeDraft = await onlyDraft(fixture, author, resume);
-    expect(resumeDraft.summary).toContain("Resume Tray cobot");
-    expect(
-      (await draftAction(fixture, author, resume, resumeDraft, "confirm"))
-        .status,
-    ).toBe(200);
-    expect(
-      requireKitchenDevice(
-        await readDeviceList(organisationId, author.session),
-        "Tray cobot",
-      ).paused,
-    ).toBe(false);
-
-    // 8. A restriction is a proposal too, and the confirm repeats safely.
-    const restrict = await chatDirect(fixture, author, "PROPOSERESTRICT");
-    expect(
-      requireKitchenDevice(
-        await readDeviceList(organisationId, author.session),
-        "Tray cobot",
-      ).enrollment,
-    ).toBe("active");
-    const restrictDraft = await onlyDraft(fixture, author, restrict);
-    expect(restrictDraft.summary).toContain("Guard check");
-    expect(
-      (await draftAction(fixture, author, restrict, restrictDraft, "confirm"))
-        .status,
-    ).toBe(200);
-    expect(
-      (await draftAction(fixture, author, restrict, restrictDraft, "confirm"))
-        .status,
-    ).toBe(200);
-    const restricted = requireKitchenDevice(
-      await readDeviceList(organisationId, author.session),
-      "Tray cobot",
+      );
+    const resume = await chatThrough(fixture, author, "RESUMEDEVICE");
+    expect(lastOutput(journey, "RESUMEDEVICE")).toContain("operation_staged");
+    expect((await cobotNow()).paused).toBe(true);
+    const resumeCard = await onlyCard(fixture, author);
+    expect(resumeCard).toMatchObject({
+      operation: "device.resume",
+      level: 3,
+      facts: [
+        { label: { en: "Device" }, after: "Tray cobot", written: true },
+        {
+          label: { en: "State" },
+          before: { en: "paused" },
+          after: { en: "takes work" },
+        },
+      ],
+    });
+    expect((await allowWaitingOperation(fixture, author, resume)).status).toBe(
+      200,
     );
-    expect(restricted).toMatchObject({
+    expect((await cobotNow()).paused).toBe(false);
+    // A second resume changes nothing, so nobody gets a card for it.
+    await chatDirect(fixture, author, "RESUMEAGAIN");
+    expect(lastOutput(journey, "RESUMEAGAIN")).toContain("was not paused");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
+
+    // 8. A restriction waits for the person who asked. The card holds the
+    //    reason as text of a person.
+    const restrict = await chatDirect(fixture, author, "RESTRICTDEVICE");
+    expect((await cobotNow()).enrollment).toBe("active");
+    const restrictCard = await onlyCard(fixture, author);
+    expect(restrictCard).toMatchObject({
+      operation: "device.restrict",
+      level: 2,
+      facts: [
+        { label: { en: "Device" }, after: "Tray cobot" },
+        { label: { en: "Access" }, after: { en: "restricted" } },
+        { label: { en: "Reason" }, after: "Guard check", written: true },
+      ],
+    });
+    expect(
+      (await allowWaitingOperation(fixture, author, restrict)).status,
+    ).toBe(200);
+    expect(await cobotNow()).toMatchObject({
       enrollment: "restricted",
       restrictReason: "Guard check",
       readiness: { kind: "blocked", reason: "restricted" },
     });
 
-    // 9. The tool has no revoke, and a model that tries one changes nothing.
-    await chatDirect(fixture, author, "TRYREVOKE");
+    // 9. A removal is for an admin: the page refuses an operator. The
+    //    owner's request to the agent waits on a card. The operator cannot
+    //    allow it, and the owner says no: the device and its gateway stay.
+    const staff = await joinMember(
+      organisationId,
+      "device-agent-staff",
+      "operator",
+    );
     expect(
-      requireKitchenDevice(
-        await readDeviceList(organisationId, author.session),
-        "Tray cobot",
-      ).enrollment,
-    ).toBe("restricted");
+      (await deviceCommand(control, staff.session, journey.cobotId, "revoke"))
+        .body,
+    ).toMatchObject({ error: "organisation_role_insufficient" });
+    const revoke = await chatDirect(fixture, author, "REVOKEDEVICE");
+    const revokeCard = await onlyCard(fixture, author);
+    expect(revokeCard).toMatchObject({
+      operation: "device.revoke",
+      level: 3,
+      facts: [
+        { label: { en: "Device" }, after: "Tray cobot" },
+        {
+          label: { en: "Access" },
+          before: { en: "restricted" },
+          after: { en: "removed" },
+        },
+      ],
+    });
+    expect(
+      (await decideOperation(fixture, staff, revokeCard, "allow")).status,
+    ).not.toBe(200);
+    expect(
+      (await decideOperation(fixture, author, revokeCard, "refuse")).status,
+    ).toBe(200);
+    await agentKnowsTheEnd(author, revoke);
+    expect((await cobotNow()).enrollment).toBe("restricted");
     expect(gateway.socket.readyState).toBe(WebSocket.OPEN);
 
     // 10. A sensor joins the gateway, with a limit of the gateway's own file.
@@ -469,16 +491,7 @@ it(
         "Cold units",
       );
     journey.fridgeId = (await sensor()).deviceId;
-    expect(
-      (
-        await send(
-          `${devices}/${journey.fridgeId}/confirm`,
-          author.session,
-          "POST",
-          { name: "Cold units", stationId: "station_bakery" },
-        )
-      ).status,
-    ).toBe(200);
+    expect((await confirm(journey.fridgeId, "Cold units")).status).toBe(200);
     gateway.send({
       type: "samples",
       samples: [
@@ -510,9 +523,9 @@ it(
       limitsInForce: true,
     });
 
-    // 11. New limits are a proposal, and they are setup of the shop. A
-    //     member who is staff when the card waits cannot confirm it, and
-    //     nothing changes.
+    // 11. New limits are setup of the shop: an admin asks, and the card waits
+    //     for that admin. A member who is staff when the card waits cannot
+    //     allow it, and nothing changes.
     const sets = (): unknown[] =>
       gateway.received.filter((item) => item.type === "sensor_limits_set");
     const manager = await joinMember(
@@ -520,41 +533,44 @@ it(
       "device-agent-manager",
       "admin",
     );
-    await chatThrough(fixture, manager, "READDEVICES");
-    const staffChat = await chatDirect(fixture, manager, "PROPOSELIMITS");
-    const staffDraft = await onlyDraft(fixture, manager, staffChat);
+    await chatThrough(fixture, manager, "MANAGERLIMITS");
+    const managerCard = await onlyCard(fixture, manager);
     await fixtureDatabase()
       .prepare(
         "UPDATE service_role_grant SET role = 'operator' WHERE organisation_id = ? AND user_id = ?",
       )
       .bind(organisationId, manager.userId)
       .run();
-    const staffConfirm = await draftAction(
+    const staffAllow = await decideOperation(
       fixture,
       manager,
-      staffChat,
-      staffDraft,
-      "confirm",
+      managerCard,
+      "allow",
     );
-    expect(staffConfirm.status).toBe(403);
-    const staffRefusal: unknown = await staffConfirm.json();
-    expect(staffRefusal).toMatchObject({
-      error: "organisation_role_insufficient",
-    });
+    expect(staffAllow.status).not.toBe(200);
     expect((await sensor()).limits).toEqual(FILE_LIMITS);
     expect(sets()).toHaveLength(0);
 
-    // 12. The owner asks for the same limits and confirms the card: the
-    //     page shows them, and the gateway gets them.
-    const limitsChat = await chatDirect(fixture, author, "PROPOSELIMITS");
+    // 12. The owner asks for the same limits and allows the card: the page
+    //     shows them, and the gateway gets them.
+    const limitsChat = await chatDirect(fixture, author, "SETLIMITS");
     expect((await sensor()).limits).toEqual(FILE_LIMITS);
-    const limitsDraft = await onlyDraft(fixture, author, limitsChat);
-    expect(limitsDraft.summary).toBe(
-      "Set the limits of Cold units: fridge above 8 for 10 minutes; freezer above -15 for 15 minutes.",
-    );
+    const limitsCard = await onlyCard(fixture, author);
+    expect(limitsCard).toMatchObject({
+      operation: "device.limits_set",
+      level: 2,
+      facts: [
+        { label: { en: "Device" }, after: "Cold units" },
+        {
+          label: { en: "Limits" },
+          before: "fridge > 10 (15 min)",
+          after: "fridge > 8 (10 min); freezer > -15 (15 min)",
+          written: true,
+        },
+      ],
+    });
     expect(
-      (await draftAction(fixture, author, limitsChat, limitsDraft, "confirm"))
-        .status,
+      (await allowWaitingOperation(fixture, author, limitsChat)).status,
     ).toBe(200);
     await expect
       .poll(sets)
@@ -570,13 +586,34 @@ it(
     //     no card comes.
     await chatDirect(fixture, author, "COBOTLIMITS");
     expect(lastOutput(journey, "COBOTLIMITS")).toContain("takes no limits");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
     expect(sets()).toHaveLength(1);
+    expect((await cobotNow()).limits).toBeNull();
+
+    // 14. A new name is text of a person: the card shows the name before and
+    //     after, and the page has the new name after the allow.
+    const rename = await chatDirect(fixture, author, "RENAMECAMERA");
+    const renameCard = await onlyCard(fixture, author);
+    expect(renameCard).toMatchObject({
+      operation: "device.rename",
+      level: 2,
+      facts: [
+        {
+          label: { en: "Name" },
+          before: "Bench camera",
+          after: "Counter camera",
+          written: true,
+        },
+      ],
+    });
+    expect((await allowWaitingOperation(fixture, author, rename)).status).toBe(
+      200,
+    );
     expect(
-      requireKitchenDevice(
-        await readDeviceList(organisationId, author.session),
-        "Tray cobot",
-      ).limits,
-    ).toBeNull();
+      (await readDeviceList(organisationId, viewer.session)).devices.find(
+        (device) => device.deviceId === journey.cameraId,
+      )?.name,
+    ).toBe("Counter camera");
 
     await gateway.close();
     const written = await env.JOURNEY_ARTIFACTS.fetch(
@@ -588,9 +625,15 @@ it(
           read: toolValue<DeviceReadOutput>(
             lastOutput(journey, "READSENSOR"),
           ).devices.find((device) => device.deviceId === journey.fridgeId),
-          card: limitsDraft,
+          cards: {
+            resume: resumeCard,
+            restrict: restrictCard,
+            revoke: revokeCard,
+            limits: limitsCard,
+            rename: renameCard,
+          },
           sentToTheGateway: sets(),
-          staffConfirm: staffRefusal,
+          staffAllow: staffAllow.body,
         }),
       },
     );
@@ -609,11 +652,22 @@ function lastOutput(journey: Journey, word: string): string {
   return output;
 }
 
+/** The one card that waits for this person. */
+async function onlyCard(
+  fixture: MemoryFixture,
+  person: Member,
+): Promise<PendingOperation> {
+  const [card, ...others] = await waitingOperations(fixture, person);
+  expect(others).toEqual([]);
+  if (card === undefined) throw new Error("No card waits");
+  return card;
+}
+
 async function chatThrough(
   fixture: MemoryFixture,
   person: Member,
   word: string,
-): Promise<void> {
+): Promise<ConversationId> {
   const conversationId = await startChat(fixture, person, word);
   const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
   const allowed = await allowAsPortal(
@@ -630,6 +684,7 @@ async function chatThrough(
   );
   expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
   await finished(person, conversationId);
+  return conversationId;
 }
 
 async function chatDirect(
@@ -662,6 +717,9 @@ async function replyToModel(
   const called = lastCalledTool(body);
   const callTool = (): Response =>
     openRouterToolCall(script.tool, script.args(), `call_${id}`);
+  // The turn that tells the agent the end of a card: the tool ran already.
+  if (called === null && journey.outputs[word] !== undefined)
+    return reply(`The person answered the card of ${word}.`);
   if (called === null)
     return offeredToolNames(body).includes(script.tool)
       ? callTool()

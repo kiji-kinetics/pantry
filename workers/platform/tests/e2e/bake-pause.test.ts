@@ -40,7 +40,7 @@ import {
   type Journey,
   type Script,
 } from "./bake-support";
-import { controlBase, send } from "./device-fleet-support";
+import { controlBase, deviceCommand } from "./device-fleet-support";
 import { installMemoryFixture, post } from "./memory-support";
 import { network } from "./network";
 import {
@@ -393,12 +393,11 @@ it(
       await readRun(organisationId, author.session, proposal.proposalId)
     ).run.devices.find((device) => device.sourceKey === "cobot-2");
     if (second === undefined) throw new Error("No second cobot");
-    const secondCobot = `${controlBase(organisationId)}/devices/${second.deviceId}`;
-    const byPerson = await send(
-      `${secondCobot}/pause`,
+    const byPerson = await deviceCommand(
+      controlBase(organisationId),
       author.session,
-      "POST",
-      {},
+      second.deviceId,
+      "pause",
     );
     expect(byPerson.status, JSON.stringify(byPerson.body)).toBe(200);
     await chatThrough(fixture, author, "PAUSERUN");
@@ -435,7 +434,14 @@ it(
     // 4. Only a person resumes: the second cobot on the Devices page, then
     //    the run. The run ends with one move for each task.
     expect(
-      (await send(`${secondCobot}/resume`, author.session, "POST", {})).status,
+      (
+        await deviceCommand(
+          controlBase(organisationId),
+          author.session,
+          second.deviceId,
+          "resume",
+        )
+      ).status,
     ).toBe(200);
     expect(
       (

@@ -1,11 +1,13 @@
 import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
+  DEVICE_COMMAND_OPERATIONS,
   parseDeviceList,
   parseDeviceGatewayStart,
   type DeviceList,
   type DeviceView,
   type FoundDevice,
+  type DeviceCommandName,
   type GatewayMessage,
   type KitchenDeviceView,
   type PlatformGatewayMessage,
@@ -76,6 +78,66 @@ export async function deviceShop(label: string) {
 
 export function controlBase(organisationId: string): string {
   return `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}`;
+}
+
+/**
+ * One command of the Devices page for a gateway or a device, as the page
+ * sends it: an operation (FND-12). `base` is `controlBase(organisationId)`.
+ */
+export function deviceCommand(
+  base: string,
+  session: IssuedControlSession,
+  deviceId: string,
+  command: DeviceCommandName,
+  fields: Readonly<Record<string, unknown>> = {},
+  idempotencyKey?: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return send(
+    `${base}/operations/${DEVICE_COMMAND_OPERATIONS[command]}`,
+    session,
+    "POST",
+    { input: { deviceId, ...fields } },
+    idempotencyKey,
+  );
+}
+
+/** Turns the camera snapshots on or off, as the Devices page does. */
+export function setCameraSnapshots(
+  base: string,
+  session: IssuedControlSession,
+  enabled: boolean,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return send(`${base}/operations/device_camera_policy.set`, session, "POST", {
+    input: { enabled },
+  });
+}
+
+/** Asks one camera for one image, as the Devices page does. */
+export function takeSnapshot(
+  base: string,
+  session: IssuedControlSession,
+  deviceId: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return send(`${base}/operations/device_snapshot.take`, session, "POST", {
+    input: { deviceId },
+  });
+}
+
+/**
+ * The id of the image that Pantry asked this gateway for after its message
+ * `before`. Only the gateway learns the id: the answer to a person or an
+ * agent does not hold it.
+ */
+export async function askedSnapshotId(
+  gateway: SimulatedGateway,
+  before: number,
+): Promise<string> {
+  const asked = () =>
+    gateway.received.slice(before).find((item) => item.type === "snapshot");
+  await expect.poll(() => asked()?.type).toBe("snapshot");
+  const message = asked();
+  if (message?.type !== "snapshot") throw new Error("No snapshot message");
+  return message.requestId.split(":")[0] ?? "";
 }
 
 export async function send(

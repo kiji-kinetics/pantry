@@ -65,6 +65,8 @@ export const CAPABILITY_KEYS = {
   voiceTranscription: "voice.transcription",
   deviceRead: "device.read",
   devicePause: "device.pause",
+  deviceChange: "device.change",
+  deviceCameraCapture: "device.camera.capture",
   recipeWorkflowRead: "commerce.recipe_workflow.read",
   recipeWorkflowPropose: "commerce.recipe_workflow.propose",
   deviceCameraRead: "device.camera.read",
@@ -456,7 +458,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.deviceRead]: {
     label: capabilityText("Read shop devices"),
     description: capabilityText(
-      "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work. An agent can also propose a restriction or a resume, which a person confirms.",
+      "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work.",
     ),
     category: "commerce",
     risk: "read",
@@ -544,13 +546,35 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.devicePause]: {
     label: capabilityText("Pause work on a shop device"),
     description: capabilityText(
-      "Stop new work on one kitchen device and ask its gateway to pause, as staff do on the Devices page. A person resumes it. Only for a person who may do this on the page.",
+      "Stop new work on one kitchen device and ask its gateway to pause, as staff do on the Devices page. It is not an emergency stop. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.deviceChange]: {
+    label: capabilityText("Change shop devices"),
+    description: capabilityText(
+      "Resume, restrict, rename, move, confirm or remove a gateway or a kitchen device, set the limits of a sensor, and change the alert times and the camera switch, as staff do on the Devices page. A person confirms each change on a card. It sends no motion command. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.deviceCameraCapture]: {
+    label: capabilityText("Ask a camera for a snapshot"),
+    description: capabilityText(
+      "Ask one shop camera for one still image, as a person does on the Devices page. The person who asked confirms it on a card, and sees the image on the Devices page. The image never reaches a model. Only for a person who may see camera snapshots.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.deviceCameraRead]: {
     label: capabilityText("See camera snapshots"),

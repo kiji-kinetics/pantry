@@ -10,6 +10,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   found,
   helloAndWait,
@@ -73,10 +74,11 @@ export async function openCounterPrinter(
     PRINTER_NAME,
   );
   expect(pending.hardware).toBe("receipt_printer");
-  const confirmed = await send(
-    `${base}/devices/${pending.deviceId}/confirm`,
+  const confirmed = await deviceCommand(
+    base,
     shop.owner,
-    "POST",
+    pending.deviceId,
+    "confirm",
     { name: PRINTER_NAME, stationId: "station_bar" },
   );
   expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);

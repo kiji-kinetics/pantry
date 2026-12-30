@@ -46,14 +46,14 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   found,
   helloAndWait,
   readDeviceList,
   requireKitchenDevice,
-  send,
-  startGateway,
   type SimulatedGateway,
+  startGateway,
 } from "./device-fleet-support";
 import { installMemoryFixture } from "./memory-support";
 import { network } from "./network";
@@ -433,10 +433,11 @@ async function enrollOven(
     await readDeviceList(organisationId, session),
     OVEN,
   );
-  const confirmed = await send(
-    `${controlBase(organisationId)}/devices/${oven.deviceId}/confirm`,
+  const confirmed = await deviceCommand(
+    controlBase(organisationId),
     session,
-    "POST",
+    oven.deviceId,
+    "confirm",
     { name: OVEN, stationId: "station_bakery" },
   );
   expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);

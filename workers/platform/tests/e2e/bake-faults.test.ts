@@ -38,10 +38,10 @@ import {
 import { controllerControl } from "./cobot-gateway-support";
 import {
   controlBase,
+  deviceCommand,
   deviceShop,
   readDeviceList,
   requireKitchenDevice,
-  send,
 } from "./device-fleet-support";
 
 /** Ten times faster than the wall: a load takes about 4 s, the bake 12 s. */
@@ -336,11 +336,11 @@ it(
       await readDeviceList(shop.organisationId, shop.owner.session),
       "cobot-2",
     );
-    const revoked = await send(
-      `${controlBase(shop.organisationId)}/devices/${cobot2.deviceId}/revoke`,
+    const revoked = await deviceCommand(
+      controlBase(shop.organisationId),
       shop.owner.session,
-      "POST",
-      {},
+      cobot2.deviceId,
+      "revoke",
     );
     expect(revoked.status, JSON.stringify(revoked.body)).toBe(200);
     const heldRead = await runUntil(

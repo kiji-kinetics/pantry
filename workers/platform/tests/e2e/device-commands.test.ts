@@ -16,6 +16,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   found,
   helloAndWait,
@@ -23,8 +24,10 @@ import {
   requireGatewayRow,
   requireKitchenDevice,
   send,
-  startGateway,
   type SimulatedGateway,
+  startGateway,
+  setCameraSnapshots,
+  takeSnapshot,
 } from "./device-fleet-support";
 import { activateOrganisation } from "./organisation-fixture";
 
@@ -84,10 +87,11 @@ async function confirmDevice(
     await readDeviceList(organisationId, owner),
     name,
   );
-  const result = await send(
-    `${controlBase(organisationId)}/devices/${device.deviceId}/confirm`,
+  const result = await deviceCommand(
+    controlBase(organisationId),
     owner,
-    "POST",
+    device.deviceId,
+    "confirm",
     { name, stationId: "station_bakery" },
   );
   expect(result.status, JSON.stringify(result.body)).toBe(200);
@@ -151,35 +155,19 @@ async function refusedSnapshotJourney(): Promise<void> {
     found("camera-1", "Bench camera", { kind: "camera", capabilities: [] }),
   ]);
   const camera = await confirmDevice(organisationId, owner, "Bench camera");
-  expect(
-    (
-      await send(`${base}/devices/camera-policy`, owner, "PUT", {
-        enabled: true,
-      })
-    ).status,
-  ).toBe(200);
+  expect((await setCameraSnapshots(base, owner, true)).status).toBe(200);
 
   // 1. A person pauses the camera. The gateway has not answered yet.
   let before = gateway.received.length;
-  const paused = await send(
-    `${base}/devices/${camera.deviceId}/pause`,
-    owner,
-    "POST",
-    {},
-  );
+  const paused = await deviceCommand(base, owner, camera.deviceId, "pause");
   expect(paused.status, JSON.stringify(paused.body)).toBe(200);
   const pause = await nextMessage(gateway, before, "pause");
   expect(pause.sourceKey).toBe("camera-1");
 
   // 2. The person asks for an image, and the gateway refuses that request.
   before = gateway.received.length;
-  const asked = await send(
-    `${base}/devices/${camera.deviceId}/snapshot`,
-    owner,
-    "POST",
-    {},
-  );
-  expect(asked.status, JSON.stringify(asked.body)).toBe(202);
+  const asked = await takeSnapshot(base, owner, camera.deviceId);
+  expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   const snapshot = await nextMessage(gateway, before, "snapshot");
   gateway.send({
     type: "ack",
@@ -230,12 +218,7 @@ async function offlinePauseJourney(): Promise<void> {
 
   // 2. A person pauses the cobot while the gateway is away. The pause waits
   //    for the gateway.
-  const paused = await send(
-    `${base}/devices/${cobot.deviceId}/pause`,
-    owner,
-    "POST",
-    {},
-  );
+  const paused = await deviceCommand(base, owner, cobot.deviceId, "pause");
   expect(paused.status, JSON.stringify(paused.body)).toBe(200);
   expect(await deviceView(organisationId, owner, "Tray cobot")).toMatchObject({
     paused: true,

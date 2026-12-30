@@ -4,7 +4,6 @@ import type {
   DeviceCommandResult,
   Run,
 } from "@kiji-kinetics/area-devices-contract/server/device-commands";
-import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   closeRemovedDeviceAlerts,
   closeResultUnknownAlert,
@@ -28,25 +27,78 @@ export type { DeviceCommand } from "@kiji-kinetics/area-devices-contract/server/
 
 /**
  * What a person or an agent can do to a gateway or a device (Plan 85). The
- * Portal routes and the agent tools share these commands, so each one has the
- * same checks, record and receipt. An action that stops work is easy. An action
- * that starts work, widens access or changes a mapping needs more authority.
+ * operations of Devices (`operations/commands.ts`) and the bake runs share
+ * these commands, so each one has the same checks, record and receipt. Each
+ * operation states the role and who decides: an action that stops work is
+ * easy, and one that starts work, widens access or changes a mapping needs
+ * more authority.
  */
 
-export const DEVICE_COMMAND_ROLE: Readonly<
-  Record<DeviceCommand["kind"], ControlRole>
-> = {
-  confirm: "admin",
-  rename: "operator",
-  move: "admin",
-  restrict: "operator",
-  lift: "admin",
-  pause: "operator",
-  resume: "operator",
-  settle: "operator",
-  revoke: "admin",
-  limits: "admin",
-};
+/** The record of a command: a gateway (`dgw_…`) or a device behind one. */
+export type DeviceSubject =
+  | Readonly<{ kind: "gateway"; gateway: GatewayRecord }>
+  | Readonly<{ kind: "device"; device: DeviceRecord }>;
+
+export async function readDeviceSubject(
+  scope: Run["scope"],
+  subjectId: string,
+): Promise<DeviceSubject | null> {
+  if (subjectId.startsWith("dgw_")) {
+    const gateway = await readGateway(
+      scope.database,
+      scope.organisationId,
+      subjectId,
+    );
+    return gateway === null ? null : { kind: "gateway", gateway };
+  }
+  const device = await readDevice(
+    scope.database,
+    scope.organisationId,
+    subjectId,
+  );
+  return device === null ? null : { kind: "device", device };
+}
+
+/**
+ * Whether the record takes the command as it is now. The command path and
+ * the card of an operation read this one answer, so nobody gets a card for a
+ * step that the record refuses.
+ */
+export function deviceCommandOpen(
+  subject: DeviceSubject,
+  command: DeviceCommand,
+): boolean {
+  if (subject.kind === "gateway")
+    return (
+      (command.kind === "rename" || command.kind === "revoke") &&
+      subject.gateway.state !== "revoked"
+    );
+  const { device } = subject;
+  if (device.enrollment === "revoked") return command.kind === "settle";
+  switch (command.kind) {
+    case "confirm":
+      return device.enrollment === "pending";
+    case "move":
+      return device.enrollment !== "pending";
+    case "restrict":
+      return device.enrollment === "active";
+    case "lift":
+      return device.enrollment === "restricted";
+    case "pause":
+      return device.enrollment !== "pending" && !device.paused;
+    case "resume":
+      return device.paused;
+    case "settle":
+      return device.work.state === "result_unknown";
+    // Limits are for a confirmed device that only reports. A device that
+    // takes tasks has its own checks in each task.
+    case "limits":
+      return device.enrollment !== "pending" && !takesTasks(device);
+    case "rename":
+    case "revoke":
+      return true;
+  }
+}
 
 export async function runDeviceCommand(
   input: Run &
@@ -67,24 +119,12 @@ export async function runDeviceCommand(
         ? { ok: true, receiptId: replay.eventId, replayed: true }
         : { ok: false, code: "device_state_conflict" };
   }
-  if (subjectId.startsWith("dgw_")) {
-    const gateway = await readGateway(
-      scope.database,
-      scope.organisationId,
-      subjectId,
-    );
-    return gateway === null
-      ? { ok: false, code: "device_not_found" }
-      : runGatewayCommand(input, gateway, command);
-  }
-  const device = await readDevice(
-    scope.database,
-    scope.organisationId,
-    subjectId,
-  );
-  return device === null
-    ? { ok: false, code: "device_not_found" }
-    : runKitchenDeviceCommand(input, device, command);
+  const subject = await readDeviceSubject(scope, subjectId);
+  if (subject === null) return { ok: false, code: "device_not_found" };
+  if (!deviceCommandOpen(subject, command)) return conflict();
+  return subject.kind === "gateway"
+    ? runGatewayCommand(input, subject.gateway, command)
+    : runKitchenDeviceCommand(input, subject.device, command);
 }
 
 async function runGatewayCommand(
@@ -98,7 +138,6 @@ async function runGatewayCommand(
   const receiptId = newReceiptId();
   switch (command.kind) {
     case "rename": {
-      if (gateway.state === "revoked") return conflict();
       await db.batch([
         db
           .prepare(
@@ -112,7 +151,6 @@ async function runGatewayCommand(
       return done(receiptId);
     }
     case "revoke": {
-      if (gateway.state === "revoked") return conflict();
       const devices = await listGatewayDevices(
         db,
         organisationId,
@@ -173,11 +211,8 @@ async function runKitchenDeviceCommand(
           WHERE device_id = ? AND organisation_id = ?`,
       )
       .bind(...values, device.deviceId, organisationId);
-  if (device.enrollment === "revoked" && command.kind !== "settle")
-    return conflict();
   switch (command.kind) {
     case "confirm": {
-      if (device.enrollment !== "pending") return conflict();
       await db.batch([
         update(
           "state = 'active', verified_at = ?, name = ?, station_id = ?",
@@ -225,7 +260,6 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "move": {
-      if (device.enrollment === "pending") return conflict();
       await db.batch([
         update("station_id = ?", command.stationId),
         event(run, device.deviceId, "moved", receiptId, {
@@ -235,7 +269,6 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "restrict": {
-      if (device.enrollment !== "active") return conflict();
       await db.batch([
         update(
           "state = 'restricted', restrict_reason = ?, restricted_at = ?",
@@ -249,7 +282,6 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "lift": {
-      if (device.enrollment !== "restricted") return conflict();
       await db.batch([
         update(
           "state = 'active', restrict_reason = NULL, restricted_at = NULL",
@@ -259,7 +291,6 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "pause": {
-      if (device.enrollment === "pending" || device.paused) return conflict();
       await db.batch([
         update("paused_at = ?, pause_acknowledged_at = NULL", now),
         event(run, device.deviceId, "pause_requested", receiptId, {}),
@@ -272,7 +303,6 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "resume": {
-      if (!device.paused) return conflict();
       await db.batch([
         update("paused_at = NULL, pause_acknowledged_at = NULL"),
         event(run, device.deviceId, "resumed", receiptId, {}),
@@ -285,7 +315,6 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "settle": {
-      if (device.work.state !== "result_unknown") return conflict();
       await db.batch([
         update(
           "work_state = 'idle', work_task_ref = NULL, work_run_ref = NULL, work_label = NULL, work_at = ?",
@@ -297,10 +326,6 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "limits": {
-      // Limits are for a confirmed device that only reports. A device that
-      // takes tasks has its own checks in each task.
-      if (device.enrollment === "pending" || takesTasks(device))
-        return conflict();
       await db.batch([
         limitsStatement(db, {
           organisationId,

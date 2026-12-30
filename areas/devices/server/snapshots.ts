@@ -121,6 +121,18 @@ type SnapshotRequestResult =
       code: "device_snapshots_off" | "device_not_camera" | "gateway_offline";
     }>;
 
+/** Why a camera takes no picture now, before anything is asked. Null: it can. */
+export async function snapshotRefusal(
+  scope: OrganisationExecutionScope,
+  device: DeviceRecord,
+): Promise<"device_snapshots_off" | "device_not_camera" | null> {
+  if (!(await snapshotsAreEnabled(scope.database, scope.organisationId)))
+    return "device_snapshots_off";
+  return device.hardware !== "camera" || device.enrollment !== "active"
+    ? "device_not_camera"
+    : null;
+}
+
 type SendToGateway = (
   gatewayId: string,
   message: Readonly<{
@@ -139,16 +151,29 @@ async function requestSnapshot(
     actor: DeviceActorRef;
     now: number;
     send: SendToGateway;
+    /** The id of a request that can come a second time. */
+    snapshotId?: string;
   }>,
 ): Promise<SnapshotRequestResult> {
   const db = scope.database;
   const organisationId = scope.organisationId;
-  if (!(await snapshotsAreEnabled(db, organisationId)))
-    return { ok: false, code: "device_snapshots_off" };
+  const refusal = await snapshotRefusal(scope, input.device);
+  if (refusal !== null) return { ok: false, code: refusal };
   const { device, now } = input;
-  if (device.hardware !== "camera" || device.enrollment !== "active")
-    return { ok: false, code: "device_not_camera" };
-  const snapshotId = `dsn_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+  const snapshotId =
+    input.snapshotId ??
+    `dsn_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+  // The first run of this request asked the camera already.
+  if (
+    input.snapshotId !== undefined &&
+    (await db
+      .prepare(
+        "SELECT 1 FROM device_snapshot WHERE snapshot_id = ? AND organisation_id = ? AND device_id = ?",
+      )
+      .bind(snapshotId, organisationId, device.deviceId)
+      .first()) !== null
+  )
+    return { ok: true, snapshotId };
   await db.batch([
     db
       .prepare(
@@ -193,7 +218,12 @@ async function requestSnapshot(
 export async function requestSnapshotFromPage(
   env: Env,
   scope: OrganisationExecutionScope,
-  input: Readonly<{ device: DeviceRecord; actor: DeviceActorRef; now: number }>,
+  input: Readonly<{
+    device: DeviceRecord;
+    actor: DeviceActorRef;
+    now: number;
+    snapshotId: string;
+  }>,
 ): Promise<SnapshotRequestResult> {
   const gateway = await readGateway(
     scope.database,

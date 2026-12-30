@@ -4,6 +4,7 @@ import {
   DEVICE_STATIONS,
   VOICE_ENGINES,
   type DeviceActivity,
+  type DeviceCommandName,
   type DeviceStationId,
   type DeviceView,
   type KitchenDeviceView,
@@ -79,7 +80,7 @@ const ROLE_RANK: Readonly<Record<MemberRole, number>> = {
 type NeededRole = "operator" | "admin";
 
 type Command = Readonly<{
-  command: string;
+  command: DeviceCommandName;
   body: Readonly<Record<string, unknown>>;
 }>;
 
@@ -107,7 +108,7 @@ export type DeviceTools = Readonly<{
   allowed: (need: NeededRole) => boolean;
   /** Sends one command. It is true when the command saved. */
   send: (
-    command: string,
+    command: DeviceCommandName,
     body: Readonly<Record<string, unknown>>,
   ) => Promise<boolean>;
   changed: (message: string) => void;
@@ -298,7 +299,7 @@ function stationOf(device: DeviceView): DeviceStationId | null {
 /** Sends a command, and on success tells the page what changed. */
 async function run(
   tools: DeviceTools,
-  command: string,
+  command: DeviceCommandName,
   body: Readonly<Record<string, unknown>>,
   message: string,
 ): Promise<boolean> {

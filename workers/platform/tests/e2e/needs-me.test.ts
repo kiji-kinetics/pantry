@@ -29,11 +29,11 @@ import { requireOrganisationExecutionScope } from "../organisation-execution-fix
 import { enableCapability } from "./access-route-support";
 import { addReceipt, booksDate, photo, setUpBooks } from "./books-support";
 import { declineCafeOrder, placeCafeOrder } from "./cafe-order-support";
-import { onlyDraft } from "./chat-journey-support";
 import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   found,
   helloAndWait,
@@ -47,6 +47,7 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
+import { onlyDraft } from "./chat-journey-support";
 import { openReadShop, ReadAgent } from "./read-journey-support";
 
 const QUESTION = "What needs me today?";
@@ -82,7 +83,7 @@ it(
     await allowInChat(
       author,
       CAPABILITY_KEYS.commerceMenuDraftEdit,
-      CAPABILITY_KEYS.deviceRead,
+      CAPABILITY_KEYS.booksSettingsChange,
     );
     // A comment on a board is a tool that the information flow holds. An
     // edit of the board is an operation, and it waits on a card instead.
@@ -99,14 +100,9 @@ it(
     });
     expect(held.text).toContain("Kiji Pantry stopped this step");
     const proposed = await agent.ask(fixture, author, {
-      question: "Propose to restrict the tray cobot device.",
-      tool: "device_propose",
-      input: {
-        deviceId: cobot.deviceId,
-        action: "restrict",
-        reason: "Guard check",
-        limits: null,
-      },
+      question: "Let a receipt up to 1,234 yen post by itself.",
+      tool: "ledger_receipt_limit_set",
+      input: { receiptPostLimit: 1_234 },
     });
     const card = await onlyDraft(fixture, author, proposed.conversationId);
 
@@ -309,10 +305,11 @@ async function faultyCobot(owner: Member) {
       "Tray cobot",
     );
   const { deviceId } = await read();
-  const confirmed = await send(
-    `${controlBase(organisationId)}/devices/${deviceId}/confirm`,
+  const confirmed = await deviceCommand(
+    controlBase(organisationId),
     session,
-    "POST",
+    deviceId,
+    "confirm",
     { name: "Tray cobot", stationId: "station_bakery" },
   );
   expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);

@@ -22,6 +22,7 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   deviceShop,
   enrollGateway,
   found,
@@ -29,8 +30,11 @@ import {
   readDeviceList,
   requireKitchenDevice,
   send,
-  startGateway,
   type SimulatedGateway,
+  startGateway,
+  setCameraSnapshots,
+  takeSnapshot,
+  askedSnapshotId,
 } from "./device-fleet-support";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
@@ -94,23 +98,18 @@ function upload(
   );
 }
 
-/** The id of the next image that Pantry asks this gateway for. */
+/** The image that Pantry asks this gateway for next, and its camera. */
 async function nextAsked(
   gateway: SimulatedGateway,
   before: number,
 ): Promise<Readonly<{ snapshotId: string; sourceKey: string }>> {
-  await expect
-    .poll(() =>
-      gateway.received.slice(before).some((item) => item.type === "snapshot"),
-    )
-    .toBe(true);
+  const snapshotId = await askedSnapshotId(gateway, before);
   const message = gateway.received
     .slice(before)
     .find((item) => item.type === "snapshot");
-  if (message?.type !== "snapshot") throw new Error("No snapshot message");
   return {
-    snapshotId: message.requestId.split(":")[0] ?? "",
-    sourceKey: message.sourceKey,
+    snapshotId,
+    sourceKey: message?.type === "snapshot" ? message.sourceKey : "",
   };
 }
 
@@ -123,10 +122,11 @@ async function confirmed(
     await readDeviceList(organisationId, session),
     name,
   );
-  const result = await send(
-    `${controlBase(organisationId)}/devices/${device.deviceId}/confirm`,
+  const result = await deviceCommand(
+    controlBase(organisationId),
     session,
-    "POST",
+    device.deviceId,
+    "confirm",
     { name, stationId: "station_bakery" },
   );
   expect(result.status).toBe(200);
@@ -163,16 +163,18 @@ it(
     );
     const cobot = await confirmed(organisationId, owner.session, "Tray cobot");
     expect(camera.readiness).toEqual({ kind: "not_applicable" });
-    const ask = `${base}/devices/${camera.deviceId}/snapshot`;
+    const ask = (person: typeof owner) =>
+      takeSnapshot(base, person.session, camera.deviceId);
     const list = `${base}/devices/${camera.deviceId}/snapshots`;
-    const policy = `${base}/devices/camera-policy`;
+    const policy = (person: typeof owner, enabled: boolean) =>
+      setCameraSnapshots(base, person.session, enabled);
 
     // 1. Snapshots start off. Nothing reaches the gateway, and a fault asks for
     //    nothing.
     expect(
       (await readDeviceList(organisationId, owner.session)).snapshotsEnabled,
     ).toBe(false);
-    const off = await send(ask, owner.session, "POST", {});
+    const off = await ask(owner);
     expect(off.status).toBe(409);
     expect(off.body).toMatchObject({ error: "device_snapshots_off" });
     gateway.send({
@@ -221,25 +223,19 @@ it(
 
     // 2. Only an admin or an owner turns them on.
     for (const member of [viewer, staff])
-      expect(
-        (await send(policy, member.session, "PUT", { enabled: true })).status,
-      ).toBeGreaterThanOrEqual(403);
-    expect(
-      (await send(policy, owner.session, "PUT", { enabled: true })).status,
-    ).toBe(200);
+      expect((await policy(member, true)).status).toBeGreaterThanOrEqual(403);
+    expect((await policy(owner, true)).status).toBe(200);
     expect(
       (await readDeviceList(organisationId, viewer.session)).snapshotsEnabled,
     ).toBe(true);
 
     // 3. A viewer has no access, and an operator needs a grant.
-    expect(
-      (await send(ask, viewer.session, "POST", {})).status,
-    ).toBeGreaterThanOrEqual(403);
+    expect((await ask(viewer)).status).toBeGreaterThanOrEqual(403);
     expect(
       (await send(list, viewer.session, "GET")).status,
     ).toBeGreaterThanOrEqual(403);
-    const noGrant = await send(ask, staff.session, "POST", {});
-    expect(noGrant.status).toBe(403);
+    const noGrant = await ask(staff);
+    expect(noGrant.status).toBe(409);
     expect(noGrant.body).toMatchObject({
       error: "device_camera_access_needed",
     });
@@ -248,8 +244,8 @@ it(
     // 4. The owner asks. The gateway receives one request for this camera, and
     //    the list stays empty until an image arrives.
     let before = gateway.received.length;
-    const asked = await send(ask, owner.session, "POST", {});
-    expect(asked.status).toBe(202);
+    const asked = await ask(owner);
+    expect(asked.status).toBe(200);
     const request = await nextAsked(gateway, before);
     expect(request.sourceKey).toBe("camera-1");
     const empty = parseDeviceSnapshotList(
@@ -339,7 +335,7 @@ it(
     expect(granted.status).toBe(200);
     expect(parseDeviceSnapshotList(granted.body)?.snapshots).toHaveLength(1);
     before = gateway.received.length;
-    expect((await send(ask, staff.session, "POST", {})).status).toBe(202);
+    expect((await ask(staff)).status).toBe(200);
     await nextAsked(gateway, before);
 
     // 7b. An admin ends that access by turning the capability off.
@@ -437,12 +433,10 @@ it(
 
     // 10. Off again refuses a new image and an image that was on its way.
     before = gateway.received.length;
-    expect((await send(ask, owner.session, "POST", {})).status).toBe(202);
+    expect((await ask(owner)).status).toBe(200);
     const late = await nextAsked(gateway, before);
-    expect(
-      (await send(policy, owner.session, "PUT", { enabled: false })).status,
-    ).toBe(200);
-    expect((await send(ask, owner.session, "POST", {})).status).toBe(409);
+    expect((await policy(owner, false)).status).toBe(200);
+    expect((await ask(owner)).status).toBe(409);
     expect((await upload(credential, late.snapshotId, JPEG)).status).toBe(404);
     gateway.close();
   },

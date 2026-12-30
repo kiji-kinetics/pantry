@@ -101,8 +101,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Ask the kitchen to make a product, accept or schedule such a request, and record that the shop ordered from a supplier, as staff do on the Production requests and Purchasing pages. The person who asked confirms each change on a card. It sends no order to a supplier and moves no money. Only for a person who may do this on the page.":
     "スタッフが「製造依頼」と「仕入れ」のページで行うように、商品の製造をキッチンに依頼し、その依頼を受け付けるか予定に入れ、仕入れ先に発注したことを記録します。依頼した人が、変更ごとにカードで確認します。仕入れ先に注文は送らず、お金も動きません。このページでこの操作ができる人だけが使えます。",
   "Read shop devices": "ショップのデバイスを読む",
-  "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work. An agent can also propose a restriction or a resume, which a person confirms.":
-    "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。エージェントは制限または再開を提案することもでき、人がそれを確定します。",
+  "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work.":
+    "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。",
   "Read recipe workflows": "レシピのワークフローを読む",
   "Read a recipe's applied workflow in Kitchen: its steps, arrows, revision, the findings of its last run and the proposals that wait for a person.":
     "Kitchen でレシピに適用したワークフローを読みます。手順、矢印、バージョン、前回の実行でわかったこと、人の判断を待つ提案が対象です。",
@@ -128,8 +128,14 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Store a proposed change to a recipe's workflow for an owner or administrator to approve. It changes nothing that a person or a run uses until they approve it.":
     "レシピのワークフローへの変更の提案を保存し、オーナーまたは管理者の承認を待ちます。承認されるまで、人や実行が使うものは何も変わりません。",
   "Pause work on a shop device": "ショップのデバイスの作業を一時停止する",
-  "Stop new work on one kitchen device and ask its gateway to pause, as staff do on the Devices page. A person resumes it. Only for a person who may do this on the page.":
-    "スタッフが「デバイス」のページで行うように、キッチンのデバイス1台で新しい作業を止め、そのゲートウェイに一時停止を依頼します。再開は人が行います。このページでこの操作ができる人だけが使えます。",
+  "Stop new work on one kitchen device and ask its gateway to pause, as staff do on the Devices page. It is not an emergency stop. Only for a person who may do this on the page.":
+    "スタッフが「デバイス」のページで行うように、キッチンのデバイス1台で新しい作業を止め、そのゲートウェイに一時停止を依頼します。非常停止ではありません。このページでこの操作ができる人だけが使えます。",
+  "Change shop devices": "ショップのデバイスを変更する",
+  "Resume, restrict, rename, move, confirm or remove a gateway or a kitchen device, set the limits of a sensor, and change the alert times and the camera switch, as staff do on the Devices page. A person confirms each change on a card. It sends no motion command. Only for a person who may do this on the page.":
+    "スタッフが「デバイス」のページで行うように、ゲートウェイまたはキッチンのデバイスの再開、制限、名前の変更、移動、確認、削除を行い、センサーのしきい値を設定し、アラート時間とカメラの切り替えを変更します。変更ごとに人がカードで確認します。動作の指令は送りません。このページでこの操作ができる人だけが使えます。",
+  "Ask a camera for a snapshot": "カメラにスナップショットを依頼する",
+  "Ask one shop camera for one still image, as a person does on the Devices page. The person who asked confirms it on a card, and sees the image on the Devices page. The image never reaches a model. Only for a person who may see camera snapshots.":
+    "人が「デバイス」のページで行うように、ショップのカメラ1台に静止画1枚を依頼します。依頼した人がカードで確認し、画像は「デバイス」のページで見ます。画像がモデルに渡ることはありません。カメラのスナップショットを見られる人だけが使えます。",
   "See camera snapshots": "カメラのスナップショットを見る",
   "See when a shop camera took a still image. A person with this access sees the image on the Devices page. An agent reads only the time and the reason, and the image never reaches a model.":
     "ショップのカメラが静止画を撮った時刻を見ます。このアクセスを持つ人は「デバイス」のページで画像を見られます。エージェントが読むのは時刻と理由だけで、画像はモデルに届きません。",

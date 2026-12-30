@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseDeviceHistory } from "@kiji-kinetics/control-api";
 
-import { controlBase, deviceShop, send } from "./device-fleet-support";
+import {
+  controlBase,
+  deviceCommand,
+  deviceShop,
+  send,
+} from "./device-fleet-support";
 import {
   confirmSensors,
   sensorReads,
@@ -122,10 +127,11 @@ describe("Wi-Fi sensors through the shop gateway", () => {
       // on the Devices page. The relay takes it and reports it, so the page
       // shows it in force.
       expect((await device("Bench")).limits).toBeNull();
-      const set = await send(
-        `${base}/devices/${confirmed.Bench}/limits`,
+      const set = await deviceCommand(
+        base,
         owner.session,
-        "POST",
+        confirmed.Bench ?? "",
+        "limits",
         BENCH_LIMITS,
       );
       expect(set.status, JSON.stringify(set.body)).toBe(200);

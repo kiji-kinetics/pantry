@@ -2,7 +2,6 @@ import { runInDurableObject } from "cloudflare:test";
 import { fixtureDatabase } from "./organisation-database";
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { isRecord } from "@kiji-kinetics/std";
 
 import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 import { newControlMutationIdentity } from "@kiji-kinetics/tenancy/data/control-mutation";
@@ -16,14 +15,17 @@ import {
   connectGateway,
   controlBase,
   credentialOf,
+  deviceCommand,
   enrollGateway,
   found,
   gatewaySocketResponse,
   helloAndWait,
   readDeviceList,
   requireKitchenDevice,
-  send,
   startGateway,
+  setCameraSnapshots,
+  takeSnapshot,
+  askedSnapshotId,
 } from "./device-fleet-support";
 import { PUBLIC_ORIGIN } from "./hibernatable-socket-support";
 import { installMemoryFixture } from "./memory-support";
@@ -58,28 +60,15 @@ it(
       await readDeviceList(organisationId, owner.session),
       "Bench camera",
     );
-    await send(
-      `${base}/devices/${camera.deviceId}/confirm`,
-      owner.session,
-      "POST",
-      {
-        name: "Bench camera",
-        stationId: "station_bakery",
-      },
-    );
-    await send(`${base}/devices/camera-policy`, owner.session, "PUT", {
-      enabled: true,
+    await deviceCommand(base, owner.session, camera.deviceId, "confirm", {
+      name: "Bench camera",
+      stationId: "station_bakery",
     });
-    const asked = await send(
-      `${base}/devices/${camera.deviceId}/snapshot`,
-      owner.session,
-      "POST",
-      {},
-    );
-    if (!isRecord(asked.body) || typeof asked.body.snapshotId !== "string")
-      throw new Error("No snapshot request");
+    await setCameraSnapshots(base, owner.session, true);
+    const before = gateway.received.length;
+    await takeSnapshot(base, owner.session, camera.deviceId);
     const stored = await exports.default.fetch(
-      `${PUBLIC_ORIGIN}/v1/device-gateways/snapshots/${asked.body.snapshotId}`,
+      `${PUBLIC_ORIGIN}/v1/device-gateways/snapshots/${await askedSnapshotId(gateway, before)}`,
       {
         method: "POST",
         headers: { authorization: `Bearer ${credential}` },
