@@ -11,13 +11,16 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use serde::Serialize;
-use tokio::net::TcpListener;
+use tokio::{net::TcpListener, sync::Semaphore, task::spawn_blocking};
 use workspace_executor::{
     ENVELOPE_HEADER_BYTES, MAX_ATTACHMENT_BYTES, MAX_REQUEST_BYTES, WorkspaceExecutorErrorCode,
     execute_envelope,
 };
 
 const LISTEN_ADDRESS: &str = "0.0.0.0:8080";
+const ENVELOPE_CONCURRENCY_MAX: usize = 1;
+
+static ENVELOPE_PERMITS: Semaphore = Semaphore::const_new(ENVELOPE_CONCURRENCY_MAX);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -99,17 +102,34 @@ async fn execute_envelope_request(request: Request<Incoming>) -> Response<Full<B
         }
     };
 
-    match execute_envelope(&body, SystemTime::now()) {
+    let Ok(permit) = ENVELOPE_PERMITS.acquire().await else {
+        return internal_failure();
+    };
+    let now = SystemTime::now();
+    let executed = spawn_blocking(move || {
+        let _permit = permit;
+        execute_envelope(&body, now)
+    })
+    .await;
+    let Ok(executed) = executed else {
+        return internal_failure();
+    };
+
+    match executed {
         Ok(result) => match serde_json::to_vec(&result) {
             Ok(body) => json_response(StatusCode::OK, body),
-            Err(_) => error_response(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                WorkspaceExecutorErrorCode::InternalFailure,
-                "workspace executor failed internally",
-            ),
+            Err(_) => internal_failure(),
         },
         Err(error) => error_response(error_status(error.code()), error.code(), error.message()),
     }
+}
+
+fn internal_failure() -> Response<Full<Bytes>> {
+    error_response(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        WorkspaceExecutorErrorCode::InternalFailure,
+        "workspace executor failed internally",
+    )
 }
 
 fn content_length_exceeds(request: &Request<Incoming>, limit: usize) -> bool {
