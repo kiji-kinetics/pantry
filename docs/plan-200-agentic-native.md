@@ -776,13 +776,41 @@ away, and a card from before a release still runs.
   workflow (a person reviews it as a graph on the canvas, and a card of facts does not
   show that).
 
-**What wave 3 has now, and what it left.** One hundred and four changes are operations, 72
-more than before the groups. The changes that the groups did not build need one of these
-first: a person who decides with a higher role than the person who asks (the menu
-publication, the price of a menu item), the logic of a terminal out of its route file,
-a change by field of a checkout profile, a decision on a capability (the shop name, the
-delete of an image), or the binding of a proposal to the records that the Case read
-(tracking, a listing, a price allowance, a provider refund: wave 5 with level 4).
+**A role that decides (31 December 2026): two operations, and one changed.**
+
+An operation had one lowest role, and that role both asked and decided. Three changes
+need two roles: an operator asks, and an owner or an admin decides. The gate has a decide
+role for them now (FND-12, "A decide role").
+
+| Operation                | Level | Who asks | Who decides | What the agent gives      |
+| ------------------------ | ----: | -------- | ----------- | ------------------------- |
+| `cafe_menu.publish`      |     3 | Operator | Admin       | Nothing: the draft of now |
+| `menu_item_price.change` |     3 | Operator | Admin       | The item and its price    |
+| `device.limits_set`      |     3 | Operator | Admin       | The sensor and its limits |
+
+- A barista can ask the agent to publish the menu, to change the price of an item or to
+  set new limits for a fridge. Each request waits on one card for an owner or an admin,
+  and the barista has no button on it. An owner or an admin who presses the same step on
+  its page changes it at once.
+- When the chat of the barista read private content, the barista first allows that
+  content for the step. That answer runs nothing: the card then waits for an owner or an
+  admin for 24 hours.
+- **Three rules changed.** A publication card is for one revision of the draft: an edit
+  of the draft after the request stops the allow, and the person asks again. An admin
+  changes a price in the Bakes price step with one press, where the admin proposed and
+  then approved before. An operator who presses "Publish items" now asks an admin, where
+  the page refused before.
+- The group of the devices made the sensor limits a step that only an admin asks. An
+  operator proposes them again, as before 30 December.
+- No new capability. The agent's menu price uses `commerce.product_price.change`.
+
+**What wave 3 has now, and what it left.** 106 changes of the shop floor are operations,
+74 more than before the groups. The changes that the groups did not build need one of
+these first: the logic of a terminal out of its route file, a change by field of a
+checkout profile, a decision on a capability (the shop name, the delete of an image), a
+proof of the physics job with the native runner, or the binding of a proposal to the
+records that the Case read (tracking, a listing, a price allowance, a provider refund:
+wave 5 with level 4).
 
 ### Wave 4 — The office
 
