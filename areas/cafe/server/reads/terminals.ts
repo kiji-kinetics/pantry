@@ -27,7 +27,7 @@ export const terminalsRead = defineRead({
   description:
     "Read the counters that take cards and what the shop still needs to take cards at a counter. takesCards false says that this counter cannot take a card now: blockedReason, connection (the Square account) and paymentsLinked say why. settingsCurrent false is a warning only. places lists each place that has a counter, with terminal false when no terminal stands there. squareAccounts with no location, or an empty list, means that a person must connect Square first. For the last contact of a terminal on the shop gateway, call device_read with its deviceId. A pairing code is only on the Terminals page.",
   words: {
-    en: "card reader, Square terminal, can we take cards, card machine, payment terminal not working, which counter, iPad register, contactless, connect Square",
+    en: "card reader, Square terminal, can we take cards, customers pay by card at the counter, card machine, payment terminal not working, which counter, iPad register, contactless, connect Square",
     ja: "決済端末、カードリーダー、カードは使えますか、クレジット決済、端末が動かない、レジのカウンター、スクエア、タッチ決済、iPadレジ",
   },
   role: "viewer",
