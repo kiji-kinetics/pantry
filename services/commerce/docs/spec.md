@@ -1139,6 +1139,10 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   before it recorded an answer. The gateway looks for the earlier refund before
   it asks for a new one. One pass of due work
   runs at a time.
+- Square's documentation does not name the answer to a repeated idempotency key
+  while the first request is in progress. So a 409, `IDEMPOTENCY_KEY_REUSED` or
+  `REFUND_ALREADY_PENDING` leaves a Square refund `indeterminate`, and the
+  alarm reads it again. It is no refusal.
 - No payment runs outside Commerce. A `gmo_pg_online` binding, and a
   merchant with no Square location or KOMOJU account, are refused as
   unavailable: no payment session starts, and a counter sale cannot

@@ -668,7 +668,11 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
         reason: refundReason(request),
       },
     );
-    if (response.kind === "unavailable") return this.#unknownRefund(request);
+    if (
+      response.kind === "unavailable" ||
+      (response.kind === "refused" && leavesRefundOpen(response))
+    )
+      return this.#unknownRefund(request);
     if (response.kind === "refused")
       return {
         schemaVersion: "commerce.payment-refund-result.v1",
@@ -805,6 +809,22 @@ export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAcc
       )
       .run(request.merchantId, request.paymentAttemptId);
   }
+}
+
+/**
+ * Whether Square refused a refund that it can have or can still make. Its
+ * documentation (version 2026-12-16) names no status for a second request
+ * while the first one runs, so a 409 decides nothing here, as for a capture.
+ * The next try looks for the refund among those of the payment.
+ */
+function leavesRefundOpen(
+  refusal: Readonly<{ status: number; code: string | null }>,
+): boolean {
+  return (
+    refusal.status === 409 ||
+    refusal.code === "IDEMPOTENCY_KEY_REUSED" ||
+    refusal.code === "REFUND_ALREADY_PENDING"
+  );
 }
 
 /**

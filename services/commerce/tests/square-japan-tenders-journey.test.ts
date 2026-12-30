@@ -68,11 +68,16 @@ it(
 
 /** Connects the Square Japan account, links the Tokyo location and opens the counter. */
 async function openJapanCounter(square: FakeJapanSquare) {
+  let clock = Date.parse(NOW);
   const backend = await startBackend({
+    now: () => new Date(clock).toISOString(),
     square: { fetch: square.fetch, oauth: OAUTH },
   });
   const { admin } = backend;
   const desk = new JapanTerminalDesk(admin);
+  const advance = (ms: number) => {
+    clock += ms;
+  };
   await required(
     admin.connectSquare(merchantId, {
       environment: "development",
@@ -86,12 +91,12 @@ async function openJapanCounter(square: FakeJapanSquare) {
     }),
   );
   await desk.publishCashAndTerminalPolicy();
-  return { backend, admin, desk };
+  return { backend, admin, desk, advance };
 }
 
 async function squareJapanTendersJourney(): Promise<void> {
   const square = new FakeJapanSquare();
-  const { backend, admin, desk } = await openJapanCounter(square);
+  const { backend, admin, desk, advance } = await openJapanCounter(square);
   const evidence: Evidence = { clock: NOW, merchantId };
   try {
     const binding: InPersonPaymentBinding = {
@@ -180,12 +185,24 @@ async function squareJapanTendersJourney(): Promise<void> {
       tenderBrand: "PAYPAY",
       providerRefundable: true,
     });
+    // Square makes the refund and answers 409: the alarm finds it, and asks
+    // for no second one.
+    square.conflictsAtNextRefund = true;
     const qrRefund = await desk.providerRefund(
       qrSale.order,
       qrSale.payment,
       "refund_qr_1",
     );
     expect(qrRefund).toMatchObject({ outcome: "applied" });
+    expect(await desk.afterCancel(qrSale.order.id)).toMatchObject({
+      payment: "captured",
+    });
+    advance(5 * 60_000);
+    await backend.reconcileRefunds();
+    expect(await desk.afterCancel(qrSale.order.id)).toMatchObject({
+      payment: "refunded",
+      refunds: ["SQ_REFUND_2"],
+    });
     expect(square.refundRequests).toHaveLength(2);
 
     // 4. Cancelled terminal prompt allows switching the same basket to cash.
@@ -315,7 +332,11 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     // 1. A card sale. The Register receives what it needs to open the app;
     // Commerce has not touched Square yet.
     await desk.openMenuCheckout("checkout_ipad_card", 1);
-    const cardHandoff = await desk.handOffToPosApp("checkout_ipad_card", "card", ipad);
+    const cardHandoff = await desk.handOffToPosApp(
+      "checkout_ipad_card",
+      "card",
+      ipad,
+    );
     expect(cardHandoff).toMatchObject({
       kind: "client_app_handoff",
       app: "square_point_of_sale",
@@ -345,7 +366,11 @@ async function squarePosAppHandoffJourney(): Promise<void> {
       admin.recordCounterSaleHandoffResult(
         merchantId,
         "checkout_ipad_card",
-        desk.answer("checkout_ipad_card", cardHandoff.handoffReference, cardPaid),
+        desk.answer(
+          "checkout_ipad_card",
+          cardHandoff.handoffReference,
+          cardPaid,
+        ),
       ),
     );
     expect(cardSale.checkout.lifecycle.state).toBe("accepted");
@@ -362,7 +387,11 @@ async function squarePosAppHandoffJourney(): Promise<void> {
       admin.recordCounterSaleHandoffResult(
         merchantId,
         "checkout_ipad_card",
-        desk.answer("checkout_ipad_card", cardHandoff.handoffReference, cardPaid),
+        desk.answer(
+          "checkout_ipad_card",
+          cardHandoff.handoffReference,
+          cardPaid,
+        ),
       ),
     );
     expect(retried.checkout.lifecycle.state).toBe("accepted");
@@ -377,7 +406,11 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     // the app offers e-money as a card tender, and the readback records it
     // as FeliCa that is refunded in cash.
     await desk.openMenuCheckout("checkout_ipad_suica", 1);
-    const suicaHandoff = await desk.handOffToPosApp("checkout_ipad_suica", "card", ipad);
+    const suicaHandoff = await desk.handOffToPosApp(
+      "checkout_ipad_suica",
+      "card",
+      ipad,
+    );
     const suicaSale = await required(
       admin.recordCounterSaleHandoffResult(
         merchantId,
@@ -397,16 +430,28 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     });
     const suica = await desk.placedSale(suicaSale);
     expect(
-      await desk.providerRefund(suica.order, suica.payment, "refund_ipad_suica_provider"),
+      await desk.providerRefund(
+        suica.order,
+        suica.payment,
+        "refund_ipad_suica_provider",
+      ),
     ).toMatchObject(rejectedWith({ field: "payment.providerRefundable" }));
     expect(
-      await desk.manualCashRefund(suica.order, suica.payment, "refund_ipad_suica_cash"),
+      await desk.manualCashRefund(
+        suica.order,
+        suica.payment,
+        "refund_ipad_suica_cash",
+      ),
     ).toMatchObject({ outcome: "applied" });
     expect(square.refundRequests).toEqual([]);
 
     // 3. PayPay: the QR choice offers only the PayPay tender.
     await desk.openMenuCheckout("checkout_ipad_paypay", 1);
-    const paypayHandoff = await desk.handOffToPosApp("checkout_ipad_paypay", "qr_code", ipad);
+    const paypayHandoff = await desk.handOffToPosApp(
+      "checkout_ipad_paypay",
+      "qr_code",
+      ipad,
+    );
     expect(paypayHandoff.tenderTypes).toEqual(["PAYPAY"]);
     const paypaySale = await required(
       admin.recordCounterSaleHandoffResult(
@@ -427,11 +472,19 @@ async function squarePosAppHandoffJourney(): Promise<void> {
 
     // 4. A replayed transaction cannot pay a second sale.
     await desk.openMenuCheckout("checkout_ipad_replay", 1);
-    const replayHandoff = await desk.handOffToPosApp("checkout_ipad_replay", "card", ipad);
+    const replayHandoff = await desk.handOffToPosApp(
+      "checkout_ipad_replay",
+      "card",
+      ipad,
+    );
     const replayed = await admin.recordCounterSaleHandoffResult(
       merchantId,
       "checkout_ipad_replay",
-      desk.answer("checkout_ipad_replay", replayHandoff.handoffReference, cardPaid),
+      desk.answer(
+        "checkout_ipad_replay",
+        replayHandoff.handoffReference,
+        cardPaid,
+      ),
     );
     expect(httpStatus(replayed)).toBe(409);
 
@@ -453,10 +506,18 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     // 6. The barista cancels in the app: the attempt is declined and the
     // basket can go to cash.
     await desk.openMenuCheckout("checkout_ipad_cancel", 1);
-    const cancelHandoff = await desk.handOffToPosApp("checkout_ipad_cancel", "card", ipad);
+    const cancelHandoff = await desk.handOffToPosApp(
+      "checkout_ipad_cancel",
+      "card",
+      ipad,
+    );
     const cancelled = await required(
       admin.recordCounterSaleHandoffResult(merchantId, "checkout_ipad_cancel", {
-        ...desk.answer("checkout_ipad_cancel", cancelHandoff.handoffReference, null),
+        ...desk.answer(
+          "checkout_ipad_cancel",
+          cancelHandoff.handoffReference,
+          null,
+        ),
         status: "error",
         errorCode: "payment_canceled",
       }),
@@ -467,7 +528,11 @@ async function squarePosAppHandoffJourney(): Promise<void> {
     // 7. Offline Mode: the app says ok without a transaction id, so the sale
     // waits for staff to check the Square Dashboard.
     await desk.openMenuCheckout("checkout_ipad_offline", 1);
-    const offlineHandoff = await desk.handOffToPosApp("checkout_ipad_offline", "card", ipad);
+    const offlineHandoff = await desk.handOffToPosApp(
+      "checkout_ipad_offline",
+      "card",
+      ipad,
+    );
     const offline = await required(
       admin.recordCounterSaleHandoffResult(
         merchantId,
@@ -505,7 +570,9 @@ async function squarePosAppHandoffJourney(): Promise<void> {
   }
 }
 
-function httpStatus(result: Awaited<ReturnType<CommerceAdminClient["readCounterSale"]>>): number {
+function httpStatus(
+  result: Awaited<ReturnType<CommerceAdminClient["readCounterSale"]>>,
+): number {
   if (result.ok) return 200;
   return result.error.kind === "http" ? result.error.status : 0;
 }
@@ -537,7 +604,11 @@ class JapanTerminalDesk extends StaffDesk {
           },
           cashEnabled: true,
           quoteTtlSeconds: 900,
-          tax: { kind: "percentage", basisPoints: 1_000, inclusion: "included" },
+          tax: {
+            kind: "percentage",
+            basisPoints: 1_000,
+            inclusion: "included",
+          },
           pickupReadyLeadTimeSeconds: 0,
           afterSalePolicy: {
             cancellationPolicyId: "cancellation_counter",
@@ -805,6 +876,9 @@ class JapanTerminalDesk extends StaffDesk {
 class FakeJapanSquare {
   readonly createdPaymentTypes: string[] = [];
   readonly refundRequests: Record<string, unknown>[] = [];
+  /** Square makes the next refund, and answers it with a 409. */
+  conflictsAtNextRefund = false;
+  readonly #refunds = new Map<string, Record<string, unknown>>();
   readonly orderReads: string[] = [];
   nextCheckoutStatus: "COMPLETED" | "CANCELED" = "COMPLETED";
   #seq = 0;
@@ -947,7 +1021,8 @@ class FakeJapanSquare {
       const pos = [...this.#posPayments.values()].find(
         (p) => p.payment.order_id === orderId,
       );
-      if (pos === undefined) return json({ errors: [{ code: "NOT_FOUND" }] }, 404);
+      if (pos === undefined)
+        return json({ errors: [{ code: "NOT_FOUND" }] }, 404);
       this.orderReads.push(orderId);
       return json({
         order: {
@@ -980,22 +1055,34 @@ class FakeJapanSquare {
           location_id: SQUARE_LOCATION,
           amount_money: record.amount_money,
           reference_id: record.reference_id,
+          refund_ids: [...this.#refunds.values()]
+            .filter((refund) => refund.payment_id === paymentId)
+            .map((refund) => refund.id),
           ...tender,
         },
       });
     }
     if (path === "/v2/refunds" && method === "POST" && isRecord(body)) {
       this.refundRequests.push(body);
-      return json({
-        refund: {
-          id: `SQ_REFUND_${this.refundRequests.length}`,
-          status: "COMPLETED",
-          amount_money: body.amount_money,
-          payment_id: body.payment_id,
-          reason: body.reason,
-        },
-      });
+      const refund = {
+        id: `SQ_REFUND_${this.refundRequests.length}`,
+        status: "COMPLETED",
+        amount_money: body.amount_money,
+        payment_id: body.payment_id,
+        reason: body.reason,
+      };
+      this.#refunds.set(refund.id, refund);
+      if (this.conflictsAtNextRefund) {
+        this.conflictsAtNextRefund = false;
+        return json(
+          { errors: [{ category: "API_ERROR", code: "CONFLICT" }] },
+          409,
+        );
+      }
+      return json({ refund });
     }
+    const refund = this.#refunds.get(path.slice("/v2/refunds/".length));
+    if (refund !== undefined) return json({ refund });
     return json({ errors: [{ code: "NOT_FOUND" }] }, 404);
   };
 }
