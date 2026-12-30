@@ -292,9 +292,11 @@ export class SquarePaymentAccounts {
 type SquarePaymentRow = Readonly<{
   paymentProviderBindingId: string;
   idempotencyKey: string;
-  sourceToken: string | null;
-  paymentId: string | null;
-}>;
+}> &
+  (
+    | Readonly<{ sourceToken: string; paymentId: null }>
+    | Readonly<{ sourceToken: null; paymentId: string }>
+  );
 
 export class SquarePaymentGateway extends ChainedPaymentGateway<SquarePaymentAccounts> {
   /** The buyer's browser tokenizes the card with Square's Web Payments SDK. */
