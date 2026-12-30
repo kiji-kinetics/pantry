@@ -237,6 +237,13 @@ export function versionIsAtLeast(version: string, minimum: string): boolean {
 
 // Time
 
+export function settledValue<Value>(
+  result: PromiseSettledResult<Value>,
+): Value {
+  if (result.status === "rejected") throw result.reason;
+  return result.value;
+}
+
 /** Resolves after `milliseconds`. */
 export function sleep(milliseconds: number): Promise<void> {
   return new Promise((resolve) => {
