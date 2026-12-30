@@ -24,6 +24,10 @@
     "./zip": {
       "types": "./src/zip.ts",
       "default": "./src/zip.ts"
+    },
+    "./simulation": {
+      "types": "./src/simulation/index.ts",
+      "default": "./src/simulation/index.ts"
     }
   },
   "scripts": {
