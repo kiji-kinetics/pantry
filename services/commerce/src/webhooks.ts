@@ -91,6 +91,7 @@ const RETRY_DELAYS = [
 ];
 const GIVE_UP_AFTER_MS = 48 * 60 * 60 * 1_000;
 const FAN_OUT_PAGE = 100;
+const FAN_OUT_PAGES_PER_PASS = 20;
 const POST_BATCH = 50;
 
 type SubscriptionRow = Readonly<{
@@ -391,7 +392,8 @@ export class WebhookAuthority {
 
   /**
    * Queues new matching events for every active subscription, then posts the
-   * deliveries that are due. Returns when the next retry is due.
+   * deliveries that are due. Returns when the next retry is due, or now
+   * when events still wait to be queued.
    */
   async dispatch(
     sender: WebhookSender,
@@ -401,7 +403,9 @@ export class WebhookAuthority {
     const subscriptions = database
       .prepare(`${SUBSCRIPTION_COLUMNS} WHERE state = 'active'`)
       .all<SubscriptionRow>();
-    for (const subscription of subscriptions) this.#fanOut(subscription, now);
+    let eventsWait = false;
+    for (const subscription of subscriptions)
+      if (this.#fanOut(subscription, now)) eventsWait = true;
     const due = database
       .prepare(
         `SELECT d.merchant_id AS merchantId, d.subscription_id AS subscriptionId,
@@ -557,21 +561,24 @@ export class WebhookAuthority {
          WHERE d.status = 'pending' AND s.state = 'active'`,
       )
       .get<Readonly<{ nextAttemptAt: string | null }>>();
-    return { posted, nextAttemptAt: next?.nextAttemptAt ?? null };
+    return {
+      posted,
+      nextAttemptAt: eventsWait ? now : (next?.nextAttemptAt ?? null),
+    };
   }
 
-  #fanOut(subscription: SubscriptionRow, now: string): void {
+  #fanOut(subscription: SubscriptionRow, now: string): boolean {
     const { database } = this.#options;
     const topics = JSON.parse(subscription.topicsJson) as string[];
     let cursor = subscription.cursor;
-    for (;;) {
+    for (let read = 0; read < FAN_OUT_PAGES_PER_PASS; read += 1) {
       const page = readEventPage(
         database,
         subscription.merchantId,
         cursor,
         FAN_OUT_PAGE,
       );
-      if (page.nextCursor === null) break;
+      if (page.nextCursor === null) return false;
       database.transaction(() => {
         for (const event of page.events) {
           if (!topics.some((topic) => webhookTopicMatches(topic, event.kind)))
@@ -604,8 +611,9 @@ export class WebhookAuthority {
           );
       });
       cursor = page.nextCursor;
-      if (page.events.length < FAN_OUT_PAGE) break;
+      if (page.events.length < FAN_OUT_PAGE) return false;
     }
+    return true;
   }
 
   #event(merchantId: string, eventId: string): CommerceEventV1 | undefined {
