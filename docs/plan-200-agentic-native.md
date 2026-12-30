@@ -900,6 +900,42 @@ built in groups, as the end of wave 3 was.
   no such change.
 - One new capability: `inbox.conversation.handle`.
 
+**The periods, the assets, the year and the accounts of Books: twelve operations.**
+
+| Operation                  | Level | Who asks | What the agent gives                |
+| -------------------------- | ----: | -------- | ----------------------------------- |
+| `books_fixed_entry.add`    |     2 | Admin    | The entry, its amount and its day   |
+| `books_fixed_entry.end`    |     2 | Admin    | The entry and its last month        |
+| `month_fixed_entries.post` |     2 | Admin    | The month                           |
+| `books_month.close`        |     3 | Admin    | The month and the count of the safe |
+| `books_asset.add`          |     2 | Admin    | The asset, its price and its rule   |
+| `books_asset.retire`       |     2 | Admin    | The asset and the day               |
+| `year_write_off.post`      |     2 | Admin    | The year                            |
+| `year_tax_entries.post`    |     2 | Admin    | The year                            |
+| `books_year.close`         |     3 | Admin    | The year                            |
+| `statement_account.add`    |     2 | Admin    | The account and its kind            |
+| `card_holder.set`          |     2 | Admin    | The account and the member          |
+| `payout_bank.set`          |     2 | Admin    | The provider and the bank account   |
+
+- An owner says "add the rent as a fixed entry", "post the fixed entries" or "close
+  November", and the agent puts each step on one card with the values that the books
+  calculate. A new asset shows each rule that the law allows with its effect in yen.
+- **The two closes are level 3:** a closed period never opens again. A month closes only
+  after an admin or the owner presses the card. Before, the older tool closed a month at
+  once. A check that fails gets no card: the refusal says each check in words.
+- **The gate of wave 4 passes with a scripted model.** The journey `books-month-agent`
+  goes from the first bill to the closed month with the agent alone and one person who
+  decides: the agent posts the bill, pays it, posts the fixed entries and the payouts,
+  and asks for the close. The trial balance agrees, the month is locked, and a second
+  call closes nothing more.
+- `ledger_read` has a new view, the statement accounts, with the ids that these steps
+  take.
+- No new capability.
+- Kept on the older path: the set-up of Books (the opening balances, one time), the year
+  facts (a person types them on the Returns sheet), each step with a file (payroll, a
+  statement, a fixed entry with its contract), and the release of the archive (only the
+  owner answers it, and the gate has no role above admin).
+
 ### Wave 5 — Administration
 
 Integrations, organisation, access, billing, projects. Most access changes are level 4, so this
