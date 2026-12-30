@@ -227,7 +227,9 @@ packing slip and the orders, which need an operator.
   said that they placed it.
 - `commerce_action_read` gives the state of one governed action by its id. An action
   whose time passed answers `expired`, also before the ledger stores that state. The
-  payload, the digests and the signature stay in the ledger.
+  payload, the digests and the signature stay in the ledger. It reads no step of
+  an operation: for the id of a decision or of an activity line it answers in words that
+  name `activity_read`, which gives the state of that step (FND-12).
 - `packing_slip_read` gives what goes into the box of one order. The slip of a gift has no
   price. The gift message and the noshi name are the words of a buyer, and the answer
   marks them as text from outside.

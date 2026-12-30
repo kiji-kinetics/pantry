@@ -613,7 +613,9 @@ decide call (FND-06).
 
 After the answer, the agent gets one follow-up turn in the chat that asked, as after a
 commerce approval (COM-05). It learns if the change is done, refused, not known, or was
-denied by the person. A step of a schedule starts no turn.
+denied by the person. The turn names the read for the state of the step
+(`activity_read` with the id of the activity line or of the decision) and the read for
+the values of the record. A step of a schedule starts no turn.
 
 - **The next step.** A step that ran gives the agent its `next` words with the result:
   in the answer of the tool, and in the follow-up turn of its card. So the agent does

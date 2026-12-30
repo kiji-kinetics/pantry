@@ -594,11 +594,54 @@ it(
     });
     expect(await unfinished()).toEqual({ sales: [], more: false });
 
+    // The agent wants the state of the step after its card. The read of a
+    // commerce proposal does not have it and names the read that does, and
+    // the activity gives the line of the step from the id of its decision.
+    const decisionId = cashCard?.id ?? "";
+    const reads = installScriptedModel({
+      READASACTION: {
+        tool: "commerce_action_read",
+        args: { actionId: decisionId },
+        ask: [],
+      },
+      READSTEP: {
+        tool: "activity_read",
+        args: {
+          scope: "mine",
+          status: null,
+          id: decisionId,
+          subjectType: null,
+          subjectId: null,
+          personId: null,
+          since: null,
+          until: null,
+          limit: null,
+        },
+        ask: [],
+      },
+    });
+    await scriptedChat(fixture, owner, "READASACTION");
+    const wrongRead = lastScriptedOutput(reads, "READASACTION");
+    expect(wrongRead).toContain("not of a commerce proposal");
+    expect(wrongRead).toContain("Call activity_read with this id");
+    await scriptedChat(fixture, owner, "READSTEP");
+    expect(toolValue(lastScriptedOutput(reads, "READSTEP"))).toMatchObject({
+      lines: [
+        {
+          operation: "counter_sale.cash",
+          status: "done",
+          reference: { kind: "decision", id: decisionId },
+        },
+      ],
+    });
+
     await writeArtifact("counter-sale/agent-unfinished-sale.json", {
       salesOfStaff: { paid: DONE_CHECKOUT, left: LEFT_CHECKOUT },
       listBeforeTheCash: waiting,
       listWhileTheCardWaits: "the same",
       listAfterOnePress: [],
+      stateOfTheStepFromItsDecisionId: "activity_read: done",
+      commerceActionReadWithThatId: "words that name activity_read",
     });
   },
 );
