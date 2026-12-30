@@ -217,7 +217,8 @@ const REFUSALS = {
       en: "The counter has no sale with that id. Nothing changed.",
       ja: "その会計は見つかりません。変更していません。",
     },
-    agent: "Do not guess a checkoutId. Ask the person which sale they mean.",
+    agent:
+      "A code such as Y-536 is a pickup code and not a checkoutId: call counter_sale_read with pickupCode, and use the checkoutId of its answer. Do not guess a checkoutId. Else ask the person which sale they mean.",
   },
   counter_sale_changed: {
     status: 409,
@@ -325,7 +326,8 @@ const REFUSALS = {
       en: "This sale has no card payment that waits. Nothing changed.",
       ja: "この会計には処理中のカード決済がありません。変更していません。",
     },
-    agent: READ_SALE,
+    agent:
+      "Call counter_sale_read: cancelWith names the tool that cancels this sale. A paid sale is an order, and commerce_propose_action cancels it with cancel_order for its orderId. Tell the person what the sale shows.",
   },
 } as const satisfies Readonly<Record<string, OperationRefusal>>;
 
@@ -775,7 +777,7 @@ export const counterSaleCash = defineOperation({
     ja: "店頭の会計を現金で受け取る",
   },
   description:
-    "Record that the customer paid one open counter sale in cash, as staff do on the Register. It places the order, and the cash drawer of the counter opens. Give the checkoutId of the sale and cashReceivedMinor: the cash that the customer gave, in the minor unit of the currency (640 yen is 640). Pantry calculates the change. " +
+    "Record that the customer paid one open counter sale in cash, as staff do on the Register. It places the order, and the cash drawer of the counter opens. Give the checkoutId of the sale (counter_sale_open answered it) and cashReceivedMinor: the cash that the customer gave, in the minor unit of the currency (640 yen is 640). Pantry calculates the change. " +
     "quoteDigest: null. Use it only when the person says that the customer paid in cash, and never to try a payment.",
   input: cashInput,
   outcome: saleOutcome,
@@ -968,7 +970,7 @@ export const counterSaleCancel = defineOperation({
     ja: "店頭の会計のカード決済を取り消す",
   },
   description:
-    "Cancel the card payment that waits on the terminal for one counter sale, as Cancel does on the Register. Give the checkoutId of the sale. The terminal stops, and Pantry then reads what the payment provider says: a payment that the customer finished stays paid. It refunds nothing. A paid sale has another path: the person cancels it on the Register, and an owner or admin approves.",
+    "Cancel the card payment that waits on the terminal for one counter sale, as Cancel does on the Register. Give the checkoutId of the sale. The terminal stops, and Pantry then reads what the payment provider says: a payment that the customer finished stays paid. It refunds nothing. Never use it for a paid sale. A sale that has a pickup code is paid: it is an order, and its cancel is cancel_order of commerce_propose_action for the orderId that counter_sale_read gives, which an owner or admin approves.",
   ...PAYMENT_STEP,
   card: (context: StepContext, { checkoutId }) =>
     paymentCard(context, checkoutId, {
@@ -1010,7 +1012,7 @@ export const counterSaleManualCashRefund = defineOperation({
     ja: "店頭の会計を現金で返金する",
   },
   description:
-    "Record that the shop gives the whole amount of one paid counter sale back in cash from the drawer, and open the drawer. Give the checkoutId of the sale. It refunds the whole sale: it takes no amount. It sends no money to a card. An owner or admin decides it. For a refund to the card, the person cancels the sale on the Register.",
+    "Record that the shop gives the whole amount of one paid counter sale back in cash from the drawer, and open the drawer. Give the checkoutId of the sale: counter_sale_read finds it from the pickup code. It refunds the whole sale: it takes no amount. It sends no money to a card. An owner or admin decides it. For a refund to the card, the person cancels the sale on the Register.",
   input: saleInput,
   outcome: saleOutcome,
   refusals: refusalsOf([
@@ -1099,7 +1101,7 @@ export const counterReceiptPrint = defineOperation({
     ja: "店頭の会計のレシートを印刷",
   },
   description:
-    "Print the receipt of one paid counter sale on the receipt printer of its counter, as Print receipt does on the Register. Give the checkoutId of the sale. copy: original for the first receipt, reprint for another copy, which the paper marks as a reprint. timeZone: null. " +
+    "Print the receipt of one paid counter sale on the receipt printer of its counter, as Print receipt does on the Register. Give the checkoutId of the sale: counter_sale_read finds it from the pickup code that the person says. copy: original for the first receipt, reprint for another copy, which the paper marks as a reprint. timeZone: null. " +
     "Use it only when the person at the counter asks for the paper. state in the answer says what the printer did: done printed; no_printer means that the counter has no printer, and the person prints from the Register.",
   input: Type.Object(
     {

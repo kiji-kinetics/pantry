@@ -1,7 +1,12 @@
 import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
 import type { PaymentsReadRequest } from "./services";
-import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
+import {
+  CommerceEntityPlaneClient,
+  normalizeCommercePickupCode,
+  type CommerceAdminClient,
+} from "@kiji-kinetics/commerce-client";
+import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type {
   CaseAssignment,
   HarnessTurnLease,
@@ -23,9 +28,11 @@ import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/serv
 import {
   readCafeSoldOutMenu,
   type CounterSaleReadRequest,
+  type CounterSaleSameCode,
   type CounterSaleToolRead,
   type SoldOutToolRead,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import type { CounterSaleView } from "@kiji-kinetics/area-cafe-contract/server/counter-sale";
 import { presentPayments, type PaymentsToolRead } from "../../payments-read";
 import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
@@ -357,6 +364,15 @@ export async function readCounterSaleForEmbeddedHarness(
     "counter sale",
   );
   await requireSessionExecution(execution, lease);
+  const found =
+    "pickupCode" in request
+      ? await counterSalesOfCode(
+          work.context.client,
+          work.context.merchantId,
+          request.pickupCode,
+        )
+      : { checkoutId: request.checkoutId, older: [] };
+  await requireSessionExecution(execution, lease);
   const loaded = await cafeServices.use().readCounterSaleView(
     {
       env,
@@ -365,10 +381,15 @@ export async function readCounterSaleForEmbeddedHarness(
       merchantId: work.context.merchantId,
       client: work.context.client,
     },
-    request.checkoutId,
+    found.checkoutId,
   );
   await requireSessionExecution(execution, lease);
   if (!loaded.ok) {
+    if (
+      loaded.failure.kind === "error" &&
+      loaded.failure.code === "counter_sale_not_found"
+    )
+      throw new ToolRequestError(NO_SALE_WITH_ID);
     throw new Error("counter sale unavailable");
   }
   const view = loaded.value;
@@ -386,6 +407,8 @@ export async function readCounterSaleForEmbeddedHarness(
     currency: view.quote?.amount.currency ?? null,
     cashReceivedMinor: view.manualTender?.cashReceivedMinor ?? null,
     changeDueMinor: view.manualTender?.changeDueMinor ?? null,
+    cancelWith: cancelPathOf(view),
+    olderSalesWithThisCode: found.older,
     afterSale:
       view.afterSale === null
         ? null
@@ -405,6 +428,73 @@ export async function readCounterSaleForEmbeddedHarness(
     "counter sale",
   );
   return value;
+}
+
+const NO_SALE_WITH_ID =
+  "The counter has no sale with that checkoutId. A code such as Y-536 is a pickup code and not a checkoutId: call counter_sale_read again with pickupCode. Do not guess a checkoutId. Else ask the person which sale they mean.";
+
+const SALES_OF_ONE_CODE = 5;
+
+function cancelPathOf(
+  view: CounterSaleView,
+): CounterSaleToolRead["cancelWith"] {
+  if (view.state === "collecting" || view.state === "submission_unknown")
+    return "counter_sale_cancel";
+  return view.state === "complete" &&
+    view.afterSale !== null &&
+    view.afterSale.order.state !== "cancelled" &&
+    view.afterSale.refundState === "none"
+    ? "commerce_propose_action"
+    : null;
+}
+
+async function counterSalesOfCode(
+  client: CommerceAdminClient,
+  merchantId: string,
+  asked: string,
+): Promise<
+  Readonly<{ checkoutId: string; older: readonly CounterSaleSameCode[] }>
+> {
+  const code = normalizeCommercePickupCode(asked);
+  if (code === null)
+    throw new ToolRequestError(
+      "pickupCode is the code of an order, one letter and three digits such as F-062. Ask the person for the code on the receipt or on the pickup board.",
+    );
+  const listed = await client.listOrders(merchantId, {
+    code,
+    limit: 2 * SALES_OF_ONE_CODE,
+  });
+  if (!listed.ok) throw new Error("counter sale unavailable");
+  if (listed.value.records.length === 0)
+    throw new ToolRequestError(
+      `No order has the pickup code ${code}. A sale gets its pickup code when it is paid: an open sale that is not paid has none, and counter_sale_open gave its checkoutId. Ask the person to read the code from the receipt or the pickup board again. Do not guess a checkoutId.`,
+    );
+  const sales = listed.value.records
+    .flatMap(({ order }) =>
+      order.origin.kind === "point_of_sale"
+        ? [
+            {
+              checkoutId: order.origin.checkoutId,
+              orderId: order.id,
+              placedAt: order.placedAt ?? null,
+              amountMinor: order.totals.total.amountMinor,
+              currency: order.totals.total.currency,
+            },
+          ]
+        : [],
+    )
+    .sort((one, other) =>
+      (other.placedAt ?? "").localeCompare(one.placedAt ?? ""),
+    );
+  const [newest, ...older] = sales;
+  if (newest === undefined)
+    throw new ToolRequestError(
+      `The pickup code ${code} is an order that was not rung up at the counter Register. Read it with orders_read: counter_sale_read is for a sale at the counter.`,
+    );
+  return {
+    checkoutId: newest.checkoutId,
+    older: older.slice(0, SALES_OF_ONE_CODE - 1),
+  };
 }
 
 export async function readPaymentsForEmbeddedHarness(

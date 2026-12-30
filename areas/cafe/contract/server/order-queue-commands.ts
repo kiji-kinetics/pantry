@@ -409,7 +409,16 @@ function markUntil(
   );
 }
 
-export type CounterSaleReadRequest = Readonly<{ checkoutId: string }>;
+export type CounterSaleReadRequest =
+  Readonly<{ checkoutId: string }> | Readonly<{ pickupCode: string }>;
+
+export type CounterSaleSameCode = Readonly<{
+  checkoutId: string;
+  orderId: string;
+  placedAt: string | null;
+  amountMinor: number;
+  currency: string;
+}>;
 
 export type CounterSaleToolRead = Readonly<{
   checkoutId: string;
@@ -425,6 +434,8 @@ export type CounterSaleToolRead = Readonly<{
   currency: string | null;
   cashReceivedMinor: number | null;
   changeDueMinor: number | null;
+  cancelWith: "counter_sale_cancel" | "commerce_propose_action" | null;
+  olderSalesWithThisCode: readonly CounterSaleSameCode[];
   afterSale: Readonly<{
     orderState: string;
     paymentState: string;

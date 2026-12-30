@@ -299,7 +299,8 @@ approval and the receipt of the person's own action on that page.
   `counter_sale.reconcile`, `counter_sale.manual_cash_refund` and `counter_receipt.print`
   are the steps of a sale at the counter (CAFE-01). Each step of the agent waits on a
   card of a person. `counter_sale_read` and `sale_receipt_read` show the result. No tool
-  charges a card terminal.
+  charges a card terminal. `counter_sale_read` finds a sale by the pickup code that a
+  person says, or by its `checkoutId`, and names the tool that cancels the sale now.
 
 ### The screen observation
 

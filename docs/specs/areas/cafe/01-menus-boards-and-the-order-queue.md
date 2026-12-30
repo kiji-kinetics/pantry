@@ -739,6 +739,20 @@ spoken command run the same commands of the counter.
 - **The answer is the sale.** The outcome holds the sale as the Register reads it, and the
   drawer task of a cash step. The Register reads nothing after a step: a cash sale is two
   requests, where it was three.
+- **A sale by its pickup code.** A person names a sale by the code on the receipt and the
+  pickup board, and a step takes the `checkoutId`. `counter_sale_read` takes either one:
+  with `pickupCode` it finds the order of that code and reads the sale of that order, also
+  for a sale that staff rang up. A sale gets its code when it is paid, so an open sale has
+  none, and its id comes from `counter_sale.open`. A code of no order, and a code of an
+  order of another channel (`orders_read` has it), get words that say so. A shop uses a
+  code again after some weeks: the answer is the newest sale of the code, and
+  `olderSalesWithThisCode` lists up to four others with their time and total, so that the
+  agent asks the person.
+- **The cancel of a paid sale is not a step of the counter.** `counter_sale.cancel` stops
+  a card payment that waits on the terminal. A paid sale is an order: its cancel is the
+  governed action `cancel_order`, which an owner or an admin approves (COM-05). The read
+  says which one applies now (`cancelWith`), and the refusals of `counter_sale.cancel`
+  name the other path.
 - **Not operations**, with the reason:
   - The card payment on a terminal (`POST …/counter-sales/:id/collection`). Its answer for
     the Square Point of Sale app holds the name of the shop as text, and an outcome holds

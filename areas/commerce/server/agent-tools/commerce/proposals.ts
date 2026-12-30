@@ -76,6 +76,7 @@ export const commerceActionProposal = defineCommerceTool({
     "reason as one code: customer_requested, fraud_suspected or inventory_unavailable, " +
     "and refund 'full', restock true, notifyCustomer false and note null: another value is refused. " +
     "cancel_order covers an online order and a sale at the counter Register, until the order is handed over. " +
+    "When the person names a paid counter sale by its pickup code, such as Y-536, counter_sale_read with pickupCode gives its orderId, and orders_read finds an order of another channel by its code. counter_sale_cancel does not cancel a paid sale. " +
     "A cancellation returns all of the money that the customer has not got back: to the card through the payment provider, or as cash that staff hand back for a cash sale and for a FeliCa or transit IC sale. " +
     "A counter sale that is refunded in full already is only closed: it leaves the pickup queue, its held stock comes back, and no second refund is made. " +
     "The approval card names the refund way and the amount. " +

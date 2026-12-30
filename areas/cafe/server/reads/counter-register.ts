@@ -183,7 +183,7 @@ export const saleReceiptRead = defineRead({
   id: "sale_receipt.read",
   title: { en: "Receipt of a counter sale", ja: "店頭販売のレシート" },
   description:
-    "Read the receipt of one sale at the counter: what it says, and if it printed. Give the checkoutId of the sale, as for counter_sale_read. receipt null means that the sale is not complete, so it has no receipt. tasks lists each print of the receipt and each opening of the drawer with its state; printer null means that the browser prints. Amounts are in minor units.",
+    "Read the receipt of one sale at the counter: what it says, and if it printed. Give the checkoutId of the sale: counter_sale_read finds it from the pickup code of the receipt. receipt null means that the sale is not complete, so it has no receipt. tasks lists each print of the receipt and each opening of the drawer with its state; printer null means that the browser prints. Amounts are in minor units.",
   words: {
     en: "did the receipt print, reprint, receipt of the last customer, receipt printer error, invoice number on the receipt, change given, drawer did not open",
     ja: "レシートは印刷されましたか、レシートの再発行、領収書、プリンターのエラー、登録番号、インボイス、お釣り、ドロワーが開かない",

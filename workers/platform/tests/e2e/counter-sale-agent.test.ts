@@ -38,6 +38,8 @@ const PRINTER = "printer-1";
 const RECEIPT_END = "- - - - cut - - - -";
 const DRAWER_OPENED = "[ cash drawer opened ]";
 const CHECKOUT = "checkout_counter_souschef-cash-01";
+const CODE_HOME = "counter-sale-code";
+const STAFF_CHECKOUT = "checkout_counter_staff-cash-02";
 const CASH = 2_000;
 
 const TAKE = "commerce.counter_sale.take";
@@ -334,6 +336,152 @@ it(
       },
       refund: { state: "completed", drawerOpened: 2 },
       followUps: journey.followUps.length,
+    });
+  },
+);
+
+it(
+  "finds a paid sale that staff rang up from the pickup code that a person says, prints its receipt again after one press, leads the cancel of that paid sale to the approval of an owner or admin, and changes nothing for a code of no sale",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const { author: owner, organisationId } = fixture;
+    const staff = await joinMember(organisationId, "counter-staff", "operator");
+    const base = controlBase(organisationId);
+    const { locationId } = await openRegisterCounter(
+      "counter_code",
+      organisationId,
+      owner.userId,
+    );
+    await shopGatewayAdapter("reset", CODE_HOME);
+    await openCounterPrinter(
+      { organisationId, locationId, owner: owner.session },
+      CODE_HOME,
+    );
+
+    const rung = await openSale(staff.session, organisationId, {
+      pantryLocationId: locationId,
+      checkoutId: STAFF_CHECKOUT,
+      tenderMode: "cash",
+      lines: [menuLine(COOKIE_ENTRY, [], 1)],
+    });
+    expect(rung.status, JSON.stringify(rung.body)).toBe(200);
+    const open = saleOf(rung.body);
+    expect(open.pickupCode ?? null).toBeNull();
+    const cashed = await takeCash(staff.session, organisationId, open, CASH);
+    expect(cashed.status, JSON.stringify(cashed.body)).toBe(200);
+    const sale = saleOf(cashed.body);
+    const code = sale.pickupCode ?? "";
+    expect(code).toMatch(/^[A-Z]-\d{3}$/u);
+    const salePath = `${base}/commerce/counter-sales/${STAFF_CHECKOUT}`;
+    const saleNow = async () =>
+      parseCounterSaleEnvelope(
+        (await send(salePath, staff.session, "GET")).body,
+      );
+    const printedHere = async () =>
+      String(
+        (await shopGatewayAdapter("printed", CODE_HOME, { sourceKey: PRINTER }))
+          .text,
+      );
+
+    const spoken = `${code.slice(0, 1).toLowerCase()} ${code.slice(2)}`;
+    const noSale = code === "Q-000" ? "Q-001" : "Q-000";
+    const READ = ["commerce.entity_plane.context"];
+    const journey = installScriptedModel({
+      FINDSALE: {
+        tool: "counter_sale_read",
+        args: { checkoutId: null, pickupCode: spoken },
+        ask: READ,
+        reads: ["order"],
+      },
+      FINDNOTHING: {
+        tool: "counter_sale_read",
+        args: { checkoutId: null, pickupCode: noSale },
+        ask: READ,
+        reads: ["order"],
+      },
+      CODEASID: {
+        tool: "counter_sale_cancel",
+        args: { checkoutId: code },
+        ask: [TAKE],
+      },
+      CANCELPAID: {
+        tool: "counter_sale_cancel",
+        args: { checkoutId: STAFF_CHECKOUT },
+        ask: [TAKE],
+      },
+      PRINTAGAIN: {
+        tool: "counter_receipt_print",
+        args: { checkoutId: STAFF_CHECKOUT, copy: "reprint", timeZone: null },
+        ask: [TAKE],
+      },
+    });
+
+    await scriptedChat(fixture, owner, "FINDSALE");
+    const found = toolValue(lastScriptedOutput(journey, "FINDSALE"));
+    expect(found).toMatchObject({
+      checkoutId: STAFF_CHECKOUT,
+      state: "complete",
+      orderId: sale.orderId,
+      pickupCode: code,
+      cancelWith: "commerce_propose_action",
+      olderSalesWithThisCode: [],
+    });
+
+    await scriptedChat(fixture, owner, "FINDNOTHING");
+    expect(lastScriptedOutput(journey, "FINDNOTHING")).toContain(
+      `No order has the pickup code ${noSale}.`,
+    );
+
+    await scriptedChat(fixture, owner, "CODEASID");
+    const codeAsId = lastScriptedOutput(journey, "CODEASID");
+    expect(codeAsId).toContain("The counter has no sale with that id.");
+    expect(codeAsId).toContain("counter_sale_read with pickupCode");
+
+    await scriptedChat(fixture, owner, "CANCELPAID");
+    const cancelPaid = lastScriptedOutput(journey, "CANCELPAID");
+    expect(cancelPaid).toContain("This sale has no card payment that waits.");
+    expect(cancelPaid).toContain("cancel_order");
+    expect(await waitingOperations(fixture, owner)).toEqual([]);
+    expect(await saleNow()).toMatchObject({
+      state: "complete",
+      afterSale: {
+        order: { state: sale.afterSale?.order.state },
+        payment: { state: "captured" },
+        refundState: "none",
+      },
+    });
+
+    const before = count(await printedHere(), RECEIPT_END);
+    const printChat = await scriptedChat(fixture, owner, "PRINTAGAIN");
+    expect(count(await printedHere(), RECEIPT_END)).toBe(before);
+    const [printCard, ...otherCards] = await waitingOperations(fixture, owner);
+    expect(otherCards).toEqual([]);
+    expect(printCard).toMatchObject({
+      operation: "counter_receipt.print",
+      facts: [{ label: { en: "Order" }, after: code }, {}],
+    });
+    const printedJob = await allowWaitingOperation(fixture, owner, printChat);
+    expect(printedJob.status, JSON.stringify(printedJob.body)).toBe(200);
+    expect(printedJob.body).toMatchObject({
+      outcome: { job: { task: "receipt_print", state: "done" } },
+    });
+    expect(count(await printedHere(), RECEIPT_END)).toBe(before + 1);
+
+    await writeArtifact("counter-sale/agent-sale-by-pickup-code.json", {
+      saleOfStaff: { state: sale.state, hasPickupCode: true },
+      openSaleHadACode: false,
+      readByCode: {
+        asked: "(the code as a person says it: lower case, a space)",
+        checkoutFound: found.checkoutId === STAFF_CHECKOUT,
+        cancelWith: found.cancelWith,
+      },
+      codeOfNoSale: "words, no change",
+      pickupCodeAsCheckoutId:
+        "counter_sale_not_found, with the way to the read",
+      cancelOfThePaidSale:
+        "counter_sale_no_payment_open, no card, sale as before",
+      receiptsAfterOnePress: 1,
     });
   },
 );
