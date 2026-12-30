@@ -15,7 +15,8 @@ const INVARIANTS = {
     "§12: a refund retry finds the earlier provider refund",
   stock_adds_up:
     "§8 rule 1: available stock is on hand less allocated, never below zero",
-  allowed_transition: "Appendix D: a state moves only as its machine allows",
+  reachable_state:
+    "Appendix D: the machine has a path from the last state seen to this state",
   revision_never_goes_back: "§2 rule 2: a revision only counts up",
   repeat_changes_nothing:
     "§2 rule 2: a repeated command answers the first receipt and writes nothing",
@@ -167,7 +168,7 @@ export class CafeInvariants {
         if (before === undefined) continue;
         hold(
           REACHABLE.get(machine)?.get(before.state)?.has(now.state) === true,
-          "allowed_transition",
+          "reachable_state",
           () => `${key} moved from ${before.state} to ${now.state}`,
         );
         hold(

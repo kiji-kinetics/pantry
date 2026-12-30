@@ -1137,8 +1137,10 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   pending or whose answer was lost. It also reads a refund that is still
   `requested` five minutes after its command, because the object stopped
   before it recorded an answer. The gateway looks for the earlier refund before
-  it asks for a new one. One pass of due work
-  runs at a time. If the same refund runs two times at once,
+  it asks for a new one. The object sets the alarm for its next due work after
+  it answers a request. If it stops before that, its next request does the due
+  work and sets the alarm: Pantry reads the event feed every five minutes. One
+  pass of due work runs at a time. If the same refund runs two times at once,
   both commands answer the receipt of the first one.
 - A refund that is still `requested` 24 hours after its command is not sent
   again by the alarm or by due work, because KOMOJU keeps an idempotency key
@@ -1196,12 +1198,9 @@ maxQuantityPerLine }`) and whether `cashEnabled` is active. When
   comes from one payment position (`src/payments/position.ts`), for each
   tender: card, stored value or manual.
 
-Gaps (Planned): GMO PG inside Commerce; Square's payment notifications; the Square OAuth sign-in itself (a partner hands
-Commerce the tokens); a refund attempt that stays `requested` is not read
-again; KOMOJU disputes, a provider for each method, and the record of a
-refund that KOMOJU makes by hand, and the cancel of an old voucher when the
-buyer changes the method, and the payment frame (Plan 98); a KOMOJU account is
-not checked with KOMOJU when it links, so the first payment proves its keys.
+Gaps (Planned): GMO PG inside Commerce; Square's payment notifications; a
+KOMOJU account is not checked with KOMOJU when it links, so the first payment
+proves its keys.
 
 Proof: `komoju-konbini-journey.test.ts`, `komoju-after-sale-journey.test.ts`,
 `komoju-card-journey.test.ts` and `komoju-connect-journey.test.ts` (konbini
