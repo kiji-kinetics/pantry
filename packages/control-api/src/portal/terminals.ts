@@ -1,5 +1,5 @@
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { hasExactKeys } from "@kiji-kinetics/std";
+import { requireExactKeys, requireObject } from "./counter-sale.ts";
 import type {
   TerminalBlockedReason,
   TerminalCounterReadback,
@@ -410,19 +410,4 @@ function parseCredentialHealth(
     default:
       throw new Error("Terminal credential health is invalid.");
   }
-}
-
-function requireObject(raw: unknown, field: string): Record<string, unknown> {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    throw new Error(`${field} must be an object.`);
-  }
-  return raw as Record<string, unknown>;
-}
-
-function requireExactKeys(
-  raw: Record<string, unknown>,
-  keys: readonly string[],
-  field: string,
-): void {
-  if (!hasExactKeys(raw, keys)) throw new Error(`${field} fields are invalid.`);
 }

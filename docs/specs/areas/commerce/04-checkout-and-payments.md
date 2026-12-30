@@ -707,7 +707,10 @@ Neighbours:
 - [Plan 90](../../../plan-90-cafe-pos-checkout.md) stays a plan. It owns the Register,
   counter menu lines, cash, the FeliCa and QR tenders, the Square Point of Sale app, GMO
   `stera`, the receipt printer and the counter routes under `/commerce/counter-sales`.
-  Its hardware phases are not built.
+  Its hardware phases are not built. The open, the cash, the cancel and the check of a
+  card payment, the cash refund and the receipt print of a counter sale are operations
+  (CAFE-01, "The steps of a counter sale"). The card payment on a terminal and the
+  terminals of this page keep their routes.
 
 ## Open work
 

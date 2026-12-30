@@ -28,8 +28,11 @@ import {
   reconcileCounterSale,
   refundCounterSale,
   type CounterSaleMutationTransport,
+  type CounterSaleOperationTransport,
 } from "./counter-sale-api";
 import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { SaleFacts } from "./sale-facts";
 import { CAFE_MESSAGES } from "../cafe-messages";
 import "./styles.css";
@@ -179,7 +182,12 @@ type CounterSaleRouteProps = Readonly<{
   onUpdated?: () => Promise<void>;
   collection:
     | Readonly<{ kind: "read_only" }>
-    | Readonly<{ kind: "enabled"; mutate: CounterSaleMutationTransport }>;
+    | Readonly<{
+        kind: "enabled";
+        mutate: CounterSaleMutationTransport;
+        /** The stand-in of a preview for the steps that are operations. */
+        operate?: CounterSaleOperationTransport;
+      }>;
 }>;
 
 /**
@@ -499,15 +507,13 @@ async function refreshSale(
         ? await reconcileCounterSale(
             props.organisationId,
             props.checkoutId,
-            props.collection.mutate,
+            props.collection.operate ?? requestOperation,
           )
         : await readCounterSale(props.organisationId, props.checkoutId);
     setState({ kind: "ready", sale });
     await props.onUpdated?.();
   } catch (cause) {
-    toast.error(
-      cause instanceof Error ? cause.message : routeMessages().notRefreshed,
-    );
+    toast.error(operationFailure(cause, routeMessages().notRefreshed));
   }
 }
 

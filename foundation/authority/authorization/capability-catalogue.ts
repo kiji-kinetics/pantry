@@ -31,6 +31,8 @@ export const CAPABILITY_KEYS = {
   commerceProductionPlanEdit: "commerce.production_plan.edit",
   commerceOrderQueueAdvance: "commerce.order_queue.advance",
   commerceSoldOutMark: "commerce.sold_out.mark",
+  commerceCounterSaleTake: "commerce.counter_sale.take",
+  commerceCounterSaleRefund: "commerce.counter_sale.refund",
   commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceDiscountManage: "commerce.discount.manage",
   commerceProductPriceChange: "commerce.product_price.change",
@@ -329,6 +331,28 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Move orders through the shop's order queue"),
     description: capabilityText(
       "Start an order, mark it ready and hand it over, as staff do on the order queue page. The person who asked confirms each step on a card. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceCounterSaleTake]: {
+    label: capabilityText("Take sales at the counter"),
+    description: capabilityText(
+      "Ring up a sale at the counter, record its cash, check or cancel its card payment and print its receipt, as staff do on the Register. A person confirms each step on a card: no sale opens, no drawer opens and no paper prints before that. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_approval_required_disabled",
+  },
+  [CAPABILITY_KEYS.commerceCounterSaleRefund]: {
+    label: capabilityText("Refund counter sales in cash"),
+    description: capabilityText(
+      "Record that the shop gives the whole amount of a paid counter sale back in cash from the drawer. An owner or admin confirms each refund on a card. It sends no money to a card. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

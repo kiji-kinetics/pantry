@@ -18,6 +18,8 @@ import { PageHeadingActions } from "@kiji-kinetics/ui/page-heading-actions";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { operationFailure } from "@kiji-kinetics/ui/operation-failure";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import {
   cancelCounterSaleCollection,
   collectCounterSale,
@@ -415,11 +417,15 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     setBusyAction("cash");
     setErrorMessage(null);
     try {
-      const opened = await openRegisterMenuSale(props.organisationId, {
-        pantryLocationId: snapshot.pantryLocationId,
-        tenderMode: "cash",
-        lines: basket,
-      });
+      const opened = await openRegisterMenuSale(
+        props.organisationId,
+        {
+          pantryLocationId: snapshot.pantryLocationId,
+          tenderMode: "cash",
+          lines: basket,
+        },
+        requestOperation,
+      );
       setPinnedSaleId(opened.checkoutId);
       const settled = await recordCounterSaleCash(
         props.organisationId,
@@ -428,6 +434,7 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
           amountMinor: parsedCashMinor,
           currency: snapshot.currency,
         },
+        requestOperation,
       );
       setActiveSale(settled);
       setBasket([]);
@@ -445,11 +452,15 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
     setBusyAction("terminal");
     setErrorMessage(null);
     try {
-      const opened = await openRegisterMenuSale(props.organisationId, {
-        pantryLocationId: snapshot.pantryLocationId,
-        tenderMode: "terminal",
-        lines: basket,
-      });
+      const opened = await openRegisterMenuSale(
+        props.organisationId,
+        {
+          pantryLocationId: snapshot.pantryLocationId,
+          tenderMode: "terminal",
+          lines: basket,
+        },
+        requestOperation,
+      );
       setPinnedSaleId(opened.checkoutId);
       setActiveSale(opened);
       const collected = await collectCounterSale(
@@ -501,7 +512,7 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
       const updated = await reconcileCounterSale(
         props.organisationId,
         activeSale.checkoutId,
-        defaultCounterSaleMutate,
+        requestOperation,
       );
       setActiveSale(updated);
       if (updated.state === "complete") setBasket([]);
@@ -521,6 +532,7 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
       const updated = await cancelCounterSaleCollection(
         props.organisationId,
         activeSale.checkoutId,
+        requestOperation,
       );
       setActiveSale(updated);
       reload();
@@ -555,17 +567,22 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
       // from the staged basket; otherwise settle the open checkout directly.
       let saleToSettle = activeSale;
       if (activeSale.state !== "awaiting_collection" && basket.length > 0) {
-        saleToSettle = await openRegisterMenuSale(props.organisationId, {
-          pantryLocationId: snapshot.pantryLocationId,
-          tenderMode: "cash",
-          lines: basket,
-        });
+        saleToSettle = await openRegisterMenuSale(
+          props.organisationId,
+          {
+            pantryLocationId: snapshot.pantryLocationId,
+            tenderMode: "cash",
+            lines: basket,
+          },
+          requestOperation,
+        );
         setPinnedSaleId(saleToSettle.checkoutId);
       }
       const settled = await recordCounterSaleCash(
         props.organisationId,
         saleToSettle,
         { amountMinor: cashMinor, currency: snapshot.currency },
+        requestOperation,
       );
       setActiveSale(settled);
       setBasket([]);
@@ -1265,10 +1282,12 @@ function setPinnedSaleId(checkoutId: string | null): void {
   window.history.replaceState(null, "", url.toString());
 }
 
+/** The words of the operation that refused the step, or of the error. */
 function errorText(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : REGISTER_MESSAGES[portalLanguage()].actionFailed;
+  return operationFailure(
+    error,
+    REGISTER_MESSAGES[portalLanguage()].actionFailed,
+  );
 }
 
 /** The face of a menu key: its title, photo, price and one note. */

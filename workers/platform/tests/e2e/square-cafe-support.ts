@@ -558,18 +558,7 @@ export async function sellCookieOnTerminal(
     quote: Record<string, unknown>;
   }>
 > {
-  const opened = await counterControl(organisationId, session, "", {
-    pantryLocationId: COUNTER,
-    checkoutId,
-    lines: [
-      {
-        cartLineId: `cart_line_${checkoutId}`,
-        checkoutLineId: `checkout_line_${checkoutId}`,
-        source: { kind: "catalog", variantId: "variant_sesame_cookie" },
-        quantity: { amount: 1, scale: 0, unit: "each" },
-      },
-    ],
-  });
+  const opened = await openCookieSale(organisationId, session, checkoutId);
   expect(opened.status, JSON.stringify(opened.body)).toBe(200);
   const rung = await counterSale(organisationId, session, checkoutId);
   const quote = record(rung.quote);
@@ -623,6 +612,31 @@ export function terminalControl(
     `/v1/control/organisations/${organisationId}/commerce/terminal-operations${suffix}`,
     session,
     body,
+  );
+}
+
+/**
+ * Rings up one sesame cookie at the counter, through the operation
+ * `counter_sale.open` (FND-12). The counter sells catalog items.
+ */
+export function openCookieSale(
+  organisationId: string,
+  session: IssuedControlSession,
+  checkoutId: string,
+) {
+  return post(
+    `/v1/control/organisations/${organisationId}/operations/counter_sale.open`,
+    session,
+    {
+      input: {
+        pantryLocationId: COUNTER,
+        checkoutId,
+        tender: null,
+        lines: [
+          { kind: "catalog", variantId: "variant_sesame_cookie", quantity: 1 },
+        ],
+      },
+    },
   );
 }
 

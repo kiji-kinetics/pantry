@@ -71,6 +71,19 @@ function commerceFail(
   return { ok: false, failure: { kind: "commerce", error } };
 }
 
+/**
+ * The failure of a command. Commerce refused it (nothing changed), or it got
+ * no certain answer: then nobody knows if the sale changed.
+ */
+function commandFail(error: CommerceClientError): CounterRegisterResult<never> {
+  const refusedByCommerce =
+    error.kind === "rejected" ||
+    (error.kind === "http" && error.status >= 400 && error.status < 500);
+  return refusedByCommerce
+    ? commerceFail(error)
+    : { ok: false, failure: { kind: "commerce", error, sent: true } };
+}
+
 /** The DeviceFleetActor of one counter location: its terminal and printer. */
 export function counterLocationFleet(
   deps: CounterRegisterDeps,
@@ -257,7 +270,7 @@ export async function openCounterSale(
     checkoutId: input.checkoutId,
     lines: input.lines,
   });
-  if (!created.ok) return commerceFail(created.error);
+  if (!created.ok) return commandFail(created.error);
   if (created.value.outcome === "rejected") {
     return fail("counter_sale_rejected", 409, { detail: created.value });
   }
@@ -288,7 +301,7 @@ export async function recordCounterSaleCash(
     fulfillmentId: `fulfillment_${input.idempotencyKey}`,
     cashReceived: input.cashReceived,
   });
-  if (!settled.ok) return commerceFail(settled.error);
+  if (!settled.ok) return commandFail(settled.error);
   if (settled.value.outcome === "rejected") {
     return fail("counter_sale_rejected", 409, { detail: settled.value });
   }
@@ -352,7 +365,7 @@ export async function collectCounterSalePayment(
       ? {}
       : { paymentMethod: input.paymentMethod }),
   });
-  if (!collected.ok) return commerceFail(collected.error);
+  if (!collected.ok) return commandFail(collected.error);
   if (collected.value.outcome === "rejected") {
     return fail("counter_sale_rejected", 409, { detail: collected.value });
   }
@@ -421,7 +434,7 @@ export async function reconcileCounterSale(
     deps.merchantId,
     input.checkoutId,
   );
-  if (!reconciled.ok) return commerceFail(reconciled.error);
+  if (!reconciled.ok) return commandFail(reconciled.error);
   return buildCounterSaleView(deps, reconciled.value);
 }
 
@@ -581,7 +594,7 @@ export async function executeCounterSaleAfterSale(
     default:
       return assertNever(input.action);
   }
-  if (!mutated.ok) return commerceFail(mutated.error);
+  if (!mutated.ok) return commandFail(mutated.error);
   if (mutated.value.outcome === "rejected") {
     return fail("counter_sale_after_sale_rejected", 409, {
       detail: mutated.value.error,
@@ -673,7 +686,7 @@ async function reconcileGatewayTerminalSale(
         providerRefundable:
           record.providerRefundable ?? record.paymentMethod !== "felica",
       });
-      if (!captured.ok) return commerceFail(captured.error);
+      if (!captured.ok) return commandFail(captured.error);
     }
     const afterCapture = await deps.client.readCounterSale(
       deps.merchantId,
@@ -701,7 +714,7 @@ async function reconcileGatewayTerminalSale(
         buyer: { kind: "guest" },
         placement: { kind: "pickup" },
       });
-      if (!placed.ok) return commerceFail(placed.error);
+      if (!placed.ok) return commandFail(placed.error);
     }
   } else if (
     (record.state === "declined" || record.state === "cancelled") &&
@@ -756,7 +769,7 @@ async function reconcileCounterSaleRefundView(
     deps.merchantId,
     checkoutId,
   );
-  if (!reconciled.ok) return commerceFail(reconciled.error);
+  if (!reconciled.ok) return commandFail(reconciled.error);
   const view = await buildCounterSaleView(deps, reconciled.value);
   if (!view.ok) return view;
   if (view.value.afterSale?.refundState === "pending") {

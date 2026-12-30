@@ -13,8 +13,13 @@ import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
   OAT_MILK_MOD,
+  counterStep,
   menuLine,
+  newCheckoutId,
+  openSale,
+  saleOf,
   setupRegisterShop,
+  takeCash,
 } from "./counter-register-support";
 import {
   COUNTER_PRINTER,
@@ -82,59 +87,54 @@ async function receiptPrinterJourney(): Promise<void> {
   expect(ownerSettings.status, JSON.stringify(ownerSettings.body)).toBe(200);
 
   // 3. A cash sale with ¥2,000 completes and opens the drawer one time.
-  const checkoutId = `chk_print_${crypto.randomUUID().slice(0, 8)}`;
-  const opened = await send(
-    `${base}/commerce/counter-sales`,
-    staff.session,
-    "POST",
-    {
-      pantryLocationId: locationId,
-      checkoutId,
-      tenderMode: "cash",
-      lines: [
-        menuLine("p_cookie", COOKIE_ENTRY, [], 2),
-        menuLine("p_drink", DRINK_ENTRY, [OAT_MILK_MOD], 1),
-      ],
-    },
-  );
+  const checkoutId = newCheckoutId();
+  const opened = await openSale(staff.session, organisationId, {
+    pantryLocationId: locationId,
+    checkoutId,
+    tenderMode: "cash",
+    lines: [
+      menuLine(COOKIE_ENTRY, [], 2),
+      menuLine(DRINK_ENTRY, [OAT_MILK_MOD], 1),
+    ],
+  });
   expect(opened.status, JSON.stringify(opened.body)).toBe(200);
-  const quote = parseCounterSaleEnvelope(
-    (
-      await send(
-        `${base}/commerce/counter-sales/${checkoutId}`,
-        staff.session,
-        "GET",
-      )
-    ).body,
-  ).quote!;
-  const cashBody = {
-    checkoutRevision: quote.checkoutRevision,
+  const quote = saleOf(opened.body).quote!;
+  const cashInput = {
+    checkoutId,
+    cashReceivedMinor: 2_000,
     quoteDigest: quote.quoteDigest,
-    cashReceived: { amountMinor: 2_000, currency: "JPY" },
   };
-  const cash = await send(
-    `${base}/commerce/counter-sales/${checkoutId}/cash`,
+  const cash = await counterStep(
     staff.session,
-    "POST",
-    cashBody,
+    organisationId,
+    "counter_sale.cash",
+    cashInput,
     `cash_${checkoutId}`,
   );
   expect(cash.status, JSON.stringify(cash.body)).toBe(200);
-  const sale = parseCounterSaleEnvelope(cash.body);
+  const sale = saleOf(cash.body);
   expect(sale.state).toBe("complete");
   expect(drawerOf(cash.body)).toMatchObject({
     task: "cash_drawer_kick",
     state: "done",
   });
-  // The repeated request answers the same sale and opens nothing.
-  const cashAgain = await send(
-    `${base}/commerce/counter-sales/${checkoutId}/cash`,
+  // The same press a second time answers the same sale and opens nothing.
+  const cashAgain = await counterStep(
     staff.session,
-    "POST",
-    cashBody,
+    organisationId,
+    "counter_sale.cash",
+    cashInput,
     `cash_${checkoutId}`,
   );
-  expect(parseCounterSaleEnvelope(cashAgain.body).orderId).toBe(sale.orderId);
+  expect(saleOf(cashAgain.body).orderId).toBe(sale.orderId);
+  // Another press of the same sale, as from a second till, opens nothing too.
+  const cashOtherPress = await takeCash(
+    staff.session,
+    organisationId,
+    { checkoutId, quote },
+    2_000,
+  );
+  expect(saleOf(cashOtherPress.body).orderId).toBe(sale.orderId);
   expect(count(await printed(), DRAWER_OPENED)).toBe(1);
 
   // 4. A viewer may not read the printer or print.
@@ -147,12 +147,12 @@ async function receiptPrinterJourney(): Promise<void> {
   expect(viewerRead.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
-  const viewerPrint = await print(base, checkoutId, viewer.session);
+  const viewerPrint = await print(organisationId, checkoutId, viewer.session);
   expect(viewerPrint.status).toBe(404);
   expect(count(await printed(), RECEIPT_END)).toBe(0);
 
   // 5. The operator prints the receipt: one receipt, with the sale's figures.
-  const first = await print(base, checkoutId, staff.session);
+  const first = await print(organisationId, checkoutId, staff.session);
   expect(first.status, JSON.stringify(first.body)).toBe(200);
   expect(jobOf(first.body)).toMatchObject({ state: "done", replayed: false });
   const receipt = await printed();
@@ -177,7 +177,12 @@ async function receiptPrinterJourney(): Promise<void> {
   //    came back. The task stays open, and the gateway's next hello settles
   //    it from the gateway's journal with no second print.
   relay.dropAfterNextPrint = true;
-  const dropped = await print(base, checkoutId, staff.session, "reprint");
+  const dropped = await print(
+    organisationId,
+    checkoutId,
+    staff.session,
+    "reprint",
+  );
   expect(dropped.status, JSON.stringify(dropped.body)).toBe(200);
   const droppedJob = jobOf(dropped.body);
   expect(droppedJob.state).toBe("sent");
@@ -198,7 +203,12 @@ async function receiptPrinterJourney(): Promise<void> {
   // 7. A printer with no paper prints nothing. The Register says why, the
   //    Devices page shows the fault, and the sale stays complete.
   reconnected.status = "paper_out";
-  const empty = await print(base, checkoutId, staff.session, "reprint");
+  const empty = await print(
+    organisationId,
+    checkoutId,
+    staff.session,
+    "reprint",
+  );
   expect(empty.status, JSON.stringify(empty.body)).toBe(200);
   const emptyJob = jobOf(empty.body);
   expect(emptyJob.state).toBe("paper_out");
@@ -230,7 +240,12 @@ async function receiptPrinterJourney(): Promise<void> {
 
   // 8. The paper is back. A print works again and the Devices page clears.
   reconnected.status = "ready";
-  const refilled = await print(base, checkoutId, staff.session, "reprint");
+  const refilled = await print(
+    organisationId,
+    checkoutId,
+    staff.session,
+    "reprint",
+  );
   expect(jobOf(refilled.body)).toMatchObject({ state: "done" });
   await expect
     .poll(async () =>
@@ -263,18 +278,18 @@ async function printed(): Promise<string> {
   return String(answer.text);
 }
 
+/** Print receipt on the Register: the operation `counter_receipt.print`. */
 function print(
-  base: string,
+  organisationId: string,
   checkoutId: string,
   session: IssuedControlSession,
   copy: "original" | "reprint" = "original",
 ) {
-  return send(
-    `${base}/commerce/counter-sales/${checkoutId}/receipt-print`,
-    session,
-    "POST",
-    { timeZone: "Asia/Tokyo", copy },
-  );
+  return counterStep(session, organisationId, "counter_receipt.print", {
+    checkoutId,
+    copy,
+    timeZone: "Asia/Tokyo",
+  });
 }
 
 async function saleReceipt(
@@ -292,14 +307,24 @@ async function saleReceipt(
   return receipt;
 }
 
+/** The outcome of a counter step: the facts that the Register reads. */
+function outcomeOf(body: unknown): Readonly<Record<string, unknown>> {
+  if (!isRecord(body) || !isRecord(body.outcome))
+    throw new Error(JSON.stringify(body));
+  return body.outcome;
+}
+
 function jobOf(body: unknown): CounterPrinterJob {
-  const parsed = parseCounterReceiptPrintResponse(body);
+  const parsed = parseCounterReceiptPrintResponse({
+    ok: true,
+    ...outcomeOf(body),
+  });
   if (parsed === null) throw new Error(JSON.stringify(body));
   return parsed.job;
 }
 
 function drawerOf(body: unknown): unknown {
-  return isRecord(body) ? body.drawer : null;
+  return outcomeOf(body).drawer;
 }
 
 function count(text: string, part: string): number {

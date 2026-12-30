@@ -5,20 +5,13 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 import {
-  cancelCounterSaleCollection,
   collectCounterSalePayment,
   loadCounterRegisterSnapshot,
-  openCounterSale,
   readCounterSaleView,
-  reconcileCounterSale,
   recordCounterSaleHandoffResult,
   type CounterSaleHandoffResult,
-  type CounterSaleAfterSaleAction,
 } from "../../counter-register";
-import {
-  recordCounterCashAndOpenDrawer,
-  runCounterAfterSaleWithDrawer,
-} from "../../counter-printing";
+import { runCounterAfterSaleWithDrawer } from "../../counter-printing";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { controlError, controlJson, type JsonRecord } from "@kiji-kinetics/control/worker/http";
 import {
@@ -37,14 +30,8 @@ import {
 
 export type CounterSaleControlRoute =
   | Readonly<{ kind: "counterRegister"; organisationIdRaw: string }>
-  | Readonly<{ kind: "counterSales"; organisationIdRaw: string }>
   | Readonly<{
       kind: "counterSale";
-      organisationIdRaw: string;
-      checkoutIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "counterSaleCash";
       organisationIdRaw: string;
       checkoutIdRaw: string;
     }>
@@ -54,26 +41,12 @@ export type CounterSaleControlRoute =
       checkoutIdRaw: string;
     }>
   | Readonly<{
-      kind: "counterSaleCancel";
-      organisationIdRaw: string;
-      checkoutIdRaw: string;
-    }>
-  | Readonly<{
-      kind: "counterSaleReconciliation";
-      organisationIdRaw: string;
-      checkoutIdRaw: string;
-    }>
-  | Readonly<{
       kind: "counterSaleHandoffResult";
       organisationIdRaw: string;
       checkoutIdRaw: string;
     }>
   | Readonly<{
-      kind:
-        | "counterSalePickupReady"
-        | "counterSaleHandover"
-        | "counterSaleRefund"
-        | "counterSaleManualCashRefund";
+      kind: "counterSalePickupReady" | "counterSaleHandover" | "counterSaleRefund";
       organisationIdRaw: string;
       checkoutIdRaw: string;
     }>
@@ -93,7 +66,7 @@ export function matchCounterSaleControlRoute(
   }
   const afterSale = match(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/counter-sales\/([^/]+)\/(ready|handover|refund|manual-cash-refund)$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/counter-sales\/([^/]+)\/(ready|handover|refund)$/u,
   );
   if (afterSale !== null) {
     return {
@@ -104,22 +77,14 @@ export function matchCounterSaleControlRoute(
   }
   const subRoute = match(
     pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/counter-sales\/([^/]+)\/(cash|collection|cancel|reconciliation|handoff-result)$/u,
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/counter-sales\/([^/]+)\/(collection|handoff-result)$/u,
   );
   if (subRoute !== null) {
-    const sub = subRoute[2];
-    const kind =
-      sub === "cash"
-        ? "counterSaleCash"
-        : sub === "collection"
-          ? "counterSaleCollection"
-          : sub === "cancel"
-            ? "counterSaleCancel"
-            : sub === "handoff-result"
-              ? "counterSaleHandoffResult"
-              : "counterSaleReconciliation";
     return {
-      kind,
+      kind:
+        subRoute[2] === "collection"
+          ? "counterSaleCollection"
+          : "counterSaleHandoffResult",
       organisationIdRaw: decode(subRoute[0]),
       checkoutIdRaw: decode(subRoute[1]),
     };
@@ -135,13 +100,7 @@ export function matchCounterSaleControlRoute(
       checkoutIdRaw: decode(sale[1]),
     };
   }
-  const sales = match(
-    pathname,
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/counter-sales$/u,
-  );
-  return sales === null
-    ? null
-    : { kind: "counterSales", organisationIdRaw: decode(sales[0]) };
+  return null;
 }
 
 export function handleCounterSaleControlRoute(
@@ -152,24 +111,15 @@ export function handleCounterSaleControlRoute(
   switch (route.kind) {
     case "counterRegister":
       return handleCounterRegisterRead(request, env, route.organisationIdRaw);
-    case "counterSales":
-      return handleCounterSaleOpen(request, env, route.organisationIdRaw);
     case "counterSale":
       return handleCounterSaleRead(request, env, route);
-    case "counterSaleCash":
-      return handleCounterSaleCash(request, env, route);
     case "counterSaleCollection":
       return handleCounterSaleCollection(request, env, route);
-    case "counterSaleCancel":
-      return handleCounterSaleCancel(request, env, route);
-    case "counterSaleReconciliation":
-      return handleCounterSaleReconciliation(request, env, route);
     case "counterSaleHandoffResult":
       return handleCounterSaleHandoffResult(request, env, route);
     case "counterSalePickupReady":
     case "counterSaleHandover":
     case "counterSaleRefund":
-    case "counterSaleManualCashRefund":
       return handleCounterSaleAfterSale(request, env, route);
     case "counterReceipt":
       return handleCounterReceiptControlRoute(request, env, route.receipt);
@@ -206,56 +156,6 @@ async function handleCounterSaleRead(
     : failureResponse(result.failure);
 }
 
-async function handleCounterSaleOpen(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const started = await beginMutation(
-    request,
-    env,
-    organisationIdRaw,
-    "counter_sale.open",
-    "operator",
-  );
-  if (started instanceof Response) return started;
-  const parsed = parseSaleRequest(started.body);
-  if (parsed === null) return controlError("counter_sale_request_invalid", 422);
-  const opened = await openCounterSale(started.deps, {
-    ...parsed,
-    operatorIdentity: started.identity.userId,
-    idempotencyKey: started.boundary.idempotencyKey,
-  });
-  if (!opened.ok) return failureResponse(opened.failure);
-  return finishMutation(request, started, { ok: true, counterSale: opened.value });
-}
-
-async function handleCounterSaleCash(
-  request: Request,
-  env: Env,
-  route: Variant<CounterSaleControlRoute, "counterSaleCash">,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const started = await beginMutation(
-    request,
-    env,
-    route.organisationIdRaw,
-    "counter_sale.cash",
-    "operator",
-  );
-  if (started instanceof Response) return started;
-  const parsed = parseCashRequest(started.body);
-  if (parsed === null) return controlError("counter_sale_request_invalid", 422);
-  const settled = await recordCounterCashAndOpenDrawer(started.deps, {
-    checkoutId: route.checkoutIdRaw,
-    ...parsed,
-    idempotencyKey: started.boundary.idempotencyKey,
-  });
-  if (!settled.ok) return failureResponse(settled.failure);
-  return finishMutation(request, started, { ok: true, ...settled.value });
-}
-
 async function handleCounterSaleCollection(
   request: Request,
   env: Env,
@@ -279,50 +179,6 @@ async function handleCounterSaleCollection(
   });
   if (!collected.ok) return failureResponse(collected.failure);
   return finishMutation(request, started, { ok: true, collection: collected.value });
-}
-
-async function handleCounterSaleCancel(
-  request: Request,
-  env: Env,
-  route: Variant<CounterSaleControlRoute, "counterSaleCancel">,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const started = await beginMutation(
-    request,
-    env,
-    route.organisationIdRaw,
-    "counter_sale.cancel",
-    "operator",
-  );
-  if (started instanceof Response) return started;
-  const cancelled = await cancelCounterSaleCollection(started.deps, {
-    checkoutId: route.checkoutIdRaw,
-    idempotencyKey: started.boundary.idempotencyKey,
-  });
-  if (!cancelled.ok) return failureResponse(cancelled.failure);
-  return finishMutation(request, started, { ok: true, counterSale: cancelled.value });
-}
-
-async function handleCounterSaleReconciliation(
-  request: Request,
-  env: Env,
-  route: Variant<CounterSaleControlRoute, "counterSaleReconciliation">,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const started = await beginMutation(
-    request,
-    env,
-    route.organisationIdRaw,
-    "counter_sale.reconcile",
-    "operator",
-  );
-  if (started instanceof Response) return started;
-  const reconciled = await reconcileCounterSale(started.deps, {
-    checkoutId: route.checkoutIdRaw,
-    idempotencyKey: started.boundary.idempotencyKey,
-  });
-  if (!reconciled.ok) return failureResponse(reconciled.failure);
-  return finishMutation(request, started, { ok: true, counterSale: reconciled.value });
 }
 
 /**
@@ -359,21 +215,17 @@ async function handleCounterSaleAfterSale(
   env: Env,
   route: Variant<
     CounterSaleControlRoute,
-    | "counterSalePickupReady"
-    | "counterSaleHandover"
-    | "counterSaleRefund"
-    | "counterSaleManualCashRefund"
+    "counterSalePickupReady" | "counterSaleHandover" | "counterSaleRefund"
   >,
 ): Promise<Response> {
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
   const action = afterSaleAction(route.kind);
-  const minRole = route.kind === "counterSaleManualCashRefund" ? "admin" : "operator";
   const started = await beginMutation(
     request,
     env,
     route.organisationIdRaw,
     `counter_sale.${action}`,
-    minRole,
+    "operator",
   );
   if (started instanceof Response) return started;
   const reason =
@@ -390,56 +242,12 @@ async function handleCounterSaleAfterSale(
   return finishMutation(request, started, { ok: true, ...mutated.value });
 }
 
-type OpenSaleLines = Parameters<typeof openCounterSale>[1]["lines"];
-
-function parseSaleRequest(body: JsonRecord): Readonly<{
-  pantryLocationId: string;
-  checkoutId: string;
-  lines: OpenSaleLines;
-  tenderMode?: "terminal" | "cash";
-}> | null {
-  const { pantryLocationId, checkoutId, lines, tenderMode } = body;
-  if (typeof pantryLocationId !== "string" || pantryLocationId.length === 0) return null;
-  if (typeof checkoutId !== "string" || checkoutId.length === 0) return null;
-  if (!Array.isArray(lines) || lines.length === 0) return null;
-  if (
-    tenderMode !== undefined &&
-    tenderMode !== "terminal" &&
-    tenderMode !== "cash"
-  ) {
-    return null;
-  }
-  return {
-    pantryLocationId,
-    checkoutId,
-    lines: lines as OpenSaleLines,
-    ...(tenderMode === undefined ? {} : { tenderMode }),
-  };
-}
-
 function parseMoney(raw: unknown): Readonly<{ amountMinor: number; currency: string }> | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const money = raw as Record<string, unknown>;
   if (!Number.isSafeInteger(money.amountMinor) || Number(money.amountMinor) <= 0) return null;
   if (typeof money.currency !== "string" || !/^[A-Za-z]{3}$/u.test(money.currency)) return null;
   return { amountMinor: Number(money.amountMinor), currency: money.currency };
-}
-
-function parseCashRequest(body: JsonRecord): Readonly<{
-  checkoutRevision: number;
-  quoteDigest: string;
-  cashReceived: Readonly<{ amountMinor: number; currency: string }>;
-}> | null {
-  const { checkoutRevision, quoteDigest, cashReceived } = body;
-  if (!Number.isSafeInteger(checkoutRevision) || Number(checkoutRevision) <= 0) return null;
-  if (typeof quoteDigest !== "string" || !/^quote_[a-f0-9]{64}$/u.test(quoteDigest)) return null;
-  const parsedCash = parseMoney(cashReceived);
-  if (parsedCash === null) return null;
-  return {
-    checkoutRevision: Number(checkoutRevision),
-    quoteDigest,
-    cashReceived: parsedCash,
-  };
 }
 
 function parseCollectionRequest(body: JsonRecord): Readonly<{
@@ -493,11 +301,7 @@ function parseHandoffResultRequest(
 
 function afterSaleKind(
   value: string,
-):
-  | "counterSalePickupReady"
-  | "counterSaleHandover"
-  | "counterSaleRefund"
-  | "counterSaleManualCashRefund" {
+): "counterSalePickupReady" | "counterSaleHandover" | "counterSaleRefund" {
   switch (value) {
     case "ready":
       return "counterSalePickupReady";
@@ -505,20 +309,14 @@ function afterSaleKind(
       return "counterSaleHandover";
     case "refund":
       return "counterSaleRefund";
-    case "manual-cash-refund":
-      return "counterSaleManualCashRefund";
     default:
       throw new Error("Invalid counter-sale after-sale route");
   }
 }
 
 function afterSaleAction(
-  kind:
-    | "counterSalePickupReady"
-    | "counterSaleHandover"
-    | "counterSaleRefund"
-    | "counterSaleManualCashRefund",
-): CounterSaleAfterSaleAction {
+  kind: "counterSalePickupReady" | "counterSaleHandover" | "counterSaleRefund",
+): "ready" | "handover" | "refund" {
   switch (kind) {
     case "counterSalePickupReady":
       return "ready";
@@ -526,7 +324,5 @@ function afterSaleAction(
       return "handover";
     case "counterSaleRefund":
       return "refund";
-    case "counterSaleManualCashRefund":
-      return "manual_cash_refund";
   }
 }

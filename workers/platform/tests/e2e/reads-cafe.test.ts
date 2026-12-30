@@ -23,6 +23,7 @@ import { openCounterPrinter } from "./counter-printer-support";
 import {
   connectSquareSandbox,
   COOKIE_ENTRY,
+  counterStep,
   DRINK_ENTRY,
   extractRegister,
   openRegisterCounter,
@@ -169,10 +170,12 @@ it(
     //    the figures of the receipt on the page.
     relay.status = "paper_out";
     const receiptPath = `${base}/commerce/counter-sales/${sale.checkoutId}/receipt`;
-    const printed = await send(`${receiptPath}-print`, staff.session, "POST", {
-      timeZone: "Asia/Tokyo",
-      copy: "original",
-    });
+    const printed = await counterStep(
+      staff.session,
+      organisationId,
+      "counter_receipt.print",
+      { checkoutId: sale.checkoutId, copy: "original", timeZone: "Asia/Tokyo" },
+    );
     expect(printed.status, JSON.stringify(printed.body)).toBe(200);
     const receipt = await agent.ask(fixture, admin, {
       question: "さっきの会計のレシートは印刷されましたか？",

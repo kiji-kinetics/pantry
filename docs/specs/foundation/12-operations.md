@@ -206,6 +206,12 @@ stock, purchases to order, device faults and failed connections.
 | `device_alert_settings.set`         | `device.change`                     | Admin       |     2 | Final                               | `value` | Devices: Alert times (DEV-01)       |
 | `device_camera_policy.set`          | `device.change`                     | Admin       |     3 | Final                               | `value` | Devices: the camera (DEV-01)        |
 | `device_snapshot.take`              | `device.camera.capture`             | Operator    |     2 | Final                               | `key`   | Devices: the camera (DEV-01)        |
+| `counter_sale.open`                 | `commerce.counter_sale.take`        | Operator    |     2 | Final                               | `value` | Register: Charge, Cash (CAFE-01)    |
+| `counter_sale.cash`                 | `commerce.counter_sale.take`        | Operator    |     2 | Final                               | `value` | Register: Cash (CAFE-01)            |
+| `counter_sale.cancel`               | `commerce.counter_sale.take`        | Operator    |     2 | Final                               | `key`   | Register: Cancel (CAFE-01)          |
+| `counter_sale.reconcile`            | `commerce.counter_sale.take`        | Operator    |     2 | Final                               | `key`   | Register: Check terminal (CAFE-01)  |
+| `counter_sale.manual_cash_refund`   | `commerce.counter_sale.refund`      | Admin       |     3 | Final                               | `value` | A request of the control API        |
+| `counter_receipt.print`             | `commerce.counter_sale.take`        | Operator    |     2 | Final                               | `key`   | Register: Print receipt (CAFE-01)   |
 | `outside_apps.allow`                | None: `humanOnly`                   | Admin       |     3 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 | `outside_app.disconnect`            | None: `humanOnly`                   | Viewer      |     2 | Final                               | `value` | Settings › Connected apps (MCP-01)  |
 
@@ -223,6 +229,19 @@ because buyers choose their times from them. The people of the roster are level 
 because an archive removes the later shifts of the person. A new person of the agent
 has an id that the server makes from the key of the call, so this operation repeats by
 its key.
+
+A step of a sale at the counter takes money, opens the cash drawer or prints paper for
+the customer, and no step takes it back: each one is level 2, and the cash refund is
+level 3. A press on the Register is the decision of the person at the counter. The
+agent gets a card for each step, so no sale opens, no drawer opens and no receipt prints
+before a person answers. Commerce gets the key of a command from the sale and not from
+the caller (`counterRequestKey`): the sale and its total for the cash, the sale for the
+open and for the refund. So a second run of one step, from any till or from the agent,
+answers with the sale as the first run left it. The outcome holds the sale as the
+Register reads it: ids, states, amounts and times, so the page reads nothing after a
+step. The card payment on a terminal, the answer of the Square Point of Sale app, the
+cancel of a paid sale and the terminals of Counters & payments keep their routes
+(CAFE-01 says why).
 
 A change of a shared draft is level 1 (FND-10). The room keeps a record of each change
 that an operation made, and the `edit_undo` operation of the draft takes one change back

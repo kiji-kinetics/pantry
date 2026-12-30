@@ -255,6 +255,14 @@ completed sale.
 D9. **Agents stage counter baskets; humans execute money movement.** Following
 Plans 81, 82, 87, and 89:
 
+> **Changed on 30 December 2026 (Plan 200, wave 3).** Six steps of a counter sale are
+> operations (FND-12): the open, the cash, the cancel and the check of a card payment,
+> the cash refund and the receipt print. The agent can ask for each one, and a person
+> decides each one on a card: no sale opens, no drawer opens and no receipt prints
+> before that. The agent still has no step that charges a card terminal. CAFE-01 ("The
+> steps of a counter sale") describes what is built. The text below is the decision of
+> its time.
+
 - The Portal chat and voice agent gets `counter_sale_read`
   (`commerce.order.read`) and Register screen surface commands
   (`register.add_item`, `register.update_line`, `register.remove_line`,

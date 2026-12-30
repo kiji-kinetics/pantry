@@ -302,6 +302,11 @@ approval and the receipt of the person's own action on that page.
 - The operation `shop_day.close` (capability `cafe.shop_day.close`) closes the day with
   the person's cash count. The person who asked answers its card; an operator may ask.
   The step closes the day as the sheet does (KIT-05).
+- The operations `counter_sale.open`, `counter_sale.cash`, `counter_sale.cancel`,
+  `counter_sale.reconcile`, `counter_sale.manual_cash_refund` and `counter_receipt.print`
+  are the steps of a sale at the counter (CAFE-01). Each step of the agent waits on a
+  card of a person. `counter_sale_read` and `sale_receipt_read` show the result. No tool
+  charges a card terminal.
 
 ### The screen observation
 

@@ -8,12 +8,12 @@ import type {
 } from "@kiji-kinetics/control-api";
 import {
   type CounterSale,
+  counterRequestKey,
+  parseCounterSaleOutcome,
   parseEnvelope,
-  requireExactKeys,
   requireObject,
 } from "@kiji-kinetics/control-api/portal/counter-sale";
 import type { SquarePosHandoffAnswer } from "@kiji-kinetics/area-cafe-contract/ui/features/register/square-pos-handoff";
-import { sha256Hex } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
@@ -27,7 +27,6 @@ const COUNTER_SALE_MESSAGES = defineMessages({
     noQuoteToCollect: "This sale has no quote to collect.",
     notPresented: "The payment terminal could not present this payment.",
     registerUnread: "The counter register could not be read.",
-    notOpened: "The counter sale could not be opened.",
     noQuoteForCash: "This sale has no quote to settle in cash.",
     guidance: {
       refunded: "The full payment was refunded.",
@@ -54,7 +53,6 @@ const COUNTER_SALE_MESSAGES = defineMessages({
     noQuoteToCollect: "この会計には受け取る見積もりがありません。",
     notPresented: "決済端末にこの支払いを表示できませんでした。",
     registerUnread: "レジを読み込めませんでした。",
-    notOpened: "店頭の会計を開始できませんでした。",
     noQuoteForCash: "この会計には現金で精算する見積もりがありません。",
     guidance: {
       refunded: "全額を返金しました。",
@@ -90,6 +88,18 @@ export type CounterSaleMutationTransport = (
 ) => Promise<unknown>;
 
 export type CounterSaleReadTransport = (path: string) => Promise<unknown>;
+
+/**
+ * How a step of a sale that is an operation (FND-12) reaches the Platform:
+ * `requestOperation` on a page, or the stand-in of a preview or a journey.
+ * This module names no transport itself, so a journey can call its functions.
+ */
+export type CounterSaleOperationTransport = (
+  organisationId: string,
+  operation: string,
+  input: unknown,
+  idempotencyKey: string,
+) => Promise<Readonly<Record<string, unknown>>>;
 
 export async function readCounterSale(
   organisationId: string,
@@ -198,7 +208,8 @@ export async function readCounterRegister(
   return envelope.register as CounterRegisterSnapshot;
 }
 
-export async function openRegisterMenuSale(
+/** Rings up the basket of the Register: one sale with its total. */
+export function openRegisterMenuSale(
   organisationId: string,
   request: Readonly<{
     pantryLocationId: string;
@@ -210,100 +221,79 @@ export async function openRegisterMenuSale(
       quantity: number;
     }>[];
   }>,
-  mutate: CounterSaleMutationTransport = defaultCounterSaleMutate,
-  read: CounterSaleReadTransport = controlRead,
+  operate: CounterSaleOperationTransport,
 ): Promise<CounterSale> {
-  const checkoutId = `checkout_counter_${crypto.randomUUID()}`;
-  const lines = request.lines.map((line) => {
-    const lineId = `line_${crypto.randomUUID()}`;
-    return {
-      cartLineId: `cart_${lineId}`,
-      checkoutLineId: lineId,
-      source: {
-        kind: "menu" as const,
+  return openSale(
+    organisationId,
+    {
+      pantryLocationId: request.pantryLocationId,
+      tender: request.tenderMode,
+      lines: request.lines.map((line) => ({
+        kind: "menu",
         menuId: line.menuId,
         menuEntryId: line.menuEntryId,
         modifierOptionIds: [...line.modifierOptionIds],
-      },
-      quantity: { amount: line.quantity, scale: 0, unit: "each" as const },
-    };
-  });
-  return postCounterSale(
-    organisationId,
-    checkoutId,
-    {
-      pantryLocationId: request.pantryLocationId,
-      checkoutId,
-      tenderMode: request.tenderMode,
-      lines,
+        quantity: line.quantity,
+      })),
     },
-    mutate,
-    read,
+    operate,
   );
 }
 
+/**
+ * Takes the cash of a sale, through the operation `counter_sale.cash`. The
+ * digest binds the cash to the total that the person saw.
+ */
 export async function recordCounterSaleCash(
   organisationId: string,
   sale: CounterSale,
   cashReceived: Readonly<{ amountMinor: number; currency: string }>,
-  mutate: CounterSaleMutationTransport = defaultCounterSaleMutate,
+  operate: CounterSaleOperationTransport,
 ): Promise<CounterSale> {
   if (sale.quote === null) {
     throw new Error(counterSaleMessages().noQuoteForCash);
   }
-  const raw = await mutate(
-    `${counterSalesPath(organisationId)}/${encodeURIComponent(sale.checkoutId)}/cash`,
-    "POST",
-    {
-      checkoutRevision: sale.quote.checkoutRevision,
-      quoteDigest: sale.quote.quoteDigest,
-      cashReceived,
-    },
-    await counterRequestKey("cash", sale.checkoutId, sale.quote.quoteDigest),
+  return parseCounterSaleOutcome(
+    await operate(
+      organisationId,
+      "counter_sale.cash",
+      {
+        checkoutId: sale.checkoutId,
+        cashReceivedMinor: cashReceived.amountMinor,
+        quoteDigest: sale.quote.quoteDigest,
+      },
+      await counterRequestKey("cash", sale.checkoutId, sale.quote.quoteDigest),
+    ),
   );
-  return parseEnvelope(raw);
 }
 
-export async function cancelCounterSaleCollection(
+/** Stops the card payment that waits on the terminal. */
+export function cancelCounterSaleCollection(
   organisationId: string,
   checkoutId: string,
-  mutate: CounterSaleMutationTransport = defaultCounterSaleMutate,
+  operate: CounterSaleOperationTransport,
 ): Promise<CounterSale> {
-  const raw = await mutate(
-    `${counterSalesPath(organisationId)}/${encodeURIComponent(checkoutId)}/cancel`,
-    "POST",
-    {},
-    await counterRequestKey("cancel", checkoutId, crypto.randomUUID()),
-  );
-  return parseEnvelope(raw);
-}
-
-export async function manualCashRefundCounterSale(
-  organisationId: string,
-  checkoutId: string,
-  mutate: CounterSaleMutationTransport = defaultCounterSaleMutate,
-  reason?: string,
-): Promise<CounterSale> {
-  const raw = await mutate(
-    `${counterSalesPath(organisationId)}/${encodeURIComponent(checkoutId)}/manual-cash-refund`,
-    "POST",
-    reason === undefined ? {} : { reason },
-    await counterRequestKey("manual-cash-refund", checkoutId),
-  );
-  return parseEnvelope(raw);
+  return saleStep(organisationId, "cancel", checkoutId, operate);
 }
 
 /**
- * The idempotency key of one counter request. The control API takes a key of
- * at most 128 characters, and a checkout id with a quote digest is longer, so
- * the key holds a digest of the parts that make the request unique. The same
- * parts give the same key, so a retry of one press replays it.
+ * One step on the card payment of a sale, through its operation. Each press
+ * is a step of its own.
  */
-export async function counterRequestKey(
-  action: string,
-  ...parts: readonly string[]
-): Promise<string> {
-  return `counter-${action}:${await sha256Hex(parts.join("\n"))}`;
+async function saleStep(
+  organisationId: string,
+  step: "cancel" | "reconcile",
+  checkoutId: string,
+  operate: CounterSaleOperationTransport,
+): Promise<CounterSale> {
+  return parseCounterSaleOutcome(
+    await operate(
+      organisationId,
+      `counter_sale.${step}`,
+      { checkoutId },
+      await counterRequestKey(step, checkoutId, crypto.randomUUID()),
+    ),
+  );
 }
 
 export function defaultCounterSaleMutate(
@@ -318,18 +308,13 @@ export function defaultCounterSaleMutate(
   });
 }
 
-export async function reconcileCounterSale(
+/** Asks the payment provider what became of the card payment of a sale. */
+export function reconcileCounterSale(
   organisationId: string,
   checkoutId: string,
-  mutate: CounterSaleMutationTransport,
+  operate: CounterSaleOperationTransport,
 ): Promise<CounterSale> {
-  const raw = await mutate(
-    `${counterSalesPath(organisationId)}/${encodeURIComponent(checkoutId)}/reconciliation`,
-    "POST",
-    {},
-    await counterRequestKey("reconcile", checkoutId, crypto.randomUUID()),
-  );
-  return parseEnvelope(raw);
+  return saleStep(organisationId, "reconcile", checkoutId, operate);
 }
 
 export function markCounterSalePickupReady(
@@ -413,77 +398,28 @@ async function mutateCounterSaleAfterSale(
   return parseEnvelope(raw);
 }
 
-export async function openCounterSale(
+/**
+ * Opens one sale through the operation `counter_sale.open`. The id of the
+ * sale comes from this press, and the answer holds the sale with its total.
+ */
+async function openSale(
   organisationId: string,
-  request: Readonly<{
+  sale: Readonly<{
     pantryLocationId: string;
-    lines: readonly Readonly<{ variantId: string; quantity: number }>[];
+    tender: "terminal" | "cash" | null;
+    lines: readonly unknown[];
   }>,
-  mutate: CounterSaleMutationTransport,
-  read: CounterSaleReadTransport = controlRead,
+  operate: CounterSaleOperationTransport,
 ): Promise<CounterSale> {
   const checkoutId = `checkout_counter_${crypto.randomUUID()}`;
-  const lines = buildCounterSaleLines(request.lines);
-  return postCounterSale(
-    organisationId,
-    checkoutId,
-    { pantryLocationId: request.pantryLocationId, checkoutId, lines },
-    mutate,
-    read,
+  return parseCounterSaleOutcome(
+    await operate(
+      organisationId,
+      "counter_sale.open",
+      { ...sale, checkoutId },
+      await counterRequestKey("open", checkoutId),
+    ),
   );
-}
-
-/** Opens one counter sale and reads it back. */
-async function postCounterSale(
-  organisationId: string,
-  checkoutId: string,
-  body: Readonly<Record<string, unknown>>,
-  mutate: CounterSaleMutationTransport,
-  read: CounterSaleReadTransport,
-): Promise<CounterSale> {
-  const raw = await mutate(
-    counterSalesPath(organisationId),
-    "POST",
-    body,
-    await counterRequestKey("open", checkoutId),
-  );
-  const envelope = requireObject(raw, "counter sale open response");
-  requireExactKeys(
-    envelope,
-    ["ok", "counterSale"],
-    "counter sale open response",
-  );
-  const result = requireObject(
-    envelope.counterSale,
-    "counter sale open result",
-  );
-  if (envelope.ok !== true || result.outcome !== "applied") {
-    throw new Error(counterSaleMessages().notOpened);
-  }
-  return readCounterSale(organisationId, checkoutId, read);
-}
-
-type CounterSaleOpenLine = Readonly<{
-  cartLineId: string;
-  checkoutLineId: string;
-  source: Readonly<{ kind: "catalog"; variantId: string }>;
-  quantity: Readonly<{ amount: number; scale: 0; unit: "each" }>;
-}>;
-
-function buildCounterSaleLines(
-  selections: readonly Readonly<{ variantId: string; quantity: number }>[],
-): readonly CounterSaleOpenLine[] {
-  const lines: CounterSaleOpenLine[] = [];
-  for (const selection of selections) {
-    const lineId = `line_${crypto.randomUUID()}`;
-    lines.push({
-      cartLineId: `cart_${lineId}`,
-      checkoutLineId: lineId,
-      source: { kind: "catalog", variantId: selection.variantId },
-      quantity: { amount: selection.quantity, scale: 0, unit: "each" },
-    });
-  }
-  return lines;
 }
 
 /** What the till may offer for a sale in this state. */

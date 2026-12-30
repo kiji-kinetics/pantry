@@ -681,6 +681,56 @@ hours), `no_shop` (no merchant), or `failed`. A failed send keeps the saved hour
 page then says so and keeps **Save** on, and a save again sends them. A read sends
 nothing, and no timer sends.
 
+### The steps of a counter sale
+
+The Register is Plan 90. Six of its steps are operations (FND-12,
+`areas/cafe/server/operations/counter-sale.ts`): the Register, the agent, a script and a
+spoken command run the same commands of the counter.
+
+| Operation                         | Who asks | What the caller gives                                              |
+| --------------------------------- | -------- | ------------------------------------------------------------------ |
+| `counter_sale.open`               | Operator | The counter, a new id of the sale, cash or terminal, and the lines |
+| `counter_sale.cash`               | Operator | The sale and the cash that the customer gave                       |
+| `counter_sale.cancel`             | Operator | The sale: the card payment on the terminal stops                   |
+| `counter_sale.reconcile`          | Operator | The sale: Pantry asks the provider about its payment               |
+| `counter_sale.manual_cash_refund` | Admin    | The sale: the whole amount goes back in cash                       |
+| `counter_receipt.print`           | Operator | The sale, and first copy or reprint                                |
+
+- **A press on the Register is the decision.** A sale at the counter has no card and no
+  second confirmation for the person who stands there.
+- **The agent asks, and a person decides.** Each step of the agent waits on one card: the
+  items and the way to pay; the total, the cash and the change; the order and the refund.
+  Until the answer, no sale opens, the drawer stays shut and no paper prints. A cash refund
+  waits for an owner or an admin. This replaces decision D9 of Plan 90, which gave the
+  agent no such step.
+- **The server finds each amount.** The cash step takes the cash that the customer gave.
+  The server reads the total of the sale, refuses cash that is less, and calculates the
+  change. The Register also gives the digest of the total that it showed, and a sale that
+  changed since is refused.
+- **An item by its name on the menu.** The Register names each key. The agent names an
+  item by the `variantId` of `sold_out_read`, and the server takes the key of that item at
+  a counter that sells a published menu. An item that needs a choice, such as a size, is
+  refused: the person rings it up on the Register.
+- **One sale for repeated requests.** The command of each step has a key that comes from
+  the sale (FND-12). A second press, a second till and a second request of the agent get
+  the sale as the first run left it. The drawer task has the id of the sale, so the drawer
+  opens one time for a cash sale. A card for cash on a paid sale is refused in words.
+- **The answer is the sale.** The outcome holds the sale as the Register reads it, and the
+  drawer task of a cash step. The Register reads nothing after a step: a cash sale is two
+  requests, where it was three.
+- **Not operations**, with the reason:
+  - The card payment on a terminal (`POST …/counter-sales/:id/collection`). Its answer for
+    the Square Point of Sale app holds the name of the shop as text, and an outcome holds
+    no text. The agent has no step that charges a card.
+  - The answer of the Square Point of Sale app (`…/handoff-result`): only the callback page
+    of the Register has it.
+  - The cancel of a paid sale: an owner or admin approves it in the action ledger (COM-05).
+  - Ready, handover and the provider refund of the sale page keep their routes.
+  - The terminals of Counters & payments (COM-04): a pairing shows a code on the screen,
+    and the other changes answer with the list of the counters.
+- The journey `counter-sale-agent` proves the steps through the gate with the chat agent.
+  `counter-register-journey` and `counter-receipt-printer` prove them for the Register.
+
 ### Agents
 
 The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
@@ -994,8 +1044,9 @@ in `collaboration_draft_edit`, the table of the room module (FND-10).
   photos. Other Portal lists (bakes, production requests, the Products table) read the
   photos one time for the page (`ProductPhotosProvider` of the commerce contract).
 - **Plan 90** owns the Register. It sells from the same published café menu, and its
-  counter orders appear in the order queue as "Counter". CAFE-01 does not describe the
-  Register, the terminals or the counter receipt.
+  counter orders appear in the order queue as "Counter". CAFE-01 describes only the
+  operations of a counter sale ("The steps of a counter sale"), and not the Register
+  page, the terminals or the counter receipt.
 - **COM-02** owns the commerce engine: the menu, its `validity`, the pickup queue, the
   preparation tickets, the sold-out marks (`checkout.soldOut`), the shop hours of the
   order page (`shop_closed`) and the shop names. Refactor 19 step 8 removed its MCP

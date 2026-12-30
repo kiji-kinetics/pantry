@@ -19,7 +19,11 @@ import {
   COOKIE_ENTRY,
   extractRegister,
   menuLine,
+  newCheckoutId,
+  openSale,
+  saleOf,
   setupRegisterShop,
+  takeCash,
 } from "./counter-register-support";
 import { send } from "./device-fleet-support";
 
@@ -35,9 +39,8 @@ it(
   "rings up cash sales on Café › Register as fast with 4,000 past sales as with one",
   { timeout: 300_000 },
   async () => {
-    const { merchantId, locationId, base, staff } =
+    const { organisationId, merchantId, locationId, base, staff } =
       await setupRegisterShop("reg-history");
-    let sales = 0;
 
     const sell = async (times: Times) => {
       const timed = async <T>(step: Step, run: () => Promise<T>) => {
@@ -56,38 +59,22 @@ it(
           .some((entry) => entry.menuEntryId === COOKIE_ENTRY),
       ).toBe(true);
 
-      const checkoutId = `chk_history_${(sales += 1)}`;
+      const checkoutId = newCheckoutId();
       const opened = await timed("open", () =>
-        send(`${base}/commerce/counter-sales`, staff.session, "POST", {
+        openSale(staff.session, organisationId, {
           pantryLocationId: locationId,
           checkoutId,
           tenderMode: "cash",
-          lines: [menuLine(`line_${sales}`, COOKIE_ENTRY, [], 1)],
+          lines: [menuLine(COOKIE_ENTRY, [], 1)],
         }),
       );
       expect(opened.status, JSON.stringify(opened.body)).toBe(200);
-      const rung = parseCounterSaleEnvelope(
-        (
-          await send(
-            `${base}/commerce/counter-sales/${checkoutId}`,
-            staff.session,
-            "GET",
-          )
-        ).body,
-      );
+      // The answer of the step holds the sale: the Register reads it no more.
+      const rung = saleOf(opened.body);
       const quote = rung.quote;
       if (quote === null) throw new Error(`${checkoutId} has no quote`);
       const paid = await timed("cash", () =>
-        send(
-          `${base}/commerce/counter-sales/${checkoutId}/cash`,
-          staff.session,
-          "POST",
-          {
-            checkoutRevision: quote.checkoutRevision,
-            quoteDigest: quote.quoteDigest,
-            cashReceived: quote.amount,
-          },
-        ),
+        takeCash(staff.session, organisationId, rung, quote.amount.amountMinor),
       );
       expect(paid.status, JSON.stringify(paid.body)).toBe(200);
       for (const step of ["ready", "handover"] as const) {

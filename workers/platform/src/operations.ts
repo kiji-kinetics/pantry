@@ -11,6 +11,14 @@ import {
   orderAheadPause,
   orderAheadSet,
 } from "@kiji-kinetics/area-cafe/server/operations/order-ahead";
+import {
+  counterReceiptPrint,
+  counterSaleCancel,
+  counterSaleCash,
+  counterSaleManualCashRefund,
+  counterSaleOpen,
+  counterSaleReconcile,
+} from "@kiji-kinetics/area-cafe/server/operations/counter-sale";
 import { orderQueueAdvance } from "@kiji-kinetics/area-cafe/server/operations/order-queue";
 import {
   rosterPeopleSet,
@@ -157,6 +165,12 @@ export const AGENT_OPERATIONS = [
   soldOutMark,
   sellOutAskRecord,
   sellOutAskWithdraw,
+  counterSaleOpen,
+  counterSaleCash,
+  counterSaleCancel,
+  counterSaleReconcile,
+  counterSaleManualCashRefund,
+  counterReceiptPrint,
   orderAheadSet,
   orderAheadPause,
   rosterPeopleSet,
