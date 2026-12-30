@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use iot_sensors::{Health, HealthState};
+use iot_sensors::Health;
 use serde_json::{Value, json};
 
 /// The protocol takes at most this many samples in one message.
@@ -73,11 +73,17 @@ fn with_age(mut report: Value, at: Instant, now: Instant) -> Value {
 }
 
 pub fn health_report(sensor: &str, health: &Health) -> Value {
+    let (state, problem) = match health {
+        Health::NotReported => ("not_reported", None),
+        Health::Ok => ("ok", None),
+        Health::Warning(problem) => ("warning", Some(problem)),
+        Health::Fault(problem) => ("fault", Some(problem)),
+    };
     json!({
         "sourceKey": sensor,
-        "health": health.state.as_str(),
-        "faultCode": health.code,
-        "faultText": health.text,
+        "health": state,
+        "faultCode": problem.map(|problem| problem.code.as_str()),
+        "faultText": problem.map(|problem| &problem.text),
     })
 }
 
@@ -103,7 +109,7 @@ impl Backlog {
         while changes.len() > MOST_CHANGES {
             let oldest = changes[..MOST_CHANGES]
                 .iter()
-                .position(|change| change.health.state == HealthState::Warning)
+                .position(|change| matches!(change.health, Health::Warning(_)))
                 .unwrap_or(0);
             changes.remove(oldest);
             changes.dedup_by(|later, earlier| later.health == earlier.health);
