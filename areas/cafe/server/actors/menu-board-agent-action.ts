@@ -75,14 +75,6 @@ export function boardEditAction(
       return action("style", [], null, null);
     case "remove_element":
       return action("remove", [edit.elementId], null, null);
-    case "add_comment":
-      return action("comment", [edit.elementId], null, null);
-    case "reply_comment":
-    case "resolve_comment":
-      return action("comment", [], null, null);
-    case "save_version":
-    case "restore_version":
-      return action("history", [], null, null);
     default:
       return assertNever(edit);
   }

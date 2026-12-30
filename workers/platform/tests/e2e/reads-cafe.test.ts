@@ -45,6 +45,7 @@ import {
   openScreenSocket,
   pairScreen,
   publishBoard,
+  createBoard,
 } from "./menu-board-journey-support";
 import { grantToRoles } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
@@ -400,11 +401,11 @@ it(
     //    has a board that nobody published yet.
     const boards = new Map<string, string>();
     for (const title of ["Drinks", "Cakes"]) {
-      const created = await send(`${base}/menu-boards`, owner.session, "POST", {
+      const created = await createBoard(base, owner.session, {
         title,
         layout: "three_columns",
       });
-      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      expect(created.status, JSON.stringify(created.body)).toBe(200);
       boards.set(title, boardIdOf(created.body));
     }
     const drinks = boards.get("Drinks") ?? "";

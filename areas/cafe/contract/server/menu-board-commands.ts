@@ -16,12 +16,10 @@ import type {
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
-import type {
-  ControlSessionId,
-  OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 /**
  * The board and screen commands that the Organisation Actor runs for its
@@ -39,6 +37,8 @@ export type MenuBoardCommand =
       title: string;
       layout: MenuBoardLayout;
       start?: MenuBoardStart;
+      /** The key of the call: the same call makes one board. */
+      key: string;
       userId: UserId;
     }>
   | Readonly<{
@@ -77,7 +77,8 @@ export type MenuBoardCommand =
     }>
   | Readonly<{ kind: "media_on_boards"; mediaId: string }>
   // Plan 40B phase 5, slice 6: comments pinned to a board's elements.
-  | Readonly<{ kind: "list_comments"; boardId: string; userId: UserId }>
+  // `userId` marks the comments that the reader may delete; null marks none.
+  | Readonly<{ kind: "list_comments"; boardId: string; userId: UserId | null }>
   | Readonly<{
       kind: "add_comment";
       boardId: string;
@@ -86,6 +87,8 @@ export type MenuBoardCommand =
       body: string;
       operationId: string;
       userId: UserId;
+      /** The name of the agent that writes for the person, or null. */
+      agentName: string | null;
     }>
   | Readonly<{
       kind: "resolve_comment";
@@ -93,6 +96,7 @@ export type MenuBoardCommand =
       threadId: string;
       resolved: boolean;
       userId: UserId;
+      agentName: string | null;
     }>
   | Readonly<{
       kind: "delete_comment";
@@ -100,17 +104,21 @@ export type MenuBoardCommand =
       commentId: string;
       userId: UserId;
     }>
-  // Plan 40B phase 5, slice 7: the board's versions.
-  | Readonly<{ kind: "list_versions"; boardId: string }>
-  | Readonly<{
-      kind: "save_version" | "restore_version";
-      boardId: string;
-      /** The name of a new version, or the version to restore. */
-      value: string;
-      operationId: string;
-      userId: UserId;
-      controlSessionId: ControlSessionId;
-    }>;
+  // Plan 40B phase 5, slice 7: the board's versions. An operation saves
+  // and restores one in the room (`changeMenuBoard`).
+  | Readonly<{ kind: "list_versions"; boardId: string }>;
+
+/**
+ * The id of the comment that one person sends with one key (`operationId` of
+ * `add_comment`): a second request with that key adds no second comment.
+ */
+export async function menuBoardCommentId(
+  userId: UserId,
+  operationId: string,
+): Promise<string> {
+  const digest = await sha256Hex(JSON.stringify([userId, operationId]));
+  return `comment_${digest.slice(0, 20)}`;
+}
 
 /**
  * What a browser needs to draw a board's draft as its screens show it: the
@@ -196,8 +204,6 @@ export type MenuBoardCommandResults = Readonly<{
   resolve_comment: MenuBoardCommentsResult;
   delete_comment: MenuBoardCommentsResult;
   list_versions: MenuBoardVersionsResult;
-  save_version: MenuBoardVersionsResult;
-  restore_version: MenuBoardVersionsResult;
 }>;
 
 export type MenuBoardCommandResult<C extends MenuBoardCommand> =

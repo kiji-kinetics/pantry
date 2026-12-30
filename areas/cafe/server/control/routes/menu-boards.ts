@@ -1,160 +1,82 @@
-import {
-  isMenuScreenCode,
-  parseScreenLanguages,
-  type MenuScreenSummary,
-} from "@kiji-kinetics/cafe-control-api";
-import {
-  isMenuBoardLayout,
-  isMenuBoardStart,
-  isMenuBoardText,
-  menuBoardStartFits,
-} from "@kiji-kinetics/menu-board-crdt/board";
-import { encodeBase64Url } from "@kiji-kinetics/std";
+import type { MenuScreenSummary } from "@kiji-kinetics/cafe-control-api";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type {
   MenuBoardCommand,
   MenuBoardCommandReply,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
-import { menuScreenToken } from "../../actors/menu-screens";
 import { readMenuScreenFacts } from "./menu-screens";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
-import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import {
   type MenuBoardSocketRoute,
   authorizeMenuBoardSocketRequest,
 } from "../admission/menu-boards";
-import {
-  claimScreenPairing,
-  readOpenScreenPairing,
-} from "../../data/screen-pairing";
-import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
- * The Portal's routes for menu boards and screens (Plan 40B phase 1):
+ * The Portal's reads of the menu boards and the screens (Plan 40B phase 1).
+ * Each member reads them. Each change of a board or a screen is an operation
+ * (FND-12, `server/operations/`).
  *
- *   GET  …/menu-boards                       list (viewer)
- *   GET  …/menu-boards/facts                 the menu's live facts (viewer)
- *   POST …/menu-boards                       create from a layout (operator)
- *   GET  …/menu-boards/:boardId/socket       the board's shared draft
- *   POST …/menu-boards/:boardId/archive      archive or restore (admin)
- *   GET  …/menu-boards/:boardId/picture      the draft, for the gallery (viewer)
- *   GET  …/menu-screens                      list (viewer)
- *   POST …/menu-screens                      pair a screen by its code (operator)
- *   PUT  …/menu-screens/:screenId            show another board (operator)
- *   DELETE …/menu-screens/:screenId          end the pairing (operator)
- *   GET  …/menu-boards/:boardId/comments     comment threads (viewer)
- *   POST …/menu-boards/:boardId/comments     a comment or a reply (operator)
- *   PATCH …/menu-boards/:boardId/comments/:threadId   resolve (operator)
- *   DELETE …/menu-boards/:boardId/comments/:commentId own comment (operator)
- *   GET  …/menu-boards/:boardId/versions     saved versions (viewer)
- *   POST …/menu-boards/:boardId/versions     save a named version (operator)
- *   POST …/menu-boards/:boardId/versions/:versionId/restore   (operator)
- *
- * Staff (`operator`) publish a board at once: a board holds no price, and a
- * price change keeps its own approval path.
+ *   GET …/menu-boards                       the boards
+ *   GET …/menu-boards/facts                 the menu's live facts
+ *   GET …/menu-boards/:boardId/socket       the board's shared draft
+ *   GET …/menu-boards/:boardId/picture      the draft, for the gallery
+ *   GET …/menu-boards/:boardId/comments     comment threads
+ *   GET …/menu-boards/:boardId/versions     saved versions
+ *   GET …/menu-screens                      the screens
  */
 export type MenuBoardControlRoute = Readonly<{
   kind: "menuBoards";
   organisationIdRaw: string;
   target:
-    | Readonly<{ kind: "boards" }>
-    | Readonly<{ kind: "facts" }>
-    | Readonly<{ kind: "board_archive"; boardId: string }>
-    | Readonly<{ kind: "board_picture"; boardId: string }>
-    | Readonly<{ kind: "board_comments"; boardId: string }>
-    | Readonly<{ kind: "board_comment"; boardId: string; commentId: string }>
-    | Readonly<{ kind: "board_versions"; boardId: string }>
+    | Readonly<{ kind: "boards" | "facts" | "screens" }>
     | Readonly<{
-        kind: "board_version_restore";
+        kind: "board_picture" | "board_comments" | "board_versions";
         boardId: string;
-        versionId: string;
-      }>
-    | Readonly<{ kind: "screens" }>
-    | Readonly<{ kind: "screen"; screenId: string }>;
+      }>;
 }>;
-
-const PAIRING_SCREEN_NAME_LIMIT = 80;
 
 export function matchMenuBoardControlRoute(
   pathname: string,
 ): MenuBoardControlRoute | null {
   const match =
-    /^\/v1\/control\/organisations\/([^/]+)\/(menu-boards|menu-screens)(?:\/([A-Za-z0-9_-]{1,128})(?:\/(comments|versions|archive|picture)(?:\/([A-Za-z0-9_:-]{1,128})(?:\/(restore))?)?)?)?$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/(?:(menu-screens)|menu-boards(?:\/(facts)|\/([A-Za-z0-9_-]{1,128})\/(comments|versions|picture))?)$/u.exec(
       pathname,
     );
   if (match === null) return null;
   const organisationIdRaw = decodeURIComponent(match[1] ?? "");
-  const id = match[3];
-  const sub = match[5];
-  if (match[2] === "menu-boards" && id !== undefined && match[4] === "versions") {
-    if (sub === undefined && match[6] === undefined)
-      return {
-        kind: "menuBoards",
-        organisationIdRaw,
-        target: { kind: "board_versions", boardId: id },
-      };
-    return sub !== undefined && match[6] === "restore"
-      ? {
-          kind: "menuBoards",
-          organisationIdRaw,
-          target: { kind: "board_version_restore", boardId: id, versionId: sub },
-        }
-      : null;
-  }
-  if (
-    match[6] !== undefined ||
-    (sub !== undefined && (match[4] !== "comments" || id === undefined))
-  )
-    return null;
-  if (match[2] === "menu-boards" && id !== undefined && match[4] === "comments")
+  const boardId = match[4];
+  if (boardId === undefined)
     return {
       kind: "menuBoards",
       organisationIdRaw,
-      target:
-        sub === undefined
-          ? { kind: "board_comments", boardId: id }
-          : { kind: "board_comment", boardId: id, commentId: sub },
+      target: {
+        kind:
+          match[2] !== undefined
+            ? "screens"
+            : match[3] !== undefined
+              ? "facts"
+              : "boards",
+      },
     };
-  if (match[2] === "menu-boards") {
-    if (id === undefined)
-      return {
-        kind: "menuBoards",
-        organisationIdRaw,
-        target: { kind: "boards" },
-      };
-    if (id === "facts" && match[4] === undefined)
-      return {
-        kind: "menuBoards",
-        organisationIdRaw,
-        target: { kind: "facts" },
-      };
-    if (match[4] === "archive")
-      return {
-        kind: "menuBoards",
-        organisationIdRaw,
-        target: { kind: "board_archive", boardId: id },
-      };
-    if (match[4] === "picture")
-      return {
-        kind: "menuBoards",
-        organisationIdRaw,
-        target: { kind: "board_picture", boardId: id },
-      };
-    return null;
-  }
-  if (match[4] !== undefined) return null;
-  return id === undefined
-    ? { kind: "menuBoards", organisationIdRaw, target: { kind: "screens" } }
-    : {
-        kind: "menuBoards",
-        organisationIdRaw,
-        target: { kind: "screen", screenId: id },
-      };
+  return {
+    kind: "menuBoards",
+    organisationIdRaw,
+    target: {
+      kind:
+        match[5] === "comments"
+          ? "board_comments"
+          : match[5] === "versions"
+            ? "board_versions"
+            : "board_picture",
+      boardId,
+    },
+  };
 }
 
 export async function handleMenuBoardSocketRoute(
@@ -181,91 +103,26 @@ export async function handleMenuBoardControlRoute(
   env: Env,
   route: MenuBoardControlRoute,
 ): Promise<Response> {
-  if (
-    route.target.kind === "board_comments" ||
-    route.target.kind === "board_comment"
-  )
-    return handleCommentRoute(request, env, route.organisationIdRaw, route.target);
-  if (
-    route.target.kind === "board_versions" ||
-    route.target.kind === "board_version_restore"
-  )
-    return handleVersionRoute(request, env, route.organisationIdRaw, route.target);
-  if (route.target.kind === "board_archive")
-    return handleArchiveRoute(request, env, route.organisationIdRaw, route.target.boardId);
-  if (route.target.kind === "board_picture")
-    return handlePictureRoute(request, env, route.organisationIdRaw, route.target.boardId);
-  const read = request.method === "GET";
-  if (
-    !read &&
-    !(
-      request.method === "POST" &&
-      route.target.kind !== "screen" &&
-      route.target.kind !== "facts"
-    ) &&
-    !(
-      (request.method === "PUT" || request.method === "DELETE") &&
-      route.target.kind === "screen"
-    )
-  )
-    return controlError("method_not_allowed", 405);
-  if (
-    read &&
-    route.target.kind !== "boards" &&
-    route.target.kind !== "facts" &&
-    route.target.kind !== "screens"
-  )
-    return controlError("method_not_allowed", 405);
+  if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     route.organisationIdRaw,
-    read ? "viewer" : "operator",
-    !read,
+    "viewer",
+    false,
   );
   if (!authorized.ok) return authorized.response;
-  const userId = authorized.authenticated.session.userId;
   const target = route.target;
   switch (target.kind) {
     case "boards": {
-      if (read) {
-        const listed = await command(env, authorized, { kind: "list_boards" });
-        return listed.ok
-          ? controlJson({
-              ok: true,
-              boards: listed.value.boards,
-              archivedBoards: listed.value.archivedBoards,
-            })
-          : controlError(listed.error.code, 503);
-      }
-      const body = await readJsonRecord(request);
-      const title = body.ok ? body.value.title : undefined;
-      const layout = body.ok ? body.value.layout : undefined;
-      // The start screen's choice; a body without one starts from the
-      // layout's template.
-      const start = body.ok ? (body.value.start ?? "template") : undefined;
-      if (
-        typeof title !== "string" ||
-        title.trim().length === 0 ||
-        !isMenuBoardText(title) ||
-        !isMenuBoardLayout(layout) ||
-        !isMenuBoardStart(start) ||
-        !menuBoardStartFits(start, layout)
-      )
-        return controlError("menu_board_invalid", 422);
-      const created = await command(env, authorized, {
-        kind: "create_board",
-        title: title.trim(),
-        layout,
-        start,
-        userId,
-      });
-      if (!created.ok)
-        return controlError(
-          created.error.code,
-          created.error.code === "menu_board_limit" ? 409 : 503,
-        );
-      return controlJson({ ok: true, board: created.value }, 201);
+      const listed = await command(env, authorized, { kind: "list_boards" });
+      return listed.ok
+        ? controlJson({
+            ok: true,
+            boards: listed.value.boards,
+            archivedBoards: listed.value.archivedBoards,
+          })
+        : controlError(listed.error.code, 503);
     }
     case "facts":
       return controlJson({
@@ -273,402 +130,48 @@ export async function handleMenuBoardControlRoute(
         facts: await readMenuScreenFacts(env, authorized.organisationId),
       });
     case "screens": {
-      if (read) {
-        const listed = await command(env, authorized, { kind: "list_screens" });
-        return listed.ok
-          ? controlJson({ ok: true, screens: listed.value.screens })
-          : controlError(listed.error.code, 503);
-      }
-      return pairScreen(request, env, authorized);
+      const listed = await command(env, authorized, { kind: "list_screens" });
+      return listed.ok
+        ? controlJson({ ok: true, screens: listed.value.screens })
+        : controlError(listed.error.code, 503);
     }
-    case "screen": {
-      if (request.method === "DELETE") {
-        const removed = await command(env, authorized, {
-          kind: "remove_screen",
-          screenId: target.screenId,
-        });
-        return removed.ok
-          ? controlJson({ ok: true })
-          : controlError(
-              removed.error.code,
-              removed.error.code === "menu_screen_missing" ? 404 : 503,
-            );
-      }
-      const body = await readJsonRecord(request);
-      // Plan 103: a body with `languages` sets the screen's languages.
-      if (body.ok && Object.hasOwn(body.value, "languages")) {
-        const languages = parseScreenLanguages(body.value.languages);
-        if (languages === null)
-          return controlError("menu_screen_invalid", 422);
-        const set = await command(env, authorized, {
-          kind: "set_screen_languages",
-          screenId: target.screenId,
-          languages,
-        });
-        return set.ok
-          ? controlJson({ ok: true })
-          : controlError(
-              set.error.code,
-              set.error.code === "organisation_placement_conflict" ? 503 : 404,
-            );
-      }
-      const boardId = body.ok ? body.value.boardId : undefined;
-      if (
-        typeof boardId !== "string" ||
-        !/^[A-Za-z0-9_-]{1,128}$/u.test(boardId)
-      )
-        return controlError("menu_screen_invalid", 422);
-      const assigned = await command(env, authorized, {
-        kind: "assign_screen",
-        screenId: target.screenId,
-        boardId,
+    // The threads, with the comments that this reader may delete.
+    case "board_comments": {
+      const read = await command(env, authorized, {
+        kind: "list_comments",
+        boardId: target.boardId,
+        userId: authorized.authenticated.session.userId,
       });
-      return assigned.ok
-        ? controlJson({ ok: true })
-        : controlError(
-            assigned.error.code,
-            assigned.error.code === "organisation_placement_conflict"
-              ? 503
-              : 404,
-          );
+      return read.ok
+        ? controlJson({ ok: true, threads: read.value.threads })
+        : controlError(read.error.code, boardReadStatus(read.error.code));
+    }
+    case "board_versions": {
+      const read = await command(env, authorized, {
+        kind: "list_versions",
+        boardId: target.boardId,
+      });
+      return read.ok
+        ? controlJson({ ok: true, versions: read.value.versions })
+        : controlError(read.error.code, boardReadStatus(read.error.code));
+    }
+    // One board's draft for the gallery; an archived board answers too.
+    case "board_picture": {
+      const read = await command(env, authorized, {
+        kind: "board_picture",
+        boardId: target.boardId,
+      });
+      return read.ok
+        ? controlJson({ ok: true, picture: read.value })
+        : controlError(read.error.code, boardReadStatus(read.error.code));
     }
     default:
       return target satisfies never;
   }
 }
 
-/**
- * Pairs the screen that shows `code` with a board. The Actor keeps the new
- * screen first; the pairing then takes its token, once. A code that another
- * member took meanwhile leaves the new screen removed.
- */
-async function pairScreen(
-  request: Request,
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-): Promise<Response> {
-  const body = await readJsonRecord(request);
-  const rawCode = body.ok ? body.value.code : undefined;
-  const code = typeof rawCode === "string" ? rawCode.trim().toUpperCase() : "";
-  const name = body.ok ? body.value.name : undefined;
-  const boardId = body.ok ? body.value.boardId : undefined;
-  if (
-    !isMenuScreenCode(code) ||
-    typeof name !== "string" ||
-    name.trim().length === 0 ||
-    name.trim().length > PAIRING_SCREEN_NAME_LIMIT ||
-    !isMenuBoardText(name) ||
-    typeof boardId !== "string" ||
-    !/^[A-Za-z0-9_-]{1,128}$/u.test(boardId)
-  )
-    return controlError("menu_screen_invalid", 422);
-  const now = Date.now();
-  const pairing = await readOpenScreenPairing(env.DB, code, now);
-  if (pairing === null) return controlError("menu_screen_code_unknown", 404);
-  if (pairing.claimed_at !== null)
-    return controlError("menu_screen_code_used", 409);
-  const screenId = `screen_${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
-  const secret = encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
-  const userId = authorized.authenticated.session.userId;
-  const paired = await command(env, authorized, {
-    kind: "pair_screen",
-    screenId,
-    secret,
-    name: name.trim(),
-    boardId,
-    userId,
-  });
-  if (!paired.ok)
-    return controlError(
-      paired.error.code,
-      paired.error.code === "menu_board_missing"
-        ? 404
-        : paired.error.code === "menu_screen_limit"
-          ? 409
-          : 503,
-    );
-  const claimed = await claimScreenPairing(env.DB, {
-    pairingId: pairing.pairing_id,
-    organisationId: String(authorized.organisationId),
-    screenToken: menuScreenToken(
-      String(authorized.organisationId),
-      screenId,
-      secret,
-    ),
-    now,
-  });
-  if (!claimed) {
-    await command(env, authorized, { kind: "remove_screen", screenId });
-    return controlError("menu_screen_code_used", 409);
-  }
-  return controlJson(
-    { ok: true, screen: { screenId, name: name.trim(), boardId } },
-    201,
-  );
-}
-
-/**
- * Comments pinned to a board's elements (Plan 40B phase 5, slice 6). Every
- * member reads them; staff and above write them. The Actor names the
- * author, and only the author deletes a comment.
- */
-async function handleCommentRoute(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  target:
-    | Readonly<{ kind: "board_comments"; boardId: string }>
-    | Readonly<{ kind: "board_comment"; boardId: string; commentId: string }>,
-): Promise<Response> {
-  const method = request.method;
-  const allowed =
-    target.kind === "board_comments"
-      ? method === "GET" || method === "POST"
-      : method === "PATCH" || method === "DELETE";
-  if (!allowed) return controlError("method_not_allowed", 405);
-  const read = method === "GET";
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    read ? "viewer" : "operator",
-    !read,
-  );
-  if (!authorized.ok) return authorized.response;
-  const userId = authorized.authenticated.session.userId;
-  let input: MenuBoardCommand;
-  if (target.kind === "board_comment") {
-    if (method === "DELETE")
-      input = {
-        kind: "delete_comment",
-        boardId: target.boardId,
-        commentId: target.commentId,
-        userId,
-      };
-    else {
-      const body = await readJsonRecord(request);
-      const resolved = body.ok ? body.value.resolved : undefined;
-      if (typeof resolved !== "boolean")
-        return controlError("menu_board_comment_invalid", 422);
-      input = {
-        kind: "resolve_comment",
-        boardId: target.boardId,
-        threadId: target.commentId,
-        resolved,
-        userId,
-      };
-    }
-  } else if (read)
-    input = { kind: "list_comments", boardId: target.boardId, userId };
-  else {
-    const body = await readJsonRecord(request);
-    const value = body.ok ? body.value : {};
-    const id = (raw: unknown): raw is string | null =>
-      raw === null ||
-      (typeof raw === "string" && /^[A-Za-z0-9_:-]{1,128}$/u.test(raw));
-    if (
-      !id(value.elementId) ||
-      !id(value.threadId) ||
-      (value.elementId === null) === (value.threadId === null) ||
-      typeof value.body !== "string" ||
-      value.body.length > 4000 ||
-      typeof value.operationId !== "string" ||
-      !/^[A-Za-z0-9_-]{1,64}$/u.test(value.operationId)
-    )
-      return controlError("menu_board_comment_invalid", 422);
-    input = {
-      kind: "add_comment",
-      boardId: target.boardId,
-      elementId: value.elementId,
-      threadId: value.threadId,
-      body: value.body,
-      operationId: value.operationId,
-      userId,
-    };
-  }
-  const result = (await command(env, authorized, input)) as Awaited<
-    MenuBoardCommandReply<Variant<MenuBoardCommand, "list_comments">>
-  >;
-  if (result.ok)
-    return controlJson(
-      { ok: true, threads: result.value.threads },
-      input.kind === "add_comment" ? 201 : 200,
-    );
-  const code = result.error.code;
-  return controlError(code, commentStatus(code));
-}
-
-/**
- * The version history of a board (Plan 40B phase 5, slice 7). Every member
- * reads it; staff and above save a named version and restore one. A
- * restore changes the draft only: screens change when a person publishes.
- */
-async function handleVersionRoute(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  target:
-    | Readonly<{ kind: "board_versions"; boardId: string }>
-    | Readonly<{ kind: "board_version_restore"; boardId: string; versionId: string }>,
-): Promise<Response> {
-  const read = request.method === "GET";
-  if (
-    !(read && target.kind === "board_versions") &&
-    request.method !== "POST"
-  )
-    return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    read ? "viewer" : "operator",
-    !read,
-  );
-  if (!authorized.ok) return authorized.response;
-  let input: MenuBoardCommand;
-  if (read) input = { kind: "list_versions", boardId: target.boardId };
-  else {
-    const body = await readJsonRecord(request);
-    const value = body.ok ? body.value : {};
-    const label = target.kind === "board_versions" ? value.label : target.versionId;
-    if (
-      typeof label !== "string" ||
-      label.trim().length === 0 ||
-      label.length > 80 ||
-      !isMenuBoardText(label) ||
-      typeof value.operationId !== "string" ||
-      !/^[A-Za-z0-9_-]{1,64}$/u.test(value.operationId)
-    )
-      return controlError("menu_board_version_invalid", 422);
-    input = {
-      kind: target.kind === "board_versions" ? "save_version" : "restore_version",
-      boardId: target.boardId,
-      value: label,
-      operationId: value.operationId,
-      userId: authorized.authenticated.session.userId,
-      controlSessionId: authorized.authenticated.session.controlSessionId,
-    };
-  }
-  const result = (await command(env, authorized, input)) as Awaited<
-    MenuBoardCommandReply<Variant<MenuBoardCommand, "list_versions">>
-  >;
-  if (result.ok)
-    return controlJson(
-      { ok: true, versions: result.value.versions },
-      input.kind === "save_version" ? 201 : 200,
-    );
-  const code = result.error.code;
-  return controlError(
-    code,
-    code === "menu_board_version_missing"
-      ? 404
-      : code === "menu_board_version_invalid"
-        ? 422
-        : commentStatus(code),
-  );
-}
-
-function commentStatus(code: string): number {
-  switch (code) {
-    case "menu_board_missing":
-    case "menu_board_comment_missing":
-      return 404;
-    case "menu_board_element_missing":
-    case "menu_board_comment_invalid":
-      return 422;
-    case "menu_board_comment_limit":
-      return 409;
-    case "menu_board_comment_not_author":
-    case "access_revoked":
-    // The change is stored, and the person's access ended while it saved.
-    case "stored_access_ended":
-      return 403;
-    default:
-      return 503;
-  }
-}
-
-/**
- * Archives a board that no screen shows, or restores it (Plan 40B, board
- * removal). Only an owner or admin may: a board is shared shop work.
- */
-async function handleArchiveRoute(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  boardId: string,
-): Promise<Response> {
-  if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  const archived = body.ok ? body.value.archived : undefined;
-  if (typeof archived !== "boolean")
-    return controlError("menu_board_archive_invalid", 422);
-  const changed = await command(env, authorized, {
-    kind: "set_board_archived",
-    boardId,
-    archived,
-    userId: authorized.authenticated.session.userId,
-  });
-  if (changed.ok) return controlJson({ ok: true, ...changed.value });
-  switch (changed.error.code) {
-    case "menu_board_missing":
-      return controlError(changed.error.code, 404);
-    case "menu_board_on_screen":
-      return controlJson(
-        { ok: false, error: changed.error.code, screens: changed.error.screens },
-        409,
-      );
-    case "menu_board_limit":
-      return controlError(changed.error.code, 409);
-    case "organisation_placement_conflict":
-      return controlError(changed.error.code, 503);
-    default:
-      return changed.error satisfies never;
-  }
-}
-
-/**
- * One board's draft for the board gallery, which draws a small picture of
- * each board. Every member reads it, as every member reads the draft in the
- * editor. An archived board answers too.
- */
-async function handlePictureRoute(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-  boardId: string,
-): Promise<Response> {
-  if (request.method !== "GET") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    organisationIdRaw,
-    "viewer",
-    false,
-  );
-  if (!authorized.ok) return authorized.response;
-  const read = await command(env, authorized, {
-    kind: "board_picture",
-    boardId,
-  });
-  if (read.ok) return controlJson({ ok: true, picture: read.value });
-  switch (read.error.code) {
-    case "menu_board_missing":
-      return controlError(read.error.code, 404);
-    case "menu_board_unavailable":
-    case "organisation_placement_conflict":
-      return controlError(read.error.code, 503);
-    default:
-      return read.error satisfies never;
-  }
+function boardReadStatus(code: string): number {
+  return code === "menu_board_missing" ? 404 : 503;
 }
 
 /** The Organisation's screens for the Devices page, or null if unread. */

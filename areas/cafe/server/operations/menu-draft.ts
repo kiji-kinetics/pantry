@@ -98,7 +98,7 @@ const MAX_FACT_CHANGES = 8;
 
 const SUBJECT = { type: "menu_draft", id: "cafe-menu" } as const;
 
-const ACCESS_ENDED = {
+export const ACCESS_ENDED = {
   status: 409,
   words: {
     en: "You can no longer change the menu draft.",
@@ -157,6 +157,35 @@ const KIND: Readonly<Record<MenuDraftEditKind, Words>> = {
   },
 };
 
+/**
+ * What each change of the shared menu has: who may make it, its level and its
+ * undo. The texts go into a draft that each member reads. The change has a
+ * record, and `menu_draft.edit_undo` takes it back.
+ */
+export const MENU_DRAFT_CHANGE = {
+  subject: () => SUBJECT,
+  authority: {
+    capability: CAPABILITY_KEYS.commerceMenuDraftEdit,
+    role: "operator",
+    readRole: "viewer",
+  },
+  content: {
+    scope: "menu-draft:cafe-menu",
+    reaches: "organisation",
+    readers: "every_member",
+  },
+  level: 1,
+  repeat: "value",
+  undo: {
+    kind: "operation",
+    id: "menu_draft.edit_undo",
+    input: (_input: unknown, { edit }: Readonly<{ edit: string }>) => ({
+      edit,
+    }),
+  },
+  readBack: "menu_draft_read",
+} as const;
+
 export const menuDraftEdit = defineOperation({
   id: "menu_draft.edit",
   title: { en: "Change the menu draft", ja: "メニューの下書きを変更" },
@@ -209,26 +238,7 @@ export const menuDraftEdit = defineOperation({
     },
     menu_access_ended: ACCESS_ENDED,
   },
-  subject: () => SUBJECT,
-  authority: {
-    capability: CAPABILITY_KEYS.commerceMenuDraftEdit,
-    role: "operator",
-    readRole: "viewer",
-  },
-  // The names and the descriptions go into a draft that each member reads.
-  content: {
-    scope: "menu-draft:cafe-menu",
-    reaches: "organisation",
-    readers: "every_member",
-  },
-  level: 1,
-  repeat: "value",
-  undo: {
-    kind: "operation",
-    id: "menu_draft.edit_undo",
-    input: (_input, { edit }) => ({ edit }),
-  },
-  readBack: "menu_draft_read",
+  ...MENU_DRAFT_CHANGE,
   card: async (
     context: OperationCardContext<Env>,
     input,
@@ -431,8 +441,8 @@ function done(changed: MenuDraftChanged): OperationRun<Changed, never> {
   };
 }
 
-/** The answers of the room that both operations have. */
-function notChanged(
+/** The answers of the room that each operation of the menu draft has. */
+export function notChanged(
   code: string,
 ): OperationRefused<"menu_access_ended"> | Readonly<{ kind: "unavailable" }> {
   switch (code) {
@@ -478,7 +488,7 @@ async function menuDraftActor({
   });
 }
 
-async function changeDraft(
+export async function changeDraft(
   context: OperationContext<Env>,
   change: MenuDraftChange["change"],
 ): Promise<Result<MenuDraftChanged, RoomError>> {

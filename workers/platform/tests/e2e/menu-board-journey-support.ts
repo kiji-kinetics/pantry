@@ -478,14 +478,40 @@ export async function menuRevision(
   return read.body.value.revision;
 }
 
+/** The board of an answer of `createBoard`. */
 export function boardIdOf(body: unknown): string {
   if (
     !isRecord(body) ||
-    !isRecord(body.board) ||
-    typeof body.board.boardId !== "string"
+    !isRecord(body.outcome) ||
+    typeof body.outcome.boardId !== "string"
   )
     throw new Error(`No board: ${JSON.stringify(body)}`);
-  return body.board.boardId;
+  return body.outcome.boardId;
+}
+
+/**
+ * Makes a board as New menu does: the operation `menu_board.create`. `base` is
+ * the control path of the Organisation. A board with no start has the template
+ * of its layout.
+ */
+export function createBoard(
+  base: string,
+  session: IssuedControlSession,
+  board: Readonly<{ title: string; layout: string; start?: string }>,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return send(`${base}/operations/menu_board.create`, session, "POST", {
+    input: { start: "template", ...board },
+  });
+}
+
+/** One operation of a board or a screen for a person, by the control path. */
+export function boardOperation(
+  base: string,
+  session: IssuedControlSession,
+  operation: string,
+  input: unknown,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return send(`${base}/operations/${operation}`, session, "POST", { input });
 }
 
 export async function publishBoard(
@@ -536,12 +562,12 @@ export async function pairScreen(
   expect(started.status).toBe(201);
   const pairing = parseMenuScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
-  const paired = await send(`${base}/menu-screens`, session, "POST", {
+  const paired = await boardOperation(base, session, "menu_screen.pair", {
     code: pairing.code,
     name,
     boardId,
   });
-  expect(paired.status, JSON.stringify(paired.body)).toBe(201);
+  expect(paired.status, JSON.stringify(paired.body)).toBe(200);
   const state = await exports.default.fetch(
     `${ORIGIN}/v1/screens/pairings/${pairing.pairingId}`,
     {

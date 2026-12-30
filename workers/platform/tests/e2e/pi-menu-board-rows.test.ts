@@ -31,6 +31,7 @@ import {
   send,
   toolOutput,
   menuBoardEditArgs,
+  createBoard,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -94,11 +95,11 @@ it(
       },
     );
     expect(published.status, JSON.stringify(published.body)).toBe(200);
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const created = await createBoard(BASE, journey.owner, {
       title: "All day",
       layout: "three_columns",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
     const token = await pairScreen(journey.owner, script.boardId);
     const first = await publishBoard(journey.owner, script.boardId, null);

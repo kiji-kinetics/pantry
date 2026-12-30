@@ -38,6 +38,7 @@ import {
   send,
   toolOutput,
   menuBoardEditArgs,
+  createBoard,
 } from "./menu-board-journey-support";
 import {
   OWNER,
@@ -131,11 +132,11 @@ it(
 
     // The owner makes a free-canvas board for a landscape TV. Its template
     // places every element on the canvas with a rect and constraints.
-    const created = await send(`${BASE}/menu-boards`, owner, "POST", {
+    const created = await createBoard(BASE, owner, {
       title: "Drinks",
       layout: "canvas_landscape",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     script.boardId = boardIdOf(created.body);
     const boardSocket = `${BASE}/menu-boards/${script.boardId}/socket`;
     const ownerPeer = await BoardPeer.open(boardSocket, owner);

@@ -532,7 +532,7 @@ async (page) => {
     // The viewer's own edit is refused.
     const viewerCookies = await other.context().cookies(WORKER);
     const refused = await other.request.post(
-      `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/menu-boards/${boardId}/versions`,
+      `${PORTAL}/v1/control/organisations/${fixtures.organisationId}/operations/menu_board_version.save`,
       {
         headers: {
           origin: PORTAL,
@@ -540,7 +540,7 @@ async (page) => {
           "x-pantry-csrf": viewerCookies.find((cookie) => cookie.name === "pantry_csrf")?.value ?? "",
           "idempotency-key": crypto.randomUUID(),
         },
-        data: { label: "Viewer version" },
+        data: { input: { boardId, name: "Viewer version" } },
       },
     );
     const refusedBody = await refused.text();

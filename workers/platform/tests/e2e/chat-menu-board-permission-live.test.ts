@@ -59,11 +59,12 @@ it.skipIf(env.OPENROUTER_API_KEY === "openrouter-e2e-key")(
 
     // The owner makes a board from the two-column template: a heading with
     // its name, the menu sections and the order QR code.
-    const created = await postJson(author, `${paths.organisation}/menu-boards`, {
-      title: BOARD,
-      layout: "two_columns",
-    });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const created = await postJson(
+      author,
+      `${paths.organisation}/operations/menu_board.create`,
+      { input: { title: BOARD, layout: "two_columns", start: "template" } },
+    );
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
 
     // The owner asks in a chat with no page on screen.
     const conversationId = newConversationId();

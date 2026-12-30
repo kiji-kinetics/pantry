@@ -23,7 +23,6 @@ import {
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import type { CollaborationAgent } from "@kiji-kinetics/collaboration";
-import type { SessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import { controlError } from "@kiji-kinetics/control/worker/http";
 import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -146,15 +145,6 @@ export type MenuOptionEdit =
       optionId: string;
       stock: readonly MenuOptionStockChange[];
     }>;
-
-export type MenuDraftAgentEdit = Readonly<{
-  agent: CollaborationAgent;
-  execution: SessionTurnExecution;
-  edit: MenuDraftEdit;
-  operationId: string;
-  userId: UserId;
-  deadlineAt: number;
-}>;
 
 /**
  * The changes of the menu by an operation (FND-12): a list of edits that the
@@ -304,57 +294,6 @@ export class MenuDraftRooms {
     return read.ok
       ? read.value.draft
       : { title: "Café menu", sections: [], items: [] };
-  }
-
-  /**
-   * An agent's change of the menu, in the room that people edit. Open pages
-   * show it at once. A repeated operation applies one time.
-   */
-  async edit(
-    organisationId: OrganisationId,
-    input: MenuDraftAgentEdit,
-    scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      MenuDraftRead,
-      Readonly<{
-        code:
-          | MenuDraftCrdtError["code"]
-          | "organisation_placement_conflict"
-          | "access_revoked"
-          | "room_full"
-          | "stored_access_ended";
-      }>
-    >
-  > {
-    const created = this.#storage.transactionSync(
-      initializeMenuDraft.bind(null, this.#storage.sql, input.userId),
-    );
-    if (!created.ok) return created;
-    created.value.document.destroy();
-    await this.#importLiveOptions(organisationId, {
-      scope,
-      origin: { kind: "session_turn", execution: input.execution },
-      userId: input.userId,
-      deadlineAt: input.deadlineAt,
-    });
-    const operationId = await sha256Hex(input.operationId);
-    const edited = await this.#room(organisationId).mutate(
-      {
-        scope,
-        origin: { kind: "session_turn", execution: input.execution },
-        userId: input.userId,
-        deadlineAt: input.deadlineAt,
-      },
-      applyMenuEdit.bind(null, this.#storage.sql, input, operationId),
-      {
-        agent: input.agent,
-        operationId,
-        target: menuEditTarget(input.edit),
-      },
-    );
-    if (!edited.ok) return edited;
-    return this.#storedDraft();
   }
 
   /**
@@ -672,27 +611,6 @@ function menuEditTarget(edit: MenuDraftEdit): string {
       return edit.groupId;
     default:
       return assertNever(edit);
-  }
-}
-
-function applyMenuEdit(
-  sql: SqlStorage,
-  input: MenuDraftAgentEdit,
-  operationId: string,
-): MenuDraftCrdtResult<
-  Readonly<{ value: null; update: MenuDraftUpdate | null }>
-> {
-  const stored = readMenuDraft(sql);
-  if (!stored.ok) return stored;
-  const document = stored.value.document;
-  try {
-    const update = menuEditUpdate(document, input.edit, operationId);
-    if (!update.ok) return update;
-    const persisted = persistMenuDraft(sql, document, input.userId);
-    if (!persisted.ok) return persisted;
-    return { ok: true, value: { value: null, update: update.value } };
-  } finally {
-    document.destroy();
   }
 }
 

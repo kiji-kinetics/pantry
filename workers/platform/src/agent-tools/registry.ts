@@ -49,16 +49,11 @@ import {
   deviceSnapshotRead,
 } from "@kiji-kinetics/area-devices/server/agent-tools/devices/devices";
 import {
-  menuBoardArchive,
-  menuBoardComment,
-  menuBoardCreate,
-  menuBoardHistory,
   menuBoardRead,
   menuBoardScreenshot,
   menuDraftRead,
   menuPriceProposal,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/drafts";
-import { menuTranslationWrite } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/menu-translations";
 import {
   fileRead,
   fileSearch,
@@ -189,12 +184,7 @@ export const TOOLS = [
   productDescriptionDraftRead,
   productDescriptionDraftEdit,
   menuDraftRead,
-  menuTranslationWrite,
   menuBoardRead,
-  menuBoardComment,
-  menuBoardHistory,
-  menuBoardCreate,
-  menuBoardArchive,
   menuPriceProposal,
   menuBoardScreenshot,
   emailDraftRead,

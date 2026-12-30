@@ -37,7 +37,7 @@ import type {
  */
 
 /** A value of a board tool that its schema cannot refuse, with words for the model. */
-export class MenuBoardArgumentError extends MenuDraftRequestError {}
+class MenuBoardArgumentError extends MenuDraftRequestError {}
 
 /** What the model reads about the kinds of a change and their fields. */
 export const MENU_BOARD_CHANGE_DESCRIPTION =

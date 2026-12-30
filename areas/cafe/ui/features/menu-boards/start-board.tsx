@@ -8,15 +8,13 @@ import {
   type MenuBoardStart,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
-import { isRecord } from "@kiji-kinetics/std";
 import { Button } from "@kiji-kinetics/ui/index";
 import { ArrowLeft, X } from "lucide-react";
-import { controlAnswer, controlWrite } from "@kiji-kinetics/control/portal/control-client";
-import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
+import { createBoard } from "./menu-board-requests";
 import { OrderPageSetup, placeAddress } from "./order-page-setup";
 import { SHOP_PLACE_MESSAGES, ShopFloor, ShopPlaceStage, type ShopPlace } from "./shop-floor";
 import { StylePicture } from "./style-picture";
@@ -282,18 +280,17 @@ function MenuScreenStart(props: Readonly<{
     if (option === undefined) return;
     setBusy(true);
     setError(null);
-    const answer = await controlAnswer(controlWrite(controlPath(props.organisationId, "menu-boards"), "POST", {
+    const made = await createBoard(props.organisationId, {
       title: title.trim(),
       layout: option.layout,
       start: option.start,
-    }));
+    });
     setBusy(false);
-    const raw = answer.body;
-    if (answer.ok && isRecord(raw) && isRecord(raw.board) && typeof raw.board.boardId === "string") {
-      await props.onCreated(raw.board.boardId);
+    if (made.ok && typeof made.outcome.boardId === "string") {
+      await props.onCreated(made.outcome.boardId);
       return;
     }
-    const code = isRecord(raw) ? raw.error : undefined;
+    const code = made.ok ? null : made.code;
     setError(code === "organisation_role_insufficient"
       ? messages.role
       : code === "menu_board_limit"

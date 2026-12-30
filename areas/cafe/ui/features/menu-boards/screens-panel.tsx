@@ -10,14 +10,14 @@ import { isRecord } from "@kiji-kinetics/std";
 import { Select } from "@kiji-kinetics/ui/select";
 import { Button, CenterDialog, EmptyState } from "@kiji-kinetics/ui/index";
 import { MonitorPlay, Plus } from "lucide-react";
-import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlAnswer, controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import {
   defineMessages,
   MENU_LANGUAGE_NAMES,
   type MenuLanguage,
 } from "@kiji-kinetics/std/language";
-import { readMenuDraft } from "./menu-board-requests";
+import { changeScreen, pairScreen, readMenuDraft, type ScreenChange } from "./menu-board-requests";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
@@ -147,13 +147,11 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
   const boards = state.kind === "ready" ? state.boards : [];
   const screens = state.kind === "ready" ? state.screens : [];
   const languages = state.kind === "ready" ? state.languages : [];
-  const change = async (method: "PUT" | "DELETE", screenId: string, body?: unknown): Promise<void> => {
-    const answer = await controlAnswer(
-      controlWrite(controlPath(props.organisationId, `menu-screens/${encodeURIComponent(screenId)}`), method, body),
-    );
-    setMessage(answer.ok
+  const change = async (screenId: string, asked: ScreenChange): Promise<void> => {
+    const changed = await changeScreen(props.organisationId, screenId, asked);
+    setMessage(changed.ok
       ? null
-      : answer.status === 404
+      : changed.code === "organisation_role_insufficient"
         ? messages.changeRole
         : messages.changeFailed);
     await reload();
@@ -190,9 +188,9 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
         screen={screen}
         boards={boards}
         languages={languages}
-        onAssign={(boardId) => void change("PUT", screen.screenId, { boardId })}
-        onLanguages={(chosen) => void change("PUT", screen.screenId, { languages: chosen })}
-        onRemove={() => void change("DELETE", screen.screenId)}
+        onAssign={(boardId) => void change(screen.screenId, { kind: "board", boardId })}
+        onLanguages={(chosen) => void change(screen.screenId, { kind: "languages", languages: chosen })}
+        onRemove={() => void change(screen.screenId, { kind: "remove" })}
       />)}
     </ul>}
     <PairDialog
@@ -285,16 +283,13 @@ function PairDialog(props: Readonly<{
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const answer = await controlAnswer(
-      controlWrite(controlPath(props.organisationId, "menu-screens"), "POST", { code: normalized, name: name.trim(), boardId }),
-    );
-    const raw = answer.body;
+    const paired = await pairScreen(props.organisationId, { code: normalized, name: name.trim(), boardId });
     setBusy(false);
-    if (answer.ok) {
+    if (paired.ok) {
       await props.onPaired();
       return;
     }
-    setError(messages.pairFailure[pairFailure(isRecord(raw) ? raw.error : undefined)]);
+    setError(messages.pairFailure[pairFailure(paired.code)]);
   };
   return <CenterDialog
     open={props.open}

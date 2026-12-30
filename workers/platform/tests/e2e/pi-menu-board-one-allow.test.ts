@@ -28,6 +28,7 @@ import {
   redactIds,
   send,
   toolOutput,
+  createBoard,
 } from "./menu-board-journey-support";
 import { decideOperation, waitingOperations } from "./operation-support";
 import { LISTING_OUTCOME_REPLY, sendListingMessage } from "./pi-sdk-effect-support";
@@ -61,11 +62,11 @@ it(
     const journey = await installBoardJourney("one-allow", (body) =>
       respond(script, body),
     );
-    const created = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const created = await createBoard(BASE, journey.owner, {
       title: "Drinks",
       layout: "canvas_landscape",
     });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
     const boardId = boardIdOf(created.body);
     const socket = `${BASE}/menu-boards/${boardId}/socket`;
     const ownerPeer = await BoardPeer.open(socket, journey.owner);

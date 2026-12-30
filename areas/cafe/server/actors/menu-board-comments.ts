@@ -96,7 +96,8 @@ export function listMenuBoardComments(
         kind: row.author_kind === "agent" ? ("agent" as const) : ("person" as const),
         name: row.author_name,
       },
-      mine: viewer !== null && row.author_kind === "person" && row.author_user === viewer,
+      // An agent writes for a person: that person may delete its comment.
+      mine: viewer !== null && row.author_user === viewer,
       createdAt: row.created_at,
     };
     if (row.comment_id === row.thread_id) {
@@ -234,24 +235,23 @@ export function resolveMenuBoardComment(
 }
 
 /**
- * Deletes a person's own comment. A deleted first comment takes its whole
- * thread with it. An agent's comment has no author to delete it; a person
- * resolves its thread instead.
+ * Deletes a person's own comment, or the comment that an agent wrote for
+ * that person. A deleted first comment takes its whole thread with it.
  */
 export function deleteMenuBoardComment(
   sql: SqlStorage,
   input: Readonly<{ boardId: string; commentId: string; userId: UserId }>,
 ): Result<null, MenuBoardCommentError> {
   const row = sql
-    .exec<{ thread_id: string; author_kind: string; author_user: string }>(
-      "SELECT thread_id, author_kind, author_user FROM menu_board_comment WHERE board_id = ? AND comment_id = ?",
+    .exec<{ thread_id: string; author_user: string }>(
+      "SELECT thread_id, author_user FROM menu_board_comment WHERE board_id = ? AND comment_id = ?",
       input.boardId,
       input.commentId,
     )
     .toArray()[0];
   if (row === undefined)
     return { ok: false, error: { code: "menu_board_comment_missing" } };
-  if (row.author_kind !== "person" || row.author_user !== input.userId)
+  if (row.author_user !== input.userId)
     return { ok: false, error: { code: "menu_board_comment_not_author" } };
   if (row.thread_id === input.commentId)
     sql.exec(

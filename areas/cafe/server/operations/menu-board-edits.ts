@@ -43,7 +43,7 @@ import {
  */
 
 /** A failure of the room: its code, and the change of the list that it names. */
-type RoomError = Readonly<{ code: string; index?: number }>;
+export type RoomError = Readonly<{ code: string; index?: number }>;
 
 /** The Organisation Actor as these operations see it: it owns the boards. */
 type MenuBoardActor = PlacedActorRpc & {
@@ -99,13 +99,13 @@ const changedSchema = Type.Object(
   { additionalProperties: false },
 );
 
-const BOARD_MISSING = {
+export const BOARD_MISSING = {
   status: 404,
   words: { en: "No such menu board.", ja: "そのメニューボードはありません。" },
   agent: "Call menu_board_read with boardId null for the boards.",
 } as const;
 
-const ACCESS_ENDED = {
+export const ACCESS_ENDED = {
   status: 409,
   words: {
     en: "You can no longer change this menu board.",
@@ -387,7 +387,7 @@ function done(changed: MenuBoardChanged): OperationRun<Changed, never> {
 }
 
 /** A card has a refusal or its facts: a read that failed is thrown. */
-function cardRefusal<Refusal extends string>(
+export function cardRefusal<Refusal extends string>(
   answer: OperationRefused<Refusal> | Readonly<{ kind: "unavailable" }>,
 ): OperationRefused<Refusal> {
   if (answer.kind === "unavailable")
@@ -412,8 +412,8 @@ function editRefusal(
   }
 }
 
-/** The answers of the room that both operations have. */
-function notChanged(
+/** The answers of the room that each operation of a board has. */
+export function notChanged(
   code: string,
 ):
   | OperationRefused<"menu_board_access_ended">
@@ -480,7 +480,7 @@ async function menuBoardActor({
   });
 }
 
-async function changeBoard(
+export async function changeBoard(
   context: OperationContext<Env>,
   boardId: string,
   change: MenuBoardChangeRequest["change"],

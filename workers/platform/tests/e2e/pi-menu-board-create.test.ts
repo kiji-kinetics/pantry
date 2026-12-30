@@ -1,9 +1,10 @@
 // Plan 40B, the start screen: a new board starts from a layout's template,
 // a blank free canvas or a designed menu. The owner makes a blank canvas,
 // a Night market board, a Price list and a Leaflet through the Portal's
-// route; a viewer is refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
+// operation; a viewer is refused, and a design on a fixed layout is refused. Sous Chef makes a Gallery
 // board for a portrait TV with menu_board_create: a wrong start comes back
-// in words that it can act on, and the board that it makes has the Gallery
+// in words that it can act on, the board waits on one card for the owner who
+// asked, and the board that the allow makes has the Gallery
 // style, its photo row, and one band of the same size for each section,
 // which together fill the board's width. People open the board in its room
 // and see what Sous Chef made.
@@ -24,8 +25,14 @@ import {
   redactIds,
   send,
   toolOutput,
+  createBoard,
+  BOARD_SHOP,
 } from "./menu-board-journey-support";
-import { sendListingMessage } from "./pi-sdk-effect-support";
+import { decideOperation, waitingOperations } from "./operation-support";
+import {
+  LISTING_OUTCOME_REPLY,
+  sendListingMessage,
+} from "./pi-sdk-effect-support";
 import {
   ROOT_TS,
   openRouterText,
@@ -48,18 +55,21 @@ it(
     const journey = await installBoardJourney("create", (body) => respond(script, body));
 
     // A viewer cannot make a board; a design needs a free canvas layout.
-    const viewer = await send(`${BASE}/menu-boards`, journey.viewer, "POST", {
+    const viewer = await createBoard(BASE, journey.viewer, {
       title: "Viewer board",
       layout: "canvas_landscape",
       start: "blank",
     });
     expect(viewer.status).toBe(404);
-    const fixed = await send(`${BASE}/menu-boards`, journey.owner, "POST", {
+    const fixed = await createBoard(BASE, journey.owner, {
       title: "Wrong",
       layout: "three_columns",
       start: "gallery",
     });
-    expect([fixed.status, fixed.body]).toEqual([422, { ok: false, error: "menu_board_invalid" }]);
+    expect([fixed.status, fixed.body]).toMatchObject([
+      422,
+      { ok: false, error: "menu_board_start_unfit" },
+    ]);
 
     // The menu gets two more sections, so that a design has three bands.
     await addDraftSections(journey.owner, ["Coffee", "Pastries"]);
@@ -103,12 +113,36 @@ it(
       ROOT_TS,
       "<@U0PANTRY> Make a Gallery menu board for the portrait TV in the window. Call it Window.",
     );
+    // A new board waits on one card for the owner, who asked. The card shows
+    // the name, the layout and the start, and no board exists before the yes.
     await expect
       .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
-      .toContain("CR_DONE");
+      .toContain("CR_WAITS");
+    const before = await send(`${BASE}/menu-boards`, journey.owner, "GET");
+    expect(boardsOf(before.body).map((board) => board.title)).not.toContain("Window");
+    const owner = { session: journey.owner };
+    const [card, ...others] = await waitingOperations(BOARD_SHOP, owner);
+    expect(others).toEqual([]);
+    expect(card).toMatchObject({
+      operation: "menu_board.create",
+      level: 2,
+      facts: [
+        { label: { en: "Menu board" }, after: "Window", written: true },
+        { label: { en: "Layout" }, after: "canvas_portrait" },
+        { label: { en: "Starts from" }, after: "gallery" },
+      ],
+    });
+    if (card === undefined) throw new Error("No card waits");
+    const allowed = await decideOperation(BOARD_SHOP, owner, card, "allow");
+    expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+    await expect
+      .poll(delivered.bind(null, journey.slack), { timeout: 45_000 })
+      .toContain(LISTING_OUTCOME_REPLY);
     const listed = await send(`${BASE}/menu-boards`, journey.owner, "GET");
     const window = boardsOf(listed.body).find((board) => board.title === "Window");
     expect(window).toBeDefined();
+    // The answer of the allow names the board that the list shows.
+    expect(allowed.body).toMatchObject({ outcome: { boardId: window?.boardId } });
     script.boardId = window?.boardId ?? "";
     const peer = await BoardPeer.open(`${BASE}/menu-boards/${script.boardId}/socket`, journey.staff);
     try {
@@ -163,10 +197,10 @@ it(
 
 async function made(
   authority: Parameters<typeof send>[1],
-  body: Record<string, unknown>,
+  body: Parameters<typeof createBoard>[2],
 ): Promise<MenuBoardSnapshot> {
-  const created = await send(`${BASE}/menu-boards`, authority, "POST", body);
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  const created = await createBoard(BASE, authority, body);
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
   const boardId = boardIdOf(created.body);
   const peer = await BoardPeer.open(`${BASE}/menu-boards/${boardId}/socket`, authority);
   try {
@@ -217,8 +251,9 @@ function respond(script: Script, body: Record<string, unknown>): Response {
         "cr_make",
       );
     case 4:
-      expect(JSON.parse(last)).toMatchObject({ board: { title: "Window", layout: "canvas_portrait" } });
-      return openRouterText("CR_DONE", "cr_done");
+      // The board waits for the person who asked.
+      expect(JSON.parse(last)).toMatchObject({ kind: "operation_staged" });
+      return openRouterText("CR_WAITS", "cr_waits");
     default:
       throw new Error(`Unexpected create model request ${script.steps}`);
   }

@@ -307,11 +307,10 @@ async function respond(
       return openRouterToolCall(
         "menu_translation_write",
         {
-          boardId: null,
           translations: [
-            { target: "option_group_name", id: GROUP, prop: null, language: "en", text: "Milk" },
-            { target: "option_name", id: `${GROUP}/${OAT}`, prop: null, language: "en", text: "Oat milk" },
-            { target: "option_name", id: `${GROUP}/${SOY}`, prop: null, language: "en", text: "Soy milk" },
+            { target: "option_group_name", id: GROUP, language: "en", text: "Milk" },
+            { target: "option_name", id: `${GROUP}/${OAT}`, language: "en", text: "Oat milk" },
+            { target: "option_name", id: `${GROUP}/${SOY}`, language: "en", text: "Soy milk" },
           ],
         },
         "pi_menu_options_translate",

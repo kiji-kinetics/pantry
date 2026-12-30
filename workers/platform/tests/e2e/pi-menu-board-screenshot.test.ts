@@ -37,6 +37,7 @@ import {
   type BoardJourney,
   boardEditElements,
   menuBoardEditArgs,
+  createBoard,
 } from "./menu-board-journey-support";
 import { sendListingMessage } from "./pi-sdk-effect-support";
 import {
@@ -257,12 +258,12 @@ async function makeBoard(
   title: string,
   start: MenuBoardStart,
 ): Promise<string> {
-  const created = await send(`${BASE}/menu-boards`, owner, "POST", {
+  const created = await createBoard(BASE, owner, {
     title,
     layout: "canvas_landscape",
     start,
   });
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
   return boardIdOf(created.body);
 }
 

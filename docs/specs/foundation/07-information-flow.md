@@ -430,7 +430,7 @@ planner and interpreter; a second policy engine.
 - No sink names `commerce.catalog.publish` or `commerce.catalog.update_description`.
   Commerce execution names `commerce.action.propose`, so a catalogue publish does not
   meet rule 4.
-- `schedule_follow_up` and `menu_board_archive` run no exit check. The proposal tools and the surface tools also run none
+- `schedule_follow_up` runs no exit check. The proposal tools and the surface tools also run none
   ([Refactor 17](../../refactor-17.md), Appendix C). Plan 89 says that a follow-up asks.
 - No source adapter makes a public label for a published menu, a fetched page or
   documentation. The link read gives a page the message's ingress label, and a
