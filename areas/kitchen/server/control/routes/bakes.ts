@@ -3,10 +3,7 @@ import {
   parseBakeDecisionInput,
   parseBakeRunActionInput,
   parseHandBakeInput,
-  parseBakePlanAcceptInput,
-  parseBakePlanDismissInput,
   parseBakePlanPriceStepInput,
-  parseShopDayCloseInput,
   isSellOutWindowDays,
   type BakeRunActionInput,
   type HandBakeInput,
@@ -22,16 +19,9 @@ import type {
 import { setBakeAuthority } from "../../bakes/authority";
 import { handRecordView } from "../../bakes/hand-records";
 import { readBakePlanForPage } from "../../bakes/deadline-card";
-import { changeCounterStock } from "../../bakes/counter-stock";
 import { readSellOutBoard } from "../../bakes/sell-outs";
+import { readShopDayView, type ShopDayErrorCode } from "../../bakes/shop-day";
 import {
-  closeShopDayFromSheet,
-  readShopDayView,
-  type ShopDayErrorCode,
-} from "../../bakes/shop-day";
-import {
-  acceptBakePlanStep,
-  dismissBakePlanSuggestion,
   planStepId,
   recordBakePlanPriceStep,
   type BakePlanWriteError,
@@ -63,7 +53,9 @@ import {
  * An admin or the owner also sets the authority of each kitchen location
  * (Plan 24 S5): shadow mode, the default, or approval mode. A person with the
  * operator role or a higher one records, corrects and undoes a hand bake,
- * and reads and closes the day of the shop with its cash count (Plan 110).
+ * and reads the day of the shop (Plan 110). The close of the day, the discard
+ * of leftovers, a suggestion of the bake plan, and the pause, the resume and
+ * the stop of a run are operations (FND-12) and have no route here.
  */
 export type BakeControlRoute = Readonly<{
   kind: "bakes";
@@ -72,12 +64,8 @@ export type BakeControlRoute = Readonly<{
     | Readonly<{ kind: "board" }>
     | Readonly<{ kind: "sell_outs" }>
     | Readonly<{ kind: "plan" }>
-    | Readonly<{ kind: "plan_accept" }>
-    | Readonly<{ kind: "plan_dismiss" }>
     | Readonly<{ kind: "plan_price_step" }>
-    | Readonly<{ kind: "close_day" }>
     | Readonly<{ kind: "shop_day" }>
-    | Readonly<{ kind: "shop_day_close" }>
     | Readonly<{ kind: "authority" }>
     | Readonly<{ kind: "decision"; proposalId: string }>
     | Readonly<{ kind: "run"; proposalId: string }>
@@ -85,15 +73,10 @@ export type BakeControlRoute = Readonly<{
 }>;
 
 const BAKES =
-  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(authority|sell-outs|close-day|shop-day|shop-day\/close|plan|plan\/accept|plan\/dismiss|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
+  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(authority|sell-outs|shop-day|plan|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
 
-const PLAN_TARGETS = new Map<
-  string,
-  "plan" | "plan_accept" | "plan_dismiss" | "plan_price_step"
->([
+const PLAN_TARGETS = new Map<string, "plan" | "plan_price_step">([
   ["plan", "plan"],
-  ["plan/accept", "plan_accept"],
-  ["plan/dismiss", "plan_dismiss"],
   ["plan/price-step", "plan_price_step"],
 ]);
 
@@ -107,16 +90,8 @@ export function matchBakeControlRoute(
     return { kind: "bakes", organisationIdRaw, target: { kind: "authority" } };
   if (match[2] === "sell-outs")
     return { kind: "bakes", organisationIdRaw, target: { kind: "sell_outs" } };
-  if (match[2] === "close-day")
-    return { kind: "bakes", organisationIdRaw, target: { kind: "close_day" } };
   if (match[2] === "shop-day")
     return { kind: "bakes", organisationIdRaw, target: { kind: "shop_day" } };
-  if (match[2] === "shop-day/close")
-    return {
-      kind: "bakes",
-      organisationIdRaw,
-      target: { kind: "shop_day_close" },
-    };
   const plan = PLAN_TARGETS.get(match[2] ?? "");
   if (plan !== undefined)
     return { kind: "bakes", organisationIdRaw, target: { kind: plan } };
@@ -156,14 +131,8 @@ export function handleBakeControlRoute(
       return viewerRead(request, env, route.organisationIdRaw, (authorized) =>
         readPlan(request, env, authorized),
       );
-    case "plan_accept":
-      return acceptPlan(request, env, route.organisationIdRaw);
-    case "plan_dismiss":
-      return dismissPlan(request, env, route.organisationIdRaw);
     case "plan_price_step":
       return recordPriceStep(request, env, route.organisationIdRaw);
-    case "close_day":
-      return closeDay(request, env, route.organisationIdRaw);
     case "shop_day":
       return memberRead(
         request,
@@ -172,8 +141,6 @@ export function handleBakeControlRoute(
         (authorized) => readShopDay(env, authorized),
         "operator",
       );
-    case "shop_day_close":
-      return closeShopDay(request, env, route.organisationIdRaw);
     case "authority":
       return putAuthority(request, env, route.organisationIdRaw);
     case "decision":
@@ -335,66 +302,6 @@ function planRefusal(error: BakePlanWriteError): BakeWriteOutcome {
   };
 }
 
-/** An admin or the owner accepts a suggested level, as they set a level. */
-function acceptPlan(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  return bakeWrite(request, env, organisationIdRaw, {
-    method: "POST",
-    role: "admin",
-    path: "plan/accept",
-    parse: (value) => {
-      const parsed = parseBakePlanAcceptInput(value);
-      return parsed.ok ? parsed.value : null;
-    },
-    invalid: "bake_plan_invalid",
-    operation: () => "kitchen.bake_plan.accept",
-    write: async (authorized, input, idempotencyKey) => {
-      const accepted = await acceptBakePlanStep({
-        scope: authorized.executionScope,
-        request: input,
-        stepId: planStepId(idempotencyKey),
-        acceptedBy: authorized.authenticated.session.userId,
-        now: Date.now(),
-      });
-      return accepted.ok
-        ? { ok: true, body: { steps: accepted.value } }
-        : planRefusal(accepted.error);
-    },
-  });
-}
-
-function dismissPlan(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  return bakeWrite(request, env, organisationIdRaw, {
-    method: "POST",
-    role: "admin",
-    path: "plan/dismiss",
-    parse: (value) => {
-      const parsed = parseBakePlanDismissInput(value);
-      return parsed.ok ? parsed.value : null;
-    },
-    invalid: "bake_plan_invalid",
-    operation: () => "kitchen.bake_plan.dismiss",
-    write: async (authorized, input) => {
-      const dismissed = await dismissBakePlanSuggestion({
-        scope: authorized.executionScope,
-        request: input,
-        dismissedBy: authorized.authenticated.session.userId,
-        now: Date.now(),
-      });
-      return dismissed.ok
-        ? { ok: true, body: { until: dismissed.value.until } }
-        : planRefusal(dismissed.error);
-    },
-  });
-}
-
 /**
  * D12: after the page opened the Commerce price action, the step keeps its
  * receipt for the paid-off line. The price changes only when an owner or an
@@ -431,88 +338,6 @@ function recordPriceStep(
 }
 
 /**
- * Plan 106: Close the day. An operator or a higher role discards the pieces
- * left on the counter; the engine records them as waste, as "Adjust stock"
- * does. The body names the pieces that the person saw, so a sale in between
- * refuses the discard and nothing changes.
- */
-function closeDay(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  return bakeWrite(request, env, organisationIdRaw, {
-    method: "POST",
-    role: "operator",
-    path: "close-day",
-    parse: parseCloseDayInput,
-    invalid: "close_day_invalid",
-    operation: () => "kitchen.close_day.discard",
-    write: async (authorized, input, idempotencyKey) => {
-      const organisation =
-        await requireActiveOrganisationActor<KitchenOrganisationActor>({
-          env,
-          organisationId: authorized.organisationId,
-          now: Date.now(),
-        });
-      const board = await organisation.readBakeBoard({
-        organisationId: authorized.organisationId,
-      });
-      if (!board.ok)
-        return {
-          ok: false,
-          code: "bakes_unavailable",
-          message: bakeText("Bakes are not available now. Try again."),
-          status: 503,
-        };
-      const product = board.value.products.find(
-        (candidate) => candidate.inventoryItemId === input.inventoryItemId,
-      );
-      if (product === undefined || product.counterPieces !== input.pieces)
-        return {
-          ok: false,
-          code: "close_day_changed",
-          message: bakeText(
-            "The counter stock changed since you looked. Nothing was discarded. Look again.",
-          ),
-          status: 409,
-        };
-      const discarded = await changeCounterStock(
-        env,
-        authorized.executionScope,
-        {
-          // The counted item has one position in the shop.
-          product: {
-            inventoryItemId: product.inventoryItemId,
-            productName: product.name,
-            stockLocationId: null,
-          },
-          pieces: -input.pieces,
-          key: `close_day_${idempotencyKey}`,
-          reason: `Close the day: ${input.pieces} pieces of ${product.name} left on the counter.`,
-          changedBy: authorized.authenticated.session.userId,
-          movement: "waste",
-        },
-      );
-      return discarded.ok
-        ? {
-            ok: true,
-            body: {
-              inventoryItemId: input.inventoryItemId,
-              discarded: input.pieces,
-            },
-          }
-        : {
-            ok: false,
-            code: discarded.error.code,
-            message: discarded.error.message,
-            status: discarded.error.code === "bake_stock_refused" ? 409 : 503,
-          };
-    },
-  });
-}
-
-/**
  * Plan 110 phase 2: the day of the shop on the Close the day sheet, with the
  * cash that the drawer should hold. An operator or a higher role reads it,
  * as they close it.
@@ -535,62 +360,8 @@ async function readShopDay(
       );
 }
 
-/**
- * Plan 110 phase 2: the cash step of Close the day closes the shop day with
- * the counted cash, the cash paid from the drawer and the next float. The
- * answer is the closed day.
- */
-function closeShopDay(
-  request: Request,
-  env: Env,
-  organisationIdRaw: string,
-): Promise<Response> {
-  return bakeWrite(request, env, organisationIdRaw, {
-    method: "POST",
-    role: "operator",
-    path: "shop-day/close",
-    parse: parseShopDayCloseInput,
-    invalid: "shop_day_close_invalid",
-    operation: () => "kitchen.shop_day.close",
-    write: async (authorized, input, idempotencyKey) => {
-      const closed = await closeShopDayFromSheet(
-        {
-          env,
-          scope: authorized.executionScope,
-          actor: authorized.authenticated.session.userId,
-        },
-        input,
-        `shop_day_${idempotencyKey}`,
-      );
-      return closed.ok
-        ? { ok: true, body: closed.value, plain: true }
-        : {
-            ok: false,
-            code: closed.error.code,
-            message: closed.error.message,
-            status: shopDayStatus(closed.error.code),
-          };
-    },
-  });
-}
-
 function shopDayStatus(code: ShopDayErrorCode): number {
   return code === "commerce_unavailable" ? 503 : 409;
-}
-
-function parseCloseDayInput(
-  value: Record<string, unknown>,
-): Readonly<{ inventoryItemId: string; pieces: number }> | null {
-  const { inventoryItemId, pieces } = value;
-  return typeof inventoryItemId === "string" &&
-    inventoryItemId.length > 0 &&
-    inventoryItemId.length <= 255 &&
-    typeof pieces === "number" &&
-    Number.isInteger(pieces) &&
-    pieces >= 1 &&
-    pieces <= 10_000
-    ? { inventoryItemId, pieces }
-    : null;
 }
 
 type Authorized = Extract<
@@ -599,12 +370,7 @@ type Authorized = Extract<
 >;
 
 type BakeWriteOutcome =
-  | Readonly<{
-      ok: true;
-      body: Readonly<Record<string, unknown>>;
-      /** The body is the whole answer, with no `ok`: a view that the page parses strictly. */
-      plain?: true;
-    }>
+  | Readonly<{ ok: true; body: Readonly<Record<string, unknown>> }>
   | Readonly<{ ok: false; code: string; message: string; status: number }>;
 
 /**
@@ -692,8 +458,7 @@ async function bakeWrite<Input>(
   );
   if (!written.ok)
     return refusal(written.code, written.message, written.status);
-  const responseBody =
-    written.plain === true ? written.body : { ok: true, ...written.body };
+  const responseBody = { ok: true, ...written.body };
   await recordSessionMutationReceipt(
     authorized,
     admitted,
@@ -876,18 +641,26 @@ function runCommand(
         requester: { ...requester, via: "person" },
       };
     default:
-      return {
-        kind: "run_action",
-        proposalId,
-        action: { kind: input.action },
-        requester: { ...requester, via: "person" },
-      };
+      throw new Error("A pause, a resume and a stop are operations");
   }
 }
 
+/** A start, a check or a settle: each other step of a run is an operation. */
+function parsePageRunAction(
+  value: Record<string, unknown>,
+): BakeRunActionInput | null {
+  const input = parseBakeRunActionInput(value);
+  return input === null ||
+    input.action === "pause" ||
+    input.action === "resume" ||
+    input.action === "stop"
+    ? null
+    : input;
+}
+
 /**
- * A person's start, pause, resume, stop, settle or check of a run. The
- * Organisation Actor runs the same check for the agent's pause request.
+ * A person's start, settle or check of a run. The Organisation Actor runs
+ * the same check for the operations that pause, resume and stop a run.
  */
 function actOnRun(
   request: Request,
@@ -897,7 +670,7 @@ function actOnRun(
 ): Promise<Response> {
   return runPortalBakeCommand(request, env, organisationIdRaw, {
     path: `proposals/${proposalId}/run`,
-    parse: parseBakeRunActionInput,
+    parse: parsePageRunAction,
     invalid: "bake_run_action_invalid",
     operation: (input) => `kitchen.bake_run.${input.action}`,
     command: (input, requester) => runCommand(proposalId, input, requester),

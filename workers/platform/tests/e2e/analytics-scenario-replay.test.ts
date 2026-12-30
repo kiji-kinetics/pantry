@@ -268,10 +268,15 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   const leftovers = houjichaCounter?.counterPieces ?? 0;
   expect(leftovers).toBeGreaterThan(0);
   const discarded = await send(
-    `${base}/bakes/close-day`,
+    `${base}/operations/counter_leftovers.discard`,
     operator.session,
     "POST",
-    { inventoryItemId: houjichaItem.inventoryItemId, pieces: leftovers },
+    {
+      input: {
+        inventoryItemId: houjichaItem.inventoryItemId,
+        pieces: leftovers,
+      },
+    },
   );
   expect(discarded.status, JSON.stringify(discarded.body)).toBe(200);
   await reconcileFeed();

@@ -309,7 +309,8 @@ export function parseBakePlan(value: unknown): BakePlan {
   return result.value;
 }
 
-const acceptInputSchema = Type.Object(
+/** The input of the operation `bake_plan.accept` (FND-12). */
+export const bakePlanAcceptSchema = Type.Object(
   {
     inventoryItemId: text,
     weekday,
@@ -318,28 +319,25 @@ const acceptInputSchema = Type.Object(
     firstDate: date,
     timeZone: text,
     reasonText: longText,
-    /** A product on the same oven that gives its oven time (D10). */
-    lower: Type.Optional(
-      Type.Union([
-        Type.Object(
-          { inventoryItemId: text, fromPieces: pieces, toPieces: pieces },
-          closed,
-        ),
-        Type.Null(),
-      ]),
-    ),
+    /** A product on the same oven that gives its oven time (D10), or null. */
+    lower: Type.Union([
+      Type.Object(
+        { inventoryItemId: text, fromPieces: pieces, toPieces: pieces },
+        closed,
+      ),
+      Type.Null(),
+    ]),
   },
   closed,
 );
-export type BakePlanAcceptInput = Static<typeof acceptInputSchema>;
-export const parseBakePlanAcceptInput = recordParser(acceptInputSchema);
+export type BakePlanAcceptInput = Static<typeof bakePlanAcceptSchema>;
 
-const dismissInputSchema = Type.Object(
+/** The input of the operation `bake_plan.dismiss` (FND-12). */
+export const bakePlanDismissSchema = Type.Object(
   { inventoryItemId: text, weekday, timeZone: text },
   closed,
 );
-export type BakePlanDismissInput = Static<typeof dismissInputSchema>;
-export const parseBakePlanDismissInput = recordParser(dismissInputSchema);
+export type BakePlanDismissInput = Static<typeof bakePlanDismissSchema>;
 
 const priceStepInputSchema = Type.Object(
   {

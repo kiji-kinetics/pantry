@@ -384,6 +384,7 @@ function CashAndSummary(
               nextFloatMinor,
               ...(day.firstClose ? { openingFloatMinor: opening } : {}),
               expectedBeforePaidOutMinor: day.expectedBeforePaidOutMinor,
+              businessDate: day.summary.businessDate,
             })
             .then((outcome) => {
               // A sale since the read: read the day again, and the person

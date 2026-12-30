@@ -43,6 +43,7 @@ import {
 } from "../cost-plan-store";
 import { amountWithUnit } from "../quantity-text";
 import { NONE } from "./stock-parts";
+import { moneyText } from "./texts";
 
 /**
  * The single saves of Costs & margins, as operations (FND-12): the pack terms
@@ -58,17 +59,6 @@ const AUTHORITY = {
   role: "operator",
   readRole: "operator",
 } as const;
-
-/** An amount of money on a card, the same text in each language. */
-function moneyText(amountMinor: number, currency: string): string {
-  try {
-    const format = new Intl.NumberFormat("en", { style: "currency", currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(amountMinor / 10 ** digits);
-  } catch {
-    return `${String(amountMinor)} ${currency}`;
-  }
-}
 
 /** A text that a person may leave empty: null with no characters. */
 function textOrNull(value: string | null): string | null {

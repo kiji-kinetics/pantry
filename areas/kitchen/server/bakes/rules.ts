@@ -1,5 +1,6 @@
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { BakeDeciderRole } from "./records";
+import type { BakeRunError } from "./run";
 
 /**
  * The rules that the bake proposals (Plan 24 S1) and the hand bakes share: who
@@ -42,6 +43,8 @@ export type BakeCommandError = Readonly<{
     /** Nobody knows if the stock changed. The same request finishes it. */
     | "bake_stock_unavailable";
   message: string;
+  /** With `bake_run_refused`: the state rule of the run that refused. */
+  run?: BakeRunError["code"];
 }>;
 
 /** The most pieces of one bake. */

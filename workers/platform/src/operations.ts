@@ -19,6 +19,16 @@ import {
   emailDraftEdit,
   emailDraftEditUndo,
 } from "@kiji-kinetics/area-inbox/server/operations/email-draft";
+import {
+  bakePlanAccept,
+  bakePlanDismiss,
+  handBakeRecord,
+} from "@kiji-kinetics/area-kitchen/server/operations/bake-plan";
+import {
+  bakeRunPause,
+  bakeRunResume,
+  bakeRunStop,
+} from "@kiji-kinetics/area-kitchen/server/operations/bake-runs";
 import { bakeLevelSet } from "@kiji-kinetics/area-kitchen/server/operations/bakes";
 import {
   costsPlanSave,
@@ -39,6 +49,10 @@ import {
   productionRequestCreate,
   purchaseRequestUpdate,
 } from "@kiji-kinetics/area-kitchen/server/operations/requests";
+import {
+  counterLeftoversDiscard,
+  shopDayClose,
+} from "@kiji-kinetics/area-kitchen/server/operations/shop-day";
 import {
   stockAdjust,
   stockCount,
@@ -81,6 +95,14 @@ export const AGENT_OPERATIONS = [
   costsPlanSave,
   costsSheetEdit,
   costsSheetEditUndo,
+  shopDayClose,
+  counterLeftoversDiscard,
+  bakeRunPause,
+  bakeRunResume,
+  bakeRunStop,
+  bakePlanAccept,
+  bakePlanDismiss,
+  handBakeRecord,
   rosterShiftsSet,
   shopHoursChange,
   menuBoardPublish,

@@ -117,6 +117,9 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.bakeRunPause]: {
     when: "When the work pauses a bake run",
   },
+  [CAPABILITY_KEYS.bakeRunControl]: {
+    when: "When the work resumes or stops a bake run",
+  },
   [CAPABILITY_KEYS.kitchenScheduleRun]: {
     when: "When the work runs a Kitchen recipe or workflow schedule to check output or a deadline with no open page",
   },

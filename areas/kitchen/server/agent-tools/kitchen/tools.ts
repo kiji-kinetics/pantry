@@ -16,12 +16,9 @@ export { workflowCanvasMove, workflowCanvasRead } from "./workflow-canvas";
 export {
   bakeProposal,
   bakeRead,
-  bakeRunPause,
   bakeRunRead,
-  handBakeProposal,
   sellOutReportRead,
 } from "./bakes";
-export { shopDayClosePropose } from "./shop-day";
 export { kitchenScheduleRun } from "./schedule-run";
 export { kitchenPhysicsVerify } from "./physics-verify";
 export {

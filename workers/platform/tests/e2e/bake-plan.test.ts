@@ -82,7 +82,11 @@ import {
   installOperationsChannel,
   slackSimulator,
 } from "./slack-journey-support";
-import { allowWaitingOperation, saveShopHours } from "./operation-support";
+import {
+  allowWaitingOperation,
+  saveShopHours,
+  waitingOperations,
+} from "./operation-support";
 
 const MERCHANT_ID = "merchant_bake_plan";
 const WORKFLOW_ID = "financier";
@@ -166,7 +170,10 @@ type PastDay = Readonly<{
   waste?: number;
 }>;
 
-type BakePlanJourney = Journey & { readPlanArgs: Record<string, unknown> };
+type BakePlanJourney = Journey & {
+  readPlanArgs: Record<string, unknown>;
+  keepArgs: Record<string, unknown>;
+};
 
 /**
  * The journey runs on the real clock, and the plan is the plan of tomorrow.
@@ -204,6 +211,7 @@ async function bakePlanJourney(): Promise<void> {
     inventoryItemId: "",
     proposalId: "",
     readPlanArgs: {},
+    keepArgs: {},
   };
   network.use(
     slack.handler,
@@ -614,19 +622,26 @@ async function bakePlanJourney(): Promise<void> {
     firstDate: tomorrow,
     timeZone: TIME_ZONE,
     reasonText: raise.suggestion?.reasonText ?? "",
+    lower: null,
   };
-  const acceptUrl = `${base}/bakes/plan/accept`;
-  const byViewer = await send(acceptUrl, viewer.session, "POST", accept);
-  expect(byViewer.status).toBe(403);
-  expect(byViewer.body).toMatchObject({ error: "bake_role_insufficient" });
-  const byOperator = await send(acceptUrl, operator.session, "POST", accept);
+  // The page sends the operation `bake_plan.accept` (FND-12).
+  const acceptUrl = `${base}/operations/bake_plan.accept`;
+  const byViewer = await send(acceptUrl, viewer.session, "POST", {
+    input: accept,
+  });
+  expect(byViewer.status).toBe(404);
+  expect(byViewer.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
+  const byOperator = await send(acceptUrl, operator.session, "POST", {
+    input: accept,
+  });
   expect(byOperator.status).toBe(404);
   expect(byOperator.body).toMatchObject({
     error: "organisation_role_insufficient",
   });
   const pastDate = await send(acceptUrl, admin.session, "POST", {
-    ...accept,
-    firstDate: week(1),
+    input: { ...accept, firstDate: week(1) },
   });
   expect(pastDate.status).toBe(422);
   expect(pastDate.body).toMatchObject({ error: "bake_plan_invalid" });
@@ -634,7 +649,7 @@ async function bakePlanJourney(): Promise<void> {
     acceptUrl,
     admin.session,
     "POST",
-    accept,
+    { input: accept },
     "accept-matcha",
   );
   expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
@@ -642,7 +657,7 @@ async function bakePlanJourney(): Promise<void> {
     acceptUrl,
     admin.session,
     "POST",
-    accept,
+    { input: accept },
     "accept-matcha",
   );
   expect(repeated).toEqual(accepted);
@@ -650,7 +665,7 @@ async function bakePlanJourney(): Promise<void> {
     acceptUrl,
     admin.session,
     "POST",
-    accept,
+    { input: accept },
     "accept-matcha-again",
   );
   expect(stale.status).toBe(409);
@@ -668,19 +683,38 @@ async function bakePlanJourney(): Promise<void> {
     ],
   });
 
-  // 9. The admin keeps the houjicha level: the suggestion goes for 28 days.
-  const dismissed = await send(
-    `${base}/bakes/plan/dismiss`,
-    admin.session,
+  // 9. Keep. An operator cannot keep a level. The owner asks the agent to
+  //    keep the houjicha level: the operation `bake_plan.dismiss` (FND-12)
+  //    waits on a card, the owner allows it, and the suggestion goes for 28
+  //    days.
+  journey.keepArgs = {
+    inventoryItemId: products.lower.inventoryItemId,
+    weekday,
+    timeZone: TIME_ZONE,
+  };
+  const operatorKeep = await send(
+    `${base}/operations/bake_plan.dismiss`,
+    operator.session,
     "POST",
-    {
-      inventoryItemId: products.lower.inventoryItemId,
-      weekday,
-      timeZone: TIME_ZONE,
-    },
+    { input: journey.keepArgs },
   );
+  expect(operatorKeep.status).toBe(404);
+  const keepChat = await scriptedChat(fixture, owner, "KEEPLEVEL");
+  expect(row(await readPlan(base, viewer), "lower").suggestion).not.toBeNull();
+  const [keepCard] = await waitingOperations(fixture, owner);
+  expect(keepCard).toMatchObject({
+    operation: "bake_plan.dismiss",
+    level: 2,
+    facts: [
+      { label: { en: "Product", ja: "商品" }, written: true },
+      { after: { en: `Stays away until ${addShopDays(today, 28)}` } },
+    ],
+  });
+  const dismissed = await allowWaitingOperation(fixture, owner, keepChat);
   expect(dismissed.status, JSON.stringify(dismissed.body)).toBe(200);
-  expect(dismissed.body).toMatchObject({ until: addShopDays(today, 28) });
+  expect(dismissed.body).toMatchObject({
+    outcome: { until: addShopDays(today, 28) },
+  });
 
   // 10. The price step. The admin keeps its receipt for the paid-off line; a
   //     viewer cannot, and the same request again writes one step. While the
@@ -940,6 +974,7 @@ async function bakePlanJourney(): Promise<void> {
           viewerPriceAction: viewerPriceBody,
           priceActionPermission: offPriceBody,
           operatorProposal: refusedProposal.body,
+          operatorKeep: operatorKeep.body,
         },
       },
       { tomorrow, dayName, deadlineClock },
@@ -957,6 +992,11 @@ function scripts(journey: BakePlanJourney): Readonly<Record<string, Script>> {
     PROPOSELEVEL: {
       tool: "bake_level_set",
       args: () => journey.readPlanArgs,
+      ask: ["kitchen.bake.propose"],
+    },
+    KEEPLEVEL: {
+      tool: "bake_plan_dismiss",
+      args: () => journey.keepArgs,
       ask: ["kitchen.bake.propose"],
     },
   };

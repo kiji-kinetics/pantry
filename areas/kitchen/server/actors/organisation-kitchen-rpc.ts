@@ -1,6 +1,9 @@
 import type { CostsSheetFailureCode } from "@kiji-kinetics/costs-sheet-crdt/protocol";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
-import type { BakeBoardRecords } from "@kiji-kinetics/kitchen-control-api";
+import type {
+  BakeBoardRecords,
+  BakeRunRecord,
+} from "@kiji-kinetics/kitchen-control-api";
 import type { PlanFailureCode } from "@kiji-kinetics/production-plan-crdt/protocol";
 import type {
   DraftChangeSet,
@@ -52,6 +55,9 @@ export interface OrganisationKitchenRpc {
   readBakeBoard(
     input: Readonly<{ organisationId: OrganisationId }>,
   ): Promise<Result<BakeBoardRecords, OrganisationPlacementConflict>>;
+  readBakeRun(
+    input: Readonly<{ organisationId: OrganisationId; proposalId: string }>,
+  ): Promise<Result<BakeRunRecord | null, OrganisationPlacementConflict>>;
   runBakeCommand(
     input: Readonly<{ organisationId: OrganisationId; command: BakeCommand }>,
   ): Promise<

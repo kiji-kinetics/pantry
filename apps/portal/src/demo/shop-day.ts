@@ -84,6 +84,6 @@ function openDay(shop: DemoShop): ShopDayView {
 export const shopDayArea: DemoArea = (request) => {
   if (request.path === "/bakes/shop-day" && isRead(request))
     return { status: 200, body: openDay(request.shop) };
-  if (request.path === "/bakes/shop-day/close") return NOT_SAVED;
+  if (request.path === "/operations/shop_day.close") return NOT_SAVED;
   return null;
 };

@@ -124,11 +124,21 @@ export const sellOutsArea: DemoArea = (request) => {
     const days = Number(query.get("days") ?? "7");
     return { status: 200, body: sellOutBoard(shop, days) };
   }
-  if (path === "/bakes/close-day" && isRecord(body)) {
+  // The operation `counter_leftovers.discard` (FND-12), as the sheet sends it.
+  if (
+    path === "/operations/counter_leftovers.discard" &&
+    isRecord(body) &&
+    isRecord(body.input)
+  ) {
+    const { inventoryItemId, pieces } = body.input;
     const item = STOCKED.find(
-      (candidate) => candidate.inventoryItemId === body.inventoryItemId,
+      (candidate) => candidate.inventoryItemId === inventoryItemId,
     );
-    if (item === undefined || body.pieces !== shop.counter(item))
+    if (
+      item === undefined ||
+      typeof pieces !== "number" ||
+      pieces !== shop.counter(item)
+    )
       return refused(
         "close_day_changed",
         localText(
@@ -136,11 +146,8 @@ export const sellOutsArea: DemoArea = (request) => {
           "確認した後にカウンターの在庫が変わりました。何も廃棄していません。もう一度確認してください。",
         ),
       );
-    shop.changeCounter(item, -body.pieces);
-    return ok({
-      inventoryItemId: item.inventoryItemId,
-      discarded: body.pieces,
-    });
+    shop.changeCounter(item, -pieces);
+    return ok({ outcome: { discardedPieces: pieces } });
   }
   return asks(request);
 };

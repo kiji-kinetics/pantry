@@ -394,13 +394,13 @@ export function tradeRequests({
       ),
       change(
         "We baked the Houjicha financiers by hand: 12 planned, 11 good. Record it.",
-        "bake_hand_record_propose",
+        "hand_bake_record",
         field("plannedPieces", 12),
         field("goodPieces", 11),
       ),
       change(
         "今日のレジ締めをお願いします。開店時の釣り銭は10,000円、ドロワーの現金は12,300円、出金は0円、明日の釣り銭は10,000円です。",
-        "shop_day_close_propose",
+        "shop_day_close",
         field("countedCashMinor", 12300),
         field("nextFloatMinor", 10000),
       ),

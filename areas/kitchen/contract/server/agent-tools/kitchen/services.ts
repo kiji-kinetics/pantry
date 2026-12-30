@@ -20,7 +20,6 @@ import type {
 import type { PageViewCommand } from "@kiji-kinetics/control-api";
 import type {
   AnalyticsScenarioRunRequest,
-  HandBakeDraft,
   KitchenSimulationJobTarget,
   SellOutWindowDays,
   SetKitchenProductWorkflowInput,
@@ -267,34 +266,9 @@ export type SellOutReadRequest = Readonly<{
 type SellOutReadTool = (request: SellOutReadRequest) => Promise<unknown>;
 type BakeProposeTool = (request: BakeProposeRequest) => Promise<unknown>;
 
-/** A hand bake as the agent names it. Pantry adds the name of the product. */
-export type HandBakeProposeRequest = Omit<HandBakeDraft, "productName">;
-type HandBakeProposeTool = (
-  request: HandBakeProposeRequest,
-) => Promise<unknown>;
-
-/**
- * Plan 110 phase 2: the close of the shop's day as the agent proposes it, in
- * the minor unit of the day's currency. `openingFloatMinor` is the float that
- * the drawer started with, only on the shop's first close; else null.
- */
-export type ShopDayCloseProposeRequest = Readonly<{
-  countedCashMinor: number;
-  cashPaidOutMinor: number;
-  nextFloatMinor: number;
-  openingFloatMinor: number | null;
-}>;
-type ShopDayCloseProposeTool = (
-  request: ShopDayCloseProposeRequest,
-) => Promise<unknown>;
-
-/** Plan 24 S4: one proposal's bake run, for its read or a pause request. */
+/** Plan 24 S4: one proposal's bake run, for its read. */
 export type BakeRunRequest = Readonly<{ proposalId: string }>;
 type BakeRunReadTool = (request: BakeRunRequest) => Promise<unknown>;
-type BakeRunPauseTool = (
-  request: BakeRunRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
 
 /** A bake request that was refused, in words that the agent can act on. */
 export class BakeRequestError extends ToolRequestError {}
@@ -437,10 +411,7 @@ export type KitchenToolServices = {
   readonly readBakes: BakeReadTool;
   readonly readSellOuts: SellOutReadTool;
   readonly proposeBake: BakeProposeTool;
-  readonly proposeHandBake: HandBakeProposeTool;
-  readonly proposeShopDayClose: ShopDayCloseProposeTool;
   readonly readBakeRun: BakeRunReadTool;
-  readonly pauseBakeRun: BakeRunPauseTool;
   readonly runKitchenSchedule?: KitchenScheduleRunTool;
   readonly readKitchenProductWorkflows?: KitchenProductWorkflowsReadTool;
   readonly setKitchenProductWorkflow?: KitchenProductWorkflowsSetTool;

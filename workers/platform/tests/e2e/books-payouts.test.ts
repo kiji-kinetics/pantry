@@ -701,20 +701,24 @@ async function closeTheDay(
   const open = parseShopDayView(read.body);
   if (open.state !== "open") throw new Error(`The day is ${open.state}`);
   const closed = await send(
-    `${base}/bakes/shop-day/close`,
+    `${base}/operations/shop_day.close`,
     person.session,
     "POST",
     {
-      countedCashMinor: open.expectedBeforePaidOutMinor,
-      cashPaidOutMinor: 0,
-      nextFloatMinor: open.expectedBeforePaidOutMinor,
-      openingFloatMinor: 0,
-      expectedBeforePaidOutMinor: open.expectedBeforePaidOutMinor,
+      input: {
+        businessDate: open.summary.businessDate,
+        countedCashMinor: open.expectedBeforePaidOutMinor,
+        cashPaidOutMinor: 0,
+        nextFloatMinor: open.expectedBeforePaidOutMinor,
+        openingFloatMinor: 0,
+        expectedBeforePaidOutMinor: open.expectedBeforePaidOutMinor,
+      },
     },
     `close_${merchantId}`,
   );
   expect(closed.status, JSON.stringify(closed.body)).toBe(200);
-  const day = parseShopDayView(closed.body);
+  const after = await send(`${base}/bakes/shop-day`, person.session, "GET");
+  const day = parseShopDayView(after.body);
   if (day.state !== "closed") throw new Error(`The day is ${day.state}`);
   return day.close as CommerceShopDayCloseV1;
 }
