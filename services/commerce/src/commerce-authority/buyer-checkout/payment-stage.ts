@@ -700,6 +700,7 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
       )
         return { state: "not_found" };
       let outcome: DueOutcome | null = null;
+      const revision = paymentAttempt.revision;
       const dueSince = paymentDueSince(
         paymentAttempt.lifecycle,
         quote.expiresAt,
@@ -766,7 +767,12 @@ export abstract class BuyerPaymentStage extends BuyerCheckoutRefreshStage {
             outcome?.kind === "indeterminate")
         )
           return { state: "unanswered" };
-        if (outcome === null || checkout.lifecycle.state !== "payment_pending")
+        if (
+          outcome === null ||
+          checkout.lifecycle.state !== "payment_pending" ||
+          // A buyer's check recorded its answer while the provider ended it.
+          paymentAttempt.revision !== revision
+        )
           return { state: "pending", provider };
         const resolved = this.resolveCheckoutPayment({
           schemaVersion: "commerce.resolve-checkout-payment.v1",
