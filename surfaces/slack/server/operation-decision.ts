@@ -113,10 +113,6 @@ function refusalText(
       return NOT_WAITING;
     case "not_checked":
     case "unavailable":
-    case "invalid":
-    case "forbidden":
-    case "conflict":
-    case "staged":
       return FAILED;
     default:
       return assertNever(answer);

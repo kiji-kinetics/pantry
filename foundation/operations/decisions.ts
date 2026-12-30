@@ -3,7 +3,12 @@ import {
   OPERATION_DECISION_STATES,
   type OperationDecisionState,
 } from "@kiji-kinetics/control-api";
-import { canonicalJson, isRecord, sha256Hex } from "@kiji-kinetics/std";
+import {
+  assertNever,
+  canonicalJson,
+  isRecord,
+  sha256Hex,
+} from "@kiji-kinetics/std";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { ACTIVITY_RETENTION_MS } from "./activity";
@@ -46,7 +51,28 @@ export const DECISION_MEANING: Readonly<Record<DecisionState, string>> = {
   expired: "Nobody decided in time. Nothing changed.",
 };
 
-export type OperationDecision = Readonly<{
+type AskerDecides = Readonly<{
+  decider: "asker";
+  /** Only this person decides. */
+  askerPersonId: string;
+}>;
+
+type RoleDecides = Readonly<{ decider: "role"; askerPersonId: null }>;
+
+/**
+ * The person who asked allowed the content of the chat, and a person with
+ * the role decides now (`passDecisionOn`).
+ */
+type PassedOn = Readonly<{
+  decider: "role_after_asker";
+  askerPersonId: null;
+  requestedByPersonId: string;
+  flow: string;
+}>;
+
+type DecisionStep = DecisionFacts & (AskerDecides | RoleDecides | PassedOn);
+
+type DecisionFacts = Readonly<{
   decisionId: string;
   operation: string;
   input: unknown;
@@ -55,28 +81,36 @@ export type OperationDecision = Readonly<{
   digest: string;
   level: DecisionLevel;
   reason: DecisionReason;
-  /** Only this person decides. Null: each person with the role. */
-  askerPersonId: string | null;
   /** For whom the step was asked. Null: a run with no person. */
   requestedByPersonId: string | null;
   /** The flow context of the turn that asked, for the check after an allow. */
   flow: string | null;
-  /**
-   * The person who asked allowed the content of the chat, and a person with
-   * the role decides now (`passDecisionOn`).
-   */
-  askerAllowed: boolean;
   role: ControlRole;
   caseId: string | null;
   activityId: string;
-  state: DecisionState;
-  /** The code of a refusal after an allow. */
-  refusalCode: string | null;
   createdAt: number;
   expiresAt: number;
-  decidedAt: number | null;
-  decidedByUserId: string | null;
 }>;
+
+type DecidedBy = Readonly<{
+  decidedAt: number;
+  decidedByUserId: string;
+}>;
+
+export type DecisionIn<State extends DecisionState> =
+  State extends DecisionState
+    ? DecisionStep &
+        Readonly<{ state: State }> &
+        (State extends "waiting" | "expired" ? unknown : DecidedBy) &
+        (State extends "refused"
+          ? /** Why the step did not run after the allow. */
+            Readonly<{ refusalCode: string }>
+          : unknown)
+    : never;
+
+export type OperationDecision = DecisionIn<DecisionState>;
+
+export type PassedOnDecision = DecisionIn<"waiting"> & PassedOn;
 
 /** The person who asked is there now; another person needs a day. */
 const ASKER_LIFETIME_MS = 60 * 60 * 1_000;
@@ -111,7 +145,7 @@ type StagedDecision = Readonly<{
 export async function stageOperationDecision(
   scope: OrganisationExecutionScope,
   /** The same step of the same chat, which waits already for this person. */
-  same: OperationDecision | null,
+  same: DecisionIn<"waiting"> | null,
   step: Pick<
     OperationDecision,
     | "operation"
@@ -219,14 +253,22 @@ export async function refreshDecisionFacts(
  * Gives a step to each person with the role, after the person who asked
  * allowed what the content of the chat asked. The step has a decide role that
  * this person does not have, so the allow does not run it. The row keeps that
- * allow in its flow context, and it waits a day from now. False when the
+ * allow in its flow context, and it waits a day from now. Null when the
  * decision does not wait for that person with these values now.
  */
 export async function passDecisionOn(
   scope: OrganisationExecutionScope,
-  decision: Pick<OperationDecision, "decisionId" | "digest" | "askerPersonId">,
+  decision: DecisionIn<"waiting">,
   now: number,
-): Promise<boolean> {
+): Promise<PassedOnDecision | null> {
+  const { requestedByPersonId, flow } = decision;
+  if (
+    decision.decider !== "asker" ||
+    requestedByPersonId === null ||
+    flow === null
+  )
+    return null;
+  const expiresAt = now + ROLE_LIFETIME_MS;
   const passed = await scope.database
     .prepare(
       `UPDATE operation_decision
@@ -237,7 +279,7 @@ export async function passDecisionOn(
           AND state = 'waiting' AND expires_at > ?6`,
     )
     .bind(
-      now + ROLE_LIFETIME_MS,
+      expiresAt,
       scope.organisationId,
       decision.decisionId,
       decision.digest,
@@ -245,16 +287,31 @@ export async function passDecisionOn(
       now,
     )
     .run();
-  return passed.meta.changes === 1;
+  return passed.meta.changes === 1
+    ? {
+        ...decision,
+        decider: "role_after_asker",
+        askerPersonId: null,
+        requestedByPersonId,
+        flow,
+        expiresAt,
+      }
+    : null;
 }
 
 /** How long the gate looks for the outcome of a step that nobody knows. */
 const RECOVERY_MS = ROLE_LIFETIME_MS;
 
+export type OpenTwins = Readonly<{
+  waiting: readonly DecisionIn<"waiting">[];
+  lost: DecisionIn<"allowed" | "unknown"> | null;
+}>;
+
+export const NO_TWINS: OpenTwins = { waiting: [], lost: null };
+
 /**
- * The same step from the same chat that has no end yet, oldest first: it
- * waits, it runs now, or nobody knows its outcome. A step that no chat asked
- * for is the same step only for the person who asked.
+ * The same step from the same chat that has no end yet, oldest first. A step
+ * that no chat asked for is the same step only for the person who asked.
  */
 export async function openTwins(
   scope: OrganisationExecutionScope,
@@ -263,7 +320,7 @@ export async function openTwins(
     "operation" | "input" | "caseId" | "requestedByPersonId"
   >,
   now: number,
-): Promise<readonly OperationDecision[]> {
+): Promise<OpenTwins> {
   const rows = await scope.database
     .prepare(
       `SELECT ${COLUMNS} FROM operation_decision
@@ -282,18 +339,25 @@ export async function openTwins(
       step.requestedByPersonId,
     )
     .all<Record<string, unknown>>();
-  return (rows.results ?? []).map((row) => parseDecision(row, now));
+  const twins = (rows.results ?? []).map((row) => parseDecision(row, now));
+  return {
+    waiting: twins.filter((twin) => twin.state === "waiting"),
+    lost:
+      twins.find(
+        (twin) => twin.state === "allowed" || twin.state === "unknown",
+      ) ?? null,
+  };
 }
 
 /**
- * Takes a step with an unknown outcome for one more run. False when another
- * call took it first.
+ * Takes a step with an unknown outcome for one more run: the claim that the
+ * new run holds. Null when another call took it first.
  */
 export async function takeForRecovery(
   scope: OrganisationExecutionScope,
-  decision: Pick<OperationDecision, "decisionId" | "decidedAt">,
+  decision: DecisionIn<"unknown">,
   now: number,
-): Promise<boolean> {
+): Promise<DecisionIn<"allowed"> | null> {
   const taken = await scope.database
     .prepare(
       `UPDATE operation_decision SET state = 'allowed', decided_at = ?1
@@ -302,7 +366,9 @@ export async function takeForRecovery(
     )
     .bind(now, scope.organisationId, decision.decisionId, decision.decidedAt)
     .run();
-  return taken.meta.changes === 1;
+  return taken.meta.changes === 1
+    ? { ...decision, state: "allowed", decidedAt: now }
+    : null;
 }
 
 const COLUMNS = `decision_id AS decisionId, operation, input_json AS inputJson,
@@ -354,23 +420,26 @@ export async function listOperationDecisions(
   return (rows.results ?? []).map((row) => parseDecision(row, input.now));
 }
 
+type DecisionAnswer = Readonly<{
+  userId: string;
+  /** `card`: a press. `phrase`: a spoken phrase after a read-back. */
+  factor: "card" | "phrase";
+  now: number;
+}>;
+
 /**
- * Records the answer of a person, one time. `digest` is what the person saw:
- * an answer to another input changes nothing. Null when the decision does not
- * wait now.
+ * Records the answer of a person, one time. The digest of the decision is what
+ * the person saw: an answer to another input changes nothing. Null when the
+ * decision does not wait now.
  */
-export async function answerOperationDecision(
+export async function answerOperationDecision<
+  Answer extends "allowed" | "denied",
+>(
   scope: OrganisationExecutionScope,
-  answer: Readonly<{
-    decisionId: string;
-    digest: string;
-    allow: boolean;
-    userId: string;
-    /** `card`: a press. `phrase`: a spoken phrase after a read-back. */
-    factor: "card" | "phrase";
-    now: number;
-  }>,
-): Promise<OperationDecision | null> {
+  decision: DecisionIn<"waiting">,
+  state: Answer,
+  { userId, factor, now }: DecisionAnswer,
+): Promise<(DecisionStep & DecidedBy & Readonly<{ state: Answer }>) | null> {
   const written = await scope.database
     .prepare(
       `UPDATE operation_decision
@@ -380,39 +449,42 @@ export async function answerOperationDecision(
           AND state = 'waiting' AND expires_at > ?4`,
     )
     .bind(
-      answer.allow ? "allowed" : "denied",
-      answer.userId,
-      answer.factor,
-      answer.now,
+      state,
+      userId,
+      factor,
+      now,
       scope.organisationId,
-      answer.decisionId,
-      answer.digest,
+      decision.decisionId,
+      decision.digest,
     )
     .run();
-  if (written.meta.changes !== 1) return null;
-  return readOperationDecision(
-    scope.database,
-    scope.organisationId,
-    answer.decisionId,
-    answer.now,
-  );
+  return written.meta.changes === 1
+    ? { ...decision, state, decidedAt: now, decidedByUserId: userId }
+    : null;
 }
 
-/** Records how the allowed step ended. */
+export type DecisionEnd =
+  | Readonly<{ state: "done" | "unknown" }>
+  | Readonly<{ state: "refused"; refusalCode: string }>;
+
 export async function finishOperationDecision(
   scope: OrganisationExecutionScope,
-  decisionId: string,
-  end: Readonly<{
-    state: "done" | "refused" | "unknown";
-    refusalCode: string | null;
-  }>,
+  claim: DecisionIn<"allowed">,
+  end: DecisionEnd,
 ): Promise<void> {
   await scope.database
     .prepare(
       `UPDATE operation_decision SET state = ?1, refusal_code = ?2
-        WHERE organisation_id = ?3 AND decision_id = ?4 AND state = 'allowed'`,
+        WHERE organisation_id = ?3 AND decision_id = ?4 AND state = 'allowed'
+          AND decided_at = ?5`,
     )
-    .bind(end.state, end.refusalCode, scope.organisationId, decisionId)
+    .bind(
+      end.state,
+      end.state === "refused" ? end.refusalCode : null,
+      scope.organisationId,
+      claim.decisionId,
+      claim.decidedAt,
+    )
     .run();
 }
 
@@ -460,18 +532,52 @@ function parseDecision(
   row: Record<string, unknown>,
   now: number,
 ): OperationDecision {
+  const step = parseStep(row);
   const state = OPERATION_DECISION_STATES.find((entry) => entry === row.state);
+  switch (state) {
+    case "waiting":
+    case "expired":
+      return {
+        ...step,
+        state: step.expiresAt <= now ? "expired" : state,
+      };
+    case "allowed": {
+      const decided = parseDecidedBy(row);
+      return {
+        ...step,
+        ...decided,
+        state: decided.decidedAt + RUN_LIMIT_MS <= now ? "unknown" : state,
+      };
+    }
+    case "done":
+    case "unknown":
+    case "denied":
+      return { ...step, ...parseDecidedBy(row), state };
+    case "refused":
+      if (typeof row.refusalCode !== "string") throw invalidRow();
+      return {
+        ...step,
+        ...parseDecidedBy(row),
+        state,
+        refusalCode: row.refusalCode,
+      };
+    case undefined:
+      throw invalidRow();
+    default:
+      return assertNever(state);
+  }
+}
+
+function parseStep(row: Record<string, unknown>): DecisionStep {
   const facts: unknown = JSON.parse(String(row.factsJson));
   if (
-    state === undefined ||
     !Array.isArray(facts) ||
     !facts.every(isRecord) ||
     typeof row.createdAt !== "number" ||
     typeof row.expiresAt !== "number"
   )
-    throw new Error("Operation decision row is invalid");
-  const decidedAt = typeof row.decidedAt === "number" ? row.decidedAt : null;
-  return {
+    throw invalidRow();
+  const step = {
     decisionId: String(row.decisionId),
     operation: String(row.operation),
     input: JSON.parse(String(row.inputJson)),
@@ -479,28 +585,44 @@ function parseDecision(
     facts: facts as unknown as readonly OperationFact[],
     level: row.level as DecisionLevel,
     reason: row.reason as DecisionReason,
-    askerPersonId:
-      typeof row.askerPersonId === "string" ? row.askerPersonId : null,
     requestedByPersonId:
       typeof row.requestedByPersonId === "string"
         ? row.requestedByPersonId
         : null,
     flow: typeof row.flowJson === "string" ? row.flowJson : null,
-    askerAllowed: row.askerAllowed === 1,
     role: row.role as ControlRole,
     caseId: typeof row.caseId === "string" ? row.caseId : null,
     activityId: String(row.activityId),
-    state:
-      state === "waiting" && row.expiresAt <= now
-        ? "expired"
-        : state === "allowed" && (decidedAt ?? 0) + RUN_LIMIT_MS <= now
-          ? "unknown"
-          : state,
-    refusalCode: typeof row.refusalCode === "string" ? row.refusalCode : null,
     createdAt: row.createdAt,
     expiresAt: row.expiresAt,
-    decidedAt,
-    decidedByUserId:
-      typeof row.decidedByUserId === "string" ? row.decidedByUserId : null,
   };
+  const { askerPersonId } = row;
+  if (row.askerAllowed === 1) {
+    const { requestedByPersonId, flow } = step;
+    if (askerPersonId !== null || requestedByPersonId === null || flow === null)
+      throw invalidRow();
+    return {
+      ...step,
+      decider: "role_after_asker",
+      askerPersonId,
+      requestedByPersonId,
+      flow,
+    };
+  }
+  return typeof askerPersonId === "string"
+    ? { ...step, decider: "asker", askerPersonId }
+    : { ...step, decider: "role", askerPersonId: null };
+}
+
+function parseDecidedBy({
+  decidedAt,
+  decidedByUserId,
+}: Record<string, unknown>): DecidedBy {
+  if (typeof decidedAt !== "number" || typeof decidedByUserId !== "string")
+    throw invalidRow();
+  return { decidedAt, decidedByUserId };
+}
+
+function invalidRow(): Error {
+  return new Error("Operation decision row is invalid");
 }
