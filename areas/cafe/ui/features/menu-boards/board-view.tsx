@@ -20,7 +20,7 @@ import {
   MENU_BOARD_ITEM_ROWS,
   MENU_BOARD_LAYOUTS,
   MENU_BOARD_SCREEN_SIZES,
-  MENU_BOARD_STYLE_PRESETS,
+  MENU_BOARD_DEFAULT_STYLE,
   frameElements,
   isMenuBoardPhotoRow,
   menuBoardBandGrid,
@@ -820,30 +820,27 @@ const FONT_STACKS: Readonly<Record<MenuBoardFontFamily, string>> = {
 const TYPE_STEPS = [-1, 0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 /**
- * The CSS variables of a board's style tokens. A board without colour
- * tokens sets no colour variables, so the CSS keeps its default look; with
- * any colour token, the muted text and the rules derive from the text and
- * background colours.
+ * The CSS variables of a board's style tokens. Each board gets its colours
+ * here, also a board with no colour token (the default look): the muted text
+ * and the rules derive from the text and background colours. So the CSS
+ * holds no second copy of a colour.
  */
-function styleVariables(style: MenuBoardStyle | undefined): React.CSSProperties {
+function styleVariables(style: MenuBoardStyle = {}): React.CSSProperties {
   const variables: Record<string, string> = {};
-  if (style === undefined) return variables;
-  const defaults = MENU_BOARD_STYLE_PRESETS.espresso.style;
-  if (style.background !== undefined || style.ink !== undefined || style.surface !== undefined || style.accent !== undefined) {
-    const { background, ink, accent, surface } = boardColors(style);
-    variables["--board-bg"] = background;
-    variables["--board-ink"] = ink;
-    variables["--board-surface"] = surface;
-    variables["--board-accent"] = accent;
-    variables["--board-muted-80"] = mix(ink, background, 0.8);
-    variables["--board-muted-62"] = mix(ink, background, 0.62);
-    variables["--board-muted-50"] = mix(ink, background, 0.5);
-    variables["--board-muted-42"] = mix(ink, background, 0.42);
-    variables["--board-rule"] = mix(ink, background, 0.12);
-    variables["--board-rule-strong"] = mix(ink, background, 0.25);
-    variables["--board-badge-bg"] = mix(accent, background, 0.25);
-    variables["--board-badge-ink"] = mix(accent, ink, 0.6);
-  }
+  const defaults = MENU_BOARD_DEFAULT_STYLE;
+  const { background, ink, accent, surface } = boardColors(style);
+  variables["--board-bg"] = background;
+  variables["--board-ink"] = ink;
+  variables["--board-surface"] = surface;
+  variables["--board-accent"] = accent;
+  variables["--board-muted-80"] = mix(ink, background, 0.8);
+  variables["--board-muted-62"] = mix(ink, background, 0.62);
+  variables["--board-muted-50"] = mix(ink, background, 0.5);
+  variables["--board-muted-42"] = mix(ink, background, 0.42);
+  variables["--board-rule"] = mix(ink, background, 0.12);
+  variables["--board-rule-strong"] = mix(ink, background, 0.25);
+  variables["--board-badge-bg"] = mix(accent, background, 0.25);
+  variables["--board-badge-ink"] = mix(accent, ink, 0.6);
   if (style.fontDisplay !== undefined) variables["--board-font-display"] = FONT_STACKS[style.fontDisplay];
   if (style.fontBody !== undefined) variables["--board-font-body"] = FONT_STACKS[style.fontBody];
   if (style.typeBase !== undefined || style.typeRatio !== undefined) {
@@ -866,7 +863,7 @@ export function boardColors(style: MenuBoardStyle): Readonly<{
   ink: string;
   accent: string;
 }> {
-  const defaults = MENU_BOARD_STYLE_PRESETS.espresso.style;
+  const defaults = MENU_BOARD_DEFAULT_STYLE;
   const anyColor = style.background !== undefined || style.ink !== undefined || style.accent !== undefined;
   const background = style.background ?? defaults.background;
   const ink = style.ink ?? defaults.ink;

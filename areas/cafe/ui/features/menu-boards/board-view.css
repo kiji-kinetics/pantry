@@ -1,6 +1,8 @@
 /* One menu board at its native screen size (1600×900 or 720×1280),
-   scaled to its frame. The board keeps its own dark palette in both
-   Portal themes, because it shows what the shop's screen shows. */
+   scaled to its frame. The board keeps its own colours in both Portal
+   themes, because it shows what the shop's screen shows. `board-view.tsx`
+   sets each colour variable from the style of the board, so this file holds
+   no colour of a board. */
 
 /* The font families of a board (`fontDisplay`, `fontBody`) and the condensed
    capitals of a price list. The first names of each are fonts that the Portal
@@ -31,7 +33,7 @@
   width: 100%;
   overflow: hidden;
   border-radius: 10px;
-  background: var(--board-bg, #17140f);
+  background: var(--board-bg);
 }
 
 .menu-board-frame-fill {
@@ -64,8 +66,8 @@
   gap: 36px;
   padding: 56px 72px 44px;
   overflow: hidden;
-  background: var(--board-bg, #17140f);
-  color: var(--board-ink, #f2ebdd);
+  background: var(--board-bg);
+  color: var(--board-ink);
   font-family: var(--board-font-body, var(--board-sans));
   /* A board looks the same everywhere. A small picture of it can lie in a
      button, which centres its text and keeps it on one line. */
@@ -109,7 +111,7 @@
   font-size: var(--board-step-0, 17px);
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--board-muted-62, #a89f90);
+  color: var(--board-muted-62);
 }
 
 .menu-board h1 {
@@ -128,7 +130,7 @@
 .menu-board-detail,
 .menu-board-note {
   font-size: calc(var(--board-step-0, 18px) * var(--list-scale, 1));
-  color: var(--board-muted-62, #a89f90);
+  color: var(--board-muted-62);
 }
 
 .menu-board-columns {
@@ -189,7 +191,20 @@
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--board-accent, #d2b07a);
+  color: var(--board-accent);
+}
+
+/* The text rows (a name and its price, with no photo): the name of a section
+   in the display font over a thin line in the accent colour. */
+.menu-board-element-section:has(> .menu-board-items:is([data-row="line"], [data-row="leader"], [data-row="stacked"], [data-row="price_first"])) > .menu-board-section-title {
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--board-accent);
+  font-family: var(--board-font-display, var(--board-serif));
+  font-size: calc(var(--board-step-2, 28px) * var(--section-name-scale));
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .menu-board-items {
@@ -211,7 +226,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: calc(15px * var(--list-gap, 1)) 0;
-  border-bottom: 1px solid var(--board-rule, #2e2922);
+  border-bottom: 1px solid var(--board-rule);
   break-inside: avoid;
 }
 
@@ -237,19 +252,29 @@
   white-space: nowrap;
 }
 
+/* A text row has a dotted rule and its price in the accent colour. */
+.menu-board-item:is([data-row="line"], [data-row="stacked"], [data-row="price_first"]) {
+  border-bottom-style: dotted;
+}
+
+/* `:where` keeps this rule below the grey of a price that is not verified. */
+.menu-board-item:where([data-row="line"], [data-row="leader"], [data-row="stacked"], [data-row="price_first"]) .menu-board-price {
+  color: var(--board-accent);
+}
+
 .menu-board-price[data-verified="false"] {
-  color: var(--board-muted-50, #8a8173);
+  color: var(--board-muted-50);
 }
 
 .menu-board-was-price {
-  color: var(--board-muted-50, #8a8173);
+  color: var(--board-muted-50);
   font-size: 0.75em;
   text-decoration-thickness: 2px;
 }
 
 .menu-board-item[data-sold-out="true"] .menu-board-item-name,
 .menu-board-featured[data-sold-out="true"] .menu-board-featured-name {
-  color: var(--board-muted-42, #776f62);
+  color: var(--board-muted-42);
   text-decoration: line-through;
 }
 
@@ -259,8 +284,8 @@
   font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--board-muted-80, #c9bfaf);
-  border: 1px solid var(--board-rule-strong, #4a443a);
+  color: var(--board-muted-80);
+  border: 1px solid var(--board-rule-strong);
   border-radius: 999px;
   padding: 6px 12px;
   white-space: nowrap;
@@ -272,7 +297,7 @@
   gap: 8px;
   padding: 24px 28px 26px;
   border-radius: 16px;
-  background: var(--board-surface, #221e18);
+  background: var(--board-surface);
 }
 
 .menu-board-featured-label {
@@ -280,7 +305,7 @@
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--board-accent, #d2b07a);
+  color: var(--board-accent);
 }
 
 .menu-board-featured-line {
@@ -301,7 +326,7 @@
   margin: 0;
   font-size: var(--board-step-0, 18px);
   line-height: 1.45;
-  color: var(--board-muted-80, #c9bfaf);
+  color: var(--board-muted-80);
 }
 
 .menu-board-qr-card {
@@ -309,7 +334,7 @@
   align-items: center;
   gap: 24px;
   padding: 20px 24px;
-  border: 1px solid var(--board-rule, #2e2922);
+  border: 1px solid var(--board-rule);
   border-radius: 16px;
 }
 
@@ -338,16 +363,16 @@
 .menu-board-qr-copy span {
   font-size: var(--board-step-0, 17px);
   line-height: 1.4;
-  color: var(--board-muted-80, #c9bfaf);
+  color: var(--board-muted-80);
 }
 
 .menu-board-missing {
   margin: 0;
   padding: 16px;
-  border: 1px dashed var(--board-rule-strong, #4a443a);
+  border: 1px dashed var(--board-rule-strong);
   border-radius: 12px;
   font-size: var(--board-step-0, 18px);
-  color: var(--board-muted-62, #a89f90);
+  color: var(--board-muted-62);
 }
 
 .menu-board-unverified {
@@ -355,8 +380,8 @@
   align-self: flex-start;
   padding: 8px 14px;
   border-radius: 999px;
-  background: var(--board-badge-bg, #3a2a14);
-  color: var(--board-badge-ink, #f2d9a8);
+  background: var(--board-badge-bg);
+  color: var(--board-badge-ink);
   font-size: var(--board-step-0, 18px);
 }
 
@@ -373,13 +398,13 @@
   font-size: var(--board-step-5, 52px);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  color: var(--board-muted-80, #c9bfaf);
+  color: var(--board-muted-80);
 }
 
 .menu-board-pickup[data-stage="ready"] .menu-board-pickup-codes {
   grid-template-columns: repeat(auto-fill, minmax(3.45em, 1fr));
   font-size: var(--board-step-7, 84px);
-  color: var(--board-ink, #f2ebdd);
+  color: var(--board-ink);
 }
 
 .menu-board-not-serving {
@@ -404,7 +429,7 @@
   min-width: 24px;
   align-self: flex-end;
   margin-bottom: 0.45em;
-  border-bottom: 3px dotted var(--board-rule-strong, #4a443a);
+  border-bottom: 3px dotted var(--board-rule-strong);
 }
 
 .menu-board-item[data-row="stacked"] {
@@ -420,7 +445,7 @@
 
 .menu-board-item-description {
   font-size: calc(var(--board-step-0, 18px) * var(--list-scale, 1));
-  color: var(--board-muted-62, #a89f90);
+  color: var(--board-muted-62);
 }
 
 .menu-board-item[data-row="price_first"] {
@@ -444,9 +469,9 @@
   justify-content: space-between;
   gap: 10px;
   padding: 16px;
-  border: 1px solid var(--board-rule, #2e2922);
+  border: 1px solid var(--board-rule);
   border-radius: 14px;
-  background: var(--board-surface, #221e18);
+  background: var(--board-surface);
 }
 
 /* Plan 40B phase 5: a free canvas. Each element sits at its own rect, in
@@ -483,7 +508,7 @@
   aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 10px;
-  background: var(--board-rule, #2e2922);
+  background: var(--board-rule);
 }
 
 .menu-board-featured[data-photo="true"] {
@@ -588,7 +613,7 @@
 .menu-board-image-missing {
   width: 100%;
   height: 100%;
-  background: var(--board-rule, #2e2922);
+  background: var(--board-rule);
 }
 
 /* The photo rows of the designed menus: each item's photo first. On the free
@@ -671,8 +696,8 @@
 .menu-board-item[data-row="poster"] {
   padding: 12px 12px 0;
   border-radius: 4px;
-  background: var(--board-surface, #ffffff);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--board-ink, #2a2927) 10%, transparent);
+  background: var(--board-surface);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--board-ink) 10%, transparent);
 }
 
 .menu-board-item[data-row="poster"] .menu-board-photo {
@@ -724,7 +749,7 @@
 
 .menu-board-item[data-row="catalogue"] .menu-board-item-label {
   padding-top: 10px;
-  border-top: 1px solid var(--board-rule-strong, #4a443a);
+  border-top: 1px solid var(--board-rule-strong);
 }
 
 .menu-board-item[data-row="catalogue"] .menu-board-item-name::before {
@@ -769,12 +794,12 @@
   letter-spacing: 0;
   line-height: 1.1;
   text-transform: lowercase;
-  color: var(--board-accent, #646461);
+  color: var(--board-accent);
 }
 
 .menu-board-item[data-row="gallery"] .menu-board-photo {
   border-radius: 6px;
-  box-shadow: 0 12px 20px -14px color-mix(in srgb, var(--board-ink, #2f2f2e) 60%, transparent);
+  box-shadow: 0 12px 20px -14px color-mix(in srgb, var(--board-ink) 60%, transparent);
 }
 
 .menu-board-item[data-row="gallery"] .menu-board-item-name {
@@ -782,7 +807,7 @@
 }
 
 .menu-board-item[data-row="gallery"] .menu-board-price {
-  color: var(--board-muted-62, #8a8a88);
+  color: var(--board-muted-62);
 }
 
 /* A narrow card (a menu with many sections) puts the price under the name,
@@ -835,9 +860,9 @@
   height: min(100cqw, 100cqh);
   aspect-ratio: auto;
   object-fit: cover;
-  border: 6px solid var(--board-surface, #ffffff);
+  border: 6px solid var(--board-surface);
   border-radius: 50%;
-  box-shadow: 0 14px 24px -14px color-mix(in srgb, var(--board-ink, #222221) 55%, transparent);
+  box-shadow: 0 14px 24px -14px color-mix(in srgb, var(--board-ink) 55%, transparent);
 }
 
 /* The name and the price share a line while they fit; a long name moves
@@ -868,7 +893,7 @@
 
 .menu-board-item[data-row="round"] .menu-board-price {
   font-size: calc(var(--board-step-m1, 14px) * var(--list-scale, 1));
-  color: var(--board-muted-62, #8a8a88);
+  color: var(--board-muted-62);
 }
 
 .menu-board-item[data-row="round"] .menu-board-price::before {
@@ -948,13 +973,13 @@
 .menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) > .menu-board-section-title {
   margin: 0;
   padding: 10px 0 6px;
-  border-block: 1px solid var(--board-rule-strong, #4a443a);
+  border-block: 1px solid var(--board-rule-strong);
   font-size: calc(var(--board-step-3, 31px) * var(--section-name-scale));
   letter-spacing: 0.04em;
   line-height: 1;
   text-align: center;
-  /* The ink of the board; a board with no colour token has the default look. */
-  color: var(--board-ink, #f2ebdd);
+  /* The ink of the board, not its accent. */
+  color: var(--board-ink);
 }
 
 .menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) {

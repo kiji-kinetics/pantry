@@ -3,6 +3,7 @@ import { Select } from "@kiji-kinetics/ui/select";
 import { Switch } from "@kiji-kinetics/ui/index";
 import {
   MENU_BOARD_ITEM_ROWS,
+  MENU_BOARD_DEFAULT_STYLE,
   MENU_BOARD_STYLE_PRESETS,
   MENU_BOARD_STYLE_TOKENS,
   MENU_BOARD_TYPE_BASE_LIMITS,
@@ -153,7 +154,7 @@ const SCALE_STEPS: readonly Readonly<{ step: number; name: keyof Messages["steps
   { step: -1, name: "small" },
 ];
 
-const DEFAULTS = MENU_BOARD_STYLE_PRESETS.espresso.style;
+const DEFAULTS = MENU_BOARD_DEFAULT_STYLE;
 
 export function BoardStylePanel(props: Readonly<{
   style: MenuBoardStyle;
@@ -320,8 +321,9 @@ function ContrastLine(props: Readonly<{ label: string; ratio: number; always: bo
   </p>;
 }
 
+/** The preset that the board shows: a token that the board does not set has its default value. */
 function presetOf(style: MenuBoardStyle): string | null {
   for (const [key, preset] of Object.entries(MENU_BOARD_STYLE_PRESETS))
-    if ((Object.keys(preset.style) as (keyof typeof preset.style)[]).every((token) => style[token] === preset.style[token])) return key;
+    if ((Object.keys(preset.style) as (keyof typeof preset.style)[]).every((token) => (style[token] ?? DEFAULTS[token]) === preset.style[token])) return key;
   return null;
 }

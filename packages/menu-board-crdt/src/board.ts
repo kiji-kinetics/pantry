@@ -1167,13 +1167,26 @@ export function parseMenuBoardStyle(value: unknown): MenuBoardStyle | null {
   return style as MenuBoardStyle;
 }
 
-/** Ready-made sets of tokens that a person starts from. */
+/** Ready-made sets of tokens that a person starts from. Paper is the look of a board with no token. */
 export const MENU_BOARD_STYLE_PRESETS: Readonly<
   Record<
-    "espresso" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
+    "paper" | "espresso" | "studio" | "linen" | "gallery" | "newsprint" | "white" | "night_market",
     Readonly<{ name: string; style: Required<Omit<MenuBoardStyle, "itemRow">> }>
   >
 > = {
+  paper: {
+    name: "Paper",
+    style: {
+      background: "#f3ead9",
+      surface: "#e9dcc5",
+      ink: "#2a2219",
+      accent: "#96481b",
+      fontDisplay: "serif",
+      fontBody: "sans",
+      typeBase: 18,
+      typeRatio: "1.25",
+    },
+  },
   espresso: {
     name: "Espresso",
     style: {
@@ -1266,6 +1279,9 @@ export const MENU_BOARD_STYLE_PRESETS: Readonly<
     },
   },
 };
+
+/** The look of a board with no token: each token that a board does not set has this value. */
+export const MENU_BOARD_DEFAULT_STYLE = MENU_BOARD_STYLE_PRESETS.paper.style;
 
 /** WCAG AA for normal text; a menu read from across a shop needs at least this. */
 export const READABLE_CONTRAST = 4.5;

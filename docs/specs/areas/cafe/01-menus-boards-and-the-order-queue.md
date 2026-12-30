@@ -118,10 +118,17 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   unplaced element cannot be published (`menu_board_unplaced`).
 - Style tokens: `background`, `surface`, `ink` and `accent` (`#rrggbb`), `fontDisplay`
   and `fontBody` (`serif`, `sans`, `rounded`, `mono`), `typeBase` (12 to 32), `typeRatio`
-  (1.125 to 1.5) and `itemRow`. The presets are Espresso (the default look), Studio,
-  Linen, Gallery, Newsprint, White and Night market.
-  A board with no token keeps the default look. The contrast warning below 4.5 : 1 does
-  not stop a publication.
+  (1.125 to 1.5) and `itemRow`. The presets are Paper (the default look: a cream ground,
+  dark brown text and an apricot brown accent), Espresso (dark), Studio, Linen, Gallery,
+  Newsprint, White and Night market. A board with no token has the default look, and a
+  token that a board does not set has its Paper value (`MENU_BOARD_DEFAULT_STYLE`). The
+  renderer sets each colour of a board as a CSS variable, also for the default look; the
+  style sheet holds no colour of a board. The contrast warning below 4.5 : 1 does not stop
+  a publication.
+- The text rows (`line`, `leader`, `stacked`, `price_first`) show the name of their
+  section in the display font over a thin line in the accent colour, and the price in
+  the accent colour. `line`, `stacked` and `price_first` have a dotted rule under each
+  item.
 - Item rows: `line`, `leader`, `stacked`, `price_first`, `tiles`, `poster`, `catalogue`,
   `gallery`, `thumbnail`, `round` and `compact`. The board sets the default with
   `itemRow`, and a section can set its own `row`. `poster`, `catalogue`, `gallery` and
