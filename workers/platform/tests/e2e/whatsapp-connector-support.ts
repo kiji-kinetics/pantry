@@ -88,6 +88,7 @@ export type FixtureOptions = Readonly<{
   inbox?: boolean;
   /** The number's daily agent token budget, in place of the default. */
   dailyAgentTokenBudget?: number;
+  maxActiveCases?: number;
 }>;
 
 export async function installFixture(
@@ -381,9 +382,13 @@ function fixtureCaseId(fixture: Fixture): string {
   return fixture.caseId;
 }
 function numberLimits(options: FixtureOptions): WhatsAppIngressLimits {
-  return options.dailyAgentTokenBudget === undefined
-    ? limits()
-    : { ...limits(), dailyAgentTokenBudget: options.dailyAgentTokenBudget };
+  const standard = limits();
+  return {
+    ...standard,
+    maxActiveCases: options.maxActiveCases ?? standard.maxActiveCases,
+    dailyAgentTokenBudget:
+      options.dailyAgentTokenBudget ?? standard.dailyAgentTokenBudget,
+  };
 }
 
 export function limits(): WhatsAppIngressLimits {

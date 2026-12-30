@@ -464,6 +464,7 @@ exact Case and body, and the customer gets nothing before the Allow.
 | WhatsApp person reply              | 60 minutes                                                                            | `WHATSAPP_HUMAN_REPLY_TTL_MS`                                                        |
 | WhatsApp send lease                | 60 s, then `send_indeterminate`                                                       | `WHATSAPP_SEND_ATTEMPT_LEASE_MS`                                                     |
 | WhatsApp turn retry                | 60 s, 3 attempts                                                                      | `WHATSAPP_TURN_RETRY_MS`, `WHATSAPP_MAX_TURN_ATTEMPTS`                               |
+| WhatsApp turns of one alarm        | 3, the oldest first; the next alarm takes the rest                                    | `WHATSAPP_TURNS_PER_ALARM`                                                           |
 | WhatsApp turn tokens               | 60,000 for each turn, inside `daily_agent_token_budget`                               | `DEFAULT_TURN_TOKEN_ALLOWANCE`                                                       |
 | Email proposal                     | 72 hours                                                                              | `PROPOSAL_TTL_MS` (`email-case-processing.ts`)                                       |
 | Email turn tokens                  | 100,000 for each turn                                                                 | `DEFAULT_TURN_TOKEN_ALLOWANCE`                                                       |

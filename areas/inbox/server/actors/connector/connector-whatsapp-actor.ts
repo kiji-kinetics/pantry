@@ -91,6 +91,7 @@ import {
 
 /** How long a Case waits before a turn that produced no outcome is retried. */
 const WHATSAPP_TURN_RETRY_MS = 60_000;
+const WHATSAPP_TURNS_PER_ALARM = 3;
 
 /**
  * WhatsApp runtime, turns, proposals and human replies for the Connector.
@@ -524,7 +525,8 @@ export class ConnectorWhatsApp {
   }
 
   /**
-   * Runs every WhatsApp Case whose burst debounce has gone quiet. Expired
+   * Runs the WhatsApp Cases whose burst debounce has gone quiet, the oldest
+   * first. A Case over the limit stays due and wakes the next alarm. Expired
    * proposals are swept first so an approval queue never shows a body that
    * can no longer be sent inside the service window.
    */
@@ -562,7 +564,7 @@ export class ConnectorWhatsApp {
         ...expired.map((entry) => entry.noticeKey).filter(isPresentNoticeKey),
         ...undeliveredWhatsAppNoticeKeys(this.host.ctx.storage.sql, now),
       ];
-      for (;;) {
+      for (let turn = 0; turn < WHATSAPP_TURNS_PER_ALARM; turn += 1) {
         if (!(await isActorExecutionActive(this.host.ctx.storage.sql, scope)))
           break;
         const claim = this.host.ctx.storage.transactionSync(
