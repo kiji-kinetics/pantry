@@ -30,6 +30,11 @@ crates/bakery-native/target/release/cobot-controller --root . --port 47110 --tim
   `state` answer, after each change. Tasks do not survive a restart: a new
   process answers `status` with `unknown`.
 
+One thread owns the simulated world and advances it every 20 ms (`owner.rs`).
+Each connection has its own thread. It puts its lines on a bounded queue of 64
+commands. When the queue is full, the connection waits. If the owner thread
+fails, the process ends and every connection closes.
+
 At start the simulator runs each physics case one time and prints one line:
 `{"event":"ready","ports":{...},"timeScale":10,"physics":[...]}`.
 
